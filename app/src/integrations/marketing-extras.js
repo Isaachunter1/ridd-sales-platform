@@ -234,31 +234,47 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       bar('Rev', rv, pR, '#15803D', 'rgba(21,128,61,.3)', null));
   };
   const lbl = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  // Simpler table (per Isaac, Nov 30 — "can we make this any better and simpler"; CAC $ and CAC % by channel are the
+  // numbers he wants a pulse on). Eight columns, one line of sub-text at most: Spend (with the share of budget used),
+  // Leads, Bookings, Revenue, CAC $, CAC %, Read. Dropped from the grid: the Budget column (now the line under
+  // Spend), Serviced, Return (it is CAC % upside down), Confirmed, the "vs its 3-mo" arrows and the two pacer bars.
+  // A RIDD total closes the table, and the strip above it says how much of the month's QuickBooks marketing spend is
+  // not on any channel yet — the one input these numbers wait on — with the way to the lines.
+  const cacp = (c) => c.cv > 0 && c.spend > 0 ? c.spend / c.cv : null;
+  const pctT = (v) => v == null ? '—' : (v * 100).toFixed(1) + '%';
+  const thR = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-right', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const tdR = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top text-right' }, ...kids);
+  const T = rows.reduce((t, r) => { t.spend += r.c.spend || 0; t.leads += r.c.leads || 0; t.s += r.c.s || 0; t.cv += r.c.cv || 0; t.budget += r.budget || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, budget: 0 });
+  const A = !isRange && typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
+  const loose = A && A.unassigned > 0.5 ? A.unassigned : 0;
+  // QuickBooks totals are for admins only (the Developer role must never see QuickBooks): no strip for anyone else.
+  const admin = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
+  const strip = isRange || !admin ? null : el('div', { class: 'px-5 py-2 text-[11px] flex items-center gap-2 flex-wrap', style: { borderTop: '1px solid var(--border)', color: loose ? '#B45309' : 'var(--text-muted)', background: loose ? 'rgba(217,119,6,.08)' : undefined } },
+    !A ? 'No QuickBooks spend loaded for ' + lbl + ' yet, so Spend, CAC $ and CAC % are blank.'
+      : loose ? fmt.usd0(loose) + ' of ' + fmt.usd0(A.total) + ' QuickBooks marketing spend this month is not on a channel yet, so it is missing from every CAC here.'
+      : 'All ' + fmt.usd0(A.total) + ' of QuickBooks marketing spend this month is placed.',
+    A && admin ? el('button', { class: 'underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'ledger'; mountApp(); } }, loose ? 'Assign it on QuickBooks lines →' : 'QuickBooks lines →') : null);
+  const line = (k, c, budget, r, strong) => { const used = budget ? c.spend / budget : null, over = used != null && used >= 1, cac = c.s > 0 && c.spend > 0 ? c.spend / c.s : null;
+    return el('tr', { class: 'border-t', style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
+      el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k),
+      tdR(el('div', { class: 'font-semibold' }, c.spend ? fmt.usd0(c.spend) : '—'),
+        isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : r && r.runOut != null && isOpen && r.runOut < dim ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : r && r.runOut != null && isOpen && r.runOut < dim ? '#B45309' : undefined)
+          : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'no budget · set on Media plan') : null)),
+      tdR(el('div', { class: 'font-semibold' }, fmt.int(c.leads || 0)), sub(c.leads > 0 && c.spend > 0 ? fmt.usd0(c.spend / c.leads) + ' a lead' : '')),
+      tdR(el('div', { class: 'font-semibold' }, fmt.int(c.s || 0)), sub(c.leads > 0 ? (c.s / c.leads * 100).toFixed(1) + '% close' : '')),
+      tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(c.s && c.cv ? fmt.usd0(c.cv / c.s) + ' each' : '')),
+      tdR(el('div', { class: 'font-black' }, cac != null ? fmt.usd0(cac) : '—')),
+      tdR(el('div', { class: 'font-black' }, pctT(cacp(c)))),
+      el('td', { class: 'px-3 py-2 align-top', title: r ? r.why : '' }, r && r.verdict ? el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap', style: { background: V[r.verdict][1], color: V[r.verdict][2] } }, V[r.verdict][0]) : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, strong || isRange ? '' : 'Too little to read'))); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
-    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '980px' } },
-      el('thead', {}, el('tr', {}, th('Channel'), isRange ? null : th('Budget', 'Monthly budget you gave the provider — saved for everyone'), th('Spend', 'QuickBooks spend booked this month, and when the budget runs out at this daily pace'),
-        th('Leads', 'GoHighLevel leads this month and cost per lead'), th('Bookings', 'New sales: initial on the calendar or serviced, by the FieldRoutes source (last touch), with the close rate'), th('Serviced', 'Bookings whose initial service is done'), th('Revenue', 'Contract value of those bookings, from FieldRoutes'), th('CAC', 'Spend ÷ bookings'), th('Return', 'Revenue ÷ spend'),
-        th('Confirmed', 'New sales with a Pest AI lead behind them — how far the row can be trusted'), th('Read', 'Bookings so far ÷ the bookings the spend so far should have bought, on the provider’s own last three closed months. Ahead = 110% or more, behind = under 90%. Needs at least 3 expected bookings.'))),
-      el('tbody', {}, ...rows.map(r => { const used = r.budget ? r.c.spend / r.budget : null, over = used != null && used >= 1;
-        const lateRun = r.runOut != null && isOpen && r.runOut < dim;
-        return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-          el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap align-top' }, r.k),
-          // Budget comes from the Budget tab (per Isaac, Nov 25) — shown here, typed there.
-          isRange ? null : td(r.budget ? el('div', { class: 'font-semibold' }, fmt.usd0(r.budget)) : (owner ? el('button', { class: 'text-[11px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'set on Media plan →') : '—'),
-            r.expS != null ? sub('should bring ' + fmt.int(Math.round(r.expS)) + ' bookings') : null),
-          td(el('div', { class: 'font-semibold' }, r.c.spend ? fmt.usd0(r.c.spend) : '—'),
-            used != null ? el('div', { style: { width: '110px', height: '6px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '3px 0' } }, el('div', { style: { width: Math.min(100, used * 100) + '%', height: '100%', borderRadius: '999px', background: over ? '#DC2626' : lateRun ? '#D97706' : '#2F5D62' } })) : null,
-            used != null ? sub(Math.round(used * 100) + '% of budget' + (over ? ' · over' : lateRun ? ' · runs out about day ' + r.runOut : isOpen && r.runOut ? ' · lasts the month' : ''), over ? '#DC2626' : lateRun ? '#B45309' : undefined) : null),
-          td(el('div', { class: 'font-semibold' }, fmt.int(r.c.leads)), sub(r.cpl != null ? fmt.usd0(r.cpl) + ' a lead' : '')),
-          td(el('div', { class: 'font-semibold' }, fmt.int(r.c.s)), sub(r.close != null ? (r.close * 100).toFixed(1) + '% close' : ''), r.dueS != null && r.dueS >= 1 ? sub('should be ' + fmt.int(Math.round(r.dueS)) + ' by now', r.c.s >= r.dueS * 0.9 ? '#15803D' : '#B91C1C') : dlt(r.close, r.close3, false)),
-          td(el('div', { class: 'font-semibold' }, fmt.int(r.svcN)), sub(r.c.s ? Math.round(r.svcN / r.c.s * 100) + '% of bookings' : '')),
-          td(el('div', { class: 'font-semibold' }, r.c.cv ? fmt.usd0(r.c.cv) : '—'), sub(r.c.s && r.c.cv ? fmt.usd0(r.c.cv / r.c.s) + ' each' : '')),
-          td(el('div', { class: 'font-black' }, r.cac != null ? fmt.usd0(r.cac) : '—'), dlt(r.cac, r.cac3, true)),
-          td(r.roas != null ? r.roas.toFixed(1) + 'x' : '—'),
-          td(r.nSales ? el('span', { style: { color: r.linked / r.nSales >= 0.8 ? '#15803D' : r.linked / r.nSales >= 0.5 ? '#B45309' : '#DC2626', fontWeight: 700 } }, Math.round(r.linked / r.nSales * 100) + '%') : '—', r.nSales ? sub(r.linked + ' of ' + r.nSales + ' sales') : null),
-          el('td', { class: 'px-3 py-2 align-top', title: r.why }, r.verdict ? el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap', style: { background: V[r.verdict][1], color: V[r.verdict][2] } }, V[r.verdict][0]) : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, isRange ? '—' : 'Too little to read'),
-            pacer(r))); })))));
+    strip,
+    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
+      el('thead', {}, el('tr', {}, th('Channel'), thR('Spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : ', and how much of its monthly budget (Media plan) that is')),
+        thR('Leads', 'Pest AI leads, and spend ÷ leads'), thR('Bookings', 'New sales with the initial appointment scheduled or done, by the FieldRoutes source (last touch), and bookings ÷ leads'),
+        thR('Revenue', 'Contract value of those bookings, from FieldRoutes'), thR('CAC $', 'Spend ÷ bookings'), thR('CAC %', 'Spend ÷ new revenue'),
+        th('Read', 'Bookings so far ÷ the bookings the spend so far should have bought, on the channel’s own last three closed months. Ahead = 110% or more, behind = under 90%. Needs at least 3 expected bookings. Hover a row’s read for the numbers.'))),
+      el('tbody', {}, ...rows.map(r => line(r.k, r.c, r.budget, r, false)), line('RIDD · these channels', T, isRange ? null : T.budget || null, null, true)))));
 }
 
 // ── Morning brief ────────────────────────────────────────────────────────────

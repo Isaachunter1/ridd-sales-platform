@@ -496,3 +496,12 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 ## 2026-11-30 · Marketing: Payback and lifetime value table removed
 - Isaac: "get rid of payback and lifetime value table on marketing". The card no longer renders on the Marketing
   dashboard; mkxPaybackCard stays in the code, unused.
+
+## 2026-11-30 · Channel metrics: simpler table, CAC $ and CAC %, unplaced spend called out
+- Isaac: "can we make this any better and simpler or does it also just require some inputs for me assigning spend
+  to channels". Both. The table is now eight columns: Channel, Spend (share of budget under it), Leads (cost per
+  lead), Bookings (close rate), Revenue (per booking), CAC $, CAC %, Read; plus a RIDD total row.
+- Dropped from the grid: the Budget column (now the line under Spend), Serviced, Return (CAC % inverted), Confirmed,
+  the "vs its 3-mo" arrows and the two pacer bars. The Read rule is unchanged.
+- A strip above the table (admins only, monthly view) says how much of the month's QuickBooks marketing spend is not
+  on any channel (spqAllocMonth.unassigned) and links to QuickBooks lines. That is the input CAC waits on.
