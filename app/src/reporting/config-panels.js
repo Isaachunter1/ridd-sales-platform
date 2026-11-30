@@ -966,7 +966,7 @@ const _mktgDiv = (a, b) => (b > 0 ? a / b : null);
 function _mktgYearBar(sub) {
   const y = _mktgYearSel();
   // Attribution (lead reconciliation) is a tab of its own (per Isaac, Oct 2) — it lived behind a button on the right.
-  const SUBS = [['providers', 'Dashboard'], ['plan', 'Media plan'], ['spend', 'Spend setup']];   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
+  const SUBS = [['providers', 'Dashboard'], ['plan', 'Media plan'], ['spend', 'Spend setup'], ['ledger', 'QuickBooks lines']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
   const _recon = sub === 'providers' && state._mktProvView === 'recon';
   return el('div', { class: 'card p-3 flex items-center gap-2 flex-wrap mktg-bar' },
     el('div', { class: 'inline-flex rounded-lg border overflow-hidden mktg-bar-tabs', style: { borderColor: 'var(--border-2)' } },
@@ -1596,7 +1596,7 @@ function reportingMarketingPnl() {
   if (state._mktSub === 'pnl' || state._mktSub === 'recon') { state._mktSub = 'providers'; state._mktProvView = 'cac'; }   // P&L and Channels tabs retired (per Isaac, Nov 16) — the Metrics grid has By office / By channel
   if (state._mktSub === 'dash') state._mktSub = 'providers';   // the separate Dashboard tab folded into Metrics → Dashboard (per Isaac, Nov 18)
   if (state._mktSub === 'budget') state._mktSub = 'plan';   // the Budget tab is part of Media plan now
-  const sub = ['providers', 'spend', 'disp', 'plan'].includes(state._mktSub) ? state._mktSub : 'providers';   // Metrics opens first (per Isaac)
+  const sub = ['providers', 'spend', 'disp', 'plan', 'ledger'].includes(state._mktSub) ? state._mktSub : 'providers';   // Metrics opens first (per Isaac)
   // Metrics (per Isaac, Sep 30): CAC on the page; Lead providers and Lead
   // reconciliation are buttons to the right of the Office dropdown.
   // Lead providers now sits directly under the CAC table (per Isaac, Sep 30).
@@ -1615,6 +1615,7 @@ function reportingMarketingPnl() {
         : el('div', { class: 'flex flex-col gap-4' }, (() => { try { return _mktgDemand(); } catch (e) { console.warn('[marketing] demand section skipped', e); return null; } })(), _mktgCac(), _mktgProviders())))
     : sub === 'plan' ? (() => { try { return mktgPlanView(); } catch (e) { console.warn('[marketing] media plan', e); return el('div', { class: 'card p-6 text-sm' }, 'Media plan hit an error: ' + (e.message || e)); } })()
     : sub === 'budget' ? (() => { try { return mktgBudgetView(); } catch (e) { console.warn('[marketing] budget', e); return el('div', { class: 'card p-6 text-sm' }, 'Budget hit an error: ' + (e.message || e)); } })()
+    : sub === 'ledger' ? (() => { try { return mktgSpendLedgerView(); } catch (e) { console.warn('[marketing] QuickBooks lines', e); return el('div', { class: 'card p-6 text-sm' }, 'QuickBooks lines hit an error: ' + (e.message || e)); } })()
     : sub === 'spend' ? _mktgSpendEntry() : sub === 'projections' ? _mktgProjections() : _mktgPnl();
   // Needs attention moved to the Auditing task list (per Isaac, Nov 9) — one place for everything to fix in the CRM.
   // Unmapped GoHighLevel sources to-do (per Isaac, Nov 16): pinned under the sub-tab bar on every Marketing view.

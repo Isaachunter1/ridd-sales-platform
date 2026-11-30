@@ -341,7 +341,7 @@ function mkxOpenBrief() {
 // return need 5 sales, close rate needs 10 leads; under that the cell is blank. Replaces Channels × offices.
 function mkxOfficeChannelCard(ym, cur, rangeLbl) {
   if (typeof mklMonth !== 'function' || !cur) return null;
-  const S = state._mkxOC || (state._mkxOC = { metric: 'cv', span: 'month' });
+  const S = state._mkxOC || (state._mkxOC = { metric: 'cac', span: 'month' });
   const year = Number(ym.slice(0, 4)), mi = Number(ym.slice(5, 7)) - 1;
   const fixed = !!cur.range;   // the page's own picker is already on a range
   const D = fixed ? cur : S.span === 'ytd' && typeof mklRange === 'function' ? mklRange(year, mi, 0) : cur;
@@ -361,14 +361,17 @@ function mkxOfficeChannelCard(ym, cur, rangeLbl) {
   const M = {
     cv:    { t: 'New revenue', get: (c) => c.cv || null, f: usd, up: true, tip: 'Contract value of new sales (initial booked or serviced), by the account’s office and FieldRoutes source' },
     spend: { t: 'Spend', get: (c) => sp(c) || null, f: usd, up: null, tip: 'QuickBooks marketing spend, split to offices by each channel’s rule on Spend setup' },
-    cac:   { t: 'CAC', get: (c) => sp(c) > 0 && (c.s || 0) >= 5 ? sp(c) / c.s : null, f: usd, up: false, tip: 'Spend ÷ new sales. Blank under 5 sales.' },
+    // CAC both ways (per Isaac, Nov 30 — "the most important thing I need numbers on is CAC % and CAC $ by channel").
+    cac:   { t: 'CAC $', get: (c) => sp(c) > 0 && (c.s || 0) >= 5 ? sp(c) / c.s : null, f: usd, up: false, tip: 'Spend ÷ new sales: dollars to win one sale. Blank under 5 sales.' },
+    cacp:  { t: 'CAC %', get: (c) => sp(c) > 0 && (c.s || 0) >= 5 && (c.cv || 0) > 0 ? sp(c) / c.cv : null, f: (v) => v == null ? null : (v * 100).toFixed(1) + '%', up: false, tip: 'Spend ÷ new revenue: cents spent per dollar of new revenue. Blank under 5 sales.' },
     s:     { t: 'New sales', get: (c) => c.s || null, f: int, up: true, tip: 'New sales: initial booked or serviced' },
     leads: { t: 'Leads', get: (c) => c.leads || null, f: int, up: true, tip: 'Pest AI leads, by the lead’s office' },
     // Close rate counts only sales that trace back to a lead (as the old Channels × offices grid did): a channel like
     // Organic books sales that never were a Pest AI lead, and counting every sale read as 200%+.
     close: { t: 'Close rate', get: (c) => (c.leads || 0) >= 10 ? linkedOf(c) / c.leads : null, f: (v) => v == null ? null : (v * 100).toFixed(0) + '%', up: true, tip: 'New sales that came from a lead / leads. Blank under 10 leads.' },
     ret:   { t: 'Return', get: (c) => sp(c) > 0 && (c.s || 0) >= 5 ? (c.cv || 0) / sp(c) : null, f: (v) => v == null ? null : v.toFixed(1) + 'x', up: true, tip: 'New revenue ÷ spend. Blank under 5 sales.' } };
-  const m = M[S.metric] || M.cv;
+  { const order = ['cac', 'cacp', 'spend', 'cv', 's', 'leads', 'close', 'ret'], O = {}; for (const k of order) if (M[k]) O[k] = M[k]; for (const k in M) delete M[k]; Object.assign(M, O); }   // CAC first
+  const m = M[S.metric] || M.cac;
   const cellOf = (o, c) => (X[o] && X[o][c]) || zero;
   const vals = channels.flatMap(c => offices.map(o => m.get(cellOf(o, c)))).filter(v => v != null && isFinite(v));
   const max = vals.length ? Math.max(...vals) : 0, all = m.get({ spend: D.spend, leads: D.leads, s: D.s, cv: D.cv, _linked: D.linked != null ? D.linked : D.s });
@@ -391,9 +394,9 @@ function mkxOfficeChannelCard(ym, cur, rangeLbl) {
       el('h3', { class: 'text-base font-bold' }, m.t + ' by office and channel · ' + lbl),
       el('span', { class: 'ml-auto' }),
       mkxTableSwitch('oc'),
-      seg(Object.keys(M).map(k => [k, M[k].t, M[k].tip]), S.metric in M ? S.metric : 'cv', (k) => { S.metric = k; }),
+      seg(Object.keys(M).map(k => [k, M[k].t, M[k].tip]), S.metric in M ? S.metric : 'cac', (k) => { S.metric = k; }),
       fixed ? null : seg([['month', 'Month'], ['ytd', 'Year to date']], S.span, (k) => { S.span = k; })),
-    (S.metric === 'spend' || S.metric === 'cac' || S.metric === 'ret') && !D.hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#B45309' } }, 'QuickBooks spend has not loaded, so there is nothing to show for this measure yet.') : null,
+    (S.metric === 'spend' || S.metric === 'cac' || S.metric === 'cacp' || S.metric === 'ret') && !D.hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#B45309' } }, 'QuickBooks spend has not loaded, so there is nothing to show for this measure yet.') : null,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), ...offices.map(o => th(tcn(o), true)), th('All offices', true))),
       el('tbody', {},

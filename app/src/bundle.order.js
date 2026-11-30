@@ -82,6 +82,7 @@ module.exports = [
   'reporting/inside-sales.js',
   'integrations/spend-qbo.js',
   'integrations/spend-view.js',
+  'integrations/spend-ledger.js',
   'integrations/spend-uploads.js',
   'integrations/provider-reports.js',
   'integrations/channels.js',

@@ -437,3 +437,15 @@ and Still here the split by renewed / not renewed with each group's own share. C
 Cancelled + Still here. Renewed = bought a renewal; Cancelled = no active plan left. With a renewal type picked,
 Renewed is that type (by first renewal) and customers who renewed another way are left out so the row adds up.
 The stage definitions and the old row builder stay in the code, unused.
+
+## 2026-11-30 · Marketing: QuickBooks lines tab; CAC $ and CAC % lead the office × channel table
+Per Isaac: CAC % and CAC $ by channel are the numbers that matter most, and they are only right if spend is
+allocated right — "we should probably have a QuickBooks line item tab under Marketing so I can look at spend".
+- New tab, Marketing → QuickBooks lines (admins only): every charge in the Advertising & Marketing account, one row
+  each — date, payee, memo, QuickBooks account, amount, what it is counted as (channel, agency, wages, incentives,
+  left out, waiting on an office, not placed), why it landed there, and the offices that channel's dollars go to
+  that month. Tiles total each bucket and filter the list; search, month, bucket and sort pickers; CSV. The rows are
+  spqAllocMonth's own lines, so this page and CAC cannot disagree. Admins can change "Counted as" in place: the same
+  payee + memo rule Spend setup saves, company-wide. Naming an agency still happens on Spend setup.
+- Office × channel table: CAC is now "CAC $" (spend ÷ new sales) and "CAC %" is added (spend ÷ new revenue), both
+  blank under 5 sales; they come first and CAC $ is the default measure.
