@@ -611,3 +611,14 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   One office per ZIP = the office with the most active subscriptions there (Oct 9 rule), so each ZIP is on one
   office tab and the office tabs add up to ALL. Counts are the whole ZIP's across offices.
 - The county view keeps its CSV.
+
+## 2026-11-30 · Overview: Subscriptions Active counts every active recurring subscription
+- Isaac: "how do we have more customers than subscriptions? these numbers I don't really trust" (40,066 subscriptions
+  active beside 40,280 customers active).
+- Cause: two populations. Subscriptions Active was the Sep 30 cohort — NEW recurring subscriptions that have had their
+  initial service, renewal-source plans left out, still active. Customers Active is every customer with any active
+  plan, including ones whose only active plan is a renewal or is sold and not yet serviced (826 such plans on the
+  ARR card), and the 23 with only one-time services.
+- Now the card's number and its drill are every active recurring subscription in scope (reportingFilters isRecurring
+  + isActive — the same rule Active ARR and Customers Active use). The cohort figure moved to the line under it.
+- Subscriptions Serviced is unchanged (still the new-serviced cohort).

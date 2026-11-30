@@ -309,12 +309,18 @@ function reportingOverview() {
     const act = rec.filter(r => String(r.subscription_status || '').toLowerCase() === 'active' && !r.subscription_date_canceled);
     return { rows, rec, one, act };
   })();
+  // Subscriptions Active = EVERY active recurring subscription in scope (per Isaac, Nov 30 — "how do we have more
+  // customers than subscriptions?"). The card used to show only the new-serviced cohort still active (renewal plans
+  // and sold-not-yet-serviced plans left out) beside Customers Active, which counts every customer with any active
+  // plan — two different populations, so customers could read higher than subscriptions. The cohort figure stays in
+  // the line under the number.
+  const _actRec = (() => { const F = reportingFilters(); return (scopeA || []).filter(r => F.isRecurring(r) && F.isActive(r)); })();
   const _rangeLbl = scope.dateStart || scope.dateEnd ? (scope.dateLabel || 'the selected range') : 'all time';
   const _pctS = (a, b) => b ? (Math.round(a / b * 1000) / 10) + '%' : '—';
   const COLUMN_CARDS = [
     { key: 'arr',       label: 'Active ARR',              value: '$' + Math.round(dataA.stats.activeArr).toLocaleString(),   sub: (dataA.stats.pendingArr > 0 ? (dataA.stats.pendingInArr ? 'Includes $' : 'Excludes $') + Math.round(dataA.stats.pendingArr).toLocaleString() + ' from ' + Number(dataA.stats.pendingArrSubs || 0).toLocaleString() + ' subscription' + (Number(dataA.stats.pendingArrSubs) === 1 ? '' : 's') + ' sold but not yet serviced' : 'serviced, active recurring subs') + ((typeof reportingArrOnRevHawkBasis === 'function' && reportingArrOnRevHawkBasis()) ? ' \u00b7 RevHawk basis' : ''),   chartIds: ['rarr', 'rarrOffice'] },   // (One-Time Revenue donut folded into the One-Time Subscriptions toggle)
     { key: 'subs',      label: 'Subscriptions Serviced',  value: _cohort.rec.length.toLocaleString(), sub: 'new recurring · ' + _cohort.one.length.toLocaleString() + ' one-time · ' + _cohort.rows.length.toLocaleString() + ' total · ' + _rangeLbl, chartIds: ['sources', 'onetimeSubs', 'retiredSubs'] },
-    { key: 'active',    label: 'Subscriptions Active',    value: _cohort.act.length.toLocaleString(), sub: _pctS(_cohort.act.length, _cohort.rec.length) + ' of the ' + _cohort.rec.length.toLocaleString() + ' new recurring still active', chartIds: ['activesubs', 'agreement'] },   // (Agreement Length Mix moved here from column 1, per Isaac)
+    { key: 'active',    label: 'Subscriptions Active',    value: _actRec.length.toLocaleString(), sub: 'every active recurring subscription · ' + _cohort.act.length.toLocaleString() + ' (' + _pctS(_cohort.act.length, _cohort.rec.length) + ') of the ' + _cohort.rec.length.toLocaleString() + ' new serviced still active', chartIds: ['activesubs', 'agreement'] },   // (Agreement Length Mix moved here from column 1, per Isaac)
     { key: 'customers', label: 'Customers Active',        value: (dataA.stats.activeCustomers != null ? dataA.stats.activeCustomers : dataA.stats.uniqueCustomers).toLocaleString(), sub: (dataA.stats.distinctActiveServices != null ? dataA.stats.distinctActiveServices : dataA.stats.distinctServices) + ' active services', chartIds: ['custDepth', 'tenure'] },   // (Active Customers donut retired, per Isaac; Services per Customer added)
     { key: 'cancels',   label: 'Subscriptions Cancelled', value: dataA.stats.realCancels.toLocaleString(),                   sub: dataA.stats.cancelRate.toFixed(2) + '% lifetime · of every recurring sub' + (dataA.stats.carriedOn ? ' · ' + dataA.stats.carriedOn.toLocaleString() + ' more renewed / combined (not churn)' : '') + ' (annual churn: Retention tab)',  chartIds: ['cancels', 'aging'] },
   ];
@@ -394,7 +400,7 @@ function reportingOverview() {
   }
   // Serviced / Active drill into the NEW cohort itself (per Isaac, Sep 30).
   cardDrills.subs = { rows: _cohort.rows, label: 'new subscriptions serviced · ' + _rangeLbl + ' (' + _cohort.rec.length + ' recurring + ' + _cohort.one.length + ' one-time)' };
-  cardDrills.active = { rows: _cohort.act, label: 'new recurring serviced · ' + _rangeLbl + ' · still active' };
+  cardDrills.active = { rows: _actRec, label: 'active recurring subscriptions · ' + _rangeLbl };
   for (const c of COLUMN_CARDS) {
     if (c.onClick) continue;                 // 'customers' already wired above
     const d = cardDrills[c.key];
