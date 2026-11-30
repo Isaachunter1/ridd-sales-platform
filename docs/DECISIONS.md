@@ -505,3 +505,6 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   the "vs its 3-mo" arrows and the two pacer bars. The Read rule is unchanged.
 - A strip above the table (admins only, monthly view) says how much of the month's QuickBooks marketing spend is not
   on any channel (spqAllocMonth.unassigned) and links to QuickBooks lines. That is the input CAC waits on.
+
+## 2026-11-30 · Marketing tab "QuickBooks lines" renamed "QuickBooks"
+- Per Isaac ("just rename that Quickbooks"). Label only: the tab, its page title and the link from Channel metrics.

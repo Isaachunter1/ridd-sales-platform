@@ -16,7 +16,7 @@
 function mktgSpendLedgerView() {
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
   // QuickBooks is for admins only — the Developer role must never see it.
-  if (!isAdminRole(state.profile && state.profile.role)) return el('div', { class: 'card p-6 text-sm', style: muted }, 'QuickBooks lines are for admins.');
+  if (!isAdminRole(state.profile && state.profile.role)) return el('div', { class: 'card p-6 text-sm', style: muted }, 'QuickBooks is for admins.');
   const P = state.reportingIsSpendPayee;
   const allYms = P && P.lines ? Object.keys(P.lines).filter(k => /^\d{4}-\d{2}$/.test(k)).sort() : [];
   if (!allYms.length) return el('div', { class: 'card p-6 text-sm', style: muted }, 'No QuickBooks marketing charges are loaded. They load on the live site from the QuickBooks connection; this page fills as soon as they are in.');
@@ -96,7 +96,7 @@ function mktgSpendLedgerView() {
     shown.map(r => [r.ym, r.L.day, r.L.payee, r.L.memo, r.L.acctLeaf, r.L.amt.toFixed(2), r.label, r.L.how || '', (r.offices || []).map(([b, f]) => tc(b) + ' ' + (f * 100).toFixed(1) + '%').join('; ')]));
   const table = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, 'QuickBooks lines · ' + (S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : S.year)),
+      el('h3', { class: 'text-base font-bold' }, 'QuickBooks · ' + (S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : S.year)),
       el('span', { class: 'text-[11px]', style: muted }, fmt.int(shown.length) + ' of ' + fmt.int(rows.length) + ' charges · ' + usd0(sumOf(shown))),
       el('span', { class: 'ml-auto' }),
       el('input', { type: 'search', placeholder: 'Search payee, memo, channel…', value: S.q || '', 'data-spl': 'q', class: 'rounded-lg border px-2 py-1 text-[11px]', style: Object.assign({ width: '210px' }, selSt),
