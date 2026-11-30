@@ -492,3 +492,48 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   the tool the job calls is not offered to it.
 - plaibookMcp.call: when a tool is not found, the error now ends with the tool names the key can see (tools/list), so
   job_runs says what to call instead. No parsing or rate logic changed; the last saved rates stay in place.
+
+## 2026-11-30 · Marketing: Payback and lifetime value table removed
+- Isaac: "get rid of payback and lifetime value table on marketing". The card no longer renders on the Marketing
+  dashboard; mkxPaybackCard stays in the code, unused.
+
+## 2026-11-30 · Channel metrics: simpler table, CAC $ and CAC %, unplaced spend called out
+- Isaac: "can we make this any better and simpler or does it also just require some inputs for me assigning spend
+  to channels". Both. The table is now eight columns: Channel, Spend (share of budget under it), Leads (cost per
+  lead), Bookings (close rate), Revenue (per booking), CAC $, CAC %, Read; plus a RIDD total row.
+- Dropped from the grid: the Budget column (now the line under Spend), Serviced, Return (CAC % inverted), Confirmed,
+  the "vs its 3-mo" arrows and the two pacer bars. The Read rule is unchanged.
+- A strip above the table (admins only, monthly view) says how much of the month's QuickBooks marketing spend is not
+  on any channel (spqAllocMonth.unassigned) and links to QuickBooks lines. That is the input CAC waits on.
+
+## 2026-11-30 · Marketing tab "QuickBooks lines" renamed "QuickBooks"
+- Per Isaac ("just rename that Quickbooks"). Label only: the tab, its page title and the link from Channel metrics.
+
+## 2026-11-30 · Spend setup shows assigned spend only; the QuickBooks tab splits not assigned from assigned
+- Isaac: "under spend setup, only show assigned spend, then under quickbooks lets make sure we separate out the
+  differences there."
+- Spend setup → Marketing spend: the red unassigned-payee rows are gone and the total is assigned channels only. A
+  line under the title says how much is not assigned yet and links to the QuickBooks tab. The folded QuickBooks
+  line list is gone from this page (it is the QuickBooks tab now). Wages, Incentives and the office split controls
+  are unchanged.
+- QuickBooks tab: two tables. "Not assigned yet" (no channel, or on a channel with no office split) on top in red,
+  "Assigned" below, each with its own count and total. Search, month and bucket pickers narrow both.
+- The Counted as picker on the QuickBooks tab now does everything Spend setup's did: + New channel, the named
+  agencies, + New agency, wages, incentives, not an acquisition cost. Same saved rules (spqSetRule / spqSetSkip /
+  spqSetAgency), company-wide.
+- Not carried over: picking "left out" on Spend setup used to copy a reclass note for that payee straight away. The
+  "Copy reclass note" button on Spend setup still copies the whole year's note.
+
+## 2026-11-30 · Marketing tabs wired together (Dashboard, Media plan, Spend setup, QuickBooks)
+- Isaac: "wire all those tabs up however we need to so they are all communicating properly". All four already read
+  one allocation (spqAllocMonth) and one plan (mkpPlan). Three places where a change on one tab did not reach another:
+  1. Moving a charge between two existing channels left the Dashboard's month cells stale: its cache key held the
+     month total and channel names, not each channel's dollars. The key now holds the dollars and the unassigned
+     amount, and every pick (spqSetRule / spqSetRules) clears that cache.
+  2. A channel typed as a new name on Media plan had no app channel behind it, so no QuickBooks charge could be
+     counted to it and it never got actuals. It is now registered as a channel (spqAddVendor) when added.
+  3. Links between tabs now carry context: Channel metrics → QuickBooks opens that month on the unassigned charges;
+     Spend setup → QuickBooks opens that year on the unassigned charges; QuickBooks → Spend setup when a channel is
+     waiting on an office split.
+- Not changed: plan rows saved earlier with a typed name and no channel behind them stay as they are (re-add them to
+  link them); budgets, rules and splits already saved.

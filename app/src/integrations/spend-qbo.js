@@ -49,7 +49,9 @@ function spqSetRule(ym, L, prov, onlyThis) {
   // A journal entry and the entry that reverses it (same dollars, opposite sign, this month or the month either side —
   // accruals are often reversed into the next month or back into the prior one) are one cost: they follow each other.
   if (L.journal && typeof _spqJournalPartner === 'function') { const P = _spqJournalPartner(ym, L); if (P) m.qbLineRules[_spqLineKey(P.ym, P.line[0], P.line[1], P.line[2], P.line[3], P.line[5])] = prov; }
-  state._spqMemo = {}; state._mkpMemo = null; _mktgSave(); mountApp();
+  // The Dashboard's month cells are cached too (per Isaac, Nov 30 — "wire all those tabs up"): moving a charge from one
+  // channel to another left them stale, because the month total did not change.
+  state._spqMemo = {}; state._mkpMemo = null; state._mklMemo = {}; _mktgSave(); mountApp();
 }
 // Bulk pick (per Isaac, Oct 17): many charges → one vendor in one save. items = [{ ym, L }].
 function spqSetRules(items, prov, onlyThis) {
@@ -59,7 +61,9 @@ function spqSetRules(items, prov, onlyThis) {
     if (onlyThis) m.qbLineRules[lk] = prov; else { m.qbRules[_spqKey(L.payee, L.memo)] = prov; delete m.qbLineRules[lk]; }
     if (L.journal) { const P = _spqJournalPartner(ym, L); if (P) m.qbLineRules[_spqLineKey(P.ym, P.line[0], P.line[1], P.line[2], P.line[3], P.line[5])] = prov; }
   }
-  state._spqMemo = {}; state._mkpMemo = null; _mktgSave(); mountApp();
+  // The Dashboard's month cells are cached too (per Isaac, Nov 30 — "wire all those tabs up"): moving a charge from one
+  // channel to another left them stale, because the month total did not change.
+  state._spqMemo = {}; state._mkpMemo = null; state._mklMemo = {}; _mktgSave(); mountApp();
 }
 function _spqJournalPartner(ym, L) {
   const lines = (state.reportingIsSpendPayee && state.reportingIsSpendPayee.lines) || {};

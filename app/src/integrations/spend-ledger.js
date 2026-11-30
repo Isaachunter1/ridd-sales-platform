@@ -16,7 +16,7 @@
 function mktgSpendLedgerView() {
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
   // QuickBooks is for admins only — the Developer role must never see it.
-  if (!isAdminRole(state.profile && state.profile.role)) return el('div', { class: 'card p-6 text-sm', style: muted }, 'QuickBooks lines are for admins.');
+  if (!isAdminRole(state.profile && state.profile.role)) return el('div', { class: 'card p-6 text-sm', style: muted }, 'QuickBooks is for admins.');
   const P = state.reportingIsSpendPayee;
   const allYms = P && P.lines ? Object.keys(P.lines).filter(k => /^\d{4}-\d{2}$/.test(k)).sort() : [];
   if (!allYms.length) return el('div', { class: 'card p-6 text-sm', style: muted }, 'No QuickBooks marketing charges are loaded. They load on the live site from the QuickBooks connection; this page fills as soon as they are in.');
@@ -77,12 +77,23 @@ function mktgSpendLedgerView() {
   // The pick, in place (admins): the same rule Spend setup saves.
   const chanOpts = typeof spqChannelOptions === 'function' ? spqChannelOptions() : [];
   const pick = (r) => { const L = r.L, ym = r.ym, why = L.prov === SPQ_SKIP ? spqSkipWhy(ym, L) : '';
-    const cur = !L.prov ? '' : L.prov === SPQ_SKIP ? SPQ_SKIP + ':' + why : L.prov === SPQ_TOOLS ? SPQ_TOOLS : L.prov;
-    return el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[11px]', style: Object.assign({ maxWidth: '190px' }, selSt, L.prov ? {} : { borderColor: '#DC2626' }), title: 'Applies to every charge from this payee with this memo, in every month — the same rule as Spend setup',
-      onchange: (e) => { const v = e.target.value; if (!v) return; if (v.indexOf(SPQ_SKIP + ':') === 0) { spqSetSkip(ym, L, v.slice(SPQ_SKIP.length + 1), false); return; } spqSetRule(ym, L, v, false); } },
+    const ag = L.prov === SPQ_TOOLS && typeof spqAgencyOf === 'function' ? spqAgencyOf(ym, L) : '';
+    const cur = !L.prov ? '' : L.prov === SPQ_SKIP ? SPQ_SKIP + ':' + why : L.prov === SPQ_TOOLS ? (ag && ag !== SPQ_AG_NONE ? SPQ_AG + ag : SPQ_TOOLS) : L.prov;
+    // The whole pick lives here now (per Isaac, Nov 30 — Spend setup only shows assigned spend): channels and a new
+    // channel, the named agencies and a new one, wages, incentives, or not an acquisition cost. Same saved rules.
+    return el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[11px]', style: Object.assign({ maxWidth: '190px' }, selSt, L.prov ? {} : { borderColor: '#DC2626' }), title: 'Applies to every charge from this payee with this memo, in every month — saved for everyone',
+      onchange: (e) => { let v = e.target.value; if (!v) return;
+        if (v === SPQ_AG_NEW) { const n = window.prompt('Agency name (e.g. ROR, Incline Marketing):'); if (!n || !n.trim()) { mountApp(); return; } spqSetAgency(ym, L, n, false); return; }
+        if (v.indexOf(SPQ_AG) === 0) { spqSetAgency(ym, L, v.slice(SPQ_AG.length), false); return; }
+        if (v.indexOf(SPQ_SKIP + ':') === 0) { spqSetSkip(ym, L, v.slice(SPQ_SKIP.length + 1), false); return; }
+        if (v === SPQ_NEW) { v = spqAskNewVendor(); if (!v) { mountApp(); return; } }
+        spqSetRule(ym, L, v, false); } },
       el('option', { value: '', selected: !cur, disabled: true }, 'What is this charge?'),
-      el('optgroup', { label: 'Marketing — which channel' }, ...[...new Set(chanOpts.concat(L.prov && L.prov !== SPQ_SKIP && L.prov !== SPQ_TOOLS ? [L.prov] : []))].sort().map(c => el('option', { value: c, selected: cur === c }, c))),
-      el('optgroup', { label: 'Marketing — agency' }, el('option', { value: SPQ_TOOLS, selected: cur === SPQ_TOOLS }, 'Agency (name it on Spend setup)')),
+      el('optgroup', { label: 'Marketing — which channel' }, ...[...new Set(chanOpts.concat(L.prov && L.prov !== SPQ_SKIP && L.prov !== SPQ_TOOLS ? [L.prov] : []))].sort().map(c => el('option', { value: c, selected: cur === c }, c)), el('option', { value: SPQ_NEW }, '+ New channel…')),
+      el('optgroup', { label: 'Marketing — agency (spread with the media)' },
+        ...(typeof spqAgencies === 'function' ? spqAgencies() : []).map(a => el('option', { value: SPQ_AG + a, selected: cur === SPQ_AG + a }, a)),
+        cur === SPQ_TOOLS ? el('option', { value: SPQ_TOOLS, selected: true }, 'Agency — not named yet') : null,
+        el('option', { value: SPQ_AG_NEW }, '+ New agency…')),
       el('optgroup', { label: 'Wages or incentives (still in CAC)' }, el('option', { value: SPQ_SKIP + ':Wages & consulting', selected: cur === SPQ_SKIP + ':Wages & consulting' }, 'Wages'), el('option', { value: SPQ_SKIP + ':Incentives', selected: cur === SPQ_SKIP + ':Incentives' }, 'Incentives')),
       el('optgroup', { label: 'Not an acquisition cost (left out)' }, el('option', { value: SPQ_SKIP + ':Technology', selected: cur === SPQ_SKIP + ':Technology' }, 'Technology'), el('option', { value: SPQ_SKIP + ':Other', selected: cur === SPQ_SKIP + ':Other' }, 'Other'))); };
 
@@ -94,22 +105,7 @@ function mktgSpendLedgerView() {
   const csv = () => _reportingCsvDownload('quickbooks-marketing-lines-' + (S.month || S.year) + '.csv',
     ['Month', 'Day', 'Payee', 'Memo', 'QuickBooks account', 'Amount', 'Counted as', 'Why', 'Offices'],
     shown.map(r => [r.ym, r.L.day, r.L.payee, r.L.memo, r.L.acctLeaf, r.L.amt.toFixed(2), r.label, r.L.how || '', (r.offices || []).map(([b, f]) => tc(b) + ' ' + (f * 100).toFixed(1) + '%').join('; ')]));
-  const table = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, 'QuickBooks lines · ' + (S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : S.year)),
-      el('span', { class: 'text-[11px]', style: muted }, fmt.int(shown.length) + ' of ' + fmt.int(rows.length) + ' charges · ' + usd0(sumOf(shown))),
-      el('span', { class: 'ml-auto' }),
-      el('input', { type: 'search', placeholder: 'Search payee, memo, channel…', value: S.q || '', 'data-spl': 'q', class: 'rounded-lg border px-2 py-1 text-[11px]', style: Object.assign({ width: '210px' }, selSt),
-        oninput: (e) => { S.q = e.target.value; clearTimeout(mktgSpendLedgerView._t); mktgSpendLedgerView._t = setTimeout(() => { mountApp(); const b = document.querySelector('[data-spl="q"]'); if (b) { b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (err) { /* fine */ } } }, 250); } }),
-      sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; }),
-      sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; }),
-      sel(S.label, [['', 'Every bucket'], ...labels.map(l => [l, l])], (v) => { S.label = v; }, 'Show one channel or bucket'),
-      sel(S.sort || 'date', [['date', 'Newest first'], ['amt', 'Largest first']], (v) => { S.sort = v; }),
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV')),
-    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', maxHeight: '70vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, th('Date'), th('Payee'), th('Memo'), th('QuickBooks account'), th('Amount', true), th('Counted as'), th('Why it landed there'), th('Offices'))),
-      el('tbody', {},
-        ...shown.slice(0, MAX).map(r => { const L = r.L;
+  const rowOf = r => { const L = r.L;
           return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: r.grp === 'none' || r.grp === 'wait' ? 'rgba(220,38,38,.05)' : undefined } },
             el('td', { class: 'px-3 py-1.5 whitespace-nowrap tabular-nums', style: muted }, mon(r.ym) + ' ' + (L.day || '')),
             el('td', { class: 'px-3 py-1.5 font-semibold', style: { maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: L.payee }, L.payee || '—', L.journal ? el('span', { class: 'ml-1 text-[9px] uppercase', style: subtle, title: 'A journal entry, not a card or bill' }, 'journal') : null),
@@ -118,10 +114,39 @@ function mktgSpendLedgerView() {
             el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap font-semibold', style: { color: L.amt < 0 ? '#15803D' : undefined } }, usd(L.amt)),
             el('td', { class: 'px-3 py-1.5 whitespace-nowrap' }, admin ? pick(r) : el('span', { class: 'font-semibold', style: { color: tone[r.grp] } }, r.label), admin && r.L.gpool ? el('div', { class: 'text-[10px]', style: muted }, 'Google pool') : null),
             el('td', { class: 'px-3 py-1.5 text-[11px]', style: Object.assign({ maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, muted), title: L.how || '' }, L.how || (r.grp === 'none' ? 'Nothing recognised the payee' : '')),
-            el('td', { class: 'px-3 py-1.5 text-[11px] whitespace-nowrap', style: muted, title: offTip(r) }, offText(r.offices) || (r.grp === 'ch' || r.grp === 'agency' ? '—' : ''))); }),
-        shown.length ? el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
-          el('td', { class: 'px-3 py-2 font-black', colspan: 4 }, 'Total shown'), el('td', { class: 'px-3 py-2 text-right tabular-nums font-black' }, usd(sumOf(shown))), el('td', { colspan: 3 })) : null))),
-    shown.length > MAX ? el('div', { class: 'px-5 py-2 text-[10px] border-t', style: Object.assign({ borderColor: 'var(--border)' }, subtle) }, 'Showing the first ' + MAX + ' of ' + fmt.int(shown.length) + ' — narrow the month or the bucket, or use the CSV for all of them.') : null,
-    !shown.length ? el('div', { class: 'px-5 py-6 text-center text-[11px]', style: muted }, 'No charges match.') : null);
-  return el('div', { class: 'flex flex-col gap-4' }, tiles, table);
+            el('td', { class: 'px-3 py-1.5 text-[11px] whitespace-nowrap', style: muted, title: offTip(r) }, offText(r.offices) || (r.grp === 'ch' || r.grp === 'agency' ? '—' : ''))); };
+  // Two tables, not one (per Isaac, Nov 30 — "under quickbooks lets make sure we separate out the differences"): what
+  // still needs a pick sits on top in red — no channel yet, or on a channel with nothing saying which offices — and
+  // everything already counted somewhere sits below. Search and the pickers narrow both.
+  const toolbar = el('div', { class: 'card' },
+    el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' },
+      el('h3', { class: 'text-base font-bold' }, 'QuickBooks · ' + (S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : S.year)),
+      el('span', { class: 'text-[11px]', style: muted }, fmt.int(shown.length) + ' of ' + fmt.int(rows.length) + ' charges · ' + usd0(sumOf(shown))),
+      el('span', { class: 'ml-auto' }),
+      el('input', { type: 'search', placeholder: 'Search payee, memo, channel…', value: S.q || '', 'data-spl': 'q', class: 'rounded-lg border px-2 py-1 text-[11px]', style: Object.assign({ width: '210px' }, selSt),
+        oninput: (e) => { S.q = e.target.value; clearTimeout(mktgSpendLedgerView._t); mktgSpendLedgerView._t = setTimeout(() => { mountApp(); const b = document.querySelector('[data-spl="q"]'); if (b) { b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (err) { /* fine */ } } }, 250); } }),
+      sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; }),
+      sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; }),
+      sel(S.label, [['', 'Every bucket'], ...labels.map(l => [l, l])], (v) => { S.label = v; }, 'Show one channel or bucket'),
+      sel(S.sort || 'date', [['date', 'Newest first'], ['amt', 'Largest first']], (v) => { S.sort = v; }),
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV')));
+  const section = (title, note, list, bad) => el('div', { class: 'card overflow-hidden', style: bad ? { borderTop: '3px solid #DC2626' } : {} },
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' },
+      el('h3', { class: 'text-sm font-bold', style: bad ? { color: '#DC2626' } : {} }, title),
+      el('span', { class: 'text-[11px] font-semibold tabular-nums' }, fmt.int(list.length) + ' charge' + (list.length === 1 ? '' : 's') + ' · ' + usd0(sumOf(list))),
+      el('span', { class: 'text-[11px]', style: muted }, note),
+      bad && list.some(r => r.grp === 'wait') ? el('button', { class: 'text-[11px] underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'spend'; mountApp(); } }, 'Set office splits on Spend setup →') : null),
+    list.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', maxHeight: '60vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, th('Date'), th('Payee'), th('Memo'), th('QuickBooks account'), th('Amount', true), th('Counted as'), th('Why it landed there'), th('Offices'))),
+      el('tbody', {}, ...list.slice(0, MAX).map(rowOf),
+        el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
+          el('td', { class: 'px-3 py-2 font-black', colspan: 4 }, 'Total'), el('td', { class: 'px-3 py-2 text-right tabular-nums font-black' }, usd(sumOf(list))), el('td', { colspan: 3 })))))
+      : el('div', { class: 'px-5 py-4 text-[11px]', style: Object.assign({ borderTop: '1px solid var(--border)' }, muted) }, 'No charges match.'),
+    list.length > MAX ? el('div', { class: 'px-5 py-2 text-[10px] border-t', style: Object.assign({ borderColor: 'var(--border)' }, subtle) }, 'Showing the first ' + MAX + ' of ' + fmt.int(list.length) + ' — narrow the month or the bucket, or use the CSV for all of them.') : null);
+  const isOpen = (r) => r.grp === 'none' || r.grp === 'wait';
+  const need = shown.filter(isOpen), done = shown.filter(r => !isOpen(r));
+  const anyOpen = rows.some(isOpen);
+  const needCard = need.length || anyOpen ? section('Not assigned yet', 'Missing from channel spend and CAC until you pick what each one is — or, for a channel waiting on an office, until its split is set on Spend setup', need, true)
+    : el('div', { class: 'card px-5 py-3 text-[11px] font-semibold', style: { color: '#15803D' } }, 'Every charge in this view is assigned.');
+  return el('div', { class: 'flex flex-col gap-4' }, tiles, toolbar, needCard, section('Assigned', 'Counted where the Counted as column says', done, false));
 }

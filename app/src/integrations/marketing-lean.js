@@ -107,7 +107,7 @@ function mklMonth(ym, cap) {
   const A = typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
   const dayOf = (d) => Number(String(d || '').slice(8, 10)) || 0;
   const inCap = (d) => !cap || dayOf(d) <= cap;
-  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, A ? A.total + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv)) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : ''].join('§');
+  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : ''].join('§');
   const M = state._mklMemo || (state._mklMemo = {});
   const mk = cap ? ym + '@' + cap : ym;
   if (M[mk] && M[mk].sig === sig && M[mk].subs === subs && M[mk].al === AL) return M[mk].v;
@@ -521,7 +521,8 @@ function _mktgLeanView() {
   const officeChannel = _tblView === 'oc' && typeof mkxOfficeChannelCard === 'function' ? _safe('officeChannel', () => mkxOfficeChannelCard(ym, cur, RNG && RNG.label)) : null;
   const tables = officeChannel || grid || mklYearGrid(ym);   // nothing to show by office and channel yet: the month table stands in
   // Payback and lifetime value against CAC, by channel or office (back per Isaac, Nov 25 — the join between this tab and Retention).
-  const payback = typeof mkxPaybackCard === 'function' ? _safe('payback', () => mkxPaybackCard(ym)) : null;
+  // Off again (per Isaac, Nov 30 — "get rid of payback and lifetime value table on marketing"). mkxPaybackCard is kept, not built.
+  const payback = null;
   // Leads (Pest AI) arrive before the FieldRoutes snapshot does, and for that stretch every sales tile read "—" as if
   // there were no sales (per Isaac, Nov 25). Say what is happening instead.
   const subsWait = !(state.reportingSubscriptions || []).length ? el('div', { class: 'card px-4 py-2 text-[12px] flex items-center gap-2', style: { color: 'var(--text-muted)' } },
