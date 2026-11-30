@@ -537,3 +537,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
      waiting on an office split.
 - Not changed: plan rows saved earlier with a typed name and no channel behind them stay as they are (re-add them to
   link them); budgets, rules and splits already saved.
+
+## 2026-11-30 · Spend setup → Marketing spend header trimmed
+- Per Isaac: the grey description, the year total at top right and the Copy reclass note button are removed. The
+  title and the "not assigned yet" line with its link to the QuickBooks tab stay. reclassNote / copyReclass stay in
+  the code, unused.

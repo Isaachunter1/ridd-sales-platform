@@ -132,11 +132,8 @@ function mktgSpendView() {
   const chanCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Marketing spend · ' + year),
-        el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'QuickBooks Advertising & Marketing, each payee under its channel. ' + (unRows.length ? '' : 'Every charge is sorted.') + (outYear ? ' ' + usd0(outYear) + ' is not marketing (below the total); the wages and incentives part is added to those tables.' : '')),
         unRows.length ? el('div', { class: 'text-[11px] mt-0.5 font-semibold', style: { color: '#B45309' } }, usd0(unYear) + ' from ' + unRows.length + (unRows.length === 1 ? ' payee is' : ' payees are') + ' not assigned yet and not shown here. ',
-          admin ? el('button', { class: 'underline', style: { color: 'var(--accent)' }, onclick: () => { state._spl = Object.assign(state._spl || {}, { year: String(year), month: '', grp: 'none', label: '', q: '' }); state._mktSub = 'ledger'; mountApp(); } }, 'Assign on the QuickBooks tab →') : null) : null),
-      outCats.length && admin ? el('button', { class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, title: 'Copies every backed-out charge this year, grouped by where it belongs, as a note for the controller', onclick: () => copyReclass() }, 'Copy reclass note') : null,
-      el('span', { class: (outCats.length && admin ? '' : 'ml-auto ') + 'text-sm font-black tabular-nums' }, usd0(yearTotal))),
+          admin ? el('button', { class: 'underline', style: { color: 'var(--accent)' }, onclick: () => { state._spl = Object.assign(state._spl || {}, { year: String(year), month: '', grp: 'none', label: '', q: '' }); state._mktSub = 'ledger'; mountApp(); } }, 'Assign on the QuickBooks tab →') : null) : null)),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel', false, { position: 'sticky', left: 0, zIndex: 2 }), ...MON.map(thM), th('Total', true))),
       el('tbody', {}, ...channels.flatMap(chRows), totRow('Total', [...MON.map((_, i) => monthTotal(i)), yearTotal]), ...outCats.map(outRow)))));
