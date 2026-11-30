@@ -3009,37 +3009,57 @@ function reportingWaterfall() {
     const legend = mix ? el('div', { class: 'flex flex-wrap gap-x-3 gap-y-1 text-[10px]', style: { color: 'var(--text-muted)' } },
       ...mix.KEYS.map(k => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: { width: '8px', height: '8px', borderRadius: '2px', background: mix.COLOR[k] === 'var(--text)' ? '#4B5563' : mix.COLOR[k], display: 'inline-block' } }), mix.LABEL[k]))) : null;
     const th2 = (t, help, withSep) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)' }, withSep ? sep : {}), title: help || '' }, t);
-    // The simple table (per Isaac, Nov 30 — "the churned column is confusing… I just want to see the numbers that are
-    // renewed, the ones that aren't, and then the total amounts that have cancelled and the ones that are still here").
-    // One row a start year, every number a count of CUSTOMERS:
-    //   Customers = Renewed + Not renewed = Cancelled + Still here.
-    // Renewed = bought a renewal (with a type picked: a renewal of that type, by their first renewal — customers who
-    // renewed another way are left out of the row so it still adds up). Not renewed = never bought one. Cancelled = no
-    // active plan left; Still here = at least one active plan. Under Cancelled and Still here, the split by renewed /
-    // not renewed with each group's own share. The four-stage view (line) stays in the code.
+    // The table (per Isaac, Nov 30). First cut: Renewed vs Not renewed over the whole start-year cohort. His note on
+    // seeing it: "are we accurately measuring the cohorts in the same way? We should be measuring the customers that
+    // have renewed and their LTV and tenure versus customers that don't renew… for the same year cohorts."
+    // The whole-cohort cut was not like for like: "not renewed" held everyone still inside a first contract (who has
+    // not had the chance to renew) and everyone who left before one ended, so a 2026 row read 0% renewed and the
+    // renewers always looked better simply for having lasted long enough to renew. Now the comparison is only between
+    // customers who REACHED THE RENEWAL POINT, from the same start year:
+    //   Renewed       = bought a renewal (with a type picked: of that type, by their first renewal)
+    //   Did not renew = reached the end of their first contract still a customer and never renewed
+    // Everyone else in the cohort is counted but kept out of the comparison: still inside a first contract, left
+    // before it ended, or never on a contract. Each side then reads the same way: still here today, cancelled,
+    // average tenure (first service to today, or to their last day), months stayed after the decision (renewal date /
+    // contract end), and an ESTIMATED lifetime value — each plan's yearly price × the years it ran, summed per
+    // customer. That is plan price over time, not dollars collected (payments are not in this data).
     const simple = (() => {
+      const YR = 365.25 * 86400000, ms = (d) => { if (!d) return null; const x = new Date(String(d).slice(0, 10) + 'T00:00').getTime(); return isNaN(x) ? null : x; };
+      const ltvOf = (c) => { let t = 0; for (const r of c.subs) { const a = ms(r.initial_service || r.sold_date); if (a == null) continue; const b = r.subscription_date_canceled ? ms(r.subscription_date_canceled) : nowMs; if (b == null || b <= a) continue; t += (Number(r.annual_recurring_value) || 0) * (b - a) / YR; } return t; };
       const by = new Map();
-      for (const c of lives.values()) { const y = _yr(c); if (!y) continue; const ren = !!c.firstRenewal; if (ren && selType && _typeOf(c.firstRenewal.row) !== selType) continue;
-        const g = by.get(y) || by.set(y, { ren: [], non: [] }).get(y); (ren ? g.ren : g.non).push(c); }
+      for (const c of lives.values()) { const y = _yr(c); if (!y) continue;
+        const g = by.get(y) || by.set(y, { ren: [], non: [], inC: [], early: [], noC: [], other: [] }).get(y);
+        if (c.firstRenewal) { (selType && _typeOf(c.firstRenewal.row) !== selType ? g.other : g.ren).push(c); continue; }
+        if (!c.firstContract) { g.noC.push(c); continue; }
+        if (semReachedContractEnd(c, nowMs)) g.non.push(c); else if (c.alive) g.inC.push(c); else g.early.push(c); }
       const pc = (n, d) => d ? (n / d * 100).toFixed(1) + '%' : '—';
+      const mo1 = (v) => v == null ? '—' : v.toFixed(1) + ' mo';
       const subsOf = (L) => L.flatMap(c => c.subs);
-      const cell = (n, d, color, onclick, strong) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top', style: sep }, el('span', { class: (strong ? 'font-black' : 'font-semibold') + (onclick ? ' cursor-pointer underline' : ''), style: { color }, onclick: onclick || null, title: onclick ? 'Click for the customers' : '' }, fmt.int(n)), d != null ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ' · ' + pc(n, d)) : null);
-      const split = (label, n, d, color, onclick) => el('div', { class: 'text-[11px]' + (onclick ? ' cursor-pointer' : ''), onclick: onclick || null, title: onclick ? 'Click for the customers' : '' }, el('span', { style: { color, fontWeight: '700' } }, label + ' '), el('span', { class: 'tabular-nums' }, fmt.int(n)), el('span', { style: { color: 'var(--text-muted)' } }, ' · ' + pc(n, d)));
-      const row = (label, g, strong) => { const ren = g.ren, non = g.non, all = ren.length + non.length; if (!all) return null;
-        const rGone = ren.filter(c => !c.alive), nGone = non.filter(c => !c.alive), rHere = ren.filter(c => c.alive), nHere = non.filter(c => c.alive);
-        const gone = rGone.length + nGone.length, here = rHere.length + nHere.length;
+      const S2 = (L, anchorOf) => { const o = stat(L, anchorOf); o.ltv = L.length ? L.reduce((t, c) => t + ltvOf(c), 0) / L.length : null; o.L = L; return o; };
+      const two = (a, b, small) => el('td', { class: 'px-3 py-2 align-top tabular-nums whitespace-nowrap', style: Object.assign({ opacity: small ? '.5' : '1' }, sep) },
+        el('div', {}, el('span', { class: 'text-[10px] font-bold', style: { color: C_REN, display: 'inline-block', width: '92px' } }, 'RENEWED'), a),
+        el('div', {}, el('span', { class: 'text-[10px] font-bold', style: { color: C_M2M, display: 'inline-block', width: '92px' } }, 'DID NOT RENEW'), b));
+      const num = (n, onclick) => el('span', { class: 'font-semibold' + (onclick ? ' cursor-pointer underline' : ''), onclick: onclick || null, title: onclick ? 'Click for the customers' : '' }, fmt.int(n));
+      const withPct = (n, d, onclick) => el('span', {}, num(n, onclick), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ' · ' + pc(n, d)));
+      const row = (label, g, strong) => { const all = g.ren.length + g.non.length + g.inC.length + g.early.length + g.noC.length + g.other.length; if (!all) return null;
+        const R = S2(g.ren, renAnchor), N = S2(g.non, endAnchor), elig = R.n + N.n, small = !strong && (R.n < MIN_N || N.n < MIN_N);
         const o = (t, L) => open(label + ' · ' + t, L.length, subsOf(L));
-        return el('tr', { class: 'border-t', style: { borderColor: strong ? 'var(--border-2)' : 'var(--border)', background: strong ? 'var(--card-2)' : undefined, borderTopWidth: strong ? '2px' : undefined } },
+        const rest = [[g.inC, 'still in first contract'], [g.early, 'left before it ended'], [g.noC, 'never on a contract'], [g.other, 'renewed another way']].filter(([L]) => L.length);
+        return el('tr', { class: 'border-t', style: { borderColor: strong ? 'var(--border-2)' : 'var(--border)', background: strong ? 'var(--card-2)' : undefined, borderTopWidth: strong ? '2px' : undefined }, title: small && elig ? 'Fewer than ' + MIN_N + ' customers on one side — read with care' : '' },
           el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, label),
-          cell(all, null, undefined, o('all customers', ren.concat(non)), true),
-          cell(ren.length, all, C_REN, o('renewed', ren)),
-          cell(non.length, all, C_M2M, o('not renewed', non)),
-          el('td', { class: 'px-3 py-2 align-top', style: sep }, el('div', { class: 'tabular-nums' }, el('span', { class: 'font-black cursor-pointer underline', onclick: o('cancelled', rGone.concat(nGone)), title: 'Click for the customers' }, fmt.int(gone)), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ' · ' + pc(gone, all))),
-            split('Renewed', rGone.length, ren.length, C_REN, o('renewed · cancelled', rGone)), split('Not renewed', nGone.length, non.length, C_M2M, o('not renewed · cancelled', nGone))),
-          el('td', { class: 'px-3 py-2 align-top', style: sep }, el('div', { class: 'tabular-nums' }, el('span', { class: 'font-black cursor-pointer underline', onclick: o('still here', rHere.concat(nHere)), title: 'Click for the customers' }, fmt.int(here)), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ' · ' + pc(here, all))),
-            split('Renewed', rHere.length, ren.length, C_REN, o('renewed · still here', rHere)), split('Not renewed', nHere.length, non.length, C_M2M, o('not renewed · still here', nHere)))); };
+          el('td', { class: 'px-3 py-2 align-top tabular-nums', style: sep }, el('div', {}, num(all, o('all customers', [].concat(g.ren, g.non, g.inC, g.early, g.noC, g.other)))),
+            ...rest.map(([L, t]) => el('div', { class: 'text-[10px] cursor-pointer whitespace-nowrap', style: { color: 'var(--text-muted)' }, onclick: o(t, L), title: 'Not part of the comparison — click for them' }, fmt.int(L.length) + ' ' + t))),
+          el('td', { class: 'px-3 py-2 align-top tabular-nums whitespace-nowrap', style: sep }, elig ? el('div', {}, num(elig, o('reached the renewal point', g.ren.concat(g.non)))) : el('span', { style: { color: 'var(--text-subtle)' } }, 'None yet'),
+            elig ? el('div', { class: 'text-[11px] font-black', style: { color: C_REN } }, pc(R.n, elig) + ' renewed') : null),
+          !elig ? el('td', { colspan: 6, class: 'px-3 py-2 align-top text-[11px]', style: Object.assign({ color: 'var(--text-subtle)' }, sep) }, 'Nobody from this year has reached the end of a first contract yet, so there is nothing to compare.') : null,
+          ...(elig ? [
+            two(num(R.n, o('renewed', g.ren)), num(N.n, o('did not renew', g.non)), small),
+            two(withPct(R.here, R.n, o('renewed · still here', g.ren.filter(c => c.alive))), withPct(N.here, N.n, o('did not renew · still here', g.non.filter(c => c.alive))), small),
+            two(withPct(R.left, R.n, o('renewed · cancelled', g.ren.filter(c => !c.alive))), withPct(N.left, N.n, o('did not renew · cancelled', g.non.filter(c => !c.alive))), small),
+            two(mo1(R.tenure), mo1(N.tenure), small), two(mo1(R.after), mo1(N.after), small),
+            two(R.ltv == null ? '—' : fmt.usd0(R.ltv), N.ltv == null ? '—' : fmt.usd0(N.ltv), small)] : [])); };
       const years = [...by.keys()].sort((a, b) => b.localeCompare(a));
-      const totG = { ren: years.flatMap(y => by.get(y).ren), non: years.flatMap(y => by.get(y).non) };
+      const totG = { ren: [], non: [], inC: [], early: [], noC: [], other: [] }; for (const y of years) for (const k in totG) for (const c of by.get(y)[k]) totG[k].push(c);
       return [...years.map(y => row(y, by.get(y), false)), row('All years', totG, true)].filter(Boolean);
     })();
     return el('div', { class: 'card overflow-hidden' },
@@ -3053,12 +3073,15 @@ function reportingWaterfall() {
             onchange: (e) => { state._renRetType = e.target.value; mountApp(); } },
             el('option', { value: '', selected: !selType }, 'All renewals · ' + fmt.int(allL.length)),
             ...renTypes.map(([k, n2]) => el('option', { value: k, selected: selType === k }, k + ' · ' + fmt.int(n2)))),
-        configInfoBtn('Renewal Retention', 'Each row is a start year: customers whose first service was in that year. Every number is a count of customers, since a renewal is a new plan on a customer who was already with us. Customers = Renewed + Not renewed = Cancelled + Still here. Renewed = bought a renewal. Not renewed = never bought one. Cancelled = no active plan left. Still here = at least one active plan. Under Cancelled and Still here, the split shows renewed and not renewed with each group’s own share. The picker reads one renewal type at a time, by the customer’s first renewal; customers who renewed another way are left out so the row still adds up. Sentricon is left out, and a customer counts once they have had a completed service.'))),
+        configInfoBtn('Renewal Retention', 'Each row is a start year: customers whose first service was in that year. The comparison is only between customers who reached the renewal point. Renewed = bought a renewal. Did not renew = reached the end of their first contract still a customer and never renewed. Customers still inside a first contract, who left before it ended, or who were never on a contract are counted under Customers but kept out of the comparison, since they have not faced the choice. Each side reads the same way: still here today, cancelled, average tenure (first service to today or to their last day), months stayed after the decision (renewal date, or contract end), and estimated lifetime value (each plan’s yearly price × the years it ran, summed per customer — plan price over time, not dollars collected). A side with fewer than ' + MIN_N + ' customers is greyed. The picker reads one renewal type at a time, by the customer’s first renewal. Sentricon is left out, and a customer counts once they have had a completed service.'))),
       el('div', { class: 'scroll-x' },
         el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
           el('thead', {}, el('tr', {},
-            th2('Start year'), th2('Customers', 'Customers whose first service was in that year', true), th2('Renewed', 'Bought a renewal' + (selType ? ' of this type (by their first renewal)' : ''), true), th2('Not renewed', 'Never bought a renewal', true),
-            th2('Cancelled', 'No active plan left — total, then split by renewed / not renewed with each group’s own share', true), th2('Still here', 'At least one active plan — total, then split by renewed / not renewed with each group’s own share', true))),
+            th2('Start year'), th2('Customers', 'Everyone whose first service was in that year, with the ones kept out of the comparison listed under it', true),
+            th2('Reached renewal point', 'Renewed, or reached the end of a first contract still a customer — and the share of them who renewed', true),
+            th2('Customers', 'How many on each side of the comparison', true), th2('Still here', 'Still have an active plan today', true), th2('Cancelled', 'No active plan left', true),
+            th2('Avg tenure', 'First service to today, or to their last day', true), th2('Stayed after', 'Months as a customer after the decision: the renewal date, or the end of the first contract', true),
+            th2('Est. lifetime value', 'Each plan’s yearly price × the years it ran, summed per customer and averaged. Plan price over time, not dollars collected', true))),
           el('tbody', {}, ...simple))));
   })();
 

@@ -449,3 +449,20 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   payee + memo rule Spend setup saves, company-wide. Naming an agency still happens on Spend setup.
 - Office × channel table: CAC is now "CAC $" (spend ÷ new sales) and "CAC %" is added (spend ÷ new revenue), both
   blank under 5 sales; they come first and CAC $ is the default measure.
+
+## 2026-11-30 · Renewal Retention: like-for-like comparison, with tenure and estimated lifetime value
+- Isaac: "are we accurately measuring the cohorts in the same way? We should be measuring the customers that have
+  renewed and their LTV and tenure versus customers that don't renew… for the same year cohorts."
+- The whole-cohort cut was not like for like: "not renewed" held customers still inside a first contract and ones who
+  left before it ended, neither of whom faced the choice. The comparison is now only between customers from the same
+  start year who reached the renewal point: Renewed (bought a renewal) vs Did not renew (reached the end of a first
+  contract still a customer, never renewed — semReachedContractEnd). The rest of the cohort is counted under
+  Customers and listed (still in first contract, left before it ended, never on a contract, renewed another way when
+  a type is picked) but kept out of the comparison.
+- Both sides read the same way: customers, still here, cancelled, average tenure, months stayed after the decision
+  (renewal date / first contract end), estimated lifetime value. All from the existing semantic metrics.
+- Estimated lifetime value = each plan's yearly price (annual_recurring_value) × the years it ran (first service to
+  cancel date or today), summed per customer, averaged. It is plan price over time, NOT dollars collected: payments
+  are not in this data. Labelled "Est." on screen. Swap for collected revenue if that is ever loaded.
+- Known lean, not corrected: renewers renew up to two months before contract end, so "stayed after" starts a little
+  earlier for them than for the other side.
