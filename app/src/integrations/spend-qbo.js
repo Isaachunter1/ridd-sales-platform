@@ -153,6 +153,19 @@ function _spqGoogleAccts(year) {
   }
   return out;
 }
+// Automatic channel for a payee no rule knows (per Isaac, Nov 30 — "I don't want to have to add channels by hand it
+// should all be automatic"): when the payee's name contains a live channel's name as whole words ("Skeduled LLC" →
+// Skeduled; "Bingham Print" does not hit Bing), the charge goes to that channel. The row says so under "Why it landed
+// there", and a pick on the row still overrides it. Names under 4 letters are not matched.
+function _spqLiveMatch(payee) {
+  const p = String(payee || '').toLowerCase(); if (!p) return '';
+  let M = _spqLiveMatch._m;
+  if (!M || M.src !== state.sources) { const list = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []).filter(c => c.replace(/[^a-z0-9]/gi, '').length >= 4)
+      .sort((a, b) => b.length - a.length).map(c => [c, new RegExp('(^|[^a-z0-9])' + c.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').join('[^a-z0-9]*') + '([^a-z0-9]|$)')]);
+    M = _spqLiveMatch._m = { src: state.sources, list }; }
+  const hit = M.list.find(([, rx]) => rx.test(p));
+  return hit ? hit[0] : '';
+}
 // One QuickBooks line → { prov, how, acct? }.
 function _spqClassify(line, m, gAccts, ym) {
   const [, payee, memo] = line;
@@ -174,6 +187,8 @@ function _spqClassify(line, m, gAccts, ym) {
   // is $0 here unless a vendor is picked for it above.
   if (pv === 'Sellify') return { prov: SPQ_SKIP, how: 'Sellify is a technician campaign — left out of marketing (per Isaac, Nov 9)' };
   if (pv) return { prov: pv, how: 'payee' };
+  const lv = _spqLiveMatch(payee);
+  if (lv) return { prov: lv, how: 'payee name matches the FieldRoutes source ' + lv };
   return { prov: '', how: '' };
 }
 // Shares {BRANCH: weight} for a provider in a month, and how they were found.
@@ -210,7 +225,7 @@ function spqAllocMonth(ym) {
   if (!raw || !raw.length) return null;
   const m = _spqStore(), y = Number(ym.slice(0, 4));
   const BL = _mktgBranchList(y), branches = BL.all;
-  const sig = [ym, raw.length, JSON.stringify(m.qbRules), JSON.stringify(m.qbLineRules), JSON.stringify(m.qbAlloc), JSON.stringify((m.spend || {})[ym] || {}), JSON.stringify(m.spendEvenBranches || {}), (state._adSpend && state._adSpend[y] && state._adSpend[y].pulledAt) || '', JSON.stringify(typeof adCampaignOfficeMap === 'function' ? adCampaignOfficeMap() : {}), JSON.stringify(typeof adMetroMap === 'function' ? adMetroMap() : {}), branches.join('|')].join('§');
+  const sig = [ym, raw.length, (state.sources || []).length, JSON.stringify(m.qbRules), JSON.stringify(m.qbLineRules), JSON.stringify(m.qbAlloc), JSON.stringify((m.spend || {})[ym] || {}), JSON.stringify(m.spendEvenBranches || {}), (state._adSpend && state._adSpend[y] && state._adSpend[y].pulledAt) || '', JSON.stringify(typeof adCampaignOfficeMap === 'function' ? adCampaignOfficeMap() : {}), JSON.stringify(typeof adMetroMap === 'function' ? adMetroMap() : {}), branches.join('|')].join('§');
   state._spqMemo = state._spqMemo || {};
   if (state._spqMemo[ym] && state._spqMemo[ym].sig === sig) return state._spqMemo[ym].v;
   const gAccts = _spqGoogleAccts(y);

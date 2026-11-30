@@ -566,3 +566,16 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Live sources on Nov 30 give: Angi, AppLovin, Baton, Bing, Click Thesis, DoLead, ElectGen, Facebook, FlowBridge,
   Google Ads, Google Local Services, Marchex, Service Direct, Skeduled, Yelp. Gone from the list: 6 Brothers,
   Click-To-Buy, eLocal, Pest Net, Sellify (hidden in FieldRoutes). A charge already counted to one of those keeps it.
+
+## 2026-11-30 · Channels are automatic: no hand-added channels, payees matched to FieldRoutes sources
+- Isaac: "I don't want to have to add channels by hand it should all be automatic."
+- "+ New channel…" is gone from the QuickBooks tab's Counted as picker. Media plan's Add channel is a pick list of
+  the app's channels, not a text box. Channels come from FieldRoutes sources (see the entry above); ones added by
+  hand earlier stay.
+- A QuickBooks charge no rule recognises now goes to a live channel when the PAYEE name contains that channel's name
+  as whole words (_spqLiveMatch; names of 4+ letters; payee only, never the memo). Checked: "Skeduled LLC" → Skeduled,
+  "CLICKTHESIS.COM" → Click Thesis, "Bing Ads" → Bing; "Bingham Printing", "Evangeline Co", "Kixie" match nothing.
+  The row's "Why it landed there" reads "payee name matches the FieldRoutes source X". A pick on the row overrides it.
+- Effect on numbers: any charge sitting in "Not assigned yet" whose payee matches moves onto that channel in every
+  month, so channel spend and CAC rise by those dollars. Saved picks are not touched.
+- "+ New agency…" stays: an agency has no FieldRoutes source to come from.

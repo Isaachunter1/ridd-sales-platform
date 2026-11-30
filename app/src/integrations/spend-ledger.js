@@ -86,10 +86,9 @@ function mktgSpendLedgerView() {
         if (v === SPQ_AG_NEW) { const n = window.prompt('Agency name (e.g. ROR, Incline Marketing):'); if (!n || !n.trim()) { mountApp(); return; } spqSetAgency(ym, L, n, false); return; }
         if (v.indexOf(SPQ_AG) === 0) { spqSetAgency(ym, L, v.slice(SPQ_AG.length), false); return; }
         if (v.indexOf(SPQ_SKIP + ':') === 0) { spqSetSkip(ym, L, v.slice(SPQ_SKIP.length + 1), false); return; }
-        if (v === SPQ_NEW) { v = spqAskNewVendor(); if (!v) { mountApp(); return; } }
         spqSetRule(ym, L, v, false); } },
       el('option', { value: '', selected: !cur, disabled: true }, 'What is this charge?'),
-      el('optgroup', { label: 'Marketing — which channel' }, ...[...new Set(chanOpts.concat(L.prov && L.prov !== SPQ_SKIP && L.prov !== SPQ_TOOLS ? [L.prov] : []))].sort().map(c => el('option', { value: c, selected: cur === c }, c)), el('option', { value: SPQ_NEW }, '+ New channel…')),
+      el('optgroup', { label: 'Marketing — which channel' }, ...[...new Set(chanOpts.concat(L.prov && L.prov !== SPQ_SKIP && L.prov !== SPQ_TOOLS ? [L.prov] : []))].sort().map(c => el('option', { value: c, selected: cur === c }, c))),   // no "+ New channel" (per Isaac, Nov 30): channels come from FieldRoutes on their own
       el('optgroup', { label: 'Marketing — agency (spread with the media)' },
         ...(typeof spqAgencies === 'function' ? spqAgencies() : []).map(a => el('option', { value: SPQ_AG + a, selected: cur === SPQ_AG + a }, a)),
         cur === SPQ_TOOLS ? el('option', { value: SPQ_TOOLS, selected: true }, 'Agency — not named yet') : null,
