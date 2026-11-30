@@ -549,3 +549,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 ## 2026-11-30 · Spend setup: Wages table fits its card
 - Per Isaac ("shrink so I cant slide horizontally"). Fixed column layout: name 170px, total 88px, the twelve months
   share the rest and each wage box fills its month. It still scrolls sideways under 1040px of card width.
+
+## 2026-11-30 · Incentives: empty because nothing has been added since the cut-over; inactive reps keep their history
+- Checked live: riddcoin_ledger holds 11 rows; all 9 adds are dated before the Nov 18 17:30 UTC cut-over (the DashP
+  carry-over), so none count and the Incentives table is rightly empty. No QuickBooks charge is tagged Incentives.
+- rcIncentivesMonth counted only reps who are active today, so a rep going inactive would have removed their past
+  adds from earlier months' CAC. It now goes by role, active or not. No number changes today.
