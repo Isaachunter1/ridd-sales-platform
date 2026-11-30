@@ -253,7 +253,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     !A ? 'No QuickBooks spend loaded for ' + lbl + ' yet, so Spend, CAC $ and CAC % are blank.'
       : loose ? fmt.usd0(loose) + ' of ' + fmt.usd0(A.total) + ' QuickBooks marketing spend this month is not on a channel yet, so it is missing from every CAC here.'
       : 'All ' + fmt.usd0(A.total) + ' of QuickBooks marketing spend this month is placed.',
-    A && admin ? el('button', { class: 'underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'ledger'; mountApp(); } }, loose ? 'Assign it on the QuickBooks tab →' : 'QuickBooks tab →') : null);
+    A && admin ? el('button', { class: 'underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._spl = Object.assign(state._spl || {}, { year: ym.slice(0, 4), month: ym, grp: loose ? 'none' : '', label: '', q: '' }); state._mktSub = 'ledger'; mountApp(); } }, loose ? 'Assign it on the QuickBooks tab →' : 'QuickBooks tab →') : null);
   const line = (k, c, budget, r, strong) => { const used = budget ? c.spend / budget : null, over = used != null && used >= 1, cac = c.s > 0 && c.spend > 0 ? c.spend / c.s : null;
     return el('tr', { class: 'border-t', style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
       el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k),

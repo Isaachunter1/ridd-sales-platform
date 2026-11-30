@@ -523,3 +523,17 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   spqSetAgency), company-wide.
 - Not carried over: picking "left out" on Spend setup used to copy a reclass note for that payee straight away. The
   "Copy reclass note" button on Spend setup still copies the whole year's note.
+
+## 2026-11-30 · Marketing tabs wired together (Dashboard, Media plan, Spend setup, QuickBooks)
+- Isaac: "wire all those tabs up however we need to so they are all communicating properly". All four already read
+  one allocation (spqAllocMonth) and one plan (mkpPlan). Three places where a change on one tab did not reach another:
+  1. Moving a charge between two existing channels left the Dashboard's month cells stale: its cache key held the
+     month total and channel names, not each channel's dollars. The key now holds the dollars and the unassigned
+     amount, and every pick (spqSetRule / spqSetRules) clears that cache.
+  2. A channel typed as a new name on Media plan had no app channel behind it, so no QuickBooks charge could be
+     counted to it and it never got actuals. It is now registered as a channel (spqAddVendor) when added.
+  3. Links between tabs now carry context: Channel metrics → QuickBooks opens that month on the unassigned charges;
+     Spend setup → QuickBooks opens that year on the unassigned charges; QuickBooks → Spend setup when a channel is
+     waiting on an office split.
+- Not changed: plan rows saved earlier with a typed name and no channel behind them stay as they are (re-add them to
+  link them); budgets, rules and splits already saved.
