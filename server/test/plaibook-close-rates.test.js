@@ -1,7 +1,7 @@
 // Plaibook payload parsers pinned on the shapes the MCP returned on Nov 7 2026. Run: npm test --workspace server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSalesKpis, parseSalesKpisTable, parseRecords, recordCount, PlaibookMcp } from '../services/pay/functions/plaibookMcp.js';
+import { parseSalesKpis, parseSalesKpisTable, parseRecords, recordCount, PlaibookMcp, parseAggregateKpis, parseListCounts, parseSaleRows, replyRows, replyCut, figText } from '../services/pay/functions/plaibookMcp.js';
 import { tvWindow, tvWindows, TV_RANGE_IDS } from '../services/pay/functions/tvWindows.js';
 
 const kpis = { metadata: { action: 'query_sales_kpis', metrics: {
@@ -99,4 +99,49 @@ test('parseSalesKpis: the team-level table (no groupBy) keeps the "team" row', (
   const txt = '| group | opportunities | qualified | sold | close rate | revenue |\n|---|---|---|---|---|---|\n| team | 2,401 | 1,157 | 420 | 36.3% (420/1157) | $301,252.89 from 380 sales |\n';
   const rows = parseSalesKpis(txt);
   assert.equal(rows.length, 1); assert.equal(rows[0].name, 'team'); assert.deepEqual([rows[0].rate, rows[0].sold, rows[0].qualified, rows[0].opportunities], [0.363, 420, 1157, 2401]);
+});
+
+
+// ── Nov 30 2026: the `aggregate` / `list` tools that replaced query_sales_kpis / query_opportunities ──
+// Shapes copied from the live replies (customer names and phones here are made up).
+const aggText = 'Read every record at the company: 3 rows. Saved as r1: it names no sales. The sales these figures count are a sale list with where [{"fact":"onSalesPages"}], its figure\'s fact and window.on, and for one row its group\'s own condition.\n'
+  + 'Each column\'s highest and lowest, every tie named: closeRate: highest No seated rep, lowest Drew Sauer.\n'
+  + '[{"rep":"Drew Sauer","closeRate":"[53.8% (107/199)](metric:abc123)","opportunities":"[487](metric:d4)","qualified":"208","revenue":"[$79,881.32](metric:r9)","sold":"[116](metric:s1)"},'
+  + '{"rep":"Pere Le Sueur","closeRate":"40.7% (24/59)","opportunities":"125","revenue":"$17,868.57","sold":"24"},'
+  + '{"rep":"No seated rep","closeRate":"55.6% (25/45)","opportunities":"43","revenue":"$0.00","sold":"0"}]';
+
+test('figText: the text out of a metric link, plain text untouched', () => {
+  assert.equal(figText('[53.8% (107/199)](metric:abc123)'), '53.8% (107/199)');
+  assert.equal(figText('$79,881.32'), '$79,881.32');
+  assert.equal(figText('[39.5% (481/1217)'), '39.5% (481/1217)');
+});
+
+test('parseAggregateKpis: one row per rep from the close-rate fraction, links read, no-seat row dropped', () => {
+  const rows = parseAggregateKpis(aggText);
+  assert.equal(rows.length, 2);
+  const drew = rows.find(r => r.name === 'Drew Sauer');
+  assert.deepEqual({ rate: drew.rate, sold: drew.sold, qualified: drew.qualified, revenue: drew.revenue, opportunities: drew.opportunities, deals: drew.deals }, { rate: 0.538, sold: 107, qualified: 199, revenue: 79881.32, opportunities: 487, deals: 116 });
+  assert.equal(rows.find(r => r.name === 'Pere Le Sueur').rate, 0.407);
+});
+
+test('parseAggregateKpis: an ungrouped read is one Team row', () => {
+  const rows = parseAggregateKpis('Read every record at the company: 1 rows.\n[{"closeRate":"39.5% (481/1217)","opportunities":"2,580","revenue":"$320,076.13","sold":"481"}]');
+  assert.deepEqual(rows, [{ name: 'Team', rate: 0.395, sold: 481, qualified: 1217, revenue: 320076.13, opportunities: 2580, deals: 481 }]);
+});
+
+test('replyRows: the where-clause in the prose is not mistaken for the rows', () => {
+  assert.equal(replyRows(aggText).length, 3);
+  assert.deepEqual(replyRows('Read every record: 0 rows.\n[]'), []);
+});
+
+test('parseListCounts + parseSaleRows + replyCut: the three drill lists', () => {
+  assert.deepEqual(parseListCounts('x\n[{"rep":"Drew Sauer","qnc":123,"unq":275},{"rep":"AI receptionist","qnc":3,"unq":0}]')['drew sauer'], { qnc: 123, unq: 275 });
+  const sold = 'Read every record at the company: 2 rows, the first of more that match: say the answer is partial.\n[{"id":"a1","rep":"Drew Sauer","status":"sold","customerPhone":"+15550100001","serviceLine":"general_pest","value":851.57,"customer":"Pat Example"},{"id":"a2","rep":"Drew Sauer","status":"sold","customerPhone":"+15550100002","serviceLine":"rodent_wildlife","value":631.57,"customer":"Unknown"}]';
+  assert.equal(replyCut(sold), true);
+  const planOf = (x) => x.phone === '+15550100001' ? 'Home Pest Plan' : null;
+  assert.deepEqual(parseSaleRows(sold, 'closed', planOf), [{ name: 'Pat Example', sub: 'Home Pest Plan', phone: '+15550100001', id: 'a1' }, { name: 'Unnamed lead · 5550100002', sub: 'Rodent · $632', phone: '+15550100002', id: 'a2' }]);
+  const qnc = 'x\n[{"id":"b1","status":"qualified, open","customerPhone":"+15550100003","notSoldReason":"obj:Wants to Shop Around","customer":"Unknown"},{"id":"b2","status":"booked, not yet sold","notSoldReason":"no_reason_recorded","customer":"Sam Example"},{"id":"b3","status":"qualified, open","notSoldReason":"obj:Unassigned","customer":"Lee Example"}]';
+  assert.deepEqual(parseSaleRows(qnc, 'qualified_not_closed').map(r => r.sub), ['Still open · Wants to Shop Around', 'Booked · not sold yet', 'Still open']);
+  const unq = 'x\n[{"id":"c1","status":"lost","unqualifiedReason":"out_of_area","closureReason":"disqualified","customer":"Kim Example"},{"id":"c2","status":"contacted, not qualified","unqualifiedReason":null,"closureReason":"unknown","customer":"Unknown"}]';
+  assert.deepEqual(parseSaleRows(unq, 'unqualified').map(r => r.sub), ['Out of area', 'Unqualified']);
 });

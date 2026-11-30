@@ -579,3 +579,22 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Effect on numbers: any charge sitting in "Not assigned yet" whose payee matches moves onto that channel in every
   month, so channel spend and CAC rise by those dollars. Saved picks are not touched.
 - "+ New agency…" stays: an agency has no FieldRoutes source to come from.
+
+## 2026-11-30 · Plaibook close rates: job moved to Plaibook's new `aggregate` / `list` tools
+- Plaibook replaced query_sales_kpis / query_opportunities (the hourly job failed with "Tool query_sales_kpis not
+  found"). Plaibook's note to Isaac gave the two new calls; the reply shapes were read live through the Plaibook
+  connector on Nov 30 and the parsers are pinned on them (server/test/plaibook-close-rates.test.js).
+- Close rate by rep = aggregate { record sale, groupBy rep, figures close_rate / deals_won / total_revenue /
+  total_opportunities }. rate, sold and qualified are still the close rate's own fraction ("53.8% (107/199)").
+  A figure can arrive as a markdown link ([text](metric:ref)); the text is taken out first.
+- The three TV lists = list { record sale } on the Sales pages for the credited rep: Closed = `sold` fact dated by
+  the day it sold; Qualified, not closed = `qualifiedNotSold` and Unqualified = `unqualified`, both dated by the day
+  the lead arrived. Plaibook's own definitions (its KPI glossary); nothing re-derived here.
+- Each list holds at most 200 rows (Plaibook's limit; was 250, and unlimited for the pay window). The count beside it
+  is the full number: the Sales card's count for Closed, Plaibook's count for the other two.
+- Known difference, shown as Plaibook gives it: the Closed list counts every sale made in the window (116 for one
+  rep in November) while the close rate's numerator leaves out leads Plaibook's close-rate rules exclude (107).
+- Department close rate by month = the same figures, not grouped.
+- Checked: unit tests (12) and a dry run of the whole job against a stand-in server. NOT yet run against Plaibook
+  from Cloud Run with the service key.
+- No pay rule changed: the close-rate bonus still reads the rate this job saves.
