@@ -483,3 +483,12 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Confirmed, no code change: leads are counted per opportunity (a resubmission through another channel counts for
   that channel, the sale goes to the newest); booked = initial appointment scheduled or completed in FieldRoutes,
   the one definition every Marketing table already uses.
+
+## 2026-11-30 · Plaibook close rates: stale since Nov 13; the job now names the tools the key can see
+- Found: app_settings.close_rates / close_rates_tv last pulled Nov 13 22:17 UTC; close_rates_dept never written. The
+  old key was destroyed, the Cloud Scheduler entry was paused. Isaac added the new key (secret version 2), deployed a
+  new Cloud Run revision and resumed the scheduler on Nov 30.
+- The 18:17 UTC run then authenticated but failed: "MCP error -32602: Tool query_sales_kpis not found". The key works;
+  the tool the job calls is not offered to it.
+- plaibookMcp.call: when a tool is not found, the error now ends with the tool names the key can see (tools/list), so
+  job_runs says what to call instead. No parsing or rate logic changed; the last saved rates stay in place.

@@ -48,11 +48,23 @@ export class PlaibookMcp {
     await this.rpc('notifications/initialized', {}, { notify: true });
     this.ready = true;
   }
+  // The tool names this key can see, as a suffix for an error message. Never throws.
+  async toolNames() {
+    try { const r = await this.rpc('tools/list', {}); const n = ((r && r.tools) || []).map(t => t && t.name).filter(Boolean); return ' · tools this key can see (' + n.length + '): ' + (n.join(', ') || 'none'); }
+    catch (e) { return ' · tools/list also failed: ' + String(e && e.message || e).slice(0, 120); }
+  }
   // tools/call → the tool's JSON payload (its text content parsed), or the raw content.
   async call(name, args) {
     await this.init();
-    const res = await this.rpc('tools/call', { name, arguments: args });
-    if (res && res.isError) throw new Error('Plaibook ' + name + ': ' + JSON.stringify(res.content || res).slice(0, 300));
+    let res;
+    try { res = await this.rpc('tools/call', { name, arguments: args }); }
+    catch (e) { if (/not found|unknown tool/i.test(String(e && e.message))) throw new Error(String(e.message) + (await this.toolNames())); throw e; }
+    if (res && res.isError) {
+      const msg = 'Plaibook ' + name + ': ' + JSON.stringify(res.content || res).slice(0, 300);
+      // A tool this job calls is gone (Nov 30 2026 — "Tool query_sales_kpis not found" after the key rotation): say which
+      // tools this key CAN see, so the job_runs error names the fix instead of only the miss.
+      throw new Error(/not found|unknown tool/i.test(msg) ? msg + (await this.toolNames()) : msg);
+    }
     const text = ((res && res.content) || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
     try { return JSON.parse(text); } catch (e) { const sc = res && res.structuredContent; return sc && sc.metadata ? sc : text; }   // the live server answers in prose; the parsers read both
   }
