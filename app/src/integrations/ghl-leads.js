@@ -34,6 +34,8 @@ const GHL_AUTO_RULES = [
   [/flow ?bridge/, 'FlowBridge'],
   [/click ?thesis/, 'Click Thesis'],
   [/win[- ]?back/, 'Win-Back'],                 // win-back drip leads (per Isaac, Nov 23)
+  [/skeduled/, 'Skeduled'],                    // added in FieldRoutes Nov 20 — so "Skeduled | Office" lands on the FieldRoutes source's row
+  [/app ?lovin/, 'AppLovin'],                  // added in FieldRoutes Nov 26
   [/chat ?gpt/, 'Organic'],
   [/^google\s*\|/, 'Organic'],                // 'Google | Office' = Google Reserve, organic (per Isaac, Nov 19)
   [/click[- ]?to[- ]?buy/, 'Click-To-Buy'],    // the old online booker, before PestBooker
