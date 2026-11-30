@@ -85,9 +85,26 @@ function spqAddVendor(name) {
 function spqAskNewVendor() { const n = window.prompt('New vendor / channel name (e.g. 6 Brothers):'); return n ? spqAddVendor(n) : ''; }
 // Every lead vendor the app already knows as a source is a channel here too (per Isaac, Nov 24 — Yelp was missing):
 // the FieldRoutes / Pest AI source list, less the ones that are not somebody we pay (Inside Sale, Referral, Website…).
+// Nov 30 (per Isaac — "how are you checking for new channels that we add to the marketing mix?"): it was not checking;
+// the list was a fixed set of names, so a source added in FieldRoutes (Skeduled, Click Thesis, AppLovin…) never showed
+// and retired ones (Sellify, Click-To-Buy…) always did. Now the list is read from the FieldRoutes sources the RevHawk
+// sync keeps (state.sources): every source that is visible in FieldRoutes, sits in the Office Staff department and is
+// somebody we pay — under its channel name. Plus the channels added by hand here or on the Media plan, and the three
+// ad platforms. The fixed list only stands in until the sources have loaded.
+const SPQ_NOT_A_VENDOR = /^(organic|referral|unknown( source)?|unspecified|direct|door to door|current customer|pest ?booker|click-to-buy|gbp|google business( profile)?|main office( number)?|phone|website|inside sale|miscellaneous|win[- ]?back|agency)$|^renewal\b|\brenewal$|upsell/i;
 function spqChannelOptions() { const m = _spqStore();
-  const known = typeof IS_SOURCES !== 'undefined' ? [...IS_SOURCES].filter(c => !/^(Inside Sale|Miscellaneous|Referral|Unknown Source|Website)$/.test(c)) : [];
-  return [...new Set([...(m.channels || []), ...known, 'Google Ads', 'Google Local Services', 'Facebook'])].sort(); }
+  const live = (state.sources || []).filter(x => x && x.fr_source_id && String(x.name || '').trim());
+  let known;
+  if (live.length) {
+    known = [];
+    for (const x of live) { if (x.fr_visible === false || x.is_active === false || x.is_renewal) continue; const n = String(x.name).trim();
+      const ch = typeof frChannelOf === 'function' ? frChannelOf(n) : n;
+      if (!ch || SPQ_NOT_A_VENDOR.test(ch) || (typeof GHL_NOT_LEAD !== 'undefined' && ch === GHL_NOT_LEAD)) continue;
+      if (typeof mktgChannelShown === 'function' && !mktgChannelShown(ch)) continue;
+      if (typeof mktgChannelHidden === 'function' && mktgChannelHidden(ch)) continue;
+      known.push(ch); }
+  } else known = typeof IS_SOURCES !== 'undefined' ? [...IS_SOURCES].filter(c => !/^(Inside Sale|Miscellaneous|Referral|Unknown Source|Website)$/.test(c)) : [];
+  return [...new Set([...(m.channels || []), ...known, 'Google Ads', 'Google Local Services', 'Facebook'])].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())); }
 // Charges in the Advertising & Marketing account that are not marketing (per Isaac, Nov 24 — Ruth's Chris is an
 // incentive, Kixie is technology, Wave is consulting): backed out of marketing spend, with where they belong, so the
 // list can go to the bookkeeper to reclass. The rule itself stays SPQ_SKIP; the reason is kept beside it.

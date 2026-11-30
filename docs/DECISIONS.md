@@ -555,3 +555,14 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   carry-over), so none count and the Incentives table is rightly empty. No QuickBooks charge is tagged Incentives.
 - rcIncentivesMonth counted only reps who are active today, so a rep going inactive would have removed their past
   adds from earlier months' CAC. It now goes by role, active or not. No number changes today.
+
+## 2026-11-30 · Channel pick list reads FieldRoutes sources, not a fixed list
+- Isaac: "how are you checking for new channels that we add to the marketing mix?" It was not: spqChannelOptions was
+  a hand-written list (IS_SOURCES), so new FieldRoutes sources never appeared and retired ones always did.
+- Now: every FieldRoutes source that is visible, active in the app, not a renewal, in the Office Staff department and
+  a vendor we pay (not Organic, Referral, Door to Door, Miscellaneous, Win-Back, upsells, PestBooker…) — under its
+  channel name — plus channels added by hand (QuickBooks tab or Media plan) and Google Ads / Google Local Services /
+  Facebook. Used by the QuickBooks tab, Spend setup and Media plan's Add channel.
+- Live sources on Nov 30 give: Angi, AppLovin, Baton, Bing, Click Thesis, DoLead, ElectGen, Facebook, FlowBridge,
+  Google Ads, Google Local Services, Marchex, Service Direct, Skeduled, Yelp. Gone from the list: 6 Brothers,
+  Click-To-Buy, eLocal, Pest Net, Sellify (hidden in FieldRoutes). A charge already counted to one of those keeps it.
