@@ -37,6 +37,7 @@ const GHL_AUTO_RULES = [
   [/skeduled/, 'Skeduled'],                    // added in FieldRoutes Nov 20 — so "Skeduled | Office" lands on the FieldRoutes source's row
   [/app ?lovin/, 'AppLovin'],                  // added in FieldRoutes Nov 26
   [/chat ?gpt/, 'Organic'],
+  [/\bgbp\b|google business|google my business/, 'Organic'],   // Google Business Profile is Organic (per Isaac, Nov 30)
   [/^google\s*\|/, 'Organic'],                // 'Google | Office' = Google Reserve, organic (per Isaac, Nov 19)
   [/click[- ]?to[- ]?buy/, 'Click-To-Buy'],    // the old online booker, before PestBooker
   [/organic|direct traffic|social media|referral|ridd form|website|vip marketing|pest lead form/, 'Organic'],

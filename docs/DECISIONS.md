@@ -437,3 +437,58 @@ and Still here the split by renewed / not renewed with each group's own share. C
 Cancelled + Still here. Renewed = bought a renewal; Cancelled = no active plan left. With a renewal type picked,
 Renewed is that type (by first renewal) and customers who renewed another way are left out so the row adds up.
 The stage definitions and the old row builder stay in the code, unused.
+
+## 2026-11-30 · Marketing: QuickBooks lines tab; CAC $ and CAC % lead the office × channel table
+Per Isaac: CAC % and CAC $ by channel are the numbers that matter most, and they are only right if spend is
+allocated right — "we should probably have a QuickBooks line item tab under Marketing so I can look at spend".
+- New tab, Marketing → QuickBooks lines (admins only): every charge in the Advertising & Marketing account, one row
+  each — date, payee, memo, QuickBooks account, amount, what it is counted as (channel, agency, wages, incentives,
+  left out, waiting on an office, not placed), why it landed there, and the offices that channel's dollars go to
+  that month. Tiles total each bucket and filter the list; search, month, bucket and sort pickers; CSV. The rows are
+  spqAllocMonth's own lines, so this page and CAC cannot disagree. Admins can change "Counted as" in place: the same
+  payee + memo rule Spend setup saves, company-wide. Naming an agency still happens on Spend setup.
+- Office × channel table: CAC is now "CAC $" (spend ÷ new sales) and "CAC %" is added (spend ÷ new revenue), both
+  blank under 5 sales; they come first and CAC $ is the default measure.
+
+## 2026-11-30 · Renewal Retention: like-for-like comparison, with tenure and estimated lifetime value
+- Isaac: "are we accurately measuring the cohorts in the same way? We should be measuring the customers that have
+  renewed and their LTV and tenure versus customers that don't renew… for the same year cohorts."
+- The whole-cohort cut was not like for like: "not renewed" held customers still inside a first contract and ones who
+  left before it ended, neither of whom faced the choice. The comparison is now only between customers from the same
+  start year who reached the renewal point: Renewed (bought a renewal) vs Did not renew (reached the end of a first
+  contract still a customer, never renewed — semReachedContractEnd). The rest of the cohort is counted under
+  Customers and listed (still in first contract, left before it ended, never on a contract, renewed another way when
+  a type is picked) but kept out of the comparison.
+- Both sides read the same way: customers, still here, cancelled, average tenure, months stayed after the decision
+  (renewal date / first contract end), estimated lifetime value. All from the existing semantic metrics.
+- Estimated lifetime value = each plan's yearly price (annual_recurring_value) × the years it ran (first service to
+  cancel date or today), summed per customer, averaged. It is plan price over time, NOT dollars collected: payments
+  are not in this data. Labelled "Est." on screen. Swap for collected revenue if that is ever loaded.
+- Known lean, not corrected: renewers renew up to two months before contract end, so "stayed after" starts a little
+  earlier for them than for the other side.
+
+## 2026-11-30 · PestBooker is never a lead channel; GBP is Organic; By rep is its own button
+- Isaac: "Pestbooker should not count as a lead channel. Pestbooker should be a sales rep." Before, a PestBooker
+  opportunity counted as a PestBooker lead (the row was only hidden). Now, in mkpAllLeads: a PestBooker stamp after
+  another source is not a new touch; an opportunity that starts as PestBooker takes its contact's source when the
+  contact was made in the 30 days before it, otherwise Organic (went straight to the website and booked). The lead
+  keeps its "PestBooker | Office" label in the drill-down. Sales are untouched: they still go by the FieldRoutes
+  source, and Auditing → Attribution → PestBooker still lists sales sourced PestBooker.
+- Pest Booker is an Office Staff employee in FieldRoutes (one per office), so its sales already appear as a rep row
+  in Marketing → By rep. The sales dashboard was not changed (rep / technician pages belong to someone else).
+- "Gbp" / Google Business Profile labels map to Organic (per Isaac). "Premiere League" left unmapped: Isaac says it
+  should not happen again.
+- Marketing tables: By rep is a third button beside By office & channel / By month. It was only a dropdown inside
+  By month, so it read as gone.
+- Confirmed, no code change: leads are counted per opportunity (a resubmission through another channel counts for
+  that channel, the sale goes to the newest); booked = initial appointment scheduled or completed in FieldRoutes,
+  the one definition every Marketing table already uses.
+
+## 2026-11-30 · Plaibook close rates: stale since Nov 13; the job now names the tools the key can see
+- Found: app_settings.close_rates / close_rates_tv last pulled Nov 13 22:17 UTC; close_rates_dept never written. The
+  old key was destroyed, the Cloud Scheduler entry was paused. Isaac added the new key (secret version 2), deployed a
+  new Cloud Run revision and resumed the scheduler on Nov 30.
+- The 18:17 UTC run then authenticated but failed: "MCP error -32602: Tool query_sales_kpis not found". The key works;
+  the tool the job calls is not offered to it.
+- plaibookMcp.call: when a tool is not found, the error now ends with the tool names the key can see (tools/list), so
+  job_runs says what to call instead. No parsing or rate logic changed; the last saved rates stay in place.
