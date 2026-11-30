@@ -427,3 +427,13 @@ the book holds). A customer belongs to the type of their first renewal, the same
 from. Only the renewed side narrows (Renewed, Renewed M2M, the Gap); in-contract and month-to-month customers stay
 whole as the comparison. The Today mix describes every customer, so its column and legend are hidden while a type
 is picked. No definition changed.
+
+## 2026-11-30 · Renewal Retention: one simple table of customer counts
+Per Isaac: "the churned column is confusing… I just want to see the numbers that are renewed, the ones that
+aren't, and then the total amounts that have cancelled and then the ones that are still here." The four-stage
+table (Customers by stage, Churned, Gap, Still here 12 mo on, Today) is replaced by one row per start year with
+Customers, Renewed, Not renewed, Cancelled, Still here — all customer counts with their share, and under Cancelled
+and Still here the split by renewed / not renewed with each group's own share. Customers = Renewed + Not renewed =
+Cancelled + Still here. Renewed = bought a renewal; Cancelled = no active plan left. With a renewal type picked,
+Renewed is that type (by first renewal) and customers who renewed another way are left out so the row adds up.
+The stage definitions and the old row builder stay in the code, unused.
