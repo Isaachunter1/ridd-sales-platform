@@ -521,7 +521,8 @@ function _mktgLeanView() {
   const officeChannel = _tblView === 'oc' && typeof mkxOfficeChannelCard === 'function' ? _safe('officeChannel', () => mkxOfficeChannelCard(ym, cur, RNG && RNG.label)) : null;
   const tables = officeChannel || grid || mklYearGrid(ym);   // nothing to show by office and channel yet: the month table stands in
   // Payback and lifetime value against CAC, by channel or office (back per Isaac, Nov 25 — the join between this tab and Retention).
-  const payback = typeof mkxPaybackCard === 'function' ? _safe('payback', () => mkxPaybackCard(ym)) : null;
+  // Off again (per Isaac, Nov 30 — "get rid of payback and lifetime value table on marketing"). mkxPaybackCard is kept, not built.
+  const payback = null;
   // Leads (Pest AI) arrive before the FieldRoutes snapshot does, and for that stretch every sales tile read "—" as if
   // there were no sales (per Isaac, Nov 25). Say what is happening instead.
   const subsWait = !(state.reportingSubscriptions || []).length ? el('div', { class: 'card px-4 py-2 text-[12px] flex items-center gap-2', style: { color: 'var(--text-muted)' } },

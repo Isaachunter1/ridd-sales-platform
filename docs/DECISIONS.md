@@ -492,3 +492,7 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   the tool the job calls is not offered to it.
 - plaibookMcp.call: when a tool is not found, the error now ends with the tool names the key can see (tools/list), so
   job_runs says what to call instead. No parsing or rate logic changed; the last saved rates stay in place.
+
+## 2026-11-30 · Marketing: Payback and lifetime value table removed
+- Isaac: "get rid of payback and lifetime value table on marketing". The card no longer renders on the Marketing
+  dashboard; mkxPaybackCard stays in the code, unused.
