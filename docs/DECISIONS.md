@@ -403,3 +403,19 @@ date with "N% of pace". The actual lines appear only once the year has started, 
 channel. Agency fee has spend lines only (no channel of its own). Total has all four; its projected revenue is total
 planned spend × the benchmark, fee included. "All new revenue" closes the table: goal, actual (every Office Staff
 new sale, paid or not) and spend ÷ goal. Shared channels and channels outside the plan are handled as before.
+
+## 2026-11-30 · Fix: the first run of source history invented ~7,800 "changes"
+Found the day the Nov 25 change went live. The sync had stored each opportunity's source long ago; on its first
+full re-read it compared that old stored source with today's and recorded every difference as a change, dated by
+GoHighLevel's updatedAt. Pest AI renamed every source on Nov 19 ("FB" → "Facebook | Atlanta"), so 7,841 opportunities
+got 7,846 "changes" (5,172 dated November, 2,674 October), and the app read them as extra opportunity rows — 3,280 of
+the same-channel ones landed more than 30 days after the original and counted as new leads (Facebook 2,528). The
+Nov 25 note said old changes would show "as one change dated when first noticed"; the size of the rename wave was
+not foreseen.
+Fix, three parts:
+1. Sync: a row stored before history existed starts from the source it has now — no change is recorded for it.
+2. Sync: one-time reset (opp.histV = 2) wipes the invented changes from the store; the leads file carries histV.
+3. App: a file with histV < 2 is read with each opportunity's current source and no touches (as before history),
+   so the numbers are right the moment the app deploys, before the sync has run. And a changed label that maps to
+   the same channel is never a new touch, whatever the gap — it is Pest AI tidying its own label.
+From the reset on, only changes seen between two sync runs are recorded, dated within one sync cycle.

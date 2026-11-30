@@ -141,6 +141,9 @@ function mkpAllLeads() {
     const ms = _mkpMs(oD), prev = lastAt.get(key);
     // A resubmission through a DIFFERENT channel counts for that channel too (per Isaac, Nov 25: "we do have to pay
     // for them"); through the same channel inside 30 days it is still a repeat.
+    // A changed label that maps to the SAME channel is Pest AI tidying its own label ("FB" → "Facebook | Atlanta",
+    // an office added or dropped), never a new touch — whatever the gap (fix, Nov 30).
+    if (again && lastProv.get(key) === prov) continue;
     if (prev != null && ms - prev < 30 * 86400000 && !(again && lastProv.get(key) !== prov)) continue;
     lastAt.set(key, ms); lastProv.set(key, prov);
     const stage = o[6] != null && o[6] >= 0 ? stages[o[6]] || '' : '';
