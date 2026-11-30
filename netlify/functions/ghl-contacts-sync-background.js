@@ -101,7 +101,10 @@ function oppRow(o, prev) {
   //   the day this shipped: a change made before then shows as one change, dated when it was first noticed.
   const createdIso = o.createdAt || o.dateAdded || '';
   const src = String(o.source == null ? '' : o.source).trim();
-  let hist = (prev && Array.isArray(prev[8]) && prev[8].length) ? prev[8].slice() : [[createdIso, prev ? String(prev[1] || '') : src]];
+  // A row stored BEFORE history was kept has no record of when its source last changed, so it starts from the source
+  // it has today — no change is invented for it (fix, Nov 30 2026: the first run turned the Nov 19 rename of every
+  // label into ~7,800 "changes" dated by updatedAt, which the app then read as thousands of new leads).
+  let hist = (prev && Array.isArray(prev[8]) && prev[8].length) ? prev[8].slice() : [[createdIso, src || (prev ? String(prev[1] || '') : '')]];
   const last = hist[hist.length - 1];
   if (src && src !== last[1]) {
     if (!last[1]) last[1] = src;   // first seen with no source: the first real one is the original, not a change
@@ -127,6 +130,10 @@ async function syncOpps(sb, headers, loc, st, CUTOFF, started, log) {
     if (data) { const j = JSON.parse(zlib.gunzipSync(Buffer.from(await data.arrayBuffer())).toString()); if (j && j.byId) store = j.byId; }
   } catch (e) { /* first run — no file yet */ }
   const o = st.opp = st.opp || {};
+  // One-time reset (Nov 30 2026): throw away the source "changes" recorded by the first run of history (see oppRow)
+  // and start every opportunity from the source it has now. Real changes are recorded from here on.
+  let histReset = false;
+  if ((o.histV || 0) < 2) { for (const id of Object.keys(store)) { const r = store[id]; if (Array.isArray(r)) r[8] = [[r[0] || '', String(r[1] || '')]]; } o.histV = 2; histReset = true; }
   // One-time re-walk so opportunities stored before the stage column pick it up.
   if (!o.stageV) { o.stageV = 1; o.backfillDone = false; delete o.backfillAfter; }
   let useOrder = o.noOrder ? false : true, pulled = 0;
@@ -173,7 +180,7 @@ async function syncOpps(sb, headers, loc, st, CUTOFF, started, log) {
     log.oppRefresh = r;
   }
   log.opps = pulled; o.count = Object.keys(store).length;
-  if (pulled) {
+  if (pulled || histReset) {
     const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ v: 1, at: new Date().toISOString(), byId: store })));
     const { error } = await sb.storage.from('reporting').upload('ghl/opps.json.gz', gz, { contentType: 'application/gzip', upsert: true });
     if (error) log.errors.push('opps upload: ' + error.message);
@@ -314,7 +321,7 @@ exports.handler = async (event) => {
       const touches = hist && hist.length > 1 ? hist.slice(1).filter(h => h && h[0] && h[1]).map(h => [String(h[0]).slice(0, 10), hhmm(h[0]), L(h[1])]) : [];
       opps.push([iso.slice(0, 10), L(hist && hist[0][1] ? hist[0][1] : o[1]), ph, em, hhmm(iso), o[4] || '', SI(o[6]), L(c[2] || ''), (() => { const b = bornIx(id, o); return b != null && b >= 0 ? b : SI(o[7]); })(), touches.length ? touches : 0]);   // [7] the contact's campaign · [8] first stage seen (per Isaac, Nov 18)
     }
-    const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ v: 2, at: new Date().toISOString(), backfillDone: !!st.backfillDone, oppBackfillDone: !!(st.opp && st.opp.backfillDone), labels, rows, opps, stages })));
+    const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ v: 2, histV: (st.opp && st.opp.histV) || 0, at: new Date().toISOString(), backfillDone: !!st.backfillDone, oppBackfillDone: !!(st.opp && st.opp.backfillDone), labels, rows, opps, stages })));
     const { error } = await sb.storage.from('reporting').upload('ghl/leads.json.gz', gz, { contentType: 'application/gzip', upsert: true });
     if (error) throw new Error('upload: ' + error.message);
     console.log('[ghl-sync] ok', JSON.stringify(log), 'file rows', rows.length, 'bytes', gz.length);

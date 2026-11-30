@@ -119,6 +119,11 @@ function ghlPaidSet() {
 // one (per Isaac, Nov 25 2026). The sync keeps each change of source ([9] on the row); here every change becomes a row
 // of its own — same person, the date and time the change was seen, the new source, [9] = 1 — so each channel that
 // brought the person in counts its lead, and a sale reads the latest source on or before it (last touch).
+// A file written before the history reset (histV < 2) carries the first run's invented changes: read each opportunity
+// with the source it has now and no touches, exactly as the app did before history existed.
+function _ghlCollapseOpps(opps) {
+  return opps.map(o => { const t = o && o[9]; if (!Array.isArray(t) || !t.length) return o; const r = o.slice(); const last = t[t.length - 1]; if (last && last[2] != null && last[2] >= 0) r[1] = last[2]; r[9] = 0; return r; });
+}
 function _ghlExpandOpps(opps) {
   const out = [];
   for (const o of opps) {
@@ -139,7 +144,7 @@ async function ghlLoadLeads(force) {
     else {
       const txt = await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).text();
       const j = JSON.parse(txt);
-      state._ghl = { at: j.at, backfillDone: !!j.backfillDone, labels: j.labels || [], rows: j.rows || [], opps: _ghlExpandOpps(j.opps || []), stages: j.stages || [], oppBackfillDone: !!j.oppBackfillDone };
+      state._ghl = { at: j.at, backfillDone: !!j.backfillDone, labels: j.labels || [], rows: j.rows || [], opps: (Number(j.histV) || 0) >= 2 ? _ghlExpandOpps(j.opps || []) : _ghlCollapseOpps(j.opps || []), stages: j.stages || [], oppBackfillDone: !!j.oppBackfillDone };
     }
   } catch (e) { state._ghl = { error: String((e && e.message) || e), rows: [], labels: [] }; }
   mountApp();
