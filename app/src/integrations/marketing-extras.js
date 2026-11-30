@@ -431,6 +431,9 @@ function mkxPulseBlock(ym, cur, RNG) {
 // office and channel, or one measure by month across the year.
 function mkxTableSwitch(cur) {
   return el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-    ...[['oc', 'By office & channel'], ['month', 'By month']].map(([k, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
-      onclick: () => { if (cur === k) return; state._mkxTblView = k; mountApp(); } }, l)));
+    // By rep is its own button (per Isaac, Nov 30 — "we also had a table on here where we could look at metrics by rep.
+    // I still want to be able to do that"): it was only a dropdown inside By month, so it read as gone.
+    ...(() => { const repOn = cur === 'month' && state._mklGridBy === 'rep', on = (k) => k === 'rep' ? repOn : cur === k && !repOn;
+      return [['oc', 'By office & channel'], ['month', 'By month'], ['rep', 'By rep']].map(([k, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap', style: on(k) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
+        onclick: () => { if (on(k)) return; if (k === 'rep') { state._mkxTblView = 'month'; state._mklGridBy = 'rep'; state._mklGridMetric = null; } else { state._mkxTblView = k; if (state._mklGridBy === 'rep') { state._mklGridBy = 'br'; state._mklGridMetric = null; } } mountApp(); } }, l)); })());
 }

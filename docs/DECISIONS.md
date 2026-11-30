@@ -466,3 +466,20 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   are not in this data. Labelled "Est." on screen. Swap for collected revenue if that is ever loaded.
 - Known lean, not corrected: renewers renew up to two months before contract end, so "stayed after" starts a little
   earlier for them than for the other side.
+
+## 2026-11-30 · PestBooker is never a lead channel; GBP is Organic; By rep is its own button
+- Isaac: "Pestbooker should not count as a lead channel. Pestbooker should be a sales rep." Before, a PestBooker
+  opportunity counted as a PestBooker lead (the row was only hidden). Now, in mkpAllLeads: a PestBooker stamp after
+  another source is not a new touch; an opportunity that starts as PestBooker takes its contact's source when the
+  contact was made in the 30 days before it, otherwise Organic (went straight to the website and booked). The lead
+  keeps its "PestBooker | Office" label in the drill-down. Sales are untouched: they still go by the FieldRoutes
+  source, and Auditing → Attribution → PestBooker still lists sales sourced PestBooker.
+- Pest Booker is an Office Staff employee in FieldRoutes (one per office), so its sales already appear as a rep row
+  in Marketing → By rep. The sales dashboard was not changed (rep / technician pages belong to someone else).
+- "Gbp" / Google Business Profile labels map to Organic (per Isaac). "Premiere League" left unmapped: Isaac says it
+  should not happen again.
+- Marketing tables: By rep is a third button beside By office & channel / By month. It was only a dropdown inside
+  By month, so it read as gone.
+- Confirmed, no code change: leads are counted per opportunity (a resubmission through another channel counts for
+  that channel, the sale goes to the newest); booked = initial appointment scheduled or completed in FieldRoutes,
+  the one definition every Marketing table already uses.

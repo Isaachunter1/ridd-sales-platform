@@ -125,9 +125,17 @@ function mkpAllLeads() {
     // the contact's. Treated like a blank opportunity source that falls through to the contact.
     const passThrough = o[1] >= 0 && MKP_NOT_A_SOURCE.test(String(lab[o[1]] || ''));
     const again = o[9] === 1;   // a later source on the same opportunity (a resubmission through another channel)
-    if (again && (passThrough || first)) continue;   // a tracking-number stamp is not a new touch; first-touch view ignores later ones
+    // PestBooker is the online booking page and a sales rep, never a lead channel (per Isaac, Nov 30 — "Pestbooker
+    // should not count as a lead channel"). A PestBooker stamp after another source is not a new touch. An opportunity
+    // that STARTS as PestBooker takes the source its contact came in with when that contact was made in the 30 days
+    // before it, and otherwise is Organic (someone who went straight to the website and booked). The lead keeps its
+    // "PestBooker | Office" label, so the drill-down still shows where the channel came from.
+    const pbStamp = o[1] >= 0 && /^\s*pest\s*booker\b/i.test(String(lab[o[1]] || ''));
+    if (again && (passThrough || pbStamp || first)) continue;   // a tracking-number or PestBooker stamp is not a new touch; first-touch view ignores later ones
     let prov = o[1] == null || o[1] < 0 || passThrough ? GHL_NOT_LEAD : provOf(o[1]);   // no source on the opportunity → not a lead either
     if ((first || passThrough) && c) { const fp = provOf(c[1] >= 0 ? c[1] : c[2]); if (fp && fp !== 'Unmapped' && fp !== GHL_NOT_LEAD) prov = fp; }
+    if (pbStamp && !first && c && c[0] && c[0] <= o[0] && _mkpMs(o[0]) - _mkpMs(c[0]) <= 30 * 86400000) { const fp = provOf(c[1] >= 0 ? c[1] : c[2]); if (fp && fp !== 'Unmapped' && fp !== GHL_NOT_LEAD) prov = fp; }
+    if (prov === 'PestBooker') prov = 'Organic';
     if (prov === GHL_NOT_LEAD) { notLead++; continue; }
     // Vendor rule (per Isaac, Oct 9 + Nov 19): DoLead and ElectGen run their own Meta ads, so their lead lands with a
     // Facebook tag on the opportunity ("FB - $39", "Paid Social"). When the person's contact was CREATED by the vendor
