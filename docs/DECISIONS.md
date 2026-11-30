@@ -598,3 +598,16 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Checked: unit tests (12) and a dry run of the whole job against a stand-in server. NOT yet run against Plaibook
   from Cloud Run with the service key.
 - No pay rule changed: the close-rate bonus still reads the rate this job saves.
+
+## 2026-11-30 · Geographic: the ZIP list exports as a workbook — ALL + a tab per office, 5+ beside the rest
+- Isaac: "is that zip list I pull accurate and only showing zipcodes with 5 or more active customers? … keep
+  everything else just keep it in separate columns … Include an ALL tab and then individual office tabs."
+- The old pull was a CSV of EVERY ZIP in one list with a Yes / No target flag, and it followed the page's date range
+  and office pick — a range other than All time undercounted active customers.
+- Now (ZIP view): an .xlsx. Each tab has two blocks side by side: ZIPs with 5 or more active customers, then every
+  other ZIP in its own columns. Columns: ZIP, Office, State, County, Active customers, Active subscriptions, All
+  customers. Always read from every recurring subscription (scope.visible), whatever range or office is picked.
+- Active customers = distinct customers with an active recurring subscription in the ZIP (the tab's own isActive).
+  One office per ZIP = the office with the most active subscriptions there (Oct 9 rule), so each ZIP is on one
+  office tab and the office tabs add up to ALL. Counts are the whole ZIP's across offices.
+- The county view keeps its CSV.
