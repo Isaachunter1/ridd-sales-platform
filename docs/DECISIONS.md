@@ -508,3 +508,18 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 
 ## 2026-11-30 · Marketing tab "QuickBooks lines" renamed "QuickBooks"
 - Per Isaac ("just rename that Quickbooks"). Label only: the tab, its page title and the link from Channel metrics.
+
+## 2026-11-30 · Spend setup shows assigned spend only; the QuickBooks tab splits not assigned from assigned
+- Isaac: "under spend setup, only show assigned spend, then under quickbooks lets make sure we separate out the
+  differences there."
+- Spend setup → Marketing spend: the red unassigned-payee rows are gone and the total is assigned channels only. A
+  line under the title says how much is not assigned yet and links to the QuickBooks tab. The folded QuickBooks
+  line list is gone from this page (it is the QuickBooks tab now). Wages, Incentives and the office split controls
+  are unchanged.
+- QuickBooks tab: two tables. "Not assigned yet" (no channel, or on a channel with no office split) on top in red,
+  "Assigned" below, each with its own count and total. Search, month and bucket pickers narrow both.
+- The Counted as picker on the QuickBooks tab now does everything Spend setup's did: + New channel, the named
+  agencies, + New agency, wages, incentives, not an acquisition cost. Same saved rules (spqSetRule / spqSetSkip /
+  spqSetAgency), company-wide.
+- Not carried over: picking "left out" on Spend setup used to copy a reclass note for that payee straight away. The
+  "Copy reclass note" button on Spend setup still copies the whole year's note.

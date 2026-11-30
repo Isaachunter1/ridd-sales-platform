@@ -59,7 +59,10 @@ function mktgSpendView() {
   const chanYear = (ch) => MON.reduce((a, _, i) => a + chanAmt(ch, i), 0);
   channels.sort((a, b) => chanYear(b) - chanYear(a));
   const unTot = (i) => AY[i] ? AY[i].unassigned : 0;
-  const monthTotal = (i) => channels.reduce((a, c) => a + chanAmt(c, i), 0) + unTot(i);
+  // Assigned spend only (per Isaac, Nov 30 — "under spend setup, only show assigned spend"): charges with no channel
+  // yet are not in this table or its total; they are picked on the QuickBooks tab, and the header says how much waits there.
+  const monthTotal = (i) => channels.reduce((a, c) => a + chanAmt(c, i), 0);
+  const unYear = MON.reduce((a, _, i) => a + unTot(i), 0);
   // Payees with no channel yet, across the year — one pick per payee, remembered for every month.
   const chanOpts = typeof spqChannelOptions === 'function' ? spqChannelOptions() : [...new Set([...(m.channels || []), 'Google Ads', 'Google Local Services', 'Facebook'])].sort();
   // The note for the controller (per Isaac, Nov 24): the charges backed out of marketing, grouped by where they
@@ -112,7 +115,7 @@ function mktgSpendView() {
   AY.forEach((X, i) => { if (!X) return; for (const L of X.lines) { if (L.prov !== SPQ_TOOLS) continue; const a = spqAgencyOf(ymOf(i), L); (agBy[a] || (agBy[a] = Array(12).fill(0)))[i] += L.amt; } });
   const agNames = Object.keys(agBy).sort((a, b) => agBy[b].reduce((x, y) => x + y, 0) - agBy[a].reduce((x, y) => x + y, 0));
   const agRow = (a) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-    stickyTd(el('span', { style: Object.assign({ paddingLeft: '16px' }, a === SPQ_AG_NONE ? { color: '#B45309' } : muted) }, '↳ ' + (a === SPQ_AG_NONE ? 'Not named yet — pick the agency under QuickBooks lines' : a)), { fontWeight: '500' }),
+    stickyTd(el('span', { style: Object.assign({ paddingLeft: '16px' }, a === SPQ_AG_NONE ? { color: '#B45309' } : muted) }, '↳ ' + (a === SPQ_AG_NONE ? 'Not named yet — pick the agency on the QuickBooks tab' : a)), { fontWeight: '500' }),
     ...agBy[a].map(v => td(v ? usd0(v) : '—', muted, true)), td(usd0(agBy[a].reduce((x, y) => x + y, 0)), muted, true));
   const chRows = (ch) => ch === SPQ_TOOLS && (agNames.length > 1 || (agNames.length === 1 && agNames[0] !== SPQ_AG_NONE)) ? [chRow(ch), ...agNames.map(agRow)] : [chRow(ch)];
   // Backed out of marketing, by where it belongs — under the total, so the table still shows what QuickBooks holds
@@ -129,12 +132,14 @@ function mktgSpendView() {
   const chanCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Marketing spend · ' + year),
-        el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'QuickBooks Advertising & Marketing, each payee under its channel. ' + (unRows.length ? unRows.length + (unRows.length === 1 ? ' payee still needs' : ' payees still need') + ' sorting (red): a marketing channel, wages, incentives, or not an acquisition cost. Pick once; it sticks for every month.' : 'Every charge is sorted.') + (outYear ? ' ' + usd0(outYear) + ' is not marketing (below the total); the wages and incentives part is added to those tables.' : ''))),
+        el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'QuickBooks Advertising & Marketing, each payee under its channel. ' + (unRows.length ? '' : 'Every charge is sorted.') + (outYear ? ' ' + usd0(outYear) + ' is not marketing (below the total); the wages and incentives part is added to those tables.' : '')),
+        unRows.length ? el('div', { class: 'text-[11px] mt-0.5 font-semibold', style: { color: '#B45309' } }, usd0(unYear) + ' from ' + unRows.length + (unRows.length === 1 ? ' payee is' : ' payees are') + ' not assigned yet and not shown here. ',
+          admin ? el('button', { class: 'underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'ledger'; mountApp(); } }, 'Assign on the QuickBooks tab →') : null) : null),
       outCats.length && admin ? el('button', { class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, title: 'Copies every backed-out charge this year, grouped by where it belongs, as a note for the controller', onclick: () => copyReclass() }, 'Copy reclass note') : null,
       el('span', { class: (outCats.length && admin ? '' : 'ml-auto ') + 'text-sm font-black tabular-nums' }, usd0(yearTotal))),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel', false, { position: 'sticky', left: 0, zIndex: 2 }), ...MON.map(thM), th('Total', true))),
-      el('tbody', {}, ...unRows.map(unRow), ...channels.flatMap(chRows), totRow('Total', [...MON.map((_, i) => monthTotal(i)), yearTotal]), ...outCats.map(outRow)))));
+      el('tbody', {}, ...channels.flatMap(chRows), totRow('Total', [...MON.map((_, i) => monthTotal(i)), yearTotal]), ...outCats.map(outRow)))));
 
   // ── 2. Spend by market ──
   const markets = [...new Set(AY.flatMap(X => X ? X.branches : []))];
@@ -272,5 +277,6 @@ function mktgSpendView() {
   // no channel yet at the top in red with their picker); it is the same allocation (spqAllocMonth) the Dashboard tiles,
   // Metrics, Channels and CAC read. Spend by market stays parked (Nov 16). QuickBooks lines stay folded below for one-off fixes.
   void mktCard;
-  return el('div', { class: 'flex flex-col gap-4' }, chanCard, wagesCard, incCard, linesCard);
+  void linesCard; void unRow;   // the line list and the unassigned payees moved to the QuickBooks tab (per Isaac, Nov 30)
+  return el('div', { class: 'flex flex-col gap-4' }, chanCard, wagesCard, incCard);
 }
