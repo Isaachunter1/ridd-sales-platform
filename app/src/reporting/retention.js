@@ -2907,6 +2907,13 @@ function reportingWaterfall() {
     }
     const groups = new Map([...gL].map(([k, L]) => [k, stat(L, renAnchor)]));
     const all = stat(allL, renAnchor), m2m = stat(m2mL, endAnchor);
+    // Renewal type picker (per Isaac, Nov 30): all renewals, or one renewal source at a time (Inbound, Loyalty,
+    // Outbound, Service Pro Upsell). A customer belongs to the type of their FIRST renewal — the same renewal the
+    // decision point is read from. Only the renewed side narrows; in-contract and month-to-month customers are the
+    // comparison and stay whole. The Today mix is for every customer, so it is hidden while a type is picked.
+    const renTypes = [...gL.entries()].map(([k, L]) => [k, L.length]).sort((a, b) => b[1] - a[1]);
+    const selType = state._renRetType && gL.has(state._renRetType) ? state._renRetType : '';
+    const renL = selType ? gL.get(selType) : allL;
     // Same-cohort comparison (per Isaac, Nov 19): the type rows above compare renewers with EVERY month-to-month
     // customer, which mixes 2021 lifers with 2025 sign-ups. Here each START YEAR (first service) is its own cohort:
     // the customers from that year who renewed vs the ones from the same year who reached contract end and rode
@@ -2922,14 +2929,14 @@ function reportingWaterfall() {
     const _renEnd = (c) => { if (c._renEnd !== undefined) return c._renEnd; let e = null; for (const r of c.subs) { if (reportingSourceClass(r.subscription_source) !== 'renewal' && !r.is_renewal_cont) continue; const t = _termEnd(r); if (t != null && (e == null || t > e)) e = t; } return (c._renEnd = e != null ? e : c.firstRenewal.at); };
     const stage = (L, anchorOf, leftOf) => { const o = stat(L, anchorOf); const gone = L.filter(leftOf); o.left = gone.length; o.here = o.n - o.left; o.leftRows = gone.flatMap(c => c.subs); return o; };
     const icL = [...lives.values()].filter(c => c.firstContract);
-    const rmL = allL.filter(c => { const e = _renEnd(c); return e <= nowMs && (c.alive || c.end == null || c.end > e); });
+    const rmL = renL.filter(c => { const e = _renEnd(c); return e <= nowMs && (c.alive || c.end == null || c.end > e); });
     const icStat = (L) => stage(L, (c) => c.start, (c) => !c.alive && !c.firstRenewal && c.end != null && c.end <= c.firstContract.end);
     const rtStat = (L) => stage(L, renAnchor, (c) => !c.alive && c.end != null && c.end <= _renEnd(c));
     const rmStat = (L) => stage(L, _renEnd, (c) => !c.alive);
     const byYear = new Map();
     const _yr = (c) => c.start != null ? String(new Date(c.start).getFullYear()) : null;
     const _put = (L, k) => { for (const c of L) { const y = _yr(c); if (!y) continue; (byYear.get(y) || byYear.set(y, { ren: [], m2m: [], ic: [], rm: [] }).get(y))[k].push(c); } };
-    _put(allL, 'ren'); _put(m2mL, 'm2m'); _put(icL, 'ic'); _put(rmL, 'rm');
+    _put(renL, 'ren'); _put(m2mL, 'm2m'); _put(icL, 'ic'); _put(rmL, 'rm');
     const _four = (g) => ({ ren: stat(g.ren, renAnchor), m2m: stat(g.m2m, endAnchor), ic: icStat(g.ic), rt: rtStat(g.ren), rm: rmStat(g.rm) });
     const yearRows = [...byYear.keys()].sort((a, b) => b.localeCompare(a)).map(y => Object.assign({ y }, _four(byYear.get(y)))).filter(x => x.ren.n || x.m2m.n || x.ic.n);
     if (!all.n && !m2m.n) return null;
@@ -2947,7 +2954,7 @@ function reportingWaterfall() {
     const attr = (o) => o.n ? o.left / o.n : null;
     const sep = { borderLeft: '1px solid var(--border)' };
     const mix = typeof retenRenewalCohortCard === 'function' ? (() => { try { return retenRenewalCohortCard(popA, { dataOnly: true }); } catch (e) { return null; } })() : null;
-    const mixOf = (y) => mix ? (y === 'All years' ? mix.tot : mix.years.find(g => String(g.yr) === String(y)) || null) : null;
+    const mixOf = (y) => mix && !selType ? (y === 'All years' ? mix.tot : mix.years.find(g => String(g.yr) === String(y)) || null) : null;
     const C_REN = '#15803D', C_M2M = '#DC2626', C_IC = '#4B5563', C_RM = '#B45309';   // same colours as the Today bar
     const bar = (v, color, label, n, d, onclick, dim) => el('div', { class: 'flex items-center gap-2', style: { cursor: onclick ? 'pointer' : 'default', opacity: dim ? '.45' : '1' }, onclick, title: label + (d ? ' · ' + fmt.int(n) + ' of ' + fmt.int(d) : '') + (onclick ? ' · click for them' : '') },
       el('span', { class: 'text-[9px] font-bold whitespace-nowrap', style: { color, width: '70px' } }, label === 'Month-to-month' ? 'M2M' : label.toUpperCase()),
@@ -2982,12 +2989,12 @@ function reportingWaterfall() {
         el('td', { class: 'px-3 py-2' }, gapChip(d)),
         el('td', { class: 'px-3 py-2', style: sep },
           ...[[IC, C_IC, 'In contract'], [M, C_M2M, 'Month-to-month'], [RT, C_REN, 'Renewed'], [RM, C_RM, 'Renewed M2M']].map(([o, c2, t]) => bar(h(o.h12k, o.h12n), c2, t, o.h12k, o.h12n, null, !strong && o.n < MIN_N))),
-        el('td', { class: 'px-3 py-2', style: sep }, todayBar(g, label)));
+        selType ? null : el('td', { class: 'px-3 py-2', style: sep }, todayBar(g, label)));
       if (!isOpen) return [tr];
       const kv = (k, v) => el('div', { class: 'flex flex-col gap-0.5' }, el('span', { class: 'text-[9px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, k), el('span', { class: 'tabular-nums text-[12px] font-semibold' }, v));
       const p = (k, d0) => d0 >= MIN_H ? (k / d0 * 100).toFixed(1) + '%' : '—';
       const mo = (v) => v == null ? '—' : v.toFixed(1) + ' mo';
-      const detail = el('tr', { style: { background: 'var(--card-2)' } }, el('td', { colspan: '6', class: 'px-6 py-3' },
+      const detail = el('tr', { style: { background: 'var(--card-2)' } }, el('td', { colspan: selType ? '5' : '6', class: 'px-6 py-3' },
         el('div', { class: 'flex flex-wrap gap-x-6 gap-y-3' },
           kv('Still here +24 mo · renewed / M2M', p(R.h24k, R.h24n) + ' / ' + p(M.h24k, M.h24n)),
           kv('Tenure · renewed / M2M', mo(R.tenure) + ' / ' + mo(M.tenure)),
@@ -3006,16 +3013,19 @@ function reportingWaterfall() {
       el('div', { class: 'px-4 py-3 border-b flex items-start justify-between flex-wrap gap-3', style: { borderColor: 'var(--border)' } },
         el('div', { class: 'flex flex-col gap-1' },
           el('h3', { class: 'text-base font-bold' }, 'Renewal Retention' + (office !== 'all' ? ' \u00b7 ' + (typeof officeLabel === 'function' ? officeLabel(office) : officeLabel) : '')),
-          (ta != null && tb != null) ? el('div', { class: 'text-sm' },
-            'Renewed customers churn ', el('b', { style: { color: C_REN } }, (ta * 100).toFixed(1) + '%'), ' vs ', el('b', { style: { color: C_M2M } }, (tb * 100).toFixed(1) + '%'), ' month-to-month — ',
-            el('b', { style: { color: ta <= tb ? '#15803D' : '#DC2626' } }, Math.abs((ta - tb) * 100).toFixed(1) + ' pts ' + (ta <= tb ? 'better' : 'worse')), ', same start-year cohorts.') : null,
-          legend),
-        configInfoBtn('Renewal Retention', 'Each row is a cohort: customers whose first service was in that year. A customer counts in every stage they entered, and Churned is leaving during that stage. In contract = signed a first contract; churned = left before it ended without renewing (clock starts at first service). Month-to-month = reached the end of the first contract still a customer and never renewed; churned = left since. Renewed = bought a renewal; churned = left before the renewal term ended. Renewed M2M = renewed and outlived the renewal term; churned = left since. The Gap and the headline compare all renewers (in term or after) with month-to-month. Still here +12 mo = still a customer 12 months after the decision point, counting only customers whose decision point is at least 12 months old (fewer than ' + MIN_H + ' reads —). Today = where the cohort’s active customers sit now. Groups under ' + MIN_N + ' customers are greyed. Sentricon and one-time services are left out.')),
+          // (The one-line read under the title was removed per Isaac, Nov 30.)
+          selType ? null : legend),
+        el('div', { class: 'flex items-center gap-2' },
+          el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: { borderColor: selType ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Which renewals to read: all of them, or one renewal type (by the customer’s first renewal)',
+            onchange: (e) => { state._renRetType = e.target.value; mountApp(); } },
+            el('option', { value: '', selected: !selType }, 'All renewals · ' + fmt.int(allL.length)),
+            ...renTypes.map(([k, n2]) => el('option', { value: k, selected: selType === k }, k + ' · ' + fmt.int(n2)))),
+        configInfoBtn('Renewal Retention', 'Each row is a cohort: customers whose first service was in that year. A customer counts in every stage they entered, and Churned is leaving during that stage. In contract = signed a first contract; churned = left before it ended without renewing (clock starts at first service). Month-to-month = reached the end of the first contract still a customer and never renewed; churned = left since. Renewed = bought a renewal; churned = left before the renewal term ended. Renewed M2M = renewed and outlived the renewal term; churned = left since. The Gap and the headline compare all renewers (in term or after) with month-to-month. Still here +12 mo = still a customer 12 months after the decision point, counting only customers whose decision point is at least 12 months old (fewer than ' + MIN_H + ' reads —). Today = where the cohort’s active customers sit now. Groups under ' + MIN_N + ' customers are greyed. Sentricon and one-time services are left out. The picker reads one renewal type at a time, by the customer’s first renewal; in-contract and month-to-month stay whole as the comparison.'))),
       el('div', { class: 'scroll-x' },
         el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
           el('thead', {}, el('tr', {},
             th2('Start year'), th2('Customers', 'Customers who entered each stage, same start year', true), th2('Churned', 'Share who left during that stage', true), th2('Gap', 'All renewers’ churn minus month-to-month churn'),
-            th2('Still here 12 mo on', 'Still a customer 12 months after entering the stage (first service / contract end / renewal / renewal term end)', true), th2('Today', 'Active customers from that start year, by where they sit now', true))),
+            th2('Still here 12 mo on', 'Still a customer 12 months after entering the stage (first service / contract end / renewal / renewal term end)', true), selType ? null : th2('Today', 'Active customers from that start year, by where they sit now', true))),
           el('tbody', {},
             ...yearRows.flatMap(x => line(x.y, x, false)),
             ...line('All years', tot, true)))));

@@ -419,3 +419,11 @@ Fix, three parts:
    so the numbers are right the moment the app deploys, before the sync has run. And a changed label that maps to
    the same channel is never a new touch, whatever the gap — it is Pest AI tidying its own label.
 From the reset on, only changes seen between two sync runs are recorded, dated within one sync cycle.
+
+## 2026-11-30 · Renewal Retention: renewal-type picker, one-line read removed
+Per Isaac: the sentence under the title ("Renewed customers churn X% vs Y%…") is gone, and a picker reads all
+renewals or one renewal type at a time (Inbound, Loyalty, Outbound, Service Pro Upsell — whatever renewal sources
+the book holds). A customer belongs to the type of their first renewal, the same renewal the decision point is read
+from. Only the renewed side narrows (Renewed, Renewed M2M, the Gap); in-contract and month-to-month customers stay
+whole as the comparison. The Today mix describes every customer, so its column and legend are hidden while a type
+is picked. No definition changed.
