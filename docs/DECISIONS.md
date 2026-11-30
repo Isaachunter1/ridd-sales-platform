@@ -545,3 +545,7 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 
 ## 2026-11-30 · Spend setup: Wages and Incentives descriptions removed
 - Per Isaac. Titles and the right-hand figures stay.
+
+## 2026-11-30 · Spend setup: Wages table fits its card
+- Per Isaac ("shrink so I cant slide horizontally"). Fixed column layout: name 170px, total 88px, the twelve months
+  share the rest and each wage box fills its month. It still scrolls sideways under 1040px of card width.

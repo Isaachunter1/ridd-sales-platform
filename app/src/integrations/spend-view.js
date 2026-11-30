@@ -191,7 +191,7 @@ function mktgSpendView() {
   const repsOn = repsAll.filter(p => p.is_active !== false), repsOff = repsAll.filter(p => p.is_active === false).concat(repsExtra);
   const wOf = (pid, i) => Number((m.repWages[ymOf(i)] || {})[pid]) || 0;
   const setRepW = (pid, i, n) => { const k = ymOf(i); const S = m.repWages[k] = m.repWages[k] || {}; if (n) S[pid] = Math.round(n * 100) / 100; else delete S[pid]; if (!Object.keys(S).length) delete m.repWages[k]; state._mkpMemo = null; state._mklMemo = {}; _mktgSave(); };
-  const moneyIn = (val, onSave) => el('input', { type: 'text', inputmode: 'decimal', value: val ? String(Math.round(Number(val) * 100) / 100) : '', placeholder: '—', class: 'rounded border px-1.5 py-0.5 text-[11px] tabular-nums', style: Object.assign({ width: '78px', textAlign: 'right' }, selSt),
+  const moneyIn = (val, onSave, fluid) => el('input', { type: 'text', inputmode: 'decimal', value: val ? String(Math.round(Number(val) * 100) / 100) : '', placeholder: '—', class: 'rounded border px-1.5 py-0.5 text-[11px] tabular-nums', style: Object.assign(fluid ? { width: '100%', minWidth: '0', boxSizing: 'border-box', textAlign: 'right', paddingLeft: '3px', paddingRight: '4px' } : { width: '78px', textAlign: 'right' }, selSt),
     onchange: (e) => { const n = parseFloat(String(e.target.value).replace(/[^0-9.-]/g, '')); onSave(isNaN(n) ? 0 : n, e.target); e.target.value = isNaN(n) || !n ? '' : String(Math.round(n * 100) / 100); } });
   const monTot = (i, list) => list.reduce((a, p) => a + wOf(p.id, i), 0);
   const repTot = (p) => MON.reduce((a, _, i) => a + wOf(p.id, i), 0);
@@ -199,7 +199,7 @@ function mktgSpendView() {
   const yearTot = MON.reduce((a, _, i) => a + monTot(i, repsSum), 0);
   const wRow = (p) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     el('td', { class: 'px-3 py-1 whitespace-nowrap font-semibold', style: { position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 } }, p.full_name || '—', p.is_active === false ? el('span', { class: 'ml-1.5 text-[9px] uppercase tracking-wider', style: muted }, p.noLogin ? 'payroll only' : 'inactive') : null),
-    ...MON.map((_, i) => el('td', { class: 'px-1.5 py-1 text-right' }, admin ? moneyIn(wOf(p.id, i), (n, inp) => { setRepW(p.id, i, n); const row = inp.closest('tr'); const t = row && row.querySelector('[data-tot]'); if (t) t.textContent = usd0(repTot(p)); refreshFoot(); }) : usd0(wOf(p.id, i)))),
+    ...MON.map((_, i) => el('td', { class: 'px-1.5 py-1 text-right' }, admin ? moneyIn(wOf(p.id, i), (n, inp) => { setRepW(p.id, i, n); const row = inp.closest('tr'); const t = row && row.querySelector('[data-tot]'); if (t) t.textContent = usd0(repTot(p)); refreshFoot(); }, true) : usd0(wOf(p.id, i)))),
     el('td', { class: 'px-3 py-1 text-right tabular-nums font-bold', 'data-tot': '1' }, usd0(repTot(p))));
   // Totals update in place as numbers are typed (no full re-render per cell).
   // QuickBooks charges tagged Wages above count as wages too (per Isaac, Nov 25) — their own row, in the total.
@@ -216,7 +216,11 @@ function mktgSpendView() {
       el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Wages · ' + year)),
       el('span', { class: 'ml-auto text-[11px]', style: muted }, repsOn.length + ' active · ' + repsOff.length + ' inactive')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } },
-      el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      // Fits the card without sliding sideways (per Isaac, Nov 30): fixed columns — the name and the total keep their
+      // width, the twelve months share the rest, and each wage box fills its month. Below 1040px it still scrolls.
+      el('style', {}, '.spw-tbl th:not(:first-child), .spw-tbl td:not(:first-child) { padding-left: 3px; padding-right: 3px; } .spw-tbl td:first-child { overflow: hidden; text-overflow: ellipsis; } .spw-tbl th:last-child, .spw-tbl td:last-child { padding-right: 12px; }'),
+      el('table', { class: 'w-full text-xs spw-tbl', style: { borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: '1040px' } },
+        el('colgroup', {}, el('col', { style: { width: '170px' } }), ...MON.map(() => el('col', {})), el('col', { style: { width: '88px' } })),
         el('thead', {}, el('tr', {}, th('Rep', false, { position: 'sticky', left: 0, zIndex: 2 }), ...MON.map(thM), th('Total', true))),
         el('tbody', {}, ...repsOn.map(rowOf),
           repsOff.length ? el('tr', { class: 'border-t cursor-pointer', style: { borderColor: 'var(--border)', background: 'var(--card-2)' }, onclick: () => { state._spendWagesOffOpen = !offOpen; mountApp(); } },
