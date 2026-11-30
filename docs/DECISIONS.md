@@ -542,3 +542,6 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: the grey description, the year total at top right and the Copy reclass note button are removed. The
   title and the "not assigned yet" line with its link to the QuickBooks tab stay. reclassNote / copyReclass stay in
   the code, unused.
+
+## 2026-11-30 · Spend setup: Wages and Incentives descriptions removed
+- Per Isaac. Titles and the right-hand figures stay.
