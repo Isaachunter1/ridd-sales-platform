@@ -748,3 +748,7 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   the board to one office; with Group = Teams it stays the team picker. Picking an office clears a team pick.
 - This brings back the office filter retired Oct 28, but only on the leaderboard and only under Group = Office, where
   the picker itself is the way to undo it. It is still cleared when the page is grouped any other way.
+
+## 2026-12-01 · Marketing Leads tile: a row opens the lead list
+- Per Isaac: in the Leads pop-up, clicking an office or a channel opens the list of those leads (the existing lead
+  list), not the every-metric pop-up. Other tiles are unchanged.
