@@ -243,7 +243,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   const cacp = (c) => c.cv > 0 && c.spend > 0 ? c.spend / c.cv : null;
   const pctT = (v) => v == null ? '—' : (v * 100).toFixed(1) + '%';
   const thR = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-right', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
-  const tdR = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top text-right' }, ...kids);
+  const tdR = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top text-right', style: { borderLeft: '1px solid var(--border)' } }, ...kids);   // ruled cells, like the other tables on this card (per Isaac, Dec 1)
   const T = rows.reduce((t, r) => { t.spend += r.c.spend || 0; t.leads += r.c.leads || 0; t.s += r.c.s || 0; t.cv += r.c.cv || 0; t.budget += r.budget || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, budget: 0 });
   const A = !isRange && typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
   const loose = A && A.unassigned > 0.5 ? A.unassigned : 0;
@@ -265,7 +265,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(c.s && c.cv ? fmt.usd0(c.cv / c.s) + ' each' : '')),
       tdR(el('div', { class: 'font-black' }, cac != null ? fmt.usd0(cac) : '—')),
       tdR(el('div', { class: 'font-black' }, pctT(cacp(c)))),
-      el('td', { class: 'px-3 py-2 align-top', title: r ? r.why : '' }, r && r.verdict ? el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap', style: { background: V[r.verdict][1], color: V[r.verdict][2] } }, V[r.verdict][0]) : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, strong || isRange ? '' : 'Too little to read'))); };
+      el('td', { class: 'px-3 py-2 align-top', style: { borderLeft: '1px solid var(--border)' }, title: r ? r.why : '' }, r && r.verdict ? el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap', style: { background: V[r.verdict][1], color: V[r.verdict][2] } }, V[r.verdict][0]) : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, strong || isRange ? '' : 'Too little to read'))); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
