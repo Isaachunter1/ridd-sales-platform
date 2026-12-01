@@ -213,6 +213,7 @@ function mkpProgressCard(year) {
   return progress && progress._mkpTable ? progress._mkpTable : null;
 }
 
+// Everything on the Media Plan is left-justified (per Isaac, Dec 1): headers, values and the boxes you type in.
 function mktgPlanView() {
   if (typeof mklMonth !== 'function') return el('div', { class: 'card p-6 text-sm' }, 'The media plan needs the Marketing metrics.');
   if (typeof reportingLoadQboSpend === 'function') reportingLoadQboSpend();
@@ -238,7 +239,7 @@ function mktgPlanView() {
     setTimeout(() => { const a = document.activeElement, id = a && a.dataset ? a.dataset.mp : ''; mountApp(); if (id) { const t = document.querySelector('[data-mp="' + id + '"]'); if (t) { t.focus(); try { t.select(); } catch (e) { /* not a text field */ } } } }, 0); };
   const num = (s) => Number(String(s == null ? '' : s).replace(/[^0-9.\-]/g, '')) || 0;
   const inp = (id, val, onSet, w, tip) => canEdit
-    ? el('input', { type: 'text', inputmode: 'decimal', value: val, 'data-mp': id, title: tip || '', class: 'rounded-md border px-1.5 py-1 text-[11px] tabular-nums text-right', style: { width: (w || 70) + 'px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' },
+    ? el('input', { type: 'text', inputmode: 'decimal', value: val, 'data-mp': id, title: tip || '', class: 'rounded-md border px-1.5 py-1 text-[11px] tabular-nums text-left', style: { width: (w || 70) + 'px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' },
         onchange: (e) => onSet(num(e.target.value)), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })
     : el('span', { class: 'text-[11px] tabular-nums font-semibold' }, val);
 
@@ -262,9 +263,9 @@ function mktgPlanView() {
       lever('Media pool', el('div', { class: 'text-sm font-black tabular-nums', style: { color: C.pool < 0 ? '#DC2626' : undefined } }, usd(C.media)), C.pool < 0 ? 'Too small: Local Services alone is ' + usd(C.lsaYear) : 'Budget \u2212 fixed costs. Local Services ' + usd(C.lsaYear) + ', channels ' + usd(C.pool))));
 
   // ── 2. The calendar ──
-  const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-left' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const first = (kids, st) => el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: Object.assign({ position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }, st || {}) }, ...[].concat(kids));
-  const cell = (t, st) => el('td', { class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap', style: st || {} }, t);
+  const cell = (t, st) => el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', style: st || {} }, t);
   const line = (label, vals, f, o) => { o = o || {}; const st = o.strong ? { fontWeight: '800' } : o.soft ? muted : {};
     return el('tr', { class: 'border-t', style: Object.assign({ borderColor: 'var(--border)' }, o.band ? { background: 'var(--card-2)', borderTop: '2px solid var(--border-2)' } : {}) },
       first(label, Object.assign({ fontWeight: o.strong ? '800' : '600' }, o.band ? { background: 'var(--card-2)' } : {}, o.soft ? muted : {})), ...vals.map(v => cell(f(v), st)), cell(o.noTotal ? '' : f(o.total != null ? o.total : sum(vals)), Object.assign({ fontWeight: '800' }, o.soft ? muted : {}))); };
@@ -314,26 +315,26 @@ function mktgPlanView() {
   const actOf = (keys, rev) => Ds.map(D => { if (!D || !D.ch) return null; if (!rev && !D.hasSpend) return null; let t = 0; for (const k of keys) { const c = D.ch[k]; if (c) t += (rev ? c.cv : c.spend) || 0; } return t; });
   const xr = (m) => m.map(v => v * roas);
   const toneOf = (ratio, rev) => ratio == null || !isFinite(ratio) ? undefined : rev ? (ratio >= 1 ? '#15803D' : ratio >= 0.9 ? '#B45309' : '#DC2626') : (ratio > 1.1 ? '#DC2626' : ratio < 0.9 ? '#B45309' : undefined);
-  const inCell = (node, span) => el('td', { class: 'px-2 py-1 text-right whitespace-nowrap align-top', rowspan: span || 1 }, node);
+  const inCell = (node, span) => el('td', { class: 'px-2 py-1 text-left whitespace-nowrap align-top', rowspan: span || 1 }, node);
   const P_SPEND = 'Projected spend', P_REV = 'Projected revenue', A_SPEND = 'Actual spend', A_REV = 'Actual revenue';
   // One channel = a block of lines. lines: [{ label, vals, act?: true, rev?: true, cmp?: the projected line it paces against, f?, total? }]
   const group = (name, share, cost, lines, o) => { o = o || {}; lines = lines.filter(Boolean); const n = lines.length, bg = o.band ? 'var(--card-2)' : 'var(--card)';
     return lines.map((L, k) => { const f = L.f || usd, isAct = !!L.act;
       const labelTd = el('td', { class: 'px-2 py-1 whitespace-nowrap text-[11px]', style: { color: isAct ? 'var(--text)' : 'var(--text-muted)', fontWeight: isAct ? '700' : '500' } }, L.label);
-      const mcell = (v, i) => { if (!isAct && L.edit && canEdit) return el('td', { class: 'px-1 py-1 text-right' }, inp(L.edit.id + '_' + i, (L.edit.fmt || fmt.usd0)(v || 0), (x) => L.edit.fn(i, x), 64, MON[i] + (L.edit.tip ? ' \u2014 ' + L.edit.tip : '')));
+      const mcell = (v, i) => { if (!isAct && L.edit && canEdit) return el('td', { class: 'px-1 py-1 text-left' }, inp(L.edit.id + '_' + i, (L.edit.fmt || fmt.usd0)(v || 0), (x) => L.edit.fn(i, x), 64, MON[i] + (L.edit.tip ? ' \u2014 ' + L.edit.tip : '')));
         if (!isAct) return cell(f(v), o.strong ? { fontWeight: '700' } : L.soft ? muted : {});
         if (v == null) return cell('—', subtle);
         const planTo = L.cmp ? (L.cmp[i] || 0) * part[i] : 0, r = planTo > 0 ? v / planTo : null;
-        return el('td', { class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap', title: L.cmp ? MON[i] + ': ' + usd(v) + ' actual' + (planTo > 0 ? ' · ' + pct(r, 0) + ' of ' + usd(planTo) + (part[i] < 1 ? ' projected to date' : ' projected') : '') : '', style: { fontWeight: '700', color: toneOf(r, L.rev) } }, usd(v)); };
+        return el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', title: L.cmp ? MON[i] + ': ' + usd(v) + ' actual' + (planTo > 0 ? ' · ' + pct(r, 0) + ' of ' + usd(planTo) + (part[i] < 1 ? ' projected to date' : ' projected') : '') : '', style: { fontWeight: '700', color: toneOf(r, L.rev) } }, usd(v)); };
       const ycell = () => { if (!isAct) return cell(f(L.total != null ? L.total : sum(L.vals)), { fontWeight: '800' });
         if (!L.vals.some(v => v != null)) return cell('—', subtle);
         const a = L.vals.reduce((t, v) => t + (v || 0), 0), pt = L.cmp ? L.cmp.reduce((t, v, i) => t + (v || 0) * part[i], 0) : 0, r = pt > 0 ? a / pt : null;
-        return el('td', { class: 'px-2 py-1 text-right tabular-nums whitespace-nowrap', title: 'Year to date: ' + usd(a) + ' actual' + (pt > 0 ? ' against ' + usd(pt) + ' projected to date' : ''), style: { fontWeight: '800', color: toneOf(r, L.rev) } },
+        return el('td', { class: 'px-2 py-1 text-left tabular-nums whitespace-nowrap', title: 'Year to date: ' + usd(a) + ' actual' + (pt > 0 ? ' against ' + usd(pt) + ' projected to date' : ''), style: { fontWeight: '800', color: toneOf(r, L.rev) } },
           el('div', {}, usd(a)), r != null ? el('div', { class: 'text-[10px]', style: { lineHeight: '1.1' } }, pct(r, 0) + ' of pace') : null); };
       return el('tr', { style: Object.assign({ background: o.band ? bg : undefined }, k === 0 ? { borderTop: (o.band ? '2px' : '1px') + ' solid ' + (o.band || n > 1 ? 'var(--border-2)' : 'var(--border)') } : { borderTop: '1px dotted var(--border)' }) },
         ...(k === 0 ? [
           el('td', { rowspan: n, class: 'px-3 py-1.5 align-top', title: o.tip || (typeof name === 'string' ? name : ''), style: { position: 'sticky', left: 0, zIndex: 1, background: bg, fontWeight: o.strong ? '800' : '600', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingLeft: o.indent ? '14px' : undefined } }, name),
-          share || el('td', { rowspan: n, class: 'px-2 py-1.5 text-right align-top', style: subtle }, o.blank ? '' : '—'), cost || el('td', { rowspan: n, class: 'px-2 py-1.5 text-right align-top', style: subtle }, o.blank ? '' : '—')] : []),
+          share || el('td', { rowspan: n, class: 'px-2 py-1.5 text-left align-top', style: subtle }, o.blank ? '' : '—'), cost || el('td', { rowspan: n, class: 'px-2 py-1.5 text-left align-top', style: subtle }, o.blank ? '' : '—')] : []),
         labelTd, ...L.vals.map(mcell), ycell()); }); };
   // Which actuals belong to which plan row.
   const agencyCh = _mkpAgencyCh();
@@ -355,7 +356,7 @@ function mktgPlanView() {
     const lines = [r.bm ? { label: 'Share of pool', vals: r.sm, f: p1, total: yrShare, edit: { id: 'cs' + j, fmt: p1, tip: 'share of this month\u2019s pool', fn: (i, x) => edit(n2 => { n2.mix[j].sm[i] = x; }) } } : null,
       ...four(r.m, lead ? [r.ch] : null, lead && shared ? groupSpend(r.ch) : null)], n = lines.filter(Boolean).length;
     // Share cell: one percent for the year, or "by month" once a percent is typed for each month; a small link switches.
-    const swap = (label, tip, fn) => canEdit ? el('button', { class: 'block ml-auto text-[10px] underline', style: muted, title: tip, onclick: fn }, label) : null;
+    const swap = (label, tip, fn) => canEdit ? el('button', { class: 'block text-[10px] underline', style: muted, title: tip, onclick: fn }, label) : null;
     const shareNode = r.bm
       ? el('div', {}, el('div', { class: 'text-[11px] font-semibold tabular-nums', style: muted, title: 'Its share of the year\u2019s pool, from the months typed' }, p1(yrShare)), swap('one share', 'Go back to one percent for the whole year (' + p1(yrShare) + ')', () => edit(n2 => { delete n2.mix[j].sm; n2.mix[j].s = Math.round(yrShare * 10) / 10; })))
       : el('div', {}, inp('mix' + j, r.s + '%', (x) => edit(n2 => { n2.mix[j].s = x; }), 44, 'Share of the media pool after Google Local Services, every month'), swap('by month', 'Set this channel\u2019s share month by month (starts at ' + r.s + '% in every month)', () => edit(n2 => { n2.mix[j].sm = Array(12).fill(Number(r.s) || 0); })));
@@ -389,7 +390,7 @@ function mktgPlanView() {
     [{ label: P_SPEND, vals: F.mm, edit: { id: 'fxm' + j, tip: 'this month only', fn: (i, x) => setFixed(L => { const m = Array.isArray(L[j].m) ? L[j].m.slice() : Array(12).fill(null); m[i] = x; L[j].m = m; }) } }], { indent: true, tip: F.n + (F.m ? ' \u2014 some months are typed on their own' : ' \u2014 the same every month until a month is typed') }));
   const addFixed = canEdit ? (() => {
     const nm = el('input', { type: 'text', placeholder: 'Name (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
-    const am = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$ per month', 'data-mp': 'fxNewA', class: 'rounded-md border px-2 py-1 text-[11px] tabular-nums text-right', style: { width: '96px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
+    const am = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$ per month', 'data-mp': 'fxNewA', class: 'rounded-md border px-2 py-1 text-[11px] tabular-nums text-left', style: { width: '96px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
     const go = () => { const name = String(nm.value || '').trim(); if (!name) { nm.focus(); return; } setFixed(L => { L.push({ n: name, amt: num(am.value) }); }); };
     am.onkeydown = (e) => { if (e.key === 'Enter') go(); };
     return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 17, class: 'px-3 py-1.5' }, el('span', { class: 'inline-flex items-center gap-2', style: { paddingLeft: '14px' } }, nm, am,
@@ -399,11 +400,11 @@ function mktgPlanView() {
   const calRows = [
       sect('Fixed costs', 'Agency fees and retainers. One amount a month; type any month to change just that month'),
       ...fixedRows, addFixed,
-      ...group('Total fixed costs', null, el('td', { rowspan: started ? 2 : 1, class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-[11px] align-top', style: { fontWeight: '800' } }, usd(C.feeMonth) + (C.feeVaries ? ' / mo avg' : ' / mo')),
+      ...group('Total fixed costs', null, el('td', { rowspan: started ? 2 : 1, class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap text-[11px] align-top', style: { fontWeight: '800' } }, usd(C.feeMonth) + (C.feeVaries ? ' / mo avg' : ' / mo')),
         [{ label: P_SPEND, vals: C.fee }, started ? { label: A_SPEND, vals: actOf([agencyCh], false), act: true, cmp: C.fee } : null], { strong: true, band: true, tip: 'Fixed costs have no channel of their own, so they have no revenue lines. Actual spend is everything counted as ' + agencyCh + ' in QuickBooks.' }),
       sect('Variable costs \u00b7 media', 'Budget less fixed costs, spread by the seasonal curve'),
       ...group('Media pool', null, null, [{ label: P_SPEND, vals: C.mediaM, total: C.media }], { strong: true, band: true, tip: 'Budget \u2212 fixed costs: Google Local Services plus the channels below' }),
-      ...group('Google Local Services', el('td', { rowspan: lsaN, class: 'px-2 py-1.5 text-right whitespace-nowrap align-top', title: 'Planned in dollars by month' + (lsaShare == null ? '' : ' \u2014 ' + pct(lsaShare, 0) + ' of the media pool for the year') },
+      ...group('Google Local Services', el('td', { rowspan: lsaN, class: 'px-2 py-1.5 text-left whitespace-nowrap align-top', title: 'Planned in dollars by month' + (lsaShare == null ? '' : ' \u2014 ' + pct(lsaShare, 0) + ' of the media pool for the year') },
           el('div', { class: 'text-[11px] font-semibold', style: muted }, '$ by month')),
         inCell(cplBox('lsaCpl', C.lsaCpl, MKP_LSA_CH, (x) => edit(n => { n.lsaCpl = x; })), lsaN), lsaLines, { indent: true }),
       // ("Left for the channels" row removed per Isaac, Dec 1 — Local Services is one always-on channel among several;
@@ -420,7 +421,7 @@ function mktgPlanView() {
           box,
           el('button', { class: 'rounded-md border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: () => add(box.value) }, '+ Add channel'),
           el('span', { class: 'text-[10px]', style: subtle }, 'Joins at 0% — give it a share, or switch it to by month, and it comes out of Left over')))); })() : null,
-      ...group(over ? 'Over budget' : 'Left over', el('td', { class: 'px-2 py-1.5 text-right tabular-nums', title: 'Of the media pool after Google Local Services', style: { fontWeight: '800', color: over ? '#DC2626' : '#15803D' } }, Math.abs(leftShare).toFixed(0) + '%'), null, [{ label: P_SPEND, vals: C.left, total: C.leftYear, f: leftF },
+      ...group(over ? 'Over budget' : 'Left over', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the media pool after Google Local Services', style: { fontWeight: '800', color: over ? '#DC2626' : '#15803D' } }, Math.abs(leftShare).toFixed(0) + '%'), null, [{ label: P_SPEND, vals: C.left, total: C.leftYear, f: leftF },
         { label: 'Pool used', vals: C.usedM, total: C.usedYear, soft: true, f: (v) => v == null ? '\u2014' : el('span', { style: { color: v > 1.005 ? '#DC2626' : undefined, fontWeight: v > 1.005 ? '800' : undefined } }, pct(v, 0)) }], { indent: true, tip: 'What the channels have not taken, month by month. Pool used over 100% = that month is over budget.' }),
       started && otherKeys.length ? group('Not in the plan', null, null, [{ label: A_REV, vals: actOf(otherKeys, true), act: true, rev: true }, { label: A_SPEND, vals: actOf(otherKeys, false), act: true, cmp: C.left.map(v => Math.max(0, v)) }], { indent: true, tip: otherTip }) : [],
       ].flat();
@@ -440,7 +441,7 @@ function mktgPlanView() {
 
   // 1 · Revenue plan
   const curveRow = el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, first(['Seasonal curve']),
-    ...C.curve.map((v, i) => el('td', { class: 'px-1.5 py-1.5 text-right' }, inp('curve' + i, (v * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[i] = x; }), 62, MON[i] + ' share of the year’s new revenue'))),
+    ...C.curve.map((v, i) => el('td', { class: 'px-1.5 py-1.5 text-left' }, inp('curve' + i, (v * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[i] = x; }), 62, MON[i] + ' share of the year’s new revenue'))),
     cell(pct(C.curveSum, 1), { fontWeight: '800', color: curveBad ? '#DC2626' : undefined }));
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
   const revenueCard = block('Revenue plan · ' + year, curveBad ? null : 'The goal, spread by the seasonal curve, then total spend and all new revenue against it',
