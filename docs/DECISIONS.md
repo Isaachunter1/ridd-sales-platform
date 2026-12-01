@@ -661,3 +661,11 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Isaac: "chatgpt source SHOULD be ChatGPT i have a source for that in field routes now." Pest AI labels with
   ChatGPT now map to the ChatGPT channel instead of Organic, so they sit on the same row as FieldRoutes sales
   sourced ChatGPT. It is not a vendor we pay, so it stays off the QuickBooks channel pick list.
+
+## 2026-12-01 · Account pop-up (drill list) fits without a sideways slider
+- Isaac: "can we shrink this table down so there's no horizontal slider? The flag column seems to take up a lot of space."
+- The flag is no longer a column: it is one red line under the row it belongs to (the column was narrow and wrapped
+  to six lines, making every row tall). The CSV still has its Flag column.
+- Columns that are empty for every row in the list are left out: Canceled + Cancel Reason when nothing is cancelled,
+  Past Due + Balance when nobody owes. Cells sit closer together (7px side padding instead of 12px).
+- Lost: sorting or filtering by the flag from a column header.
