@@ -780,3 +780,16 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   channel — one value, vertical rules, the same shading (bigger = darker; a cost is green / red against the
   year-to-date figure), YTD column and total row banded. The MoM / YoY change moved from a second line to the hover
   text. This reverses Nov 19's value-and-change-in-the-cell for these two tables.
+
+## 2026-12-01 · Dashboard: Channel metrics folded into the table card; every option is a dropdown
+- Per Isaac: one table card on the Marketing Dashboard. Its first dropdown picks the table: All measures (the old
+  Channel metrics, now the default), By office & channel, By month, By rep. All measures has a Rows dropdown: channels
+  (the Channel metrics table itself, with budget share, the read, plan vs actual and the unassigned-spend line),
+  offices, months or reps, each with every measure side by side.
+- The button rows on the card (table, measure, Month / Year to date) are dropdowns.
+- In All measures, CAC $ and CAC % for offices and months are marketing spend only (as on the channel rows); reps show
+  sales, revenue, wages, incentives and cost per job, since reps carry no spend or leads.
+
+## 2026-12-01 · Dashboard: Time to close, Traffic by hour, Calls by day and hour removed
+- Per Isaac: those three are being built inside GoHighLevel instead. The cards are no longer built on the Marketing
+  Dashboard; their code stays.
