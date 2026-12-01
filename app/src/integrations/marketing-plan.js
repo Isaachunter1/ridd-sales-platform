@@ -6,7 +6,8 @@
 // │      as a share of it, the agency's flat fee, contract value, close rate.
 // │   2. The calendar — the sheet's "2027 Calendar" tab, same arithmetic:
 // │        budget         = target × ratio
-// │        flexible pool  = budget − agency fee × 12 − the LSA plan
+// │        media pool     = budget − fixed costs × 12 (agency fees, one line each)
+// │        for channels   = media pool − the LSA plan (Local Services sits in the pool, planned by month)
 // │        a month's pool = pool × that month's share of the revenue curve
 // │        a channel      = the month's pool × the channel's share of the mix
 // │      The curve, the LSA plan by month and the mix are typed on the table.
@@ -47,6 +48,13 @@ function _mkpNorm(P) {
   if (!N) { N = Object.assign({}, P, { mix: P.mix.filter(r => !(r && !r.ch && /^new channels/i.test(String(r.n || '')))) }); _mkpNormMemo.set(P, N); }
   return N;
 }
+// Fixed costs (per Isaac, Dec 1): the plan reads like a P&L projection — fixed costs on top (each agency's flat
+// monthly fee, any number of them), variable media underneath. A plan saved before this carries one number (fee),
+// read as a single "Agency flat fee" line until a line is added or changed.
+function _mkpFixed(P) {
+  if (P && Array.isArray(P.fixed)) return P.fixed.map(f => ({ n: String((f && f.n) || 'Fixed cost'), amt: Number(f && f.amt) || 0 }));
+  return [{ n: 'Agency flat fee', amt: Number(P && P.fee) || 0 }];
+}
 function mkpPlan(year) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
   const P = R.mediaPlan && R.mediaPlan[String(year)];
@@ -67,16 +75,17 @@ function mkpCalc(P) {
   const curve = M.map(i => n((P.curve || [])[i]) / 100), curveSum = curve.reduce((a, b) => a + b, 0);
   const lsaBase = M.map(i => n((P.lsa || [])[i])), lsaBaseSum = lsaBase.reduce((a, b) => a + b, 0);
   // New-location LSA dollars follow the LSA plan's own monthly shape (as on the sheet).
-  const lsa = M.map(i => lsaBase[i] + (lsaBaseSum > 0 ? n(P.lsaExtra) * lsaBase[i] / lsaBaseSum : n(P.lsaExtra) / 12));
+  const lsa = M.map(i => lsaBase[i]);   // the "LSA for new locations" add-on is gone (per Isaac, Dec 1); a saved amount no longer counts
   const lsaYear = lsa.reduce((a, b) => a + b, 0);
-  const budget = n(P.target) * n(P.ratio), feeYear = n(P.fee) * 12, pool = budget - feeYear - lsaYear;
+  const fixed = _mkpFixed(P), feeMonth = fixed.reduce((a, f) => a + f.amt, 0);
+  const budget = n(P.target) * n(P.ratio), feeYear = feeMonth * 12, pool = budget - feeYear - lsaYear;
   const mixSum = (P.mix || []).reduce((a, r) => a + n(r.s), 0);
   const poolM = M.map(i => pool * curve[i]);
   const rows = (P.mix || []).map(r => ({ n: String(r.n || '').replace(/Performance Max/i, 'P Max'), ch: r.ch || '',   // shown short (per Isaac, Nov 25), whatever the saved plan calls it
     s: n(r.s), m: M.map(i => poolM[i] * n(r.s) / 100) }));
   const goal = M.map(i => n(P.target) * curve[i]);
   const subs = goal.map(g => n(P.acv) > 0 ? g / n(P.acv) : 0), leads = subs.map(s => n(P.close) > 0 ? s / n(P.close) : 0);
-  const fee = M.map(() => n(P.fee));
+  const fee = M.map(() => feeMonth);
   const total = M.map(i => fee[i] + lsa[i] + rows.reduce((a, r) => a + r.m[i], 0));
   // Left over (per Isaac, Nov 25): the part of the flexible pool no channel has taken. Negative = the channels add
   // up to more than the pool, i.e. over budget. total above is what is actually assigned.
@@ -91,7 +100,7 @@ function mkpCalc(P) {
   const jobs = M.map(i => rows.reduce((a, r) => a + (r.cpl > 0 && r.per === 'job' ? r.m[i] / r.cpl : 0), 0));
   const buysSales = M.map(i => buys[i] * n(P.close) + jobs[i]);
   const noCpl = [...(lsaCpl > 0 ? [] : ['Google Local Services']), ...rows.filter(r => !(r.cpl > 0) && r.s > 0).map(r => r.n)];
-  const v = { curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+  const v = { fixed, feeMonth, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
   mkpCalc._m = { P, v }; return v;
 }
@@ -143,7 +152,7 @@ function mkpProgressCard(year) {
     const rowsP = [
       { n: 'Google Local Services', m: C.lsa, keys: [MKP_LSA_CH] },
       ...[...groups.values()].map(g => ({ n: g.n, m: g.m, keys: g.ch ? [g.ch] : otherKeys, tip: g.ch ? '' : (otherKeys.length ? 'Actuals: ' + otherKeys.join(', ') : 'No spend on a channel outside the plan yet') })),
-      { n: 'Agency flat fee', m: C.fee, keys: [agencyCh], fee: true }].map(r => { const a = actOf(r.keys), plan = planTo(r.m);
+      { n: C.fixed.length > 1 ? 'Fixed costs (agency fees)' : C.fixed[0] ? C.fixed[0].n : 'Fixed costs', m: C.fee, keys: [agencyCh], fee: true }].map(r => { const a = actOf(r.keys), plan = planTo(r.m);
         const ratio = !r.fee && a.spend > 0 && a.cv > 0 ? a.spend / a.cv : null;
         // The read (derived from the levers, not typed): media ÷ new revenue against the plan's own media ratio.
         const read = r.fee ? null : !hasSpend || !a.spend ? ['No spend yet', 'var(--card-2)', 'var(--text-muted)'] : a.s < 5 ? ['Too little to read', 'var(--card-2)', 'var(--text-muted)']
@@ -229,13 +238,12 @@ function mktgPlanView() {
       canEdit && !isDefault && year === 2027 ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts every lever, the curve, the LSA plan and the mix back to the spreadsheet’s values', onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Reset to the spreadsheet') : null),
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), 'Office Staff new sales, contract value'),
-      lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Media + agency. Budget ' + usd(C.budget)),
-      lever('Agency fee / month', inp('fee', fmt.usd0(P.fee), (v) => edit(n => { n.fee = v; }), 90), usd(C.feeYear) + ' a year, flat'),
-      lever('LSA for new locations / year', inp('lsaExtra', fmt.usd0(P.lsaExtra || 0), (v) => edit(n => { n.lsaExtra = v; }), 90), 'On top of the LSA row; follows its shape'),
+      lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Fixed + variable. Budget ' + usd(C.budget)),
+      lever('Fixed costs / month', el('div', { class: 'text-sm font-black tabular-nums' }, usd(C.feeMonth)), usd(C.feeYear) + ' a year \u00b7 ' + C.fixed.length + ' line' + (C.fixed.length === 1 ? '' : 's') + ', set in the calendar'),
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'Expected revenue ' + usd(sum(C.total) * roas)),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → sale close rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
-      lever('Flexible media pool', el('div', { class: 'text-sm font-black tabular-nums', style: { color: C.pool < 0 ? '#DC2626' : undefined } }, usd(C.pool)), C.pool < 0 ? 'Negative: the target is too small for LSA + the fee at this ratio' : 'Budget − agency fee − LSA ' + usd(C.lsaYear))));
+      lever('Media pool', el('div', { class: 'text-sm font-black tabular-nums', style: { color: C.pool < 0 ? '#DC2626' : undefined } }, usd(C.media)), C.pool < 0 ? 'Too small: Local Services alone is ' + usd(C.lsaYear) : 'Budget \u2212 fixed costs. Local Services ' + usd(C.lsaYear) + ', channels ' + usd(C.pool))));
 
   // ── 2. The calendar ──
   const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
@@ -335,14 +343,43 @@ function mktgPlanView() {
   const calHead = el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' },
     started ? el('span', { class: 'text-[10px] font-normal', style: muted }, spendOff ? 'QuickBooks spend isn’t loaded, so actual spend is blank' : 'Actual lines are coloured by pace against the projected line') : null,
     el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#15803D' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left over')));
-  const heads = [th('Channel'), th('Share', true, 'Each channel’s share of the flexible media pool'), th('Cost per lead', true, 'Average cost per lead (or per job for channels paid per sale). Empty = not counted in what the spend buys'), th('Line')];
+  const heads = [th('Channel'), th('Share', true, 'Each channel’s share of what the media pool has left after Google Local Services'), th('Cost', true, 'Fixed costs: the flat fee per month. Channels: average cost per lead (or per job for channels paid per sale); empty = not counted in what the spend buys'), th('Line')];
   const lsaLines = four(C.lsa, [MKP_LSA_CH]), lsaN = lsaLines.filter(Boolean).length;
   const otherTip = otherKeys.length ? 'Channels with spend that the plan does not name: ' + otherKeys.join(', ') : '';
   const leftF = (v) => el('span', { style: { color: v < -0.5 ? '#DC2626' : v > 0.5 ? '#15803D' : 'var(--text-muted)', fontWeight: '700' } }, usd(v));
+  // P&L layout (per Isaac, Dec 1): FIXED COSTS on top (one line per agency fee, flat by month), VARIABLE COSTS · MEDIA
+  // underneath. Google Local Services sits inside the media pool; its dollars are still the plan typed by month, and
+  // the channels below it share what the pool has left. No channel's dollars changed with the move.
+  const sect = (t, note) => el('tr', {}, el('td', { colspan: 17, class: 'px-3 pt-4 pb-1', style: { borderTop: '2px solid var(--text)' } },
+    el('span', { class: 'text-[11px] uppercase tracking-widest font-black' }, t), note ? el('span', { class: 'text-[10px] ml-2', style: subtle }, note) : null));
+  const setFixed = (fn) => edit(n2 => { const F = _mkpFixed(n2); fn(F); n2.fixed = F; n2.fee = F.reduce((a, f) => a + (Number(f.amt) || 0), 0); });
+  const perMo = (node) => el('span', { class: 'inline-flex items-center gap-1' }, node, el('span', { class: 'text-[10px]', style: muted }, '/ mo'));
+  const fixedRows = C.fixed.flatMap((F, j) => group(
+    canEdit ? el('span', { class: 'inline-flex items-center gap-1.5' },
+      C.fixed.length > 1 ? el('button', { class: 'text-[13px] leading-none', style: subtle, title: 'Remove ' + F.n, 'aria-label': 'Remove ' + F.n, onclick: () => setFixed(L => { L.splice(j, 1); }) }, '\u00d7') : null,
+      el('input', { type: 'text', value: F.n, 'data-mp': 'fxn' + j, title: 'Name of this fixed cost', class: 'rounded-md border px-1.5 py-0.5 text-[11px] font-semibold', style: { width: '112px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' },
+        onchange: (e) => { const v = String(e.target.value || '').trim(); if (v && v !== F.n) setFixed(L => { L[j].n = v; }); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })) : F.n,
+    null, inCell(perMo(inp('fxa' + j, fmt.usd0(F.amt), (x) => setFixed(L => { L[j].amt = x; }), 66, 'Flat fee per month'))),
+    [{ label: P_SPEND, vals: MON.map(() => F.amt) }], { indent: true, tip: F.n + ' \u2014 a flat monthly fee' }));
+  const addFixed = canEdit ? (() => {
+    const nm = el('input', { type: 'text', placeholder: 'Name (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
+    const am = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$ per month', 'data-mp': 'fxNewA', class: 'rounded-md border px-2 py-1 text-[11px] tabular-nums text-right', style: { width: '96px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
+    const go = () => { const name = String(nm.value || '').trim(); if (!name) { nm.focus(); return; } setFixed(L => { L.push({ n: name, amt: num(am.value) }); }); };
+    am.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 17, class: 'px-3 py-1.5' }, el('span', { class: 'inline-flex items-center gap-2', style: { paddingLeft: '14px' } }, nm, am,
+      el('button', { class: 'rounded-md border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: go }, '+ Add fixed cost'),
+      el('span', { class: 'text-[10px]', style: subtle }, 'Comes out of the media pool')))); })() : null;
+  const lsaShare = C.media > 0 ? C.lsaYear / C.media : null;
   const calRows = [
-      ...group('Agency flat fee', null, null, [{ label: P_SPEND, vals: C.fee }, started ? { label: A_SPEND, vals: actOf([agencyCh], false), act: true, cmp: C.fee } : null], { tip: 'The fee has no channel of its own, so it has no revenue lines; it is in the totals below' }),
-      ...group('Google Local Services' + (P.lsaExtra ? ' + new locations' : ''), null, inCell(cplBox('lsaCpl', C.lsaCpl, MKP_LSA_CH, (x) => edit(n => { n.lsaCpl = x; })), lsaN), lsaLines),
-      ...group('Flexible media pool', el('td', { class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-[11px]', style: { fontWeight: '800', color: over ? '#DC2626' : undefined } }, C.mixSum.toFixed(0) + '% used'), null, [{ label: P_SPEND, vals: C.poolM }], { strong: true, band: true }),
+      sect('Fixed costs', 'Flat by month, whatever the revenue'),
+      ...fixedRows, addFixed,
+      ...group('Total fixed costs', null, el('td', { rowspan: started ? 2 : 1, class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-[11px] align-top', style: { fontWeight: '800' } }, usd(C.feeMonth) + ' / mo'),
+        [{ label: P_SPEND, vals: C.fee }, started ? { label: A_SPEND, vals: actOf([agencyCh], false), act: true, cmp: C.fee } : null], { strong: true, band: true, tip: 'Fixed costs have no channel of their own, so they have no revenue lines. Actual spend is everything counted as ' + agencyCh + ' in QuickBooks.' }),
+      sect('Variable costs \u00b7 media', 'Budget less fixed costs, spread by the seasonal curve'),
+      ...group('Media pool', null, null, [{ label: P_SPEND, vals: C.mediaM, total: C.media }], { strong: true, band: true, tip: 'Budget \u2212 fixed costs: Google Local Services plus the channels below' }),
+      ...group('Google Local Services', el('td', { rowspan: lsaN, class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-[11px] align-top', style: muted, title: 'Local Services is planned in dollars by month, not as a share. This is what that comes to of the media pool.' }, lsaShare == null ? '\u2014' : pct(lsaShare, 0) + ' of pool'),
+        inCell(cplBox('lsaCpl', C.lsaCpl, MKP_LSA_CH, (x) => edit(n => { n.lsaCpl = x; })), lsaN), lsaLines, { indent: true }),
+      ...group('Left for the channels', el('td', { class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-[11px]', style: { fontWeight: '800', color: over ? '#DC2626' : undefined } }, C.mixSum.toFixed(0) + '% used'), null, [{ label: P_SPEND, vals: C.poolM }], { strong: true, tip: 'The media pool less Google Local Services. Each channel below takes its share of this.' }),
       ...chanRows,
       // Add a channel (per Isaac, Nov 25): pick one of the app's channels or type a new name; it joins at 0% and takes
       // its share out of Left over.
@@ -357,7 +394,8 @@ function mktgPlanView() {
           el('span', { class: 'text-[10px]', style: subtle }, 'Joins at 0% — give it a share and it comes out of Left over')))); })() : null,
       ...group(over ? 'Over budget' : 'Left over', el('td', { class: 'px-2 py-1.5 text-right tabular-nums', style: { fontWeight: '800', color: over ? '#DC2626' : '#15803D' } }, leftShare.toFixed(0) + '%'), null, [{ label: P_SPEND, vals: C.left, total: C.leftYear, f: leftF }], { indent: true }),
       started && otherKeys.length ? group('Not in the plan', null, null, [{ label: A_REV, vals: actOf(otherKeys, true), act: true, rev: true }, { label: A_SPEND, vals: actOf(otherKeys, false), act: true, cmp: C.left.map(v => Math.max(0, v)) }], { indent: true, tip: otherTip }) : [],
-      ...group('Total', null, null, [
+      sect('Total', 'Fixed + variable'),
+      ...group('Total spend', null, null, [
         { label: P_REV, vals: xr(C.total) }, { label: P_SPEND, vals: C.total },
         started ? { label: A_REV, vals: actOf(paidKeys, true), act: true, rev: true, cmp: xr(C.total) } : null,
         started ? { label: A_SPEND, vals: actOf([agencyCh, ...paidKeys], false), act: true, cmp: C.total } : null], { strong: true, band: true, tip: 'Projected revenue = total planned spend × ' + roas + ', agency fee included. Actual revenue = new revenue from the channels above.' }),
@@ -402,13 +440,13 @@ function mktgPlanView() {
     if (!canEdit) return null;
     const min = 1000000, max = Math.max(15000000, Math.ceil(P0.target * 2 / 1e6) * 1e6), step = 50000;
     const num = (t) => el('b', { class: 'tabular-nums', style: { color: 'var(--text)' } }, t);
-    const bGoal = num(fmt.usd0(P.target)), bSpend = num(usd(C.budget)), bPool = num(usd(C.pool)), bSubs = num(int(sum(C.subs)));
+    const bGoal = num(fmt.usd0(P.target)), bSpend = num(usd(C.budget)), bPool = num(usd(C.media)), bSubs = num(int(sum(C.subs)));
     const swap = (fresh, id) => { try { const old = document.querySelector('#app [data-arrange-id="' + id + '"]'), nw = fresh.querySelector('[data-arrange-id="' + id + '"]'); if (old && nw) old.replaceWith(nw); } catch (e) { /* the release redraws everything */ } };
     const rng = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(P.target), 'data-mp': 'goalSlider', 'aria-label': 'New-revenue goal',
       style: { flex: '1 1 320px', minWidth: '220px', accentColor: 'var(--accent)', cursor: 'pointer' },
       oninput: (e) => { const v = Number(e.target.value); state._mkpPreview = { year, target: v };
         const CC = mkpCalc(Object.assign({}, P0, { target: v }));
-        bGoal.textContent = fmt.usd0(v); bSpend.textContent = usd(CC.budget); bPool.textContent = usd(CC.pool); bPool.style.color = CC.pool < 0 ? '#DC2626' : 'var(--text)'; bSubs.textContent = int(sum(CC.subs));
+        bGoal.textContent = fmt.usd0(v); bSpend.textContent = usd(CC.budget); bPool.textContent = usd(CC.media); bPool.style.color = CC.pool < 0 ? '#DC2626' : 'var(--text)'; bSubs.textContent = int(sum(CC.subs));
         let fresh = null; try { fresh = mktgPlanView(); } catch (err) { fresh = null; }
         if (fresh) { swap(fresh, 'mkp-levers'); swap(fresh, 'mkp-cal'); } },
       onchange: (e) => { const v = Number(e.target.value); state._mkpPreview = null; if (v !== Number(P0.target)) edit(n => { n.target = v; }); else mountApp(); } });
@@ -416,7 +454,7 @@ function mktgPlanView() {
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Slide the revenue goal'),
       el('span', { class: 'text-[10px] tabular-nums', style: subtle }, '$' + (min / 1e6) + 'M'), rng, el('span', { class: 'text-[10px] tabular-nums', style: subtle }, '$' + (max / 1e6) + 'M'),
       el('div', { class: 'flex items-center gap-x-4 gap-y-1 flex-wrap text-[12px]', style: muted },
-        el('span', {}, 'Goal ', bGoal), el('span', {}, 'Marketing spend ', bSpend), el('span', {}, 'Flexible pool ', bPool), el('span', {}, 'Subscriptions ', bSubs)));
+        el('span', {}, 'Goal ', bGoal), el('span', {}, 'Marketing spend ', bSpend), el('span', {}, 'Media pool ', bPool), el('span', {}, 'Subscriptions ', bSubs)));
   })();
   return el('div', { class: 'flex flex-col gap-4' }, levers, slider, calendar, budgets);
 

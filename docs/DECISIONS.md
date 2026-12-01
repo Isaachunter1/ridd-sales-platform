@@ -748,3 +748,20 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   the board to one office; with Group = Teams it stays the team picker. Picking an office clears a team pick.
 - This brings back the office filter retired Oct 28, but only on the leaderboard and only under Group = Office, where
   the picker itself is the way to undo it. It is still cleared when the page is grouped any other way.
+
+## 2026-12-01 · Marketing Leads tile: a row opens the lead list
+- Per Isaac: in the Leads pop-up, clicking an office or a channel opens the list of those leads (the existing lead
+  list), not the every-metric pop-up. Other tiles are unchanged.
+
+## 2026-12-01 · Media plan: "LSA for new locations / year" removed
+- Per Isaac: the lever is not needed. The field is gone and the plan no longer adds it to the Google Local Services row
+  (it was $0), so a saved amount cannot count without a field to see it.
+
+## 2026-12-01 · Media plan reads like a P&L: fixed costs on top, variable media underneath
+- Per Isaac: Fixed costs is its own section with one line per agency fee (name and flat $ per month, add or remove
+  lines), so a second agency such as Gravitate can be added. Saved as `fixed: [{ n, amt }]`; `fee` is kept as their sum
+  so older readers still work. A plan saved before this reads as one "Agency flat fee" line.
+- Google Local Services moved under Variable costs · media. Its dollars are still the plan typed by month; the channels
+  share what the media pool has left after it. No channel's dollars changed with the move.
+- Media pool = budget less fixed costs. Adding a fixed cost takes it out of the pool, so every channel's dollars drop
+  in proportion unless the budget ratio is raised.

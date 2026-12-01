@@ -771,12 +771,14 @@ function mklMetricPop(k, D, ym, cap) {
   const val = (c) => { const v = M.get(c); return v == null || !isFinite(v) ? '—' : M.fmt(v); };
   const th = (t, r) => el('th', { class: 'px-3 py-1.5 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: Object.assign({ background: 'var(--card-2)' }, muted) }, t);
   const td = (t, r, st) => el('td', { class: 'px-3 py-1 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: Object.assign({ fontFamily: r ? 'ui-monospace, monospace' : 'inherit' }, st || {}) }, t);
+  const leadList = k === 'leads' && typeof _mkdOpenLeads === 'function' && typeof _mkdLeadsOf === 'function';
   const tableOf = (by, o, label) => {
     const keys = Object.keys(o || {}).filter(x => !/^(Unspecified|Unmapped GHL source|No branch)$/.test(x) && (o[x].spend || o[x].leads || o[x].s || o[x].labor)).sort((a, b) => { const va = M.get(o[a]), vb = M.get(o[b]); return (vb == null ? -Infinity : vb) - (va == null ? -Infinity : va); });
     const tot = keys.reduce((t, x) => { const c = o[x]; t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.cv += c.cv || 0; t.labor += c.labor || 0; t.wages += c.wages || 0; t.inc += c.inc || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, labor: 0, wages: 0, inc: 0 });
     if (by === 'ch' && typeof mktgChannelShown === 'function') { const sh = keys.filter(mktgChannelShown); keys.length = 0; keys.push(...sh); }   // Office Staff channels only; the total above keeps everything (per Isaac, Nov 19)
-    const row = (x, c, total) => el('tr', { class: 'border-t' + (total ? '' : ' cursor-pointer hover:brightness-95'), style: Object.assign({ borderColor: 'var(--border)' }, total ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)', fontWeight: '800' } : {}), title: total ? '' : 'Click for every metric for ' + x,
-        onclick: total ? null : () => mklCellPop({ by, key: x, ym, cell: c, D }) },
+    const row = (x, c, total) => el('tr', { class: 'border-t' + (total ? '' : ' cursor-pointer hover:brightness-95'), style: Object.assign({ borderColor: 'var(--border)' }, total ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)', fontWeight: '800' } : {}), title: total ? '' : (leadList ? 'Click for the lead list for ' + x : 'Click for every metric for ' + x),
+        // On the Leads tile a row opens the lead list itself (per Isaac, Dec 1), not the every-metric pop-up.
+        onclick: total ? null : leadList ? () => _mkdOpenLeads(x + ' \u00b7 leads \u00b7 ' + when, _mkdLeadsOf(D, by === 'br' ? x : null, by === 'ch' ? x : null)) : () => mklCellPop({ by, key: x, ym, cell: c, D }) },
       td(x, false, { fontWeight: total ? '800' : '700' }), td(val(c), true, { fontWeight: '700' }), td(c.spend ? fmt.usd0(c.spend) : '—', true), td(c.leads ? fmt.int(c.leads) : '—', true), td(c.s ? fmt.int(c.s) : '—', true), td(c.cv ? fmt.usd0(c.cv) : '—', true));
     return el('div', { class: 'min-w-0' },
       el('div', { class: 'px-1 pb-1 text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, label),
