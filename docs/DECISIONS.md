@@ -832,3 +832,11 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   (`lsaPct`) are no longer read, in any year.
 - Effect on a year that held the old dollars: Local Services drops to 24% of the pool and the channels' pool grows by
   the difference (2026: Local Services about $200K, was $579K; channels about $634K, was $255K).
+
+## 2026-12-01 · The tab is "Media Plan" again, with a Projections | Actuals switch
+- Per Isaac: renamed back from Projections. A switch in the Media Plan card flips the whole page between Projections
+  (the plan's lines and everything typed) and Actuals (what happened: QuickBooks spend, Pest AI leads, FieldRoutes
+  sales and revenue, Spend-tab wages and incentives), in the same layout. Projected and actual lines no longer sit
+  mixed together. Actual figures are still coloured by pace against the projection.
+- On Actuals: fixed costs are one line (QuickBooks does not split agency spend by agency here), Left over and the add
+  rows are not shown, and the levers and goal slider are put away.
