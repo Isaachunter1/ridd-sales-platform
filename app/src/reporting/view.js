@@ -937,13 +937,15 @@ function reportingRenewals(srcRows, opts) {
       const k = String(x.id); const cur = by.get(k);
       if (!cur) { by.set(k, Object.assign({}, x, { plans: 1 })); return; }
       const keep = x.toGo < cur.toGo ? Object.assign({}, x) : cur;
-      keep.arv = cur.arv + x.arv; keep.plans = cur.plans + 1;
+      keep.arv = cur.arv + x.arv; keep.plans = cur.plans + 1; keep.pastDue = Math.max(cur.pastDue || 0, x.pastDue || 0);
       if (keep.svc.indexOf(' + ') < 0 || keep.plans > 1) keep.svc = [...new Set(String(cur.svc).split(' + ').concat([x.svc]))].join(' + ');
       by.set(k, keep);
     });
     return [...by.values()];
   };
-  { const merged = _oneCust(expiring.concat(past)); expiring.length = 0; past.length = 0;
+  // 31+ days past due = off the board (per Isaac, Dec 1): collections is already working those customers and a renewal is
+  // unlikely. Worst plan on the account decides. They come back on their own once the balance is paid.
+  { const merged = _oneCust(expiring.concat(past)).filter(x => !(x.pastDue >= RENEWAL_PASTDUE_OFF)); expiring.length = 0; past.length = 0;
     merged.forEach(x => (x.pastBy < 0 ? expiring : past).push(x)); }
   // No ACV ordering anywhere on this page (per Isaac, Oct 28): every customer gets called, no whale hunting.
   expiring.sort((a, b) => a.toGo - b.toGo);
@@ -1242,7 +1244,9 @@ function _renewalTierOf(x, g, today) {
 // Inside each group, accounts showing trouble go first — a balance past due, then no autopay, then no signed
 // agreement — so a concern is heard before it becomes a cancel; then the nearest term end. Never by account size.
 const RENEWAL_TIER_RANK = { 0: 0, 1: 1, 3: 2, 2: 3, 4: 4 };
-function _renewalTrouble(x) { return (x.pastDue > 0 ? 4 : 0) + (x.autopay ? 0 : 2); }   // no signed agreement no longer counts (per Isaac, Dec 1 — the flag was wrong on a customer who has one)
+const RENEWAL_PASTDUE_OFF = 31;   // days past due at which a customer leaves the renewals board
+// Past due no longer raises call priority (per Isaac, Dec 1 — it pushed reps toward the customers collections is chasing).
+function _renewalTrouble(x) { return (x.autopay ? 0 : 2); }   // no signed agreement no longer counts (per Isaac, Dec 1 — the flag was wrong on a customer who has one)
 function _renewalPriority(a, b, logOf) {
   const ta = RENEWAL_TIER_RANK[a._tier] ?? 9, tb = RENEWAL_TIER_RANK[b._tier] ?? 9;
   if (ta !== tb) return ta - tb;

@@ -725,3 +725,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - The list moved from admin rules to `renewal_worklog` rows keyed `b:<branch>` (notes = JSON list of profile ids),
   because leads cannot write admin rules or app_settings. Same sharing pattern as Customer Health's `h:` rows.
 - This is an in-app limit on the office picker, not a database rule: the table itself is readable by any signed-in user.
+
+## 2026-12-01 · Renewals board: 31+ days past due comes off
+- Per Isaac: a customer 31 or more days past due (worst plan on the account) is left off the renewals board, since
+  collections is already working them and a renewal is unlikely. They return on their own once paid. The app has days
+  past due, not a count of unpaid invoices, so the rule is a day cutoff (`RENEWAL_PASTDUE_OFF`).
+- Past due no longer raises call priority in Eligible; no autopay still does. Cards under 31 days still show the days.
