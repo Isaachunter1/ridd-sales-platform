@@ -452,15 +452,17 @@ function mktgPlanView() {
 
 
   // 3 · What the spend buys
-  const buysCard = block('What the spend buys · ' + year, 'From the cost per lead typed above and the close rate',
-    int(sum(C.buysSales)) + ' new sales',
+  const buysCard = block('What the spend buys · ' + year, 'What the goal needs, against what the planned spend buys at the costs typed above',
+    int(sum(C.buysSales)) + ' of ' + int(sum(C.subs)) + ' sales needed',
     tableOf(false, [th('Line')], [
-      // What the goal needs, then what the spend buys against it (moved here from the Revenue plan per Isaac, Dec 1).
-      line('New subscriptions needed', C.subs, int), line('Leads needed', C.leads, int),
-      line('Leads (spend ÷ cost per lead)', C.buys, int, { band: true }),
-      line('New sales (leads × close rate' + (sum(C.jobs) > 0 ? ' + per-job channels' : '') + ')', C.buysSales, int, { strong: true }),
-      line('Of the subscriptions needed', C.buysSales.map((b, i) => C.subs[i] > 0 ? b / C.subs[i] : null), (v) => pct(v, 0), { soft: true, total: sum(C.subs) > 0 ? sum(C.buysSales) / sum(C.subs) : null }),
-      line('Media cost per new subscription', C.total.map((t, i) => C.subs[i] > 0 ? (t - C.fee[i]) / C.subs[i] : null), usd, { soft: true, total: sum(C.subs) > 0 ? (sum(C.total) - C.feeYear) / sum(C.subs) : null }),
+      // Paired so "needed" and "bought" read against each other (per Isaac, Dec 1 — the two leads rows were confusing):
+      // sales first (needed, bought, share covered), then leads (needed, bought), then the cost.
+      line('Sales needed (goal \u00f7 contract value)', C.subs, int),
+      line('Sales the spend buys' + (sum(C.jobs) > 0 ? ' (leads bought \u00d7 close rate + per-job channels)' : ' (leads bought \u00d7 close rate)'), C.buysSales, int, { strong: true }),
+      line('Share of needed sales covered', C.buysSales.map((b, i) => C.subs[i] > 0 ? b / C.subs[i] : null), (v) => pct(v, 0), { soft: true, total: sum(C.subs) > 0 ? sum(C.buysSales) / sum(C.subs) : null }),
+      line('Leads needed (sales needed \u00f7 close rate)', C.leads, int, { band: true }),
+      line('Leads the spend buys (spend \u00f7 cost per lead)', C.buys, int, { strong: true }),
+      line('Media spend per sale needed', C.total.map((t, i) => C.subs[i] > 0 ? (t - C.fee[i]) / C.subs[i] : null), usd, { soft: true, band: true, total: sum(C.subs) > 0 ? (sum(C.total) - C.feeYear) / sum(C.subs) : null }),
       C.noCpl.length ? el('tr', {}, el('td', { colspan: 14, class: 'px-3 py-2 text-[10px]', style: { color: '#B45309' } }, 'Not counted yet, no cost typed: ' + C.noCpl.join(', ') + '. Organic and unpaid leads are not in these numbers either.')) : null]));
   const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, spendCard, revenueCard, buysCard);
 
