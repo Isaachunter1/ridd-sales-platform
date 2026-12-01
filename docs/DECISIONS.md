@@ -856,3 +856,13 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   winner is a 2027 cost. "Stipends paid" defaults to 2 (both won) and the hit rate to 100% (everyone maxes out), so the
   default is the most the competitions can cost; both are boxes on the table.
 - The 1% of revenue figure stays as a budget line under the projection, not as the projection.
+
+## 2026-12-01 · Competitions page: the Office Staff competition calendar
+- Per Isaac: the year's set competitions for Inside Sales and Loyalty (RIDDTOPIA, RIDD Madness, Las Riddas, RIDDMANIA,
+  RIDDTOBER FEST, 10 Days of RIDDMAS, plus Golden Phone / Loyalty Royalty) show on the Competitions page in the sheets'
+  colours, with dates, rules, prizes and RIDDTOPIA's bingo cards (`OFFICE_COMPS` in competitions.js). Office and loyalty
+  roles see their own department; admins can switch.
+- Dates are worked out, not typed: each starts the first Monday of its month. RIDDMANIA is Jun–Jul for Inside Sales
+  and Jul–Aug for Loyalty, with a seed round the week before and a bracket sized to the active reps in the app.
+- Calendar, rules and prizes only: nothing is scored or paid from here yet. RIDDTOPIA's bingo will be ticked by hand
+  (per Isaac), not read from FieldRoutes. The Media Plan's incentive projection uses the same schedule (`MKP_COMPS`).

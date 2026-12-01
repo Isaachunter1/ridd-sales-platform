@@ -19,7 +19,13 @@ function viewCompetitions() {
     ),
   );
 
+  // The Office Staff competition calendar (per Isaac, Dec 1): the year's set competitions, shown to office and loyalty
+  // roles and to admins, above whatever is live in the rules engine.
+  const _ocShow = (() => { const r = String((state.profile && state.profile.role) || ''); return (typeof isAdminRole === 'function' && isAdminRole(r)) || /^rep_(office|loyalty)/.test(r) || r === 'office_staff'; })();
+  if (_ocShow) { try { container.append(officeCompsCalendar()); } catch (e) { console.warn('[competitions] office calendar', e); } }
+
   if (active.length === 0 && upcoming.length === 0) {
+    if (_ocShow) return container;
     container.append(el('div', { class: 'card p-10 text-center' },
       el('div', { class: 'text-muted- text-sm mb-2' }, 'No competitions yet.'),
       isAdminRole(state.profile?.role) && el('button', {
@@ -594,3 +600,119 @@ function calendarAgentSidebar(meId, isAdmin, anchor) {
         })));
 }
 
+
+// ────────────────────────────────────────────────────────────────────────
+// OFFICE STAFF COMPETITION CALENDAR (per Isaac, Dec 1 2026)
+// The set competitions Inside Sales and Loyalty run every year, from the "Inside Sales Competitions" and "Loyalty
+// Competitions" sheets as corrected that day, in the sheets' own colours. This is the calendar, the rules and the
+// prizes; nothing here is scored yet (RIDDTOPIA's bingo squares are ticked by hand, per Isaac). Rules:
+//   · every competition starts the first Monday of its month;
+//   · RIDDMANIA is Jun–Jul for Inside Sales and Jul–Aug for Loyalty, with a seed round the week before it starts and
+//     a bracket sized to the active reps in the app (next power of two, byes to the top seeds);
+//   · prizes are RIDDCOIN at 1,000 RC = $1; the annual prize is a $300 a month stipend paid over the following year.
+// The Media Plan projects incentives from the same schedule (MKP_COMPS in marketing-plan.js) — keep the two in step.
+// ────────────────────────────────────────────────────────────────────────
+const OFFICE_BINGO = {
+  is: [['5 Accounts Sold In A Day', '1 Inbound Resign Sold', '2 RIDD Packages Sold On The Week', '1 Sentricon Sold', '$3500 Revenue Sold In A Day', '4 Multi-Years Sold In A Day', '1 PCI Initial > $189', '20 Subscriptions Sold On The Week', '2 One Time Services Sold on the Week', '2 Follow Up Sales Closed On The Week', '1 Pest 6 Sold', '1 Contract > $1200', 'FREE', 'ACV > $850 On The Week', 'Close % > 30% On The Week', '30 Accounts Sold On The Week', '3 One-Time Services Sold On The Week', '1 German Roach Initial > $369', '2 Rodent Accounts Sold On the Week', '2 Paid in Fulls On The Week', '$15,000 Revenue Sold On The Week', 'Avg Initial > $149 On The Week', '1 Contract > $1000', '2 Office/D2D Upsells On The Week', '3 Inbound Resigns On The Week'],
+       ['5 Accounts Sold In A Day', '4 Multi-Years Sold In A Day', '1 Pest 6 Sold', '30 Accounts Sold On The Week', '$15,000 Revenue Sold On The Week', '2 RIDD Packages Sold On The Week', '20 Subscriptions Sold On The Week', 'Avg Initial > $149 On The Week', '1 German Roach Initial > $369', '1 Contract > $1000', '1 Inbound Resign Sold', '1 PCI Initial > $189', 'FREE', '1 Contract > $1200', '3 One-Time Services Sold On The Week', '2 Follow Up Sales Closed On The Week', '2 Rodent Accounts Sold On the Week', '$3500 Revenue Sold In A Day', '2 One Time Services Sold on the Week', '2 Paid in Fulls On The Week', '2 Office/D2D Upsells On The Week', '3 Inbound Resigns On The Week', 'ACV > $850 On The Week', 'Close % > 30% On The Week', '1 Sentricon Sold']],
+  loy: [['3 Out of Contract Saves In A Day', 'Save 1 Moved Account In A Day', '> 40% OOC Save % On The Week', '> 5 Loyalty Resigns on the week', 'Avg ARR Change < $200 On The Week', 'Save 3 Finances Cancellations In A Day', '> 60% Save % On The Week', 'All Saveable Accounts Are Also Payable', '> 70% True Save % on the Week', '> $20,000 Saved ARR On The Week', '20 In Contract Saves On The Week', '2 Loyalty Resigns In A day', 'FREE', '1 Loyalty Resign > $550 ACV', '$1,000 in Loyalty Resigns in a day', '> 20 Loyalty Calls In A Day', '12 Out of Contract Saves On The Week', 'Save 1 Sales Rep Error In a Day', '$3,500 saved ARR in a day', '1 Inside Sale Sold On The Week', '1 Office Upsell On The Week', '< 3% of Avg Allowance Given On The Week', '5 In Contract Saves In A day', '$2,000 in Loyalty Resigns on the week', '$2,000 Loyalty Resign Revenue On The Week'],
+        ['Save 1 Sales Rep Error In a Day', '5 In Contract Saves In A day', '> 5 Loyalty Resigns on the week', 'Save 1 Moved Account In A Day', '3 Out of Contract Saves In A Day', '12 Out of Contract Saves On The Week', '> 40% OOC Save % On The Week', '1 Office Upsell On The Week', 'Save 3 Finances Cancellations In A Day', '> 70% True Save % on the Week', 'All Saveable Accounts Are Also Payable', '> 60% Save % On The Week', 'FREE', '< 3% of Avg Allowance Given On The Week', '1 Loyalty Resign > $550 ACV', '2 Loyalty Resigns In A day', '20 In Contract Saves On The Week', '$2,000 in Loyalty Resigns on the week', '$2,000 Loyalty Resign Revenue On The Week', '$3,500 saved ARR in a day', '> 20 Loyalty Calls In A Day', 'Avg ARR Change < $200 On The Week', '$1,000 in Loyalty Resigns in a day', '1 Inside Sale Sold On The Week', '> $20,000 Saved ARR On The Week']],
+};
+const OFFICE_COMPS = [
+  { k: 'riddtopia', n: 'RIDDTOPIA', color: '#806c65', mo: { is: 0, loy: 0 }, weeks: 2,
+    blurb: 'Two weeks of bingo. A new card each week, ticked off by hand.',
+    rules: { both: ['All sales and communication must be auditable.', 'One trailing week for any metric to be serviced.'], is: ['Total revenue counts.'], loy: [] },
+    prizes: [['Blackout', '150,000 RC'], ['7 bingos', '125,000 RC'], ['5 bingos', '100,000 RC'], ['3 bingos', '75,000 RC'], ['1 bingo', '50,000 RC']], prizeNote: 'per week', max: 300, bingo: OFFICE_BINGO },
+  { k: 'madness', n: 'RIDD MADNESS', color: '#80a6d8', mo: { is: 2, loy: 2 }, weeks: 5,
+    blurb: 'Five-week team competition. Teams of two, picked on year-to-date performance.',
+    rules: { both: ['Work together to beat the other team(s).', 'Teams may change with hire timing.', 'Trailing week after it ends for accounts to be serviced.'], is: ['Scored on new revenue and close %.'], loy: ['Scored on saved ARR, save % and renewal revenue.'] },
+    prizes: [['1st place team', '300,000 RC each'], ['2nd place team', '150,000 RC each']], max: 300, pool: 900 },
+  { k: 'lasriddas', n: 'LAS RIDDAS', color: '#53a79d', mo: { is: 4, loy: 4 }, weeks: 2,
+    blurb: 'You start with 40,000 RC. Keep it, or bet it on yourself each week.',
+    rules: { both: ['Miss the metric and you keep what you wagered. Hit it and the multiplier applies.', 'Harder bets carry bigger multipliers.'],
+      is: ['ACV > $850 on the week: 2x', '> $25,000 new revenue sold on the week: 4x', '> 60% close % on the week: 3x', '> 10 outbound renewals on the week: 2x', '> 3 Sentricon + Pest bundles on new customer accounts: 3x'],
+      loy: ['> 60% save % on the week: 2x', '> 75% in-contract save % on the week: 3x', '> 30% out-of-contract save % on the week: 2x', '> 10 outbound renewals on the week: 2x', '> 6 loyalty renewals on the week: 4x', '> $50,000 saved ARR on the week: 2x', 'Upsell a Sentricon on a retention call: 4x'] },
+    prizes: [['Starting stake', '40,000 RC']], max: 640 },
+  { k: 'riddmania', n: 'RIDDMANIA', color: '#e27056', colorLoy: '#f2684e', mo: { is: 5, loy: 6 }, months: 2, bracket: true,
+    blurb: 'Two-month bracket. The seed round is the week before it starts.',
+    rules: { both: ['The bracket is sized to the active reps when it starts.'],
+      is: ['Only new revenue counts.', 'Every account is audited and must be payable and above Inside Sales limits.', 'Trailing week after each month for accounts to be audited.', 'The prize is the trip itself. It cannot be swapped for anything else.'],
+      loy: ['Highest save % moves on. Double elimination.', 'Every account is audited and must be within the save limit, not just payable.'] },
+    prizes: { is: [['Winner', 'Company trip']], loy: [['Winner', 'Weekend getaway']] }, max: { is: 2200, loy: 1500 } },
+  { k: 'riddtober', n: 'RIDDTOBER FEST', color: '#fcb53f', mo: { is: 9, loy: 9 }, weeks: 4,
+    blurb: 'Top rep on the floor, every week for four weeks.',
+    rules: { both: [], is: ['New revenue counts.'], loy: ['Highest save % each week.'] },
+    prizes: [['1st place', '200,000 RC'], ['2nd place', '100,000 RC'], ['3rd place', '50,000 RC']], prizeNote: 'per week', max: 800, pool: 1400 },
+  { k: 'riddmas', n: '10 DAYS OF RIDDMAS', color: '#19b24b', mo: { is: 11, loy: 11 }, days: 10,
+    blurb: 'A different target every working day for ten days.',
+    rules: { both: ['Send the accounts and dates for each day so it can be audited.'],
+      is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Sell a RIDD Package · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],
+      loy: ['Day 1 · Save % > 60% · 25,000 RC', 'Day 2 · 6 in-contract saves · 25,000 RC', 'Day 3 · 1 loyalty renewal · 25,000 RC', 'Day 4 · 1 upsell / inside sale · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Out-of-contract save % > 40% · 50,000 RC', 'Day 7 · > $4,000 saved ARR · 50,000 RC', 'Day 8 · > $2,000 in outbound renewal revenue · 50,000 RC', 'Day 9 · 4 out-of-contract saves · 50,000 RC', 'Day 10 · 1 upsell / inside sale · 50,000 RC'] },
+    prizes: [['Days 1–5', '25,000 RC a day'], ['Days 6–10', '50,000 RC a day']], max: 375 },
+];
+const OFFICE_COMP_ANNUAL = {
+  is: { n: 'GOLDEN PHONE', color: '#fbb03a', blurb: 'Top Inside Sales rep for the year, on new revenue sold.', rules: ['Minimum $750,000 in new revenue to qualify.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+  loy: { n: 'LOYALTY ROYALTY', color: '#ed1e79', blurb: 'Top Loyalty rep for the year, on annual recurring revenue saved.', rules: ['Minimum $1,000,000 in saved ARR to qualify.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+};
+function officeCompFirstMonday(year, mo) { const d = new Date(year, mo, 1); d.setDate(1 + ((8 - d.getDay()) % 7)); return d; }
+// Start, end and seed week for one competition in one department and year.
+function officeCompDates(c, dept, year) {
+  const start = officeCompFirstMonday(year, c.mo[dept]); let end;
+  if (c.months) end = new Date(start.getFullYear(), start.getMonth() + c.months, 0);                       // through the last day of its second month
+  else if (c.days) end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + Math.ceil(c.days / 5) * 7 - 3);   // ten working days = two Mon–Fri weeks
+  else end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + c.weeks * 7 - 1);
+  const seed = c.bracket ? new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7) : null;
+  return { start, end, seed };
+}
+function officeCompsCalendar() {
+  const me = state.profile || {}, role = String(me.role || '');
+  const admin = typeof isAdminRole === 'function' && isAdminRole(role);
+  const dept = admin && state._ocDept ? state._ocDept : (admin ? 'is' : /loyalty/.test(role) ? 'loy' : 'is');
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const year = Number(state._ocYear) || now.getFullYear();
+  const muted = { color: 'var(--text-muted)' };
+  const fmtD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const repsN = (state.allProfiles || []).filter(p => p && p.is_active !== false && (dept === 'loy' ? ['rep_loyalty', 'rep_loyalty_lead'] : ['rep_office', 'rep_office_lead']).includes(String(p.role || ''))).length;
+  const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : muted, onclick: () => { if (cur !== k) { set(k); mountApp(); } } }, l)));
+  const chip = (t, bg, fg) => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-black whitespace-nowrap', style: { background: bg, color: fg } }, t);
+  const list = (items) => items.length ? el('ul', { class: 'text-[12px] flex flex-col gap-0.5', style: { paddingLeft: '16px', listStyle: 'disc' } }, ...items.map(t => el('li', {}, t))) : null;
+  const card = (c) => {
+    const D = officeCompDates(c, dept, year), color = dept === 'loy' && c.colorLoy ? c.colorLoy : c.color;
+    const live = today >= D.start && today <= D.end, done = today > D.end, seeding = D.seed && today >= D.seed && today < D.start;
+    const prizes = Array.isArray(c.prizes) ? c.prizes : c.prizes[dept], max = typeof c.max === 'object' ? c.max[dept] : c.max;
+    const rules = [...(c.rules.both || []), ...(c.rules[dept] || [])];
+    // Bracket sized to the active reps: next power of two, byes to the top seeds.
+    const br = c.bracket && repsN > 1 ? (() => { let size = 1; while (size < repsN) size *= 2; return { size, byes: size - repsN, rounds: Math.log2(size) }; })() : null;
+    const grid = c.bingo && c.bingo[dept] ? el('details', { class: 'mt-1' }, el('summary', { class: 'text-[11px] font-bold cursor-pointer', style: { color: 'var(--accent)' } }, 'Bingo cards'),
+      ...c.bingo[dept].map((sq, w) => el('div', { class: 'mt-2' }, el('div', { class: 'text-[10px] uppercase tracking-wider font-bold mb-1', style: muted }, 'Week ' + (w + 1)),
+        el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '3px' } }, ...sq.map(t => el('div', { class: 'text-[9px] text-center rounded', style: { padding: '5px 3px', lineHeight: '1.15', background: t === 'FREE' ? color : 'var(--card-2)', color: t === 'FREE' ? '#1d1d1d' : 'var(--text)', fontWeight: t === 'FREE' ? '900' : '500', border: '1px solid var(--border)' } }, t)))))) : null;
+    const dayBefore = new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() - 1);
+    return el('div', { class: 'card overflow-hidden flex flex-col', style: { opacity: done ? '.6' : '1' } },
+      el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: color, color: '#1d1d1d' } },
+        el('div', { class: 'text-sm font-black tracking-wide flex-1' }, c.n),
+        live ? chip('LIVE', '#1d1d1d', '#fff') : seeding ? chip('SEED ROUND', '#1d1d1d', '#fff') : done ? chip('DONE', 'rgba(29,29,29,.2)', '#1d1d1d') : null),
+      el('div', { class: 'p-4 flex flex-col gap-2 flex-1' },
+        el('div', { class: 'text-[12px] font-bold tabular-nums' }, fmtD(D.start) + ' – ' + fmtD(D.end) + ', ' + D.start.getFullYear(), D.seed ? el('span', { class: 'font-normal', style: muted }, ' · seed round ' + fmtD(D.seed) + ' – ' + fmtD(dayBefore)) : null),
+        el('div', { class: 'text-[12px]', style: muted }, c.blurb),
+        br ? el('div', { class: 'text-[12px]' }, el('b', {}, repsN + ' active reps'), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
+        list(rules), grid,
+        el('div', { class: 'mt-auto pt-2 border-t flex flex-col gap-0.5', style: { borderColor: 'var(--border)' } },
+          ...prizes.map(([a, b]) => el('div', { class: 'flex items-baseline justify-between gap-3 text-[12px]' }, el('span', { style: muted }, a), el('b', { class: 'tabular-nums' }, b))),
+          el('div', { class: 'text-[10px]', style: muted }, (c.prizeNote ? c.prizeNote + ' · ' : '') + 'up to ' + fmt.usd0(max) + ' a rep' + (c.pool ? ' · ' + fmt.usd0(c.pool) + ' in all' : '')))));
+  };
+  const A = OFFICE_COMP_ANNUAL[dept];
+  const annual = el('div', { class: 'card overflow-hidden flex flex-col' },
+    el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: A.color, color: '#1d1d1d' } }, el('div', { class: 'text-sm font-black tracking-wide flex-1' }, A.n), chip('ALL YEAR', 'rgba(29,29,29,.2)', '#1d1d1d')),
+    el('div', { class: 'p-4 flex flex-col gap-2 flex-1' }, el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
+      el('div', { class: 'mt-auto pt-2 border-t flex items-baseline justify-between gap-3 text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months'))));
+  const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]);
+  return el('div', { class: 'flex flex-col gap-3' },
+    el('div', { class: 'flex items-center gap-3 flex-wrap' },
+      el('h2', { class: 'text-lg font-bold' }, (dept === 'loy' ? 'Loyalty' : 'Inside Sales') + ' competitions · ' + year),
+      el('span', { class: 'text-[11px] flex-1', style: muted }, 'Each one starts the first Monday of its month. 1,000 RC = $1.'),
+      admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; }) : null,
+      el('div', { class: 'inline-flex items-center gap-1' },
+        el('button', { class: 'rounded-lg border px-2 py-0.5 text-[12px] font-bold', style: { borderColor: 'var(--border-2)' }, 'aria-label': 'Previous year', onclick: () => { state._ocYear = year - 1; mountApp(); } }, '‹'),
+        el('button', { class: 'rounded-lg border px-2 py-0.5 text-[12px] font-bold', style: { borderColor: 'var(--border-2)' }, 'aria-label': 'Next year', onclick: () => { state._ocYear = year + 1; mountApp(); } }, '›'))),
+    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '12px' } }, ...ordered.map(card), annual));
+}
