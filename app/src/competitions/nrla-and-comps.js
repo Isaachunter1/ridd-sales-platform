@@ -3725,14 +3725,21 @@ function viewNrlaPublic() {
   // headline, one button per competition for the selected rep type. Picking
   // a competition opens its page; "← Competitions" comes back here.
   if (state._compsLanding !== false || repTypeTab === 'Technicians') {
+    // Office Staff (per Isaac, Dec 1): the year's calendar competitions (officeCompsLanding — RIDDTOPIA, RIDD Madness,
+    // Las Riddas, RIDDMANIA, RIDDTOBER FEST, 10 Days of RIDDMAS and the annual prize) are the main list, the way the
+    // season competitions are for Sales Reps. The Inside Sales League is not on that calendar, so it sits in the second
+    // group with the one-offs — "Off-calendar competitions" (was "Admin competitions").
     const landingAll = repTypeTab === 'Sales Reps' ? comps
-      : repTypeTab === 'Office Staff' ? [{ id: 'isl', name: 'Inside Sales League' }]
+      : repTypeTab === 'Office Staff' ? [...(typeof officeCompsLanding === 'function' ? officeCompsLanding() : []), { id: 'isl', name: 'Inside Sales League', offCal: true }]
       : [];
-    const landingComps = landingAll.filter(c => !COMP_ONE_OFFS.has(c.id));
-    const oneOffs = landingAll.filter(c => COMP_ONE_OFFS.has(c.id));
+    const landingComps = landingAll.filter(c => !COMP_ONE_OFFS.has(c.id) && !c.offCal);
+    const oneOffs = landingAll.filter(c => COMP_ONE_OFFS.has(c.id) || c.offCal);
+    // Live right now: calendar competitions carry their own dates (occ); the rest ask compRunningNow.
+    const runNow = (c) => c.oc ? c.occ : compRunningNow(c.id);
     const open = (id) => {
       state._compsLanding = false;
       if (repTypeTab === 'Sales Reps') state._compsTabSel = id;
+      if (repTypeTab === 'Office Staff') state._compsOfficeSel = id;
       mountApp();
     };
     const mono = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
@@ -3757,7 +3764,7 @@ function viewNrlaPublic() {
             eyebrow('02 / No competitions yet'),
             el('div', { class: 'mt-4 comp-landing-copy', style: { ...mono, color: 'rgba(0,0,0,.7)' } }, 'Nothing is running for ' + repTypeTab.toLowerCase() + ' right now \u2014 check back when the next season opens.'));
           const isFav = (c) => !!(c.favorite || (c.id === 'mystery_box' && state._compFavoriteMystery) || (_cXtra[c.id] && _cXtra[c.id].favorite));
-          const running = landingComps.filter(c => compRunningNow(c.id));
+          const running = landingComps.filter(c => runNow(c));
           const preselect = (running[0] || landingComps.find(isFav) || landingComps[0]).id;
           if (!landingComps.some(c => c.id === state._compsLandingPick)) state._compsLandingPick = preselect;
           const pickId = state._compsLandingPick;
@@ -3767,7 +3774,7 @@ function viewNrlaPublic() {
           if (running.length) {
             box.append(eyebrow('02 / Running now' + (running.length > 1 ? ' \u00b7 ' + running.length + ' competitions' : '')),
               el('div', { class: 'flex flex-wrap gap-3 mt-4' }, ...running.map(c => {
-                const occ = compRunningNow(c.id);
+                const occ = runNow(c);
                 const b = compBtn(c);
                 b.append(el('div', { class: 'text-[10px] tracking-[.18em] mt-1', style: { ...mono, fontFamily: undefined, textTransform: 'none', letterSpacing: '.12em', opacity: .8 } }, fmtD(occ.start) + ' \u2013 ' + fmtD(occ.end)));
                 return b;
@@ -3779,7 +3786,7 @@ function viewNrlaPublic() {
               // Phones: the picker flexes so Open + ★ stay on the same row (per Isaac).
               style: { ...mono, borderRadius: '0', background: '#111', color: 'var(--accent)', border: '2px solid #111', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
               onchange: (e) => { state._compsLandingPick = e.target.value; mountApp(); },
-            }, ...landingComps.map(c => el('option', { value: c.id, selected: c.id === pickId }, (isFav(c) ? '\u2605 ' : '') + c.name + (compRunningNow(c.id) ? ' \u00b7 live' : '')))),
+            }, ...landingComps.map(c => el('option', { value: c.id, selected: c.id === pickId }, (isFav(c) ? '\u2605 ' : '') + c.name + (runNow(c) ? ' \u00b7 live' : '')))),
             el('button', {
               class: 'px-5 text-[13px] font-bold transition hover:brightness-110',
               style: { ...mono, background: 'var(--accent)', color: '#111', border: '2px solid #111', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' },
@@ -3796,12 +3803,12 @@ function viewNrlaPublic() {
           // sanctioned season comps — their own dropdown, off to the side.
           // Admin competitions (per Isaac): the unsanctioned one-offs are an
           // admin-only dropdown now — reps never see them.
-          if (oneOffs.length && isAdmin) {
+          if (oneOffs.length && (isAdmin || repTypeTab === 'Office Staff')) {
             const sel1 = el('select', {
               class: 'px-4 text-[13px] font-bold cursor-pointer',
               style: { ...mono, borderRadius: '0', background: '#111', color: 'var(--accent)', border: '2px solid #111', minWidth: '240px', height: '46px' },
             }, ...oneOffs.map(c => el('option', { value: c.id }, c.name)));
-            box.append(el('div', { class: 'mt-6' }, eyebrow((running.length ? '04 / ' : '03 / ') + 'Admin competitions')), el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
+            box.append(el('div', { class: 'mt-6' }, eyebrow((running.length ? '04 / ' : '03 / ') + 'Off-calendar competitions')), el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
               sel1,
               el('button', { class: 'px-5 text-[13px] font-bold transition hover:brightness-110', style: { ...mono, background: 'var(--accent)', color: '#111', border: '2px solid #111', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' }, onclick: () => open(sel1.value) }, 'Open \u2192')));
           }
@@ -3844,6 +3851,15 @@ function viewNrlaPublic() {
   // rules in index.html strip posters, colours, display type and artwork
   // so every board reads as a basic table; the numbers and controls stay.
   wrap.classList.add('comp-plain');
+  if (repTypeTab === 'Office Staff' && /^oc:/.test(String(state._compsOfficeSel || '')) && typeof officeCompsCalendar === 'function') {
+    // A calendar competition: the department's year of cards, the picked one outlined. These keep the sheets' colours
+    // (per Isaac, Dec 1), so plain mode is off for this page.
+    wrap.classList.remove('comp-plain');
+    const [, d, k] = String(state._compsOfficeSel).split(':');
+    state._ocDept = d === 'loy' ? 'loy' : 'is'; state._ocFocus = k || '';
+    wrap.append(officeCompsCalendar());
+    return wrap;
+  }
   if (repTypeTab === 'Office Staff') {
     // 🏆 RIDD Inside Sales League — the first Office Staff competition
     // (per Isaac). Config rides the synced _compExtras map under 'isl'.

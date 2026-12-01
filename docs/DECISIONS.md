@@ -876,3 +876,11 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: no "stipends paid" count. An Annual competitions block under Incentives shows Golden Phone and Loyalty
   Royalty as two lines, each a monthly amount (`labor.gp`, `labor.lr`; $300 unless changed, $0 for a year nobody
   earned it), paid in the year after the win. They add into wages & incentives and total acquisition cost.
+
+## 2026-12-01 · Competitions landing, Office Staff: calendar competitions listed; "Admin competitions" is "Off-calendar competitions"
+- Per Isaac: the Office Staff tab's "All competitions" picker lists the year's calendar competitions for the viewer's
+  department (both for admins), and "Running now" shows one while it is live. Opening one shows that department's
+  calendar of cards with the picked one outlined, in the sheets' colours (plain mode is off for that page only).
+- The Inside Sales League is not a calendar competition, so it moved to the second group with the one-offs. That group
+  was "Admin competitions"; it is now "Off-calendar competitions", and on the Office Staff tab reps can see it (the
+  Sales Reps one-offs stay admin-only).
