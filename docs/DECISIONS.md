@@ -678,3 +678,16 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   Others see the name, read-only. Stored beside the ticks: review_marks[task].who[account] = { id, n, at, setBy }.
 - Rows ticked before this have no name and read "Reviewed". The task-level sign-offs saved since Nov 25
   (app_settings audit_signoffs) are left in place, no longer shown.
+
+## 2026-12-01 · Auditing tasks only list customers who have had an initial service
+- Isaac: "for all of the auditing tasks, only do it for customers who received an initial service. These top 3 here
+  are deleted customers so lets just focus on fixing the ones that have 'become a customer'."
+- auditBecameCustomer(r): the customer has at least one plan with an initial service (serviced date, initial
+  Completed, or a completed service). Customer level, so a pending add-on for a serviced customer still shows.
+- Applied to: CRM fixes (Location, Source, Cancellation — on Auditing and on Marketing's Needs attention, which is
+  the same list), the Cancellation split, every auditSubTasks task except "Sold but never started", and the three
+  source-check tasks (No source / Door to Door, FieldRoutes vs Pest AI, PestBooker).
+- NOT applied, on purpose — flagged to Isaac: "Sold but never started" and "Possibly deleted customers" (they are
+  about unserviced accounts by definition), the two pre-payroll checks (Passed Audit with no autopay; under the
+  pricing minimum — Office Staff initials can be paid before the appointment), and the fee / add-on credit tasks
+  (already tied to a visit or a ticket line).

@@ -22,6 +22,21 @@ function exceptionFeedItems(scope) {
   return deferredMemo('excFeed:' + (scope && scope.kind), () => [state.allSales, state.reportingSubscriptions, state._ghl, state._attr, state.allProfiles, state.reportingSourceConfig, state._svcChg],
     () => perfT('exceptionFeedItems', () => _exceptionFeedItemsRaw(scope)));
 }
+// "Became a customer" (per Isaac, Dec 1 — "for all of the auditing tasks, only do it for customers who received an
+// initial service. These top 3 here are deleted customers"): a customer counts once ANY of their plans has had its
+// initial service (a serviced date, an initial marked Completed, or a completed service on the plan). A record that
+// was sold and never serviced — most of them deleted in FieldRoutes, which the mirror never hears about — is not
+// worth fixing, so the Auditing tasks leave it out.
+function auditServicedCustomers() {
+  const subs = state.reportingSubscriptions || [];
+  let M = auditServicedCustomers._m;
+  if (!M || M.src !== subs) { const set = new Set();
+    for (const r of subs) { if (r.customer_id == null) continue;
+      if (r.initial_serviced_date || String(r.initial_status || '').trim().toLowerCase() === 'completed' || (Number(r.subscription_completed_services) || 0) > 0) set.add(String(r.customer_id)); }
+    M = auditServicedCustomers._m = { src: subs, set }; }
+  return M.set;
+}
+function auditBecameCustomer(r) { return !!r && r.customer_id != null && auditServicedCustomers().has(String(r.customer_id)); }
 function _exceptionFeedItemsRaw(scope) {
   const items = [];
   const today = new Date(); today.setHours(12, 0, 0, 0);
@@ -148,6 +163,7 @@ function _exceptionFeedItemsRaw(scope) {
   if (_adm && subs.length) {
     const rec = perfT('exc:crmChecks', () => refMemo('crmChecks', [subs, state.reportingSourceConfig], 300000, () => crmReconciliationChecks(subs)));
     const mk = (tag, label, rows, action) => {
+      rows = rows.filter(auditBecameCustomer);   // only customers who have had an initial service (per Isaac, Dec 1)
       if (!rows.length) return;
       const recent = rows.filter(r => r.sold_date && r.sold_date >= d30).length;
       const _idOf = (r) => r.subscription_id != null ? r.subscription_id : r.customer_id;
