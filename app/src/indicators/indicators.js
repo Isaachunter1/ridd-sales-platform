@@ -1572,7 +1572,9 @@ function viewIndicators() {
           // Apply button commits them with ONE re-render.
           // The Office filter is retired (per Isaac, Oct 28): never leave an old pick — or one inside a saved preset —
           // silently narrowing the page with no row left to undo it.
-          state._indicatorRepOfficeFilter = '';
+          // Back on the Leaderboard itself while Group = Office (per Isaac, Dec 1): the picker beside the search is the
+          // way in and out, so the pick is only cleared when the page is grouped some other way.
+          if ((state.indicatorsGroupBy || 'branch') !== 'branch') state._indicatorRepOfficeFilter = '';
           const _staged = {
             acct: (state.indicatorAcctStatus === 'passed_audit' ? 'pending_serviced' : (state.indicatorAcctStatus || 'pending_serviced')),
             audit: state.indicatorPassedAudit === true || state.indicatorAcctStatus === 'passed_audit',
@@ -5519,7 +5521,24 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
           // Team picker (per Isaac, Nov 8): the SAME control for every user type — admins, leads and reps alike —
           // listing the teams this dashboard has (the role's own reach); the viewer's own team sits first as
           // "My team". It drives the same Team filter as Filters → Team, so chips and Clear all stay in sync.
+          // Group = Office swaps it for an office picker (per Isaac, Dec 1): the board filters by whichever the page is
+          // grouped by — "All offices" under Office, "All teams" under Teams.
           (() => {
+            if ((state.indicatorsGroupBy || 'branch') === 'branch') {
+              const offices = [...new Set(allReps.map(r => r.office).filter(Boolean))].sort();
+              const curO = state._indicatorRepOfficeFilter || '';
+              if (curO && !offices.includes(curO)) offices.push(curO);
+              if (!offices.length) return null;
+              const tcO = (o) => String(o).split(' ').map(w => w[0] ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '').join(' ');
+              return el('select', {
+                class: 'rounded-lg border ' + _lbBtnPad + ' py-1 text-[11px] font-semibold cursor-pointer',
+                style: curO ? { borderColor: 'var(--accent)', color: 'var(--accent)', background: 'var(--card)', maxWidth: '160px' } : { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)', maxWidth: '160px' },
+                title: 'Show one office on the leaderboard',
+                onchange: (e) => { state._indicatorRepOfficeFilter = e.target.value; state._indicatorRepTeamFilter = ''; mountApp(); },
+              },
+                el('option', { value: '', selected: !curO }, 'All offices'),
+                ...offices.map(o => el('option', { value: o, selected: curO === o }, tcO(o))));
+            }
             const teams = (typeof distinctTeams === 'function' ? distinctTeams() : []).filter(t => typeof indWorldTeamOk !== 'function' || indWorldTeamOk(t)).sort();
             if (!teams.length) return null;
             const myTeam = (typeof getRepTeam === 'function' && state.profile) ? (getRepTeam(state.profile.full_name) || '') : '';

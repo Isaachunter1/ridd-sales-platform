@@ -742,3 +742,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: Renewed is confirmed only by a Renewal-source subscription in FieldRoutes. A card a rep marked Renewed
   with none after 14 days (`RENEWAL_UNCONFIRMED_MS`, from the day it was marked) goes back to Eligible with a red flag
   and sits on top of the call order. Marking it Renewed again restarts the 14 days. The 14-day grace is our pick.
+
+## 2026-12-01 · Leaderboard: office picker when the page is grouped by Office
+- Per Isaac: with Filters → Group = Office, the picker beside the leaderboard search reads "All offices" and filters
+  the board to one office; with Group = Teams it stays the team picker. Picking an office clears a team pick.
+- This brings back the office filter retired Oct 28, but only on the leaderboard and only under Group = Office, where
+  the picker itself is the way to undo it. It is still cleared when the page is grouped any other way.
