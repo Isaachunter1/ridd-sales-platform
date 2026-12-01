@@ -765,3 +765,12 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   share what the media pool has left after it. No channel's dollars changed with the move.
 - Media pool = budget less fixed costs. Adding a fixed cost takes it out of the pool, so every channel's dollars drop
   in proportion unless the budget ratio is raised.
+
+## 2026-12-01 · Media plan: share by month, months typed for Local Services, totals moved
+- Per Isaac ("adjust who is getting the budget and when", reallocating month over month on performance): a channel's
+  share of the pool is one percent for the year, or — "by month" — a percent typed for each month (`mix[].sm`,
+  twelve percents; dollars = that month's pool × the percent, so they still move with the goal). Google Local
+  Services' monthly dollars can be typed too. Nothing changes until a channel is switched or a month is typed.
+- "Left for the channels" row removed. Left over now also shows Pool used by month (over 100% = that month is over).
+- Total spend and All new revenue moved into the Revenue plan table; New subscriptions needed and Leads needed moved
+  into What the spend buys.
