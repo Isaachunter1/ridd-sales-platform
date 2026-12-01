@@ -649,3 +649,10 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   subscription, its source is Organic. The "No source, or Door to Door" task now says "set the source to Organic" on
   those rows instead of asking which source to use.
 - Not built: flagging existing-customer subscriptions that carry a paid source (see the count given to Isaac).
+
+## 2026-12-01 · Win-back and repeat customers keep their paid source
+- Isaac: "WIN Back customers or repeat customers still should show their paid source."
+- So an existing customer's new plan is Organic only when no lead brought them back. In the "No source, or Door to
+  Door" task: existing customer + a Pest AI lead in the 30 days before → set the source to that lead's channel;
+  existing customer + no lead → Organic. Existing-customer plans that already carry a paid source are left alone
+  (the FieldRoutes vs Pest AI check still compares them like any other sale).
