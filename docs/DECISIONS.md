@@ -717,3 +717,34 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   than one branch. The board shows the branch's reps and opens on the viewer's assigned branch (profile office is the fallback).
 - The Loyalty tab header lost today's call count, the eligible / ARR line and Export board. Search and office picker stay.
 - Open card: Stage picker on the left and "Log the call" on the right of the same row; the call form opens full width under it.
+
+## 2026-12-01 · Reps by branch: team leads can assign, assigned reps see only their branches
+- Per Isaac: admins and team leads (office lead, loyalty lead) assign reps to branches on the Loyalty tab, and an
+  assigned rep can only pick their own branches on Renewals and Customer Health. Admins and leads see every branch.
+- A rep with no branch yet still sees all branches, so nobody is locked out before the list is filled in.
+- The list moved from admin rules to `renewal_worklog` rows keyed `b:<branch>` (notes = JSON list of profile ids),
+  because leads cannot write admin rules or app_settings. Same sharing pattern as Customer Health's `h:` rows.
+- This is an in-app limit on the office picker, not a database rule: the table itself is readable by any signed-in user.
+
+## 2026-12-01 · Renewals board: 31+ days past due comes off
+- Per Isaac: a customer 31 or more days past due (worst plan on the account) is left off the renewals board, since
+  collections is already working them and a renewal is unlikely. They return on their own once paid. The app has days
+  past due, not a count of unpaid invoices, so the rule is a day cutoff (`RENEWAL_PASTDUE_OFF`).
+- Past due no longer raises call priority in Eligible; no autopay still does. Cards under 31 days still show the days.
+
+## 2026-12-01 · Renewals board: Not Interested returns to Eligible after 12 months
+- Per Isaac: a customer marked Not Interested (declined, or the 5th no answer) who is still an active customer 12
+  months later goes back to Eligible as a fresh card, attempts starting over. The clock runs from the day they were
+  marked (`last_attempt_at`, else the row's last update). The open card says when they declined.
+- Follow-ups stay with the customer's card, so the next rep on the branch picks them up (already how it worked).
+
+## 2026-12-01 · Renewals board: a rep's "Renewed" must show in FieldRoutes
+- Per Isaac: Renewed is confirmed only by a Renewal-source subscription in FieldRoutes. A card a rep marked Renewed
+  with none after 14 days (`RENEWAL_UNCONFIRMED_MS`, from the day it was marked) goes back to Eligible with a red flag
+  and sits on top of the call order. Marking it Renewed again restarts the 14 days. The 14-day grace is our pick.
+
+## 2026-12-01 · Leaderboard: office picker when the page is grouped by Office
+- Per Isaac: with Filters → Group = Office, the picker beside the leaderboard search reads "All offices" and filters
+  the board to one office; with Group = Teams it stays the team picker. Picking an office clears a team pick.
+- This brings back the office filter retired Oct 28, but only on the leaderboard and only under Group = Office, where
+  the picker itself is the way to undo it. It is still cleared when the page is grouped any other way.
