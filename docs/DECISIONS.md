@@ -641,3 +641,11 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   agree, 446 have no Pest AI lead with a source in the 30 days before, 67 are existing customers.
 - Limits stated to Isaac: Pest AI keeps only a card's CURRENT source for anything before Nov 30 (source history starts
   then), so a source changed after the sale cannot be told apart; matching is by phone or email.
+
+## 2026-12-01 · A new plan for an existing customer is Organic
+- Isaac: "add ons would be organic but if they're not a new subscription it wouldn't matter. Add ons just get put
+  under ticket items without a source cause they'll ALL be organic."
+- Add-ons are ticket lines with no source, so there is nothing to fix on them. When an existing customer gets a NEW
+  subscription, its source is Organic. The "No source, or Door to Door" task now says "set the source to Organic" on
+  those rows instead of asking which source to use.
+- Not built: flagging existing-customer subscriptions that carry a paid source (see the count given to Isaac).

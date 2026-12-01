@@ -1070,7 +1070,7 @@ function auditSourceCheckItem() {
         const prior = _priorOf(r, soldD);
         const g = x.oDate ? (Date.parse(soldD) - Date.parse(x.oDate)) / 86400000 : null;
         const lead = x.oReal && g != null && g >= 0 && g <= 30;
-        const what = prior ? 'Existing customer since ' + String(prior.sold_date).slice(0, 10) + ' (' + (prior.subscription_source || 'no source') + ') \u2014 an add-on sale, so last touch does not apply; pick the source add-ons should carry' + (lead ? ' (Pest AI shows a ' + x.oCh + ' lead on ' + x.oDate + ')' : '')
+        const what = prior ? 'Existing customer since ' + String(prior.sold_date).slice(0, 10) + ' (' + (prior.subscription_source || 'no source') + ') \u2014 a new plan for a customer RIDD already had, so last touch does not apply: set the source to Organic (per Isaac, Dec 1 \u2014 anything added for an existing customer is Organic)'
           : lead ? 'Pest AI\u2019s last touch is ' + x.oSrc + (x.oCh && x.oCh !== x.oSrc ? ' (' + x.oCh + ')' : '') + ' at ' + x.oTime + (x.oStage ? ', card in ' + x.oStage : '') + ' \u2014 set the source to ' + x.oCh
           : 'No Pest AI lead with a source in the 30 days before the sale' + (x.oReal && x.oDate ? ' (older: ' + x.oCh + ' on ' + x.oDate + ')' : '') + ' \u2014 Organic unless you know otherwise';
         wrongRows.push(Object.assign({}, r, { _flagReason: 'FieldRoutes source is ' + (rawSrc || 'blank') + ' on a sale by ' + (String(r.sold_by || '').trim() || 'Office Staff') + '. ' + what }));
