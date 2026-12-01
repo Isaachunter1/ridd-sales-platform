@@ -22,10 +22,21 @@
 // │ (the count is kept) so the year window stays a sane row size.
 // └─────────────────────────────────────────────────────────────────────────
 import { job } from '../../../runtime/job.js';
-import { PlaibookMcp, parseSalesKpis, parseRecords, recordCount } from '../functions/plaibookMcp.js';
+import { PlaibookMcp, parseAggregateKpis, parseListCounts, parseSaleRows, replyCut } from '../functions/plaibookMcp.js';
 import { tvWindows, localParts, BOARD_TZ } from '../functions/tvWindows.js';
 
-const LIST_CAP = 250;   // rows kept per drill column per rep per window; the header shows "first 250 of N"
+const LIST_CAP = 200;   // rows per drill column per rep per window — Plaibook's `list` returns at most 200; the count beside it is the full number
+
+// Nov 30 2026: Plaibook's MCP tools changed (query_sales_kpis / query_opportunities are gone). The same two pulls
+// are now `aggregate` (the Sales cards' own figures, grouped by rep) and `list` (the sales behind them):
+//   close rate = Plaibook's close_rate figure, read as its own fraction "53.8% (107/199)" → rate, sold, qualified
+//   Closed               = sales with the `sold` fact, dated by the day they sold (resultDate)
+//   Qualified, not closed = `qualifiedNotSold`, dated by the day the lead arrived
+//   Unqualified           = `unqualified`, dated by the day the lead arrived
+// all three on the Sales pages only (`onSalesPages`), for the rep Plaibook credits the sale to.
+const FIGURES = { closeRate: { figure: 'close_rate' }, sold: { figure: 'deals_won' }, revenue: { figure: 'total_revenue' }, opportunities: { figure: 'total_opportunities' } };
+const LIST_FIELDS = ['id', 'rep', 'status', 'customer', 'customerPhone', 'arrived', 'soldDate', 'serviceLine', 'value', 'closureReason', 'notSoldReason', 'unqualifiedReason'];
+const LISTS = [['closed', 'sold', 'resultDate'], ['qualified_not_closed', 'qualifiedNotSold', 'arrived'], ['unqualified', 'unqualified', 'arrived']];
 
 const iso = (d) => d.toISOString().slice(0, 10);
 const digits = (p) => String(p || '').replace(/\D/g, '').replace(/^1(\d{10})$/, '$1');
@@ -51,8 +62,9 @@ export default job('plaibook-close-rates', {
 
   await ctx.stage('rates');
   const mcp = new PlaibookMcp({ url: ctx.env.PLAIBOOK_MCP_URL, token: ctx.env.PLAIBOOK_MCP_TOKEN });
-  const kpis = await mcp.call('query_sales_kpis', { content: 'RIDD Sales Platform: close rate by rep', groupBy: 'agent', startDate: window.start, endDate: window.end });
-  const reps = parseSalesKpis(kpis);
+  const kpisFor = async (win, grouped) => parseAggregateKpis(await mcp.call('aggregate', Object.assign({ record: 'sale', measures: FIGURES, window: { start: win.start, end: win.end } }, grouped ? { groupBy: ['rep'] } : {})));
+  const countsFor = async (win) => { try { return parseListCounts(await mcp.call('aggregate', { record: 'sale', groupBy: ['rep'], where: [{ fact: 'onSalesPages' }], measures: { qnc: { countWhere: [{ fact: 'qualifiedNotSold' }] }, unq: { countWhere: [{ fact: 'unqualified' }] } }, window: { start: win.start, end: win.end, on: 'arrived' } })); } catch (e) { ctx.log.warn('list counts (' + win.label + ') skipped: ' + (e && e.message)); return {}; } };
+  const reps = await kpisFor(window, true);
   if (!reps.length) throw new Error('Plaibook returned no per-rep close rates for ' + window.label);
 
   // FieldRoutes plan by customer phone (closed rows show the plan, not Plaibook's service line).
@@ -65,25 +77,27 @@ export default job('plaibook-close-rates', {
   const planOf = (x) => planByPhone.get(digits(x.phone)) || null;
 
   // One rep's three drill lists for a window: Closed · Qualified, not closed · Unqualified (Plaibook's own outcomes).
-  const listsFor = async (r, win, cap) => {
+  const listsFor = async (r, win, cap, counts) => {
     const row = { name: r.name, rate: r.rate, sold: r.sold, qualified: r.qualified, revenue: r.revenue || 0 };
-    const pull = async (outcome, kind) => {
+    const full = (counts || {})[r.name.trim().toLowerCase()] || {};
+    for (const [kind, fact, on] of LISTS) {
       try {
-        const p = await mcp.call('query_opportunities', { content: 'RIDD Sales Platform: ' + kind.replace(/_/g, ' ') + ' for ' + r.name + ' · ' + win.label, show: 'records', rep: r.name, outcome, sort: 'newest', startDate: win.start, endDate: win.end });
-        const rows = parseRecords(p, kind, planOf);
+        const p = await mcp.call('list', { record: 'sale', fields: LIST_FIELDS, where: [{ fact: 'onSalesPages' }, { fact }, { field: 'rep', is: r.name }], window: { start: win.start, end: win.end, on }, limit: LIST_CAP });
+        const rows = parseSaleRows(p, kind, planOf);
         row[kind] = cap ? rows.slice(0, cap) : rows;
-        row[kind + '_n'] = Math.max(recordCount(p), rows.length);
+        // The full count: the Sales card's own number for closed, Plaibook's count for the other two; never under what is listed.
+        const known = kind === 'closed' ? r.deals : kind === 'qualified_not_closed' ? full.qnc : full.unq;
+        row[kind + '_n'] = Math.max(Number(known) || 0, rows.length);
+        if (replyCut(p) && !(Number(known) > rows.length)) row[kind + '_more'] = true;   // cut at the limit and no count to say by how much
       } catch (e) { ctx.log.warn(r.name + ' ' + kind + ' (' + win.label + ') list skipped: ' + (e && e.message)); }
-    };
-    await pull('sold', 'closed');
-    await pull('qualifiedNotSold', 'qualified_not_closed');
-    await pull('unqualified', 'unqualified');
+    }
     return row;
   };
 
   await ctx.stage('lists');
   const out = {};
-  for (const r of reps) out[r.name.trim().toLowerCase()] = await listsFor(r, window, 0);
+  const payCounts = await countsFor(window);
+  for (const r of reps) out[r.name.trim().toLowerCase()] = await listsFor(r, window, 0, payCounts);
   const next = { source: 'plaibook', window, pulled_at: ctx.now.toISOString(), aliases: prev.aliases || {}, reps: out };
 
   // The TV's ranges, each its own block: rates + capped lists. A rep with a seat but nothing in the range still gets a row (0 / 0).
@@ -94,13 +108,12 @@ export default job('plaibook-close-rates', {
   for (const win of tvWindows(ctx.now)) {
     const block = { id: win.id, start: win.start, end: win.end, label: win.label, reps: {} };
     try {
-      const k = await mcp.call('query_sales_kpis', { content: 'RIDD Sales Platform: close rate by rep · ' + win.label, groupBy: 'agent', startDate: win.start, endDate: win.end });
-      const rows = parseSalesKpis(k);
+      const rows = await kpisFor(win, true), winCounts = await countsFor(win);
       for (const name of seats) {
         const r = rows.find(x => x.name.trim().toLowerCase() === name.trim().toLowerCase());
         const key = name.trim().toLowerCase();
         if (!r) { block.reps[key] = { name, rate: null, sold: 0, qualified: 0, revenue: 0, closed: [], qualified_not_closed: [], unqualified: [], closed_n: 0, qualified_not_closed_n: 0, unqualified_n: 0 }; continue; }
-        block.reps[key] = await listsFor(r, win, LIST_CAP);
+        block.reps[key] = await listsFor(r, win, LIST_CAP, winCounts);
         tvLists += 3;
       }
     } catch (e) { ctx.log.warn('TV window ' + win.label + ' skipped: ' + (e && e.message)); block.error = String(e && e.message || e).slice(0, 200); }
@@ -117,8 +130,7 @@ export default job('plaibook-close-rates', {
     const ym = y + '-' + String(m + 1).padStart(2, '0');
     const start = ym + '-01', end = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0');
     try {
-      const k = await mcp.call('query_sales_kpis', { content: 'RIDD Sales Platform: department close rate · ' + ym, startDate: start, endDate: end });
-      const row = parseSalesKpis(k).find(x => /^team$/i.test(x.name)) || parseSalesKpis(k)[0] || null;
+      const row = (await kpisFor({ start, end }, false))[0] || null;
       if (row) dept.months[ym] = { rate: row.rate, sold: row.sold, qualified: row.qualified, opportunities: row.opportunities || null, revenue: row.revenue || null, start, end };
     } catch (e) { ctx.log.warn('dept close rate ' + ym + ' skipped: ' + (e && e.message)); }
   }

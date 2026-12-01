@@ -85,9 +85,26 @@ function spqAddVendor(name) {
 function spqAskNewVendor() { const n = window.prompt('New vendor / channel name (e.g. 6 Brothers):'); return n ? spqAddVendor(n) : ''; }
 // Every lead vendor the app already knows as a source is a channel here too (per Isaac, Nov 24 — Yelp was missing):
 // the FieldRoutes / Pest AI source list, less the ones that are not somebody we pay (Inside Sale, Referral, Website…).
+// Nov 30 (per Isaac — "how are you checking for new channels that we add to the marketing mix?"): it was not checking;
+// the list was a fixed set of names, so a source added in FieldRoutes (Skeduled, Click Thesis, AppLovin…) never showed
+// and retired ones (Sellify, Click-To-Buy…) always did. Now the list is read from the FieldRoutes sources the RevHawk
+// sync keeps (state.sources): every source that is visible in FieldRoutes, sits in the Office Staff department and is
+// somebody we pay — under its channel name. Plus the channels added by hand here or on the Media plan, and the three
+// ad platforms. The fixed list only stands in until the sources have loaded.
+const SPQ_NOT_A_VENDOR = /^(organic|referral|unknown( source)?|unspecified|direct|door to door|current customer|pest ?booker|click-to-buy|gbp|google business( profile)?|main office( number)?|phone|website|inside sale|miscellaneous|win[- ]?back|chat ?gpt|agency)$|^renewal\b|\brenewal$|upsell/i;
 function spqChannelOptions() { const m = _spqStore();
-  const known = typeof IS_SOURCES !== 'undefined' ? [...IS_SOURCES].filter(c => !/^(Inside Sale|Miscellaneous|Referral|Unknown Source|Website)$/.test(c)) : [];
-  return [...new Set([...(m.channels || []), ...known, 'Google Ads', 'Google Local Services', 'Facebook'])].sort(); }
+  const live = (state.sources || []).filter(x => x && x.fr_source_id && String(x.name || '').trim());
+  let known;
+  if (live.length) {
+    known = [];
+    for (const x of live) { if (x.fr_visible === false || x.is_active === false || x.is_renewal) continue; const n = String(x.name).trim();
+      const ch = typeof frChannelOf === 'function' ? frChannelOf(n) : n;
+      if (!ch || SPQ_NOT_A_VENDOR.test(ch) || (typeof GHL_NOT_LEAD !== 'undefined' && ch === GHL_NOT_LEAD)) continue;
+      if (typeof mktgChannelShown === 'function' && !mktgChannelShown(ch)) continue;
+      if (typeof mktgChannelHidden === 'function' && mktgChannelHidden(ch)) continue;
+      known.push(ch); }
+  } else known = typeof IS_SOURCES !== 'undefined' ? [...IS_SOURCES].filter(c => !/^(Inside Sale|Miscellaneous|Referral|Unknown Source|Website)$/.test(c)) : [];
+  return [...new Set([...(m.channels || []), ...known, 'Google Ads', 'Google Local Services', 'Facebook'])].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())); }
 // Charges in the Advertising & Marketing account that are not marketing (per Isaac, Nov 24 — Ruth's Chris is an
 // incentive, Kixie is technology, Wave is consulting): backed out of marketing spend, with where they belong, so the
 // list can go to the bookkeeper to reclass. The rule itself stays SPQ_SKIP; the reason is kept beside it.
@@ -136,6 +153,19 @@ function _spqGoogleAccts(year) {
   }
   return out;
 }
+// Automatic channel for a payee no rule knows (per Isaac, Nov 30 — "I don't want to have to add channels by hand it
+// should all be automatic"): when the payee's name contains a live channel's name as whole words ("Skeduled LLC" →
+// Skeduled; "Bingham Print" does not hit Bing), the charge goes to that channel. The row says so under "Why it landed
+// there", and a pick on the row still overrides it. Names under 4 letters are not matched.
+function _spqLiveMatch(payee) {
+  const p = String(payee || '').toLowerCase(); if (!p) return '';
+  let M = _spqLiveMatch._m;
+  if (!M || M.src !== state.sources) { const list = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []).filter(c => c.replace(/[^a-z0-9]/gi, '').length >= 4)
+      .sort((a, b) => b.length - a.length).map(c => [c, new RegExp('(^|[^a-z0-9])' + c.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').join('[^a-z0-9]*') + '([^a-z0-9]|$)')]);
+    M = _spqLiveMatch._m = { src: state.sources, list }; }
+  const hit = M.list.find(([, rx]) => rx.test(p));
+  return hit ? hit[0] : '';
+}
 // One QuickBooks line → { prov, how, acct? }.
 function _spqClassify(line, m, gAccts, ym) {
   const [, payee, memo] = line;
@@ -157,6 +187,8 @@ function _spqClassify(line, m, gAccts, ym) {
   // is $0 here unless a vendor is picked for it above.
   if (pv === 'Sellify') return { prov: SPQ_SKIP, how: 'Sellify is a technician campaign — left out of marketing (per Isaac, Nov 9)' };
   if (pv) return { prov: pv, how: 'payee' };
+  const lv = _spqLiveMatch(payee);
+  if (lv) return { prov: lv, how: 'payee name matches the FieldRoutes source ' + lv };
   return { prov: '', how: '' };
 }
 // Shares {BRANCH: weight} for a provider in a month, and how they were found.
@@ -193,7 +225,7 @@ function spqAllocMonth(ym) {
   if (!raw || !raw.length) return null;
   const m = _spqStore(), y = Number(ym.slice(0, 4));
   const BL = _mktgBranchList(y), branches = BL.all;
-  const sig = [ym, raw.length, JSON.stringify(m.qbRules), JSON.stringify(m.qbLineRules), JSON.stringify(m.qbAlloc), JSON.stringify((m.spend || {})[ym] || {}), JSON.stringify(m.spendEvenBranches || {}), (state._adSpend && state._adSpend[y] && state._adSpend[y].pulledAt) || '', JSON.stringify(typeof adCampaignOfficeMap === 'function' ? adCampaignOfficeMap() : {}), JSON.stringify(typeof adMetroMap === 'function' ? adMetroMap() : {}), branches.join('|')].join('§');
+  const sig = [ym, raw.length, (state.sources || []).length, JSON.stringify(m.qbRules), JSON.stringify(m.qbLineRules), JSON.stringify(m.qbAlloc), JSON.stringify((m.spend || {})[ym] || {}), JSON.stringify(m.spendEvenBranches || {}), (state._adSpend && state._adSpend[y] && state._adSpend[y].pulledAt) || '', JSON.stringify(typeof adCampaignOfficeMap === 'function' ? adCampaignOfficeMap() : {}), JSON.stringify(typeof adMetroMap === 'function' ? adMetroMap() : {}), branches.join('|')].join('§');
   state._spqMemo = state._spqMemo || {};
   if (state._spqMemo[ym] && state._spqMemo[ym].sig === sig) return state._spqMemo[ym].v;
   const gAccts = _spqGoogleAccts(y);

@@ -66,7 +66,10 @@ export class PlaibookMcp {
       throw new Error(/not found|unknown tool/i.test(msg) ? msg + (await this.toolNames()) : msg);
     }
     const text = ((res && res.content) || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
-    try { return JSON.parse(text); } catch (e) { const sc = res && res.structuredContent; return sc && sc.metadata ? sc : text; }   // the live server answers in prose; the parsers read both
+    try { return JSON.parse(text); } catch (e) {
+      // aggregate / list (Nov 30): prose, then a line that is the JSON array of rows — the text is the answer, whatever else rides along.
+      if (/(^|\n)\s*\[.*\]\s*$/.test(text)) return text;
+      const sc = res && res.structuredContent; return sc && sc.metadata ? sc : text; }   // the live server answers in prose; the parsers read both
   }
 }
 
@@ -137,3 +140,66 @@ export const recordCount = (payload) => {
   if (typeof payload === 'string') { const m = payload.match(/All\s+([\d,]+)\s+matching/i) || payload.match(/\(all\s+([\d,]+)\s+rows\)/i) || payload.match(/first\s+[\d,]+\s+of\s+([\d,]+)/i); return m ? Number(m[1].replace(/,/g, '')) : sampleRows(payload).length; }
   return Number((payload && payload.metadata && payload.metadata.queryResult && payload.metadata.queryResult.documentCount) || 0);
 };
+
+
+// ── Nov 30 2026: Plaibook replaced query_sales_kpis / query_opportunities with `aggregate` and `list` ──
+// (the hourly job failed with "Tool query_sales_kpis not found"). Both answer as a few lines of prose and then ONE
+// line holding a JSON array of rows. A figure (close rate, sales, revenue) may come as a markdown link —
+// "[53.8% (107/199)](metric:ref)" — so the text is taken out of the link before it is read.
+//   aggregate { record:'sale', groupBy:['rep'], measures:{ closeRate:{figure:'close_rate'}, sold:{figure:'deals_won'},
+//               revenue:{figure:'total_revenue'}, opportunities:{figure:'total_opportunities'} }, window:{start,end} }
+//     → [{ rep, closeRate:'53.8% (107/199)', sold:'116', revenue:'$79,881.32', opportunities:'487' }, …]
+//   list { record:'sale', fields:[…], where:[{fact:'onSalesPages'},{fact:'sold'},{field:'rep',is:name}], window:{start,end,on} }
+//     → [{ id, rep, status, customer, customerPhone, serviceLine, value, notSoldReason, unqualifiedReason, … }, …]
+export const figText = (v) => { const t = String(v == null ? '' : v).trim(); const m = t.match(/^\[([^\]]*)\]\(metric:[^)]*\)$/); return (m ? m[1] : t.replace(/\]\(metric:[^)]*\)\s*$/, '').replace(/^\[(?![^\]]*\])/, '')).trim(); };
+// The rows of an aggregate / list reply: the last line that is a JSON array, else every flat {...} object found.
+export function replyRows(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && typeof payload === 'object') { const r = payload.rows || payload.records || (payload.metadata && payload.metadata.rows); return Array.isArray(r) ? r : []; }
+  const lines = String(payload || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; if (l[0] !== '[' || l[l.length - 1] !== ']') continue; try { const a = JSON.parse(l); if (Array.isArray(a)) return a; } catch (e) { /* not this line */ } }
+  const out = []; const tail = lines.length ? lines[lines.length - 1] : '';
+  for (const m of tail.matchAll(/\{[^{}]*\}/g)) { try { out.push(JSON.parse(m[0])); } catch (e) { /* skip */ } }
+  return out;
+}
+// "the first of more that match" = the list was cut at its limit.
+export const replyCut = (payload) => typeof payload === 'string' && /first of more that match/i.test(payload);
+const NOT_A_REP = /unattributed|no seated rep|^ai receptionist$|^unknown$/i;
+// aggregate (figures) → one row per rep — or one "Team" row when the read was not grouped — Plaibook's own numbers.
+// rate / sold / qualified are the close rate's own fraction (its numerator and denominator), as before; deals is the
+// Sales card's count (every sale made in the window), which can be a few higher than the close rate's numerator.
+export function parseAggregateKpis(payload) {
+  const out = [];
+  for (const x of replyRows(payload)) {
+    if (!x || typeof x !== 'object') continue;
+    const name = x.rep == null ? 'Team' : String(x.rep).trim(); if (!name || NOT_A_REP.test(name)) continue;
+    const p = pctOf(figText(x.closeRate)); if (!p) continue;
+    const r = { name, ...p };
+    if (x.revenue != null) r.revenue = moneyOf(figText(x.revenue));
+    if (x.opportunities != null) r.opportunities = cellNum(figText(x.opportunities));
+    if (x.sold != null) r.deals = cellNum(figText(x.sold));
+    out.push(r);
+  }
+  return out;
+}
+// aggregate (countWhere per rep) → { '<rep, lower-case>': { qnc, unq } } — how many each list holds in full.
+export function parseListCounts(payload) {
+  const out = {};
+  for (const x of replyRows(payload)) { if (!x || x.rep == null) continue; out[String(x.rep).trim().toLowerCase()] = { qnc: Number(x.qnc) || 0, unq: Number(x.unq) || 0 }; }
+  return out;
+}
+// list (record sale) → the job's list items: { name, sub, phone, id }.
+export function parseSaleRows(payload, kind, planOf) {
+  return replyRows(payload).filter(x => x && typeof x === 'object').map(x => {
+    const phone = x.customerPhone || x.phone || null, cust = String(x.customer || '').trim();
+    const named = cust && !/^unknown$/i.test(cust);
+    const name = named ? cust : 'Unnamed lead' + (phone ? ' · ' + String(phone).replace(/^\+1/, '') : '');
+    let sub;
+    if (kind === 'closed') { const plan = planOf ? planOf({ phone }) : null; sub = plan || ((SERVICE[x.serviceLine] || human(x.serviceLine) || 'Sale') + (x.value ? ' · $' + Math.round(x.value) : '')); }
+    else if (kind === 'qualified_not_closed') { const st = String(x.status || ''), why = String(x.notSoldReason || '');
+      const reason = /^obj:/.test(why) && !/^obj:unassigned$/i.test(why) ? why.slice(4) : /^reason:/.test(why) ? human(why.slice(7)) : '';
+      sub = (/booked/i.test(st) ? 'Booked · not sold yet' : /lost|closed/i.test(st) ? 'Lost' : 'Still open') + (reason ? ' · ' + reason : ''); }
+    else sub = human(x.unqualifiedReason) || human(x.closureReason && x.closureReason !== 'unknown' ? x.closureReason : '') || 'Unqualified';
+    return { name, sub, phone, id: x.id || x._id || null };
+  });
+}

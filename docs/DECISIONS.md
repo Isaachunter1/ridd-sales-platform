@@ -537,3 +537,127 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
      waiting on an office split.
 - Not changed: plan rows saved earlier with a typed name and no channel behind them stay as they are (re-add them to
   link them); budgets, rules and splits already saved.
+
+## 2026-11-30 · Spend setup → Marketing spend header trimmed
+- Per Isaac: the grey description, the year total at top right and the Copy reclass note button are removed. The
+  title and the "not assigned yet" line with its link to the QuickBooks tab stay. reclassNote / copyReclass stay in
+  the code, unused.
+
+## 2026-11-30 · Spend setup: Wages and Incentives descriptions removed
+- Per Isaac. Titles and the right-hand figures stay.
+
+## 2026-11-30 · Spend setup: Wages table fits its card
+- Per Isaac ("shrink so I cant slide horizontally"). Fixed column layout: name 170px, total 88px, the twelve months
+  share the rest and each wage box fills its month. It still scrolls sideways under 1040px of card width.
+
+## 2026-11-30 · Incentives: empty because nothing has been added since the cut-over; inactive reps keep their history
+- Checked live: riddcoin_ledger holds 11 rows; all 9 adds are dated before the Nov 18 17:30 UTC cut-over (the DashP
+  carry-over), so none count and the Incentives table is rightly empty. No QuickBooks charge is tagged Incentives.
+- rcIncentivesMonth counted only reps who are active today, so a rep going inactive would have removed their past
+  adds from earlier months' CAC. It now goes by role, active or not. No number changes today.
+
+## 2026-11-30 · Channel pick list reads FieldRoutes sources, not a fixed list
+- Isaac: "how are you checking for new channels that we add to the marketing mix?" It was not: spqChannelOptions was
+  a hand-written list (IS_SOURCES), so new FieldRoutes sources never appeared and retired ones always did.
+- Now: every FieldRoutes source that is visible, active in the app, not a renewal, in the Office Staff department and
+  a vendor we pay (not Organic, Referral, Door to Door, Miscellaneous, Win-Back, upsells, PestBooker…) — under its
+  channel name — plus channels added by hand (QuickBooks tab or Media plan) and Google Ads / Google Local Services /
+  Facebook. Used by the QuickBooks tab, Spend setup and Media plan's Add channel.
+- Live sources on Nov 30 give: Angi, AppLovin, Baton, Bing, Click Thesis, DoLead, ElectGen, Facebook, FlowBridge,
+  Google Ads, Google Local Services, Marchex, Service Direct, Skeduled, Yelp. Gone from the list: 6 Brothers,
+  Click-To-Buy, eLocal, Pest Net, Sellify (hidden in FieldRoutes). A charge already counted to one of those keeps it.
+
+## 2026-11-30 · Channels are automatic: no hand-added channels, payees matched to FieldRoutes sources
+- Isaac: "I don't want to have to add channels by hand it should all be automatic."
+- "+ New channel…" is gone from the QuickBooks tab's Counted as picker. Media plan's Add channel is a pick list of
+  the app's channels, not a text box. Channels come from FieldRoutes sources (see the entry above); ones added by
+  hand earlier stay.
+- A QuickBooks charge no rule recognises now goes to a live channel when the PAYEE name contains that channel's name
+  as whole words (_spqLiveMatch; names of 4+ letters; payee only, never the memo). Checked: "Skeduled LLC" → Skeduled,
+  "CLICKTHESIS.COM" → Click Thesis, "Bing Ads" → Bing; "Bingham Printing", "Evangeline Co", "Kixie" match nothing.
+  The row's "Why it landed there" reads "payee name matches the FieldRoutes source X". A pick on the row overrides it.
+- Effect on numbers: any charge sitting in "Not assigned yet" whose payee matches moves onto that channel in every
+  month, so channel spend and CAC rise by those dollars. Saved picks are not touched.
+- "+ New agency…" stays: an agency has no FieldRoutes source to come from.
+
+## 2026-11-30 · Plaibook close rates: job moved to Plaibook's new `aggregate` / `list` tools
+- Plaibook replaced query_sales_kpis / query_opportunities (the hourly job failed with "Tool query_sales_kpis not
+  found"). Plaibook's note to Isaac gave the two new calls; the reply shapes were read live through the Plaibook
+  connector on Nov 30 and the parsers are pinned on them (server/test/plaibook-close-rates.test.js).
+- Close rate by rep = aggregate { record sale, groupBy rep, figures close_rate / deals_won / total_revenue /
+  total_opportunities }. rate, sold and qualified are still the close rate's own fraction ("53.8% (107/199)").
+  A figure can arrive as a markdown link ([text](metric:ref)); the text is taken out first.
+- The three TV lists = list { record sale } on the Sales pages for the credited rep: Closed = `sold` fact dated by
+  the day it sold; Qualified, not closed = `qualifiedNotSold` and Unqualified = `unqualified`, both dated by the day
+  the lead arrived. Plaibook's own definitions (its KPI glossary); nothing re-derived here.
+- Each list holds at most 200 rows (Plaibook's limit; was 250, and unlimited for the pay window). The count beside it
+  is the full number: the Sales card's count for Closed, Plaibook's count for the other two.
+- Known difference, shown as Plaibook gives it: the Closed list counts every sale made in the window (116 for one
+  rep in November) while the close rate's numerator leaves out leads Plaibook's close-rate rules exclude (107).
+- Department close rate by month = the same figures, not grouped.
+- Checked: unit tests (12) and a dry run of the whole job against a stand-in server. NOT yet run against Plaibook
+  from Cloud Run with the service key.
+- No pay rule changed: the close-rate bonus still reads the rate this job saves.
+
+## 2026-11-30 · Geographic: the ZIP list exports as a workbook — ALL + a tab per office, 5+ beside the rest
+- Isaac: "is that zip list I pull accurate and only showing zipcodes with 5 or more active customers? … keep
+  everything else just keep it in separate columns … Include an ALL tab and then individual office tabs."
+- The old pull was a CSV of EVERY ZIP in one list with a Yes / No target flag, and it followed the page's date range
+  and office pick — a range other than All time undercounted active customers.
+- Now (ZIP view): an .xlsx. Each tab has two blocks side by side: ZIPs with 5 or more active customers, then every
+  other ZIP in its own columns. Columns: ZIP, Office, State, County, Active customers, Active subscriptions, All
+  customers. Always read from every recurring subscription (scope.visible), whatever range or office is picked.
+- Active customers = distinct customers with an active recurring subscription in the ZIP (the tab's own isActive).
+  One office per ZIP = the office with the most active subscriptions there (Oct 9 rule), so each ZIP is on one
+  office tab and the office tabs add up to ALL. Counts are the whole ZIP's across offices.
+- The county view keeps its CSV.
+
+## 2026-11-30 · Overview: Subscriptions Active counts every active recurring subscription
+- Isaac: "how do we have more customers than subscriptions? these numbers I don't really trust" (40,066 subscriptions
+  active beside 40,280 customers active).
+- Cause: two populations. Subscriptions Active was the Sep 30 cohort — NEW recurring subscriptions that have had their
+  initial service, renewal-source plans left out, still active. Customers Active is every customer with any active
+  plan, including ones whose only active plan is a renewal or is sold and not yet serviced (826 such plans on the
+  ARR card), and the 23 with only one-time services.
+- Now the card's number and its drill are every active recurring subscription in scope (reportingFilters isRecurring
+  + isActive — the same rule Active ARR and Customers Active use). The cohort figure moved to the line under it.
+- Subscriptions Serviced is unchanged (still the new-serviced cohort).
+
+## 2026-12-01 · Attribution audit: last REAL touch, and a task for no source / Door to Door on Office Staff sales
+- Isaac: "do another audit … make sure it's as accurate as possible and backed by activity in Pest AI so I can go make
+  changes. … accounts sourced as door to door with an office staff rep are wrong, and then anything sourced as N/A is
+  wrong too."
+- mkdPestAiLookup now picks the last REAL touch on or before the sale day: touches are read on the Eastern calendar
+  day (Pest AI stamps UTC, so evening leads were being thrown out as "after the sale"), ordered by time within a day,
+  and a touch that is not a source (Local Presence, Voice AI line, PestBooker, "not a lead", blank) is stepped over
+  instead of ending the check. Returns oTime (the UTC stamp) and oReal as well.
+- New Auditing task "No source, or Door to Door, on an Office Staff sale" (this month and last): blank, N/A, Door to
+  Door, Miscellaneous or Unknown Source on a booked Office Staff sale is flagged whatever Pest AI holds. Each row says
+  what to set: the Pest AI last touch within 30 days (label, time, stage); or "Organic unless you know otherwise"
+  when there is none; or, for a customer who already held a plan, that it is an add-on sale and last touch does not
+  apply. Shown ahead of the FieldRoutes vs Pest AI and PestBooker tasks.
+- One-off file sent to Isaac (not in the repo): 111 Office Staff sales Oct 1 – Dec 1 — 12 no source, 9 Door to Door,
+  11 not-a-source, 79 where FieldRoutes and Pest AI disagree (54 with the card in Sold). Of 1,432 sales checked, 808
+  agree, 446 have no Pest AI lead with a source in the 30 days before, 67 are existing customers.
+- Limits stated to Isaac: Pest AI keeps only a card's CURRENT source for anything before Nov 30 (source history starts
+  then), so a source changed after the sale cannot be told apart; matching is by phone or email.
+
+## 2026-12-01 · A new plan for an existing customer is Organic
+- Isaac: "add ons would be organic but if they're not a new subscription it wouldn't matter. Add ons just get put
+  under ticket items without a source cause they'll ALL be organic."
+- Add-ons are ticket lines with no source, so there is nothing to fix on them. When an existing customer gets a NEW
+  subscription, its source is Organic. The "No source, or Door to Door" task now says "set the source to Organic" on
+  those rows instead of asking which source to use.
+- Not built: flagging existing-customer subscriptions that carry a paid source (see the count given to Isaac).
+
+## 2026-12-01 · Win-back and repeat customers keep their paid source
+- Isaac: "WIN Back customers or repeat customers still should show their paid source."
+- So an existing customer's new plan is Organic only when no lead brought them back. In the "No source, or Door to
+  Door" task: existing customer + a Pest AI lead in the 30 days before → set the source to that lead's channel;
+  existing customer + no lead → Organic. Existing-customer plans that already carry a paid source are left alone
+  (the FieldRoutes vs Pest AI check still compares them like any other sale).
+
+## 2026-12-01 · ChatGPT is its own channel
+- Isaac: "chatgpt source SHOULD be ChatGPT i have a source for that in field routes now." Pest AI labels with
+  ChatGPT now map to the ChatGPT channel instead of Organic, so they sit on the same row as FieldRoutes sales
+  sourced ChatGPT. It is not a vendor we pay, so it stays off the QuickBooks channel pick list.

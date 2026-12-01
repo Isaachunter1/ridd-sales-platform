@@ -1050,11 +1050,35 @@ function auditSourceCheckItem() {
   if (typeof mklMonth !== 'function' || typeof mkdPestAiLookup !== 'function' || typeof _mklYm !== 'function') return null;
   const G = state._ghl; if (!G || !Array.isArray(G.opps) || !G.opps.length) return { key: 'Source check', tag: 'Source check', title: 'FieldRoutes source vs Pest AI source', sev: 'amber', count: null, text: 'checking… (waiting on GoHighLevel)' };
   const now = new Date(), yms = [_mklYm(now), _mklShift(_mklYm(now), -1)];
-  const seen = new Set(), bad = [], pbRows = []; let compared = 0, agree = 0;
+  const seen = new Set(), bad = [], pbRows = [], wrongRows = []; let compared = 0, agree = 0;
+  // Another plan the same customer already held when this one was sold (sold more than 3 days earlier, not cancelled before it).
+  let _byCust = null;
+  const _priorOf = (r, soldD) => { if (r.customer_id == null) return null;
+    if (!_byCust) { _byCust = new Map(); for (const z of (state.reportingSubscriptions || [])) { if (z.customer_id == null) continue; (_byCust.get(z.customer_id) || _byCust.set(z.customer_id, []).get(z.customer_id)).push(z); } }
+    return (_byCust.get(r.customer_id) || []).filter(z => z !== r && String(z.subscription_id) !== String(r.subscription_id) && String(z.sold_date || '').slice(0, 10) && (Date.parse(soldD) - Date.parse(String(z.sold_date).slice(0, 10))) / 86400000 > 3 && (!z.subscription_date_canceled || String(z.subscription_date_canceled).slice(0, 10) > soldD))
+      .sort((a, b) => String(a.sold_date).localeCompare(String(b.sold_date)))[0] || null; };
   for (const ym of yms) { const D = mklMonth(ym); if (!D || !D.x) continue;
     for (const o in D.x) for (const c in D.x[o]) for (const r of (D.x[o][c].sales || [])) {
       const id = String(r.subscription_id != null ? r.subscription_id : r.customer_id); if (seen.has(id)) continue; seen.add(id);
       const x = mkdPestAiLookup(r); if (!x) continue;
+      // No source, or Door to Door, on an Office Staff sale is wrong whatever Pest AI holds (per Isaac, Dec 1 — "sales
+      // reps for office staff forget to source accounts so accounts sourced as door to door with an office staff rep
+      // are wrong, and then anything sourced as N/A is wrong too"). Its own task, with what Pest AI says it should be.
+      const rawSrc = String((typeof reportingSourceOf === 'function' ? reportingSourceOf(r) : r.subscription_source) || '').trim();
+      if (!rawSrc || /^(n\/?a|unspecified|door to door|miscellaneous|unknown source)$/i.test(rawSrc)) {
+        const soldD = String(r.sold_date || '').slice(0, 10);
+        const prior = _priorOf(r, soldD);
+        const g = x.oDate ? (Date.parse(soldD) - Date.parse(x.oDate)) / 86400000 : null;
+        const lead = x.oReal && g != null && g >= 0 && g <= 30;
+        // A customer RIDD already had (per Isaac, Dec 1): a new plan with no lead behind it is Organic — but a win-back or
+        // repeat customer who came back through a lead keeps that lead's source, paid or not.
+        const what = prior && !lead ? 'Existing customer since ' + String(prior.sold_date).slice(0, 10) + ' (' + (prior.subscription_source || 'no source') + ') with no Pest AI lead in the 30 days before \u2014 a new plan for a customer RIDD already had: set the source to Organic'
+          : prior ? 'Existing customer since ' + String(prior.sold_date).slice(0, 10) + ', and Pest AI\u2019s last touch is ' + x.oSrc + (x.oCh && x.oCh !== x.oSrc ? ' (' + x.oCh + ')' : '') + ' at ' + x.oTime + ' \u2014 a repeat customer keeps the source that brought them back: set the source to ' + x.oCh
+          : lead ? 'Pest AI\u2019s last touch is ' + x.oSrc + (x.oCh && x.oCh !== x.oSrc ? ' (' + x.oCh + ')' : '') + ' at ' + x.oTime + (x.oStage ? ', card in ' + x.oStage : '') + ' \u2014 set the source to ' + x.oCh
+          : 'No Pest AI lead with a source in the 30 days before the sale' + (x.oReal && x.oDate ? ' (older: ' + x.oCh + ' on ' + x.oDate + ')' : '') + ' \u2014 Organic unless you know otherwise';
+        wrongRows.push(Object.assign({}, r, { _flagReason: 'FieldRoutes source is ' + (rawSrc || 'blank') + ' on a sale by ' + (String(r.sold_by || '').trim() || 'Office Staff') + '. ' + what }));
+        continue;
+      }
       // PestBooker is a SALES REP in FieldRoutes, not a source (per Isaac, Nov 25): a sale still sourced PestBooker needs
       // Sold By = PestBooker and its source set to the channel that brought the lead in.
       const frPb = /^pest\s*booker$/i.test(String(x.want || '')) || /^pest\s*booker$/i.test(String((typeof reportingSourceOf === 'function' ? reportingSourceOf(r) : r.subscription_source) || '').trim());
@@ -1097,7 +1121,14 @@ function auditSourceCheckItem() {
     text: np ? np.toLocaleString() + ' new sale' + (np === 1 ? '' : 's') + ' this month and last with PestBooker as the source in FieldRoutes or on the Pest AI opportunity. PestBooker is a sales rep, not a source \u2014 set Sold By to PestBooker in FieldRoutes and the source, in both, to the channel that brought the lead in.'
       : 'All clear \u2014 no recent sale has PestBooker as its source in FieldRoutes or Pest AI.',
     onClick: np ? () => openPb(pbRows) : null, rvIds: pbRows.map(idOf), rvOpen: (ids) => openPb(pbRows.filter(r => ids.has(idOf(r)))) };
-  return [main, pbItem];
+  wrongRows.sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
+  const nw = wrongRows.length;
+  const openW = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('No source or Door to Door on an Office Staff sale \u00b7 this month and last', rs) : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 No source / Door to Door', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
+  const wrongItem = { key: 'No source or Door to Door', tag: 'Source check', title: 'No source, or Door to Door, on an Office Staff sale', sev: nw ? 'red' : 'ok', count: nw,
+    text: nw ? nw.toLocaleString() + ' new Office Staff sale' + (nw === 1 ? '' : 's') + ' this month and last with no source, or still on Door to Door / Miscellaneous. The rep did not pick a source \u2014 each row says what Pest AI shows for that customer and what to set.'
+      : 'All clear \u2014 every recent Office Staff sale carries a real source.',
+    onClick: nw ? () => openW(wrongRows) : null, rvIds: wrongRows.map(idOf), rvOpen: (ids) => openW(wrongRows.filter(r => ids.has(idOf(r)))) };
+  return [wrongItem, main, pbItem];
 }
 // Lead → opportunity and Unmapped GoHighLevel sources as Attribution tasks (per Isaac, Nov 25 — they were two
 // separate dropdown cards under the list). Same checks, same cards: each opens inside its row. Built live, not in the

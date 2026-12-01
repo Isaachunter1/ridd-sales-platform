@@ -1077,6 +1077,56 @@ function initReportingGeoMap(containerId, states, metricKey, metricLabel, fmtMet
 // 'zip' | 'county'; `scopeTag` labels the file ('all' at country level, the
 // state code when drilled in).
 const ZIP_DENSE_MIN_ACTIVE = 5;   // under 5 active customers = too thin to point a lead provider at (per Isaac, Nov 11)
+// The ZIP list as a workbook (per Isaac, Nov 30): an ALL tab and one tab per office. On every tab the ZIPs with 5 or
+// more active customers sit in the first block of columns and every other ZIP sits in its own block beside it, so
+// nothing is dropped and the two never mix. Before this the file was one CSV with every ZIP in one list and a Yes / No
+// flag, and it followed the tab's date range — a short range undercounted active customers. This one always reads
+// every recurring subscription, whatever range or office the page is on.
+//   Active customers = distinct customers with an active recurring subscription in the ZIP (the tab's own rule).
+//   One office per ZIP = the office with the most active subscriptions there, then the most overall (Oct 9 rule), so
+//   a ZIP is on exactly one office tab and the office tabs add up to ALL. Counts are the whole ZIP's, every office.
+async function exportReportingGeoZipXlsx(rows, isActive) {
+  if (!rows || !rows.length) { toast('Nothing to export', 'warn'); return; }
+  try { await loadXlsxLibOnce(); } catch (e) { toast('Could not load Excel library — check your connection', 'error'); return; }
+  const XLSX = window.XLSX; if (!XLSX) { toast('Excel library missing after load', 'error'); return; }
+  const MIN = ZIP_DENSE_MIN_ACTIVE;
+  const tc = (o) => typeof _mktgTC === 'function' ? _mktgTC(o) : o;
+  const byZip = new Map();
+  for (const r of rows) { const z = String(r.zip_code || '').trim().slice(0, 5); if (!/^\d{5}$/.test(z)) continue; (byZip.get(z) || byZip.set(z, []).get(z)).push(r); }
+  const mostOf = (rs, key) => { const c = new Map(); for (const r of rs) { const v = String(r[key] || '').trim(); if (v) c.set(v, (c.get(v) || 0) + 1); } return [...c.entries()].sort((x, y) => y[1] - x[1]).map(x => x[0])[0] || ''; };
+  const zips = [];
+  for (const [zip, rs] of byZip) {
+    const act = rs.filter(isActive), aO = new Map(), allO = new Map();
+    for (const r of rs) { const o = String(r.office_name || '').trim(); if (!o) continue; allO.set(o, (allO.get(o) || 0) + 1); if (isActive(r)) aO.set(o, (aO.get(o) || 0) + 1); }
+    const office = [...allO.keys()].sort((x, y) => ((aO.get(y) || 0) - (aO.get(x) || 0)) || (allO.get(y) - allO.get(x)) || x.localeCompare(y))[0] || '';
+    zips.push({ zip, office, state: mostOf(rs, 'state'), county: mostOf(rs, 'county'), ac: new Set(act.map(r => r.customer_id).filter(Boolean)).size, as: act.length, all: new Set(rs.map(r => r.customer_id).filter(Boolean)).size });
+  }
+  zips.sort((x, y) => y.ac - x.ac || y.all - x.all || x.zip.localeCompare(y.zip));
+  const HEAD = ['ZIP', 'Office', 'State', 'County', 'Active customers', 'Active subscriptions', 'All customers'];
+  const cells = (z) => z ? [z.zip, tc(z.office), z.state, z.county, z.ac, z.as, z.all] : ['', '', '', '', '', '', ''];
+  const pulled = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const sheet = (title, list) => {
+    const dense = list.filter(z => z.ac >= MIN), thin = list.filter(z => z.ac < MIN);
+    const sum = (L, k) => L.reduce((t, z) => t + z[k], 0);
+    const aoa = [[title + ' · pulled ' + pulled], ['Active customers = distinct customers with an active recurring subscription in the ZIP. Each ZIP is listed under the one office with the most active subscriptions there.'], [],
+      [MIN + ' or more active customers — ' + dense.length + ' ZIPs · ' + sum(dense, 'ac') + ' active customers', '', '', '', '', '', '', '', 'Under ' + MIN + ' active customers — ' + thin.length + ' ZIPs · ' + sum(thin, 'ac') + ' active customers'],
+      [...HEAD, '', ...HEAD]];
+    for (let i = 0; i < Math.max(dense.length, thin.length); i++) aoa.push([...cells(dense[i]), '', ...cells(thin[i])]);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [...HEAD, '', ...HEAD].map((h, i) => ({ wch: h === 'County' ? 18 : h === 'Office' ? 16 : h ? Math.max(8, h.length + 1) : 3 }));
+    return ws;
+  };
+  const wb = XLSX.utils.book_new(), used = new Set();
+  const nameOf = (n) => { let t = String(n).replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Office'; let k = 2; const base = t; while (used.has(t.toLowerCase())) t = base.slice(0, 28) + ' ' + (k++); used.add(t.toLowerCase()); return t; };
+  XLSX.utils.book_append_sheet(wb, sheet('RIDD ZIP list · All offices', zips), nameOf('ALL'));
+  const offices = [...new Set(zips.map(z => z.office).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+  for (const o of offices) XLSX.utils.book_append_sheet(wb, sheet('RIDD ZIP list · ' + tc(o), zips.filter(z => z.office === o)), nameOf(tc(o)));
+  const noOffice = zips.filter(z => !z.office); if (noOffice.length) XLSX.utils.book_append_sheet(wb, sheet('RIDD ZIP list · No office on the account', noOffice), nameOf('No office'));
+  XLSX.writeFile(wb, 'ridd-zip-list-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  const d = zips.filter(z => z.ac >= MIN).length;
+  toast('Exported ' + zips.length.toLocaleString() + ' ZIPs · ' + d.toLocaleString() + ' with ' + MIN + '+ active customers · ' + offices.length + ' office tabs', 'success');
+}
+
 function exportReportingGeoCsv(items, kind, scopeTag) {
   if (!items || !items.length) { toast('Nothing to export', 'warn'); return; }
   const firstCol = kind === 'county' ? 'county' : 'zip';

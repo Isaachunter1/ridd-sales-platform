@@ -451,9 +451,14 @@ function reportingGeographic() {
         el('button', {
           class: 'shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
           style: { background: 'var(--accent)', color: 'var(--accent-text)' },
-          title: 'Export CSV — every ' + (breakdown.labelKey === 'county' ? 'county' : 'ZIP') + ': office, state, county, active customers, active subscriptions, all customers, and whether to target it with lead providers (No under 5 active customers)',
-          'aria-label': 'Export CSV',
-          onclick: () => exportReportingGeoCsv(sortedItems, breakdown.labelKey, exportScopeTag + (bOffice !== 'all' ? '-' + (bOffice === 'multi' ? bPicked.length + '-offices' : bOffice.toLowerCase().replace(/\s+/g, '_')) : '')),
+          // ZIPs export as a workbook — ALL plus a tab per office, 5+ active customers in one block of columns and the
+          // rest beside it (per Isaac, Nov 30) — read from every recurring subscription, not the page's date range or
+          // office pick. Counties keep the CSV.
+          title: breakdown.labelKey === 'county' ? 'Export CSV — every county: state, office, active customers, active subscriptions, all customers' : 'Export Excel — an ALL tab and a tab per office. ZIPs with 5 or more active customers in the first columns, every other ZIP in its own columns beside them. Always every recurring subscription, whatever date range or office is picked here',
+          'aria-label': breakdown.labelKey === 'county' ? 'Export CSV' : 'Export Excel',
+          onclick: () => breakdown.labelKey === 'county'
+            ? exportReportingGeoCsv(sortedItems, breakdown.labelKey, exportScopeTag + (bOffice !== 'all' ? '-' + (bOffice === 'multi' ? bPicked.length + '-offices' : bOffice.toLowerCase().replace(/\s+/g, '_')) : ''))
+            : exportReportingGeoZipXlsx((scope.visible || scopeA).filter(r => geoF.isRecurring(r)), geoF.isActive),
         }, '⬇')),
     ),
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '500px' } },
