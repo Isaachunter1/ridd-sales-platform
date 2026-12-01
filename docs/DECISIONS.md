@@ -824,3 +824,11 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Effect: Local Services dollars are unchanged until a percent or the goal changes, and they now move with the goal.
   Each channel's YEAR total is unchanged, but its month-by-month split shifted, because the channels now get the
   month's pool less that month's Local Services (before: the year's leftover spread by the curve).
+
+## 2026-12-01 · Projections: Google Local Services is 24% of the media pool, every month
+- Per Isaac: project Local Services at 24% of the month's media pool so it follows the same curve as the other
+  channels. One percent for the year (`lsaS`, 24 unless changed), or a percent per month (`lsaSm`) via "by month", the
+  same control the channels have. The dollars by month (`lsa`) and the percents backed out of them earlier today
+  (`lsaPct`) are no longer read, in any year.
+- Effect on a year that held the old dollars: Local Services drops to 24% of the pool and the channels' pool grows by
+  the difference (2026: Local Services about $200K, was $579K; channels about $634K, was $255K).
