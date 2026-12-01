@@ -242,8 +242,8 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   // not on any channel yet — the one input these numbers wait on — with the way to the lines.
   const cacp = (c) => c.cv > 0 && c.spend > 0 ? c.spend / c.cv : null;
   const pctT = (v) => v == null ? '—' : (v * 100).toFixed(1) + '%';
-  const thR = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-right', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
-  const tdR = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top text-right', style: { borderLeft: '1px solid var(--border)' } }, ...kids);   // ruled cells, like the other tables on this card (per Isaac, Dec 1)
+  const thR = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const tdR = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top text-left', style: { borderLeft: '1px solid var(--border)' } }, ...kids);   // ruled cells, like the other tables on this card (per Isaac, Dec 1)
   const T = rows.reduce((t, r) => { t.spend += r.c.spend || 0; t.leads += r.c.leads || 0; t.s += r.c.s || 0; t.cv += r.c.cv || 0; t.budget += r.budget || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, budget: 0 });
   const A = !isRange && typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
   const loose = A && A.unassigned > 0.5 ? A.unassigned : 0;
@@ -498,7 +498,7 @@ function mkxSummaryCard(ym, cur, RNG) {
        ['CAC %', (c) => sp(c) > 0 && c.cv > 0 ? sp(c) / c.cv : null, p1, 'Spend \u00f7 new revenue'], ['Close rate', (c) => c.leads > 0 ? (c.s || 0) / c.leads : null, p1, 'Bookings \u00f7 leads']];
   const th = (t, right, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const val = (col, c) => { let v = null; try { v = col[1](c); } catch (e) { v = null; } return v == null || !isFinite(v) || v === 0 ? '\u2014' : col[2](v); };
-  const td = (t, strong, soft) => el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', fontFamily: 'ui-monospace, monospace', fontWeight: strong ? '800' : undefined, color: t === '\u2014' || soft ? 'var(--text-subtle)' : undefined } }, t);
+  const td = (t, strong, soft) => el('td', { class: 'px-3 py-1.5 text-left tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', fontFamily: 'ui-monospace, monospace', fontWeight: strong ? '800' : undefined, color: t === '\u2014' || soft ? 'var(--text-subtle)' : undefined } }, t);
   const what = by === 'br' ? 'office' : by === 'rep' ? 'rep' : by === 'month' ? 'month' : 'channel';
   const lbl = by === 'month' ? String(year) : fixed ? ((RNG && RNG.label) || 'range') : span === 'ytd' ? 'Jan\u2013' + MON[mi] + ' ' + year : new Date(year, mi, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
@@ -507,7 +507,7 @@ function mkxSummaryCard(ym, cur, RNG) {
       by === 'month' || fixed ? null : mkxPick([['month', 'Month'], ['ytd', 'Year to date']], span, (k) => { state._mkxSumSpan = k; })),
     by !== 'rep' && !hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#B45309' } }, 'QuickBooks spend has not loaded, so Spend, CAC $ and CAC % are blank.') : null,
     rows.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, th(what[0].toUpperCase() + what.slice(1)), ...cols.map(c => th(c[0], true, c[3])))),
+      el('thead', {}, el('tr', {}, th(what[0].toUpperCase() + what.slice(1)), ...cols.map(c => th(c[0], false, c[3])))),   // everything left-justified on All measures (per Isaac, Dec 1)
       el('tbody', {},
         ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap', style: { position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, color: r.cur ? 'var(--accent)' : r.future ? 'var(--text-subtle)' : undefined } }, r.n),
