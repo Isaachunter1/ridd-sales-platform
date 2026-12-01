@@ -731,3 +731,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   collections is already working them and a renewal is unlikely. They return on their own once paid. The app has days
   past due, not a count of unpaid invoices, so the rule is a day cutoff (`RENEWAL_PASTDUE_OFF`).
 - Past due no longer raises call priority in Eligible; no autopay still does. Cards under 31 days still show the days.
+
+## 2026-12-01 · Renewals board: Not Interested returns to Eligible after 12 months
+- Per Isaac: a customer marked Not Interested (declined, or the 5th no answer) who is still an active customer 12
+  months later goes back to Eligible as a fresh card, attempts starting over. The clock runs from the day they were
+  marked (`last_attempt_at`, else the row's last update). The open card says when they declined.
+- Follow-ups stay with the customer's card, so the next rep on the branch picks them up (already how it worked).

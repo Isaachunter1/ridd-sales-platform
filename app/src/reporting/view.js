@@ -969,7 +969,16 @@ function reportingRenewals(srcRows, opts) {
   // dispositions map onto the stages so nothing already worked is lost:
   // No Answer / Follow Up → Contacting, Resigned → Renewed.
   const LOG = state._renewalLog || {};
-  const logOf = (x) => LOG[String(x.id)] || {};
+  // Not Interested wears off after 12 months (per Isaac, Dec 1): a customer still active a year after declining goes back
+  // to Eligible as a fresh card (attempts start over). The clock runs from the day they were marked, not from later note
+  // edits. The stored row is left as it was; the next logged call overwrites it.
+  const logOf = (x) => {
+    const g = LOG[String(x.id)] || {};
+    if (!/^Not Interested/.test(String(g.result || ''))) return g;
+    const at = Date.parse(g.last_attempt_at || g.updated_at || '');
+    if (isNaN(at) || Date.now() - at < RENEWAL_NOTINT_BACK_MS) return g;
+    return Object.assign({}, g, { result: '', attempts: 0, last_attempt_at: '', _backFrom: String(g.last_attempt_at || g.updated_at).slice(0, 10) });
+  };
   // Four stages (per Isaac, Nov 11): a No Contact column — the moment a rep logs a call as No answer the card moves
   // there (ready-to-retry first: oldest attempt on top, tried today at the bottom). Follow-ups keep their day and
   // time in Eligible, where a due follow-up pops to the top. The 5th no answer → Not Interested, as before.
@@ -977,7 +986,7 @@ function reportingRenewals(srcRows, opts) {
     { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. Follow-ups due on top, then by priority; tried in the last 2 days sinks to the bottom' },
     { key: 'No Contact',     label: 'No Contact',     emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: 'Tried, no answer — lands here as soon as the call is logged. Oldest attempt on top (ready to try again), tried today at the bottom. The 5th no answer moves them to Not Interested' },
     { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. Cards marked CRM came in through a Renewal source automatically' },
-    { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — stays here so nobody calls them again' },
+    { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
   ];
   const stageOf = (x) => {
     const r = String(logOf(x).result || '');
@@ -1037,7 +1046,7 @@ function reportingRenewals(srcRows, opts) {
   };
   const moveTo = (x, stage) => {
     if (x.crm) return;
-    _renewalLogSave(x.id, Object.assign({ result: stage === 'Eligible' ? '' : stage }, stage === 'No Contact' ? { last_attempt_at: new Date().toISOString() } : {}));   // a drag into No Contact stamps the try so the column sorts it
+    _renewalLogSave(x.id, Object.assign({ result: stage === 'Eligible' ? '' : stage }, stage === 'No Contact' || stage === 'Not Interested' ? { last_attempt_at: new Date().toISOString() } : {}));   // a drag into No Contact stamps the try so the column sorts it
     mountApp();
   };
   const dragKey = { cur: null };
@@ -1106,6 +1115,7 @@ function reportingRenewals(srcRows, opts) {
         })(),
         el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes…', value: g.notes || '',
           onchange: (e) => _renewalLogSave(x.id, { notes: e.target.value }) }),
+        g._backFrom ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Said not interested on ' + g._backFrom + ' \u00b7 back after 12 months') : null,
         g.worked_by ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'last touched by ' + g.worked_by.split(' ')[0] + (g.updated_at ? ' · ' + String(g.updated_at).slice(0, 10) : '')) : null)
         : (open && x.crm ? el('div', { class: 'text-[10px] pt-1.5 border-t', style: { borderColor: 'var(--border)', color: 'var(--text-subtle)' } }, 'Renewed through a Renewal source in FieldRoutes — nothing to work here.') : null),
       !open && g.notes ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-muted)' } }, '✎ ' + g.notes) : null);
@@ -1224,6 +1234,7 @@ function _renewalCallback(g) { const m = /^Callback\s+(\d{4}-\d{2}-\d{2})/.exec(
 //   'Callback 2026-10-30 14:30' · 'Callback 2026-10-31 14:30 · missed 1'. Older day-only callbacks still read fine.
 function _renewalCallbackTime(g) { const m = /^Callback\s+\d{4}-\d{2}-\d{2}\s+(\d{2}:\d{2})/.exec(String((g && g.result) || '')); return m ? m[1] : ''; }
 function _renewalCallbackMisses(g) { const m = /missed\s+(\d+)/.exec(String((g && g.result) || '')); return m ? Number(m[1]) : 0; }
+const RENEWAL_NOTINT_BACK_MS = 365 * 86400000;   // Not Interested returns to Eligible after 12 months
 const RENEWAL_NOANSWER_MAX = 5;      // the 5th attempt with no answer → Not interested
 const RENEWAL_CB_MAX_MISSES = 2;   // a callback that goes unanswered is re-booked twice; the third miss → back on the regular list
 function _renewalTime12(t) { const m = /^(\d{2}):(\d{2})$/.exec(String(t || '')); if (!m) return ''; const h = Number(m[1]); return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
