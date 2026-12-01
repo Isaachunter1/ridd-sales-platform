@@ -866,3 +866,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   and Jul–Aug for Loyalty, with a seed round the week before and a bracket sized to the active reps in the app.
 - Calendar, rules and prizes only: nothing is scored or paid from here yet. RIDDTOPIA's bingo will be ticked by hand
   (per Isaac), not read from FieldRoutes. The Media Plan's incentive projection uses the same schedule (`MKP_COMPS`).
+
+## 2026-12-01 · Media Plan: hit rate per competition; the 1% budget row is gone
+- Per Isaac: each competition has its own hit rate (`labor.hits[key]`, 100% unless set), typed in the month its cost is
+  booked, and it applies to prize pools as well as per-rep prizes. The single hit-rate box and the "Budget at 1% of
+  revenue" row and box are removed.
