@@ -285,7 +285,9 @@ function mktgPlanView() {
   // ── 2. The calendar ──
   const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-left' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const first = (kids, st) => el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: Object.assign({ position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }, st || {}) }, ...[].concat(kids));
-  const cell = (t, st) => el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', style: st || {} }, t);
+  // Ruled cells, like the Dashboard tables (per Isaac, Dec 1): a vertical line between every column.
+  const RULE = { borderLeft: '1px solid var(--border)' };
+  const cell = (t, st) => el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', style: Object.assign({}, RULE, st || {}) }, t);
   const line = (label, vals, f, o) => { o = o || {}; const st = o.strong ? { fontWeight: '800' } : o.soft ? muted : {};
     return el('tr', { class: 'border-t', style: Object.assign({ borderColor: 'var(--border)' }, o.band ? { background: 'var(--card-2)', borderTop: '2px solid var(--border-2)' } : {}) },
       first(label, Object.assign({ fontWeight: o.strong ? '800' : '600' }, o.band ? { background: 'var(--card-2)' } : {}, o.soft ? muted : {})), ...vals.map(v => cell(f(v), st)), cell(o.noTotal ? '' : f(o.total != null ? o.total : sum(vals)), Object.assign({ fontWeight: '800' }, o.soft ? muted : {}))); };
@@ -335,29 +337,29 @@ function mktgPlanView() {
   const actOf = (keys, rev) => Ds.map(D => { if (!D || !D.ch) return null; if (!rev && !D.hasSpend) return null; let t = 0; for (const k of keys) { const c = D.ch[k]; if (c) t += (rev ? c.cv : c.spend) || 0; } return t; });
   const xr = (m) => m.map(v => v * roas);
   const toneOf = (ratio, rev) => ratio == null || !isFinite(ratio) ? undefined : rev ? (ratio >= 1 ? '#15803D' : ratio >= 0.9 ? '#B45309' : '#DC2626') : (ratio > 1.1 ? '#DC2626' : ratio < 0.9 ? '#B45309' : undefined);
-  const inCell = (node, span) => el('td', { class: 'px-2 py-1 text-left whitespace-nowrap align-top', rowspan: span || 1 }, node);
+  const inCell = (node, span) => el('td', { class: 'px-2 py-1 text-left whitespace-nowrap align-top', rowspan: span || 1, style: RULE }, node);
   const P_SPEND = 'Projected spend', P_REV = 'Projected revenue', A_SPEND = 'Actual spend', A_REV = 'Actual revenue';
   // One channel = a block of lines. lines: [{ label, vals, act?: true, rev?: true, cmp?: the projected line it paces against, f?, total? }]
   const group = (name, share, cost, lines, o) => { o = o || {}; lines = lines.filter(Boolean).filter(L => actMode ? !!L.act : !L.act); if (!lines.length) return [];
     if (actMode) { share = null; cost = null; o = Object.assign({}, o, { blank: true }); if (o.plain) name = o.plain; }   // nothing to type on Actuals
     const n = lines.length, bg = o.band ? 'var(--card-2)' : 'var(--card)'; if (share) share.rowSpan = n; if (cost) cost.rowSpan = n;
     return lines.map((L, k) => { const f = L.f || usd, isAct = !!L.act;
-      const labelTd = el('td', { class: 'px-2 py-1 whitespace-nowrap text-[11px]', style: { color: isAct ? 'var(--text)' : 'var(--text-muted)', fontWeight: isAct ? '700' : '500' } }, L.label);
-      const mcell = (v, i) => { if (!isAct && L.edit && canEdit) return el('td', { class: 'px-1 py-1 text-left' }, inp(L.edit.id + '_' + i, (L.edit.fmt || fmt.usd0)(v || 0), (x) => L.edit.fn(i, x), 64, MON[i] + (L.edit.tip ? ' \u2014 ' + L.edit.tip : '')));
+      const labelTd = el('td', { class: 'px-2 py-1 whitespace-nowrap text-[11px]', style: Object.assign({ color: isAct ? 'var(--text)' : 'var(--text-muted)', fontWeight: isAct ? '700' : '500' }, RULE) }, L.label);
+      const mcell = (v, i) => { if (!isAct && L.edit && canEdit) return el('td', { class: 'px-1 py-1 text-left', style: RULE }, inp(L.edit.id + '_' + i, (L.edit.fmt || fmt.usd0)(v || 0), (x) => L.edit.fn(i, x), 64, MON[i] + (L.edit.tip ? ' \u2014 ' + L.edit.tip : '')));
         if (!isAct) return cell(f(v), o.strong ? { fontWeight: '700' } : L.soft ? muted : {});
         if (v == null) return cell('—', subtle);
         const planTo = L.cmp ? (L.cmp[i] || 0) * part[i] : 0, r = planTo > 0 ? v / planTo : null;
-        return el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', title: L.cmp ? MON[i] + ': ' + usd(v) + ' actual' + (planTo > 0 ? ' · ' + pct(r, 0) + ' of ' + usd(planTo) + (part[i] < 1 ? ' projected to date' : ' projected') : '') : '', style: { fontWeight: '700', color: toneOf(r, L.rev) } }, f(v)); };
+        return el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', title: L.cmp ? MON[i] + ': ' + usd(v) + ' actual' + (planTo > 0 ? ' · ' + pct(r, 0) + ' of ' + usd(planTo) + (part[i] < 1 ? ' projected to date' : ' projected') : '') : '', style: Object.assign({ fontWeight: '700', color: toneOf(r, L.rev) }, RULE) }, f(v)); };
       const ycell = () => { if (!isAct) return cell(f(L.total != null ? L.total : sum(L.vals)), { fontWeight: '800' });
         if (L.total !== undefined) return cell(L.total == null || !isFinite(L.total) ? '—' : f(L.total), { fontWeight: '800' });   // a ratio line brings its own year figure
         if (!L.vals.some(v => v != null)) return cell('—', subtle);
         const a = L.vals.reduce((t, v) => t + (v || 0), 0), pt = L.cmp ? L.cmp.reduce((t, v, i) => t + (v || 0) * part[i], 0) : 0, r = pt > 0 ? a / pt : null;
-        return el('td', { class: 'px-2 py-1 text-left tabular-nums whitespace-nowrap', title: 'Year to date: ' + usd(a) + ' actual' + (pt > 0 ? ' against ' + usd(pt) + ' projected to date' : ''), style: { fontWeight: '800', color: toneOf(r, L.rev) } },
+        return el('td', { class: 'px-2 py-1 text-left tabular-nums whitespace-nowrap', title: 'Year to date: ' + usd(a) + ' actual' + (pt > 0 ? ' against ' + usd(pt) + ' projected to date' : ''), style: Object.assign({ fontWeight: '800', color: toneOf(r, L.rev) }, RULE) },
           el('div', {}, usd(a)), r != null ? el('div', { class: 'text-[10px]', style: { lineHeight: '1.1' } }, pct(r, 0) + ' of pace') : null); };
       return el('tr', { style: Object.assign({ background: o.band ? bg : undefined }, k === 0 ? { borderTop: (o.band ? '2px' : '1px') + ' solid ' + (o.band || n > 1 ? 'var(--border-2)' : 'var(--border)') } : { borderTop: '1px dotted var(--border)' }) },
         ...(k === 0 ? [
           el('td', { rowspan: n, class: 'px-3 py-1.5 align-top', title: o.tip || (typeof name === 'string' ? name : ''), style: { position: 'sticky', left: 0, zIndex: 1, background: bg, fontWeight: o.strong ? '800' : '600', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingLeft: o.indent ? '14px' : undefined } }, name),
-          share || el('td', { rowspan: n, class: 'px-2 py-1.5 text-left align-top', style: subtle }, o.blank ? '' : '—'), cost || el('td', { rowspan: n, class: 'px-2 py-1.5 text-left align-top', style: subtle }, o.blank ? '' : '—')] : []),
+          share || el('td', { rowspan: n, class: 'px-2 py-1.5 text-left align-top', style: Object.assign({}, RULE, subtle) }, o.blank ? '' : '—'), cost || el('td', { rowspan: n, class: 'px-2 py-1.5 text-left align-top', style: Object.assign({}, RULE, subtle) }, o.blank ? '' : '—')] : []),
         labelTd, ...L.vals.map(mcell), ycell()); }); };
   // Which actuals belong to which plan row.
   const agencyCh = _mkpAgencyCh();
@@ -471,7 +473,7 @@ function mktgPlanView() {
 
   // 1 · Revenue plan
   const curveRow = el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, first(['Seasonal curve']),
-    ...C.curve.map((v, i) => el('td', { class: 'px-1.5 py-1.5 text-left' }, inp('curve' + i, (v * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[i] = x; }), 62, MON[i] + ' share of the year’s new revenue'))),
+    ...C.curve.map((v, i) => el('td', { class: 'px-1.5 py-1.5 text-left', style: RULE }, inp('curve' + i, (v * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[i] = x; }), 62, MON[i] + ' share of the year’s new revenue'))),
     cell(pct(C.curveSum, 1), { fontWeight: '800', color: curveBad ? '#DC2626' : undefined }));
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
   const revenueCard = actMode ? block('Revenue · ' + year + ' · actuals', 'Total spend and all new revenue, as booked', usd(actOf(allKeys, true).reduce((a, v) => a + (v || 0), 0) || null),
@@ -492,7 +494,7 @@ function mktgPlanView() {
       line('New sales (FieldRoutes)', _aS, int, { strong: true, total: _tS }),
       line('Leads (Pest AI)', _aL, int, { total: _tL }),
       line('Close rate (sales \u00f7 leads)', _aS.map((v, i) => v != null && _aL[i] > 0 ? v / _aL[i] : null), (v) => pct(v, 1), { soft: true, total: _tL > 0 ? _tS / _tL : null }),
-      line('Marketing spend per sale', _aSp.map((v, i) => v != null && _aS[i] > 0 ? v / _aS[i] : null), usd, { soft: true, band: true, total: _tS > 0 && _tSp > 0 ? _tSp / _tS : null })]))
+      line('Marketing spend per sale', _aSp.map((v, i) => v != null && _aS[i] > 0 ? v / _aS[i] : null), usd, { soft: true, total: _tS > 0 && _tSp > 0 ? _tSp / _tS : null })]))
   : block('What the spend buys · ' + year, 'What the goal needs, against what the planned spend buys at the costs typed above',
     int(sum(C.buysSales)) + ' of ' + int(sum(C.subs)) + ' sales needed',
     tableOf(false, [th('Line')], [
@@ -501,9 +503,9 @@ function mktgPlanView() {
       line('Sales needed (goal \u00f7 contract value)', C.subs, int),
       line('Sales the spend buys' + (sum(C.jobs) > 0 ? ' (leads bought \u00d7 close rate + per-job channels)' : ' (leads bought \u00d7 close rate)'), C.buysSales, int, { strong: true }),
       line('Share of needed sales covered', C.buysSales.map((b, i) => C.subs[i] > 0 ? b / C.subs[i] : null), (v) => pct(v, 0), { soft: true, total: sum(C.subs) > 0 ? sum(C.buysSales) / sum(C.subs) : null }),
-      line('Leads needed (sales needed \u00f7 close rate)', C.leads, int, { band: true }),
+      line('Leads needed (sales needed \u00f7 close rate)', C.leads, int),
       line('Leads the spend buys (spend \u00f7 cost per lead)', C.buys, int, { strong: true }),
-      line('Media spend per sale needed', C.total.map((t, i) => C.subs[i] > 0 ? (t - C.fee[i]) / C.subs[i] : null), usd, { soft: true, band: true, total: sum(C.subs) > 0 ? (sum(C.total) - C.feeYear) / sum(C.subs) : null }),
+      line('Media spend per sale needed', C.total.map((t, i) => C.subs[i] > 0 ? (t - C.fee[i]) / C.subs[i] : null), usd, { soft: true, total: sum(C.subs) > 0 ? (sum(C.total) - C.feeYear) / sum(C.subs) : null }),
       C.noCpl.length ? el('tr', {}, el('td', { colspan: 14, class: 'px-3 py-2 text-[10px]', style: { color: '#B45309' } }, 'Not counted yet, no cost typed: ' + C.noCpl.join(', ') + '. Organic and unpaid leads are not in these numbers either.')) : null]));
   // 4 · Wages & incentives (per Isaac, Dec 1). Admins only: it carries pay.
   const laborCard = canEdit ? (() => {
