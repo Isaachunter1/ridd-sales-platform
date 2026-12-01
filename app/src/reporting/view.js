@@ -252,6 +252,19 @@ function _reportingCsvDownload(fname, header, rows) {
 // ═══ CUSTOMER HEALTH — churn defense. Scores every ACTIVE customer on the
 // known churn drivers (measured on this book) and hands the office a ranked
 // save-call list before the cancel happens. ═══
+// A phone number with a copy button beside it (per Isaac, Dec 1 — Loyalty reps paste the number into the dialer by
+// hand, so it is no longer a tel: link that tries to place the call from the browser). Copies the ten digits only —
+// no spaces, dashes or leading 1 — so it drops straight into the dialer.
+function phoneCopyEl(phone, cls) {
+  if (!phone) return null;
+  const digits = String(phone).replace(/\D/g, '').replace(/^1(\d{10})$/, '$1');
+  const btn = el('button', { type: 'button', title: 'Copy ' + phone, 'aria-label': 'Copy phone number', class: 'rounded px-1 text-[11px] leading-none', style: { border: '1px solid var(--border-2)', background: 'var(--card)', color: 'var(--text-muted)', cursor: 'pointer', height: '18px' },
+    onclick: (e) => { e.stopPropagation(); e.preventDefault();
+      const ok = () => { btn.textContent = '✓'; btn.style.color = 'var(--ok)'; setTimeout(() => { btn.textContent = '⧉'; btn.style.color = 'var(--text-muted)'; }, 1400); };
+      const bad = () => toast('Could not copy — select the number and copy it', 'error');
+      try { navigator.clipboard.writeText(digits).then(ok, bad); } catch (err) { bad(); } } }, '⧉');
+  return el('span', { class: 'inline-flex items-center gap-1.5 whitespace-nowrap', onclick: (e) => e.stopPropagation() }, el('span', { class: (cls || 'text-[11px] font-bold') + ' tabular-nums', style: { userSelect: 'all' } }, phone), btn);
+}
 function reportingCustomerHealth() {
   const gate = reportingDataGate();
   if (gate) return gate;
@@ -415,7 +428,7 @@ function reportingCustomerHealth() {
                 el('td', { class: 'px-2 py-2' },
                   el('div', { class: 'font-semibold' }, c.name),
                   el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '#' + c.id + ' · ' + [...c.fams].join(', ')),
-                  c.phone ? el('a', { href: 'tel:' + String(c.phone).replace(/[^0-9+]/g, ''), class: 'text-[11px] font-bold tabular-nums', style: { color: 'var(--accent)' } }, c.phone) : null),
+                  phoneCopyEl(c.phone)),
                 el('td', { class: 'px-2 py-2 whitespace-nowrap' }, _titleCaseWords(c.office)),
                 el('td', { class: 'px-2 py-2 text-right font-semibold' }, fmt.usd0(c.arr)),
                 el('td', { class: 'px-2 py-2 text-right whitespace-nowrap' }, c.oldest != null ? c.oldest.toFixed(0) + ' mo' : '—'),
@@ -557,7 +570,7 @@ function _healthQueueView(scored) {
     return [head, ...reasons(c)].join(' · ');
   };
   const lastTouch = (c) => { const g = logOf(c), n = Number(g.attempts) || 0; return n ? '📞 ' + n + ' attempt' + (n > 1 ? 's' : '') + (g.worked_by ? ' · last ' + g.worked_by.split(' ')[0] : '') : 'not called yet'; };
-  const phoneA = (c, big) => c.phone ? el('a', { href: 'tel:' + String(c.phone).replace(/[^0-9+]/g, ''), class: (big ? 'text-base' : 'text-[12px]') + ' font-black tabular-nums whitespace-nowrap', style: { color: 'var(--accent)' }, onclick: (e) => e.stopPropagation() }, '📞 ' + c.phone)
+  const phoneA = (c, big) => c.phone ? phoneCopyEl(c.phone, (big ? 'text-base' : 'text-[12px]') + ' font-black')
     : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file');
   const notesIn = (c) => el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes (optional)…', value: logOf(c).notes || '', onclick: (e) => e.stopPropagation(), onchange: (e) => _renewalLogSave(_healthKey(c.id), { notes: e.target.value }) });
   const G = '#15803D';
@@ -788,7 +801,7 @@ function reportingNextBest() {
               el('td', { class: 'px-3 py-2' },
                 el('div', { class: 'font-semibold' }, o.name),
                 el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '#' + o.id + ' · ' + fmt.usd0(o.arr) + ' current ARR'),
-                o.phone ? el('a', { href: 'tel:' + String(o.phone).replace(/[^0-9+]/g, ''), class: 'text-[11px] font-bold tabular-nums', style: { color: 'var(--accent)' } }, o.phone) : null),
+                phoneCopyEl(o.phone)),
               el('td', { class: 'px-2 py-2 whitespace-nowrap' }, _titleCaseWords(o.office)),
               el('td', { class: 'px-2 py-2', style: { color: 'var(--text-muted)' } }, [...o.fams].join(', ')),
               el('td', { class: 'px-2 py-2 font-bold', style: { color: 'var(--accent)' } }, o.rec),
@@ -1072,7 +1085,7 @@ function reportingRenewals(srcRows, opts) {
         el('span', { style: { color: 'var(--text-subtle)' } }, (x.unsigned ? '⚠ no signed agreement' : '') + (x.autopay ? '' : (x.unsigned ? ' · ' : '') + 'no autopay') + (x.pastDue > 0 ? ((x.autopay && !x.unsigned) ? '' : ' · ') + x.pastDue + 'd past due' : ''))),
       // Phone on every card (per Isaac, Nov 4) — a tap-to-call link, no need to open the card first.
       el('div', { class: 'flex items-center justify-between gap-2' },
-        x.phone ? el('a', { href: 'tel:' + String(x.phone).replace(/[^0-9+]/g, ''), class: 'text-[12px] font-black tabular-nums whitespace-nowrap', style: { color: 'var(--accent)' }, onclick: (e) => e.stopPropagation() }, '📞 ' + x.phone)
+        x.phone ? phoneCopyEl(x.phone, 'text-[12px] font-black')
                 : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'),
         laneLine),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },

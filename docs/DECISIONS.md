@@ -700,3 +700,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   revenue chart and the timing cards. Tiles unchanged (he keeps all fifteen: CAC $ is Cost per job, CAC % is
   acquisition cost). Timing cards stay on the Dashboard for now.
 - Built-in order only: a card order the owner has dragged into place for this page still wins over it.
+
+## 2026-12-01 · Loyalty lists: phone numbers copy instead of dialling
+- Per Isaac: the number is plain text with a copy button beside it (reps paste it into the dialer by hand). It was a
+  tel: link. The button copies the ten digits only. Applies to the four lists in reporting/view.js: Customer Health,
+  the health queue, Next best and Renewals.
