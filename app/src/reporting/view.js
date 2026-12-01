@@ -1075,14 +1075,15 @@ function reportingRenewals(srcRows, opts) {
           el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + x.id + ' · ' + _titleCaseWords(x.office))),
         x.crm ? null : _renewalClaimChip(x.id),
         verifyChip(x, g),
+        // Term end sits top right (per Isaac, Dec 1); once a call has been logged it is just left of the call count.
+        el('span', { class: 'text-[10px] font-bold whitespace-nowrap shrink-0', style: { color: endColor } }, endTxt),
         x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? '✓ FieldRoutes' + (g.worked_by ? ' · ' + g.worked_by.split(' ')[0] : '') : 'CRM')
           : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
       el('div', { class: 'flex items-center justify-between gap-2 text-[11px]' },
         el('span', { class: 'truncate', style: { color: 'var(--text-muted)' } }, x.svc),
         el('span', { class: 'font-bold tabular-nums shrink-0' }, fmt.usd0(x.arv))),
-      el('div', { class: 'flex items-center justify-between gap-2 text-[10px]' },
-        el('span', { class: 'font-bold', style: { color: endColor } }, endTxt),
-        el('span', { style: { color: 'var(--text-subtle)' } }, (x.unsigned ? '⚠ no signed agreement' : '') + (x.autopay ? '' : (x.unsigned ? ' · ' : '') + 'no autopay') + (x.pastDue > 0 ? ((x.autopay && !x.unsigned) ? '' : ' · ') + x.pastDue + 'd past due' : ''))),
+      // ("no signed agreement" is off the card per Isaac, Dec 1 — it showed on a customer who does have one.)
+      (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
       // Phone on every card (per Isaac, Nov 4) — a tap-to-call link, no need to open the card first.
       el('div', { class: 'flex items-center justify-between gap-2' },
         x.phone ? phoneCopyEl(x.phone, 'text-[12px] font-black')
@@ -1232,7 +1233,7 @@ function _renewalTierOf(x, g, today) {
 // Inside each group, accounts showing trouble go first — a balance past due, then no autopay, then no signed
 // agreement — so a concern is heard before it becomes a cancel; then the nearest term end. Never by account size.
 const RENEWAL_TIER_RANK = { 0: 0, 1: 1, 3: 2, 2: 3, 4: 4 };
-function _renewalTrouble(x) { return (x.pastDue > 0 ? 4 : 0) + (x.autopay ? 0 : 2) + (x.unsigned ? 1 : 0); }
+function _renewalTrouble(x) { return (x.pastDue > 0 ? 4 : 0) + (x.autopay ? 0 : 2); }   // no signed agreement no longer counts (per Isaac, Dec 1 — the flag was wrong on a customer who has one)
 function _renewalPriority(a, b, logOf) {
   const ta = RENEWAL_TIER_RANK[a._tier] ?? 9, tb = RENEWAL_TIER_RANK[b._tier] ?? 9;
   if (ta !== tb) return ta - tb;

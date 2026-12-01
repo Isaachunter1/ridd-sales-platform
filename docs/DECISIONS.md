@@ -705,3 +705,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: the number is plain text with a copy button beside it (reps paste it into the dialer by hand). It was a
   tel: link. The button copies the ten digits only. Applies to the four lists in reporting/view.js: Customer Health,
   the health queue, Next best and Renewals.
+
+## 2026-12-01 · Renewals card: no signed-agreement warning; term end moves top right
+- Per Isaac: the card showed "no signed agreement" on a customer who has one, so the warning is off the card and no
+  longer nudges the sort (it read contract_state on one plan only). No autopay and days past due stay.
+- The term-end line moved to the top right of the card, just left of the call-count chip once a call is logged.
