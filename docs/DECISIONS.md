@@ -840,3 +840,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   mixed together. Actual figures are still coloured by pace against the projection.
 - On Actuals: fixed costs are one line (QuickBooks does not split agency spend by agency here), Left over and the add
   rows are not shown, and the levers and goal slider are put away.
+
+## 2026-12-01 · Media Plan: reps needed
+- Per Isaac: the per-rep pay box is gone; in its place the Wages block shows Reps needed by month = sales needed ÷
+  sales one rep closes in a month. That figure is typed (`labor.perRep`) or, blank, comes from actuals: the last three
+  closed months, sales per rep among reps with 10+ sales that month. PestBooker, Sellify AI and RIDD Account are left
+  out (sellers in FieldRoutes, not people). The year column is the peak month. Actuals shows reps with 10+ sales.

@@ -512,17 +512,29 @@ function mktgPlanView() {
     const actAll = Ds.map(D => D ? (D.hasSpend ? (D.spend || 0) : 0) + (D.labor || 0) : null);
     const allP = MON.map((_, i) => C.total[i] + LB.laborP[i]);
     const plain = (v) => String(Math.round((v || 0) * 10) / 10);
+    // Reps needed (per Isaac, Dec 1): the month's sales needed ÷ the sales one rep closes in a month. That figure is
+    // typed, or — left blank — read from what reps actually did: the last three closed months, sales per rep among reps
+    // with 10 or more sales that month. PestBooker, Sellify AI and RIDD Account sell in FieldRoutes but are not people,
+    // so they are left out of the count.
+    const NOT_A_PERSON = /pest\s*booker|sellify|ridd account|click.?to.?buy|^no rep$/i;
+    const repStat = (D) => { let nR = 0, sR = 0; for (const k in ((D && D.rep) || {})) { const c = D.rep[k]; if (NOT_A_PERSON.test(k) || !((c.s || 0) >= 10)) continue; nR++; sR += c.s; } return { nR, sR }; };
+    const perBase = (() => { if (typeof _mklShift !== 'function') return null; let nR = 0, sR = 0; for (let k = 1; k <= 3; k++) { let D = null; try { D = mklMonth(_mklShift(openYm, -k)); } catch (e) { D = null; } const st = repStat(D); nR += st.nR; sR += st.sR; } return nR > 0 ? sR / nR : null; })();
+    const perTyped = Number((P.labor || {}).perRep) || 0, perRep = perTyped > 0 ? perTyped : perBase;
+    const repsNeed = C.subs.map(v => perRep > 0 ? v / perRep : null), repsPeak = perRep > 0 ? Math.max(...repsNeed) : null;
+    const repsAct = Ds.map(D => D ? repStat(D).nR : null);
+    const perBox = inp('labPer', perTyped > 0 ? plain(perTyped) : '', (x) => setLab(L => { if (x > 0) L.perRep = x; else delete L.perRep; }), 66, 'Sales one rep closes in a month. Leave blank to use what reps actually did over the last three closed months' + (perBase ? ': ' + plain(perBase) + ' a rep (reps with 10+ sales; PestBooker, Sellify AI and RIDD Account left out)' : ''));
+    perBox.placeholder = perBase ? plain(perBase) : 'sales';
     const payBox = el('div', { class: 'flex flex-col gap-1' },
       el('span', { class: 'inline-flex items-center gap-1' }, inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue')),
-      el('span', { class: 'inline-flex items-center gap-1' }, inp('labWage', LB.wage ? fmt.usd0(LB.wage) : '', (x) => setLab(L => { L.wage = x; }), 66, 'Optional: a fixed amount per rep per month on top of the percent. Needs the Reps line filled in.'), el('span', { class: 'text-[10px]', style: muted }, '+ / rep / mo')));
+      el('span', { class: 'inline-flex items-center gap-1' }, perBox, el('span', { class: 'text-[10px]', style: muted }, 'sales / rep / mo')));
     const incBox = el('span', { class: 'inline-flex items-center gap-1' }, inp('labIncP', plain(LB.incPct) + '%', (x) => setLab(L => { L.incPct = x; }), 66, 'Incentives as a percent of each month\u2019s new-revenue goal (1% unless changed)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue'));
     const nW = (started ? 2 : 1) + (LB.wage ? 1 : 0), nI = started ? 2 : 1;
     const rows = [
       ...group('Wages', null, inCell(payBox, nW), [
-        // Reps only matter with a per-rep amount, so the line shows once one is set.
-        !LB.wage ? null : { label: 'Reps', vals: LB.reps, f: plain, total: sum(LB.reps) / 12, edit: { id: 'labR', fmt: plain, tip: 'reps on the phones this month', fn: (i, x) => setLab(L => { L.reps[i] = x; }) } },
+        { label: 'Reps needed', vals: repsNeed, f: (v) => v == null || !isFinite(v) ? '\u2014' : plain(v), total: repsPeak, soft: true },
+        started ? { label: 'Reps selling (10+ sales)', vals: repsAct, act: true, f: plain, total: Math.max(0, ...repsAct.map(v => v || 0)) } : null,
         { label: 'Projected', vals: LB.wagesP },
-        started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected = ' + plain(LB.comm) + '% of the new-revenue goal' + (LB.wage ? ' + reps \u00d7 ' + fmt.usd0(LB.wage) : '') + '. Actual = Spend \u2192 Wages.' }),
+        started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal. Reps needed = sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '; the year column is the peak month. Actual wages = Spend \u2192 Wages.' }),
       ...group('Incentives', null, inCell(incBox, nI), [
         { label: 'Projected', vals: LB.incP, edit: { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
         started ? { label: 'Actual', vals: actI, act: true, cmp: LB.incP } : null], { blank: true, tip: plain(LB.incPct) + '% of the new-revenue goal, unless a month is typed. Actual = Spend \u2192 Incentives.' }),
