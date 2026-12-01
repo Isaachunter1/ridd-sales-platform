@@ -752,3 +752,7 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 ## 2026-12-01 · Marketing Leads tile: a row opens the lead list
 - Per Isaac: in the Leads pop-up, clicking an office or a channel opens the list of those leads (the existing lead
   list), not the every-metric pop-up. Other tiles are unchanged.
+
+## 2026-12-01 · Media plan: "LSA for new locations / year" removed
+- Per Isaac: the lever is not needed. The field is gone and the plan no longer adds it to the Google Local Services row
+  (it was $0), so a saved amount cannot count without a field to see it.
