@@ -252,7 +252,7 @@ function mktgPlanView() {
     el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Media plan · ' + year),
       el('span', { class: 'text-[11px] flex-1', style: muted }, canEdit ? 'Change a lever and the tables below all follow.' : ''),
       canEdit && !isDefault && year === 2027 ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts every lever, the curve, the LSA plan and the mix back to the spreadsheet’s values', onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Reset to the spreadsheet') : null),
-    el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap' },
+    el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), 'Office Staff new sales, contract value'),
       lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Fixed + variable. Budget ' + usd(C.budget)),
       lever(C.feeVaries ? 'Fixed costs / month, average' : 'Fixed costs / month', el('div', { class: 'text-sm font-black tabular-nums' }, usd(C.feeMonth)), usd(C.feeYear) + ' a year \u00b7 ' + C.fixed.length + ' line' + (C.fixed.length === 1 ? '' : 's') + ', set in the calendar'),
@@ -485,14 +485,17 @@ function mktgPlanView() {
         const CC = mkpCalc(Object.assign({}, P0, { target: v }));
         bGoal.textContent = fmt.usd0(v); bSpend.textContent = usd(CC.budget); bPool.textContent = usd(CC.media); bPool.style.color = CC.pool < 0 ? '#DC2626' : 'var(--text)'; bSubs.textContent = int(sum(CC.subs));
         let fresh = null; try { fresh = mktgPlanView(); } catch (err) { fresh = null; }
-        if (fresh) { swap(fresh, 'mkp-levers'); swap(fresh, 'mkp-cal'); } },
+        if (fresh) { try { const old = document.querySelector('#app [data-mkp-part="levers"]'), nw = fresh.querySelector('[data-mkp-part="levers"]'); if (old && nw) old.replaceWith(nw); } catch (err2) { /* the release redraws everything */ } swap(fresh, 'mkp-cal'); } },
       onchange: (e) => { const v = Number(e.target.value); state._mkpPreview = null; if (v !== Number(P0.target)) edit(n => { n.target = v; }); else mountApp(); } });
-    return el('div', { class: 'card px-5 py-3 flex items-center gap-x-4 gap-y-2 flex-wrap', 'data-arrange-id': 'mkp-slider' },
+    // Inside the Media plan card, under the levers (per Isaac, Dec 1). While dragging only the lever row and the calendar
+    // are redrawn, never this row, so the drag is not interrupted.
+    return el('div', { class: 'pt-3 flex items-center gap-x-4 gap-y-2 flex-wrap', style: { borderTop: '1px solid var(--border)' } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Slide the revenue goal'),
       el('span', { class: 'text-[10px] tabular-nums', style: subtle }, '$' + (min / 1e6) + 'M'), rng, el('span', { class: 'text-[10px] tabular-nums', style: subtle }, '$' + (max / 1e6) + 'M'),
       el('div', { class: 'flex items-center gap-x-4 gap-y-1 flex-wrap text-[12px]', style: muted },
         el('span', {}, 'Goal ', bGoal), el('span', {}, 'Marketing spend ', bSpend), el('span', {}, 'Media pool ', bPool), el('span', {}, 'Subscriptions ', bSubs)));
   })();
-  return el('div', { class: 'flex flex-col gap-4' }, levers, slider, calendar, budgets);
+  if (slider) levers.appendChild(slider);
+  return el('div', { class: 'flex flex-col gap-4' }, levers, calendar, budgets);
 
 }
