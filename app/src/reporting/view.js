@@ -998,7 +998,9 @@ function reportingRenewals(srcRows, opts) {
   const branches = [...new Set(allRecs.map(x => String(x.office || '')).filter(Boolean))].sort();
   if (!branches.includes(fBranch)) {
     const mine = String((state.profile && (state.offices || []).find(o => String(o.id) === String(state.profile.office_id)) || {}).name || '').trim().toLowerCase();
-    fBranch = branches.find(b => b.trim().toLowerCase() === mine) || branches[0] || '';
+    const meId = String((state.profile && state.profile.id) || ''), BR = renewalBranchReps();
+    const assigned = branches.find(b => (BR[_renewalBranchKey(b)] || []).map(String).includes(meId));
+    fBranch = assigned || branches.find(b => b.trim().toLowerCase() === mine) || branches[0] || '';
     state._renewalBranch = fBranch;
   }
   const cols = {}; STAGES.forEach(s => cols[s.key] = []);
@@ -1090,9 +1092,15 @@ function reportingRenewals(srcRows, opts) {
                 : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'),
         laneLine),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
-        _renewalDispPanel(x, g, { today: _today, save: (patch, msg) => { _renewalLogSave(x.id, patch); if (msg) toast(msg, 'success'); mountApp(); } }),
-        el('div', { class: 'flex items-center gap-1.5' },
-          el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Stage'), stageSel),
+        // Stage on the left, "Log the call" on the right of the same row (per Isaac, Dec 1). Once the call form is open it takes the full width underneath.
+        (() => {
+          const logging = state._renewalDispOpen === String(x.id);
+          const panel = _renewalDispPanel(x, g, { today: _today, save: (patch, msg) => { _renewalLogSave(x.id, patch); if (msg) toast(msg, 'success'); mountApp(); } });
+          const stageRow = el('div', { class: 'flex items-center gap-1.5' },
+            el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Stage'), stageSel);
+          return logging ? el('div', { class: 'flex flex-col gap-1.5' }, stageRow, panel)
+                         : el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' }, stageRow, panel);
+        })(),
         el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes…', value: g.notes || '',
           onchange: (e) => _renewalLogSave(x.id, { notes: e.target.value }) }),
         g.worked_by ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'last touched by ' + g.worked_by.split(' ')[0] + (g.updated_at ? ' · ' + String(g.updated_at).slice(0, 10) : '')) : null)
@@ -1166,9 +1174,9 @@ function reportingRenewals(srcRows, opts) {
   })();
   if (opts.compact) {
     return el('div', { class: 'flex flex-col gap-3' },
-      el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, branchSel, scoreboard,
-        el('span', { class: 'text-[11px] tabular-nums ml-auto', style: { color: 'var(--text-muted)' } }, cols.Eligible.filter(matchQ).length.toLocaleString() + ' eligible · ' + fmt.usd0(arrOf(cols.Eligible.filter(matchQ))) + ' ARR'),
-        exportAll),
+      // Header is the search, the office picker and who works that office (per Isaac, Dec 1 — today's call count, the
+      // eligible/ARR line and Export board came off).
+      el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, branchSel, renewalBranchRepsLine(fBranch, branches)),
       el('div', { class: 'grid gap-3 renewal-board', style: { gridTemplateColumns: 'repeat(' + STAGES.length + ', minmax(0, 1fr))' } }, ...STAGES.map(column)));
   }
   return el('div', { class: 'flex flex-col gap-4' },
@@ -1278,6 +1286,59 @@ function _renewalScheduleDue(logs, now) {
 //                     re-booked next weekday same time (twice), then No Contact. The 5th no-answer → Not interested.
 //   Needs follow up → +1 attempt and a day AND time (both required); under the list until then, then on top.
 //   Renewed / Not interested → +1 attempt; off to that column.
+// ── REPS BY BRANCH (per Isaac, Dec 1) ──────────────────────────────────
+// Which active reps work out of which branch. One company-wide list (admin rules → renewalBranchReps:
+// { '<branch name, lower case>': [profile id, …] }), so everyone sees the same thing. A rep can sit on more than
+// one branch. Admins edit it from the board; a rep's assigned branch is the one the board opens on.
+function renewalBranchReps() { const R = (typeof _adminRules === 'function') ? _adminRules() : null; return (R && R.renewalBranchReps) || {}; }
+function _renewalBranchKey(b) { return String(b || '').trim().toLowerCase(); }
+function _renewalBranchRepPool() {
+  const ROLES = ['rep_loyalty', 'rep_loyalty_lead', 'rep_office', 'rep_office_lead'];
+  return (state.allProfiles || []).filter(p => p && p.full_name && p.is_active !== false && ROLES.includes(String(p.role || '')))
+    .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+}
+function renewalBranchRepsLine(branch, branches) {
+  const ids = (renewalBranchReps()[_renewalBranchKey(branch)] || []).map(String);
+  const names = _renewalBranchRepPool().filter(p => ids.includes(String(p.id))).map(p => String(p.full_name).split(' ')[0]);
+  const admin = isAdminRole(state.profile && state.profile.role);
+  if (!names.length && !admin) return null;
+  return el('span', { class: 'text-[11px] flex items-center gap-1.5 flex-wrap', style: { color: 'var(--text-muted)' } },
+    names.length ? el('span', {}, 'Reps: ', el('b', { style: { color: 'var(--text)' } }, names.join(', '))) : el('span', {}, 'No reps assigned'),
+    admin ? el('button', { class: 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+      onclick: () => openRenewalBranchReps(branches) }, 'Assign reps') : null);
+}
+function openRenewalBranchReps(branches) {
+  const overlay = el('div', { class: 'modal-overlay' });
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); mountApp(); };
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey); overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+  const pool = _renewalBranchRepPool();
+  const toggle = (b, id, on) => {
+    const all = Object.assign({}, renewalBranchReps()), k = _renewalBranchKey(b);
+    const set = new Set((all[k] || []).map(String)); if (on) set.add(String(id)); else set.delete(String(id));
+    if (set.size) all[k] = [...set]; else delete all[k];
+    _setAdminRule('renewalBranchReps', all);   // saves company-wide (saveIndicatorState mirrors it up)
+  };
+  const th = (t) => el('th', { class: 'px-2 py-2 text-center text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
+  const BR = renewalBranchReps();
+  const card = el('div', { class: 'card', style: { width: 'min(980px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
+    el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
+      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Reps by branch'),
+        el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Tick the branches each active rep works out of. Saves for everyone as you tick.')),
+      el('button', { class: 'text-2xl leading-none px-1', style: { color: 'var(--text-muted)' }, 'aria-label': 'Close', onclick: close }, '\u00d7')),
+    el('div', { style: { overflow: 'auto' } },
+      pool.length ? el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+        el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, 'Rep'),
+          ...branches.map(b => th(_titleCaseWords(b))))),
+        el('tbody', {}, ...pool.map(p => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+          el('td', { class: 'px-3 py-1.5 whitespace-nowrap font-semibold' }, p.full_name),
+          ...branches.map(b => el('td', { class: 'px-2 py-1.5 text-center' },
+            el('input', { type: 'checkbox', class: 'cursor-pointer', checked: (BR[_renewalBranchKey(b)] || []).map(String).includes(String(p.id)),
+              title: p.full_name + ' \u00b7 ' + _titleCaseWords(b), onchange: (e) => toggle(b, p.id, e.target.checked) })))))))
+      : el('div', { class: 'p-5 text-xs', style: { color: 'var(--text-muted)' } }, 'No active office or loyalty reps found.')));
+  overlay.appendChild(card); document.body.appendChild(overlay);
+}
+
 function _renewalDispPanel(x, g, o) {
   const today = o.today || _renewalToday();
   const att = Number(g.attempts) || 0;

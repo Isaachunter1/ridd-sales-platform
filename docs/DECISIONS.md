@@ -710,3 +710,10 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: the card showed "no signed agreement" on a customer who has one, so the warning is off the card and no
   longer nudges the sort (it read contract_state on one plan only). No autopay and days past due stay.
 - The term-end line moved to the top right of the card, just left of the call-count chip once a call is logged.
+
+## 2026-12-01 · Renewals board: reps by branch, lighter header, Stage and Log the call on one row
+- Per Isaac: admins tick which active office / loyalty reps work out of which branch ("Assign reps" beside the office
+  picker). One company-wide list in admin rules (`renewalBranchReps`, branch name → profile ids); a rep can be on more
+  than one branch. The board shows the branch's reps and opens on the viewer's assigned branch (profile office is the fallback).
+- The Loyalty tab header lost today's call count, the eligible / ARR line and Export board. Search and office picker stay.
+- Open card: Stage picker on the left and "Log the call" on the right of the same row; the call form opens full width under it.
