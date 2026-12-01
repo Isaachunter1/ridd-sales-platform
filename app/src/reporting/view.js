@@ -469,7 +469,7 @@ function _healthQueueView(scored) {
   const logOf = (c) => LOG[_healthKey(c.id)] || {};
   const me = (state.profile && state.profile.full_name) || '';
   // Branch only, like Renewals: default = the viewer's own office.
-  const branches = [...new Set(scored.map(c => String(c.office || '')).filter(b => b && b !== '—'))].sort();
+  const branches = renewalMyBranches([...new Set(scored.map(c => String(c.office || '')).filter(b => b && b !== '—'))].sort());
   let fBranch = String(state._healthBranch || '');
   if (!branches.includes(fBranch)) {
     const mine = String((state.profile && (state.offices || []).find(o => String(o.id) === String(state.profile.office_id)) || {}).name || '').trim().toLowerCase();
@@ -995,11 +995,12 @@ function reportingRenewals(srcRows, opts) {
   const allRecs = expiring.concat(past);
   // Branch only (per Isaac, Oct 28): nobody works renewals out of All offices. Default = the viewer's own office,
   // else the first branch; the pick is kept for the session.
-  const branches = [...new Set(allRecs.map(x => String(x.office || '')).filter(Boolean))].sort();
+  const allBranches = [...new Set(allRecs.map(x => String(x.office || '')).filter(Boolean))].sort();
+  const branches = renewalMyBranches(allBranches);   // an assigned rep only gets their own branches
   if (!branches.includes(fBranch)) {
     const mine = String((state.profile && (state.offices || []).find(o => String(o.id) === String(state.profile.office_id)) || {}).name || '').trim().toLowerCase();
     const meId = String((state.profile && state.profile.id) || ''), BR = renewalBranchReps();
-    const assigned = branches.find(b => (BR[_renewalBranchKey(b)] || []).map(String).includes(meId));
+    const assigned = branches.find(b => (BR[_renewalBranchKey(b)] || []).includes(meId));
     fBranch = assigned || branches.find(b => b.trim().toLowerCase() === mine) || branches[0] || '';
     state._renewalBranch = fBranch;
   }
@@ -1164,7 +1165,7 @@ function reportingRenewals(srcRows, opts) {
     const me = (state.profile && state.profile.full_name) || '';
     let tCalls = 0, tRenewed = 0, mCalls = 0, mRenewed = 0;
     Object.values(LOG).forEach(g => {
-      if (!g || String(g.customer_id || '').startsWith('h:') || _renewalLocalDay(g.updated_at) !== _today) return;
+      if (!g || /^[hb]:/.test(String(g.customer_id || '')) || _renewalLocalDay(g.updated_at) !== _today) return;
       const ren = g.result === 'Renewed' || g.result === 'Resigned';
       tCalls++; if (ren) tRenewed++;
       if (me && g.worked_by === me) { mCalls++; if (ren) mRenewed++; }
@@ -1176,7 +1177,7 @@ function reportingRenewals(srcRows, opts) {
     return el('div', { class: 'flex flex-col gap-3' },
       // Header is the search, the office picker and who works that office (per Isaac, Dec 1 — today's call count, the
       // eligible/ARR line and Export board came off).
-      el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, branchSel, renewalBranchRepsLine(fBranch, branches)),
+      el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, branchSel, renewalBranchRepsLine(fBranch, allBranches)),
       el('div', { class: 'grid gap-3 renewal-board', style: { gridTemplateColumns: 'repeat(' + STAGES.length + ', minmax(0, 1fr))' } }, ...STAGES.map(column)));
   }
   return el('div', { class: 'flex flex-col gap-4' },
@@ -1287,11 +1288,26 @@ function _renewalScheduleDue(logs, now) {
 //   Needs follow up → +1 attempt and a day AND time (both required); under the list until then, then on top.
 //   Renewed / Not interested → +1 attempt; off to that column.
 // ── REPS BY BRANCH (per Isaac, Dec 1) ──────────────────────────────────
-// Which active reps work out of which branch. One company-wide list (admin rules → renewalBranchReps:
-// { '<branch name, lower case>': [profile id, …] }), so everyone sees the same thing. A rep can sit on more than
-// one branch. Admins edit it from the board; a rep's assigned branch is the one the board opens on.
-function renewalBranchReps() { const R = (typeof _adminRules === 'function') ? _adminRules() : null; return (R && R.renewalBranchReps) || {}; }
+// Which active reps work out of which branch. Admins and team leads set it from the Loyalty tab; a rep who is
+// assigned sees ONLY their branches there (Renewals and Customer Health). A rep with no branch yet still sees all,
+// so nobody is locked out before the list is filled in. A rep can sit on more than one branch.
+// Stored in renewal_worklog under a 'b:<branch>' key (notes = JSON list of profile ids), the same way Customer Health
+// shares that table under 'h:' — team leads cannot write admin rules or app_settings, and this needs no new table.
 function _renewalBranchKey(b) { return String(b || '').trim().toLowerCase(); }
+function renewalBranchReps() {
+  const out = {}, LOG = state._renewalLog || {};
+  Object.keys(LOG).forEach(k => { if (k.slice(0, 2) !== 'b:') return;
+    try { const ids = JSON.parse((LOG[k] && LOG[k].notes) || '[]'); if (Array.isArray(ids) && ids.length) out[k.slice(2)] = ids.map(String); } catch (e) { /* bad row: ignore */ } });
+  return out;
+}
+function renewalCanAssignBranches() { const r = String((state.profile && state.profile.role) || ''); return isAdminRole(r) || r === 'rep_loyalty_lead' || r === 'rep_office_lead'; }
+// The branches this viewer may pick from.
+function renewalMyBranches(branches) {
+  if (renewalCanAssignBranches()) return branches;
+  const meId = String((state.profile && state.profile.id) || ''), BR = renewalBranchReps();
+  const mine = branches.filter(b => (BR[_renewalBranchKey(b)] || []).includes(meId));
+  return mine.length ? mine : branches;
+}
 function _renewalBranchRepPool() {
   const ROLES = ['rep_loyalty', 'rep_loyalty_lead', 'rep_office', 'rep_office_lead'];
   return (state.allProfiles || []).filter(p => p && p.full_name && p.is_active !== false && ROLES.includes(String(p.role || '')))
@@ -1300,7 +1316,7 @@ function _renewalBranchRepPool() {
 function renewalBranchRepsLine(branch, branches) {
   const ids = (renewalBranchReps()[_renewalBranchKey(branch)] || []).map(String);
   const names = _renewalBranchRepPool().filter(p => ids.includes(String(p.id))).map(p => String(p.full_name).split(' ')[0]);
-  const admin = isAdminRole(state.profile && state.profile.role);
+  const admin = renewalCanAssignBranches();
   if (!names.length && !admin) return null;
   return el('span', { class: 'text-[11px] flex items-center gap-1.5 flex-wrap', style: { color: 'var(--text-muted)' } },
     names.length ? el('span', {}, 'Reps: ', el('b', { style: { color: 'var(--text)' } }, names.join(', '))) : el('span', {}, 'No reps assigned'),
@@ -1314,13 +1330,11 @@ function openRenewalBranchReps(branches) {
   document.addEventListener('keydown', onKey); overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
   const pool = _renewalBranchRepPool();
   const toggle = (b, id, on) => {
-    const all = Object.assign({}, renewalBranchReps()), k = _renewalBranchKey(b);
-    const set = new Set((all[k] || []).map(String)); if (on) set.add(String(id)); else set.delete(String(id));
-    if (set.size) all[k] = [...set]; else delete all[k];
-    _setAdminRule('renewalBranchReps', all);   // saves company-wide (saveIndicatorState mirrors it up)
+    const k = _renewalBranchKey(b), set = new Set(renewalBranchReps()[k] || []);
+    if (on) set.add(String(id)); else set.delete(String(id));
+    _renewalLogSave('b:' + k, { result: 'branch-reps', notes: JSON.stringify([...set]) });
   };
   const th = (t) => el('th', { class: 'px-2 py-2 text-center text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
-  const BR = renewalBranchReps();
   const card = el('div', { class: 'card', style: { width: 'min(980px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
       el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Reps by branch'),
@@ -1333,7 +1347,7 @@ function openRenewalBranchReps(branches) {
         el('tbody', {}, ...pool.map(p => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           el('td', { class: 'px-3 py-1.5 whitespace-nowrap font-semibold' }, p.full_name),
           ...branches.map(b => el('td', { class: 'px-2 py-1.5 text-center' },
-            el('input', { type: 'checkbox', class: 'cursor-pointer', checked: (BR[_renewalBranchKey(b)] || []).map(String).includes(String(p.id)),
+            el('input', { type: 'checkbox', class: 'cursor-pointer', checked: (renewalBranchReps()[_renewalBranchKey(b)] || []).includes(String(p.id)),
               title: p.full_name + ' \u00b7 ' + _titleCaseWords(b), onchange: (e) => toggle(b, p.id, e.target.checked) })))))))
       : el('div', { class: 'p-5 text-xs', style: { color: 'var(--text-muted)' } }, 'No active office or loyalty reps found.')));
   overlay.appendChild(card); document.body.appendChild(overlay);

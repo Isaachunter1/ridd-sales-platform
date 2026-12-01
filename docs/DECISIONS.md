@@ -717,3 +717,11 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   than one branch. The board shows the branch's reps and opens on the viewer's assigned branch (profile office is the fallback).
 - The Loyalty tab header lost today's call count, the eligible / ARR line and Export board. Search and office picker stay.
 - Open card: Stage picker on the left and "Log the call" on the right of the same row; the call form opens full width under it.
+
+## 2026-12-01 · Reps by branch: team leads can assign, assigned reps see only their branches
+- Per Isaac: admins and team leads (office lead, loyalty lead) assign reps to branches on the Loyalty tab, and an
+  assigned rep can only pick their own branches on Renewals and Customer Health. Admins and leads see every branch.
+- A rep with no branch yet still sees all branches, so nobody is locked out before the list is filled in.
+- The list moved from admin rules to `renewal_worklog` rows keyed `b:<branch>` (notes = JSON list of profile ids),
+  because leads cannot write admin rules or app_settings. Same sharing pattern as Customer Health's `h:` rows.
+- This is an in-app limit on the office picker, not a database rule: the table itself is readable by any signed-in user.
