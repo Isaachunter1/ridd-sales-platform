@@ -119,9 +119,14 @@ function mkpCalc(P) {
   // Wages and incentives (per Isaac, Dec 1 — projected beside the media, as their own table, outside the marketing
   // ratio). Everything is typed: reps by month × pay per rep a month, plus an optional percent of the month's new-revenue
   // goal, and incentives by month. Nothing here is a pay rule; it is a projection to set the actuals against.
-  const LB = P.labor || {}, reps = M.map(i => n((LB.reps || [])[i])), incP = M.map(i => n((LB.inc || [])[i]));
-  const wagesP = M.map(i => reps[i] * n(LB.wage) + goal[i] * n(LB.comm) / 100), laborP = M.map(i => wagesP[i] + incP[i]);
-  const v = { lab: { reps, wage: n(LB.wage), comm: n(LB.comm), wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+  // Defaults (per Isaac, Dec 1): wages project at 15% of new revenue and incentives at 1%, by month off the goal.
+  // A reps × pay figure can be added on top, and any month's incentives can be typed over the percent.
+  const LB = P.labor || {}, reps = M.map(i => n((LB.reps || [])[i]));
+  const comm = LB.comm != null && LB.comm !== '' ? n(LB.comm) : 15, incPct = LB.incPct != null && LB.incPct !== '' ? n(LB.incPct) : 1;
+  const incTyped = M.map(i => { const x = (LB.inc || [])[i]; return x == null || x === '' ? null : n(x); });
+  const incP = M.map(i => incTyped[i] != null ? incTyped[i] : goal[i] * incPct / 100);
+  const wagesP = M.map(i => reps[i] * n(LB.wage) + goal[i] * comm / 100), laborP = M.map(i => wagesP[i] + incP[i]);
+  const v = { lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
   mkpCalc._m = { P, v }; return v;
 }
@@ -471,23 +476,25 @@ function mktgPlanView() {
       C.noCpl.length ? el('tr', {}, el('td', { colspan: 14, class: 'px-3 py-2 text-[10px]', style: { color: '#B45309' } }, 'Not counted yet, no cost typed: ' + C.noCpl.join(', ') + '. Organic and unpaid leads are not in these numbers either.')) : null]));
   // 4 · Wages & incentives (per Isaac, Dec 1). Admins only: it carries pay.
   const laborCard = canEdit ? (() => {
-    const LB = C.lab, setLab = (fn) => edit(n2 => { const L = Object.assign({ reps: Array(12).fill(0), inc: Array(12).fill(0), wage: 0, comm: 0 }, n2.labor || {}); L.reps = Array.from({ length: 12 }, (_, i) => Number((L.reps || [])[i]) || 0); L.inc = Array.from({ length: 12 }, (_, i) => Number((L.inc || [])[i]) || 0); fn(L); n2.labor = L; });
+    const LB = C.lab, setLab = (fn) => edit(n2 => { const L = Object.assign({ wage: 0 }, n2.labor || {}); L.reps = Array.from({ length: 12 }, (_, i) => Number((L.reps || [])[i]) || 0); L.inc = Array.from({ length: 12 }, (_, i) => { const x = (L.inc || [])[i]; return x == null || x === '' ? null : Number(x) || 0; }); fn(L); n2.labor = L; });
     const actW = Ds.map(D => D ? (D.wages || 0) : null), actI = Ds.map(D => D ? (D.incentives || 0) : null);
     const actAll = Ds.map(D => D ? (D.hasSpend ? (D.spend || 0) : 0) + (D.labor || 0) : null);
     const allP = MON.map((_, i) => C.total[i] + LB.laborP[i]);
     const plain = (v) => String(Math.round((v || 0) * 10) / 10);
     const payBox = el('div', { class: 'flex flex-col gap-1' },
-      el('span', { class: 'inline-flex items-center gap-1' }, inp('labWage', fmt.usd0(LB.wage), (x) => setLab(L => { L.wage = x; }), 66, 'Pay per rep per month, as you want it projected'), el('span', { class: 'text-[10px]', style: muted }, '/ rep / mo')),
-      el('span', { class: 'inline-flex items-center gap-1' }, inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Optional: a percent of each month\u2019s new-revenue goal added to wages (0 = none)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue')));
-    const nW = started ? 3 : 2, nI = started ? 2 : 1;
+      el('span', { class: 'inline-flex items-center gap-1' }, inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue')),
+      el('span', { class: 'inline-flex items-center gap-1' }, inp('labWage', LB.wage ? fmt.usd0(LB.wage) : '', (x) => setLab(L => { L.wage = x; }), 66, 'Optional: a fixed amount per rep per month on top of the percent. Needs the Reps line filled in.'), el('span', { class: 'text-[10px]', style: muted }, '+ / rep / mo')));
+    const incBox = el('span', { class: 'inline-flex items-center gap-1' }, inp('labIncP', plain(LB.incPct) + '%', (x) => setLab(L => { L.incPct = x; }), 66, 'Incentives as a percent of each month\u2019s new-revenue goal (1% unless changed)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue'));
+    const nW = (started ? 2 : 1) + (LB.wage ? 1 : 0), nI = started ? 2 : 1;
     const rows = [
       ...group('Wages', null, inCell(payBox, nW), [
-        { label: 'Reps', vals: LB.reps, f: plain, total: sum(LB.reps) / 12, edit: { id: 'labR', fmt: plain, tip: 'reps on the phones this month', fn: (i, x) => setLab(L => { L.reps[i] = x; }) } },
+        // Reps only matter with a per-rep amount, so the line shows once one is set.
+        !LB.wage ? null : { label: 'Reps', vals: LB.reps, f: plain, total: sum(LB.reps) / 12, edit: { id: 'labR', fmt: plain, tip: 'reps on the phones this month', fn: (i, x) => setLab(L => { L.reps[i] = x; }) } },
         { label: 'Projected', vals: LB.wagesP },
-        started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected = reps \u00d7 pay per rep' + (LB.comm ? ' + ' + plain(LB.comm) + '% of the new-revenue goal' : '') + '. Actual = Spend \u2192 Wages.' }),
-      ...group('Incentives', null, null, [
-        { label: 'Projected', vals: LB.incP, edit: { id: 'labI', tip: 'incentives budget this month', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
-        started ? { label: 'Actual', vals: actI, act: true, cmp: LB.incP } : null], { blank: true, tip: 'Typed by month. Actual = Spend \u2192 Incentives.' }),
+        started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected = ' + plain(LB.comm) + '% of the new-revenue goal' + (LB.wage ? ' + reps \u00d7 ' + fmt.usd0(LB.wage) : '') + '. Actual = Spend \u2192 Wages.' }),
+      ...group('Incentives', null, inCell(incBox, nI), [
+        { label: 'Projected', vals: LB.incP, edit: { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
+        started ? { label: 'Actual', vals: actI, act: true, cmp: LB.incP } : null], { blank: true, tip: plain(LB.incPct) + '% of the new-revenue goal, unless a month is typed. Actual = Spend \u2192 Incentives.' }),
       ...group('Total acquisition cost', null, null, [
         { label: 'Projected', vals: allP },
         started ? { label: 'Actual', vals: actAll, act: true, cmp: allP } : null,

@@ -811,3 +811,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   Spend tab under it, and a Total acquisition cost line (marketing + wages + incentives) against the goal.
 - Saved in the plan as `labor: { reps[12], wage, comm, inc[12] }`. All typed; nothing is derived from pay rules, and it
   does not touch the marketing ratio or the media pool. The table is built for admins only.
+
+## 2026-12-01 · Projections: wages default to 15% of new revenue, incentives to 1%
+- Per Isaac: wages project at 15% of each month's new-revenue goal and incentives at 1%. Both percents can be changed
+  on the table (`labor.comm`, `labor.incPct`); a month's incentives can be typed over the percent, and a per-rep amount
+  can be added on top of the wages percent (the Reps line appears once one is set).
