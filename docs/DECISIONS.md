@@ -804,3 +804,10 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: the new-revenue goal is the projection. Total spend × the ROAS multiple read flat against a seasonal goal
   (the fixed fee is the same every month), so that line is gone from Total spend; paid-channel actual revenue stays
   there unpaced and is paced against the goal under All new revenue. Each channel keeps its own projected revenue line.
+
+## 2026-12-01 · Marketing sub-tab "Media Plan" is now "Projections"; wages and incentives are projected too
+- Per Isaac: the tab is Projections. A Wages & incentives table sits under the media tables: reps by month × pay per
+  rep a month (plus an optional percent of the new-revenue goal), incentives by month, each with the actual from the
+  Spend tab under it, and a Total acquisition cost line (marketing + wages + incentives) against the goal.
+- Saved in the plan as `labor: { reps[12], wage, comm, inc[12] }`. All typed; nothing is derived from pay rules, and it
+  does not touch the marketing ratio or the media pool. The table is built for admins only.

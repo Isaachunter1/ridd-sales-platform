@@ -259,7 +259,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k),
       tdR(el('div', { class: 'font-semibold' }, c.spend ? fmt.usd0(c.spend) : '—'),
         isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : r && r.runOut != null && isOpen && r.runOut < dim ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : r && r.runOut != null && isOpen && r.runOut < dim ? '#B45309' : undefined)
-          : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'no budget · set on Media plan') : null)),
+          : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'no budget · set on Projections') : null)),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(c.leads || 0)), sub(c.leads > 0 && c.spend > 0 ? fmt.usd0(c.spend / c.leads) + ' a lead' : '')),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(c.s || 0)), sub(c.leads > 0 ? (c.s / c.leads * 100).toFixed(1) + '% close' : '')),
       tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(c.s && c.cv ? fmt.usd0(c.cv / c.s) + ' each' : '')),
@@ -270,7 +270,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
-      el('thead', {}, el('tr', {}, th('Channel'), thR('Spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : ', and how much of its monthly budget (Media plan) that is')),
+      el('thead', {}, el('tr', {}, th('Channel'), thR('Spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : ', and how much of its monthly budget (Projections) that is')),
         thR('Leads', 'Pest AI leads, and spend ÷ leads'), thR('Bookings', 'New sales with the initial appointment scheduled or done, by the FieldRoutes source (last touch), and bookings ÷ leads'),
         thR('Revenue', 'Contract value of those bookings, from FieldRoutes'), thR('CAC $', 'Spend ÷ bookings'), thR('CAC %', 'Spend ÷ new revenue'),
         th('Read', 'Bookings so far ÷ the bookings the spend so far should have bought, on the channel’s own last three closed months. Ahead = 110% or more, behind = under 90%. Needs at least 3 expected bookings. Hover a row’s read for the numbers.'))),

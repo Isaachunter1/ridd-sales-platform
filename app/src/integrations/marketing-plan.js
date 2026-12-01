@@ -116,7 +116,12 @@ function mkpCalc(P) {
   const jobs = M.map(i => rows.reduce((a, r) => a + (r.cpl > 0 && r.per === 'job' ? r.m[i] / r.cpl : 0), 0));
   const buysSales = M.map(i => buys[i] * n(P.close) + jobs[i]);
   const noCpl = [...(lsaCpl > 0 ? [] : ['Google Local Services']), ...rows.filter(r => !(r.cpl > 0) && r.s > 0).map(r => r.n)];
-  const v = { usedM, usedYear, fixed, feeMonth, feeVaries, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+  // Wages and incentives (per Isaac, Dec 1 — projected beside the media, as their own table, outside the marketing
+  // ratio). Everything is typed: reps by month × pay per rep a month, plus an optional percent of the month's new-revenue
+  // goal, and incentives by month. Nothing here is a pay rule; it is a projection to set the actuals against.
+  const LB = P.labor || {}, reps = M.map(i => n((LB.reps || [])[i])), incP = M.map(i => n((LB.inc || [])[i]));
+  const wagesP = M.map(i => reps[i] * n(LB.wage) + goal[i] * n(LB.comm) / 100), laborP = M.map(i => wagesP[i] + incP[i]);
+  const v = { lab: { reps, wage: n(LB.wage), comm: n(LB.comm), wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
   mkpCalc._m = { P, v }; return v;
 }
@@ -215,7 +220,7 @@ function mkpProgressCard(year) {
 
 // Everything on the Media Plan is left-justified (per Isaac, Dec 1): headers, values and the boxes you type in.
 function mktgPlanView() {
-  if (typeof mklMonth !== 'function') return el('div', { class: 'card p-6 text-sm' }, 'The media plan needs the Marketing metrics.');
+  if (typeof mklMonth !== 'function') return el('div', { class: 'card p-6 text-sm' }, 'Projections need the Marketing metrics.');
   if (typeof reportingLoadQboSpend === 'function') reportingLoadQboSpend();
   if (typeof ghlLoadLeads === 'function' && state._ghl === undefined) ghlLoadLeads();
   const year = Number(typeof _mktgYearSel === 'function' ? _mktgYearSel() : new Date().getFullYear());
@@ -228,7 +233,7 @@ function mktgPlanView() {
   const _pv = state._mkpPreview && state._mkpPreview.year === year ? Number(state._mkpPreview.target) : null;
   const P = P0 && _pv ? Object.assign({}, P0, { target: _pv }) : P0;
   if (!P) return el('div', { class: 'card p-6 flex items-center gap-3 flex-wrap' },
-    el('div', { class: 'text-sm flex-1' }, el('b', {}, 'No media plan for ' + year + ' yet. '), 'The 2027 plan is built in; use the year arrows above to open it' + (canEdit ? ', or start ' + year + ' from the same levers.' : '.')),
+    el('div', { class: 'text-sm flex-1' }, el('b', {}, 'No projections for ' + year + ' yet. '), 'The 2027 plan is built in; use the year arrows above to open it' + (canEdit ? ', or start ' + year + ' from the same levers.' : '.')),
     canEdit ? el('button', { class: 'rounded-lg px-3 py-1.5 text-[12px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Start ' + year + ' from the 2027 levers') : null);
   const C = mkpCalc(P);
   const usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), int = (v) => v == null || !isFinite(v) ? '—' : fmt.int(Math.round(v));
@@ -250,7 +255,7 @@ function mktgPlanView() {
     el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), node, note ? el('div', { class: 'text-[10px]', style: subtle }, note) : null);
   const isDefault = !(((typeof _adminRules === 'function' && _adminRules()) || {}).mediaPlan || {})[String(year)];
   const levers = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-levers' },
-    el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Media plan · ' + year),
+    el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Projections · ' + year),
       el('span', { class: 'text-[11px] flex-1', style: muted }, canEdit ? 'Change a lever and the tables below all follow.' : ''),
       canEdit && !isDefault && year === 2027 ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts every lever, the curve, the LSA plan and the mix back to the spreadsheet’s values', onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Reset to the spreadsheet') : null),
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
@@ -464,7 +469,34 @@ function mktgPlanView() {
       line('Leads the spend buys (spend \u00f7 cost per lead)', C.buys, int, { strong: true }),
       line('Media spend per sale needed', C.total.map((t, i) => C.subs[i] > 0 ? (t - C.fee[i]) / C.subs[i] : null), usd, { soft: true, band: true, total: sum(C.subs) > 0 ? (sum(C.total) - C.feeYear) / sum(C.subs) : null }),
       C.noCpl.length ? el('tr', {}, el('td', { colspan: 14, class: 'px-3 py-2 text-[10px]', style: { color: '#B45309' } }, 'Not counted yet, no cost typed: ' + C.noCpl.join(', ') + '. Organic and unpaid leads are not in these numbers either.')) : null]));
-  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, spendCard, revenueCard, buysCard);
+  // 4 · Wages & incentives (per Isaac, Dec 1). Admins only: it carries pay.
+  const laborCard = canEdit ? (() => {
+    const LB = C.lab, setLab = (fn) => edit(n2 => { const L = Object.assign({ reps: Array(12).fill(0), inc: Array(12).fill(0), wage: 0, comm: 0 }, n2.labor || {}); L.reps = Array.from({ length: 12 }, (_, i) => Number((L.reps || [])[i]) || 0); L.inc = Array.from({ length: 12 }, (_, i) => Number((L.inc || [])[i]) || 0); fn(L); n2.labor = L; });
+    const actW = Ds.map(D => D ? (D.wages || 0) : null), actI = Ds.map(D => D ? (D.incentives || 0) : null);
+    const actAll = Ds.map(D => D ? (D.hasSpend ? (D.spend || 0) : 0) + (D.labor || 0) : null);
+    const allP = MON.map((_, i) => C.total[i] + LB.laborP[i]);
+    const plain = (v) => String(Math.round((v || 0) * 10) / 10);
+    const payBox = el('div', { class: 'flex flex-col gap-1' },
+      el('span', { class: 'inline-flex items-center gap-1' }, inp('labWage', fmt.usd0(LB.wage), (x) => setLab(L => { L.wage = x; }), 66, 'Pay per rep per month, as you want it projected'), el('span', { class: 'text-[10px]', style: muted }, '/ rep / mo')),
+      el('span', { class: 'inline-flex items-center gap-1' }, inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Optional: a percent of each month\u2019s new-revenue goal added to wages (0 = none)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue')));
+    const nW = started ? 3 : 2, nI = started ? 2 : 1;
+    const rows = [
+      ...group('Wages', null, inCell(payBox, nW), [
+        { label: 'Reps', vals: LB.reps, f: plain, total: sum(LB.reps) / 12, edit: { id: 'labR', fmt: plain, tip: 'reps on the phones this month', fn: (i, x) => setLab(L => { L.reps[i] = x; }) } },
+        { label: 'Projected', vals: LB.wagesP },
+        started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected = reps \u00d7 pay per rep' + (LB.comm ? ' + ' + plain(LB.comm) + '% of the new-revenue goal' : '') + '. Actual = Spend \u2192 Wages.' }),
+      ...group('Incentives', null, null, [
+        { label: 'Projected', vals: LB.incP, edit: { id: 'labI', tip: 'incentives budget this month', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
+        started ? { label: 'Actual', vals: actI, act: true, cmp: LB.incP } : null], { blank: true, tip: 'Typed by month. Actual = Spend \u2192 Incentives.' }),
+      ...group('Total acquisition cost', null, null, [
+        { label: 'Projected', vals: allP },
+        started ? { label: 'Actual', vals: actAll, act: true, cmp: allP } : null,
+        { label: 'Projected \u00f7 goal', vals: allP.map((t, i) => C.goal[i] > 0 ? t / C.goal[i] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(allP) / sum(C.goal) : null, soft: true }],
+        { strong: true, band: true, blank: true, tip: 'Marketing spend (fixed + variable) plus wages and incentives \u2014 the same basis as CAC $ and CAC % on the Dashboard tiles' })].flat();
+    return block('Wages & incentives \u00b7 ' + year, 'Projected beside the media, outside the marketing ratio. Admins only', usd(sum(LB.laborP)),
+      tableOf(true, [th('Cost'), th(''), th('Pay'), th('Line')], rows));
+  })() : null;
+  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, spendCard, revenueCard, buysCard, laborCard);
 
   // Plan against actuals lives on the Dashboard now (Channel metrics → Year to date); see mkpProgressCard.
   // Budgets by month (the old Budget tab, per Isaac, Nov 25): the plan's dollars per channel per month, with anything
