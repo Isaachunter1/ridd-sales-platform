@@ -526,10 +526,12 @@ function mktgPlanView() {
     const repsAct = Ds.map(D => D ? repStat(D).nR : null);
     const perBox = inp('labPer', perTyped > 0 ? plain(perTyped) : '', (x) => setLab(L => { if (x > 0) L.perRep = x; else delete L.perRep; }), 66, 'Sales one rep closes in a month. Leave blank to use what reps actually did over the last three closed months' + (perBase ? ': ' + plain(perBase) + ' a rep (reps with 10+ sales; PestBooker, Sellify AI and RIDD Account left out)' : ''));
     perBox.placeholder = perBase ? plain(perBase) : 'sales';
-    const payBox = el('div', { class: 'flex flex-col gap-1' },
-      el('span', { class: 'inline-flex items-center gap-1' }, inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue')),
-      el('span', { class: 'inline-flex items-center gap-1' }, perBox, el('span', { class: 'text-[10px]', style: muted }, 'sales / rep / mo')));
-    const incBox = el('span', { class: 'inline-flex items-center gap-1' }, inp('labIncP', plain(LB.incPct) + '%', (x) => setLab(L => { L.incPct = x; }), 66, 'Incentives as a percent of each month\u2019s new-revenue goal (1% unless changed)'), el('span', { class: 'text-[10px]', style: muted }, 'of revenue'));
+    // Label over its box, so nothing is cut off in the narrow Pay column (per Isaac, Dec 1).
+    const stack = (label, node) => el('div', { class: 'flex flex-col', style: { gap: '1px' } }, el('span', { class: 'text-[10px] whitespace-nowrap', style: muted }, label), node);
+    const payBox = el('div', { class: 'flex flex-col gap-1.5' },
+      stack('% of revenue', inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)')),
+      stack('Sales / rep / mo', perBox));
+    const incBox = stack('% of revenue', inp('labIncP', plain(LB.incPct) + '%', (x) => setLab(L => { L.incPct = x; }), 66, 'Incentives as a percent of each month\u2019s new-revenue goal (1% unless changed)'));
     const nW = (started ? 2 : 1) + (LB.wage ? 1 : 0), nI = started ? 2 : 1;
     const rows = [
       ...group('Wages', null, inCell(payBox, nW), [
