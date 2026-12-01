@@ -427,9 +427,12 @@ function mktgPlanView() {
   // Total spend and All new revenue sit in the Revenue plan table below (per Isaac, Dec 1), under the goal lines.
   const totalRows = [
       ...group('Total spend', null, null, [
-        { label: P_REV, vals: xr(C.total) }, { label: P_SPEND, vals: C.total },
-        started ? { label: A_REV, vals: actOf(paidKeys, true), act: true, rev: true, cmp: xr(C.total) } : null,
-        started ? { label: A_SPEND, vals: actOf([agencyCh, ...paidKeys], false), act: true, cmp: C.total } : null], { strong: true, band: true, blank: true, tip: 'Projected revenue = total planned spend × ' + roas + ', agency fee included. Actual revenue = new revenue from the channels above.' }),
+        // No "Projected revenue" here (per Isaac, Dec 1): the new-revenue goal above IS the projection. Spend × the ROAS
+        // multiple is flat where the goal is seasonal (the fixed fee is the same every month), so the two never agreed
+        // by month. Actual revenue from the paid channels stays, unpaced; it is paced against the goal under All new revenue.
+        { label: P_SPEND, vals: C.total },
+        started ? { label: 'Actual revenue \u00b7 paid channels', vals: actOf(paidKeys, true), act: true, rev: true } : null,
+        started ? { label: A_SPEND, vals: actOf([agencyCh, ...paidKeys], false), act: true, cmp: C.total } : null], { strong: true, band: true, blank: true, tip: 'Planned spend, fixed + variable. Actual revenue here is new revenue from the paid channels only; every channel is under All new revenue.' }),
       // The whole goal, paid or not: every Office Staff new sale, including channels with no spend (Organic, referrals).
       ...group('All new revenue', null, null, [{ label: 'Goal', vals: C.goal }, started ? { label: 'Actual', vals: actOf(allKeys, true), act: true, rev: true, cmp: C.goal } : null,
         { label: 'Spend ÷ goal', vals: C.total.map((t, i) => C.goal[i] > 0 ? t / C.goal[i] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(C.total) / sum(C.goal) : null, soft: true }], { strong: true, band: true, blank: true, tip: 'Every Office Staff new sale, including channels with no spend, against the new-revenue goal' })].flat();

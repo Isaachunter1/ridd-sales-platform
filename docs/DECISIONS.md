@@ -799,3 +799,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   fixed-cost line keeps its monthly amount, and any month can be typed on its own (`fixed[].m`, twelve values, blank =
   the monthly amount). Typing the monthly amount again resets every month. The app does not work out the percent of
   spend; the month's figure is typed.
+
+## 2026-12-01 · Media plan: no "Projected revenue" on Total spend
+- Per Isaac: the new-revenue goal is the projection. Total spend × the ROAS multiple read flat against a seasonal goal
+  (the fixed fee is the same every month), so that line is gone from Total spend; paid-channel actual revenue stays
+  there unpaced and is paced against the goal under All new revenue. Each channel keeps its own projected revenue line.
