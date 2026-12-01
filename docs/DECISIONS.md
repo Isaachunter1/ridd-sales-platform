@@ -793,3 +793,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 ## 2026-12-01 · Dashboard: Time to close, Traffic by hour, Calls by day and hour removed
 - Per Isaac: those three are being built inside GoHighLevel instead. The cards are no longer built on the Marketing
   Dashboard; their code stays.
+
+## 2026-12-01 · Media plan: a fixed cost can be different by month
+- Per Isaac: Gravitate is a retainer plus a percent of spend over a threshold, so it is not the same every month. Each
+  fixed-cost line keeps its monthly amount, and any month can be typed on its own (`fixed[].m`, twelve values, blank =
+  the monthly amount). Typing the monthly amount again resets every month. The app does not work out the percent of
+  spend; the month's figure is typed.

@@ -52,8 +52,12 @@ function _mkpNorm(P) {
 // monthly fee, any number of them), variable media underneath. A plan saved before this carries one number (fee),
 // read as a single "Agency flat fee" line until a line is added or changed.
 function _mkpFixed(P) {
-  if (P && Array.isArray(P.fixed)) return P.fixed.map(f => ({ n: String((f && f.n) || 'Fixed cost'), amt: Number(f && f.amt) || 0 }));
-  return [{ n: 'Agency flat fee', amt: Number(P && P.fee) || 0 }];
+  // A line is a monthly amount (amt); a month typed on its own (m[i]) wins for that month (per Isaac, Dec 1 — a
+  // retainer that also takes a percent of spend over a threshold is not the same every month). mm = the twelve months.
+  const row = (name, amt, m) => { const a = Number(amt) || 0, ov = Array.isArray(m) && m.length === 12 ? m.map(v => v == null || v === '' ? null : Number(v) || 0) : null;
+    return { n: name, amt: a, m: ov, mm: Array.from({ length: 12 }, (_, i) => ov && ov[i] != null ? ov[i] : a) }; };
+  if (P && Array.isArray(P.fixed)) return P.fixed.map(f => row(String((f && f.n) || 'Fixed cost'), f && f.amt, f && f.m));
+  return [row('Agency flat fee', P && P.fee, null)];
 }
 function mkpPlan(year) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
@@ -77,8 +81,9 @@ function mkpCalc(P) {
   // New-location LSA dollars follow the LSA plan's own monthly shape (as on the sheet).
   const lsa = M.map(i => lsaBase[i]);   // the "LSA for new locations" add-on is gone (per Isaac, Dec 1); a saved amount no longer counts
   const lsaYear = lsa.reduce((a, b) => a + b, 0);
-  const fixed = _mkpFixed(P), feeMonth = fixed.reduce((a, f) => a + f.amt, 0);
-  const budget = n(P.target) * n(P.ratio), feeYear = feeMonth * 12, pool = budget - feeYear - lsaYear;
+  const fixed = _mkpFixed(P), fee = M.map(i => fixed.reduce((a, f) => a + f.mm[i], 0));
+  const feeYear = fee.reduce((a, b) => a + b, 0), feeMonth = feeYear / 12, feeVaries = fee.some(v => Math.abs(v - fee[0]) > 0.5);
+  const budget = n(P.target) * n(P.ratio), pool = budget - feeYear - lsaYear;
   const mixSum = (P.mix || []).reduce((a, r) => a + (Array.isArray(r.sm) && r.sm.length === 12 ? 0 : n(r.s)), 0);
   const poolM = M.map(i => pool * curve[i]);
   // A channel's share of the pool is either ONE percent for the year (every month the same share, so its dollars follow
@@ -90,7 +95,6 @@ function mkpCalc(P) {
       bm, sm, s: bm ? 0 : n(r.s), m: M.map(i => poolM[i] * (bm ? sm[i] : n(r.s)) / 100) }; });
   const goal = M.map(i => n(P.target) * curve[i]);
   const subs = goal.map(g => n(P.acv) > 0 ? g / n(P.acv) : 0), leads = subs.map(s => n(P.close) > 0 ? s / n(P.close) : 0);
-  const fee = M.map(() => feeMonth);
   const total = M.map(i => fee[i] + lsa[i] + rows.reduce((a, r) => a + r.m[i], 0));
   // Left over (per Isaac, Nov 25): the part of the flexible pool no channel has taken. Negative = the channels add
   // up to more than the pool, i.e. over budget. total above is what is actually assigned.
@@ -107,7 +111,7 @@ function mkpCalc(P) {
   const jobs = M.map(i => rows.reduce((a, r) => a + (r.cpl > 0 && r.per === 'job' ? r.m[i] / r.cpl : 0), 0));
   const buysSales = M.map(i => buys[i] * n(P.close) + jobs[i]);
   const noCpl = [...(lsaCpl > 0 ? [] : ['Google Local Services']), ...rows.filter(r => !(r.cpl > 0) && r.s > 0).map(r => r.n)];
-  const v = { usedM, usedYear, fixed, feeMonth, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+  const v = { usedM, usedYear, fixed, feeMonth, feeVaries, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
   mkpCalc._m = { P, v }; return v;
 }
@@ -246,7 +250,7 @@ function mktgPlanView() {
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), 'Office Staff new sales, contract value'),
       lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Fixed + variable. Budget ' + usd(C.budget)),
-      lever('Fixed costs / month', el('div', { class: 'text-sm font-black tabular-nums' }, usd(C.feeMonth)), usd(C.feeYear) + ' a year \u00b7 ' + C.fixed.length + ' line' + (C.fixed.length === 1 ? '' : 's') + ', set in the calendar'),
+      lever(C.feeVaries ? 'Fixed costs / month, average' : 'Fixed costs / month', el('div', { class: 'text-sm font-black tabular-nums' }, usd(C.feeMonth)), usd(C.feeYear) + ' a year \u00b7 ' + C.fixed.length + ' line' + (C.fixed.length === 1 ? '' : 's') + ', set in the calendar'),
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'Expected revenue ' + usd(sum(C.total) * roas)),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → sale close rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
@@ -368,15 +372,16 @@ function mktgPlanView() {
   // the channels below it share what the pool has left. No channel's dollars changed with the move.
   const sect = (t, note) => el('tr', {}, el('td', { colspan: 17, class: 'px-3 pt-4 pb-1', style: { borderTop: '2px solid var(--text)' } },
     el('span', { class: 'text-[11px] uppercase tracking-widest font-black' }, t), note ? el('span', { class: 'text-[10px] ml-2', style: subtle }, note) : null));
-  const setFixed = (fn) => edit(n2 => { const F = _mkpFixed(n2); fn(F); n2.fixed = F; n2.fee = F.reduce((a, f) => a + (Number(f.amt) || 0), 0); });
+  const setFixed = (fn) => edit(n2 => { const F = _mkpFixed(n2).map(f => ({ n: f.n, amt: f.amt, m: f.m })); fn(F); n2.fixed = F.map(f => f.m && f.m.some(v => v != null) ? f : { n: f.n, amt: f.amt }); n2.fee = F.reduce((a, f) => a + (Number(f.amt) || 0), 0); });
   const perMo = (node) => el('span', { class: 'inline-flex items-center gap-1' }, node, el('span', { class: 'text-[10px]', style: muted }, '/ mo'));
   const fixedRows = C.fixed.flatMap((F, j) => group(
     canEdit ? el('span', { class: 'inline-flex items-center gap-1.5' },
       C.fixed.length > 1 ? el('button', { class: 'text-[13px] leading-none', style: subtle, title: 'Remove ' + F.n, 'aria-label': 'Remove ' + F.n, onclick: () => setFixed(L => { L.splice(j, 1); }) }, '\u00d7') : null,
       el('input', { type: 'text', value: F.n, 'data-mp': 'fxn' + j, title: 'Name of this fixed cost', class: 'rounded-md border px-1.5 py-0.5 text-[11px] font-semibold', style: { width: '112px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' },
         onchange: (e) => { const v = String(e.target.value || '').trim(); if (v && v !== F.n) setFixed(L => { L[j].n = v; }); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })) : F.n,
-    null, inCell(perMo(inp('fxa' + j, fmt.usd0(F.amt), (x) => setFixed(L => { L[j].amt = x; }), 66, 'Flat fee per month'))),
-    [{ label: P_SPEND, vals: MON.map(() => F.amt) }], { indent: true, tip: F.n + ' \u2014 a flat monthly fee' }));
+    null, inCell(perMo(inp('fxa' + j, fmt.usd0(F.amt), (x) => setFixed(L => { L[j].amt = x; L[j].m = null; }), 66, F.m ? 'The usual monthly amount. Typing here sets every month to it and clears the months changed on their own.' : 'The monthly amount. Type any month on the right to change just that month.'))),
+    // Each month can be typed on its own (per Isaac, Dec 1): a retainer plus a percent of spend over a threshold moves month to month.
+    [{ label: P_SPEND, vals: F.mm, edit: { id: 'fxm' + j, tip: 'this month only', fn: (i, x) => setFixed(L => { const m = Array.isArray(L[j].m) ? L[j].m.slice() : Array(12).fill(null); m[i] = x; L[j].m = m; }) } }], { indent: true, tip: F.n + (F.m ? ' \u2014 some months are typed on their own' : ' \u2014 the same every month until a month is typed') }));
   const addFixed = canEdit ? (() => {
     const nm = el('input', { type: 'text', placeholder: 'Name (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
     const am = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$ per month', 'data-mp': 'fxNewA', class: 'rounded-md border px-2 py-1 text-[11px] tabular-nums text-right', style: { width: '96px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
@@ -387,9 +392,9 @@ function mktgPlanView() {
       el('span', { class: 'text-[10px]', style: subtle }, 'Comes out of the media pool')))); })() : null;
   const lsaShare = C.media > 0 ? C.lsaYear / C.media : null;
   const calRows = [
-      sect('Fixed costs', 'Flat by month, whatever the revenue'),
+      sect('Fixed costs', 'Agency fees and retainers. One amount a month; type any month to change just that month'),
       ...fixedRows, addFixed,
-      ...group('Total fixed costs', null, el('td', { rowspan: started ? 2 : 1, class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-[11px] align-top', style: { fontWeight: '800' } }, usd(C.feeMonth) + ' / mo'),
+      ...group('Total fixed costs', null, el('td', { rowspan: started ? 2 : 1, class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-[11px] align-top', style: { fontWeight: '800' } }, usd(C.feeMonth) + (C.feeVaries ? ' / mo avg' : ' / mo')),
         [{ label: P_SPEND, vals: C.fee }, started ? { label: A_SPEND, vals: actOf([agencyCh], false), act: true, cmp: C.fee } : null], { strong: true, band: true, tip: 'Fixed costs have no channel of their own, so they have no revenue lines. Actual spend is everything counted as ' + agencyCh + ' in QuickBooks.' }),
       sect('Variable costs \u00b7 media', 'Budget less fixed costs, spread by the seasonal curve'),
       ...group('Media pool', null, null, [{ label: P_SPEND, vals: C.mediaM, total: C.media }], { strong: true, band: true, tip: 'Budget \u2212 fixed costs: Google Local Services plus the channels below' }),
