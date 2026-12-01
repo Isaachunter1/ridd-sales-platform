@@ -788,9 +788,24 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
   });
   const rv = review && review.key && typeof rvHasId === 'function' ? review : null;
   if (rv) { let _touched = false; rv._touch = () => { _touched = true; }; const _obs = new MutationObserver(() => { if (!overlay.isConnected) { _obs.disconnect(); if (_touched && typeof mountApp === 'function') mountApp(); } }); _obs.observe(document.body, { childList: true }); }
-  const rvCell = (r) => { if (!rv) return null; const id = String(rv.idOf(r)); const on = rvHasId(rv.key, id);
-    return el('td', { class: 'px-2 py-2 text-center' }, el('input', { type: 'checkbox', checked: on, title: on ? 'Fixed — untick to bring it back' : 'Fixed in FieldRoutes — check it off', style: { width: '15px', height: '15px', accentColor: 'var(--accent)', cursor: 'pointer' },
-      onchange: (e) => { rvSetId(rv.key, id, e.target.checked); rv._touch(); const tr = e.target.closest('tr'); if (tr) tr.style.opacity = e.target.checked ? '.45' : '1'; } })); };
+  // Reviewed by, row by row (per Isaac, Dec 1 — "we just need it inside of the tables"): the tick box became a pick of
+  // the admin or auditor who reviewed the account. Picking a name checks the row off exactly as the box did (it greys,
+  // and the task drops it from its count); "Clear" brings it back. Only admins and auditors can pick; others read it.
+  const _rvMe = String((state.profile && state.profile.id) || '');   // the signed-in reviewer leads the list, so their own pick is one click down
+  const _rvPeople = (typeof asReviewers === 'function' ? asReviewers() : []).slice().sort((x, y) => (String(y.id) === _rvMe) - (String(x.id) === _rvMe)), _rvCan = typeof asCanSign === 'function' ? asCanSign() : true;
+  const rvCell = (r) => { if (!rv) return null; const id = String(rv.idOf(r)); const on = rvHasId(rv.key, id); const who = typeof rvWhoOf === 'function' ? rvWhoOf(rv.key, id) : null;
+    const tip = on ? 'Reviewed' + (who ? ' by ' + who.n + ' on ' + fmt.dateShort(String(who.at).slice(0, 10)) + (who.setBy ? ' (entered by ' + who.setBy + ')' : '') : '') : 'Not reviewed yet';
+    if (!_rvCan) return el('td', { class: 'px-2 py-2 text-[11px] whitespace-nowrap', title: tip, style: { color: on ? 'var(--text)' : 'var(--text-subtle)' } }, on ? '\u2713 ' + (who ? who.n : 'Reviewed') : '\u2014');
+    const known = who && _rvPeople.some(p => String(p.id) === String(who.id));
+    return el('td', { class: 'px-2 py-2' }, el('select', { class: 'rounded-md border px-1 py-0.5 text-[11px] cursor-pointer', title: tip, style: { borderColor: on ? 'var(--ok)' : 'var(--border-2)', background: 'var(--card)', color: on ? 'var(--text)' : 'var(--text-muted)', maxWidth: '128px' },
+      onchange: (e) => { const v = e.target.value, p = _rvPeople.find(x => String(x.id) === String(v));
+        if (v === '__keep') return;
+        rvSetId(rv.key, id, !!v, p ? { id: p.id, n: p.full_name } : null); rv._touch();
+        const tr = e.target.closest('tr'); if (tr) { tr.style.opacity = v ? '.45' : '1'; const nx = tr.nextElementSibling; if (nx && !nx.classList.contains('border-t')) nx.style.opacity = v ? '.45' : '1'; }
+        e.target.style.borderColor = v ? 'var(--ok)' : 'var(--border-2)'; e.target.options[0].textContent = v ? 'Clear' : 'Reviewed by\u2026'; } },
+      el('option', { value: '', selected: !on }, on ? 'Clear' : 'Reviewed by\u2026'),
+      on && !known ? el('option', { value: '__keep', selected: true }, '\u2713 ' + (who ? who.n : 'Reviewed')) : null,
+      ..._rvPeople.map(p => el('option', { value: p.id, selected: !!known && String(who.id) === String(p.id) }, p.full_name)))); };
 
   const hasFlags = rows.some(r => r._flagReason);
   // Fit the pop-up without a sideways slider (per Isaac, Dec 1): columns that are empty for every row are left out
@@ -816,7 +831,7 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
   // they can never drift out of order. `get` returns a comparable value used
   // for sorting; `type` decides the default sort direction on first click.
   const cols = [
-    ...(rv ? [{ key: 'rv', label: 'Fixed', align: 'left', type: 'num', get: r => rvHasId(rv.key, String(rv.idOf(r))) ? 1 : 0 }] : []),
+    ...(rv ? [{ key: 'rv', label: 'Reviewed by', align: 'left', type: 'num', get: r => rvHasId(rv.key, String(rv.idOf(r))) ? 1 : 0 }] : []),
     { key: 'num',          label: '#',               align: 'right', type: 'num', get: () => 0, noSort: true },   // row number (per Isaac) — follows the current sort
     { key: 'customer',     label: 'Customer',        align: 'left',  type: 'str', get: r => customerName(r).toLowerCase() },
     { key: 'office',       label: 'Office',          align: 'left',  type: 'str', get: r => (r.office_name || '').toLowerCase() },
@@ -932,7 +947,7 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
   ),
   // The flag, on its own line under the row it belongs to.
   hasFlags && r._flagReason ? el('tr', { style: { opacity: rv && rvHasId(rv.key, String(rv.idOf(r))) ? '.45' : '1' } },
-    el('td', { colspan: cols.length, class: 'pb-2 text-[11px] font-semibold', style: { color: '#DC2626', paddingTop: '0', paddingLeft: rv ? '84px' : '44px', whiteSpace: 'normal', lineHeight: '1.3' } }, '\u2691 ' + r._flagReason)) : null,
+    el('td', { colspan: cols.length, class: 'pb-2 text-[11px] font-semibold', style: { color: '#DC2626', paddingTop: '0', paddingLeft: rv ? '170px' : '44px', whiteSpace: 'normal', lineHeight: '1.3' } }, '\u2691 ' + r._flagReason)) : null,
   ].filter(Boolean);
 
   const tbody = el('tbody', {});

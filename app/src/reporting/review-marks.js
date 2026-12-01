@@ -31,13 +31,20 @@ function _rvSig(i) { return i.count != null ? 'n:' + i.count : String(i.text || 
 // Per-account check-offs (per Isaac, Nov 16): the boxes live in the task's Review table, one per row. A task leaves
 // the Auditing list once every account in it is ticked; a new account brings it back with just what's left.
 function rvHasId(key, id) { rvLoad(); const m = (state._reviewMarks || {})[key]; return !!(m && m.ids && m.ids.indexOf(String(id)) >= 0); }
-function rvSetId(key, id, on) {
+// who (per Isaac, Dec 1 — Reviewed by lives inside the tables): { id, n } of the admin or auditor named on the row;
+// kept per account in M[key].who = { '<account id>': { id, n, at, setBy } } beside the ids. A row ticked before this
+// has no entry and reads "Reviewed".
+function rvSetId(key, id, on, who) {
   rvLoad();
   const M = Object.assign({}, state._reviewMarks || {}); const cur = M[key] && M[key].ids ? M[key].ids.map(String) : [];
   const set = new Set(cur); if (on) set.add(String(id)); else set.delete(String(id));
-  if (set.size) M[key] = { ids: [...set].slice(0, 20000), sig: null, at: new Date().toISOString(), by: (state.profile && state.profile.full_name) || '' }; else delete M[key];
+  const W = Object.assign({}, (M[key] && M[key].who) || {}); const me = state.profile || {};
+  if (on && who && who.id) W[String(id)] = { id: who.id, n: who.n || '', at: new Date().toISOString(), setBy: String(me.id) === String(who.id) ? null : (me.full_name || '') }; else if (!on) delete W[String(id)];
+  for (const k of Object.keys(W)) if (!set.has(k)) delete W[k];
+  if (set.size) M[key] = { ids: [...set].slice(0, 20000), who: W, sig: null, at: new Date().toISOString(), by: (state.profile && state.profile.full_name) || '' }; else delete M[key];
   state._reviewMarks = M; _rvSave();
 }
+function rvWhoOf(key, id) { rvLoad(); const m = (state._reviewMarks || {})[key]; return (m && m.who && m.who[String(id)]) || null; }
 // Split items into what still needs a look and what's been checked off. A checked task with new accounts comes
 // back with just the new ones (count, text and — when it can — its Review list).
 function rvApply(items) {

@@ -669,3 +669,51 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Columns that are empty for every row in the list are left out: Canceled + Cancel Reason when nothing is cancelled,
   Past Due + Balance when nobody owes. Cells sit closer together (7px side padding instead of 12px).
 - Lost: sorting or filtering by the flag from a column header.
+
+## 2026-12-01 · Reviewed by moves off the Auditing task rows and into the Review tables
+- Isaac: "you can get rid of the reviewed by here. We just need it inside of the tables."
+- The Reviewed-by pick is gone from each task row. In a task's Review table the "Fixed" tick box is now a
+  "Reviewed by" pick of an admin or auditor (the signed-in one first). Picking a name checks the row off exactly as
+  the box did (the row greys and the task drops it from its count) and records who and when; "Clear" brings it back.
+  Others see the name, read-only. Stored beside the ticks: review_marks[task].who[account] = { id, n, at, setBy }.
+- Rows ticked before this have no name and read "Reviewed". The task-level sign-offs saved since Nov 25
+  (app_settings audit_signoffs) are left in place, no longer shown.
+
+## 2026-12-01 · Auditing tasks only list customers who have had an initial service
+- Isaac: "for all of the auditing tasks, only do it for customers who received an initial service. These top 3 here
+  are deleted customers so lets just focus on fixing the ones that have 'become a customer'."
+- auditBecameCustomer(r): the customer has at least one plan with an initial service (serviced date, initial
+  Completed, or a completed service). Customer level, so a pending add-on for a serviced customer still shows.
+- Applied to: CRM fixes (Location, Source, Cancellation — on Auditing and on Marketing's Needs attention, which is
+  the same list), the Cancellation split, every auditSubTasks task except "Sold but never started", and the three
+  source-check tasks (No source / Door to Door, FieldRoutes vs Pest AI, PestBooker).
+- NOT applied, on purpose — flagged to Isaac: "Sold but never started" and "Possibly deleted customers" (they are
+  about unserviced accounts by definition), the two pre-payroll checks (Passed Audit with no autopay; under the
+  pricing minimum — Office Staff initials can be paid before the appointment), and the fee / add-on credit tasks
+  (already tied to a visit or a ticket line).
+
+## 2026-12-01 · Marketing tab "Spend setup" renamed "Spend"
+- Per Isaac. Label only: the tab and the links that point to it.
+
+## 2026-12-01 · Marketing Dashboard: Channel metrics sits directly under the tiles
+- Per Isaac: Channel metrics first, the office-by-channel grid beneath it as the drill-down, then the spend vs
+  revenue chart and the timing cards. Tiles unchanged (he keeps all fifteen: CAC $ is Cost per job, CAC % is
+  acquisition cost). Timing cards stay on the Dashboard for now.
+- Built-in order only: a card order the owner has dragged into place for this page still wins over it.
+
+## 2026-12-01 · Loyalty lists: phone numbers copy instead of dialling
+- Per Isaac: the number is plain text with a copy button beside it (reps paste it into the dialer by hand). It was a
+  tel: link. The button copies the ten digits only. Applies to the four lists in reporting/view.js: Customer Health,
+  the health queue, Next best and Renewals.
+
+## 2026-12-01 · Renewals card: no signed-agreement warning; term end moves top right
+- Per Isaac: the card showed "no signed agreement" on a customer who has one, so the warning is off the card and no
+  longer nudges the sort (it read contract_state on one plan only). No autopay and days past due stay.
+- The term-end line moved to the top right of the card, just left of the call-count chip once a call is logged.
+
+## 2026-12-01 · Renewals board: reps by branch, lighter header, Stage and Log the call on one row
+- Per Isaac: admins tick which active office / loyalty reps work out of which branch ("Assign reps" beside the office
+  picker). One company-wide list in admin rules (`renewalBranchReps`, branch name → profile ids); a rep can be on more
+  than one branch. The board shows the branch's reps and opens on the viewer's assigned branch (profile office is the fallback).
+- The Loyalty tab header lost today's call count, the eligible / ARR line and Export board. Search and office picker stay.
+- Open card: Stage picker on the left and "Log the call" on the right of the same row; the call form opens full width under it.

@@ -134,7 +134,7 @@ function mktgSpendLedgerView() {
       el('h3', { class: 'text-sm font-bold', style: bad ? { color: '#DC2626' } : {} }, title),
       el('span', { class: 'text-[11px] font-semibold tabular-nums' }, fmt.int(list.length) + ' charge' + (list.length === 1 ? '' : 's') + ' · ' + usd0(sumOf(list))),
       el('span', { class: 'text-[11px]', style: muted }, note),
-      bad && list.some(r => r.grp === 'wait') ? el('button', { class: 'text-[11px] underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'spend'; mountApp(); } }, 'Set office splits on Spend setup →') : null),
+      bad && list.some(r => r.grp === 'wait') ? el('button', { class: 'text-[11px] underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'spend'; mountApp(); } }, 'Set office splits on Spend →') : null),
     list.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', maxHeight: '60vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Date'), th('Payee'), th('Memo'), th('QuickBooks account'), th('Amount', true), th('Counted as'), th('Why it landed there'), th('Offices'))),
       el('tbody', {}, ...list.slice(0, MAX).map(rowOf),
@@ -145,7 +145,7 @@ function mktgSpendLedgerView() {
   const isOpen = (r) => r.grp === 'none' || r.grp === 'wait';
   const need = shown.filter(isOpen), done = shown.filter(r => !isOpen(r));
   const anyOpen = rows.some(isOpen);
-  const needCard = need.length || anyOpen ? section('Not assigned yet', 'Missing from channel spend and CAC until you pick what each one is — or, for a channel waiting on an office, until its split is set on Spend setup', need, true)
+  const needCard = need.length || anyOpen ? section('Not assigned yet', 'Missing from channel spend and CAC until you pick what each one is — or, for a channel waiting on an office, until its split is set on the Spend tab', need, true)
     : el('div', { class: 'card px-5 py-3 text-[11px] font-semibold', style: { color: '#15803D' } }, 'Every charge in this view is assigned.');
   return el('div', { class: 'flex flex-col gap-4' }, tiles, toolbar, needCard, section('Assigned', 'Counted where the Counted as column says', done, false));
 }

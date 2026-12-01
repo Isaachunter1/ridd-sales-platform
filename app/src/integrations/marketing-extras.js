@@ -376,7 +376,7 @@ function mkxOfficeChannelCard(ym, cur, rangeLbl) {
   const withLinked = (cell, pick) => Object.assign({}, cell, { _linked: sumLinked(pick) });
   const M = {
     cv:    { t: 'New revenue', get: (c) => c.cv || null, f: usd, up: true, tip: 'Contract value of new sales (initial booked or serviced), by the account’s office and FieldRoutes source' },
-    spend: { t: 'Spend', get: (c) => sp(c) || null, f: usd, up: null, tip: 'QuickBooks marketing spend, split to offices by each channel’s rule on Spend setup' },
+    spend: { t: 'Spend', get: (c) => sp(c) || null, f: usd, up: null, tip: 'QuickBooks marketing spend, split to offices by each channel’s rule on the Spend tab' },
     // CAC both ways (per Isaac, Nov 30 — "the most important thing I need numbers on is CAC % and CAC $ by channel").
     cac:   { t: 'CAC $', get: (c) => sp(c) > 0 && (c.s || 0) >= 5 ? sp(c) / c.s : null, f: usd, up: false, tip: 'Spend ÷ new sales: dollars to win one sale. Blank under 5 sales.' },
     cacp:  { t: 'CAC %', get: (c) => sp(c) > 0 && (c.s || 0) >= 5 && (c.cv || 0) > 0 ? sp(c) / c.cv : null, f: (v) => v == null ? null : (v * 100).toFixed(1) + '%', up: false, tip: 'Spend ÷ new revenue: cents spent per dollar of new revenue. Blank under 5 sales.' },

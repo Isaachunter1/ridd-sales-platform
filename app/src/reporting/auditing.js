@@ -871,12 +871,15 @@ function _auditTaskItemsRaw() {
   try { const sc = auditSourceCheckItem(); if (sc) items.push(...(Array.isArray(sc) ? sc : [sc])); } catch (e) { console.warn('[auditing] source check', e); }
   for (const t of auditSubTasks()) {
     if (t.warn) { items.push({ key: t.title, tag: t.tag || 'Setup', title: t.title, sev: 'amber', count: null, text: t.warn }); continue; }
-    const n = t.rows.length;
+    // Only customers who have had an initial service (per Isaac, Dec 1). "Sold but never started" is the one task
+    // that is about accounts with no service by definition, so it keeps its rows.
+    const tRows = t.title === 'Sold but never started' || typeof auditBecameCustomer !== 'function' ? t.rows : t.rows.filter(auditBecameCustomer);
+    const n = tRows.length;
     const _drill = (rs) => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: rs.length.toLocaleString() + ' ' + (rs.length === 1 ? t.noun : t.noun + 's'), rows: rs, formatValue: fmt.usd0, review: { key: t.title, idOf: (r) => r.subscription_id } });
     items.push({ key: t.title, tag: t.tag || t.title, title: t.title, sev: n ? (t.tone === 'check' ? 'amber' : 'red') : 'ok', count: n, text: n ? t.todo(n) : t.ok,
-      onClick: n ? () => _drill(t.rows) : null,
+      onClick: n ? () => _drill(tRows) : null,
       // Check-offs (per Isaac, Oct 15): accounts that weren't in the task when it was ticked bring it back, alone.
-      rvIds: t.rows.map(r => String(r.subscription_id)), rvOpen: (ids) => _drill(t.rows.filter(r => ids.has(String(r.subscription_id)))) });
+      rvIds: tRows.map(r => String(r.subscription_id)), rvOpen: (ids) => _drill(tRows.filter(r => ids.has(String(r.subscription_id)))) });
   }
   return items.filter(Boolean);
 }
@@ -1006,7 +1009,8 @@ function auditCancelSplit() {
     ['Sales Rep cancel inside the rescission window, coded as something else', /^Sales Rep cancel/i], ['One-time plan closed with a recurring reason', /^One-time plan closed/i],
     ['Recurring plan closed as One Time Service', /^Recurring plan closed as One Time/i]];
   const groups = RULES.map(([label]) => ({ label, rows: [] })), other = { label: 'Other', rows: [] };
-  for (const r of (rec.cancel || [])) { const k = RULES.findIndex(([, re]) => re.test(String(r._flagReason || ''))); (k >= 0 ? groups[k] : other).rows.push(r); }
+  for (const r of (rec.cancel || [])) { if (typeof auditBecameCustomer === 'function' && !auditBecameCustomer(r)) continue;   // same cut as the task's count (per Isaac, Dec 1)
+    const k = RULES.findIndex(([, re]) => re.test(String(r._flagReason || ''))); (k >= 0 ? groups[k] : other).rows.push(r); }
   const all = [...groups, other].filter(g => g.rows.length).sort((a, b) => b.rows.length - a.rows.length);
   const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   return el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...all.map(g => el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs', style: { borderColor: 'var(--border)', paddingLeft: '48px' } },
@@ -1060,6 +1064,7 @@ function auditSourceCheckItem() {
   for (const ym of yms) { const D = mklMonth(ym); if (!D || !D.x) continue;
     for (const o in D.x) for (const c in D.x[o]) for (const r of (D.x[o][c].sales || [])) {
       const id = String(r.subscription_id != null ? r.subscription_id : r.customer_id); if (seen.has(id)) continue; seen.add(id);
+      if (typeof auditBecameCustomer === 'function' && !auditBecameCustomer(r)) continue;   // only customers who have had an initial service (per Isaac, Dec 1)
       const x = mkdPestAiLookup(r); if (!x) continue;
       // No source, or Door to Door, on an Office Staff sale is wrong whatever Pest AI holds (per Isaac, Dec 1 — "sales
       // reps for office staff forget to source accounts so accounts sourced as door to door with an office staff rep
@@ -1189,7 +1194,7 @@ function auditTasksCard() {
       el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: { background: red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: red ? '#DC2626' : '#B45309', minWidth: '72px', textAlign: 'center' } }, i.tag),
       el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { minWidth: '52px', textAlign: 'right', color: red ? '#DC2626' : 'var(--text)' } }, i.count != null ? Number(i.count).toLocaleString() : '…'),
       el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere' } }, i.text),
-      typeof asPick === 'function' ? asPick(i) : null,   // Reviewed by (per Isaac, Nov 25): who signed this task off
+      // (Reviewed by left the task row per Isaac, Dec 1 — "we just need it inside of the tables": it is picked row by row in the Review table.)
       click && (i.count == null || i.count > 0) ? el('button', { class: 'text-[11px] font-bold whitespace-nowrap shrink-0', style: { color: 'var(--accent)' }, onclick: click }, (showing ? 'Hide' : 'Review') + ' →') : null),
       showing ? i.detail : null];
   };
