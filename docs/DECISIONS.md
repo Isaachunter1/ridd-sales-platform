@@ -691,3 +691,6 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   about unserviced accounts by definition), the two pre-payroll checks (Passed Audit with no autopay; under the
   pricing minimum — Office Staff initials can be paid before the appointment), and the fee / add-on credit tasks
   (already tied to a visit or a ticket line).
+
+## 2026-12-01 · Marketing tab "Spend setup" renamed "Spend"
+- Per Isaac. Label only: the tab and the links that point to it.
