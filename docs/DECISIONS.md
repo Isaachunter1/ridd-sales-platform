@@ -737,3 +737,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   months later goes back to Eligible as a fresh card, attempts starting over. The clock runs from the day they were
   marked (`last_attempt_at`, else the row's last update). The open card says when they declined.
 - Follow-ups stay with the customer's card, so the next rep on the branch picks them up (already how it worked).
+
+## 2026-12-01 · Renewals board: a rep's "Renewed" must show in FieldRoutes
+- Per Isaac: Renewed is confirmed only by a Renewal-source subscription in FieldRoutes. A card a rep marked Renewed
+  with none after 14 days (`RENEWAL_UNCONFIRMED_MS`, from the day it was marked) goes back to Eligible with a red flag
+  and sits on top of the call order. Marking it Renewed again restarts the 14 days. The 14-day grace is our pick.

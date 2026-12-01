@@ -974,6 +974,14 @@ function reportingRenewals(srcRows, opts) {
   // edits. The stored row is left as it was; the next logged call overwrites it.
   const logOf = (x) => {
     const g = LOG[String(x.id)] || {};
+    // A rep's "Renewed" has to show up in FieldRoutes as a Renewal-source subscription (per Isaac, Dec 1). A customer
+    // with one is already off this list (they are the CRM cards in Renewed), so a card still here 14 days after being
+    // marked has no renewal in FieldRoutes: it goes back to Eligible, flagged, on top of the call order.
+    if (g.result === 'Renewed' || g.result === 'Resigned') {
+      const at0 = Date.parse(g.last_attempt_at || g.updated_at || '');
+      if (isNaN(at0) || Date.now() - at0 < RENEWAL_UNCONFIRMED_MS) return g;
+      return Object.assign({}, g, { result: '', _unconfirmed: String(g.last_attempt_at || g.updated_at).slice(0, 10) });
+    }
     if (!/^Not Interested/.test(String(g.result || ''))) return g;
     const at = Date.parse(g.last_attempt_at || g.updated_at || '');
     if (isNaN(at) || Date.now() - at < RENEWAL_NOTINT_BACK_MS) return g;
@@ -985,7 +993,7 @@ function reportingRenewals(srcRows, opts) {
   const STAGES = [
     { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. Follow-ups due on top, then by priority; tried in the last 2 days sinks to the bottom' },
     { key: 'No Contact',     label: 'No Contact',     emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: 'Tried, no answer — lands here as soon as the call is logged. Oldest attempt on top (ready to try again), tried today at the bottom. The 5th no answer moves them to Not Interested' },
-    { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. Cards marked CRM came in through a Renewal source automatically' },
+    { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
     { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
   ];
   const stageOf = (x) => {
@@ -1020,7 +1028,7 @@ function reportingRenewals(srcRows, opts) {
   cols.Renewed = cols.Renewed.concat(crmRenewed);
   const touched = (x) => String(logOf(x).updated_at || '');
   const _today = _renewalToday(), _now = new Date();
-  cols.Eligible.forEach(x => { const g = logOf(x); x._tier = _renewalTierOf(x, g, _today); x._lane = _renewalLane(g, _now); });
+  cols.Eligible.forEach(x => { const g = logOf(x); x._tier = _renewalTierOf(x, g, _today); x._lane = g._unconfirmed ? 0 : _renewalLane(g, _now); });
   cols.Eligible.sort((a, b) => a._lane - b._lane
     || (a._lane === 0 ? _renewalFollowUpKey(logOf(a)).localeCompare(_renewalFollowUpKey(logOf(b)))
       : a._lane === 2 ? String(_renewalLastAttempt(logOf(a)) || '').localeCompare(String(_renewalLastAttempt(logOf(b)) || ''))
@@ -1046,7 +1054,7 @@ function reportingRenewals(srcRows, opts) {
   };
   const moveTo = (x, stage) => {
     if (x.crm) return;
-    _renewalLogSave(x.id, Object.assign({ result: stage === 'Eligible' ? '' : stage }, stage === 'No Contact' || stage === 'Not Interested' ? { last_attempt_at: new Date().toISOString() } : {}));   // a drag into No Contact stamps the try so the column sorts it
+    _renewalLogSave(x.id, Object.assign({ result: stage === 'Eligible' ? '' : stage }, stage === 'No Contact' || stage === 'Not Interested' || stage === 'Renewed' ? { last_attempt_at: new Date().toISOString() } : {}));   // a drag into No Contact stamps the try so the column sorts it
     mountApp();
   };
   const dragKey = { cur: null };
@@ -1098,6 +1106,7 @@ function reportingRenewals(srcRows, opts) {
         el('span', { class: 'font-bold tabular-nums shrink-0' }, fmt.usd0(x.arv))),
       // ("no signed agreement" is off the card per Isaac, Dec 1 — it showed on a customer who does have one.)
       (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
+      g._unconfirmed ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
       // Phone on every card (per Isaac, Nov 4) — a tap-to-call link, no need to open the card first.
       el('div', { class: 'flex items-center justify-between gap-2' },
         x.phone ? phoneCopyEl(x.phone, 'text-[12px] font-black')
@@ -1234,6 +1243,7 @@ function _renewalCallback(g) { const m = /^Callback\s+(\d{4}-\d{2}-\d{2})/.exec(
 //   'Callback 2026-10-30 14:30' · 'Callback 2026-10-31 14:30 · missed 1'. Older day-only callbacks still read fine.
 function _renewalCallbackTime(g) { const m = /^Callback\s+\d{4}-\d{2}-\d{2}\s+(\d{2}:\d{2})/.exec(String((g && g.result) || '')); return m ? m[1] : ''; }
 function _renewalCallbackMisses(g) { const m = /missed\s+(\d+)/.exec(String((g && g.result) || '')); return m ? Number(m[1]) : 0; }
+const RENEWAL_UNCONFIRMED_MS = 14 * 86400000;    // a rep-marked Renewed with no Renewal-source plan in FieldRoutes after 14 days goes back to Eligible, flagged
 const RENEWAL_NOTINT_BACK_MS = 365 * 86400000;   // Not Interested returns to Eligible after 12 months
 const RENEWAL_NOANSWER_MAX = 5;      // the 5th attempt with no answer → Not interested
 const RENEWAL_CB_MAX_MISSES = 2;   // a callback that goes unanswered is re-booked twice; the third miss → back on the regular list
