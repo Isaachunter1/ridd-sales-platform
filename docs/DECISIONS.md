@@ -669,3 +669,12 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Columns that are empty for every row in the list are left out: Canceled + Cancel Reason when nothing is cancelled,
   Past Due + Balance when nobody owes. Cells sit closer together (7px side padding instead of 12px).
 - Lost: sorting or filtering by the flag from a column header.
+
+## 2026-12-01 · Reviewed by moves off the Auditing task rows and into the Review tables
+- Isaac: "you can get rid of the reviewed by here. We just need it inside of the tables."
+- The Reviewed-by pick is gone from each task row. In a task's Review table the "Fixed" tick box is now a
+  "Reviewed by" pick of an admin or auditor (the signed-in one first). Picking a name checks the row off exactly as
+  the box did (the row greys and the task drops it from its count) and records who and when; "Clear" brings it back.
+  Others see the name, read-only. Stored beside the ticks: review_marks[task].who[account] = { id, n, at, setBy }.
+- Rows ticked before this have no name and read "Reviewed". The task-level sign-offs saved since Nov 25
+  (app_settings audit_signoffs) are left in place, no longer shown.
