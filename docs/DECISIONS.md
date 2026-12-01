@@ -871,3 +871,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: each competition has its own hit rate (`labor.hits[key]`, 100% unless set), typed in the month its cost is
   booked, and it applies to prize pools as well as per-rep prizes. The single hit-rate box and the "Budget at 1% of
   revenue" row and box are removed.
+
+## 2026-12-01 · Media Plan: annual competitions are their own section
+- Per Isaac: no "stipends paid" count. An Annual competitions block under Incentives shows Golden Phone and Loyalty
+  Royalty as two lines, each a monthly amount (`labor.gp`, `labor.lr`; $300 unless changed, $0 for a year nobody
+  earned it), paid in the year after the win. They add into wages & incentives and total acquisition cost.

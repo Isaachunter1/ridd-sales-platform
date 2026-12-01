@@ -556,10 +556,15 @@ function mktgPlanView() {
     // revenue (1%) stays as the budget line to read them against. A month typed by hand still wins.
     const _roleN = (roles) => (state.allProfiles || []).filter(p2 => p2 && p2.is_active !== false && roles.includes(String(p2.role || ''))).length;
     const isN = _roleN(['rep_office', 'rep_office_lead']), loyN = _roleN(['rep_loyalty', 'rep_loyalty_lead']);
-    const _lb = P.labor || {}, stip = _lb.stipends != null && _lb.stipends !== '' ? Number(_lb.stipends) || 0 : 2;
-    const CC = mkpCompCost(isN, loyN, _lb.hits, stip);
+    const _lb = P.labor || {};
+    const CC = mkpCompCost(isN, loyN, _lb.hits, 0);
     const incProj = MON.map((_, i) => LB.incTyped[i] != null ? LB.incTyped[i] : CC.m[i]);
-    const laborP = MON.map((_, i) => LB.wagesP[i] + incProj[i]);
+    // Annual competitions are their own section (per Isaac, Dec 1 — in place of a "stipends paid" count): Golden Phone
+    // and Loyalty Royalty each pay last year's winner a monthly stipend this year. $300 a month each unless changed;
+    // set one to $0 for a year nobody earned it.
+    const amtOf = (v) => v != null && v !== '' ? Math.max(0, Number(v) || 0) : MKP_STIPEND_MONTH;
+    const gpAmt = amtOf(_lb.gp), lrAmt = amtOf(_lb.lr), annualP = MON.map(() => gpAmt + lrAmt);
+    const laborP = MON.map((_, i) => LB.wagesP[i] + incProj[i] + annualP[i]);
     const allP = MON.map((_, i) => C.total[i] + laborP[i]);
     // Reps needed (per Isaac, Dec 1): the month's sales needed ÷ the sales one rep closes in a month. That figure is
     // typed, or — left blank — read from what reps actually did: the last three closed months, sales per rep among reps
@@ -578,7 +583,9 @@ function mktgPlanView() {
     const payBox = el('div', { class: 'flex flex-col gap-1.5' },
       stack('% of revenue', inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)')),
       stack('Sales / rep / mo', perBox));
-    const incBox = stack('Stipends paid', inp('labStip', plain(stip), (x) => setLab(L => { L.stipends = x; }), 66, 'Annual winners from LAST year being paid $300 a month this year (Golden Phone, Loyalty Royalty): 0, 1 or 2'));
+    const annBox = el('div', { class: 'flex flex-col gap-1.5' },
+      stack('Golden Phone / mo', inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 66, 'Monthly stipend paid this year to LAST year\u2019s Golden Phone winner (Inside Sales). $0 if nobody earned it.')),
+      stack('Loyalty Royalty / mo', inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 66, 'Monthly stipend paid this year to LAST year\u2019s Loyalty Royalty winner. $0 if nobody earned it.')));
     const nW = (started ? 2 : 1) + (LB.wage ? 1 : 0), nI = started ? 2 : 1;
     const rows = [
       ...group('Wages', null, inCell(payBox, nW), [
@@ -586,13 +593,16 @@ function mktgPlanView() {
         started ? { label: 'Reps selling (10+ sales)', vals: repsAct, act: true, f: plain, total: Math.max(0, ...repsAct.map(v => v || 0)) } : null,
         { label: 'Projected', vals: LB.wagesP },
         started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal. Reps needed = sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '; the year column is the peak month. Actual wages = Spend \u2192 Wages.' }),
-      ...group('Incentives', null, inCell(incBox, nI), [
+      ...group('Incentives', null, null, [
         { label: 'Competitions', vals: CC.names.map(a2 => a2.join(' + ')), total: '', soft: true, f: (v) => v ? el('span', { class: 'text-[10px]', style: { whiteSpace: 'normal', lineHeight: '1.15', display: 'inline-block' } }, v) : '' },
         // Hit rate by competition (per Isaac, Dec 1): a box in the month each competition's cost is booked.
         { label: 'Hit rate', vals: CC.booked.map(k => k ? CC.hitOf(k) : null), total: '', f: (v) => v == null || v === '' ? '' : plain(v) + '%',
           edit: { id: 'labH', fmt: (v) => plain(v) + '%', only: (i) => !!CC.booked[i], tip: 'share of this competition\u2019s full payout you expect to pay (100% = all of it)', fn: (i, x) => setLab(L => { const h = Object.assign({}, L.hits || {}); h[CC.booked[i]] = x; L.hits = h; }) } },
         { label: 'Projected', vals: incProj, edit: { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
-        started ? { label: 'Actual', vals: actI, act: true, cmp: incProj } : null], { blank: true, tip: 'Projected = the set competitions: prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 each competition\u2019s hit rate' + (CC.stipendMonth ? ', plus ' + fmt.usd0(CC.stipendMonth) + ' a month in annual stipends' : '') + '. A month typed by hand wins. Actual = Spend \u2192 Incentives.' }),
+        started ? { label: 'Actual', vals: actI, act: true, cmp: MON.map((_, i) => incProj[i] + annualP[i]) } : null], { blank: true, tip: 'Projected = the set competitions: prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 each competition\u2019s hit rate. A month typed by hand wins. Actual = Spend \u2192 Incentives, and is paced against these plus the annual competitions below.' }),
+      ...group('Annual competitions', null, inCell(annBox, 2), [
+        { label: 'Golden Phone', vals: MON.map(() => gpAmt) },
+        { label: 'Loyalty Royalty', vals: MON.map(() => lrAmt) }], { tip: 'The annual prize is a monthly stipend paid over the year AFTER it is won, so this year carries last year\u2019s winners.' }),
       ...group('Total acquisition cost', null, null, [
         { label: 'Projected', vals: allP },
         started ? { label: 'Actual', vals: actAll, act: true, cmp: allP } : null,
