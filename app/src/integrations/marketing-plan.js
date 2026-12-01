@@ -30,10 +30,10 @@ const MKP_DEFAULT_2027 = {
   lsa: [12708, 12263, 22565, 46428, 52655, 71550, 105217, 91744, 64054, 53375, 31625, 15250],
   // Share of the flexible pool. ch = the app's channel the actuals are read from ('' = everything not named here).
   mix: [
-    { n: 'Facebook / Meta', ch: 'Facebook', s: 34 }, { n: 'DoLead (pay per lead)', ch: 'DoLead', s: 18, cpl: 60 },
+    { n: 'Facebook', ch: 'Facebook', s: 34 }, { n: 'DoLead', ch: 'DoLead', s: 18, cpl: 60 },
     { n: 'Google Ads — Search', ch: 'Google Ads', s: 8 }, { n: 'Google Ads — P Max', ch: 'Google Ads', s: 4 },
-    { n: 'Service Direct (pay per call)', ch: 'Service Direct', s: 8 }, { n: 'Angi / HomeAdvisor', ch: 'Angi', s: 5 },
-    { n: 'Baton (referral network)', ch: 'Baton', s: 5 }, { n: 'ElectGen', ch: 'ElectGen', s: 3, cpl: 250, per: 'job' }],   // $250 a job, not per lead (per Isaac, Nov 25)
+    { n: 'Service Direct', ch: 'Service Direct', s: 8 }, { n: 'Angi', ch: 'Angi', s: 5 },
+    { n: 'Baton', ch: 'Baton', s: 5 }, { n: 'ElectGen', ch: 'ElectGen', s: 3, cpl: 250, per: 'job' }],   // $250 a job, not per lead (per Isaac, Nov 25)
   // (No "New channels & tests" line — per Isaac, Nov 25: whatever the channels don't take is shown as Left over.)
 };
 const MKP_LSA_CH = 'Google Local Services';
@@ -58,6 +58,11 @@ function _mkpFixed(P) {
     return { n: name, amt: a, m: ov, mm: Array.from({ length: 12 }, (_, i) => ov && ov[i] != null ? ov[i] : a) }; };
   if (P && Array.isArray(P.fixed)) return P.fixed.map(f => row(String((f && f.n) || 'Fixed cost'), f && f.amt, f && f.m));
   return [row('Agency flat fee', P && P.fee, null)];
+}
+// Channel names as shown (per Isaac, Dec 1 — "I know what they are"): no description in brackets after the name,
+// "Facebook / Meta" is Facebook, "Angi / HomeAdvisor" is Angi. Display only; a saved plan keeps what it holds.
+function _mkpShortName(n) {
+  return String(n || '').replace(/Performance Max/i, 'P Max').replace(/\s*\([^)]*\)\s*$/, '').replace(/^Facebook\s*\/\s*Meta$/i, 'Facebook').replace(/^Angi\s*\/\s*HomeAdvisor$/i, 'Angi').trim();
 }
 function mkpPlan(year) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
@@ -91,7 +96,7 @@ function mkpCalc(P) {
   // budget and when", reallocating month over month on performance). A by-month channel carries twelve percents in
   // mix[].sm; its dollars are still that month's pool × the percent, so they move with the goal like everything else.
   const rows = (P.mix || []).map(r => { const bm = Array.isArray(r.sm) && r.sm.length === 12, sm = bm ? r.sm.map(n) : null;
-    return { n: String(r.n || '').replace(/Performance Max/i, 'P Max'), ch: r.ch || '',   // shown short (per Isaac, Nov 25), whatever the saved plan calls it
+    return { n: _mkpShortName(r.n), ch: r.ch || '',   // shown short (per Isaac, Nov 25 + Dec 1), whatever the saved plan calls it
       bm, sm, s: bm ? 0 : n(r.s), m: M.map(i => poolM[i] * (bm ? sm[i] : n(r.s)) / 100) }; });
   const goal = M.map(i => n(P.target) * curve[i]);
   const subs = goal.map(g => n(P.acv) > 0 ? g / n(P.acv) : 0), leads = subs.map(s => n(P.close) > 0 ? s / n(P.close) : 0);
