@@ -622,3 +622,22 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Now the card's number and its drill are every active recurring subscription in scope (reportingFilters isRecurring
   + isActive — the same rule Active ARR and Customers Active use). The cohort figure moved to the line under it.
 - Subscriptions Serviced is unchanged (still the new-serviced cohort).
+
+## 2026-12-01 · Attribution audit: last REAL touch, and a task for no source / Door to Door on Office Staff sales
+- Isaac: "do another audit … make sure it's as accurate as possible and backed by activity in Pest AI so I can go make
+  changes. … accounts sourced as door to door with an office staff rep are wrong, and then anything sourced as N/A is
+  wrong too."
+- mkdPestAiLookup now picks the last REAL touch on or before the sale day: touches are read on the Eastern calendar
+  day (Pest AI stamps UTC, so evening leads were being thrown out as "after the sale"), ordered by time within a day,
+  and a touch that is not a source (Local Presence, Voice AI line, PestBooker, "not a lead", blank) is stepped over
+  instead of ending the check. Returns oTime (the UTC stamp) and oReal as well.
+- New Auditing task "No source, or Door to Door, on an Office Staff sale" (this month and last): blank, N/A, Door to
+  Door, Miscellaneous or Unknown Source on a booked Office Staff sale is flagged whatever Pest AI holds. Each row says
+  what to set: the Pest AI last touch within 30 days (label, time, stage); or "Organic unless you know otherwise"
+  when there is none; or, for a customer who already held a plan, that it is an add-on sale and last touch does not
+  apply. Shown ahead of the FieldRoutes vs Pest AI and PestBooker tasks.
+- One-off file sent to Isaac (not in the repo): 111 Office Staff sales Oct 1 – Dec 1 — 12 no source, 9 Door to Door,
+  11 not-a-source, 79 where FieldRoutes and Pest AI disagree (54 with the card in Sold). Of 1,432 sales checked, 808
+  agree, 446 have no Pest AI lead with a source in the 30 days before, 67 are existing customers.
+- Limits stated to Isaac: Pest AI keeps only a card's CURRENT source for anything before Nov 30 (source history starts
+  then), so a source changed after the sale cannot be told apart; matching is by phone or email.

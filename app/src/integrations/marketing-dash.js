@@ -155,21 +155,32 @@ function mkdPestAiLookup(r) {
   const L = (i) => (typeof i === 'number' ? (i >= 0 ? lab[i] : '') : i) || '';
   const sold = String(r.sold_date || '').slice(0, 10);
   const days = (d) => Math.round((Date.parse(sold) - Date.parse(String(d).slice(0, 10))) / 86400000);
-  const o = opps.find(x => String(x[0]).slice(0, 10) <= sold) || opps[0] || null;
+  const prov = (s) => { const v = s && typeof ghlProviderOf === 'function' ? ghlProviderOf(s) : ''; return v === GHL_NOT_LEAD ? 'not a lead' : v; };
+  // The lead behind the sale = the LAST REAL touch on or before the sale day (Dec 1 accuracy pass, per Isaac — "make
+  // sure it's as accurate as possible and backed by activity in Pest AI"). Three things the old pick got wrong:
+  //   · Pest AI stamps cards in UTC, so an evening lead read as the NEXT day and was thrown out as "after the sale" —
+  //     each touch is now read on the Eastern calendar day it happened;
+  //   · two touches on one day were taken in file order — now the later time wins;
+  //   · when the latest touch was not a source (Local Presence callback number, the Voice AI line, PestBooker, a
+  //     "not a lead" label, no source) the sale was skipped — now it steps back to the last touch that IS a source.
+  // If the person has no real-source touch before the sale, the old pick stands so the row still says what is there.
+  const dayOf = (x) => (typeof _mkpLocalDay === 'function' ? _mkpLocalDay(String(x[0]).slice(0, 10), x[4] || '', '') : String(x[0]).slice(0, 10));
+  const isReal = (x) => { const l = L(x[1]); if (!l || /^null$/i.test(l)) return false; if ((typeof MKP_NOT_A_SOURCE !== 'undefined' && MKP_NOT_A_SOURCE.test(l)) || /voice ai/i.test(l) || /^\s*pest\s*booker\b/i.test(l)) return false; const v = prov(l); return v !== 'not a lead' && v !== 'PestBooker'; };
+  const before = opps.filter(x => dayOf(x) <= sold).sort((a, b) => (String(b[0]).slice(0, 10) + ' ' + (b[4] || '')).localeCompare(String(a[0]).slice(0, 10) + ' ' + (a[4] || '')));
+  const o = before.find(isReal) || before[0] || opps[0] || null;
   const c = contacts[0] || null;
   const oSrc = o ? L(o[1]) : '', cSrc = c ? L(c[1]) : '';
-  const prov = (s) => { const v = s && typeof ghlProviderOf === 'function' ? ghlProviderOf(s) : ''; return v === GHL_NOT_LEAD ? 'not a lead' : v; };
   const want = typeof _mklSaleChannel === 'function' ? _mklSaleChannel(r) : (r.subscription_source || '');
   let fix;
   if (!o && !c) fix = 'Not in Pest AI — add the lead with source ' + want;
   else if (!o) fix = 'Contact only (created ' + String(c[0]).slice(0, 10) + '), no opportunity — open one with source ' + want;
-  else if (String(o[0]).slice(0, 10) > sold) fix = 'Opportunity made after the sale (' + String(o[0]).slice(0, 10) + ')';
+  else if (dayOf(o) > sold) fix = 'Opportunity made after the sale (' + String(o[0]).slice(0, 10) + ')';
   else if (days(o[0]) > 180) fix = 'Only an old opportunity (' + String(o[0]).slice(0, 10) + ', ' + days(o[0]) + ' days before) — Pest AI reused it; needs a new opportunity with source ' + want;
   else if (!oSrc) fix = 'Opportunity has no source — set it to ' + want;
   else if (prov(oSrc) === 'not a lead' || prov(oSrc) === oSrc && typeof mkmChannelSet === 'function' && mkmChannelSet() && !mkmChannelSet().has(oSrc)) fix = 'Source "' + oSrc + '" isn’t mapped to a channel — change it to ' + want + ' (or map it on the Marketing to-do card)';
   else if (prov(oSrc) !== want) fix = 'They disagree: FieldRoutes says ' + want + ', Pest AI\u2019s last touch says ' + prov(oSrc) + (prov(oSrc) !== oSrc ? ' (source "' + oSrc + '")' : '') + '. Last touch wins, so set FieldRoutes to ' + prov(oSrc) + ' \u2014 unless the Pest AI source is the wrong one, then fix it there.';
   else fix = 'Matches (' + oSrc + ') — left out by a lead rule (current customer / repeat within 30 days)';
-  return { contacts: contacts.length, opps: opps.length, cDate: c ? String(c[0]).slice(0, 10) : '', cSrc, oDate: o ? String(o[0]).slice(0, 10) : '', oSrc, oCh: oSrc ? prov(oSrc) : '',
+  return { contacts: contacts.length, opps: opps.length, cDate: c ? String(c[0]).slice(0, 10) : '', cSrc, oDate: o ? dayOf(o) : '', oTime: o ? String(o[0]).slice(0, 10) + ' ' + (o[4] || '') + ' UTC' : '', oReal: !!(o && isReal(o)), oSrc, oCh: oSrc ? prov(oSrc) : '',
     oStatus: o ? String(o[5] || '') : '', oStage: o && o[6] != null && o[6] >= 0 ? (stages[o[6]] || '') : '', want, fix };
 }
 function mkdOpenNoLead(title, rows) {
