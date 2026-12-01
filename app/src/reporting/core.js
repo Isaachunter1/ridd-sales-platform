@@ -793,6 +793,11 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
       onchange: (e) => { rvSetId(rv.key, id, e.target.checked); rv._touch(); const tr = e.target.closest('tr'); if (tr) tr.style.opacity = e.target.checked ? '.45' : '1'; } })); };
 
   const hasFlags = rows.some(r => r._flagReason);
+  // Fit the pop-up without a sideways slider (per Isaac, Dec 1): columns that are empty for every row are left out
+  // (cancel date + reason when nothing is cancelled, past due + balance when nobody owes), cells sit closer together,
+  // and the flag is one red line under its row instead of a narrow column that wrapped to six lines.
+  const hasCancel = rows.some(r => r.subscription_date_canceled || String(r.subscription_cancellation_reason || '').trim());
+  const hasDue = rows.some(r => (Number(r.days_past_due) || 0) > 0 || (Number(r.responsible_balance) || 0) > 0);
   const hasLoc = rows.some(r => r.state || r.zip_code);   // location columns (fixing CRM addresses)
   const totalContract = rows.reduce((s, r) => s + (Number(r.subscription_contract_value) || 0), 0);
   const totalArv      = rows.reduce((s, r) => s + (Number(r.annual_recurring_value) || 0), 0);
@@ -825,9 +830,10 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     { key: 'status',       label: 'Status',          align: 'left',  type: 'str', get: r => (r.subscription_status || '').toLowerCase() },
     // Cancel date + reason sit right after Status (per Isaac, Oct 14) so they
     // show without scrolling. (Svcs dropped — the same number as Appts.)
+    ...(hasCancel ? [
     { key: 'canceled',     label: 'Canceled',        align: 'left',  type: 'str', get: r => r.subscription_date_canceled || '' },
     { key: 'reason',       label: 'Cancel Reason',   align: 'left',  type: 'str', get: r => String(r.subscription_cancellation_reason || '').toLowerCase() },
-    ...(hasFlags ? [{ key: 'flag', label: 'Flag', align: 'left',  type: 'str', get: r => (r._flagReason || '').toLowerCase() }] : []),
+    ] : []),
     // Money + tenure block (per Isaac, Sep 2026): ARR (FieldRoutes' annual
     // recurring value), contract, initial $, recurring $ per service (from
     // the CRM once synced, else ARR ÷ services-per-year from the frequency),
@@ -840,8 +846,10 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     { key: 'autopay',      label: 'Autopay',         align: 'left',  type: 'str', get: r => _drillAutopay(r) ? 'yes' : 'no' },
     { key: 'sold',         label: 'Sold',            align: 'left',  type: 'str', get: r => r.sold_date || '' },
     { key: 'initial',      label: 'Initial Service', align: 'left',  type: 'str', get: r => _drillInitial(r).iso },
+    ...(hasDue ? [
     { key: 'pastdue',      label: 'Past Due',        align: 'right', type: 'num', get: r => Number(r.days_past_due) || 0 },
     { key: 'balance',      label: 'Balance',         align: 'right', type: 'num', get: r => Number(r.responsible_balance) || 0 },
+    ] : []),
   ];
 
   let sortKey = 'arv';   // default: largest ARR first
@@ -892,7 +900,7 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     });
   };
 
-  const rowFor = (r, i) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', opacity: rv && rvHasId(rv.key, String(rv.idOf(r))) ? '.45' : '1' } },
+  const rowFor = (r, i) => [el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', opacity: rv && rvHasId(rv.key, String(rv.idOf(r))) ? '.45' : '1' } },
     rvCell(r),
     el('td', { class: 'px-3 py-2 text-right tabular-nums', style: { color: 'var(--text-subtle)' } }, String((i || 0) + 1)),
     el('td', { class: 'px-3 py-2' },
@@ -905,12 +913,8 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     el('td', { class: 'px-3 py-2' }, r.subscription || '—'),
     el('td', { class: 'px-3 py-2' }, r.subscription_source || '—'),
     el('td', { class: 'px-3 py-2' }, r.subscription_status || '—'),
-    el('td', { class: 'px-3 py-2 whitespace-nowrap' }, r.subscription_date_canceled ? fmtDate(r.subscription_date_canceled) : '—'),
-    el('td', { class: 'px-3 py-2', style: { minWidth: '140px', maxWidth: '240px', whiteSpace: 'normal', lineHeight: '1.3' } }, r.subscription_cancellation_reason || '—'),
-    hasFlags && el('td', { class: 'px-3 py-2' },
-      r._flagReason
-        ? el('span', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' } }, r._flagReason)
-        : '—'),
+    hasCancel && el('td', { class: 'px-3 py-2 whitespace-nowrap' }, r.subscription_date_canceled ? fmtDate(r.subscription_date_canceled) : '—'),
+    hasCancel && el('td', { class: 'px-3 py-2', style: { minWidth: '120px', maxWidth: '220px', whiteSpace: 'normal', lineHeight: '1.3' } }, r.subscription_cancellation_reason || '—'),
     el('td', { class: 'px-3 py-2 text-right tabular-nums' },
       r.annual_recurring_value != null ? '$' + Math.round(r.annual_recurring_value).toLocaleString() : '—'),
     el('td', { class: 'px-3 py-2 text-right tabular-nums' }, r.initial_price != null && r.initial_price !== '' ? '$' + Math.round(Number(r.initial_price)).toLocaleString() : '—'),
@@ -920,12 +924,16 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     el('td', { class: 'px-3 py-2' }, _drillAutopay(r) ? el('span', { style: { color: 'var(--ok)' } }, 'Yes') : el('span', { style: { color: 'var(--text-subtle)' } }, 'No')),
     el('td', { class: 'px-3 py-2' }, fmtDate(r.sold_date)),
     (() => { const x = _drillInitial(r); return el('td', { class: 'px-3 py-2 whitespace-nowrap', title: x.scheduled ? 'Initial booked for this date \u2014 not done yet' : '' }, x.iso ? (x.scheduled ? el('span', { style: { color: 'var(--accent)' } }, fmtDate(x.iso), el('span', { class: 'text-[10px] font-semibold ml-1', style: { color: 'var(--text-muted)' } }, 'scheduled')) : fmtDate(x.iso)) : '\u2014'); })(),
-    el('td', {
+    hasDue && el('td', {
       class: 'px-3 py-2 text-right tabular-nums',
       style: { color: (Number(r.days_past_due) || 0) > 0 ? '#DC2626' : 'var(--text-muted)' },
     }, r.days_past_due ? r.days_past_due + 'd' : '—'),
-    el('td', { class: 'px-3 py-2 text-right tabular-nums', style: { color: (Number(r.responsible_balance) || 0) > 0 ? '#DC2626' : 'var(--text-muted)' } }, (Number(r.responsible_balance) || 0) > 0 ? '$' + Math.round(Number(r.responsible_balance)).toLocaleString() : '—'),
-  );
+    hasDue && el('td', { class: 'px-3 py-2 text-right tabular-nums', style: { color: (Number(r.responsible_balance) || 0) > 0 ? '#DC2626' : 'var(--text-muted)' } }, (Number(r.responsible_balance) || 0) > 0 ? '$' + Math.round(Number(r.responsible_balance)).toLocaleString() : '—'),
+  ),
+  // The flag, on its own line under the row it belongs to.
+  hasFlags && r._flagReason ? el('tr', { style: { opacity: rv && rvHasId(rv.key, String(rv.idOf(r))) ? '.45' : '1' } },
+    el('td', { colspan: cols.length, class: 'pb-2 text-[11px] font-semibold', style: { color: '#DC2626', paddingTop: '0', paddingLeft: rv ? '84px' : '44px', whiteSpace: 'normal', lineHeight: '1.3' } }, '\u2691 ' + r._flagReason)) : null,
+  ].filter(Boolean);
 
   const tbody = el('tbody', {});
   const moreBar = el('div', { class: 'flex items-center justify-center gap-3 p-3 text-xs', style: { borderTop: '1px solid var(--border)', display: 'none' } });
@@ -933,7 +941,7 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
   const renderRows = () => {
     if (!sortedCache) sortedCache = computeSorted();
     const shown = Math.min(renderLimit, sortedCache.length);
-    tbody.replaceChildren(...sortedCache.slice(0, shown).map(rowFor));
+    tbody.replaceChildren(...sortedCache.slice(0, shown).flatMap((r, i) => rowFor(r, i)));
     moreBar.replaceChildren();
     moreBar.style.display = (sortedCache.length > RENDER_PAGE) ? 'flex' : 'none';
     if (sortedCache.length > shown) {
@@ -1104,7 +1112,8 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     rows.length === 0
       ? el('div', { class: 'p-12 text-center text-sm text-muted-' }, 'No rows in this slice.')
       : el('div', { class: 'overflow-auto flex-1', style: { borderTop: '1px solid var(--border)' } },
-          el('table', { class: 'w-full text-xs' },
+          el('style', {}, '.drill-tight th, .drill-tight td { padding-left: 7px; padding-right: 7px; }'),
+          el('table', { class: 'w-full text-xs drill-tight' },
             el('thead', { class: 'text-[10px] uppercase tracking-wider sticky top-0', style: { background: 'var(--card-2)', color: 'var(--text-muted)' } },
               headRow,
             ),
