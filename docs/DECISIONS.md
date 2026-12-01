@@ -816,3 +816,11 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac: wages project at 15% of each month's new-revenue goal and incentives at 1%. Both percents can be changed
   on the table (`labor.comm`, `labor.incPct`); a month's incentives can be typed over the percent, and a per-rep amount
   can be added on top of the wages percent (the Reps line appears once one is set).
+
+## 2026-12-01 · Projections: Google Local Services is a percent of the month's media pool
+- Per Isaac: the Local Services dollars by month were estimates too, so they are now percents. A month's media pool is
+  (budget less fixed costs) × that month's share of the seasonal curve; Local Services takes `lsaPct[i]` of it and the
+  channels share the rest. Saved plans holding the old dollars are read as the percents those dollars come to.
+- Effect: Local Services dollars are unchanged until a percent or the goal changes, and they now move with the goal.
+  Each channel's YEAR total is unchanged, but its month-by-month split shifted, because the channels now get the
+  month's pool less that month's Local Services (before: the year's leftover spread by the curve).

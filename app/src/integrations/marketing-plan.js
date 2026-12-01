@@ -82,15 +82,18 @@ function mkpCalc(P) {
   if (mkpCalc._m && mkpCalc._m.P === P) return mkpCalc._m.v;
   const n = (v) => Number(v) || 0, M = Array.from({ length: 12 }, (_, i) => i);
   const curve = M.map(i => n((P.curve || [])[i]) / 100), curveSum = curve.reduce((a, b) => a + b, 0);
-  const lsaBase = M.map(i => n((P.lsa || [])[i])), lsaBaseSum = lsaBase.reduce((a, b) => a + b, 0);
-  // New-location LSA dollars follow the LSA plan's own monthly shape (as on the sheet).
-  const lsa = M.map(i => lsaBase[i]);   // the "LSA for new locations" add-on is gone (per Isaac, Dec 1); a saved amount no longer counts
-  const lsaYear = lsa.reduce((a, b) => a + b, 0);
+  // Google Local Services is a percent of each month's media pool (per Isaac, Dec 1 — "back the $ by month into a %";
+  // the dollars were estimates too). The month's media pool = (budget − fixed costs) × that month's share of the curve;
+  // Local Services takes lsaPct[i] of it and the channels share the rest. A plan that only holds the old dollars by
+  // month (lsa) is read as the percents those dollars come to, so nothing moves until a percent is changed.
   const fixed = _mkpFixed(P), fee = M.map(i => fixed.reduce((a, f) => a + f.mm[i], 0));
   const feeYear = fee.reduce((a, b) => a + b, 0), feeMonth = feeYear / 12, feeVaries = fee.some(v => Math.abs(v - fee[0]) > 0.5);
-  const budget = n(P.target) * n(P.ratio), pool = budget - feeYear - lsaYear;
+  const budget = n(P.target) * n(P.ratio), media = budget - feeYear, mediaM = M.map(i => media * curve[i]);
+  const lsaBase = M.map(i => n((P.lsa || [])[i]));
+  const lsaPct = Array.isArray(P.lsaPct) && P.lsaPct.length === 12 ? P.lsaPct.map(n) : M.map(i => mediaM[i] > 0 ? lsaBase[i] / mediaM[i] * 100 : 0);
+  const lsa = M.map(i => mediaM[i] * lsaPct[i] / 100), lsaYear = lsa.reduce((a, b) => a + b, 0);
+  const poolM = M.map(i => mediaM[i] - lsa[i]), pool = poolM.reduce((a, b) => a + b, 0);
   const mixSum = (P.mix || []).reduce((a, r) => a + (Array.isArray(r.sm) && r.sm.length === 12 ? 0 : n(r.s)), 0);
-  const poolM = M.map(i => pool * curve[i]);
   // A channel's share of the pool is either ONE percent for the year (every month the same share, so its dollars follow
   // the seasonal curve) or a percent typed FOR EACH MONTH (per Isaac, Dec 1 — "I just need to adjust who is getting the
   // budget and when", reallocating month over month on performance). A by-month channel carries twelve percents in
@@ -126,7 +129,7 @@ function mkpCalc(P) {
   const incTyped = M.map(i => { const x = (LB.inc || [])[i]; return x == null || x === '' ? null : n(x); });
   const incP = M.map(i => incTyped[i] != null ? incTyped[i] : goal[i] * incPct / 100);
   const wagesP = M.map(i => reps[i] * n(LB.wage) + goal[i] * comm / 100), laborP = M.map(i => wagesP[i] + incP[i]);
-  const v = { lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media: budget - feeYear, mediaM: M.map(i => lsa[i] + poolM[i]), curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+  const v = { lsaPct, lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media, mediaM, curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
   mkpCalc._m = { P, v }; return v;
 }
@@ -232,7 +235,8 @@ function mktgPlanView() {
   const canEdit = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const P0 = mkpPlan(year);
+  const P0 = (() => { const p = mkpPlan(year); if (!p || (Array.isArray(p.lsaPct) && p.lsaPct.length === 12)) return p;
+    const c = mkpCalc(p); return Object.assign({}, p, { lsaPct: c.lsaPct.map(v => Math.round(v * 100) / 100) }); })();   // Local Services as percents (see mkpCalc)
   // While the goal slider is being dragged the page shows the plan at that goal without saving it (state._mkpPreview);
   // letting go saves.
   const _pv = state._mkpPreview && state._mkpPreview.year === year ? Number(state._mkpPreview.target) : null;
@@ -378,8 +382,10 @@ function mktgPlanView() {
   const calHead = el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' },
     started ? el('span', { class: 'text-[10px] font-normal', style: muted }, spendOff ? 'QuickBooks spend isn’t loaded, so actual spend is blank' : 'Actual lines are coloured by pace against the projected line') : null,
     el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#15803D' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left over')));
-  const heads = [th('Channel'), th('Share', true, 'A percent of the media pool after Google Local Services: one percent for the whole year, or \u201cby month\u201d to give the channel a different share each month'), th('Cost', true, 'Fixed costs: the flat fee per month. Channels: average cost per lead (or per job for channels paid per sale); empty = not counted in what the spend buys'), th('Line')];
-  const lsaLines = four(C.lsa, [MKP_LSA_CH], null, { id: 'lsam', fn: (i, x) => edit(n2 => { const L = Array.from({ length: 12 }, (_, k) => Number((n2.lsa || [])[k]) || 0); L[i] = x; n2.lsa = L; }) }), lsaN = lsaLines.filter(Boolean).length;
+  const heads = [th('Channel'), th('Share', true, 'Google Local Services: a percent of each month\u2019s media pool. The other channels: a percent of what is left after it \u2014 one percent for the whole year, or \u201cby month\u201d for a different share each month'), th('Cost', true, 'Fixed costs: the flat fee per month. Channels: average cost per lead (or per job for channels paid per sale); empty = not counted in what the spend buys'), th('Line')];
+  const pc1 = (v) => (Math.round(v * 10) / 10) + '%', lsaYearPct = C.media > 0 ? C.lsaYear / C.media * 100 : 0;
+  const lsaLines = [{ label: 'Share of media pool', vals: C.lsaPct, f: pc1, total: lsaYearPct, edit: { id: 'lsap', fmt: pc1, tip: 'Local Services\u2019 share of this month\u2019s media pool', fn: (i, x) => edit(n2 => { const L = Array.from({ length: 12 }, (_, k) => Number((n2.lsaPct || C.lsaPct)[k]) || 0); L[i] = x; n2.lsaPct = L; }) } },
+    ...four(C.lsa, [MKP_LSA_CH])], lsaN = lsaLines.filter(Boolean).length;
   const otherTip = otherKeys.length ? 'Channels with spend that the plan does not name: ' + otherKeys.join(', ') : '';
   const leftF = (v) => el('span', { style: { color: v < -0.5 ? '#DC2626' : v > 0.5 ? '#15803D' : 'var(--text-muted)', fontWeight: '700' } }, usd(v));
   // P&L layout (per Isaac, Dec 1): FIXED COSTS on top (one line per agency fee, flat by month), VARIABLE COSTS · MEDIA
@@ -413,8 +419,8 @@ function mktgPlanView() {
         [{ label: P_SPEND, vals: C.fee }, started ? { label: A_SPEND, vals: actOf([agencyCh], false), act: true, cmp: C.fee } : null], { strong: true, band: true, tip: 'Fixed costs have no channel of their own, so they have no revenue lines. Actual spend is everything counted as ' + agencyCh + ' in QuickBooks.' }),
       sect('Variable costs \u00b7 media', 'Budget less fixed costs, spread by the seasonal curve'),
       ...group('Media pool', null, null, [{ label: P_SPEND, vals: C.mediaM, total: C.media }], { strong: true, band: true, tip: 'Budget \u2212 fixed costs: Google Local Services plus the channels below' }),
-      ...group('Google Local Services', el('td', { rowspan: lsaN, class: 'px-2 py-1.5 text-left whitespace-nowrap align-top', title: 'Planned in dollars by month' + (lsaShare == null ? '' : ' \u2014 ' + pct(lsaShare, 0) + ' of the media pool for the year') },
-          el('div', { class: 'text-[11px] font-semibold', style: muted }, '$ by month')),
+      ...group('Google Local Services', el('td', { rowspan: lsaN, class: 'px-2 py-1.5 text-left whitespace-nowrap align-top', title: 'Its share of the year\u2019s media pool, from the months typed' },
+          el('div', { class: 'text-[11px] font-semibold tabular-nums', style: muted }, pc1(lsaYearPct))),
         inCell(cplBox('lsaCpl', C.lsaCpl, MKP_LSA_CH, (x) => edit(n => { n.lsaCpl = x; })), lsaN), lsaLines, { indent: true }),
       // ("Left for the channels" row removed per Isaac, Dec 1 — Local Services is one always-on channel among several;
       // what nobody has taken is the Left over line at the bottom.)
