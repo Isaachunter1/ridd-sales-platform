@@ -756,3 +756,12 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 ## 2026-12-01 · Media plan: "LSA for new locations / year" removed
 - Per Isaac: the lever is not needed. The field is gone and the plan no longer adds it to the Google Local Services row
   (it was $0), so a saved amount cannot count without a field to see it.
+
+## 2026-12-01 · Media plan reads like a P&L: fixed costs on top, variable media underneath
+- Per Isaac: Fixed costs is its own section with one line per agency fee (name and flat $ per month, add or remove
+  lines), so a second agency such as Gravitate can be added. Saved as `fixed: [{ n, amt }]`; `fee` is kept as their sum
+  so older readers still work. A plan saved before this reads as one "Agency flat fee" line.
+- Google Local Services moved under Variable costs · media. Its dollars are still the plan typed by month; the channels
+  share what the media pool has left after it. No channel's dollars changed with the move.
+- Media pool = budget less fixed costs. Adding a fixed cost takes it out of the pool, so every channel's dollars drop
+  in proportion unless the budget ratio is raised.
