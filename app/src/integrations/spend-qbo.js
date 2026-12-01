@@ -91,7 +91,7 @@ function spqAskNewVendor() { const n = window.prompt('New vendor / channel name 
 // sync keeps (state.sources): every source that is visible in FieldRoutes, sits in the Office Staff department and is
 // somebody we pay — under its channel name. Plus the channels added by hand here or on the Media plan, and the three
 // ad platforms. The fixed list only stands in until the sources have loaded.
-const SPQ_NOT_A_VENDOR = /^(organic|referral|unknown( source)?|unspecified|direct|door to door|current customer|pest ?booker|click-to-buy|gbp|google business( profile)?|main office( number)?|phone|website|inside sale|miscellaneous|win[- ]?back|agency)$|^renewal\b|\brenewal$|upsell/i;
+const SPQ_NOT_A_VENDOR = /^(organic|referral|unknown( source)?|unspecified|direct|door to door|current customer|pest ?booker|click-to-buy|gbp|google business( profile)?|main office( number)?|phone|website|inside sale|miscellaneous|win[- ]?back|chat ?gpt|agency)$|^renewal\b|\brenewal$|upsell/i;
 function spqChannelOptions() { const m = _spqStore();
   const live = (state.sources || []).filter(x => x && x.fr_source_id && String(x.name || '').trim());
   let known;

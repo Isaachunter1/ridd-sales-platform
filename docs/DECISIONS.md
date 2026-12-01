@@ -656,3 +656,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   Door" task: existing customer + a Pest AI lead in the 30 days before → set the source to that lead's channel;
   existing customer + no lead → Organic. Existing-customer plans that already carry a paid source are left alone
   (the FieldRoutes vs Pest AI check still compares them like any other sale).
+
+## 2026-12-01 · ChatGPT is its own channel
+- Isaac: "chatgpt source SHOULD be ChatGPT i have a source for that in field routes now." Pest AI labels with
+  ChatGPT now map to the ChatGPT channel instead of Organic, so they sit on the same row as FieldRoutes sales
+  sourced ChatGPT. It is not a vendor we pay, so it stays off the QuickBooks channel pick list.
