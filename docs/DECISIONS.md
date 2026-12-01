@@ -846,3 +846,13 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   sales one rep closes in a month. That figure is typed (`labor.perRep`) or, blank, comes from actuals: the last three
   closed months, sales per rep among reps with 10+ sales that month. PestBooker, Sellify AI and RIDD Account are left
   out (sellers in FieldRoutes, not people). The year column is the peak month. Actuals shows reps with 10+ sales.
+
+## 2026-12-01 · Media Plan: projected incentives come from the set competitions
+- Per Isaac: the Office Staff competitions (Inside Sales and Loyalty sheets, corrected Dec 1) drive projected incentives
+  by month (`MKP_COMPS`). 1,000 RC = $1. Fixed prize pools at face value per department (RIDD Madness $900, RIDDTOBER
+  FEST $1,400, RIDDMANIA $2,200 Inside Sales Jun–Jul and $1,500 Loyalty Jul–Aug, booked in the last month); per-rep
+  prizes (RIDDTOPIA $300, Las Riddas $640, RIDDMAS $375) × the active reps in the app in each department × a hit rate.
+- Annual stipends ($300 a month, Golden Phone and Loyalty Royalty) are projected in the year they are PAID: a 2026
+  winner is a 2027 cost. "Stipends paid" defaults to 2 (both won) and the hit rate to 100% (everyone maxes out), so the
+  default is the most the competitions can cost; both are boxes on the table.
+- The 1% of revenue figure stays as a budget line under the projection, not as the projection.

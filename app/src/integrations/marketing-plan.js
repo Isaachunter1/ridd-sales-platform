@@ -231,6 +231,40 @@ function mkpProgressCard(year) {
 }
 
 // Everything on the Media Plan is left-justified (per Isaac, Dec 1): headers, values and the boxes you type in.
+// The set Office Staff competitions (per Isaac, Dec 1 — the "Inside Sales Competitions" and "Loyalty Competitions"
+// sheets, as corrected that day). Prizes are RIDDCOIN at 1,000 RC = $1. mo = the months it runs (0 = Jan); the cost is
+// booked in the last of them. per = the most ONE rep can earn (every rep can earn it); pool = a fixed prize pool for
+// the department, whatever the headcount. Each competition starts the first Monday of its first month.
+//   RIDDTOPIA      Jan, two weeks of bingo: blackout 150,000 RC a week               → $300 a rep
+//   RIDD Madness   Mar, teams of two: 300,000 RC each for 1st, 150,000 RC each for 2nd → $900 a department
+//   Las Riddas     May, two weeks: 40,000 RC stake, best case 4x then 4x              → $640 a rep
+//   RIDDMANIA      Inside Sales Jun–Jul (company trip, $2,200); Loyalty Jul–Aug (weekend getaway, $1,500)
+//   RIDDTOBER FEST Oct, four weeks: 200,000 / 100,000 / 50,000 RC a week               → $1,400 a department
+//   10 Days of RIDDMAS  Dec: five days at 25,000 RC and five at 50,000 RC              → $375 a rep
+// The annual prizes (Golden Phone, Loyalty Royalty) are a $300 a month stipend paid over the FOLLOWING year, so a
+// year's projection carries the stipends won the year before.
+const MKP_COMPS = [
+  { n: 'RIDDTOPIA', short: 'Riddtopia', team: 'both', mo: [0], per: 300 },
+  { n: 'RIDD Madness', short: 'Madness', team: 'both', mo: [2], pool: 900 },
+  { n: 'Las Riddas', short: 'Las Riddas', team: 'both', mo: [4], per: 640 },
+  { n: 'RIDDMANIA (Inside Sales)', short: 'Riddmania', team: 'is', mo: [5, 6], pool: 2200 },
+  { n: 'RIDDMANIA (Loyalty)', short: 'Riddmania', team: 'loy', mo: [6, 7], pool: 1500 },
+  { n: 'RIDDTOBER FEST', short: 'Riddtober', team: 'both', mo: [9], pool: 1400 },
+  { n: '10 Days of RIDDMAS', short: 'Riddmas', team: 'both', mo: [11], per: 375 },
+];
+const MKP_STIPEND_MONTH = 300;
+// Projected competition cost by month. isN / loyN = active reps in each department; hit = the share of the per-rep
+// maximum reps are expected to earn (0–100); stipends = how many annual winners are being paid this year (0–2).
+function mkpCompCost(isN, loyN, hit, stipends) {
+  const m = Array(12).fill(0), names = Array.from({ length: 12 }, () => []), h = Math.max(0, Number(hit) || 0) / 100;
+  for (const c of MKP_COMPS) {
+    const depts = c.team === 'both' ? 2 : 1, reps = c.team === 'is' ? isN : c.team === 'loy' ? loyN : isN + loyN;
+    m[c.mo[c.mo.length - 1]] += c.pool != null ? c.pool * depts : c.per * reps * h;
+    for (const i of c.mo) if (!names[i].includes(c.short)) names[i].push(c.short);
+  }
+  const st = Math.max(0, Number(stipends) || 0) * MKP_STIPEND_MONTH;
+  return { m: m.map(v => v + st), names, stipendMonth: st };
+}
 function mktgPlanView() {
   if (typeof mklMonth !== 'function') return el('div', { class: 'card p-6 text-sm' }, 'The Media Plan needs the Marketing metrics.');
   if (typeof reportingLoadQboSpend === 'function') reportingLoadQboSpend();
@@ -512,8 +546,17 @@ function mktgPlanView() {
     const LB = C.lab, setLab = (fn) => edit(n2 => { const L = Object.assign({ wage: 0 }, n2.labor || {}); L.reps = Array.from({ length: 12 }, (_, i) => Number((L.reps || [])[i]) || 0); L.inc = Array.from({ length: 12 }, (_, i) => { const x = (L.inc || [])[i]; return x == null || x === '' ? null : Number(x) || 0; }); fn(L); n2.labor = L; });
     const actW = Ds.map(D => D ? (D.wages || 0) : null), actI = Ds.map(D => D ? (D.incentives || 0) : null);
     const actAll = Ds.map(D => D ? (D.hasSpend ? (D.spend || 0) : 0) + (D.labor || 0) : null);
-    const allP = MON.map((_, i) => C.total[i] + LB.laborP[i]);
     const plain = (v) => String(Math.round((v || 0) * 10) / 10);
+    // Incentives are the set competitions (per Isaac, Dec 1): fixed prize pools at face value, per-rep prizes × the
+    // active reps in the app in each department × the hit rate, plus last year's annual stipends. The percent of
+    // revenue (1%) stays as the budget line to read them against. A month typed by hand still wins.
+    const _roleN = (roles) => (state.allProfiles || []).filter(p2 => p2 && p2.is_active !== false && roles.includes(String(p2.role || ''))).length;
+    const isN = _roleN(['rep_office', 'rep_office_lead']), loyN = _roleN(['rep_loyalty', 'rep_loyalty_lead']);
+    const _lb = P.labor || {}, hit = _lb.hit != null && _lb.hit !== '' ? Number(_lb.hit) || 0 : 100, stip = _lb.stipends != null && _lb.stipends !== '' ? Number(_lb.stipends) || 0 : 2;
+    const CC = mkpCompCost(isN, loyN, hit, stip);
+    const incProj = MON.map((_, i) => LB.incTyped[i] != null ? LB.incTyped[i] : CC.m[i]), incBudget = MON.map((_, i) => C.goal[i] * LB.incPct / 100);
+    const laborP = MON.map((_, i) => LB.wagesP[i] + incProj[i]);
+    const allP = MON.map((_, i) => C.total[i] + laborP[i]);
     // Reps needed (per Isaac, Dec 1): the month's sales needed ÷ the sales one rep closes in a month. That figure is
     // typed, or — left blank — read from what reps actually did: the last three closed months, sales per rep among reps
     // with 10 or more sales that month. PestBooker, Sellify AI and RIDD Account sell in FieldRoutes but are not people,
@@ -531,7 +574,10 @@ function mktgPlanView() {
     const payBox = el('div', { class: 'flex flex-col gap-1.5' },
       stack('% of revenue', inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)')),
       stack('Sales / rep / mo', perBox));
-    const incBox = stack('% of revenue', inp('labIncP', plain(LB.incPct) + '%', (x) => setLab(L => { L.incPct = x; }), 66, 'Incentives as a percent of each month\u2019s new-revenue goal (1% unless changed)'));
+    const incBox = el('div', { class: 'flex flex-col gap-1.5' },
+      stack('Hit rate', inp('labHit', plain(hit) + '%', (x) => setLab(L => { L.hit = x; }), 66, 'Share of the per-rep maximum reps are expected to earn on RIDDTOPIA, Las Riddas and RIDDMAS. 100% = everyone maxes out.')),
+      stack('Stipends paid', inp('labStip', plain(stip), (x) => setLab(L => { L.stipends = x; }), 66, 'Annual winners from LAST year being paid $300 a month this year (Golden Phone, Loyalty Royalty): 0, 1 or 2')),
+      stack('Budget % of rev', inp('labIncP', plain(LB.incPct) + '%', (x) => setLab(L => { L.incPct = x; }), 66, 'The incentives budget as a percent of each month\u2019s new-revenue goal (1% unless changed), to read the competitions against')));
     const nW = (started ? 2 : 1) + (LB.wage ? 1 : 0), nI = started ? 2 : 1;
     const rows = [
       ...group('Wages', null, inCell(payBox, nW), [
@@ -540,8 +586,10 @@ function mktgPlanView() {
         { label: 'Projected', vals: LB.wagesP },
         started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal. Reps needed = sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '; the year column is the peak month. Actual wages = Spend \u2192 Wages.' }),
       ...group('Incentives', null, inCell(incBox, nI), [
-        { label: 'Projected', vals: LB.incP, edit: { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
-        started ? { label: 'Actual', vals: actI, act: true, cmp: LB.incP } : null], { blank: true, tip: plain(LB.incPct) + '% of the new-revenue goal, unless a month is typed. Actual = Spend \u2192 Incentives.' }),
+        { label: 'Competitions', vals: CC.names.map(a2 => a2.join(' + ')), total: '', soft: true, f: (v) => v ? el('span', { class: 'text-[10px]', style: { whiteSpace: 'normal', lineHeight: '1.15', display: 'inline-block' } }, v) : '' },
+        { label: 'Projected', vals: incProj, edit: { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
+        { label: 'Budget at ' + plain(LB.incPct) + '% of revenue', vals: incBudget, soft: true },
+        started ? { label: 'Actual', vals: actI, act: true, cmp: incProj } : null], { blank: true, tip: 'Projected = the set competitions: prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 the hit rate' + (CC.stipendMonth ? ', plus ' + fmt.usd0(CC.stipendMonth) + ' a month in annual stipends' : '') + '. A month typed by hand wins. Actual = Spend \u2192 Incentives.' }),
       ...group('Total acquisition cost', null, null, [
         { label: 'Projected', vals: allP },
         started ? { label: 'Actual', vals: actAll, act: true, cmp: allP } : null,
@@ -549,7 +597,7 @@ function mktgPlanView() {
         started ? (() => { const rv = actOf(allKeys, true), S = actAll.reduce((a, v) => a + (v || 0), 0), R = rv.reduce((a, v) => a + (v || 0), 0);
           return { label: 'Actual \u00f7 revenue', vals: actAll.map((v, i) => v != null && rv[i] > 0 ? v / rv[i] : null), act: true, f: (v) => pct(v, 1), total: R > 0 && S > 0 ? S / R : null }; })() : null],
         { strong: true, band: true, blank: true, tip: 'Marketing spend (fixed + variable) plus wages and incentives \u2014 the same basis as CAC $ and CAC % on the Dashboard tiles' })].flat();
-    return block('Wages & incentives \u00b7 ' + year + (actMode ? ' \u00b7 actuals' : ''), actMode ? 'From the Spend tab. Admins only' : 'Projected beside the media, outside the marketing ratio. Admins only', actMode ? usd(Ds.reduce((a, D) => a + (D ? (D.labor || 0) : 0), 0) || null) : usd(sum(LB.laborP)),
+    return block('Wages & incentives \u00b7 ' + year + (actMode ? ' \u00b7 actuals' : ''), actMode ? 'From the Spend tab. Admins only' : 'Projected beside the media, outside the marketing ratio. Admins only', actMode ? usd(Ds.reduce((a, D) => a + (D ? (D.labor || 0) : 0), 0) || null) : usd(sum(laborP)),
       tableOf(true, [th('Cost'), th(''), th(actMode ? '' : 'Pay'), th('Line')], rows));
   })() : null;
   const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, spendCard, revenueCard, buysCard, laborCard);
