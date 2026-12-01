@@ -774,3 +774,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - "Left for the channels" row removed. Left over now also shows Pool used by month (over 100% = that month is over).
 - Total spend and All new revenue moved into the Revenue plan table; New subscriptions needed and Leads needed moved
   into What the spend buys.
+
+## 2026-12-01 · Dashboard By month / By rep: ruled, shaded cells like By office & channel
+- Per Isaac ("I think I just like having the cells"): the By month and By rep tables use the same cell as By office &
+  channel — one value, vertical rules, the same shading (bigger = darker; a cost is green / red against the
+  year-to-date figure), YTD column and total row banded. The MoM / YoY change moved from a second line to the hover
+  text. This reverses Nov 19's value-and-change-in-the-cell for these two tables.

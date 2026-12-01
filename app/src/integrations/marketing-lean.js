@@ -666,31 +666,36 @@ function mklYearGrid(ym) {
   const muted = { color: 'var(--text-muted)' };
   const th = (t, r, extra) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 }, extra || {}) }, t);
   const show = (c) => { const v = M.get(c); return v == null || !isFinite(v) ? '—' : M.fmt(v); };
-  const td = (c, bold, future, base, pop) => {
-    const cellEl = _td(c, bold, future, base);
-    if (pop && !future && pop.by !== 'rep') { cellEl.classList.add('cursor-pointer', 'hover:underline'); cellEl.title = 'Click for every metric here'; cellEl.onclick = (e) => { e.stopPropagation(); mklCellPop(pop); }; }
+  const td = (c, bold, future, base, pop, band) => {
+    const cellEl = _td(c, bold, future, base, band);
+    if (pop && !future && pop.by !== 'rep') { cellEl.classList.add('cursor-pointer', 'hover:underline'); cellEl.title = (cellEl.title ? cellEl.title + ' \u00b7 ' : '') + 'click for every metric here'; cellEl.onclick = (e) => { e.stopPropagation(); mklCellPop(pop); }; }
     return cellEl;
   };
-  const _td = (c, bold, future, base) => {
-    if (chg !== 'none') {
-      const a = M.get(c), b = base ? M.get(base) : null;
-      const p = a == null || b == null || !isFinite(a) || !isFinite(b) || !b || future ? null : (a - b) / Math.abs(b);
-      const good = p == null || UP_GOOD[M.k] == null ? null : (p >= 0) === UP_GOOD[M.k];
-      // Value AND change (per Isaac, Nov 19 — "like the cards up above"): the metric on top, the % change under it.
-      const t = show(c);
-      return el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap', style: Object.assign({ fontFamily: 'ui-monospace, monospace' }, bold ? { fontWeight: '700' } : {}) },
-        el('div', { style: t === '—' || future ? muted : {} }, t),
-        el('div', { class: 'text-[10px]', style: p == null ? muted : { color: good == null ? 'var(--text-muted)' : good ? '#16A34A' : '#DC2626' } }, p == null ? '—' : (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '%'));
-    }
-    const t = show(c); return el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap', style: Object.assign({ fontFamily: 'ui-monospace, monospace' }, t === '—' || future ? muted : {}, bold ? { fontWeight: '700' } : {}) }, t); };
+  // Cells like the By office & channel table (per Isaac, Dec 1 — "I think I just like having the cells"): one value in
+  // a ruled cell, shaded the same way — bigger = darker where more is the point, and for a cost green / red against the
+  // year-to-date figure (25% either side). The MoM / YoY change is still there, on hover, instead of a second line.
+  const _shadeMax = (() => { let mx = 0; for (const k of keys) for (let i = 0; i < 12; i++) { if (months[i].ym > ym) continue; const v = M.get(cellOf(k, i)); if (v != null && isFinite(v) && v > mx) mx = v; } return mx; })();
+  const _shadeAll = M.get(totYtd());
+  const _shade = (v, band, future) => { if (band) return { background: 'var(--card-2)' }; if (v == null || !isFinite(v) || future) return {};
+    const up = UP_GOOD[M.k];
+    if (up === false) return _shadeAll ? { color: v <= _shadeAll * 0.75 ? '#15803D' : v >= _shadeAll * 1.25 ? '#DC2626' : 'var(--text)', fontWeight: v <= _shadeAll * 0.75 || v >= _shadeAll * 1.25 ? '800' : '500' } : {};
+    if (up == null || !(_shadeMax > 0) || !(v > 0)) return {};
+    const r = Math.min(1, v / _shadeMax); return { background: 'rgba(95,108,91,' + (0.06 + 0.6 * r).toFixed(2) + ')', color: r > 0.55 ? '#fff' : 'var(--text)' }; };
+  const _td = (c, bold, future, base, band) => {
+    const v = M.get(c), t = show(c); let tip = '';
+    if (chg !== 'none') { const b = base ? M.get(base) : null;
+      const p = v == null || b == null || !isFinite(v) || !isFinite(b) || !b || future ? null : (v - b) / Math.abs(b);
+      if (p != null) tip = (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '% ' + (chg === 'yoy' ? 'against last year' : 'against the month before'); }
+    return el('td', { class: 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap', title: tip,
+      style: Object.assign({ borderLeft: '1px solid var(--border)' }, t === '—' || future ? { color: 'var(--text-subtle)' } : {}, bold ? { fontWeight: '800' } : {}, _shade(v, band, future)) }, t); };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const sticky = (bg) => ({ position: 'sticky', left: 0, background: bg, zIndex: 1, boxShadow: '1px 0 0 var(--border)' });
   const rowOf = (k) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     el('td', { class: 'px-3 py-1.5 whitespace-nowrap font-semibold', style: sticky('var(--card)') }, k),
-    ...MON.map((_, i) => td(cellOf(k, i), i === curMi, months[i].ym > ym, baseOf((j) => cellOf(k, j), (j) => pcellOf(k, j), i), { by, key: k, ym: months[i].ym, cell: cellOf(k, i), D: months[i] })), td(ytdOf(k), true, false, chg === 'yoy' ? pytdOf(k) : null, { by, key: k, ym: null, cell: ytdOf(k), months: months.filter(D => D.ym <= ym) }));
+    ...MON.map((_, i) => td(cellOf(k, i), i === curMi, months[i].ym > ym, baseOf((j) => cellOf(k, j), (j) => pcellOf(k, j), i), { by, key: k, ym: months[i].ym, cell: cellOf(k, i), D: months[i] })), td(ytdOf(k), true, false, chg === 'yoy' ? pytdOf(k) : null, { by, key: k, ym: null, cell: ytdOf(k), months: months.filter(D => D.ym <= ym) }, true));
   const totRow = el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
     el('td', { class: 'px-3 py-1.5 whitespace-nowrap font-black', style: sticky('var(--card-2)') }, 'RIDD'),
-    ...MON.map((_, i) => td(totOf(i), true, months[i].ym > ym, baseOf(totOf, ptotOf, i), { by, key: null, ym: months[i].ym, cell: totOf(i), D: months[i] })), td(totYtd(), true, false, chg === 'yoy' ? ptotYtd() : null, { by, key: null, ym: null, cell: totYtd(), months: months.filter(D => D.ym <= ym) }));
+    ...MON.map((_, i) => td(totOf(i), true, months[i].ym > ym, baseOf(totOf, ptotOf, i), { by, key: null, ym: months[i].ym, cell: totOf(i), D: months[i] }, true)), td(totYtd(), true, false, chg === 'yoy' ? ptotYtd() : null, { by, key: null, ym: null, cell: totYtd(), months: months.filter(D => D.ym <= ym) }, true));
   const selSt = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const metricSel = el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: selSt, onchange: (e) => { state._mklGridMetric = e.target.value; _swap(); } },
     ...METS.map(x => el('option', { value: x.k, selected: x.k === M.k }, by === 'rep' && x.k === 'cac' ? 'Cost per job (wages + incentives)' : x.label)));
@@ -704,7 +709,7 @@ function mklYearGrid(ym) {
   const card = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('h3', { class: 'text-base font-bold', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + ' by month · ' + year),
-      chgLbl ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, chgLbl.replace(/^ · /, '')) : null,
+      chgLbl ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, chgLbl.replace(/^ · /, '') + ' on hover') : null,
       el('span', { class: 'ml-auto' }), typeof mkxTableSwitch === 'function' ? mkxTableSwitch('month') : null, bySel, metricSel),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th(by === 'br' ? 'Office' : by === 'rep' ? 'Rep · Office Staff' : 'Channel', false, { position: 'sticky', left: 0, zIndex: 2 }), ...MON.map((m, i) => th(m, true, i === curMi ? { color: 'var(--accent)' } : null)), th('YTD', true))),
