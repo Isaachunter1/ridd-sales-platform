@@ -694,3 +694,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 
 ## 2026-12-01 · Marketing tab "Spend setup" renamed "Spend"
 - Per Isaac. Label only: the tab and the links that point to it.
+
+## 2026-12-01 · Marketing Dashboard: Channel metrics sits directly under the tiles
+- Per Isaac: Channel metrics first, the office-by-channel grid beneath it as the drill-down, then the spend vs
+  revenue chart and the timing cards. Tiles unchanged (he keeps all fifteen: CAC $ is Cost per job, CAC % is
+  acquisition cost). Timing cards stay on the Dashboard for now.
+- Built-in order only: a card order the owner has dragged into place for this page still wins over it.
