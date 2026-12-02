@@ -884,3 +884,14 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - The Inside Sales League is not a calendar competition, so it moved to the second group with the one-offs. That group
   was "Admin competitions"; it is now "Off-calendar competitions", and on the Office Staff tab reps can see it (the
   Sales Reps one-offs stay admin-only).
+
+## 2026-12-02 · App-side tests for the Media Plan and competition math; worklog rules written, not yet run
+- `app/test/media-plan.test.js` (run: `node --test app/test/media-plan.test.js`): 11 checks on the Media Plan
+  arithmetic (budget, fixed costs, Local Services at 24%, shares and left over, by-month shares, wages, needs), the
+  competition cost projection, and the competition calendar's dates. They read the pure functions out of the source
+  files, since the app has no module exports. Not wired into the deploy build yet (that is `package.json` /
+  `netlify.toml`, Isaac's to approve).
+- `db/migrations/20261202_renewal_worklog_rules.sql`: worklog deletes become admin-only, and the reps-by-branch rows
+  ('b:…') become writable only by admins and office / loyalty leads. Written for Isaac to review and run; NOT applied.
+- Checked while writing it: QuickBooks spend is already gated on the server (`/api/qbo-spend` → admin, admin_rep only),
+  so the Developer role's block on QuickBooks / P&L is not just a page filter.
