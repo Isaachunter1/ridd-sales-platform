@@ -44,6 +44,29 @@ function rvSetId(key, id, on, who) {
   if (set.size) M[key] = { ids: [...set].slice(0, 20000), who: W, sig: null, at: new Date().toISOString(), by: (state.profile && state.profile.full_name) || '' }; else delete M[key];
   state._reviewMarks = M; _rvSave();
 }
+// "Fixed" ticks on the source-check lists (per Isaac, Dec 2): he fixes a row in FieldRoutes or Pest AI and ticks it
+// before the sync has caught up. A ticked row is greyed and off the task's count; once the sync confirms the fix the
+// row leaves the list by itself. A row still on the list RV_FIX_STALE_MS after its tick was not fixed by what was
+// changed, so it comes back as open, saying so. Stored with the other row marks (rvSetId), under a 'fix:' key.
+const RV_FIX_STALE_MS = 2 * 86400000;
+function rvFixState(key, id) {
+  if (!rvHasId(key, id)) return null;
+  const w = rvWhoOf(key, id), at = w && w.at ? Date.parse(w.at) : 0;
+  return { who: w, at, stale: !!at && Date.now() - at > RV_FIX_STALE_MS };
+}
+function rvFixSplit(key, rows, idOf) {
+  const left = []; let wait = 0;
+  for (const r of rows) { const st = rvFixState(key, String(idOf(r))); if (st && !st.stale) wait++; else left.push(r); }
+  return { left, wait };
+}
+// An Auditing task with fix ticks: the count is what is left; all ticked → amber, waiting on the sync.
+function rvFixApply(i) {
+  if (!i || !i._fix || !i._fix.rows.length) return i;
+  const S = rvFixSplit(i._fix.key, i._fix.rows, i._fix.idOf); if (!S.wait) return i;
+  return Object.assign({}, i, S.left.length
+    ? { count: S.left.length, text: i.text + ' \u00b7 ' + S.wait + ' marked fixed, waiting on the sync' }
+    : { sev: 'amber', count: S.wait, text: (S.wait === 1 ? 'The 1 sale here is' : 'All ' + S.wait + ' are') + ' marked fixed and waiting on the next sync. A row leaves once the sync confirms it; one that is still wrong 2 days after its tick comes back.' });
+}
 function rvWhoOf(key, id) { rvLoad(); const m = (state._reviewMarks || {})[key]; return (m && m.who && m.who[String(id)]) || null; }
 // Split items into what still needs a look and what's been checked off. A checked task with new accounts comes
 // back with just the new ones (count, text and — when it can — its Review list).

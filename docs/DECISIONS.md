@@ -922,3 +922,12 @@ Isaac picked mockup C ("this week's number"). The pacer keeps its bar and year l
 - Revenue sold on a day with no goal (a Saturday for office staff, a day outside a rep's selling window) is not put in a cell; it is shown as "+$X on days off" so the week still ties to the sales.
 - The strip shows only while the picked range sits inside the current week (Today, This Week). Wider ranges are unchanged.
 - No goal or commission math changed; this is display only.
+
+## Auditing source-check lists: a "Fixed" tick per row (Dec 2)
+
+Isaac fixes a row in FieldRoutes or Pest AI and wants to mark it off before the sync catches up. The three source-check pop-ups (no source / Door to Door, FieldRoutes vs Pest AI, PestBooker as source) get a Fixed checkbox per row.
+
+- Ticked: the row greys and reads "Marked fixed by <name> <date> · waiting on the sync"; it comes off the task's count. Unticking brings it back.
+- The tick never hides a row for good. The row leaves only when the synced data no longer flags it. If it is still flagged 2 days after the tick (`RV_FIX_STALE_MS`), it counts as open again and says so.
+- When every row in a task is ticked the task turns amber ("waiting on the next sync") instead of disappearing.
+- Stored with the existing row review marks (`app_settings` `review_marks`, keys `fix:nosource`, `fix:srccheck`, `fix:pestbooker`), so admins and auditors can tick and everyone else reads. No new table.
