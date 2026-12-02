@@ -765,3 +765,122 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   share what the media pool has left after it. No channel's dollars changed with the move.
 - Media pool = budget less fixed costs. Adding a fixed cost takes it out of the pool, so every channel's dollars drop
   in proportion unless the budget ratio is raised.
+
+## 2026-12-01 · Media plan: share by month, months typed for Local Services, totals moved
+- Per Isaac ("adjust who is getting the budget and when", reallocating month over month on performance): a channel's
+  share of the pool is one percent for the year, or — "by month" — a percent typed for each month (`mix[].sm`,
+  twelve percents; dollars = that month's pool × the percent, so they still move with the goal). Google Local
+  Services' monthly dollars can be typed too. Nothing changes until a channel is switched or a month is typed.
+- "Left for the channels" row removed. Left over now also shows Pool used by month (over 100% = that month is over).
+- Total spend and All new revenue moved into the Revenue plan table; New subscriptions needed and Leads needed moved
+  into What the spend buys.
+
+## 2026-12-01 · Dashboard By month / By rep: ruled, shaded cells like By office & channel
+- Per Isaac ("I think I just like having the cells"): the By month and By rep tables use the same cell as By office &
+  channel — one value, vertical rules, the same shading (bigger = darker; a cost is green / red against the
+  year-to-date figure), YTD column and total row banded. The MoM / YoY change moved from a second line to the hover
+  text. This reverses Nov 19's value-and-change-in-the-cell for these two tables.
+
+## 2026-12-01 · Dashboard: Channel metrics folded into the table card; every option is a dropdown
+- Per Isaac: one table card on the Marketing Dashboard. Its first dropdown picks the table: All measures (the old
+  Channel metrics, now the default), By office & channel, By month, By rep. All measures has a Rows dropdown: channels
+  (the Channel metrics table itself, with budget share, the read, plan vs actual and the unassigned-spend line),
+  offices, months or reps, each with every measure side by side.
+- The button rows on the card (table, measure, Month / Year to date) are dropdowns.
+- In All measures, CAC $ and CAC % for offices and months are marketing spend only (as on the channel rows); reps show
+  sales, revenue, wages, incentives and cost per job, since reps carry no spend or leads.
+
+## 2026-12-01 · Dashboard: Time to close, Traffic by hour, Calls by day and hour removed
+- Per Isaac: those three are being built inside GoHighLevel instead. The cards are no longer built on the Marketing
+  Dashboard; their code stays.
+
+## 2026-12-01 · Media plan: a fixed cost can be different by month
+- Per Isaac: Gravitate is a retainer plus a percent of spend over a threshold, so it is not the same every month. Each
+  fixed-cost line keeps its monthly amount, and any month can be typed on its own (`fixed[].m`, twelve values, blank =
+  the monthly amount). Typing the monthly amount again resets every month. The app does not work out the percent of
+  spend; the month's figure is typed.
+
+## 2026-12-01 · Media plan: no "Projected revenue" on Total spend
+- Per Isaac: the new-revenue goal is the projection. Total spend × the ROAS multiple read flat against a seasonal goal
+  (the fixed fee is the same every month), so that line is gone from Total spend; paid-channel actual revenue stays
+  there unpaced and is paced against the goal under All new revenue. Each channel keeps its own projected revenue line.
+
+## 2026-12-01 · Marketing sub-tab "Media Plan" is now "Projections"; wages and incentives are projected too
+- Per Isaac: the tab is Projections. A Wages & incentives table sits under the media tables: reps by month × pay per
+  rep a month (plus an optional percent of the new-revenue goal), incentives by month, each with the actual from the
+  Spend tab under it, and a Total acquisition cost line (marketing + wages + incentives) against the goal.
+- Saved in the plan as `labor: { reps[12], wage, comm, inc[12] }`. All typed; nothing is derived from pay rules, and it
+  does not touch the marketing ratio or the media pool. The table is built for admins only.
+
+## 2026-12-01 · Projections: wages default to 15% of new revenue, incentives to 1%
+- Per Isaac: wages project at 15% of each month's new-revenue goal and incentives at 1%. Both percents can be changed
+  on the table (`labor.comm`, `labor.incPct`); a month's incentives can be typed over the percent, and a per-rep amount
+  can be added on top of the wages percent (the Reps line appears once one is set).
+
+## 2026-12-01 · Projections: Google Local Services is a percent of the month's media pool
+- Per Isaac: the Local Services dollars by month were estimates too, so they are now percents. A month's media pool is
+  (budget less fixed costs) × that month's share of the seasonal curve; Local Services takes `lsaPct[i]` of it and the
+  channels share the rest. Saved plans holding the old dollars are read as the percents those dollars come to.
+- Effect: Local Services dollars are unchanged until a percent or the goal changes, and they now move with the goal.
+  Each channel's YEAR total is unchanged, but its month-by-month split shifted, because the channels now get the
+  month's pool less that month's Local Services (before: the year's leftover spread by the curve).
+
+## 2026-12-01 · Projections: Google Local Services is 24% of the media pool, every month
+- Per Isaac: project Local Services at 24% of the month's media pool so it follows the same curve as the other
+  channels. One percent for the year (`lsaS`, 24 unless changed), or a percent per month (`lsaSm`) via "by month", the
+  same control the channels have. The dollars by month (`lsa`) and the percents backed out of them earlier today
+  (`lsaPct`) are no longer read, in any year.
+- Effect on a year that held the old dollars: Local Services drops to 24% of the pool and the channels' pool grows by
+  the difference (2026: Local Services about $200K, was $579K; channels about $634K, was $255K).
+
+## 2026-12-01 · The tab is "Media Plan" again, with a Projections | Actuals switch
+- Per Isaac: renamed back from Projections. A switch in the Media Plan card flips the whole page between Projections
+  (the plan's lines and everything typed) and Actuals (what happened: QuickBooks spend, Pest AI leads, FieldRoutes
+  sales and revenue, Spend-tab wages and incentives), in the same layout. Projected and actual lines no longer sit
+  mixed together. Actual figures are still coloured by pace against the projection.
+- On Actuals: fixed costs are one line (QuickBooks does not split agency spend by agency here), Left over and the add
+  rows are not shown, and the levers and goal slider are put away.
+
+## 2026-12-01 · Media Plan: reps needed
+- Per Isaac: the per-rep pay box is gone; in its place the Wages block shows Reps needed by month = sales needed ÷
+  sales one rep closes in a month. That figure is typed (`labor.perRep`) or, blank, comes from actuals: the last three
+  closed months, sales per rep among reps with 10+ sales that month. PestBooker, Sellify AI and RIDD Account are left
+  out (sellers in FieldRoutes, not people). The year column is the peak month. Actuals shows reps with 10+ sales.
+
+## 2026-12-01 · Media Plan: projected incentives come from the set competitions
+- Per Isaac: the Office Staff competitions (Inside Sales and Loyalty sheets, corrected Dec 1) drive projected incentives
+  by month (`MKP_COMPS`). 1,000 RC = $1. Fixed prize pools at face value per department (RIDD Madness $900, RIDDTOBER
+  FEST $1,400, RIDDMANIA $2,200 Inside Sales Jun–Jul and $1,500 Loyalty Jul–Aug, booked in the last month); per-rep
+  prizes (RIDDTOPIA $300, Las Riddas $640, RIDDMAS $375) × the active reps in the app in each department × a hit rate.
+- Annual stipends ($300 a month, Golden Phone and Loyalty Royalty) are projected in the year they are PAID: a 2026
+  winner is a 2027 cost. "Stipends paid" defaults to 2 (both won) and the hit rate to 100% (everyone maxes out), so the
+  default is the most the competitions can cost; both are boxes on the table.
+- The 1% of revenue figure stays as a budget line under the projection, not as the projection.
+
+## 2026-12-01 · Competitions page: the Office Staff competition calendar
+- Per Isaac: the year's set competitions for Inside Sales and Loyalty (RIDDTOPIA, RIDD Madness, Las Riddas, RIDDMANIA,
+  RIDDTOBER FEST, 10 Days of RIDDMAS, plus Golden Phone / Loyalty Royalty) show on the Competitions page in the sheets'
+  colours, with dates, rules, prizes and RIDDTOPIA's bingo cards (`OFFICE_COMPS` in competitions.js). Office and loyalty
+  roles see their own department; admins can switch.
+- Dates are worked out, not typed: each starts the first Monday of its month. RIDDMANIA is Jun–Jul for Inside Sales
+  and Jul–Aug for Loyalty, with a seed round the week before and a bracket sized to the active reps in the app.
+- Calendar, rules and prizes only: nothing is scored or paid from here yet. RIDDTOPIA's bingo will be ticked by hand
+  (per Isaac), not read from FieldRoutes. The Media Plan's incentive projection uses the same schedule (`MKP_COMPS`).
+
+## 2026-12-01 · Media Plan: hit rate per competition; the 1% budget row is gone
+- Per Isaac: each competition has its own hit rate (`labor.hits[key]`, 100% unless set), typed in the month its cost is
+  booked, and it applies to prize pools as well as per-rep prizes. The single hit-rate box and the "Budget at 1% of
+  revenue" row and box are removed.
+
+## 2026-12-01 · Media Plan: annual competitions are their own section
+- Per Isaac: no "stipends paid" count. An Annual competitions block under Incentives shows Golden Phone and Loyalty
+  Royalty as two lines, each a monthly amount (`labor.gp`, `labor.lr`; $300 unless changed, $0 for a year nobody
+  earned it), paid in the year after the win. They add into wages & incentives and total acquisition cost.
+
+## 2026-12-01 · Competitions landing, Office Staff: calendar competitions listed; "Admin competitions" is "Off-calendar competitions"
+- Per Isaac: the Office Staff tab's "All competitions" picker lists the year's calendar competitions for the viewer's
+  department (both for admins), and "Running now" shows one while it is live. Opening one shows that department's
+  calendar of cards with the picked one outlined, in the sheets' colours (plain mode is off for that page only).
+- The Inside Sales League is not a calendar competition, so it moved to the second group with the one-offs. That group
+  was "Admin competitions"; it is now "Off-calendar competitions", and on the Office Staff tab reps can see it (the
+  Sales Reps one-offs stay admin-only).

@@ -94,7 +94,7 @@ function mktgBudgetView() {
   };
   const planCard = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkb-plan' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead provider budgets · ' + year),
-      el('span', { class: 'text-[11px] flex-1', style: muted }, (typeof mkpPlan === 'function' && mkpPlan(year) ? 'Budgets start from the Media plan; ' + (canEdit ? 'type over a month to change it. ' : '') : (canEdit ? 'Type a month’s budget; it saves for everyone. ' : '')) + 'Under each budget: what QuickBooks has booked that month, and the share of budget used.'),
+      el('span', { class: 'text-[11px] flex-1', style: muted }, (typeof mkpPlan === 'function' && mkpPlan(year) ? 'Budgets start from the Media Plan; ' + (canEdit ? 'type over a month to change it. ' : '') : (canEdit ? 'Type a month’s budget; it saves for everyone. ' : '')) + 'Under each budget: what QuickBooks has booked that month, and the share of budget used.'),
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, title: 'Budget against actuals, provider by provider', onclick: () => { state._mktSub = 'providers'; mountApp(); } }, 'See it against actuals on Dashboard →')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', minWidth: '100%' } },
       el('thead', {}, el('tr', {}, th('Provider'), ...MON.map((m, i) => th(m + (yms[i] === openYm ? ' · open' : ''), '', true)), th('Total', '', true))),
