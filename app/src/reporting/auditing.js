@@ -1166,6 +1166,8 @@ function auditLeadDataItems() {
   } catch (e) { console.warn('[auditing] unmapped sources', e); }
   return out;
 }
+// Every tag pill is the same width so the counts line up in one column down the list (per Isaac, Dec 2).
+const AUDIT_TAG_BOX = { width: '136px', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' };
 function auditTasksCard() {
   const _items0 = auditTaskItems();
   // The deleted-customer review is built live (its buttons change it), not in the memo.
@@ -1195,11 +1197,11 @@ function auditTasksCard() {
     const red = i.sev === 'red';
     return [el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs audit-task-row', style: { borderColor: 'var(--border)', background: sub ? 'var(--card-2)' : undefined }, title: i.title || '' },
       el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '18px', textAlign: 'right' } }, sub ? '\u21b3' : String(idx + 1) + '.'),
-      el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: { background: red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: red ? '#DC2626' : '#B45309', minWidth: '72px', textAlign: 'center' } }, i.tag),
-      el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { minWidth: '52px', textAlign: 'right', color: red ? '#DC2626' : 'var(--text)' } }, i.count != null ? Number(i.count).toLocaleString() : '…'),
-      el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere' } }, i.text),
+      el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: i._fixed ? 'rgba(22,163,74,.14)' : red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : '#B45309' }, AUDIT_TAG_BOX) }, i.tag),
+      el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { width: '52px', textAlign: 'right', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : 'var(--text)' } }, i._fixed ? '\u2713' : i.count != null ? Number(i.count).toLocaleString() : '…'),
+      el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere', color: i._fixed ? 'var(--text-muted)' : undefined } }, i.text),
       // (Reviewed by left the task row per Isaac, Dec 1 — "we just need it inside of the tables": it is picked row by row in the Review table.)
-      click && (i.count == null || i.count > 0) ? el('button', { class: 'text-[11px] font-bold whitespace-nowrap shrink-0', style: { color: 'var(--accent)' }, onclick: click }, (showing ? 'Hide' : 'Review') + ' →') : null),
+      click && (i.count == null || i.count > 0 || i._fixed) ? el('button', { class: 'text-[11px] font-bold whitespace-nowrap shrink-0', style: { color: 'var(--accent)' }, onclick: click }, (showing ? 'Hide' : 'Review') + ' →') : null),
       showing ? i.detail : null];
   };
   return el('div', { class: 'card overflow-hidden' }, head,
@@ -1210,9 +1212,9 @@ function auditTasksCard() {
         const total = e.members.reduce((t, m) => t + (Number(m.count) || 0), 0), pend = e.members.some(m => m.count == null);
         const head2 = el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs audit-task-row cursor-pointer', style: { borderColor: 'var(--border)' }, onclick: () => { state._auditFamOpen = Object.assign({}, state._auditFamOpen || {}, { [e.fam]: !isOpen }); mountApp(); } },
           el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '18px', textAlign: 'right' } }, String(idx + 1) + '.'),
-          el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: { background: red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: red ? '#DC2626' : '#B45309', minWidth: '72px', textAlign: 'center' } }, e.label),
-          el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { minWidth: '52px', textAlign: 'right', color: red ? '#DC2626' : 'var(--text)' } }, total.toLocaleString() + (pend ? '+' : '')),
-          el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere' } }, e.members.map(m => (m.title && m.title.length < 46 ? m.title : m.tag) + ' ' + (m.count != null ? Number(m.count).toLocaleString() : '…')).join(' · ')),
+          el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: red ? '#DC2626' : '#B45309' }, AUDIT_TAG_BOX) }, e.label),
+          el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { width: '52px', textAlign: 'right', color: red ? '#DC2626' : 'var(--text)' } }, total.toLocaleString() + (pend ? '+' : '')),
+          el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere' } }, e.members.map(m => (m.title && m.title.length < 46 ? m.title : m.tag) + ' ' + (m._fixed ? '\u2713' : m.count != null ? Number(m.count).toLocaleString() : '…')).join(' · ')),
           el('span', { class: 'text-[11px] font-bold whitespace-nowrap shrink-0', style: { color: 'var(--accent)' } }, (isOpen ? 'Hide' : 'Show ' + e.members.length) + ' →'));
         return isOpen ? [head2, ...e.members.flatMap(m => row(m, 0, true))] : [head2];
       };

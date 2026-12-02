@@ -65,7 +65,7 @@ function rvFixApply(i) {
   const S = rvFixSplit(i._fix.key, i._fix.rows, i._fix.idOf); if (!S.wait) return i;
   return Object.assign({}, i, S.left.length
     ? { count: S.left.length, text: i.text + ' \u00b7 ' + S.wait + ' marked fixed, waiting on the sync' }
-    : { sev: 'amber', count: S.wait, text: (S.wait === 1 ? 'The 1 sale here is' : 'All ' + S.wait + ' are') + ' marked fixed and waiting on the next sync. A row leaves once the sync confirms it; one that is still wrong 2 days after its tick comes back.' });
+    : { sev: 'amber', count: 0, _fixed: S.wait, text: 'Checked off \u00b7 ' + (S.wait === 1 ? '1 sale' : 'all ' + S.wait + ' sales') + ' marked fixed, waiting on the next sync to confirm. A row that is still wrong 2 days after its tick comes back here.' });
 }
 function rvWhoOf(key, id) { rvLoad(); const m = (state._reviewMarks || {})[key]; return (m && m.who && m.who[String(id)]) || null; }
 // Split items into what still needs a look and what's been checked off. A checked task with new accounts comes

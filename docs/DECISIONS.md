@@ -931,3 +931,11 @@ Isaac fixes a row in FieldRoutes or Pest AI and wants to mark it off before the 
 - The tick never hides a row for good. The row leaves only when the synced data no longer flags it. If it is still flagged 2 days after the tick (`RV_FIX_STALE_MS`), it counts as open again and says so.
 - When every row in a task is ticked the task turns amber ("waiting on the next sync") instead of disappearing.
 - Stored with the existing row review marks (`app_settings` `review_marks`, keys `fix:nosource`, `fix:srccheck`, `fix:pestbooker`), so admins and auditors can tick and everyone else reads. No new table.
+
+## Auditing source-check pop-ups: condensed so "What to change" is always in view (Dec 2)
+
+Per Isaac: no sideways slider. Customer number under the name, office under the rep, Pest AI first touch and lead date under the last-touch source, short dates, Status / stage shown only when a row has one. Cells wrap. The CSV export still has every column.
+
+## Auditing tasks: counts in one column, and a checked-off look for a fully ticked task (Dec 2)
+
+Every tag pill is the same width (136px) so the counts line up. A source-check task whose rows are all ticked Fixed shows a green pill and a green check in place of the number, reads "Checked off · all N sales marked fixed, waiting on the next sync", and adds 0 to its group total. It stays on the list (with Review) until the sync clears the rows.
