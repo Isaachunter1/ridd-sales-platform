@@ -3806,7 +3806,7 @@ function viewNrlaPublic() {
           if (oneOffs.length && (isAdmin || repTypeTab === 'Office Staff')) {
             const sel1 = el('select', {
               class: 'px-4 text-[13px] font-bold cursor-pointer',
-              style: { ...mono, borderRadius: '0', background: '#111', color: 'var(--accent)', border: '2px solid #111', minWidth: '240px', height: '46px' },
+              style: { ...mono, borderRadius: '0', background: '#111', color: 'var(--accent)', border: '2px solid #111', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
             }, ...oneOffs.map(c => el('option', { value: c.id }, c.name)));
             box.append(el('div', { class: 'mt-6' }, eyebrow((running.length ? '04 / ' : '03 / ') + 'Off-calendar competitions')), el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
               sel1,
