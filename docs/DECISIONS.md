@@ -884,3 +884,50 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - The Inside Sales League is not a calendar competition, so it moved to the second group with the one-offs. That group
   was "Admin competitions"; it is now "Off-calendar competitions", and on the Office Staff tab reps can see it (the
   Sales Reps one-offs stay admin-only).
+
+## 2026-12-02 · App-side tests for the Media Plan and competition math; worklog rules written, not yet run
+- `app/test/media-plan.test.js` (run: `node --test app/test/media-plan.test.js`): 11 checks on the Media Plan
+  arithmetic (budget, fixed costs, Local Services at 24%, shares and left over, by-month shares, wages, needs), the
+  competition cost projection, and the competition calendar's dates. They read the pure functions out of the source
+  files, since the app has no module exports. Not wired into the deploy build yet (that is `package.json` /
+  `netlify.toml`, Isaac's to approve).
+- `db/migrations/20261202_renewal_worklog_rules.sql`: worklog deletes become admin-only, and the reps-by-branch rows
+  ('b:…') become writable only by admins and office / loyalty leads. Written for Isaac to review and run; NOT applied.
+- Checked while writing it: QuickBooks spend is already gated on the server (`/api/qbo-spend` → admin, admin_rep only),
+  so the Developer role's block on QuickBooks / P&L is not just a page filter.
+
+## 2026-12-02 · Localhost is sandboxed by default
+- Per Isaac: localhost is new code against the live database, so settings tried while testing saved company-wide. On
+  localhost the existing Sandbox (every table write, RPC, storage write and non-GET API call is dropped client-side)
+  is now ON unless "Save for real" is clicked, which lasts for that browser tab. A pill at the bottom always says which
+  mode it is. The deployed site is unchanged. Changes still show on screen in test mode; a refresh discards them.
+
+## 2026-12-02 · Media Plan tests join the deploy check; old build files removed
+- `app/scripts/ci-check.js` step 12 runs `app/test/media-plan.test.js`, alongside the existing golden tests (pay gate,
+  attrition, commission, upsells, add-ons, semantic layer). A broken plan formula or competition date now blocks a deploy.
+- Removed from the project root with Isaac's OK: 200 `app-….immutable.js` files and maps from Oct 16–18 (an older build
+  wrote them there), the Oct 18 `version.json`, and the tracked Oct 23 `app.js` that nothing read.
+
+## 2026-12-02 · Overview: Subscriptions Active counts only plans that have had their initial service
+- Per Isaac (checked against FieldRoutes' active list): Subscriptions Active = active recurring AND initial serviced,
+  the same test Active ARR uses (step 8, on by default). Plans sold but not yet serviced are counted in the line under
+  the number, not in it. Active ARR was already on this basis unless the "serviced only" switch has been turned off.
+
+## Revenue Pacer: this week, day by day (Dec 2)
+
+Isaac picked mockup C ("this week's number"). The pacer keeps its bar and year line and gains a strip of the current week's work days (Sunday-start week, same work-day rules as the goal: `goalIsWorkDay`).
+
+- Each cell is one work day. A past day shows what came in, sage when it met that day's goal and red when it did not. Today is outlined. A day to come shows its goal.
+- Day goal, department pacer: the month's allocation ÷ that month's work days (the same `dayGoal` the bar uses). Me / team pacer: each person's annual goal ÷ the work days in their own goal window, added up for a team.
+- Revenue sold on a day with no goal (a Saturday for office staff, a day outside a rep's selling window) is not put in a cell; it is shown as "+$X on days off" so the week still ties to the sales.
+- The strip shows only while the picked range sits inside the current week (Today, This Week). Wider ranges are unchanged.
+- No goal or commission math changed; this is display only.
+
+## Auditing source-check lists: a "Fixed" tick per row (Dec 2)
+
+Isaac fixes a row in FieldRoutes or Pest AI and wants to mark it off before the sync catches up. The three source-check pop-ups (no source / Door to Door, FieldRoutes vs Pest AI, PestBooker as source) get a Fixed checkbox per row.
+
+- Ticked: the row greys and reads "Marked fixed by <name> <date> · waiting on the sync"; it comes off the task's count. Unticking brings it back.
+- The tick never hides a row for good. The row leaves only when the synced data no longer flags it. If it is still flagged 2 days after the tick (`RV_FIX_STALE_MS`), it counts as open again and says so.
+- When every row in a task is ticked the task turns amber ("waiting on the next sync") instead of disappearing.
+- Stored with the existing row review marks (`app_settings` `review_marks`, keys `fix:nosource`, `fix:srccheck`, `fix:pestbooker`), so admins and auditors can tick and everyone else reads. No new table.

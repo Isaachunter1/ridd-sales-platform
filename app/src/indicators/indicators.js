@@ -332,6 +332,32 @@ function _pacerClip(a, w) {
   const s = a.start > w.start ? a.start : w.start, e = a.end < w.end ? a.end : w.end;
   return s <= e ? { start: s, end: e } : null;
 }
+// This week, day by day (per Isaac, Dec 2): the work days of the current week (Sunday start), each with its share
+// of the goal and what came in. Only while the picked range sits inside this week (Today, This Week).
+function _pacerWeekWin(R) {
+  const ws = new Date(R.today); ws.setDate(ws.getDate() - ws.getDay());
+  const we = new Date(ws); we.setDate(we.getDate() + 6);
+  return (R.start >= ws && R.end <= we) ? { start: ws, end: we, endT: new Date(we.getFullYear(), we.getMonth(), we.getDate(), 23, 59, 59) } : null;
+}
+const _pacerDayKey = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+// goalFn(day) → that day's goal (0 = not a goal day); byDay = { dayKey: revenue }. Days with no goal are left out of
+// the cells; anything sold on them is reported as `extra` so the week total still ties to the sales.
+function _pacerWeek(R, win, goalFn, byDay) {
+  if (!win) return null;
+  const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const days = []; let goal = 0, actual = 0, extra = 0, left = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(win.start); d.setDate(d.getDate() + i);
+    const g = goalFn(d), a = byDay[_pacerDayKey(d)] || 0;
+    if (!(g > 0)) { extra += a; continue; }
+    const today = +d === +R.today;
+    const st = today ? (a >= g ? 'hit' : 'open') : d < R.today ? (a >= g ? 'hit' : 'miss') : 'todo';
+    if (d >= R.today) left++;
+    goal += g; actual += a;
+    days.push({ label: DN[d.getDay()], date: (d.getMonth() + 1) + '/' + d.getDate(), goal: g, actual: a, state: st, today });
+  }
+  return days.length ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
+}
 // ── Department pacer, tied to the date range (per Isaac, Oct 28) ────────────────────────────────────────────────
 // The All lens / admin dashboards: the bar is the picked range (Today, This Week, This Month…) against that
 // range's share of the department goal (Settings → Goals — its month-by-month allocation, spread over the
@@ -369,6 +395,7 @@ function deptRangePacer(dept) {
   const PW = _pacerClip(R, yearWin);
   const endOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
   const acc = {}; defs.forEach(d => { acc[d.key] = { amt: 0, ytd: 0 }; });
+  const WK = _pacerWeekWin(R), wkA = {}; defs.forEach(d => { wkA[d.key] = {}; });
   const _endR = endOf(R.end), _endT = endOf(R.today);   // hoisted out of the loop (speed pass, Nov 2): two Dates per sale before
   for (const s of indicatorSales()) {
     if (_indicatorDeptOf(s) !== dept) continue;
@@ -377,6 +404,7 @@ function deptRangePacer(dept) {
     const v = Number(s.contractValue) || 0;
     if (d >= R.start && d <= _endR) acc[k].amt += v;
     if (d.getFullYear() === yr && d <= _endT) acc[k].ytd += v;
+    if (WK && d >= WK.start && d <= WK.endT) { const dk = _pacerDayKey(d); wkA[k][dk] = (wkA[k][dk] || 0) + v; }
   }
   // Offices (per Isaac, Nov 5 — the admin card's right panel): where the range's revenue is coming from. No per-office
   // goals exist, so these are shares of the department total, not paces.
@@ -406,6 +434,7 @@ function deptRangePacer(dept) {
       S.tickLabel = todayIn && !over ? _pacerClock(new Date()) : '';
       S.tip = R.label + ': ' + fmt.usd0(goal) + ' goal — the ' + fmt.usd0(def.annual) + ' annual goal by its monthly allocation, over the range’s work days (' + goalWorkRule(_wt) + ')';
       if (_weekOf) S.sub = (S.sub ? S.sub + ' · ' : '') + 'this week';
+      S.week = _pacerWeek(R, WK, (d) => d.getFullYear() === yr ? dayGoal(d, def) : 0, wkA[def.key]);
     } else if (!(def.annual > 0)) S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
     else S.hint = 'No work days in this range';
     if (def.annual > 0) {
@@ -488,6 +517,7 @@ function dashLensPacer(dept) {
   const cnt = (v === 'me' && RW) ? RW : R;
   const cntEnd = new Date(cnt.end.getFullYear(), cnt.end.getMonth(), cnt.end.getDate(), 23, 59, 59);
   const acc = { new: { amt: 0, tod: 0, ytd: 0, ytdN: 0 }, renewal: { amt: 0, tod: 0, ytd: 0, ytdN: 0 } };
+  const WK = _pacerWeekWin(R), wkA = { new: {}, renewal: {} };
   const _saleDays = new Set();   // days with a sale — the game plan's streak
   // Year-to-date toward the ANNUAL goal (inside the selling window for Me) — always shown as the reminder line.
   const yW = v === 'me' ? W : yearWin, yWEnd = new Date(yW.end.getFullYear(), yW.end.getMonth(), yW.end.getDate(), 23, 59, 59);
@@ -499,6 +529,7 @@ function dashLensPacer(dept) {
     const bk = acc[isOffice && _indicatorIsRenewal(s) ? 'renewal' : 'new'];
     if (d >= cnt.start && d <= cntEnd) bk.amt += val;
     if (d >= t0 && d <= t1) bk.tod += val;
+    if (WK && d >= WK.start && d <= WK.endT) { const wb = wkA[isOffice && _indicatorIsRenewal(s) ? 'renewal' : 'new'], dk = _pacerDayKey(d); wb[dk] = (wb[dk] || 0) + val; }
     if (d >= yW.start && d <= yWEnd) { bk.ytd += val; bk.ytdN++; }
     _saleDays.add(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate());
   }
@@ -554,6 +585,19 @@ function dashLensPacer(dept) {
       + (v === 'me' ? ' · selling window ' + _fmtD(W.start) + ' – ' + _fmtD(W.end) + ' · change it in ⚙ Settings → Goals' : '');
     if (_weekOf) S.sub = (S.sub ? S.sub + ' · ' : '') + 'this week';
     if (bucket.ytdN > 0) S.avgSale = bucket.ytd / bucket.ytdN;
+    if (WK) {
+      // A day's goal: each person's annual goal ÷ the work days in their own goal window (a team = its members added up).
+      const mem = [];
+      if (v === 'me') mem.push({ g: annual, win: W });
+      else { const map = state._indicatorRepTeam || {};
+        for (const n of Object.keys(map)) { if (map[n] !== team) continue; if (typeof isRepActive === 'function' && !isRepActive(n)) continue;
+          const pr = profOfName(n); mem.push({ g: goalOfName(n), win: pr ? goalWindow(pr) : yearWin }); } }
+      mem.forEach(m => { m.tot = m.g > 0 ? goalWorkDays(_wt, m.win.start, m.win.end) : 0; });
+      const wkGoal = (d) => { if (!goalIsWorkDay(_wt, d)) return 0; let t = 0; for (const m of mem) if (m.tot && d >= m.win.start && d <= m.win.end) t += m.g / m.tot; return t; };
+      const byDay = Object.assign({}, wkA.new);
+      if (_loy) for (const k of Object.keys(wkA.renewal)) byDay[k] = (byDay[k] || 0) + wkA.renewal[k];
+      S.week = _pacerWeek(R, WK, wkGoal, byDay);
+    }
   } else S.hint = hint;
   if (annual > 0 && R.pre !== 'this_year') {
     const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);

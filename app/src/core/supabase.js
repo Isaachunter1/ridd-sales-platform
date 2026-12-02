@@ -27,7 +27,13 @@ const _sbReal = hasConfig
 // refresh/exit restores live truth. NOTE: this is a safety catch for the
 // admin's own hands, not a security boundary — the JWT stays a real admin.
 const SANDBOX_KEY = 'ridd_sandbox_mode';
-function sandboxOn() { try { return sessionStorage.getItem(SANDBOX_KEY) === '1'; } catch { return false; } }
+// LOCALHOST IS SANDBOXED BY DEFAULT (per Isaac, Dec 2): localhost is new code talking to the LIVE database, so a share
+// typed or a rep assigned while testing used to save for the whole company. On localhost nothing saves unless you turn
+// saving on for that browser session ('0' = saving is live). The deployed site is unchanged: sandbox only when started.
+function sandboxIsLocal() { try { const h = location.hostname; return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.localhost$/.test(h); } catch { return false; } }
+function sandboxOn() { try { const v = sessionStorage.getItem(SANDBOX_KEY); return v === '1' || (v !== '0' && sandboxIsLocal()); } catch { return false; } }
+// Localhost only: turn saving to the live database on for this session (reloads so nothing half-saved carries over).
+function sandboxLocalSaveLive() { try { sessionStorage.setItem(SANDBOX_KEY, '0'); } catch { /* private mode */ } location.reload(); }
 function sandboxStart() {
   const real = state._realProfile || state.profile;
   if (!real || !isAdminRole(real.role)) return;
@@ -35,6 +41,7 @@ function sandboxStart() {
   mountApp();
 }
 function sandboxExit() {
+  // On localhost, leaving the sandbox means going back to the default (test mode), so the key is simply cleared there too.
   try { sessionStorage.removeItem(SANDBOX_KEY); } catch { /* ignore */ }
   // Full reload — the cleanest way to throw away every sandboxed in-memory
   // change and re-pull the live truth.

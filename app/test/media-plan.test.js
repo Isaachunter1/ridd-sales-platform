@@ -1,0 +1,99 @@
+// App-side checks for the numbers the Media Plan and the Office Staff competitions are built on (Dec 2 2026).
+// The app is one bundle with no module exports, so these read the pure functions straight out of the source files.
+// Run: node --test app/test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const read = (p) => fs.readFileSync(path.join(__dirname, '..', 'src', p), 'utf8');
+const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'source markers moved: ' + a); return s.slice(i, j); };
+
+const planSrc = read('integrations/marketing-plan.js');
+const P = new Function(between(planSrc, 'const MKP_DEFAULT_2027', '// The plan\'s dollars for one app channel') + ';return { mkpCalc, MKP_DEFAULT_2027, _mkpFixed, _mkpShortName };')();
+const K = new Function(between(planSrc, 'const MKP_COMPS', 'function mktgPlanView()') + ';return { mkpCompCost, MKP_COMPS, MKP_STIPEND_MONTH };')();
+const O = new Function(between(read('competitions/competitions.js'), 'const OFFICE_BINGO', 'function officeCompsCalendar()') + ';return { OFFICE_COMPS, OFFICE_BINGO, OFFICE_COMP_ANNUAL, officeCompDates, officeCompFirstMonday };')();
+const sum = (a) => a.reduce((x, y) => x + y, 0), near = (a, b, tol) => assert.ok(Math.abs(a - b) <= (tol == null ? 1 : tol), a + ' vs ' + b);
+const plan = (over) => Object.assign(JSON.parse(JSON.stringify(P.MKP_DEFAULT_2027)), over || {});
+
+test('budget, fixed costs and the media pool', () => {
+  const C = P.mkpCalc(plan());
+  near(C.budget, 7000000 * 0.39);
+  assert.equal(C.feeYear, 28000 * 12);
+  near(C.media, C.budget - C.feeYear);
+  near(sum(C.mediaM), C.media * C.curveSum, 2);
+});
+test('Google Local Services is 24% of every month\'s media pool by default', () => {
+  const C = P.mkpCalc(plan());
+  C.lsa.forEach((v, i) => near(v, C.mediaM[i] * 0.24, 0.5));
+  near(C.pool, C.media * C.curveSum - C.lsaYear, 2);
+});
+test('channels take their share of the pool and the rest is left over', () => {
+  const C = P.mkpCalc(plan());
+  near(sum(C.rows[0].m), C.pool * 0.34, 2);
+  near(C.leftYear, C.pool * (100 - C.mixSum) / 100, 2);
+  near(sum(C.total), C.feeYear + C.lsaYear + sum(C.rows.map(r => sum(r.m))), 2);
+});
+test('a channel\'s share can be set month by month without moving the others', () => {
+  const base = P.mkpCalc(plan()), p2 = plan(); p2.mix[1].sm = Array(12).fill(18); p2.mix[1].sm[6] = 33;
+  const C = P.mkpCalc(p2);
+  near(sum(C.rows[0].m), sum(base.rows[0].m), 1);
+  near(C.rows[1].m[6], C.poolM[6] * 0.33, 0.5);
+  near(C.usedM[6], 1, 0.001);
+});
+test('fixed costs: several lines, and a month typed on its own', () => {
+  const C = P.mkpCalc(plan({ fixed: [{ n: 'ROR/Incline', amt: 28000 }, { n: 'Gravitate', amt: 5000, m: [null, null, null, null, null, 9000, 12000, null, null, null, null, null] }] }));
+  assert.equal(C.fee[0], 33000); assert.equal(C.fee[5], 37000); assert.equal(C.fee[6], 40000);
+  assert.equal(C.feeYear, 33000 * 10 + 37000 + 40000);
+  assert.equal(C.feeVaries, true);
+  assert.deepEqual(P._mkpFixed({ fee: 28000 }).map(f => [f.n, f.amt]), [['Agency flat fee', 28000]]);
+});
+test('wages project at 15% of the goal; sales and leads needed follow the levers', () => {
+  const C = P.mkpCalc(plan({ target: 3000000 }));
+  near(sum(C.lab.wagesP), 3000000 * 0.15 * C.curveSum, 2);
+  near(sum(C.subs), 3000000 / 800 * C.curveSum, 1);
+  near(sum(C.leads), sum(C.subs) / 0.15, 1);
+});
+test('channel names are shown short', () => {
+  assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads — P Max']);
+});
+
+test('competition cost: pools per department, per-rep prizes by headcount, hit rate per competition', () => {
+  const r = K.mkpCompCost(7, 5, {}, 0);
+  assert.deepEqual(r.m, [3600, 0, 1800, 0, 7680, 0, 2200, 1500, 0, 2800, 0, 4500]);
+  assert.deepEqual(r.booked, ['riddtopia', null, 'madness', null, 'lasriddas', null, 'riddmania_is', 'riddmania_loy', null, 'riddtober', null, 'riddmas']);
+  assert.equal(K.mkpCompCost(7, 5, { lasriddas: 50, madness: 0 }, 0).m[4], 3840);
+  assert.equal(K.mkpCompCost(7, 5, { madness: 0 }, 0).m[2], 0);
+  assert.equal(K.mkpCompCost(0, 0, {}, 2).m[1], 2 * K.MKP_STIPEND_MONTH);
+});
+
+test('every competition starts the first Monday of its month (2027)', () => {
+  const start = (k, d) => { const c = O.OFFICE_COMPS.find(x => x.k === k), D = O.officeCompDates(c, d, 2027); return [D.start.getMonth() + 1, D.start.getDate(), D.start.getDay()]; };
+  assert.deepEqual(start('riddtopia', 'is'), [1, 4, 1]);
+  assert.deepEqual(start('madness', 'loy'), [3, 1, 1]);
+  assert.deepEqual(start('lasriddas', 'is'), [5, 3, 1]);
+  assert.deepEqual(start('riddmania', 'is'), [6, 7, 1]);    // Inside Sales: June–July
+  assert.deepEqual(start('riddmania', 'loy'), [7, 5, 1]);   // Loyalty: July–August
+  assert.deepEqual(start('riddtober', 'is'), [10, 4, 1]);
+  assert.deepEqual(start('riddmas', 'loy'), [12, 6, 1]);
+});
+test('RIDDMANIA runs two months with a seed round the week before; RIDDMAS is ten working days', () => {
+  const m = O.OFFICE_COMPS.find(x => x.k === 'riddmania'), a = O.officeCompDates(m, 'is', 2027), b = O.officeCompDates(m, 'loy', 2027);
+  assert.deepEqual([a.end.getMonth() + 1, a.end.getDate()], [7, 31]);
+  assert.deepEqual([b.end.getMonth() + 1, b.end.getDate()], [8, 31]);
+  assert.deepEqual([a.seed.getMonth() + 1, a.seed.getDate()], [5, 31]);
+  const x = O.officeCompDates(O.OFFICE_COMPS.find(c => c.k === 'riddmas'), 'is', 2027);
+  assert.deepEqual([x.end.getDate(), x.end.getDay()], [17, 5]);
+});
+test('the calendar and the Media Plan describe the same competitions', () => {
+  assert.equal(O.OFFICE_COMPS.length, 6);
+  for (const d of ['is', 'loy']) for (const card of O.OFFICE_BINGO[d]) { assert.equal(card.length, 25); assert.equal(card[12], 'FREE'); }
+  const cost = (k) => K.MKP_COMPS.find(c => c.k === k), cal = (k) => O.OFFICE_COMPS.find(c => c.k === k);
+  assert.equal(cost('riddtopia').per, cal('riddtopia').max);
+  assert.equal(cost('lasriddas').per, cal('lasriddas').max);
+  assert.equal(cost('riddmas').per, cal('riddmas').max);
+  assert.equal(cost('madness').pool, cal('madness').pool);
+  assert.equal(cost('riddtober').pool, cal('riddtober').pool);
+  assert.equal(cost('riddmania_is').pool, cal('riddmania').max.is);
+  assert.equal(cost('riddmania_loy').pool, cal('riddmania').max.loy);
+  assert.deepEqual(cost('riddmania_is').mo, [5, 6]); assert.deepEqual(cost('riddmania_loy').mo, [6, 7]);
+});

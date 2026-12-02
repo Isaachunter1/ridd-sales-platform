@@ -73,6 +73,33 @@ function _pacerBar(pct, tick, color, h, tickTip, split) {
 }
 
 // One stream block. s = { label, sub, actual, target, sp, over, elapsed, tickLabel, tip, need, left, avgSale, annual: { actual, target, sp }, hint }
+// This week, day by day (per Isaac, Dec 2). W = { days: [{ label, date, goal, actual, state: hit|miss|open|todo, today }],
+// goal, actual, extra, left, full }. A past day shows what came in (sage = at or over its goal, red = under); today is
+// outlined in the accent; a day to come shows its goal.
+function _pacerWeekStrip(W, o) {
+  if (!W || !W.days || !W.days.length) return null;
+  const RED = '#B91C1C';
+  const cell = (d) => {
+    const hit = d.state === 'hit', miss = d.state === 'miss', open = d.state === 'open', todo = d.state === 'todo';
+    return el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px' },
+      title: d.label + ' ' + d.date + ' · ' + (todo ? 'day goal ' + _pacerUsd(d.goal) : _pacerUsd(d.actual) + ' in · day goal ' + _pacerUsd(d.goal) + (hit ? ' · hit' : miss ? ' · ' + _pacerUsd(d.goal - d.actual) + ' short' : ' · ' + _pacerUsd(Math.max(0, d.goal - d.actual)) + ' to go')) },
+      el('div', { class: 'tabular-nums font-semibold text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', boxSizing: 'border-box',
+        border: '1.5px solid ' + (hit ? PACER_SAGE : miss ? RED : open ? 'var(--accent)' : 'var(--border)'),
+        background: hit ? PACER_SAGE : miss ? 'rgba(185,28,28,.10)' : open ? 'rgba(223,100,58,.12)' : 'transparent',
+        color: hit ? '#fff' : todo ? 'var(--text-muted)' : 'var(--text)' } }, _pacerShort(todo ? d.goal : d.actual)),
+      el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: d.today ? 'var(--text)' : 'var(--text-subtle)', fontWeight: d.today ? '700' : undefined } }, d.today ? 'Today' : d.label));
+  };
+  const toGo = Math.max(0, W.goal - W.actual);
+  return el('div', { class: 'flex flex-col', style: { gap: '6px' } },
+    el('div', { class: 'flex items-baseline justify-between gap-3 text-[11px] tabular-nums flex-wrap', style: { color: 'var(--text-muted)' } },
+      el('div', { class: 'flex items-baseline gap-2 min-w-0' },
+        el('span', { class: 'uppercase font-bold', style: { fontSize: '9px', letterSpacing: '.08em', color: 'var(--text-subtle)' } }, W.full ? 'Day by day' : 'This week'),
+        W.full ? null : el('strong', { style: { color: 'var(--text)' } }, _pacerUsd(W.actual)),
+        W.full ? null : el('span', {}, 'of ' + _pacerUsd(W.goal) + ' needed')),
+      el('span', { class: 'whitespace-nowrap' }, (W.full ? '' : (toGo > 0 ? _pacerUsd(toGo) + ' to go · ' : 'Week goal hit · ')) + (W.left > 0 ? W.left + ' day' + (W.left === 1 ? '' : 's') + ' left' : 'week over')
+        + (W.extra > 0 ? ' · +' + _pacerUsd(W.extra) + ' on days off' : ''))),
+    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(' + W.days.length + ', minmax(0, 1fr))', gap: '6px' } }, ...W.days.map(cell)));
+}
 function _pacerStream(s, o) {
   const v = pacerVerdict(s);
   const phone = o.phone, big = phone ? '34px' : '36px';
@@ -133,6 +160,7 @@ function _pacerStream(s, o) {
           el('span', { style: { width: '8px', height: '8px', background: barColor, opacity: i === 0 ? '1' : '.55', flexShrink: 0 }, 'aria-hidden': 'true' }),
           el('span', {}, pt.label + ' '), el('strong', { style: { color: 'var(--text)' } }, _pacerUsd(pt.value)))),
         el('span', {}, '= ' + s.label.toLowerCase())) : null),
+    _pacerWeekStrip(s.week, o),
     annual);
 }
 // Side panel (admin dept pacer: offices; team pacer: reps). rows = [{ label, pct, tick, gap, text }]

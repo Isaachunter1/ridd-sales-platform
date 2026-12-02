@@ -183,9 +183,15 @@ function mkdPestAiLookup(r) {
   return { contacts: contacts.length, opps: opps.length, cDate: c ? String(c[0]).slice(0, 10) : '', cSrc, oDate: o ? dayOf(o) : '', oTime: o ? String(o[0]).slice(0, 10) + ' ' + (o[4] || '') + ' UTC' : '', oReal: !!(o && isReal(o)), oSrc, oCh: oSrc ? prov(oSrc) : '',
     oStatus: o ? String(o[5] || '') : '', oStage: o && o[6] != null && o[6] >= 0 ? (stages[o[6]] || '') : '', want, fix };
 }
-function mkdOpenNoLead(title, rows) {
+// fixKey (optional, Auditing): adds a "Fixed" tick per row — see rvFixState in reporting/review-marks.js.
+function mkdOpenNoLead(title, rows, fixKey) {
   const overlay = el('div', { class: 'modal-overlay' });
-  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  let _ticked = false;
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); if (_ticked && typeof mountApp === 'function') mountApp(); };
+  const fx = fixKey && typeof rvFixState === 'function' ? fixKey : null;
+  const fxCan = !fx || typeof asCanSign !== 'function' || asCanSign();
+  const fxId = (r) => String(r.subscription_id != null ? r.subscription_id : r.customer_id);
+  const fxDay = (at) => { const d = new Date(at); return (d.getMonth() + 1) + '/' + d.getDate(); };
   const onKey = (ev) => { if (ev.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey); overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
   const muted = { color: 'var(--text-muted)' };
@@ -206,16 +212,38 @@ function mkdOpenNoLead(title, rows) {
     const url = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' })); const a = el('a', { href: url, download: 'ridd-no-lead-' + title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
   const th = (t) => el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
   const td = (v, st) => el('td', { class: 'px-3 py-1.5 align-top', style: Object.assign({ whiteSpace: 'nowrap' }, st || {}) }, v == null || v === '' ? '—' : v);
+  // One row. Ticked and waiting → greyed, with who ticked it; ticked more than 2 days ago and still listed → open again.
+  const rowEl = (d) => {
+    const st = fx ? rvFixState(fx, fxId(d.r)) : null, wait = !!(st && !st.stale);
+    const tr = el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } });
+    const draw = () => {
+      const s2 = fx ? rvFixState(fx, fxId(d.r)) : null, w2 = !!(s2 && !s2.stale);
+      tr.replaceChildren(
+        ...(fx ? [el('td', { class: 'px-3 py-1.5 align-top', style: { whiteSpace: 'nowrap' } },
+          el('label', { class: 'inline-flex items-center gap-1.5 ' + (fxCan ? 'cursor-pointer' : ''), title: w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 untick to bring it back' : 'Tick once it is fixed in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.' },
+            el('input', { type: 'checkbox', checked: !!s2, disabled: !fxCan, style: { width: '15px', height: '15px', accentColor: 'var(--accent)' },
+              onchange: (e) => { const me = state.profile || {}; rvSetId(fx, fxId(d.r), e.target.checked, { id: me.id, n: me.full_name || '' }); _ticked = true; draw(); sub(); } })))] : []),
+        ...cols.map(c => { const cellTd = c[0] === 'What to change'
+          ? td(w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' ' + fxDay(s2.at) + ' \u00b7 waiting on the sync' : (s2 && s2.stale ? 'Marked fixed ' + fxDay(s2.at) + ' but still showing after the sync \u2014 ' : '') + c[1](d),
+              { whiteSpace: 'normal', minWidth: '280px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#B91C1C' })
+          : td(c[1](d), c[0] === 'Customer' ? { fontWeight: '600' } : null);
+          if (w2) cellTd.style.opacity = c[0] === 'What to change' ? '1' : '.45'; return cellTd; }));
+    };
+    draw(); return tr;
+  };
+  const subEl = el('div', { class: 'text-[11px]', style: muted });
+  const sub = () => { const w = fx ? rvFixSplit(fx, rows, fxId).wait : 0;
+    subEl.textContent = fmt.int(rows.length) + ' sale' + (rows.length === 1 ? '' : 's') + ' with no lead linked \u00b7 what Pest AI has on the same phone or email, and what to change there' + (w ? ' \u00b7 ' + w + ' marked fixed, waiting on the sync' : ''); };
+  sub();
   const card = el('div', { class: 'card', style: { width: 'min(1300px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
       el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, title),
-        el('div', { class: 'text-[11px]', style: muted }, fmt.int(rows.length) + ' sale' + (rows.length === 1 ? '' : 's') + ' with no lead linked · what Pest AI has on the same phone or email, and what to change there')),
+        subEl),
       el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
       el('button', { class: 'text-2xl leading-none px-1', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { style: { overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, ...cols.map(c => th(c[0])))),
-      el('tbody', {}, ...data.map(d => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        ...cols.map(c => c[0] === 'What to change' ? td(c[1](d), { whiteSpace: 'normal', minWidth: '280px', fontWeight: '600', color: /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#B91C1C' }) : td(c[1](d), c[0] === 'Customer' ? { fontWeight: '600' } : null))))))));
+      el('thead', {}, el('tr', {}, ...(fx ? [th('Fixed')] : []), ...cols.map(c => th(c[0])))),
+      el('tbody', {}, ...data.map(rowEl)))));
   overlay.append(card); document.body.append(overlay);
 }
 // The leads behind a number: date, source label, channel, office, stage, type. No names on screen — GoHighLevel

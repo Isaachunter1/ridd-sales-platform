@@ -1112,26 +1112,29 @@ function auditSourceCheckItem() {
       bad.push(Object.assign({}, r, { _flagReason: 'FieldRoutes: ' + x.want + ' · Pest AI: ' + (x.oSrc || 'no source') + (x.oCh && x.oCh !== x.oSrc ? ' (' + x.oCh + ')' : '') + ' — ' + x.fix }));
     } }
   bad.sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
-  const n = bad.length, open = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('Source check · FieldRoutes vs Pest AI · this month and last', rs)
+  const n = bad.length, open = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('Source check · FieldRoutes vs Pest AI · this month and last', rs, 'fix:srccheck')
     : openReportingDrillModal({ chartTitle: 'Auditing · Source check', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const main = { key: 'Source check', tag: 'Source check', title: 'FieldRoutes source vs Pest AI source', sev: n ? 'red' : 'ok', count: n,
     text: n ? n.toLocaleString() + ' new sale' + (n === 1 ? '' : 's') + ' this month and last where FieldRoutes and Pest AI disagree on the source (' + agree.toLocaleString() + ' of ' + compared.toLocaleString() + ' compared agree) — the list shows both and what to change. Compared only when the Pest AI lead is within 30 days before the sale and has a real lead source.'
       : 'All clear — every sale with a Pest AI lead behind it carries the same source in FieldRoutes (' + compared.toLocaleString() + ' compared).',
+    _fix: { key: 'fix:srccheck', rows: bad, idOf: (r) => String(r.subscription_id != null ? r.subscription_id : r.customer_id) },
     onClick: n ? () => open(bad) : null, rvIds: bad.map(r => String(r.subscription_id != null ? r.subscription_id : r.customer_id)),
     rvOpen: (ids) => open(bad.filter(r => ids.has(String(r.subscription_id != null ? r.subscription_id : r.customer_id)))) };
   pbRows.sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
   const idOf = (r) => String(r.subscription_id != null ? r.subscription_id : r.customer_id), np = pbRows.length;
-  const openPb = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('PestBooker stamped as the source in Pest AI \u00b7 this month and last', rs) : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 PestBooker as source', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
+  const openPb = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('PestBooker stamped as the source in Pest AI \u00b7 this month and last', rs, 'fix:pestbooker') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 PestBooker as source', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const pbItem = { key: 'PestBooker as source', tag: 'PestBooker', title: 'PestBooker stamped as the source', sev: np ? 'red' : 'ok', count: np,
     text: np ? np.toLocaleString() + ' new sale' + (np === 1 ? '' : 's') + ' this month and last with PestBooker as the source in FieldRoutes or on the Pest AI opportunity. PestBooker is a sales rep, not a source \u2014 set Sold By to PestBooker in FieldRoutes and the source, in both, to the channel that brought the lead in.'
       : 'All clear \u2014 no recent sale has PestBooker as its source in FieldRoutes or Pest AI.',
+    _fix: { key: 'fix:pestbooker', rows: pbRows, idOf },
     onClick: np ? () => openPb(pbRows) : null, rvIds: pbRows.map(idOf), rvOpen: (ids) => openPb(pbRows.filter(r => ids.has(idOf(r)))) };
   wrongRows.sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
   const nw = wrongRows.length;
-  const openW = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('No source or Door to Door on an Office Staff sale \u00b7 this month and last', rs) : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 No source / Door to Door', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
+  const openW = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('No source or Door to Door on an Office Staff sale \u00b7 this month and last', rs, 'fix:nosource') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 No source / Door to Door', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const wrongItem = { key: 'No source or Door to Door', tag: 'Source check', title: 'No source, or Door to Door, on an Office Staff sale', sev: nw ? 'red' : 'ok', count: nw,
     text: nw ? nw.toLocaleString() + ' new Office Staff sale' + (nw === 1 ? '' : 's') + ' this month and last with no source, or still on Door to Door / Miscellaneous. The rep did not pick a source \u2014 each row says what Pest AI shows for that customer and what to set.'
       : 'All clear \u2014 every recent Office Staff sale carries a real source.',
+    _fix: { key: 'fix:nosource', rows: wrongRows, idOf },
     onClick: nw ? () => openW(wrongRows) : null, rvIds: wrongRows.map(idOf), rvOpen: (ids) => openW(wrongRows.filter(r => ids.has(idOf(r)))) };
   return [wrongItem, main, pbItem];
 }
@@ -1166,7 +1169,8 @@ function auditLeadDataItems() {
 function auditTasksCard() {
   const _items0 = auditTaskItems();
   // The deleted-customer review is built live (its buttons change it), not in the memo.
-  const _items = _items0 == null ? null : [..._items0, crmDelReviewItem(), ...auditLeadDataItems()];
+  // Fix ticks (Dec 2) are applied here, outside the memo, so a tick shows on the count straight away.
+  const _items = _items0 == null ? null : [..._items0, crmDelReviewItem(), ...auditLeadDataItems()].map(i => typeof rvFixApply === 'function' ? rvFixApply(i) : i);
   if (_items == null) return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'w-full flex items-center gap-2 px-4 py-2.5' },
     el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: 'var(--border-2)' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Auditing tasks'), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'checking…')));

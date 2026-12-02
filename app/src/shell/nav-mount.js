@@ -1473,13 +1473,32 @@ function _mountAppRender() {
                padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '10px',
                boxShadow: 'var(--shadow-lg)', border: '1px solid #DF643A', background: 'rgba(223,100,58,.10)' },
     },
-      el('span', { class: 'text-xs font-semibold' }, '\ud83e\uddea Sandbox \u2014 changes are NOT being saved'),
-      el('button', {
-        class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
-        style: { background: '#DF643A', color: '#fff' },
-        onclick: () => sandboxExit(),
-      }, 'Exit & discard'),
+      // On localhost the sandbox is the default (per Isaac, Dec 2): the pill says so, and the button is the way to
+      // save for real. Refreshing the page throws away whatever was tried.
+      ...(typeof sandboxIsLocal === 'function' && sandboxIsLocal() && sessionStorage.getItem('ridd_sandbox_mode') !== '1' ? [
+        el('span', { class: 'text-xs font-semibold' }, '\ud83e\uddea Localhost test mode \u2014 changes are NOT saved'),
+        el('button', {
+          class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
+          style: { background: '#DF643A', color: '#fff' }, title: 'Reloads, then everything you change here saves to the live company database until you close this tab',
+          onclick: () => sandboxLocalSaveLive(),
+        }, 'Save for real'),
+      ] : [
+        el('span', { class: 'text-xs font-semibold' }, '\ud83e\uddea Sandbox \u2014 changes are NOT being saved'),
+        el('button', {
+          class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
+          style: { background: '#DF643A', color: '#fff' },
+          onclick: () => sandboxExit(),
+        }, 'Exit & discard'),
+      ]),
     ));
+  } else if (typeof sandboxIsLocal === 'function' && sandboxIsLocal()) {
+    // Localhost with saving turned on: say so just as loudly, with the way back.
+    document.body.append(el('div', {
+      id: 'sandboxPill', class: 'card',
+      style: { position: 'fixed', bottom: document.getElementById('viewAsPill') ? '64px' : '18px', left: '50%', transform: 'translateX(-50%)', zIndex: '9998', padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '10px', boxShadow: 'var(--shadow-lg)', border: '1px solid #DC2626', background: 'rgba(220,38,38,.10)' },
+    },
+      el('span', { class: 'text-xs font-semibold' }, '\u26a0 Localhost \u2014 saving to the LIVE company database'),
+      el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95', style: { background: '#DC2626', color: '#fff' }, onclick: () => sandboxExit() }, 'Back to test mode')));
   }
 
   // Data Assistant 💬 — admin-only, created once (never re-rendered by
