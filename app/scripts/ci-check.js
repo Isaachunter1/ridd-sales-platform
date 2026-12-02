@@ -187,6 +187,17 @@ try {
       String((e.stdout || '') + (e.stderr || '')).split('\n').slice(0, 8).join('\n'));
 }
 
+console.log('\n[12] Media Plan and competition math (app/test/media-plan.test.js)');
+try {
+  const out = require('child_process').execFileSync(process.execPath, ['--test', path.join(tests, 'media-plan.test.js')], { stdio: 'pipe' }).toString();
+  const pass = (/^# pass (\d+)/m.exec(out) || [])[1], fail = (/^# fail (\d+)/m.exec(out) || [])[1];
+  if (fail !== '0' || !pass) throw Object.assign(new Error('failed'), { stdout: out });
+  ok('  \u2713 media plan + competitions: ' + pass + ' checks pass');
+} catch (e) {
+  bad('Media Plan / competition math FAILED — a plan formula, a competition cost or a competition date changed',
+      String((e.stdout || '') + (e.stderr || '')).split('\n').filter(l => /not ok|expected|actual|vs /.test(l)).slice(0, 8).join('\n'));
+}
+
 // ── verdict ─────────────────────────────────────────────────────────────
 try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* scratch cleanup best-effort */ }
 if (failures) {

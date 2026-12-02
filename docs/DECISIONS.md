@@ -901,3 +901,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   localhost the existing Sandbox (every table write, RPC, storage write and non-GET API call is dropped client-side)
   is now ON unless "Save for real" is clicked, which lasts for that browser tab. A pill at the bottom always says which
   mode it is. The deployed site is unchanged. Changes still show on screen in test mode; a refresh discards them.
+
+## 2026-12-02 · Media Plan tests join the deploy check; old build files removed
+- `app/scripts/ci-check.js` step 12 runs `app/test/media-plan.test.js`, alongside the existing golden tests (pay gate,
+  attrition, commission, upsells, add-ons, semantic layer). A broken plan formula or competition date now blocks a deploy.
+- Removed from the project root with Isaac's OK: 200 `app-….immutable.js` files and maps from Oct 16–18 (an older build
+  wrote them there), the Oct 18 `version.json`, and the tracked Oct 23 `app.js` that nothing read.
