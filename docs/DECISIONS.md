@@ -907,3 +907,8 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   attrition, commission, upsells, add-ons, semantic layer). A broken plan formula or competition date now blocks a deploy.
 - Removed from the project root with Isaac's OK: 200 `app-….immutable.js` files and maps from Oct 16–18 (an older build
   wrote them there), the Oct 18 `version.json`, and the tracked Oct 23 `app.js` that nothing read.
+
+## 2026-12-02 · Overview: Subscriptions Active counts only plans that have had their initial service
+- Per Isaac (checked against FieldRoutes' active list): Subscriptions Active = active recurring AND initial serviced,
+  the same test Active ARR uses (step 8, on by default). Plans sold but not yet serviced are counted in the line under
+  the number, not in it. Active ARR was already on this basis unless the "serviced only" switch has been turned off.
