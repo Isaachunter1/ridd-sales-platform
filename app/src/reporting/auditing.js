@@ -1107,6 +1107,10 @@ function auditSourceCheckItem() {
         pbRows.push(Object.assign({}, r, { _flagReason: 'Pest AI opportunity (' + x.oDate + ') has source PestBooker, which is not a source \u2014 set it to the channel that brought the lead in' + (x.want && x.want !== 'PestBooker' ? ' (FieldRoutes says ' + x.want + ')' : '; FieldRoutes says PestBooker too, so fix both') }));
         continue;
       }
+      // A Pest AI card with NO source says nothing about where the lead came from (per Isaac, Dec 2 — Talia Collins:
+      // FieldRoutes Organic, Pest AI card blank, flagged as a disagreement when FieldRoutes was right). Only a card whose
+      // last touch is a real source is compared; a blank card is not a disagreement.
+      if (!x.oReal) continue;
       compared++;
       if (/^Matches/.test(x.fix)) { agree++; continue; }
       bad.push(Object.assign({}, r, { _flagReason: 'FieldRoutes: ' + x.want + ' · Pest AI: ' + (x.oSrc || 'no source') + (x.oCh && x.oCh !== x.oSrc ? ' (' + x.oCh + ')' : '') + ' — ' + x.fix }));

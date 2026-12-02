@@ -939,3 +939,7 @@ Per Isaac: no sideways slider. Customer number under the name, office under the 
 ## Auditing tasks: counts in one column, and a checked-off look for a fully ticked task (Dec 2)
 
 Every tag pill is the same width (136px) so the counts line up. A source-check task whose rows are all ticked Fixed shows a green pill and a green check in place of the number, reads "Checked off · all N sales marked fixed, waiting on the next sync", and adds 0 to its group total. It stays on the list (with Review) until the sync clears the rows.
+
+## Source check: a Pest AI card with no source is not a disagreement (Dec 2)
+
+Talia Collins (#178868) was on the FieldRoutes vs Pest AI list with FieldRoutes = Organic and the Pest AI card blank. FieldRoutes was right; the blank was Pest AI's. The task already says it compares only when the Pest AI lead has a real lead source, but a blank card slipped through. Now a sale is compared only when the last touch found is a real source (`x.oReal`). PestBooker-stamped cards keep their own task.
