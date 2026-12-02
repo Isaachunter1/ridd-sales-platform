@@ -895,3 +895,9 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
   ('b:…') become writable only by admins and office / loyalty leads. Written for Isaac to review and run; NOT applied.
 - Checked while writing it: QuickBooks spend is already gated on the server (`/api/qbo-spend` → admin, admin_rep only),
   so the Developer role's block on QuickBooks / P&L is not just a page filter.
+
+## 2026-12-02 · Localhost is sandboxed by default
+- Per Isaac: localhost is new code against the live database, so settings tried while testing saved company-wide. On
+  localhost the existing Sandbox (every table write, RPC, storage write and non-GET API call is dropped client-side)
+  is now ON unless "Save for real" is clicked, which lasts for that browser tab. A pill at the bottom always says which
+  mode it is. The deployed site is unchanged. Changes still show on screen in test mode; a refresh discards them.
