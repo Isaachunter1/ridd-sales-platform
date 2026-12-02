@@ -210,8 +210,24 @@ function mkdOpenNoLead(title, rows, fixKey) {
   const csv = () => { const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const out = [cols.map(c => c[0]).join(',')]; for (const d of data) out.push(cols.map(c => esc(c[1](d))).join(','));
     const url = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' })); const a = el('a', { href: url, download: 'ridd-no-lead-' + title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
-  const th = (t) => el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
-  const td = (v, st) => el('td', { class: 'px-3 py-1.5 align-top', style: Object.assign({ whiteSpace: 'nowrap' }, st || {}) }, v == null || v === '' ? '—' : v);
+  const th = (t) => el('th', { class: 'px-2 py-2 text-left text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
+  const td = (v, st) => el('td', { class: 'px-2 py-1.5 align-top', style: Object.assign({ whiteSpace: 'nowrap' }, st || {}) }, v == null || v === '' ? '—' : v);
+  // What is on screen (per Isaac, Dec 2 — no sideways slider, "What to change" always in view): fewer, stacked columns.
+  // The customer number sits under the name, the office under the rep, Pest AI's first touch and lead date under its
+  // last touch, and Status / stage only shows when a row has one. The CSV keeps every column.
+  const two = (a, b) => el('div', {}, el('div', {}, a || '\u2014'), b ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', fontWeight: '400' } }, b) : null);
+  const mdy = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? Number(m[2]) + '/' + Number(m[3]) + '/' + m[1].slice(2) : ''; };
+  const C = Object.fromEntries(cols.map(c => [c[0], c[1]]));
+  const hasStage = data.some(d => d.x.oStatus || d.x.oStage);
+  const WRAP = { whiteSpace: 'normal', overflowWrap: 'anywhere' };
+  const view = [
+    ['Sold', d => mdy(d.r.sold_date), null],
+    ['Customer', d => two(name(d.r), d.r.customer_id ? '#' + d.r.customer_id : ''), Object.assign({ fontWeight: '600' }, WRAP)],
+    ['Rep \u00b7 office', d => two(d.r.sold_by, d.r.office_name), WRAP],
+    ['FieldRoutes source', d => C['FieldRoutes source'](d), WRAP],
+    ['Pest AI source', d => two(C['Pest AI source (last touch)'](d), [d.x.cDate ? 'first touch: ' + (d.x.cSrc || 'no source') : '', (d.x.oDate || d.x.cDate) ? 'lead ' + mdy(d.x.oDate || d.x.cDate) : ''].filter(Boolean).join(' \u00b7 ')), WRAP],
+    ...(hasStage ? [['Status / stage', d => C['Status / stage'](d), WRAP]] : []),
+    ['What to change', null, null]];
   // One row. Ticked and waiting → greyed, with who ticked it; ticked more than 2 days ago and still listed → open again.
   const rowEl = (d) => {
     const st = fx ? rvFixState(fx, fxId(d.r)) : null, wait = !!(st && !st.stale);
@@ -219,14 +235,14 @@ function mkdOpenNoLead(title, rows, fixKey) {
     const draw = () => {
       const s2 = fx ? rvFixState(fx, fxId(d.r)) : null, w2 = !!(s2 && !s2.stale);
       tr.replaceChildren(
-        ...(fx ? [el('td', { class: 'px-3 py-1.5 align-top', style: { whiteSpace: 'nowrap' } },
+        ...(fx ? [el('td', { class: 'px-2 py-1.5 align-top', style: { whiteSpace: 'nowrap' } },
           el('label', { class: 'inline-flex items-center gap-1.5 ' + (fxCan ? 'cursor-pointer' : ''), title: w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 untick to bring it back' : 'Tick once it is fixed in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.' },
             el('input', { type: 'checkbox', checked: !!s2, disabled: !fxCan, style: { width: '15px', height: '15px', accentColor: 'var(--accent)' },
               onchange: (e) => { const me = state.profile || {}; rvSetId(fx, fxId(d.r), e.target.checked, { id: me.id, n: me.full_name || '' }); _ticked = true; draw(); sub(); } })))] : []),
-        ...cols.map(c => { const cellTd = c[0] === 'What to change'
-          ? td(w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' ' + fxDay(s2.at) + ' \u00b7 waiting on the sync' : (s2 && s2.stale ? 'Marked fixed ' + fxDay(s2.at) + ' but still showing after the sync \u2014 ' : '') + c[1](d),
-              { whiteSpace: 'normal', minWidth: '280px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#B91C1C' })
-          : td(c[1](d), c[0] === 'Customer' ? { fontWeight: '600' } : null);
+        ...view.map(c => { const cellTd = c[0] === 'What to change'
+          ? td(w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' ' + fxDay(s2.at) + ' \u00b7 waiting on the sync' : (s2 && s2.stale ? 'Marked fixed ' + fxDay(s2.at) + ' but still showing after the sync \u2014 ' : '') + d.x.fix,
+              { whiteSpace: 'normal', width: '34%', minWidth: '220px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#B91C1C' })
+          : td(c[1](d), c[2]);
           if (w2) cellTd.style.opacity = c[0] === 'What to change' ? '1' : '.45'; return cellTd; }));
     };
     draw(); return tr;
@@ -241,8 +257,8 @@ function mkdOpenNoLead(title, rows, fixKey) {
         subEl),
       el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
       el('button', { class: 'text-2xl leading-none px-1', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
-    el('div', { style: { overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, ...(fx ? [th('Fixed')] : []), ...cols.map(c => th(c[0])))),
+    el('div', { style: { overflowY: 'auto', overflowX: 'hidden' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, ...(fx ? [th('Fixed')] : []), ...view.map(c => th(c[0])))),
       el('tbody', {}, ...data.map(rowEl)))));
   overlay.append(card); document.body.append(overlay);
 }
