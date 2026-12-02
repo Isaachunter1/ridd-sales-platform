@@ -912,3 +912,13 @@ allocated right — "we should probably have a QuickBooks line item tab under Ma
 - Per Isaac (checked against FieldRoutes' active list): Subscriptions Active = active recurring AND initial serviced,
   the same test Active ARR uses (step 8, on by default). Plans sold but not yet serviced are counted in the line under
   the number, not in it. Active ARR was already on this basis unless the "serviced only" switch has been turned off.
+
+## Revenue Pacer: this week, day by day (Dec 2)
+
+Isaac picked mockup C ("this week's number"). The pacer keeps its bar and year line and gains a strip of the current week's work days (Sunday-start week, same work-day rules as the goal: `goalIsWorkDay`).
+
+- Each cell is one work day. A past day shows what came in, sage when it met that day's goal and red when it did not. Today is outlined. A day to come shows its goal.
+- Day goal, department pacer: the month's allocation ÷ that month's work days (the same `dayGoal` the bar uses). Me / team pacer: each person's annual goal ÷ the work days in their own goal window, added up for a team.
+- Revenue sold on a day with no goal (a Saturday for office staff, a day outside a rep's selling window) is not put in a cell; it is shown as "+$X on days off" so the week still ties to the sales.
+- The strip shows only while the picked range sits inside the current week (Today, This Week). Wider ranges are unchanged.
+- No goal or commission math changed; this is display only.
