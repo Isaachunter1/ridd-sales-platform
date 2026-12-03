@@ -56,7 +56,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const depts = isAllDepts ? SCORECARD_DEPTS : SCORECARD_DEPTS.filter(d => d.id === dept);
   const leadsOf = (d) => (allProfiles || []).filter(p => p.is_active !== false && typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role) && scorecardDeptOf(p) === d);
   const C = { done: '#3E5A3A', late: '#B91C1C', missed: '#B91C1C', due: '#B45309', upcoming: 'var(--text-muted)' };
-  const COLS = 'minmax(170px, 1.6fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(90px, .8fr) 64px';
+  const COLS = 'minmax(170px, 1.6fr) minmax(104px, 1fr) minmax(104px, 1fr) minmax(104px, 1fr) minmax(80px, .7fr) 60px';
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
   // One meeting cell: logged ✓ with its date, late / missed in red, and while it is still coming a quiet "Log".
   const cell = (kind, s, profile, d) => {
@@ -81,9 +81,23 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
           el('span', { class: 'text-[8px] uppercase', style: muted }, _scbLbl(m))); }));
   };
   const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + ym]; const s = c ? computeScorecardScore(c, tplFor(profile), ym, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };
+  // Reviewed with the rep (per Isaac, Dec 3 — moved here from the scorecard's footer): a box to tick once the scorecard
+  // has been gone over with the rep. It stamps the date of the month's review meeting when one is logged, else today,
+  // and who ticked it. Same stamp as before (the card's `reviewed`); click the date to clear a mis-tick.
+  const reviewedCell = (profile, s) => {
+    const card = (state._scorecardData || {})[profile.id + '|' + ym] || null, r = card && card.reviewed ? card.reviewed : null;
+    const md = (iso) => new Date(String(iso).slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+    const tick = (on) => { const day = s.review.st === 'done' && s.review.m ? String(s.review.m.meeting_date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      upsertCard(profile.id, { reviewed: on ? { on: day, by: (state.profile && state.profile.full_name) || '' } : null }); mountApp(); };
+    if (r) return el('button', { class: 'text-[11px] font-bold whitespace-nowrap text-left' + (canScoreRoster ? '' : ' cursor-default'), style: { color: C.done, background: 'transparent', justifySelf: 'start' },
+      title: 'Reviewed with ' + (profile.full_name || 'the rep') + ' on ' + md(r.on) + (r.by ? ' by ' + r.by : '') + (canScoreRoster ? ' \u00b7 click to clear' : ''), onclick: canScoreRoster ? stop(() => tick(false)) : (e) => e.stopPropagation() }, '\u2611 ' + md(r.on));
+    return canScoreRoster ? el('input', { type: 'checkbox', title: 'Tick once the scorecard has been reviewed with ' + (profile.full_name || 'the rep'), style: { width: '15px', height: '15px', accentColor: 'var(--accent)', cursor: 'pointer', justifySelf: 'start' },
+        onclick: (e) => e.stopPropagation(), onchange: () => tick(true) })
+      : el('span', { class: 'text-[11px]', style: muted }, 'Not yet');
+  };
   const th = (t, sub) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, t, sub ? el('span', { class: 'normal-case tracking-normal font-normal' }, ' · ' + sub) : null);
   const head = () => el('div', { class: 'grid items-center gap-3 px-4 py-1.5 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
-    th('Rep'), th('Review', 'due the ' + MEETING_DUE_DAY.review + 'th'), th('Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th'), th('Open items'), el('div', { class: 'text-right' }, th('Score')));
+    th('Rep'), th('Review', 'due the ' + MEETING_DUE_DAY.review + 'th'), th('Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th'), th('Reviewed with rep'), th('Open items'), el('div', { class: 'text-right' }, th('Score')));
   const row = (profile, d) => {
     const s = meetingMonthStatus(profile.id, ym);
     const sc = scoreOf(profile);
@@ -96,12 +110,12 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
         el('div', { class: 'min-w-0' },
           el('div', { class: 'text-sm font-bold truncate' }, profile.full_name || '—'),
           stale ? el('div', { class: 'text-[10px]', style: { color: C.due } }, 'No 1:1 in ' + s.daysSince + ' days') : null)),
-      cell('review', s, profile, d), cell('coaching', s, profile, d),
+      cell('review', s, profile, d), cell('coaching', s, profile, d), reviewedCell(profile, s),
       open ? el('button', { class: 'text-[11px] font-bold whitespace-nowrap text-left', style: { color: C.due, background: 'transparent', justifySelf: 'start' }, title: s.openItems.map(a => '• ' + a.text).join('\n'),
         onclick: stop(() => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, { startKind: null })) }, open + ' open') : el('span', {}),
       sc != null ? el('div', { class: 'text-[12px] font-bold tabular-nums text-right', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + ym }, fmtScore(sc, 1)) : el('span', {}));
   };
-  const table = (reps, deptOf) => el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '620px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
+  const table = (reps, deptOf) => el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '720px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
   const blockHead = (title, sub, ids) => { const c = meetingCompletion(ids, ym);
     return el('div', { class: 'px-4 py-2.5 flex items-center gap-3 flex-wrap' },
       el('div', { class: 'min-w-0' }, el('div', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px]', style: muted }, sub)),

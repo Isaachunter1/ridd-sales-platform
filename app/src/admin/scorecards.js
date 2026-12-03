@@ -468,25 +468,8 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     modal.append(
       el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' },
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
-          // Reviewed-with-agent stamp (per Isaac): proof the 1:1 happened.
-          // Stampable even on a locked card (reviews often happen AFTER
-          // finalizing); click again to clear a mis-stamp.
-          canEdit ? el('button', {
-            class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition hover:brightness-95',
-            style: draft.reviewed
-              ? { borderColor: '#DF643A', color: '#DF643A', background: 'rgba(223,100,58,.08)' }
-              : { borderColor: 'var(--border-2)', color: 'var(--text)' },
-            title: draft.reviewed
-              ? 'Reviewed with the agent on ' + fmt.dateShort(draft.reviewed.on) + (draft.reviewed.by ? ' by ' + draft.reviewed.by : '') + ' \u2014 click to clear'
-              : 'Stamp that this scorecard was reviewed 1-on-1 with the agent',
-            onclick: () => {
-              draft.reviewed = draft.reviewed ? null : { on: _today, by: _me };
-              upsertCard(profileId, { reviewed: draft.reviewed });
-              render();
-            },
-          }, draft.reviewed ? '\u2713 Reviewed ' + fmt.dateShort(draft.reviewed.on) : '\u2713 Reviewed with agent')
-          : (draft.reviewed ? el('span', { class: 'text-[11px] font-semibold', style: { color: '#DF643A' } },
-              '\u2713 Reviewed ' + fmt.dateShort(draft.reviewed.on)) : null),
+          // "Reviewed with agent" is ticked on the board's table now (per Isaac, Dec 3); here it only reads back.
+          draft.reviewed ? el('span', { class: 'text-[11px] font-semibold', style: { color: '#3E5A3A' } }, '\u2611 Reviewed with rep ' + fmt.dateShort(draft.reviewed.on) + (draft.reviewed.by ? ' \u00b7 ' + draft.reviewed.by : '')) : null,
           canEdit && !locked ? el('button', {
             class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border transition hover:brightness-95',
             style: { borderColor: 'var(--accent)', color: 'var(--accent)' },
