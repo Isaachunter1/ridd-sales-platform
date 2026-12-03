@@ -553,13 +553,16 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
       const _roll = callAuditRollup(profileId, period);
       const scoreBadge = (lab, v) => el('span', { class: 'text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded shrink-0', style: { background: 'var(--card-2)', color: Number.isFinite(Number(v)) ? 'var(--text)' : 'var(--text-muted)' } },
         lab + ' ' + (Number.isFinite(Number(v)) ? Math.round(Number(v)) + '%' : '—'));
-      const auditRow = (a) => el('div', { class: 'border-t py-1.5', style: { borderColor: 'var(--border)' } },
+      // Click an audit to open the full sheet again (per Isaac, Dec 3): every grade, the call details and the notes.
+      // Whoever can edit the scorecard can change it there; everyone else, and a locked month, sees it view-only.
+      const auditRow = (a) => el('div', { class: 'border-t py-1.5 cursor-pointer transition hover:brightness-95', style: { borderColor: 'var(--border)' }, title: 'Open this audit',
+        onclick: () => openCallAuditModal(profile, period, a.dept || _dept, () => render(), a, !canEditNow) },
         el('div', { class: 'flex items-center gap-2' },
           el('div', { class: 'text-[11px] tabular-nums text-muted- shrink-0' }, String(a.call_date || '').slice(5, 10) || '—'),
           el('div', { class: 'text-xs font-semibold truncate flex-1 min-w-0' }, (a.call_type || 'Call') + (a.outcome ? ' · ' + a.outcome : '')),
           a.flagged ? el('span', { class: 'text-[11px] font-bold shrink-0', style: { color: '#DC2626' }, title: 'Compliance flag' }, '⚑') : null,
           scoreBadge('Call', a.call_score), scoreBadge('Acc', a.accuracy_score),
-          canEditNow ? el('button', { class: 'text-sm text-muted- shrink-0', title: 'Delete this audit', style: { background: 'transparent', border: 'none', cursor: 'pointer' }, onclick: () => { deleteCallAuditRow(a); render(); } }, '×') : null),
+          canEditNow ? el('button', { class: 'text-sm text-muted- shrink-0', title: 'Delete this audit', style: { background: 'transparent', border: 'none', cursor: 'pointer' }, onclick: (e) => { e.stopPropagation(); deleteCallAuditRow(a); render(); } }, '×') : null),
         a.notes ? el('div', { class: 'text-[10px] text-muted- mt-0.5', style: { paddingLeft: '40px' } }, a.notes) : null);
       modal.append(el('div', { class: 'mb-5' },
         el('div', { class: 'flex items-center justify-between mb-2' },

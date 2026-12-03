@@ -12897,6 +12897,14 @@ function saveCallAuditRow(row) {
   }
 }
 
+// Save changes to an audit that is already on file (opened from the Call Audits list).
+function updateCallAuditRow(a, patch) {
+  if (typeof trackAction === 'function') trackAction('call_audit', 'update');
+  Object.assign(a, patch);
+  saveDemoData();
+  if (!(typeof DEMO !== 'undefined' && DEMO) && typeof supabase !== 'undefined' && supabase && a.id && !String(a.id).startsWith('local-'))
+    supabase.from('call_audits').update(patch).eq('id', a.id).then(({ error }) => { if (error) { console.warn('call audit update failed:', error.message); if (typeof toast === 'function') toast('Couldn\u2019t save the audit: ' + error.message, 'error'); } });
+}
 function deleteCallAuditRow(a) {
   const k = a.profile_id + '|' + a.period;
   const list = (state._scorecardAudits || {})[k] || [];
@@ -12909,14 +12917,22 @@ function deleteCallAuditRow(a) {
 
 // Grade-a-call modal: rubric sections with Yes / Partial / No / N-A per
 // criterion, live score, meta fields matching the old audit sheet.
-function openCallAuditModal(profile, period, dept, onDone) {
-  const overlay = el('div', { class: 'modal-overlay', style: { zIndex: '210' } });
+// existing (optional): an audit already on file — the same sheet opens filled in, so a lead can see every grade and
+// note (per Isaac, Dec 3). readOnly: look, no changes (a locked month, or a viewer who cannot edit).
+function openCallAuditModal(profile, period, dept, onDone, existing, readOnly) {
+  // Above the scorecard pop-up it is opened from (.modal-overlay is z-index 2000). It was 210, so the sheet opened
+  // BEHIND the scorecard and only showed once that was closed.
+  const overlay = el('div', { class: 'modal-overlay', style: { zIndex: '2100' } });
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   const modal = el('div', { class: 'card w-full max-w-2xl p-6 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
   overlay.append(modal);
   const rub = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
-  const meta = { call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
-  const grades = {};
+  const meta = existing
+    ? { call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: existing.call_type || '', outcome: existing.outcome || '', notes: existing.notes || '' }
+    : { call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
+  const grades = existing && existing.grades && typeof existing.grades === 'object' ? { ...existing.grades } : {};
+  const ro = !!(existing && readOnly);
+  const _by = existing && existing.created_by ? ((state.allProfiles || []).find(p => String(p.id) === String(existing.created_by)) || {}).full_name : '';
   const OUTCOMES = dept === 'loyalty'
     ? ['Saved', 'Cancelled', 'Pending', 'Resign', 'Other']
     : ['Qualified - Booked', 'Qualified - Unbooked', 'Not Qualified', 'Follow-Up Set', 'Other'];
@@ -12927,8 +12943,8 @@ function openCallAuditModal(profile, period, dept, onDone) {
     const accSc  = callAuditScore(grades, dept, 'accuracy');
     modal.append(el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
       el('div', {},
-        el('h2', { class: 'text-xl font-bold' }, 'Audit a Call'),
-        el('div', { class: 'text-xs text-muted- mt-1' }, (profile.full_name || 'Agent') + ' · ' + period)),
+        el('h2', { class: 'text-xl font-bold' }, existing ? 'Call Audit' : 'Audit a Call'),
+        el('div', { class: 'text-xs text-muted- mt-1' }, (profile.full_name || 'Agent') + ' · ' + period + (_by ? ' · audited by ' + _by : '') + (ro ? ' · view only' : ''))),
       el('div', { class: 'flex items-center gap-3' },
         el('div', { class: 'text-right' },
           el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Call'),
@@ -12940,7 +12956,7 @@ function openCallAuditModal(profile, period, dept, onDone) {
     if (callSc.flagged) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
       '⚑ Compliance flag — a compliance criterion is graded No. The call still scores; the flag rides with it.'));
     const inp = (key, ph, type) => el('input', {
-      type: type || 'text', placeholder: ph, value: meta[key] || '',
+      type: type || 'text', placeholder: ph, value: meta[key] || '', disabled: ro ? true : null,
       class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full',
       style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
       oninput: (e) => { meta[key] = e.target.value; },
@@ -12950,8 +12966,9 @@ function openCallAuditModal(profile, period, dept, onDone) {
       el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer',
         style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
+        disabled: ro ? true : null,
         onchange: (e) => { meta.outcome = e.target.value; },
-      }, el('option', { value: '' }, 'Outcome…'), ...OUTCOMES.map(o => el('option', { value: o, selected: meta.outcome === o }, o))),
+      }, el('option', { value: '' }, 'Outcome…'), ...(meta.outcome && !OUTCOMES.includes(meta.outcome) ? [meta.outcome] : []).concat(OUTCOMES).map(o => el('option', { value: o, selected: meta.outcome === o }, o))),
       inp('call_ref', 'Five9 / phone #'),
       inp('customer_ref', 'FieldRoutes customer #'),
       el('div', { style: { gridColumn: 'span 2' } }, inp('call_type', 'Call type (e.g. Pest quote, Rodent service, Resign)'))));
@@ -12971,27 +12988,34 @@ function openCallAuditModal(profile, period, dept, onDone) {
               style: on
                 ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' }
                 : { borderColor: 'var(--border-2)', background: 'transparent', color: 'var(--text-muted)' },
-              onclick: () => { if (v == null) grades[k] = null; else grades[k] = v; render(); },
+              disabled: ro ? true : null,
+              onclick: () => { if (ro) return; if (v == null) grades[k] = null; else grades[k] = v; render(); },
             }, lab);
           })));
       }));
     modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
     modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {
-      rows: 3, placeholder: 'Coaching notes — what was great, what to improve…',
+      rows: existing ? 5 : 3, placeholder: 'Coaching notes — what was great, what to improve…', readonly: ro ? true : null,
       class: 'rounded-lg border px-3 py-2 text-sm w-full mb-3',
       style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
       oninput: (e) => { meta.notes = e.target.value; },
     }, meta.notes || ''));
     modal.append(el('div', { class: 'flex items-center justify-between gap-3' },
       el('div', { class: 'text-[10px] text-muted-' }, 'Ungraded rows count as N/A — the call is scored only on what you grade.'),
-      el('button', {
+      ro ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'transparent', cursor: 'pointer' }, onclick: () => overlay.remove() }, 'Close') : el('button', {
         class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold',
         style: { background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', cursor: 'pointer' },
         onclick: () => {
           const cs = callAuditScore(grades, dept, 'call');
           const as2 = callAuditScore(grades, dept, 'accuracy');
           if (!cs.graded && !as2.graded) { alert('Grade at least one criterion first.'); return; }
+          if (existing) {
+            updateCallAuditRow(existing, { call_date: meta.call_date || null, call_ref: meta.call_ref || null, customer_ref: meta.customer_ref || null, call_type: meta.call_type || null,
+              outcome: meta.outcome || null, notes: meta.notes || null, grades: { ...grades },
+              call_score: cs.score == null ? null : Number(cs.score.toFixed(1)), accuracy_score: as2.score == null ? null : Number(as2.score.toFixed(1)), flagged: !!cs.flagged });
+            overlay.remove(); if (onDone) onDone(); return;
+          }
           saveCallAuditRow({
             id: 'local-' + Math.random().toString(36).slice(2),
             profile_id: profile.id, period, dept,
@@ -13007,7 +13031,7 @@ function openCallAuditModal(profile, period, dept, onDone) {
           overlay.remove();
           if (onDone) onDone();
         },
-      }, 'Save audit')));
+      }, existing ? 'Save changes' : 'Save audit')));
   };
   render();
   document.body.append(overlay);

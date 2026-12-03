@@ -964,3 +964,8 @@ Per Isaac ("idk why we got rid of that"). On Nov 11 follow-ups were folded into 
 - Customer Health: Needs follow up sits after To call; cards with a Callback outcome used to sit in Contacting.
 - Moving a card into the column (drag or stage menu) opens its call log on the follow-up outcome, because a follow-up needs a day and time. Nothing is saved until that is picked.
 - No stored data changed: the column reads the same `Callback <date> <time>` result the boards already saved.
+
+## Call audits: open a saved audit, and the audit sheet opens on top (Dec 3)
+
+- Clicking a row in a scorecard's Call Audits list opens the full audit sheet filled in: every grade, date, outcome, phone / customer numbers, call type, notes and who audited it. Whoever can edit that scorecard can change it and save; anyone else, and a locked month, sees it view-only.
+- Bug: "+ Audit a call" opened the sheet behind the scorecard pop-up (z-index 210 against the pop-up's 2000), so it only appeared after the scorecard was closed. It now opens on top.
