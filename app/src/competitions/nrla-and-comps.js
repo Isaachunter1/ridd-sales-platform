@@ -3825,10 +3825,8 @@ function viewNrlaPublic() {
             // these tight lines painted over the words above.
             el('span', { style: { display: 'inline-block', background: 'var(--accent)', color: '#111', lineHeight: '.9', padding: '.05em .1em .01em', marginTop: '.07em', marginLeft: '-.1em' } }, 'records.')),
           el('div', {},
-            el('div', { class: 'leading-relaxed comp-landing-copy', style: { ...mono, color: 'var(--text)', maxWidth: '520px' } },
-              el('p', { class: 'mb-4' }, 'Every board on these pages is pulled live from the company database. If a number changes in FieldRoutes, it changes here.'),
-              el('p', { style: { color: 'var(--text-muted)' } }, 'Published rules, published standings. Nobody\u2019s scoring is a secret and nobody\u2019s is special.')),
-            el('div', { style: { marginTop: '32px' } }, pickers))))));
+            // (The two-paragraph description was removed per Isaac, Dec 3 — the pickers sit at the top of the column.)
+            el('div', {}, pickers))))));
     // Size the poster to the viewport EXACTLY (per Isaac: no scrolling on the
     // landing). Measured live after mount — header, tabs and gutters all
     // vary — and re-measured on resize. The negative bottom margin already
