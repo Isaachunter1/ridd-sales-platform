@@ -1043,7 +1043,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
             el('span', { class: 'text-muted-' }, '60% or better is a perfect score')),
-          el('div', {}, lab('What the number said and why'), noteBox(S.label, 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
+          el('div', {}, lab('What the number said and why'), noteBox(S.label, S.key === 'close_pct' ? 'Plaibook AI Overview' : 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
       } else {
         // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.
         const auto = autoOf(S), fromCalls = S.key === 'audit' || S.key === 'accuracy';
