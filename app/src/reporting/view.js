@@ -505,7 +505,7 @@ function _healthQueueView(scored) {
   Object.values(LOG).forEach(g => { if (!g || !String(g.customer_id || '').startsWith('h:') || !g.result || _renewalLocalDay(g.updated_at) !== today) return; tCalls++; if (me && g.worked_by === me) mCalls++; });
 
   const claims = state._renewalClaims || {};
-  const meK = state.profile ? String(state.profile.id) : '', keys = state._renewalClaimKeys || {};
+  const meK = window._renewalClaimKey || (state.profile ? String(state.profile.id) : ''), keys = state._renewalClaimKeys || {};
   const takenByOther = (c) => { const k = _healthKey(c.id); return !!claims[k] && !(state._renewalClaimSent === k && meK && meK < (keys[k] || '')); };
   const first = list.find(c => !takenByOther(c)) || null, rest = list.filter(c => c !== first);
   _renewalClaimTrack(state._healthDispOpen ? _healthKey(state._healthDispOpen) : state._healthOpenCard ? _healthKey(state._healthOpenCard) : first ? _healthKey(first.id) : null);
@@ -1462,7 +1462,11 @@ function _renewalDispPanel(x, g, o) {
 // only while the tab is open; closing it or leaving the queue releases the customer.
 function _renewalClaimTrack(cid) {
   if ((typeof DEMO !== 'undefined' && DEMO) || !supabase || !state.profile) return;
-  const me = String(state.profile.id), name = String(state.profile.full_name || 'Another rep').split(' ')[0];
+  // One presence key per open browser tab, not per user (Dec 3 — Isaac had a customer open and Jackson's board did not
+  // show it): with the user id as the key, anyone signed in as, or viewing as, the same user was treated as "me" and
+  // skipped. Now only this tab's own entry is skipped; the same person on a second screen shows as on it too.
+  const me = window._renewalClaimKey || (window._renewalClaimKey = String(state.profile.id) + ':' + Math.random().toString(36).slice(2, 10));
+  const name = String(state.profile.full_name || 'Another rep').split(' ')[0];
   if (!state._renewalClaimCh) {
     try {
       const ch = supabase.channel('renewal_claims', { config: { presence: { key: me } } });
@@ -1476,11 +1480,14 @@ function _renewalClaimTrack(cid) {
       });
       ch.subscribe((status) => { if (status === 'SUBSCRIBED') { state._renewalClaimReady = true; state._renewalClaimSent = undefined; _renewalClaimTrack(state._renewalClaimWant == null ? null : state._renewalClaimWant); } });
       state._renewalClaimCh = ch;
+      if (!window._renewalClaimBeat) window._renewalClaimBeat = setInterval(() => { try { if (state._renewalClaimWant) _renewalClaimTrack(state._renewalClaimWant); } catch (e) { /* best effort */ } }, 20000);
     } catch (e) { return; }
   }
   state._renewalClaimWant = cid;
-  if (!state._renewalClaimReady || state._renewalClaimSent === cid) return;
-  state._renewalClaimSent = cid;
+  // Re-send every 20 seconds while the same card stays open, so a connection that dropped and came back without
+  // saying so cannot leave everyone else's board stale.
+  if (!state._renewalClaimReady || (state._renewalClaimSent === cid && Date.now() - (state._renewalClaimAt || 0) < 20000)) return;
+  state._renewalClaimSent = cid; state._renewalClaimAt = Date.now();
   try { state._renewalClaimCh.track({ cid: cid || null, name }); } catch (e) { /* presence is best effort */ }
 }
 // The "someone's on it" flag (per Isaac, Oct 28): amber pill on any card another rep has open right now.

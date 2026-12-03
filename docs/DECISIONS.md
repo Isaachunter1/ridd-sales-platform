@@ -1087,3 +1087,7 @@ Isaac asked whether edits should be allowed on the scorecard, where audits shoul
 - **Coaching notes come from the review:** focus areas, the per-metric overviews, wins and action items, read-only. Notes typed on a scorecard before this stay visible under their own heading; nothing was deleted.
 - Working days can be typed on the review's Attendance step (it was only on the scorecard before).
 - Finalize & Lock, Reviewed with agent, Clear Scorecard and Done stay on the scorecard.
+
+## Loyalty "on it" presence: one key per browser tab, re-sent every 20 seconds (Dec 3)
+
+Isaac had a customer open on the Loyalty tab and Jackson Brooks's board did not show it. Cause not confirmed from here. Two weaknesses fixed: (1) the presence key was the user id, so anyone signed in as, or viewing as, the same user was skipped as "me"; it is now one key per open tab. (2) the open card was announced once; it is now re-sent every 20 seconds while it stays open, so a dropped connection cannot leave other boards stale. Still a public Realtime channel (`renewal_claims`); if the project's Realtime ever stops allowing public channels it needs a private topic and a policy.
