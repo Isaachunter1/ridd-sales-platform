@@ -1050,3 +1050,7 @@ Display only; all values are read from the template, the audit sheet and the exi
 - **Draft, not confirmed:** Isaac gave the seven stage names only. The lines under each stage and the weights (5 / 20 / 5 / 20 / 15 / 20 / 15) are Claude's first draft, written as things you can hear on the call and using his own audit notes (state the original price, offer multi-year, offer recurring on a one-time). He needs to edit or approve them.
 - Calls audited on the earlier sheet keep their grades: section ids and a `k` on moved lines keep the saved grade keys (`callAuditKey`). Their stored scores are not recalculated; a re-opened old audit shows a score worked out on the new weights, and saving it would store that.
 - Loyalty's audit sheet is unchanged.
+
+## Accuracy Score (Inside Sales): four account checks (Dec 3)
+
+Per Isaac, Accuracy is graded on four lines: Subscription Setup, Autopay, Doc Signed, Initial Scheduled. They replace "call notes logged", "built right in FieldRoutes" and "follow-up scheduled". Subscription Setup keeps the old "built right" grade key, so earlier audits keep that grade; the two dropped lines no longer count when an old audit is re-opened. The short description after each name is Claude's wording. Loyalty's accuracy lines are unchanged. Still graded by the lead on the audited calls; all four can be read from FieldRoutes data later.

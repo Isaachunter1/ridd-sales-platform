@@ -12814,11 +12814,14 @@ const SCORECARD_CALL_RUBRICS = {
         { id: 'contract', label: 'Sent the contract for signature (no verbal-only)' },
       ] },
     ],
+    // Accuracy = the four things that have to be right on the account after the call (per Isaac, Dec 3). "Subscription
+    // Setup" keeps the old "built right in FieldRoutes" grade key; the old notes and follow-up lines are gone.
     accuracy: [
       { id: 'acc', label: 'Accuracy', weight: 100, criteria: [
-        { id: 'notes',    label: 'Call notes logged accurately' },
-        { id: 'build',    label: 'Subscription / pricing built right in FieldRoutes' },
-        { id: 'followup', label: 'Follow-up scheduled if unbooked' },
+        { id: 'setup',    k: 'acc.build', label: 'Subscription Setup \u2014 service type, price, contract length and source are right in FieldRoutes' },
+        { id: 'autopay',  label: 'Autopay \u2014 a payment method is on file and autopay is on' },
+        { id: 'signed',   label: 'Doc Signed \u2014 the agreement is signed' },
+        { id: 'initial',  label: 'Initial Scheduled \u2014 the initial service is on the schedule' },
       ] },
     ],
   },
