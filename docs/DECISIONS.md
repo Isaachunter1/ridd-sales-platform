@@ -1061,6 +1061,6 @@ Per Isaac: the five calls audited and the five accounts checked for accuracy may
 
 - The Call Audits step and the Accuracy step each list five numbered rows (date, customer #, then call type / outcome or the four accuracy lines, and the score). A filled row opens its sheet; an empty row starts the next one. More than five are all listed.
 - The audit sheet opens as a call sheet only or an account check only. An account check needs the FieldRoutes customer #.
-- A row graded for one kind has no score for the other. The monthly averages count only rows that have that score. Before this, a missing score was read as 0, which would have dragged an average down; no existing row had a missing score, so no saved number changes.
+- A row graded for one kind has no score for the other. The monthly averages count only rows that have that score. Before this, a missing score was read as 0 and dragged the average down. **This can change an existing average:** an earlier audit where no accuracy line was graded (it showed "Acc 0%", for example an unbooked call) used to count as a 0 and now does not count, so that rep's accuracy average for the month goes up. Not checked against the saved rows; flagged to Isaac. Scores already written into a scorecard's metric by "Apply to metrics" are not touched.
 - The full scorecard has "+ Audit a call" and "+ Accuracy check", and its heading counts each ("Call Audits · 3 of 5 · Accuracy · 2 of 5").
 - Earlier audits that were graded for both still count in both.
