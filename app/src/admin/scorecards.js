@@ -900,8 +900,9 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
     const k = MEETING_KINDS[m.kind];
     return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },
       el('div', { class: 'flex items-center gap-2 flex-wrap' },
-        el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-          ...Object.entries(MEETING_KINDS).map(([kk, kv]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold', style: m.kind === kk ? { background: kv.color, color: '#fff' } : { color: 'var(--text-muted)' }, onclick: () => { m.kind = kk; render(); } }, kv.short))),
+        // No Review | Coaching switch here (per Isaac, Dec 3): the board has a column for each, so the meeting is the
+        // one that was clicked. The label says which.
+        el('span', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: k.color, color: '#fff' } }, k.label),
         // Player card (per Isaac): the same Indicators card the dashboards
         // open — sales, records, calendar, trends — right from the 1:1.
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { color: 'var(--text)', borderColor: 'var(--border-2)' },
