@@ -1001,3 +1001,13 @@ Per Isaac: the review decides what to improve, the coaching session follows up o
 - keeps carrying open action items from the last meeting, as before.
 
 "The review" is the same month's performance review if one is logged, else the latest review before the session. It is looked up when the form opens; no new field is stored and the meetings table is unchanged. The Review | Coaching switch inside the form is gone: the meeting is the one clicked on the board.
+
+## Performance review is logged in steps (Dec 3)
+
+Per Isaac. The review form has a bar per scorecard metric across the top, taken from the department's template (Inside Sales: Close %, Audit Score, Accuracy Score, then Attendance), and a last bar, Plan. Click a bar or use Back / Next.
+
+- A metric step: that metric's 0 to 100 score and a note on what the number said and why. Attendance: the counts, the worked-out score and a note.
+- Plan: wins, focus areas (these carry into the coaching session), action items, anything else. Log meeting is on this step.
+- The per-metric notes are saved in the meeting's existing notes field as headed paragraphs ("Close %:" then the note). No new column; older reviews with free-form notes open with their text under "Anything else".
+- The date box and the "Start of month" line are gone from both meeting forms. A meeting is dated the day it is logged (or the first of the month when logged from the board for another month). The form shows the date as text.
+- Scores are saved to the scorecard as they are typed, exactly as before; the scoring math is untouched.
