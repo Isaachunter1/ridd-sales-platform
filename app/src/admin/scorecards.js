@@ -389,7 +389,8 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
         const auto = (typeof scorecardAutoMetric === 'function') ? scorecardAutoMetric(profileId, m.id, period) : null;
         // Close / save rate (Dec 2026 on): the box holds the RATE and the zones give the score; a calculated rate wins.
         const isRate = scorecardIsRateMetric(m.id, period);
-        const raw = isRate ? (auto != null ? auto : (Number.isFinite(manual) ? manual : NaN)) : (Number.isFinite(manual) ? manual : (auto != null ? auto : NaN));
+        const ov = isRate ? scorecardRateOverride({ metrics: draft.metrics }, m.id) : null;   // manual override of the calculated rate
+        const raw = isRate ? (ov != null ? ov : auto != null ? auto : (Number.isFinite(manual) ? manual : NaN)) : (Number.isFinite(manual) ? manual : (auto != null ? auto : NaN));
         const v = isRate ? (Number.isFinite(raw) ? scorecardRateScore(raw) : NaN) : raw;
         const zone = isRate ? scorecardRateZone(raw) : null;
         const b = zone || scorecardBand(v);
@@ -402,20 +403,23 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
             el('div', { class: 'text-[10px] text-muted-' },
               'Weight ' + Math.round(m.weight * 100) + '%'
                 + (has ? ' · contributes ' + contribution.toFixed(1) + ' pts' : '')
-                + (isRate ? ' · rate ' + (Number.isFinite(raw) ? raw + '%' : 'not entered') + ' → score ' + (has ? v : '—') + ' · 60%+ is 100, 50% is 90, 40% is 75' + (isAuto ? ' · from Plaibook' : '')
+                + (isRate ? ' · rate ' + (Number.isFinite(raw) ? raw + '%' : 'not entered') + ' → score ' + (has ? v : '—') + ' · 60%+ is 100, 50% is 90, 40% is 75' + (ov != null ? ' · manual override' + (draft.metrics[m.id + '_override_by'] ? ' by ' + draft.metrics[m.id + '_override_by'] : '') + ' (calculated ' + auto + '%) — clear the box to use the calculated one' : isAuto ? ' · calculated (' + (m.id === 'save_pct' ? 'RevHawk' : 'Plaibook') + ') — type a rate to override' : '')
                   : isAuto ? ' · from graded calls (type a value to override)' : '')),
           ),
           el('input', {
             type: 'number', min: '0', max: '100', step: '0.1',
-            disabled: canEditNow && !(isRate && isAuto) ? null : true,
-            title: isRate ? (isAuto ? 'Calculated from Plaibook — not typed' : 'Enter the rate as a percent') : '',
-            placeholder: isRate ? 'Rate %' : isAuto ? String(auto) : '0–100',
-            value: isRate && isAuto ? String(auto) : Number.isFinite(manual) ? String(manual) : '',
+            disabled: canEditNow ? null : true,
+            title: isRate ? (isAuto ? 'Calculated. Type a rate here only to override it' : 'Enter the rate as a percent') : '',
+            placeholder: isRate ? (isAuto ? auto + '%' : 'Rate %') : isAuto ? String(auto) : '0–100',
+            value: isRate && isAuto ? (ov != null ? String(ov) : '') : Number.isFinite(manual) ? String(manual) : '',
             class: 'rounded-lg border px-2.5 py-1 text-[11px] tabular-nums text-right',
             style: { borderColor: 'var(--border-2)', width: '90px' },
             oninput: (e) => {
               const num = e.target.value === '' ? null : Number(e.target.value);
-              if (num == null) delete draft.metrics[m.id];
+              if (isRate && isAuto) {   // typing over a calculated rate is an override, kept beside it with who and when
+                draft.metrics[m.id + '_override'] = num;
+                draft.metrics[m.id + '_override_by'] = num == null ? null : ((state.profile && state.profile.full_name) || 'someone') + ' · ' + new Date().toISOString().slice(0, 10);
+              } else if (num == null) delete draft.metrics[m.id];
               else draft.metrics[m.id] = num;
               upsertCard(profileId, { metrics: draft.metrics });
               render();
@@ -810,6 +814,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
   const modal = el('div', { class: 'card w-full max-w-3xl p-6 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
   overlay.append(modal);
   let editing = null;
+  let rvOvOpen = null;   // the rate metric whose manual-override box is open
   let rvStep = 0, rvNotes = {}, rvFor = null;   // the stepped performance review: which step, its per-metric notes, and the meeting they belong to
 
   const scoreFor = (period) => { const c = (state._scorecardData || {})[profile.id + '|' + period]; const s = c ? computeScorecardScore(c, tpl, period, profile.id) : null; return (s && s.coverage > 0) ? s : null; };
@@ -924,7 +929,10 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const S = steps[rvStep], last = rvStep === steps.length - 1;
       const metricVal = (s) => { const v = card.metrics ? card.metrics[s.key] : undefined; return Number.isFinite(v) ? v : null; };
       const autoOf = (s) => (typeof scorecardAutoMetric === 'function' ? scorecardAutoMetric(profile.id, s.key, m.period) : null);
-      const rateOf = (s) => { const a = autoOf(s); return a != null ? a : metricVal(s); };   // calculated rate first, typed rate otherwise
+      const rateOf = (s) => { const o = scorecardRateOverride(card, s.key); if (o != null) return o; const a = autoOf(s); return a != null ? a : metricVal(s); };   // override, else calculated, else typed
+      const setOverride = (key, n) => { const mm = { ...(card.metrics || {}) }; mm[key + '_override'] = n == null ? null : n;
+        mm[key + '_override_by'] = n == null ? null : ((state.profile && state.profile.full_name) || 'someone') + ' \u00b7 ' + new Date().toISOString().slice(0, 10);
+        scorecardUpsertCard(profile.id, m.period, { metrics: mm }); };
       const setMetric = (key, n) => { const mm = { ...(card.metrics || {}) }; if (n == null) delete mm[key]; else mm[key] = n; scorecardUpsertCard(profile.id, m.period, { metrics: mm }); };
       const shown = (s) => s.plan ? ((m.focus || []).length ? m.focus.length + ' focus' : '') : s.att ? (attScore != null ? fmtScore(attScore, 1) : '') : (s.rate ? (rateOf(s) != null ? rateOf(s) + '%' : '') : metricVal(s) != null ? String(metricVal(s)) : autoOf(s) != null ? String(autoOf(s)) : '');
       const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, t);
@@ -957,18 +965,23 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       else if (S.rate) {
         // Close rate / save rate: the rate goes in, the zones give the score. Inside Sales close rate comes from Plaibook
         // and cannot be typed over; where there is no calculated rate (Loyalty saves, no Plaibook seat) the lead enters it.
-        const auto = autoOf(S), pb = S.key === 'close_pct' ? scorecardPlaibookRate(profile.id, m.period) : null;
+        const auto = autoOf(S), pb = S.key === 'close_pct' ? scorecardPlaibookRate(profile.id, m.period) : null, sv = S.key === 'save_pct' ? scorecardRevhawkSaveRate(profile.id, m.period) : null;
+        const ov = scorecardRateOverride(card, S.key), ovBy = ov != null && card.metrics ? card.metrics[S.key + '_override_by'] : '';
         const rate = rateOf(S), zone = scorecardRateZone(rate), score = scorecardRateScore(rate);
-        // Keep the calculated rate on the card, so the month still reads the same after Plaibook's window moves on.
+        // Keep the calculated rate on the card, so the month still reads the same after the source's window moves on.
         if (canEdit && !card.finalized && auto != null && metricVal(S) !== auto) setMetric(S.key, auto);   // never on a finalized (locked) card
         const what = S.key === 'close_pct' ? 'Close rate' : 'Save rate';
+        const overriding = auto != null && (ov != null || rvOvOpen === S.key);
+        const linkBtn = (t, fn, tip) => el('button', { class: 'text-[11px] font-semibold whitespace-nowrap', title: tip || '', style: { color: 'var(--accent)', background: 'transparent' }, onclick: fn }, t);
         body = [
           el('div', { class: 'flex items-center gap-3 flex-wrap' },
             el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, what), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard · '
-              + (pb ? 'Plaibook: ' + pb.sold + ' sold of ' + pb.qualified + ' qualified leads' : S.key === 'close_pct' ? 'No Plaibook close rate for this rep and month — enter it' : 'Enter the rate: saves ÷ cancel requests handled'))),
-            auto != null ? el('div', { class: 'text-lg font-black tabular-nums' }, auto + '%')
-              : el('div', { class: 'flex items-center gap-1' }, numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: 'Rate %',
-                  onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } }), el('span', { class: 'text-sm font-bold' }, '%')),
+              + (pb ? 'Plaibook: ' + pb.sold + ' sold of ' + pb.qualified + ' qualified leads' : sv ? 'RevHawk: ' + sv.saves + ' saves, ' + sv.cancels + ' cancels' : S.key === 'close_pct' ? 'No Plaibook close rate for this rep and month — enter it' : 'No calculated save rate for this rep and month — enter it (saves ÷ saves + cancels)'))),
+            auto == null ? el('div', { class: 'flex items-center gap-1' }, numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: 'Rate %',
+                  onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } }), el('span', { class: 'text-sm font-bold' }, '%'))
+              : overriding ? el('div', { class: 'flex items-center gap-1' }, numBox(ov != null ? String(ov) : '', { max: '100', step: '0.1', placeholder: String(auto),
+                  onchange: (e) => { setOverride(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } }), el('span', { class: 'text-sm font-bold' }, '%'))
+              : el('div', { class: 'text-lg font-black tabular-nums' }, auto + '%'),
             zone ? el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: zone.bg, color: zone.color } }, zone.label) : null,
             score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums' }, fmtScore(score, 1))) : null),
           el('div', { class: 'flex items-center gap-1.5 flex-wrap text-[10px]' },
@@ -976,6 +989,11 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
             el('span', { class: 'text-muted-' }, '60% or better is a perfect score')),
+          // Manual override, for when the calculated number is off or behind. Says who typed it; one click puts the calculated one back.
+          auto != null && canEdit ? el('div', { class: 'flex items-center gap-3 flex-wrap text-[11px]', style: { color: ov != null ? '#B45309' : 'var(--text-muted)' } },
+            ov != null ? el('span', { class: 'font-semibold' }, 'Manual override' + (ovBy ? ' by ' + ovBy : '') + ' \u00b7 calculated is ' + auto + '%') : overriding ? el('span', {}, 'Type the rate to use instead of the calculated ' + auto + '%') : null,
+            overriding ? linkBtn('Use the calculated ' + auto + '%', () => { if (ov != null) setOverride(S.key, null); rvOvOpen = null; render(); })
+              : linkBtn('Override this number', () => { rvOvOpen = S.key; render(); }, 'For when the calculated rate is off or not up to date')) : null,
           el('div', {}, lab('What the number said and why'), noteBox(S.label, 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
       } else {
         // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.

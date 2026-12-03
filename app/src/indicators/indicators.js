@@ -12660,8 +12660,25 @@ function scorecardPlaibookRate(profileId, periodKey) {
   if (!r || !r.window || r.window.id !== id || r.rate == null || !(r.qualified > 0)) return null;
   return { pct: Math.round(r.rate * 1000) / 10, sold: r.sold, qualified: r.qualified, pulledAt: r.pulledAt || null };
 }
+// A Loyalty rep's save rate for a scorecard month: RevHawk saves ÷ (saves + the FieldRoutes subscriptions that rep
+// cancelled), from the server job's app_settings.save_rates. Matched to the app user by name, as close rates are.
+function scorecardRevhawkSaveRate(profileId, periodKey) {
+  if (typeof _saveRatesStore !== 'function') return null;
+  const S = _saveRatesStore(), M = S && S.months && S.months[periodKey];
+  if (!M || !M.reps) return null;
+  const prof = (state.allProfiles || []).find(p => p.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+  if (!prof) return null;
+  const k = typeof _crMatchKey === 'function' ? _crMatchKey(M.reps, {}, prof.full_name) : null, hit = k ? M.reps[k] : null;
+  if (!hit || hit.rate == null || !Number.isFinite(Number(hit.rate))) return null;
+  return { pct: Math.round(Number(hit.rate) * 1000) / 10, saves: Number(hit.saves) || 0, cancels: Number(hit.cancels) || 0, pulledAt: S.pulled_at || null };
+}
+// Manual override (per Isaac, Dec 3 — "just in case the numbers are off or aren't up to date"): a rate typed over the
+// calculated one. Kept on the card beside the metric (metrics['<id>_override'], and who / when in '<id>_override_by');
+// it wins until it is cleared. Only a real number counts, so a cleared override (null) falls back to the calculation.
+function scorecardRateOverride(card, metricId) { const v = card && card.metrics ? card.metrics[metricId + '_override'] : null; return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 function scorecardAutoMetric(profileId, metricId, periodKey) {
   if (profileId && metricId === 'close_pct' && scorecardIsRateMetric(metricId, periodKey)) { const pb = scorecardPlaibookRate(profileId, periodKey); return pb ? pb.pct : null; }
+  if (profileId && metricId === 'save_pct' && scorecardIsRateMetric(metricId, periodKey)) { const sv = scorecardRevhawkSaveRate(profileId, periodKey); return sv ? sv.pct : null; }
   if (!profileId || typeof callAuditRollup !== 'function') return null;
   if (metricId !== 'audit' && metricId !== 'accuracy') return null;
   const r = callAuditRollup(profileId, periodKey);
@@ -12681,7 +12698,9 @@ function computeScorecardScore(card, tpl, periodKey, profileId) {
       : Number(card.metrics?.[m.id]);
     // A rate metric (close / save, Dec 2026 on) holds the RATE; the calculated one (Plaibook) wins over a typed one.
     const isRate = m.source !== 'attendance' && scorecardIsRateMetric(m.id, periodKey);
-    if (isRate || !Number.isFinite(v)) { const auto = scorecardAutoMetric(profileId, m.id, periodKey); if (auto != null) v = auto; }
+    const ov = isRate ? scorecardRateOverride(card, m.id) : null;   // a manual override beats the calculated rate
+    if (ov != null) v = ov;
+    else if (isRate || !Number.isFinite(v)) { const auto = scorecardAutoMetric(profileId, m.id, periodKey); if (auto != null) v = auto; }
     if (isRate && Number.isFinite(v)) { rates[m.id] = v; v = scorecardRateScore(v); }
     if (Number.isFinite(v)) {
       composite   += v * m.weight;

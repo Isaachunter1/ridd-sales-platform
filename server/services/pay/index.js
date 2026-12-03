@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import pricingFloors from './jobs/pricing-floors.js';
 import plaibookCloseRates from './jobs/plaibook-close-rates.js';
+import loyaltySaveRates from './jobs/loyalty-save-rates.js';
 
 export const router = Router();
-export const jobs = [pricingFloors, plaibookCloseRates];
+export const jobs = [pricingFloors, plaibookCloseRates, loyaltySaveRates];
