@@ -745,7 +745,8 @@ function _mtgNotesParse(txt, labels) {
   const out = {}; for (const k of Object.keys(buf)) out[k] = buf[k].join('\n').trim(); return out;
 }
 function _mtgNotesCompose(N, labels) {
-  return [...labels.filter(l => String(N[l] || '').trim()).map(l => l + ':\n' + String(N[l]).trim()), String(N._other || '').trim()].filter(Boolean).join('\n\n');
+  // "Other" goes first, above every heading, so it reads back as other and not as part of the last metric's note.
+  return [String(N._other || '').trim(), ...labels.filter(l => String(N[l] || '').trim()).map(l => l + ':\n' + String(N[l]).trim())].filter(Boolean).join('\n\n');
 }
 const _mtgIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const _mtgDays = (iso) => iso ? Math.floor((Date.now() - new Date(String(iso).slice(0, 10) + 'T12:00').getTime()) / 86400000) : null;
