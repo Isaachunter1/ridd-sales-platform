@@ -3786,7 +3786,7 @@ function viewNrlaPublic() {
                 return b;
               })));
           }
-          box.append(eyebrow((running.length ? '03 / ' : '02 / ') + 'All competitions'),
+          box.append(...[eyebrow((running.length ? '03 / ' : '02 / ') + 'All competitions'),
             _ocTabs ? el('div', { class: 'flex items-center gap-5 mt-4 border-b', style: { borderColor: 'var(--border-2)' } },
               ...[['is', 'Inside Sales'], ['loy', 'Loyalty']].filter(t => _ocDepts.includes(t[0])).map(([k, lab]) => { const on = state._compsOfficeDept === k;
                 return el('button', { class: 'pb-2 text-[12px] font-bold uppercase transition', 'aria-pressed': on ? 'true' : 'false',
@@ -3810,7 +3810,7 @@ function viewNrlaPublic() {
               title: isFav(picked) ? '\u201c' + picked.name + '\u201d is the default everyone lands on. Click to unset.' : 'Make \u201c' + picked.name + '\u201d the default competition everyone lands on (a running comp still takes priority)',
               onclick: () => setCompDefault(comps, picked, !isFav(picked)),
             }, isFav(picked) ? '\u2605' : '\u2606') : null,
-          ));
+          )].filter(Boolean));
           // One-offs (per Isaac): Mystery Boxes / Avg Pest & Raffle aren't
           // sanctioned season comps — their own dropdown, off to the side.
           // Admin competitions (per Isaac): the unsanctioned one-offs are an
