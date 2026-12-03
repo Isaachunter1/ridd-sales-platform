@@ -12875,10 +12875,12 @@ function callAuditScore(grades, dept, kind) {
 
 function callAuditRollup(profileId, period) {
   const list = ((state._scorecardAudits || {})[profileId + '|' + period]) || [];
-  const calls = list.map(a => Number(a.call_score)).filter(Number.isFinite);
-  const accs  = list.map(a => Number(a.accuracy_score)).filter(Number.isFinite);
+  // Call audits and accuracy checks are separate sets now (per Isaac, Dec 3 — an account that was never created has
+  // nothing to check for accuracy). A row with no score for a kind is "not graded for that", never a 0.
+  const calls = list.filter(a => a.call_score != null).map(a => Number(a.call_score)).filter(Number.isFinite);
+  const accs  = list.filter(a => a.accuracy_score != null).map(a => Number(a.accuracy_score)).filter(Number.isFinite);
   const avg = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-  return { n: list.length, call: avg(calls), accuracy: avg(accs), flags: list.filter(a => a.flagged).length };
+  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), flags: list.filter(a => a.flagged).length };
 }
 
 // ── Scorecards cloud persistence (per Isaac: make the swap permanent) ──
@@ -13001,7 +13003,9 @@ function deleteCallAuditRow(a) {
 // criterion, live score, meta fields matching the old audit sheet.
 // existing (optional): an audit already on file — the same sheet opens filled in, so a lead can see every grade and
 // note (per Isaac, Dec 3). readOnly: look, no changes (a locked month, or a viewer who cannot edit).
-function openCallAuditModal(profile, period, dept, onDone, existing, readOnly) {
+// kind (optional): 'call' = the call sheet only, 'accuracy' = the account check only; neither = both, as before.
+function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, kind) {
+  const onlyCall = kind === 'call', onlyAcc = kind === 'accuracy';
   // Above the scorecard pop-up it is opened from (.modal-overlay is z-index 2000). It was 210, so the sheet opened
   // BEHIND the scorecard and only showed once that was closed.
   const overlay = el('div', { class: 'modal-overlay', style: { zIndex: '2100' } });
@@ -13025,17 +13029,17 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly) {
     const accSc  = callAuditScore(grades, dept, 'accuracy');
     modal.append(el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
       el('div', {},
-        el('h2', { class: 'text-xl font-bold' }, existing ? 'Call Audit' : 'Audit a Call'),
+        el('h2', { class: 'text-xl font-bold' }, onlyAcc ? (existing ? 'Accuracy Check' : 'Check an Account') : existing ? 'Call Audit' : 'Audit a Call'),
         el('div', { class: 'text-xs text-muted- mt-1' }, (profile.full_name || 'Agent') + ' · ' + period + (_by ? ' · audited by ' + _by : '') + (ro ? ' · view only' : ''))),
       el('div', { class: 'flex items-center gap-3' },
-        el('div', { class: 'text-right' },
+        onlyAcc ? null : el('div', { class: 'text-right' },
           el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Call'),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: 'var(--accent)' } }, callSc.score == null ? '—' : callSc.score.toFixed(0) + '%')),
-        el('div', { class: 'text-right' },
+        onlyCall ? null : el('div', { class: 'text-right' },
           el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Accuracy'),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: 'var(--accent)' } }, accSc.score == null ? '—' : accSc.score.toFixed(0) + '%')),
         el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))));
-    if (callSc.flagged) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
+    if (callSc.flagged && !onlyAcc) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
       '⚑ Compliance flag — a compliance criterion is graded No. The call still scores; the flag rides with it.'));
     const inp = (key, ph, type) => el('input', {
       type: type || 'text', placeholder: ph, value: meta[key] || '', disabled: ro ? true : null,
@@ -13075,8 +13079,8 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly) {
             }, lab);
           })));
       }));
-    modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
-    modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
+    if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
+    if (!onlyCall) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {
       rows: existing ? 5 : 3, placeholder: 'Coaching notes — what was great, what to improve…', readonly: ro ? true : null,
       class: 'rounded-lg border px-3 py-2 text-sm w-full mb-3',
@@ -13091,7 +13095,8 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly) {
         onclick: () => {
           const cs = callAuditScore(grades, dept, 'call');
           const as2 = callAuditScore(grades, dept, 'accuracy');
-          if (!cs.graded && !as2.graded) { alert('Grade at least one criterion first.'); return; }
+          if (onlyCall ? !cs.graded : onlyAcc ? !as2.graded : (!cs.graded && !as2.graded)) { alert('Grade at least one line first.'); return; }
+          if (onlyAcc && !String(meta.customer_ref || '').trim()) { alert('Enter the FieldRoutes customer # of the account you checked.'); return; }
           if (existing) {
             updateCallAuditRow(existing, { call_date: meta.call_date || null, call_ref: meta.call_ref || null, customer_ref: meta.customer_ref || null, call_type: meta.call_type || null,
               outcome: meta.outcome || null, notes: meta.notes || null, grades: { ...grades },

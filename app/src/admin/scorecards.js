@@ -561,22 +561,23 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
       // Click an audit to open the full sheet again (per Isaac, Dec 3): every grade, the call details and the notes.
       // Whoever can edit the scorecard can change it there; everyone else, and a locked month, sees it view-only.
       const auditRow = (a) => el('div', { class: 'border-t py-1.5 cursor-pointer transition hover:brightness-95', style: { borderColor: 'var(--border)' }, title: 'Open this audit',
-        onclick: () => openCallAuditModal(profile, period, a.dept || _dept, () => render(), a, !canEditNow) },
+        onclick: () => openCallAuditModal(profile, period, a.dept || _dept, () => render(), a, !canEditNow, a.call_score == null ? 'accuracy' : a.accuracy_score == null ? 'call' : undefined) },
         el('div', { class: 'flex items-center gap-2' },
           el('div', { class: 'text-[11px] tabular-nums text-muted- shrink-0' }, String(a.call_date || '').slice(5, 10) || '—'),
-          el('div', { class: 'text-xs font-semibold truncate flex-1 min-w-0' }, (a.call_type || 'Call') + (a.outcome ? ' · ' + a.outcome : '')),
+          el('div', { class: 'text-xs font-semibold truncate flex-1 min-w-0' }, (a.call_type || (a.call_score == null ? 'Accuracy check' : 'Call')) + (a.customer_ref ? ' · #' + a.customer_ref : '') + (a.outcome ? ' · ' + a.outcome : '')),
           a.flagged ? el('span', { class: 'text-[11px] font-bold shrink-0', style: { color: '#DC2626' }, title: 'Compliance flag' }, '⚑') : null,
-          scoreBadge('Call', a.call_score), scoreBadge('Acc', a.accuracy_score),
+          a.call_score != null ? scoreBadge('Call', a.call_score) : null, a.accuracy_score != null ? scoreBadge('Acc', a.accuracy_score) : null,
           canEditNow ? el('button', { class: 'text-sm text-muted- shrink-0', title: 'Delete this audit', style: { background: 'transparent', border: 'none', cursor: 'pointer' }, onclick: (e) => { e.stopPropagation(); deleteCallAuditRow(a); render(); } }, '×') : null),
         a.notes ? el('div', { class: 'text-[10px] text-muted- mt-0.5', style: { paddingLeft: '40px' } }, a.notes) : null);
       modal.append(el('div', { class: 'mb-5' },
         el('div', { class: 'flex items-center justify-between mb-2' },
-          el('h3', { class: 'text-xs font-bold uppercase tracking-widest text-muted-' }, 'Call Audits · ' + _audits.length + ' of ' + SCORECARD_AUDITS_PER_MONTH),
-          canEditNow ? el('button', {
-            class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold',
-            style: { background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', cursor: 'pointer' },
-            onclick: () => openCallAuditModal(profile, period, _dept, () => render()),
-          }, '+ Audit a call') : null),
+          el('h3', { class: 'text-xs font-bold uppercase tracking-widest text-muted-' }, 'Call Audits · ' + _roll.nCall + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' · Accuracy · ' + _roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH),
+          canEditNow ? el('div', { class: 'flex items-center gap-1.5' },
+            el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', cursor: 'pointer' },
+              onclick: () => openCallAuditModal(profile, period, _dept, () => render(), undefined, false, 'call') }, '+ Audit a call'),
+            el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--accent)', color: 'var(--accent)', background: 'transparent', cursor: 'pointer' },
+              title: 'Check an account that was created: subscription setup, autopay, signed doc, initial scheduled',
+              onclick: () => openCallAuditModal(profile, period, _dept, () => render(), undefined, false, 'accuracy') }, '+ Accuracy check')) : null),
         _audits.length
           ? el('div', {}, ..._audits.map(auditRow))
           : el('div', { class: 'text-[11px] text-muted-' }, 'No calls audited for this month yet.' + (canEditNow ? ' Grade a few — they roll up into the Audit and Accuracy scores.' : '')),
@@ -958,6 +959,37 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const secAvg = (sec) => { let e = 0, pp = 0; for (const a of audits) for (const c of sec.criteria) { const g = (a.grades || {})[callAuditKey(sec, c)]; if (g == null) continue; pp += 2; e += Number(g) || 0; } return pp ? Math.round(e / pp * 100) : null; };
       const critAvg = (sec, c) => { let e = 0, pp = 0; for (const a of audits) { const g = (a.grades || {})[callAuditKey(sec, c)]; if (g == null) continue; pp += 2; e += Number(g) || 0; } return pp ? Math.round(e / pp * 100) : null; };
       const toneOf = (v) => v == null ? '' : v >= 90 ? 'good' : v < 75 ? 'bad' : '';
+      // Five rows each for Call Audits and Accuracy (per Isaac, Dec 3). They are separate sets: an accuracy check needs an
+      // account, so a call that never became one is audited as a call only. A filled row opens its sheet; an empty one
+      // starts the next audit. More than five are all listed.
+      const auditRows = (kd) => {
+        const isAcc = kd === 'accuracy';
+        const list = audits.filter(a => isAcc ? a.accuracy_score != null : a.call_score != null).slice().sort((x, y) => String(x.call_date || '').localeCompare(String(y.call_date || '')));
+        const lines = isAcc ? rub.accuracy.flatMap(sec => sec.criteria.map(c => ({ sec, c }))) : [];
+        const cols = '20px 52px minmax(76px, 1fr) ' + (isAcc ? lines.map(() => 'minmax(40px, .7fr)').join(' ') : 'minmax(80px, 1.3fr) minmax(80px, 1.2fr)') + ' 44px 104px';
+        const hd = (t, tip) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold truncate text-muted-', title: tip || t }, t);
+        const mark = (g) => g == null ? el('span', { class: 'text-muted-' }, '\u2014') : Number(g) === 2 ? el('span', { style: { color: '#3E5A3A', fontWeight: '800' } }, '\u2713') : Number(g) === 1 ? el('span', { style: { color: '#B45309', fontWeight: '700' } }, 'half') : el('span', { style: { color: '#B91C1C', fontWeight: '800' } }, '\u2717');
+        const open = (a) => openCallAuditModal(profile, m.period, dept, () => render(), a || undefined, a ? !canEdit : false, kd);
+        const n = Math.max(SCORECARD_AUDITS_PER_MONTH, list.length);
+        const rowsEl = [];
+        for (let i = 0; i < n; i++) { const a = list[i] || null; const sc1 = a ? Number(isAcc ? a.accuracy_score : a.call_score) : null;
+          rowsEl.push(el('div', { class: 'grid items-center gap-2 px-2 py-1.5 border-t text-[11px]' + (a ? ' cursor-pointer transition hover:brightness-95' : ''), style: { gridTemplateColumns: cols, borderColor: 'var(--border)', background: 'var(--card)' }, onclick: a ? () => open(a) : null },
+            el('div', { class: 'tabular-nums text-muted-' }, String(i + 1)),
+            el('div', { class: 'tabular-nums' }, a ? (String(a.call_date || '').slice(5, 10).replace('-', '/') || '\u2014') : ''),
+            el('div', { class: 'tabular-nums font-semibold truncate' }, a ? (a.customer_ref ? '#' + a.customer_ref : '\u2014') : ''),
+            ...(isAcc ? lines.map(({ sec, c }) => el('div', {}, a ? mark((a.grades || {})[callAuditKey(sec, c)]) : ''))
+              : [el('div', { class: 'truncate' }, a ? (a.call_type || '\u2014') : ''), el('div', { class: 'truncate text-muted-' }, a ? (a.outcome || '\u2014') : '')]),
+            el('div', { class: 'tabular-nums font-bold text-right', style: a && Number.isFinite(sc1) ? { color: scorecardBand(sc1).color } : {} }, a && Number.isFinite(sc1) ? Math.round(sc1) + '%' : ''),
+            a ? el('div', { class: 'text-right font-semibold', style: { color: 'var(--accent)' } }, (a.flagged && !isAcc ? '\u2691 ' : '') + 'Open \u2192')
+              : canEdit ? el('button', { class: 'rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', background: 'transparent', justifySelf: 'end' }, onclick: () => open(null) }, isAcc ? '+ Check account' : '+ Audit call')
+              : el('div', {})));
+        }
+        return el('div', { style: { overflowX: 'auto' } }, el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)', minWidth: '560px' } },
+          el('div', { class: 'grid items-center gap-2 px-2 py-1', style: { gridTemplateColumns: cols, background: 'var(--card-2)' } },
+            hd('#'), hd('Date'), hd('Cust ID', 'FieldRoutes customer #'),
+            ...(isAcc ? lines.map(({ c }) => hd(String(c.label).split(' \u2014')[0], c.label)) : [hd('Call type'), hd('Outcome')]), el('div', { class: 'text-right' }, hd('Score')), hd('')),
+          ...rowsEl));
+      };
       let body;
       if (S.plan) body = [
         el('div', {}, lab('How the score adds up'), inputs(
@@ -1015,16 +1047,18 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       } else {
         // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.
         const auto = autoOf(S), fromCalls = S.key === 'audit' || S.key === 'accuracy';
-        const nAud = fromCalls && typeof callAuditRollup === 'function' ? callAuditRollup(profile.id, m.period).n : 0;
+        const _roll = fromCalls && typeof callAuditRollup === 'function' ? callAuditRollup(profile.id, m.period) : null;
+        const nAud = _roll ? (S.key === 'accuracy' ? _roll.nAcc : _roll.nCall) : 0;
         body = [
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px]', style: { color: fromCalls && nAud < SCORECARD_AUDITS_PER_MONTH ? '#B45309' : 'var(--text-muted)' } }, Math.round(S.w * 100) + '% of the scorecard · '
-            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' calls audited this month' + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
+            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
           numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: auto != null ? String(auto) : '0–100',
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
+        fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
         fromCalls ? (S.key === 'audit'
           ? inputs(...rub.call.map(sec => { const v = secAvg(sec); return pill(sec.label + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }), hint(SCORECARD_AUDITS_PER_MONTH + ' calls a month \u00b7 each line Yes, Half or No \u00b7 Yes on every line is a perfect score'))
-          : inputs(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(c.label + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); })), hint('graded on the same ' + SCORECARD_AUDITS_PER_MONTH + ' audited calls \u00b7 Yes on every line is a perfect score'))) : null,
+          : inputs(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(c.label + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); })), hint(SCORECARD_AUDITS_PER_MONTH + ' accounts a month \u00b7 only calls where an account was created \u00b7 Yes on every line is a perfect score'))) : null,
         el('div', {}, lab('What the number said and why'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
       }
       return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },
