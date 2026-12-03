@@ -1121,7 +1121,7 @@ function reportingRenewals(srcRows, opts) {
         verifyChip(x, g),
         x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? '✓ FieldRoutes' + (g.worked_by ? ' · ' + g.worked_by.split(' ')[0] : '') : 'CRM')
           : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
-      el('div', { class: 'flex items-baseline justify-between gap-x-2 gap-y-0.5 flex-wrap' },
+      el('div', { class: 'flex items-baseline justify-between flex-wrap', style: { columnGap: '8px', rowGap: '2px' } },
         el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '#' + x.id + ' · ' + _titleCaseWords(x.office),
           _custTenureLabel(x.id) ? el('span', { class: 'font-bold', style: { color: 'var(--text)' }, title: 'Time since their initial service date' }, ' · ' + _custTenureLabel(x.id)) : null),
         el('span', { class: 'text-[10px] font-bold whitespace-nowrap', style: { color: endColor } }, endTxt)),
