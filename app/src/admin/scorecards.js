@@ -589,7 +589,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           canEditNow ? el('button', {
             class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold shrink-0',
             style: { borderColor: 'var(--accent)', color: 'var(--accent)', background: 'transparent', cursor: 'pointer' },
-            title: 'Write the call rollup into the Audit Score and Accuracy Score metrics above',
+            title: 'Write the call rollup into the Call Audits and Accuracy Score metrics above',
             onclick: () => {
               if (_roll.call != null) draft.metrics.audit = Number(_roll.call.toFixed(1));
               if (_roll.accuracy != null) draft.metrics.accuracy = Number(_roll.accuracy.toFixed(1));
@@ -751,7 +751,8 @@ async function deleteScorecardMeeting(id) {
 // ("Close %:" on its own line, then the note); anything not under a known heading is "other".
 function _mtgNotesParse(txt, labels) {
   const buf = { _other: [] }; let cur = '_other';
-  String(txt || '').split('\n').forEach(line => { const t = line.trim(); const hit = labels.find(l => t === l + ':'); if (hit) { cur = hit; buf[cur] = buf[cur] || []; } else (buf[cur] = buf[cur] || []).push(line); });
+  const OLD = { 'Audit Score (Calls):': 'Call Audits' };   // headings saved before a metric was renamed
+  String(txt || '').split('\n').forEach(line => { const t = line.trim(); const hit = labels.find(l => t === l + ':') || (OLD[t] && labels.includes(OLD[t]) ? OLD[t] : null); if (hit) { cur = hit; buf[cur] = buf[cur] || []; } else (buf[cur] = buf[cur] || []).push(line); });
   const out = {}; for (const k of Object.keys(buf)) out[k] = buf[k].join('\n').trim(); return out;
 }
 function _mtgNotesCompose(N, labels) {
@@ -954,8 +955,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const rub = (typeof SCORECARD_CALL_RUBRICS !== 'undefined' && (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales)) || { call: [], accuracy: [] };
       const audits = ((state._scorecardAudits || {})[profile.id + '|' + m.period]) || [];
       // A rubric section's average across the month's audited calls (Yes 2 · Half 1 · No 0; N/A left out), or null.
-      const secAvg = (sec) => { let e = 0, pp = 0; for (const a of audits) for (const c of sec.criteria) { const g = (a.grades || {})[sec.id + '.' + c.id]; if (g == null) continue; pp += 2; e += Number(g) || 0; } return pp ? Math.round(e / pp * 100) : null; };
-      const critAvg = (sec, c) => { let e = 0, pp = 0; for (const a of audits) { const g = (a.grades || {})[sec.id + '.' + c.id]; if (g == null) continue; pp += 2; e += Number(g) || 0; } return pp ? Math.round(e / pp * 100) : null; };
+      const secAvg = (sec) => { let e = 0, pp = 0; for (const a of audits) for (const c of sec.criteria) { const g = (a.grades || {})[callAuditKey(sec, c)]; if (g == null) continue; pp += 2; e += Number(g) || 0; } return pp ? Math.round(e / pp * 100) : null; };
+      const critAvg = (sec, c) => { let e = 0, pp = 0; for (const a of audits) { const g = (a.grades || {})[callAuditKey(sec, c)]; if (g == null) continue; pp += 2; e += Number(g) || 0; } return pp ? Math.round(e / pp * 100) : null; };
       const toneOf = (v) => v == null ? '' : v >= 90 ? 'good' : v < 75 ? 'bad' : '';
       let body;
       if (S.plan) body = [

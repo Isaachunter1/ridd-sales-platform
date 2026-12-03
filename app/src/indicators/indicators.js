@@ -12466,7 +12466,7 @@ const SCORECARD_DEFAULT_TEMPLATE = {
   // weight, call audits stay meaningful, accuracy and attendance follow.
   metrics: [
     { id: 'close_pct',  label: 'Close %',              weight: 0.35, source: 'manual' },
-    { id: 'audit',      label: 'Audit Score (Calls)',  weight: 0.30, source: 'manual' },
+    { id: 'audit',      label: 'Call Audits',          weight: 0.30, source: 'manual' },
     { id: 'accuracy',   label: 'Accuracy Score',       weight: 0.20, source: 'manual' },
     { id: 'attendance', label: 'Attendance Score',     weight: 0.15, source: 'attendance' },
   ],
@@ -12518,7 +12518,7 @@ const SCORECARD_LOYALTY_DEFAULT_TEMPLATE = {
   // rename/retune anything in the template editor.
   metrics: [
     { id: 'save_pct',   label: 'Save %',               weight: 0.35, source: 'manual' },
-    { id: 'audit',      label: 'Audit Score (Calls)',  weight: 0.30, source: 'manual' },
+    { id: 'audit',      label: 'Call Audits',          weight: 0.30, source: 'manual' },
     { id: 'accuracy',   label: 'Accuracy Score',       weight: 0.20, source: 'manual' },
     { id: 'attendance', label: 'Attendance Score',     weight: 0.15, source: 'attendance' },
   ],
@@ -12566,6 +12566,8 @@ function getScorecardTemplate(dept = 'inside_sales') {
     metrics:    Array.isArray(saved.metrics) && saved.metrics.length ? saved.metrics : DEF.metrics,
     attendance: saved.attendance || DEF.attendance,
   };
+  // "Audit Score (Calls)" is "Call Audits" (per Isaac, Dec 3) — also in a saved template that still has the old default name.
+  merged.metrics = (merged.metrics || []).map(m => m && m.id === 'audit' && m.label === 'Audit Score (Calls)' ? { ...m, label: 'Call Audits' } : m);
   // One-time migration: a saved template still carrying the ORIGINAL default
   // weights (15/25/25/35) was never customized — upgrade it to the new
   // close-heavy split. Custom weights are always left alone.
@@ -12773,24 +12775,40 @@ function scorecardBand(score) {
 // to be perfect to score well — it earns points for what was done right.
 // Compliance sections flag the call when any criterion is a hard No.
 const SCORECARD_CALL_RUBRICS = {
+  // Inside Sales calls are graded on RIDD's own call process (per Isaac, Dec 3): Introduction → Investigation → Agenda →
+  // Service → Pricing → Objection Handling → Compliance & Terms. Every line is something you can hear on the call.
+  // The lines and weights below are a first draft for Isaac to edit. Section ids and `k` keep the grade keys the
+  // earlier sheet saved (discovery.probe, value.topdown, close.price …), so calls audited before this still open with
+  // their grades under the new headings.
   inside_sales: {
     call: [
-      { id: 'discovery', label: 'Discovery', weight: 20, criteria: [
-        { id: 'probe',   label: 'Asked probing questions to identify the pest & situation' },
-        { id: 'home',    label: 'Confirmed home / property details' },
-        { id: 'concern', label: 'Uncovered the customer’s real concern' },
+      { id: 'intro', label: 'Introduction', weight: 5, criteria: [
+        { id: 'greet', label: 'Gave their own name and RIDD Pest Control in the greeting' },
+        { id: 'name',  label: 'Got the customer\u2019s name and used it' },
       ] },
-      { id: 'value', label: 'Value Build', weight: 25, criteria: [
-        { id: 'topdown', label: 'Started top-down at the right package' },
-        { id: 'tied',    label: 'Tied coverage to the customer’s issue' },
-        { id: 'explain', label: 'Explained the initial + recurring service clearly' },
+      { id: 'discovery', label: 'Investigation', weight: 20, criteria: [
+        { id: 'probe',   label: 'Asked what pest, where it is, and how long it has been going on' },
+        { id: 'home',    label: 'Confirmed the home / property details' },
+        { id: 'concern', label: 'Asked what worries them most and said it back to them' },
       ] },
-      { id: 'close', label: 'Close & Objections', weight: 30, criteria: [
-        { id: 'rebuttal', label: 'Handled objections with a real rebuttal' },
-        { id: 'urgency',  label: 'Created urgency & asked for the sale' },
-        { id: 'price',    label: 'Defended price before discounting' },
+      { id: 'agenda', label: 'Agenda', weight: 5, criteria: [
+        { id: 'set', label: 'Told the customer how the call would go before recommending anything' },
       ] },
-      { id: 'compliance', label: 'Compliance & Terms', weight: 25, flag: true, criteria: [
+      { id: 'value', label: 'Service', weight: 20, criteria: [
+        { id: 'tied',      label: 'Tied the coverage to the pest and concern the customer named' },
+        { id: 'explain',   label: 'Explained the initial service and the recurring service' },
+        { id: 'recurring', label: 'Offered recurring service when the customer asked for a one-time' },
+      ] },
+      { id: 'pricing', label: 'Pricing', weight: 15, criteria: [
+        { id: 'topdown',   k: 'value.topdown', label: 'First price quoted was the highest package that fits' },
+        { id: 'original',  k: 'close.price',   label: 'Stated the original price before any discount' },
+        { id: 'multiyear', label: 'Offered a multi-year agreement' },
+      ] },
+      { id: 'close', label: 'Objection Handling', weight: 20, criteria: [
+        { id: 'rebuttal', label: 'Gave at least one rebuttal before offering a discount' },
+        { id: 'urgency',  label: 'Asked for the sale in words and offered a specific service date' },
+      ] },
+      { id: 'compliance', label: 'Compliance & Terms', weight: 15, flag: true, criteria: [
         { id: 'floor',    label: 'Stayed at / above the pricing floor' },
         { id: 'terms',    label: 'Reviewed agreement terms & length' },
         { id: 'contract', label: 'Sent the contract for signature (no verbal-only)' },
@@ -12833,6 +12851,8 @@ const SCORECARD_CALL_RUBRICS = {
   },
 };
 
+// The key a line's grade is saved under: its own `k` when it kept an older key, else section.line.
+function callAuditKey(sec, c) { return c.k || (sec.id + '.' + c.id); }
 // grades: { 'sectionId.criterionId': 2|1|0 } — missing/null = N/A (excluded).
 function callAuditScore(grades, dept, kind) {
   const rub = (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales)[kind] || [];
@@ -12840,7 +12860,7 @@ function callAuditScore(grades, dept, kind) {
   for (const sec of rub) {
     let e = 0, pp = 0;
     for (const c of sec.criteria) {
-      const g = (grades || {})[sec.id + '.' + c.id];
+      const g = (grades || {})[callAuditKey(sec, c)];
       if (g == null) continue;
       pp += 2; e += Number(g) || 0; graded++;
       if (sec.flag && Number(g) === 0) flagged = true;
@@ -13036,7 +13056,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly) {
         el('div', { class: 'text-[11px] font-bold uppercase tracking-wider' }, sec.label + (sec.flag ? ' ⚑' : '')),
         kind === 'call' ? el('div', { class: 'text-[10px] text-muted-' }, sec.weight + '% of call score') : null),
       ...sec.criteria.map(c => {
-        const k = sec.id + '.' + c.id;
+        const k = callAuditKey(sec, c);
         const cur = grades[k];
         return el('div', { class: 'flex items-center justify-between gap-2 border-t py-1.5', style: { borderColor: 'var(--border)' } },
           el('div', { class: 'text-xs flex-1 min-w-0' }, c.label),

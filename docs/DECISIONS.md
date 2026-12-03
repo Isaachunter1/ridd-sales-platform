@@ -1042,3 +1042,11 @@ Per Isaac, like the zone chips on close rate. Each step has a row of chips under
 - Overview (was Plan): each metric's weight and current score, and how they add up.
 
 Display only; all values are read from the template, the audit sheet and the existing calculations.
+
+## Call Audits: renamed, and graded on RIDD's call process (Dec 3)
+
+- "Audit Score (Calls)" is now "Call Audits" on both scorecards (also in a saved template still carrying the old default name; notes saved under the old heading still read back).
+- Inside Sales calls are graded on the process Isaac gave: Introduction, Investigation, Agenda, Service, Pricing, Objection Handling, Compliance & Terms.
+- **Draft, not confirmed:** Isaac gave the seven stage names only. The lines under each stage and the weights (5 / 20 / 5 / 20 / 15 / 20 / 15) are Claude's first draft, written as things you can hear on the call and using his own audit notes (state the original price, offer multi-year, offer recurring on a one-time). He needs to edit or approve them.
+- Calls audited on the earlier sheet keep their grades: section ids and a `k` on moved lines keep the saved grade keys (`callAuditKey`). Their stored scores are not recalculated; a re-opened old audit shows a score worked out on the new weights, and saving it would store that.
+- Loyalty's audit sheet is unchanged.
