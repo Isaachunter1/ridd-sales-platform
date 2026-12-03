@@ -387,10 +387,14 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
       ...tpl.metrics.filter(m => m.source === 'manual').map(m => {
         const manual = draft.metrics[m.id];
         const auto = (typeof scorecardAutoMetric === 'function') ? scorecardAutoMetric(profileId, m.id, period) : null;
-        const v = Number.isFinite(manual) ? manual : (auto != null ? auto : NaN);
-        const b = scorecardBand(v);
+        // Close / save rate (Dec 2026 on): the box holds the RATE and the zones give the score; a calculated rate wins.
+        const isRate = scorecardIsRateMetric(m.id, period);
+        const raw = isRate ? (auto != null ? auto : (Number.isFinite(manual) ? manual : NaN)) : (Number.isFinite(manual) ? manual : (auto != null ? auto : NaN));
+        const v = isRate ? (Number.isFinite(raw) ? scorecardRateScore(raw) : NaN) : raw;
+        const zone = isRate ? scorecardRateZone(raw) : null;
+        const b = zone || scorecardBand(v);
         const has = Number.isFinite(v);
-        const isAuto = !Number.isFinite(manual) && auto != null;
+        const isAuto = isRate ? auto != null : (!Number.isFinite(manual) && auto != null);
         const contribution = has ? v * m.weight : 0;
         return el('div', { class: 'flex items-center gap-3 mb-2.5' },
           el('div', { class: 'flex-1 min-w-0' },
@@ -398,13 +402,15 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
             el('div', { class: 'text-[10px] text-muted-' },
               'Weight ' + Math.round(m.weight * 100) + '%'
                 + (has ? ' · contributes ' + contribution.toFixed(1) + ' pts' : '')
-                + (isAuto ? ' · from graded calls (type a value to override)' : '')),
+                + (isRate ? ' · rate ' + (Number.isFinite(raw) ? raw + '%' : 'not entered') + ' → score ' + (has ? v : '—') + ' · 60%+ is 100, 50% is 90, 40% is 75' + (isAuto ? ' · from Plaibook' : '')
+                  : isAuto ? ' · from graded calls (type a value to override)' : '')),
           ),
           el('input', {
             type: 'number', min: '0', max: '100', step: '0.1',
-            disabled: canEditNow ? null : true,
-            placeholder: isAuto ? String(auto) : '0–100',
-            value: Number.isFinite(manual) ? String(manual) : '',
+            disabled: canEditNow && !(isRate && isAuto) ? null : true,
+            title: isRate ? (isAuto ? 'Calculated from Plaibook — not typed' : 'Enter the rate as a percent') : '',
+            placeholder: isRate ? 'Rate %' : isAuto ? String(auto) : '0–100',
+            value: isRate && isAuto ? String(auto) : Number.isFinite(manual) ? String(manual) : '',
             class: 'rounded-lg border px-2.5 py-1 text-[11px] tabular-nums text-right',
             style: { borderColor: 'var(--border-2)', width: '90px' },
             oninput: (e) => {
@@ -561,7 +567,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
         a.notes ? el('div', { class: 'text-[10px] text-muted- mt-0.5', style: { paddingLeft: '40px' } }, a.notes) : null);
       modal.append(el('div', { class: 'mb-5' },
         el('div', { class: 'flex items-center justify-between mb-2' },
-          el('h3', { class: 'text-xs font-bold uppercase tracking-widest text-muted-' }, 'Call Audits' + (_audits.length ? ' · ' + _audits.length : '')),
+          el('h3', { class: 'text-xs font-bold uppercase tracking-widest text-muted-' }, 'Call Audits · ' + _audits.length + ' of ' + SCORECARD_AUDITS_PER_MONTH),
           canEditNow ? el('button', {
             class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold',
             style: { background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', cursor: 'pointer' },
@@ -910,14 +916,17 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const att = tpl.attendance || {}, hasAtt = (att.penalties || []).length > 0;
       const attScore = hasAtt ? computeAttendanceScore(card.attendance || {}, att, m.period, profile && profile.id) : null;
       const attW = ((tpl.metrics || []).find(x => x.source === 'attendance') || {}).weight;
-      const steps = [...(tpl.metrics || []).filter(x => x.source === 'manual').map(x => ({ key: x.id, label: x.label, w: x.weight })),
+      const steps = [...(tpl.metrics || []).filter(x => x.source === 'manual').map(x => ({ key: x.id, label: x.label, w: x.weight, rate: scorecardIsRateMetric(x.id, m.period) })),
         ...(hasAtt ? [{ key: 'attendance', label: 'Attendance', w: attW, att: true }] : []), { key: 'plan', label: 'Plan', plan: true }];
       const labels = steps.filter(s => !s.plan).map(s => s.label);
       if (rvFor !== m) { rvFor = m; rvStep = 0; rvNotes = _mtgNotesParse(m.notes, labels); }
       if (rvStep >= steps.length) rvStep = steps.length - 1;
       const S = steps[rvStep], last = rvStep === steps.length - 1;
       const metricVal = (s) => { const v = card.metrics ? card.metrics[s.key] : undefined; return Number.isFinite(v) ? v : null; };
-      const shown = (s) => s.plan ? ((m.focus || []).length ? m.focus.length + ' focus' : '') : s.att ? (attScore != null ? fmtScore(attScore, 1) : '') : (metricVal(s) != null ? String(metricVal(s)) : '');
+      const autoOf = (s) => (typeof scorecardAutoMetric === 'function' ? scorecardAutoMetric(profile.id, s.key, m.period) : null);
+      const rateOf = (s) => { const a = autoOf(s); return a != null ? a : metricVal(s); };   // calculated rate first, typed rate otherwise
+      const setMetric = (key, n) => { const mm = { ...(card.metrics || {}) }; if (n == null) delete mm[key]; else mm[key] = n; scorecardUpsertCard(profile.id, m.period, { metrics: mm }); };
+      const shown = (s) => s.plan ? ((m.focus || []).length ? m.focus.length + ' focus' : '') : s.att ? (attScore != null ? fmtScore(attScore, 1) : '') : (s.rate ? (rateOf(s) != null ? rateOf(s) + '%' : '') : metricVal(s) != null ? String(metricVal(s)) : autoOf(s) != null ? String(autoOf(s)) : '');
       const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, t);
       const noteBox = (key, ph, rows) => el('textarea', { rows: rows || 4, placeholder: ph, class: 'w-full rounded-lg border px-2.5 py-1.5 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
         value: rvNotes[key] || '', oninput: (e) => { rvNotes[key] = e.target.value; m.notes = _mtgNotesCompose(rvNotes, labels); } }, rvNotes[key] || '');
@@ -945,12 +954,41 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             numBox(Number.isFinite(Number(v)) && v !== '' && v != null ? String(v) : '', { step: '1', placeholder: '0',
               onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2[pn.id] = e.target.value === '' ? 0 : Number(e.target.value); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); }),
         el('div', {}, lab('What happened and what we agreed'), noteBox(S.label, 'Why the tardies or call-outs happened, and what changes…'))];
-      else body = [
+      else if (S.rate) {
+        // Close rate / save rate: the rate goes in, the zones give the score. Inside Sales close rate comes from Plaibook
+        // and cannot be typed over; where there is no calculated rate (Loyalty saves, no Plaibook seat) the lead enters it.
+        const auto = autoOf(S), pb = S.key === 'close_pct' ? scorecardPlaibookRate(profile.id, m.period) : null;
+        const rate = rateOf(S), zone = scorecardRateZone(rate), score = scorecardRateScore(rate);
+        // Keep the calculated rate on the card, so the month still reads the same after Plaibook's window moves on.
+        if (canEdit && !card.finalized && auto != null && metricVal(S) !== auto) setMetric(S.key, auto);   // never on a finalized (locked) card
+        const what = S.key === 'close_pct' ? 'Close rate' : 'Save rate';
+        body = [
+          el('div', { class: 'flex items-center gap-3 flex-wrap' },
+            el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, what), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard · '
+              + (pb ? 'Plaibook: ' + pb.sold + ' sold of ' + pb.qualified + ' qualified leads' : S.key === 'close_pct' ? 'No Plaibook close rate for this rep and month — enter it' : 'Enter the rate: saves ÷ cancel requests handled'))),
+            auto != null ? el('div', { class: 'text-lg font-black tabular-nums' }, auto + '%')
+              : el('div', { class: 'flex items-center gap-1' }, numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: 'Rate %',
+                  onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } }), el('span', { class: 'text-sm font-bold' }, '%')),
+            zone ? el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: zone.bg, color: zone.color } }, zone.label) : null,
+            score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums' }, fmtScore(score, 1))) : null),
+          el('div', { class: 'flex items-center gap-1.5 flex-wrap text-[10px]' },
+            ...SCORECARD_ZONES.slice().reverse().map((z, i, all) => { const hi = all[i + 1] ? all[i + 1].min : null, lo = Number.isFinite(z.min) ? z.min : 0;
+              return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
+                z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
+            el('span', { class: 'text-muted-' }, '60% or better is a perfect score')),
+          el('div', {}, lab('What the number said and why'), noteBox(S.label, 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
+      } else {
+        // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.
+        const auto = autoOf(S), fromCalls = S.key === 'audit' || S.key === 'accuracy';
+        const nAud = fromCalls && typeof callAuditRollup === 'function' ? callAuditRollup(profile.id, m.period).n : 0;
+        body = [
         el('div', { class: 'flex items-center gap-3' },
-          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard · score 0 to 100')),
-          numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: '0–100',
-            onchange: (e) => { const n = e.target.value === '' ? null : Number(e.target.value); const mm = { ...(card.metrics || {}) }; if (n == null) delete mm[S.key]; else mm[S.key] = n; scorecardUpsertCard(profile.id, m.period, { metrics: mm }); render(); } })),
+          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px]', style: { color: fromCalls && nAud < SCORECARD_AUDITS_PER_MONTH ? '#B45309' : 'var(--text-muted)' } }, Math.round(S.w * 100) + '% of the scorecard · '
+            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' calls audited this month' + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
+          numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: auto != null ? String(auto) : '0–100',
+            onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
         el('div', {}, lab('What the number said and why'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
+      }
       return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           el('span', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: k.color, color: '#fff' } }, k.label),

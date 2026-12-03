@@ -12625,7 +12625,43 @@ function fmtScore(v, dp = 2) { return Number.isFinite(v) ? String(Math.round(v *
 // wins, but nobody has to click "Apply" for logged audits to count. Pass
 // `profileId` so the rollup can be looked up; `card` may be an empty shell
 // for a rep who has audits but no saved card yet.
+// ── Close rate / save rate → score, by zone (per Isaac, Dec 3) ─────────────────────────────────────────────────
+// "How does a rep get a perfect score" must be objective. For Close % (Inside Sales) and Save % (Loyalty) the
+// scorecard holds the RATE, and the score comes from Isaac's zones:
+//     under 40% Red · 40–50% Yellow · 50–60% Green · 60%+ Platinum
+// lined up with the scorecard's own bands (Isaac picked "match the bands"): 60%+ = 100, 50% = 90 (Strong starts),
+// 40% = 75 (Watch starts), straight lines in between and from 40% down to 0.
+// Applies from December 2026 on. Earlier months keep the 0–100 score a lead typed, so no past score changes.
+const SCORECARD_RATE_FROM = '2026-12';
+const SCORECARD_RATE_METRICS = new Set(['close_pct', 'save_pct']);
+const SCORECARD_AUDITS_PER_MONTH = 5;   // calls audited per rep per month (per Isaac, Dec 3)
+const SCORECARD_ZONES = [
+  { min: 60, label: 'Platinum', color: '#475569', bg: 'rgba(71,85,105,.16)' },
+  { min: 50, label: 'Green',    color: '#3E5A3A', bg: 'rgba(62,90,58,.14)' },
+  { min: 40, label: 'Yellow',   color: '#B45309', bg: 'rgba(180,83,9,.14)' },
+  { min: -Infinity, label: 'Red', color: '#B91C1C', bg: 'rgba(185,28,28,.12)' },
+];
+function scorecardIsRateMetric(metricId, periodKey) { return SCORECARD_RATE_METRICS.has(metricId) && String(periodKey || '') >= SCORECARD_RATE_FROM; }
+function scorecardRateZone(ratePct) { const r = Number(ratePct); return Number.isFinite(r) ? SCORECARD_ZONES.find(z => r >= z.min) : null; }
+function scorecardRateScore(ratePct) {
+  let r = Number(ratePct); if (!Number.isFinite(r)) return null;
+  r = Math.max(0, Math.min(100, r));
+  const v = r >= 60 ? 100 : r >= 50 ? 90 + (r - 50) : r >= 40 ? 75 + (r - 40) * 1.5 : r * 75 / 40;
+  return Math.round(v * 10) / 10;
+}
+// An Inside Sales rep's close rate for a scorecard month, straight from Plaibook (sold ÷ qualified — the same number
+// the pay stub and the TV board use). Plaibook's hourly pull keeps this month and last month; older months have none.
+function scorecardPlaibookRate(profileId, periodKey) {
+  if (typeof repCloseRate !== 'function') return null;
+  const n = new Date(), ymOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const id = periodKey === ymOf(n) ? 'this_month' : periodKey === ymOf(new Date(n.getFullYear(), n.getMonth() - 1, 1)) ? 'last_month' : null;
+  if (!id) return null;
+  let r = null; try { r = repCloseRate(profileId, id); } catch (e) { r = null; }
+  if (!r || !r.window || r.window.id !== id || r.rate == null || !(r.qualified > 0)) return null;
+  return { pct: Math.round(r.rate * 1000) / 10, sold: r.sold, qualified: r.qualified, pulledAt: r.pulledAt || null };
+}
 function scorecardAutoMetric(profileId, metricId, periodKey) {
+  if (profileId && metricId === 'close_pct' && scorecardIsRateMetric(metricId, periodKey)) { const pb = scorecardPlaibookRate(profileId, periodKey); return pb ? pb.pct : null; }
   if (!profileId || typeof callAuditRollup !== 'function') return null;
   if (metricId !== 'audit' && metricId !== 'accuracy') return null;
   const r = callAuditRollup(profileId, periodKey);
@@ -12638,12 +12674,15 @@ function computeScorecardScore(card, tpl, periodKey, profileId) {
   const attendanceScore = computeAttendanceScore(card.attendance || {}, tpl.attendance, periodKey, profileId);
   let composite = 0;
   let totalWeight = 0;
-  const breakdown = {};
+  const breakdown = {}, rates = {};
   for (const m of tpl.metrics) {
     let v = m.source === 'attendance'
       ? attendanceScore
       : Number(card.metrics?.[m.id]);
-    if (!Number.isFinite(v)) { const auto = scorecardAutoMetric(profileId, m.id, periodKey); if (auto != null) v = auto; }
+    // A rate metric (close / save, Dec 2026 on) holds the RATE; the calculated one (Plaibook) wins over a typed one.
+    const isRate = m.source !== 'attendance' && scorecardIsRateMetric(m.id, periodKey);
+    if (isRate || !Number.isFinite(v)) { const auto = scorecardAutoMetric(profileId, m.id, periodKey); if (auto != null) v = auto; }
+    if (isRate && Number.isFinite(v)) { rates[m.id] = v; v = scorecardRateScore(v); }
     if (Number.isFinite(v)) {
       composite   += v * m.weight;
       totalWeight += m.weight;
@@ -12658,6 +12697,7 @@ function computeScorecardScore(card, tpl, periodKey, profileId) {
   return {
     final: Math.round(final * 100) / 100,
     breakdown,
+    rates,   // rate metrics: the close / save rate behind the score
     attendanceScore,
     coverage: totalWeight, // 0..1 — how much of the template was filled
   };

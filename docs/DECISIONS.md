@@ -1011,3 +1011,15 @@ Per Isaac. The review form has a bar per scorecard metric across the top, taken 
 - The per-metric notes are saved in the meeting's existing notes field as headed paragraphs ("Close %:" then the note). No new column; older reviews with free-form notes open with their text under "Anything else".
 - The date box and the "Start of month" line are gone from both meeting forms. A meeting is dated the day it is logged (or the first of the month when logged from the board for another month). The form shows the date as text.
 - Scores are saved to the scorecard as they are typed, exactly as before; the scoring math is untouched.
+
+## Scorecards: close rate and save rate score by zone; close rate comes from Plaibook (Dec 3)
+
+Isaac wants a perfect score to be objective. His zones for both close rate (Inside Sales) and save rate (Loyalty): under 40% Red, 40–50% Yellow, 50–60% Green, 60%+ Platinum.
+
+- **Rate → score.** He picked "match the bands": 60%+ = 100, 50% = 90, 40% = 75, straight lines between and from 40% down to 0. So Platinum is a perfect score, Green is the scorecard's Strong band (90+), Yellow is Watch (75–89), Red is Intervene. `scorecardRateScore`, `scorecardRateZone`.
+- **What the box holds.** For `close_pct` and `save_pct` the scorecard now holds the RATE, not a typed 0–100 score. This starts with December 2026 (`SCORECARD_RATE_FROM`); earlier months keep the score a lead typed, so no past score changes.
+- **Inside Sales close rate is calculated.** It is Plaibook's sold ÷ qualified for the rep and the month (he chose qualified leads), the same number the pay stub and TV board use, read from the hourly pull's this-month and last-month windows. When it exists the lead cannot type over it, and opening the review writes it onto the card so the month keeps its number after Plaibook's window moves on (never onto a finalized card). No Plaibook rate (no seat, or an older month): the lead enters the rate.
+- **Not yet as he asked:** he chose "sold, minus early cancels". Plaibook's sold figure does not take early cancels back out. Left as Plaibook's number so the scorecard, pay stub and TV board agree; flagged to him.
+- **Loyalty save rate is typed for now.** He chose RevHawk's saves. RevHawk's saves table only lists saves (every row has the same status), so it gives the top number but not the cancel requests handled; the lead enters the rate until the bottom number is agreed. No split with renewals (his call).
+- **Call audits:** 5 per rep per month (`SCORECARD_AUDITS_PER_MONTH`). The scorecard and the review step show "N of 5". Scores still average whatever has been audited; nothing is blocked below 5.
+- Tests added to `app/test/media-plan.test.js` (zone math, cut-offs, start month).
