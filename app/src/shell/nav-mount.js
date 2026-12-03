@@ -868,6 +868,12 @@ function _mountCoalesce() {
   return true;
 }
 function mountApp() {
+  // Scorecards always open on the current month (per Isaac, Dec 3): arriving on the tab from anywhere else resets the
+  // period picker, and drops the tab's cached copy so an older month is never shown first.
+  if (state.view === 'scorecards' && typeof _lastMountedView !== 'undefined' && _lastMountedView !== 'scorecards') {
+    const _d = new Date(), _cur = _d.getFullYear() + '-' + String(_d.getMonth() + 1).padStart(2, '0');
+    if (state._scorecardPeriod !== _cur) { state._scorecardPeriod = _cur; try { if (typeof _vc !== 'undefined') _vc.delete('scorecards'); } catch (e) { /* no cache */ } }
+  }
   if (typeof pageKeepNav === 'function' && pageKeepNav()) return;   // the tab's kept copy goes up first; the build follows (core/page-keep.js)
   if (_mountCoalesce()) return;
   clearTimeout(_mountGate.timer); _mountGate.timer = null; _mountGate.since = 0;

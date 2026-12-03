@@ -969,3 +969,7 @@ Per Isaac ("idk why we got rid of that"). On Nov 11 follow-ups were folded into 
 
 - Clicking a row in a scorecard's Call Audits list opens the full audit sheet filled in: every grade, date, outcome, phone / customer numbers, call type, notes and who audited it. Whoever can edit that scorecard can change it and save; anyone else, and a locked month, sees it view-only.
 - Bug: "+ Audit a call" opened the sheet behind the scorecard pop-up (z-index 210 against the pop-up's 2000), so it only appeared after the scorecard was closed. It now opens on top.
+
+## Scorecards always open on the current month (Dec 3)
+
+The period picker was saved with the app's settings, so the tab reopened on whatever month was last looked at (September, in Isaac's case). The pick is no longer saved, and arriving on Scorecards from another tab resets it to the current month. Changing the month while on the tab still works and holds until the tab is left.
