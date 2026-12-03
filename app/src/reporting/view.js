@@ -1063,6 +1063,7 @@ function reportingRenewals(srcRows, opts) {
   const card = (x, stage) => {
     const g = logOf(x);
     const open = state._renewalOpenCard === String(x.id);
+    const taken = x.crm ? '' : ((state._renewalClaims || {})[String(x.id)] || '');
     const endTxt = x.crm ? ('renewed ' + (x.since ? String(x.since).slice(0, 10) : '')) : x.pastBy >= 0 ? ('term ended ' + x.endMonth + ' · ' + x.pastBy.toFixed(1) + ' mo ago') : ('term ends ' + x.endMonth);
     const endColor = x.crm ? 'var(--ok)' : x.pastBy >= 0 ? '#DC2626' : x.toGo < 1 ? '#DC2626' : '#A9441F';
     const stageSel = el('select', {
@@ -1086,11 +1087,14 @@ function reportingRenewals(srcRows, opts) {
     const c = el('div', {
       class: 'rounded-xl border p-2.5 flex flex-col gap-1.5 transition' + (x.crm ? '' : ' cursor-grab'),
       draggable: x.crm ? 'false' : 'true',
-      style: { borderColor: 'var(--border)', background: 'var(--card)', opacity: x.crm ? '.85' : '1' },
+      style: { borderColor: taken ? '#D97706' : 'var(--border)', background: 'var(--card)', opacity: x.crm ? '.85' : taken && !open ? '.55' : '1' },
       ondragstart: (e) => { if (x.crm) { e.preventDefault(); return; } dragKey.cur = x; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(x.id)); } catch { /* ignore */ } c.style.opacity = '.5'; },
       ondragend: () => { c.style.opacity = '1'; dragKey.cur = null; },
       onclick: () => { state._renewalOpenCard = open ? null : String(x.id); mountApp(); },
     },
+      // Two reps on one branch (per Isaac, Dec 3): a card another rep has open is dimmed on everyone else's board, and
+      // opening it anyway says so at the top, so nobody dials a customer who is already on the phone with RIDD.
+      taken && open ? el('div', { class: 'text-[11px] font-bold rounded-md px-2 py-1', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' } }, taken + ' has this customer open right now \u2014 pick another so they are not called twice') : null,
       el('div', { class: 'flex items-start justify-between gap-2' },
         el('div', { class: 'min-w-0' },
           el('div', { class: 'text-xs font-bold truncate' }, x.name),
