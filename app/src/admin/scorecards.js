@@ -797,6 +797,12 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
   const scoreFor = (period) => { const c = (state._scorecardData || {})[profile.id + '|' + period]; const s = c ? computeScorecardScore(c, tpl, period, profile.id) : null; return (s && s.coverage > 0) ? s : null; };
   const chip = (kind) => { const k = MEETING_KINDS[kind] || MEETING_KINDS.coaching; return el('span', { class: 'rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider', style: { background: k.color + '22', color: k.color } }, k.short); };
 
+  // The review a coaching session follows up on (per Isaac, Dec 3): the same month's performance review if there is
+  // one, else the latest review before the session. Looked up when the form draws; nothing extra is stored.
+  const reviewBehind = (m) => {
+    const rs = meetingsFor(profile.id).filter(x => x.kind === 'review' && x.id !== m.id && String(x.meeting_date || '').slice(0, 10) <= String(m.meeting_date || '9999').slice(0, 10));
+    return rs.find(x => String(x.period || x.meeting_date || '').slice(0, 7) === String(m.period || '').slice(0, 7)) || rs[0] || null;
+  };
   const startNew = (kind, forPeriod) => {
     const ms = meetingsFor(profile.id);
     const prev = ms[0];
@@ -806,6 +812,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
     const today = forPeriod && forPeriod !== now.slice(0, 7) ? forPeriod + '-01' : now;
     editing = { profile_id: profile.id, dept, period: today.slice(0, 7), kind, meeting_date: today,
       lead_id: state.profile?.id || null, lead_name: state.profile?.full_name || '', notes: '', wins: '', focus: [], action_items: carried };
+    // A coaching session starts from the review's focus areas, so the lead follows up on what was agreed there.
+    if (kind === 'coaching') { const rv = reviewBehind(editing); if (rv && Array.isArray(rv.focus)) editing.focus = rv.focus.slice(); }
     render();
   };
 
@@ -842,6 +850,26 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
     // ── Performance review: the SCORE lives here (per Isaac). Period
     // defaults to the meeting's month; any prior / future month can be
     // picked. Inputs write straight to that month's scorecard.
+    // Coaching only: what the performance review said, read-only, so the session picks up where the review left off.
+    const fromReview = () => {
+      if (m.kind !== 'coaching') return null;
+      const rv = reviewBehind(m);
+      const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-0.5' }, t);
+      if (!rv) return el('div', { class: 'rounded-lg border px-3 py-2 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text-muted)' } },
+        'No performance review is logged for this rep yet, so there is nothing to carry over. Log the review first and its focus areas and action items show up here.');
+      const sc = rv.score_snapshot != null ? Number(rv.score_snapshot) : null;
+      const items = (rv.action_items || []).filter(a => a && String(a.text || '').trim());
+      const openN = items.filter(a => !a.done).length;
+      return el('div', { class: 'rounded-lg border p-3 flex flex-col gap-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } },
+        el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' },
+          el('div', { class: 'text-xs font-bold' }, 'From the performance review \u00b7 ' + _mtgFmt(rv.meeting_date) + (rv.lead_name ? ' \u00b7 ' + rv.lead_name : '')),
+          sc != null ? el('span', { class: 'text-[11px] font-bold tabular-nums', style: { color: scorecardBand(sc).color } }, 'Score ' + fmtScore(sc, 1)) : null),
+        (rv.focus || []).length ? el('div', {}, lab('Focus areas agreed'), el('div', { class: 'flex flex-wrap gap-1.5' }, ...rv.focus.map(f => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A' } }, f)))) : null,
+        rv.notes ? el('div', {}, lab('What the numbers said'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.notes)) : null,
+        rv.wins ? el('div', {}, lab('Wins'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.wins)) : null,
+        items.length ? el('div', {}, lab('Action items from the review \u00b7 ' + openN + ' still open'), ...items.map(a => el('div', { class: 'text-xs', style: { color: a.done ? 'var(--text-muted)' : 'var(--text)', textDecoration: a.done ? 'line-through' : 'none' } }, (a.done ? '\u2713 ' : '\u2022 ') + a.text))) : null,
+        !(rv.focus || []).length && !rv.notes && !rv.wins && !items.length ? el('div', { class: 'text-[11px] text-muted-' }, 'The review was logged with nothing written in it.') : null);
+    };
     const reviewBlock = () => {
       if (m.kind !== 'review') return null;
       const now = new Date();
@@ -911,10 +939,11 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('input', { type: 'date', value: m.meeting_date, class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: { borderColor: 'var(--border-2)' }, onchange: (e) => { m.meeting_date = e.target.value; m.period = String(e.target.value).slice(0, 7); } }),
         el('span', { class: 'text-[11px] text-muted-' }, k.desc)),
       reviewBlock(),
+      fromReview(),
       el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'review' ? 'Metric review — what the numbers said and why' : 'What we worked on'), inp('notes', m.kind === 'review' ? 'Where they landed vs the template, what drove it, what we agreed to change…' : 'Training covered, role-plays, calls reviewed, what to practise…', 4)),
       el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, 'Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, 'Focus areas'), focusBox),
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, 'Action items — open ones carry into the next meeting'), itemsBox),
+      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'coaching' ? 'Focus areas \u2014 carried from the review, change them if the plan changed' : 'Focus areas'), focusBox),
+      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'coaching' ? 'Action items \u2014 open ones from the last meeting are here; tick what got done' : 'Action items — open ones carry into the next meeting'), itemsBox),
       el('div', { class: 'flex items-center gap-2 pt-1' },
         el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
           onclick: async () => {

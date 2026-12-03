@@ -991,3 +991,13 @@ Per Isaac ("clean up this screen and simplify it"), all seven changes he agreed 
 7. The Scorecards title card is gone; the department and period pickers sit at the right end of the summary strip.
 
 No scoring, due-date or status logic changed. `meetingMonthStatus` and `meetingCompletion` are untouched.
+
+## Coaching session carries over from the performance review (Dec 3)
+
+Per Isaac: the review decides what to improve, the coaching session follows up on it. A new coaching session now:
+
+- starts with the review's focus areas already filled in (editable);
+- shows a read-only "From the performance review" panel: date, lead, score at the time, focus areas agreed, what the numbers said, wins, and the review's action items with what is still open;
+- keeps carrying open action items from the last meeting, as before.
+
+"The review" is the same month's performance review if one is logged, else the latest review before the session. It is looked up when the form opens; no new field is stored and the meetings table is unchanged. The Review | Coaching switch inside the form is gone: the meeting is the one clicked on the board.
