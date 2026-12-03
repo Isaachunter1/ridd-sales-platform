@@ -97,3 +97,22 @@ test('the calendar and the Media Plan describe the same competitions', () => {
   assert.equal(cost('riddmania_loy').pool, cal('riddmania').max.loy);
   assert.deepEqual(cost('riddmania_is').mo, [5, 6]); assert.deepEqual(cost('riddmania_loy').mo, [6, 7]);
 });
+
+// ── Scorecard: close rate / save rate → score by zone (Dec 3 2026) ──
+const Z = new Function(between(read('indicators/indicators.js'), 'const SCORECARD_RATE_FROM', 'function scorecardPlaibookRate') + ';return { scorecardRateScore, scorecardRateZone, scorecardIsRateMetric, SCORECARD_AUDITS_PER_MONTH };')();
+test('scorecard zones: 60%+ is a perfect score, 50% is 90, 40% is 75', () => {
+  assert.equal(Z.scorecardRateScore(60), 100); assert.equal(Z.scorecardRateScore(85), 100);
+  assert.equal(Z.scorecardRateScore(50), 90); assert.equal(Z.scorecardRateScore(40), 75); assert.equal(Z.scorecardRateScore(0), 0);
+  assert.equal(Z.scorecardRateScore(55), 95); assert.equal(Z.scorecardRateScore(45), 82.5); assert.equal(Z.scorecardRateScore(20), 37.5);
+  assert.equal(Z.scorecardRateScore(''), 0); assert.equal(Z.scorecardRateScore('x'), null);
+});
+test('scorecard zones: names follow Isaac\'s cut-offs and line up with the Strong / Watch / Intervene bands', () => {
+  assert.equal(Z.scorecardRateZone(39.9).label, 'Red'); assert.equal(Z.scorecardRateZone(40).label, 'Yellow');
+  assert.equal(Z.scorecardRateZone(50).label, 'Green'); assert.equal(Z.scorecardRateZone(60).label, 'Platinum');
+  assert.ok(Z.scorecardRateScore(39.9) < 75); assert.ok(Z.scorecardRateScore(49.9) < 90 && Z.scorecardRateScore(49.9) >= 75);
+});
+test('scorecard zones apply to close and save rate from December 2026 only', () => {
+  assert.equal(Z.scorecardIsRateMetric('close_pct', '2026-11'), false); assert.equal(Z.scorecardIsRateMetric('close_pct', '2026-12'), true);
+  assert.equal(Z.scorecardIsRateMetric('save_pct', '2027-03'), true); assert.equal(Z.scorecardIsRateMetric('audit', '2027-03'), false);
+  assert.equal(Z.SCORECARD_AUDITS_PER_MONTH, 5);
+});

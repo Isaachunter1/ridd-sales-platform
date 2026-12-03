@@ -3732,7 +3732,13 @@ function viewNrlaPublic() {
     const landingAll = repTypeTab === 'Sales Reps' ? comps
       : repTypeTab === 'Office Staff' ? [...(typeof officeCompsLanding === 'function' ? officeCompsLanding() : []), { id: 'isl', name: 'Inside Sales League', offCal: true }]
       : [];
-    const landingComps = landingAll.filter(c => !COMP_ONE_OFFS.has(c.id) && !c.offCal);
+    // Office Staff, both departments in the list (admins): Inside Sales | Loyalty tabs over the picker (per Isaac,
+    // Dec 3) instead of one long list with the department after each name. A rep only ever has their own department.
+    const _ocDepts = [...new Set(landingAll.filter(c => c.oc && c.dept).map(c => c.dept))];
+    const _ocTabs = repTypeTab === 'Office Staff' && _ocDepts.length > 1;
+    if (_ocTabs && !_ocDepts.includes(state._compsOfficeDept)) state._compsOfficeDept = 'is';
+    const landingComps = landingAll.filter(c => !COMP_ONE_OFFS.has(c.id) && !c.offCal && (!_ocTabs || !c.dept || c.dept === state._compsOfficeDept))
+      .map(c => _ocTabs && c.base ? Object.assign({}, c, { name: c.base }) : c);
     const oneOffs = landingAll.filter(c => COMP_ONE_OFFS.has(c.id) || c.offCal);
     // Live right now: calendar competitions carry their own dates (occ); the rest ask compRunningNow.
     const runNow = (c) => c.oc ? c.occ : compRunningNow(c.id);
@@ -3743,11 +3749,11 @@ function viewNrlaPublic() {
       mountApp();
     };
     const mono = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
-    const ink = '#111';
-    const eyebrow = (t) => el('div', { class: 'text-[11px] tracking-[.22em] uppercase', style: { ...mono, color: 'rgba(0,0,0,.65)' } }, t);
+    const ink = 'var(--text)';   // paper page, orange only as the accent (per Isaac, Dec 3) — follows light / dark
+    const eyebrow = (t) => el('div', { class: 'text-[11px] tracking-[.22em] uppercase', style: { ...mono, color: 'var(--text-muted)' } }, t);
     const compBtn = (c) => el('button', {
       class: 'px-5 py-3 text-left transition hover:brightness-110',
-      style: { background: ink, color: 'var(--accent)', border: '2px solid ' + ink, fontFamily: 'var(--font-display)', fontSize: '22px', letterSpacing: '.03em', textTransform: 'uppercase', lineHeight: '1' },
+      style: { background: 'var(--accent)', color: '#111', border: '2px solid var(--accent)', fontFamily: 'var(--font-display)', fontSize: '22px', letterSpacing: '.03em', textTransform: 'uppercase', lineHeight: '1' },
       title: 'Open ' + c.name,
       onclick: () => open(c.id),
     }, (c.favorite ? '\u2605 ' : '') + c.name);
@@ -3762,7 +3768,7 @@ function viewNrlaPublic() {
     const pickers = (() => {
           if (!landingComps.length) return el('div', {},
             eyebrow('02 / No competitions yet'),
-            el('div', { class: 'mt-4 comp-landing-copy', style: { ...mono, color: 'rgba(0,0,0,.7)' } }, 'Nothing is running for ' + repTypeTab.toLowerCase() + ' right now \u2014 check back when the next season opens.'));
+            el('div', { class: 'mt-4 comp-landing-copy', style: { ...mono, color: 'var(--text-muted)' } }, 'Nothing is running for ' + repTypeTab.toLowerCase() + ' right now \u2014 check back when the next season opens.'));
           const isFav = (c) => !!(c.favorite || (c.id === 'mystery_box' && state._compFavoriteMystery) || (_cXtra[c.id] && _cXtra[c.id].favorite));
           const running = landingComps.filter(c => runNow(c));
           const preselect = (running[0] || landingComps.find(isFav) || landingComps[0]).id;
@@ -3780,25 +3786,31 @@ function viewNrlaPublic() {
                 return b;
               })));
           }
-          box.append(eyebrow((running.length ? '03 / ' : '02 / ') + 'All competitions'), el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
+          box.append(...[eyebrow((running.length ? '03 / ' : '02 / ') + 'All competitions'),
+            _ocTabs ? el('div', { class: 'flex items-center gap-5 mt-4 border-b', style: { borderColor: 'var(--border-2)' } },
+              ...[['is', 'Inside Sales'], ['loy', 'Loyalty']].filter(t => _ocDepts.includes(t[0])).map(([k, lab]) => { const on = state._compsOfficeDept === k;
+                return el('button', { class: 'pb-2 text-[12px] font-bold uppercase transition', 'aria-pressed': on ? 'true' : 'false',
+                  style: { ...mono, letterSpacing: '.12em', background: 'transparent', color: on ? 'var(--text)' : 'var(--text-muted)', boxShadow: on ? 'inset 0 -3px 0 var(--accent)' : 'none' },
+                  onclick: () => { state._compsOfficeDept = k; state._compsLandingPick = null; mountApp(); } }, lab); })) : null,
+            el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
             el('select', {
               class: 'px-4 text-[13px] font-bold cursor-pointer',
               // Phones: the picker flexes so Open + ★ stay on the same row (per Isaac).
-              style: { ...mono, borderRadius: '0', background: '#111', color: 'var(--accent)', border: '2px solid #111', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
+              style: { ...mono, borderRadius: '0', background: 'var(--card)', color: 'var(--text)', border: '2px solid var(--text)', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
               onchange: (e) => { state._compsLandingPick = e.target.value; mountApp(); },
             }, ...landingComps.map(c => el('option', { value: c.id, selected: c.id === pickId }, (isFav(c) ? '\u2605 ' : '') + c.name + (runNow(c) ? ' \u00b7 live' : '')))),
             el('button', {
               class: 'px-5 text-[13px] font-bold transition hover:brightness-110',
-              style: { ...mono, background: 'var(--accent)', color: '#111', border: '2px solid #111', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' },
+              style: { ...mono, background: 'var(--text)', color: 'var(--bg)', border: '2px solid var(--text)', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' },
               onclick: () => open(picked.id),
             }, 'Open \u2192'),
             isAdmin && repTypeTab === 'Sales Reps' ? el('button', {
               class: 'px-3 transition hover:brightness-110',
-              style: { fontSize: '18px', background: 'transparent', color: '#111', border: '2px dashed rgba(0,0,0,.45)', height: '46px' },
+              style: { fontSize: '18px', background: 'transparent', color: 'var(--text)', border: '2px dashed var(--border-2)', height: '46px' },
               title: isFav(picked) ? '\u201c' + picked.name + '\u201d is the default everyone lands on. Click to unset.' : 'Make \u201c' + picked.name + '\u201d the default competition everyone lands on (a running comp still takes priority)',
               onclick: () => setCompDefault(comps, picked, !isFav(picked)),
             }, isFav(picked) ? '\u2605' : '\u2606') : null,
-          ));
+          )].filter(Boolean));
           // One-offs (per Isaac): Mystery Boxes / Avg Pest & Raffle aren't
           // sanctioned season comps — their own dropdown, off to the side.
           // Admin competitions (per Isaac): the unsanctioned one-offs are an
@@ -3806,25 +3818,27 @@ function viewNrlaPublic() {
           if (oneOffs.length && (isAdmin || repTypeTab === 'Office Staff')) {
             const sel1 = el('select', {
               class: 'px-4 text-[13px] font-bold cursor-pointer',
-              style: { ...mono, borderRadius: '0', background: '#111', color: 'var(--accent)', border: '2px solid #111', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
+              style: { ...mono, borderRadius: '0', background: 'var(--card)', color: 'var(--text)', border: '2px solid var(--text)', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
             }, ...oneOffs.map(c => el('option', { value: c.id }, c.name)));
             box.append(el('div', { class: 'mt-6' }, eyebrow((running.length ? '04 / ' : '03 / ') + 'Off-calendar competitions')), el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
               sel1,
-              el('button', { class: 'px-5 text-[13px] font-bold transition hover:brightness-110', style: { ...mono, background: 'var(--accent)', color: '#111', border: '2px solid #111', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' }, onclick: () => open(sel1.value) }, 'Open \u2192')));
+              el('button', { class: 'px-5 text-[13px] font-bold transition hover:brightness-110', style: { ...mono, background: 'transparent', color: 'var(--text)', border: '2px solid var(--text)', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' }, onclick: () => open(sel1.value) }, 'Open \u2192')));
           }
           return box;
         })();
-    wrap.append(el('div', { class: 'card overflow-hidden comp-landing-poster', style: { background: 'var(--accent)', color: ink, border: 'none' } },
+    wrap.append(el('div', { class: 'card overflow-hidden comp-landing-poster', style: { background: 'var(--card-2)', color: ink, border: 'none' } },
       el('div', { class: 'comp-landing-pad comp-landing-top', style: { paddingBottom: '24px' } },
         eyebrow('01 / Competitions \u00b7 ' + repTypeTab),
         el('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-6 mt-3 items-start' },
-          el('div', { style: { fontFamily: 'var(--font-display)', fontSize: 'clamp(56px, 9vw, 128px)', lineHeight: '.9', letterSpacing: '.01em', textTransform: 'uppercase', color: ink } },
-            'Built to', el('br'), 'break', el('br'), 'records.'),
+          el('div', { style: { fontFamily: 'var(--font-display)', fontSize: 'clamp(56px, 9vw, 128px)', lineHeight: '.9', letterSpacing: '.01em', textTransform: 'uppercase', color: ink, userSelect: 'none', WebkitUserSelect: 'none', paddingLeft: '.1em' } },
+            'Built to', el('br'), 'break', el('br'),
+            // "records." sits on an orange block (per Isaac, Dec 3). An inline-block the height of its own line, so it
+            // never runs up over "break"; the headline is not selectable, because the orange text-selection colour on
+            // these tight lines painted over the words above.
+            el('span', { style: { display: 'inline-block', background: 'var(--accent)', color: '#111', lineHeight: '.9', padding: '.05em .1em .01em', marginTop: '.07em', marginLeft: '-.1em' } }, 'records.')),
           el('div', {},
-            el('div', { class: 'leading-relaxed comp-landing-copy', style: { ...mono, color: 'rgba(0,0,0,.85)', maxWidth: '520px' } },
-              el('p', { class: 'mb-4' }, 'Every board on these pages is pulled live from the company database. If a number changes in FieldRoutes, it changes here.'),
-              el('p', {}, 'Published rules, published standings. Nobody\u2019s scoring is a secret and nobody\u2019s is special.')),
-            el('div', { style: { marginTop: '32px' } }, pickers))))));
+            // (The two-paragraph description was removed per Isaac, Dec 3 — the pickers sit at the top of the column.)
+            el('div', {}, pickers))))));
     // Size the poster to the viewport EXACTLY (per Isaac: no scrolling on the
     // landing). Measured live after mount — header, tabs and gutters all
     // vary — and re-measured on resize. The negative bottom margin already

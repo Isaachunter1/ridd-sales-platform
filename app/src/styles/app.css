@@ -494,7 +494,7 @@
   input.door-field:focus { border-bottom-color: #000 !important; box-shadow: none !important; }
   input.door-field::placeholder { color: rgba(0,0,0,.35) !important; }
   /* Competitions landing (poster card) */
-  html:has(body.comp-landing), body.comp-landing { background: var(--accent); }
+  html:has(body.comp-landing), body.comp-landing { background: var(--card-2); }
   /* The frosted top bar would tint peach over the orange landing — keep it
      solid white/dark there so it matches every other tab (per Isaac). */
   body.comp-landing .page-header { background: var(--bg) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

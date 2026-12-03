@@ -505,7 +505,7 @@ function _healthQueueView(scored) {
   Object.values(LOG).forEach(g => { if (!g || !String(g.customer_id || '').startsWith('h:') || !g.result || _renewalLocalDay(g.updated_at) !== today) return; tCalls++; if (me && g.worked_by === me) mCalls++; });
 
   const claims = state._renewalClaims || {};
-  const meK = state.profile ? String(state.profile.id) : '', keys = state._renewalClaimKeys || {};
+  const meK = window._renewalClaimKey || (state.profile ? String(state.profile.id) : ''), keys = state._renewalClaimKeys || {};
   const takenByOther = (c) => { const k = _healthKey(c.id); return !!claims[k] && !(state._renewalClaimSent === k && meK && meK < (keys[k] || '')); };
   const first = list.find(c => !takenByOther(c)) || null, rest = list.filter(c => c !== first);
   _renewalClaimTrack(state._healthDispOpen ? _healthKey(state._healthDispOpen) : state._healthOpenCard ? _healthKey(state._healthOpenCard) : first ? _healthKey(first.id) : null);
@@ -615,6 +615,7 @@ function _healthQueueView(scored) {
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
   const H_STAGES = [
     { key: 'tocall',   label: 'To call',               emoji: '🟢', color: '#5F6C5B', set: '' },
+    { key: 'followup', label: 'Needs follow up',       emoji: '⏰', color: '#0F766E', set: null },   // own column (per Isaac, Dec 3); set by the Callback outcome, which carries the day and time
     { key: 'contact',  label: 'Contacting',            emoji: '📞', color: '#A9441F', set: 'Contacting' },
     { key: 'none',     label: 'No concerns',           emoji: '👍', color: 'var(--ok)', set: 'No Concerns' },
     { key: 'resolved', label: 'Resolved concerns',     emoji: '🛠', color: '#2563EB', set: 'Resolved Concerns' },
@@ -622,7 +623,8 @@ function _healthQueueView(scored) {
   ];
   const stageOfH = (c) => { const r = String(logOf(c).result || '');
     if (/^No Concerns/.test(r)) return 'none'; if (/^Resolved Concerns/.test(r)) return 'resolved'; if (/^Transferred to Loyalty/.test(r)) return 'loyalty';
-    if (r) return 'contact';   // Contacting, Callback …, Unreachable · no answer x5
+    if (/^Callback/.test(r)) return 'followup';
+    if (r) return 'contact';   // Contacting, Unreachable · no answer x5
     return 'tocall'; };
   const boardBody = () => {
     const cols = {}; H_STAGES.forEach(st => { cols[st.key] = []; });
@@ -630,7 +632,11 @@ function _healthQueueView(scored) {
     const prio = (a, b) => _healthTrouble(b) - _healthTrouble(a) || (_healthEarlyReservice(b) ? 1 : 0) - (_healthEarlyReservice(a) ? 1 : 0) || a.oldest - b.oldest || String(a.id).localeCompare(String(b.id));
     cols.tocall.sort(prio);
     ['contact', 'none', 'resolved', 'loyalty'].forEach(k => cols[k].sort((a, b) => String(logOf(b).updated_at || '').localeCompare(String(logOf(a).updated_at || ''))));
-    const moveTo = (c, key) => { const st = H_STAGES.find(x => x.key === key); if (!st || stageOfH(c) === key) return; save(c, { result: st.set }, c.name + ' → ' + st.label); };
+    cols.followup.sort((a, b) => cbKey(a).localeCompare(cbKey(b)));
+    const moveTo = (c, key) => { const st = H_STAGES.find(x => x.key === key); if (!st || stageOfH(c) === key) return;
+      // A follow-up needs a day and time: open the card's disposition on Callback instead of saving a bare stage.
+      if (key === 'followup') { state._healthOpenCard = String(c.id); state._healthDispOpen = String(c.id); state._healthDispPick = 'callback'; state._healthDispDate = ''; state._healthDispTime = ''; mountApp(); return; }
+      save(c, { result: st.set }, c.name + ' → ' + st.label); };
     const drag = { cur: null };
     const CARD_LIMIT = state._healthBoardMore ? 100000 : 100;
     const card = (c, stKey) => {
@@ -643,7 +649,7 @@ function _healthQueueView(scored) {
         el('div', { class: 'flex items-start justify-between gap-2' },
           el('div', { class: 'min-w-0' },
             el('div', { class: 'text-xs font-bold truncate' }, c.name),
-            el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + c.id + ' · ' + c.subs.join(', '))),
+            el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + c.id + (_custTenureLabel(c.id) ? ' · ' + _custTenureLabel(c.id) : '') + ' · ' + c.subs.join(', '))),
           _renewalClaimChip(_healthKey(c.id)),
           n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
         el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-muted)' } }, stKey === 'contact' && /^Callback/.test(r) ? '📅 ' + _renewalCallbackLabel(g) : /^Unreachable/.test(r) ? 'unreachable · 5 no-answers' : ['month ' + Math.floor(c.oldest + 1) + ' of life', ...reasons(c)].join(' · ')),
@@ -670,7 +676,7 @@ function _healthQueueView(scored) {
           !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null));
       return colEl;
     };
-    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(5, minmax(200px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
+    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(180px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
   };
   state._healthBoard = true;   // board only (per Isaac, Nov 4) — the call list below is kept for reference, never shown
   const body = state._healthBoard ? boardBody() : first ? el('div', { class: 'flex flex-col gap-2' },
@@ -991,7 +997,10 @@ function reportingRenewals(srcRows, opts) {
   // there (ready-to-retry first: oldest attempt on top, tried today at the bottom). Follow-ups keep their day and
   // time in Eligible, where a due follow-up pops to the top. The 5th no answer → Not Interested, as before.
   const STAGES = [
-    { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. Follow-ups due on top, then by priority; tried in the last 2 days sinks to the bottom' },
+    { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. In priority order; tried in the last 2 days sinks to the bottom' },
+    // Needs Follow Up is its own column again (per Isaac, Dec 3): every card with a follow-up day and time, the ones
+    // that have come due on top (by time), then the booked ones by when they come due. Before this they sat inside Eligible.
+    { key: 'Needs Follow Up', label: 'Needs Follow Up', emoji: '⏰', color: '#7C3AED', bg: 'rgba(124,58,237,.10)', blurb: 'A rep set a day and time to call back. Due ones on top, then the rest by when they come due. A missed follow-up re-books for the next weekday twice, then moves to No Contact. Follow-ups stay with the branch, whoever is assigned to it' },
     { key: 'No Contact',     label: 'No Contact',     emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: 'Tried, no answer — lands here as soon as the call is logged. Oldest attempt on top (ready to try again), tried today at the bottom. The 5th no answer moves them to Not Interested' },
     { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
     { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
@@ -1001,6 +1010,7 @@ function reportingRenewals(srcRows, opts) {
     if (r === 'Renewed' || r === 'Resigned') return 'Renewed';
     if (/^Not Interested/.test(r)) return 'Not Interested';   // incl. 'Not Interested · no answer x5'
     if (/^No Contact/.test(r) || r === 'Contacting') return 'No Contact';   // 'Contacting' = the queue's older no-answer label
+    if (_renewalFollowUpKey(logOf(x))) return 'Needs Follow Up';
     return 'Eligible';
   };
   const q = String(state._renewalQ || '').trim().toLowerCase();
@@ -1034,11 +1044,15 @@ function reportingRenewals(srcRows, opts) {
       : a._lane === 2 ? String(_renewalLastAttempt(logOf(a)) || '').localeCompare(String(_renewalLastAttempt(logOf(b)) || ''))
       : a._lane === 3 ? _renewalFollowUpKey(logOf(a)).localeCompare(_renewalFollowUpKey(logOf(b)))
       : _renewalPriority(a, b, logOf)));
+  cols['Needs Follow Up'].forEach(x => { x._lane = _renewalFollowUpDue(logOf(x), _now) ? 0 : 3; });
+  // Due first, then within each: the viewer's own follow-ups ahead of everyone else's, then by when they come due.
+  const _meF = String((state.profile && state.profile.id) || ''), _mineF = (x) => (_renewalFollowUpFor(logOf(x)) === _meF ? 0 : 1);
+  cols['Needs Follow Up'].sort((a, b) => a._lane - b._lane || _mineF(a) - _mineF(b) || _renewalFollowUpKey(logOf(a)).localeCompare(_renewalFollowUpKey(logOf(b))));
   ['Renewed', 'Not Interested'].forEach(k => cols[k].sort((a, b) => touched(b).localeCompare(touched(a))));
   // No Contact: the ones ready to try again first (oldest attempt), the ones tried today last.
   cols['No Contact'].sort((a, b) => String(_renewalLastAttempt(logOf(a)) || '').localeCompare(String(_renewalLastAttempt(logOf(b)) || '')) || _renewalPriority(a, b, logOf));
   // A follow-up coming due while the board is open re-sorts it on time (per Isaac: the card pops to the top).
-  _renewalScheduleDue(cols.Eligible.map(x => logOf(x)), _now);
+  _renewalScheduleDue(cols.Eligible.concat(cols['Needs Follow Up']).map(x => logOf(x)), _now);
   // Renewed → checked against FieldRoutes (per Isaac, Oct 28). A rep's "Renewed" is a claim until FieldRoutes has a
   // Renewal-source plan on the customer; the moment it does (next snapshot, ~30 min in selling hours) the customer
   // leaves the eligible list and shows as a CRM card. So a rep-marked card still on the board = not in FieldRoutes yet.
@@ -1054,6 +1068,8 @@ function reportingRenewals(srcRows, opts) {
   };
   const moveTo = (x, stage) => {
     if (x.crm) return;
+    // A follow-up needs a day and time, so moving a card to Needs Follow Up opens its call log on that outcome.
+    if (stage === 'Needs Follow Up') { if (stageOf(x) === stage) return; state._renewalOpenCard = String(x.id); state._renewalDispOpen = String(x.id); state._renewalDispPick = 'callback'; state._renewalDispDate = ''; state._renewalDispTime = ''; state._renewalDispFor = null; mountApp(); return; }
     _renewalLogSave(x.id, Object.assign({ result: stage === 'Eligible' ? '' : stage }, stage === 'No Contact' || stage === 'Not Interested' || stage === 'Renewed' ? { last_attempt_at: new Date().toISOString() } : {}));   // a drag into No Contact stamps the try so the column sorts it
     mountApp();
   };
@@ -1078,9 +1094,11 @@ function reportingRenewals(srcRows, opts) {
       if (x.crm) return null;
       const fu = _renewalFollowUpKey(g), la = _renewalLastAttempt(g);
       if (stage === 'No Contact') return la ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 no answer · tried ' + _renewalAgo(la)) : null;
-      if (stage !== 'Eligible') return null;
-      if (x._lane === 0) return el('span', { class: 'text-[10px] font-black', style: { color: '#7C3AED' } }, '⏰ Follow up now · ' + _renewalCallbackLabel(g));
-      if (x._lane === 3) return el('span', { class: 'text-[10px] font-bold', style: { color: '#7C3AED' } }, '📅 Follow up ' + _renewalCallbackLabel(g));
+      if (stage !== 'Eligible' && stage !== 'Needs Follow Up') return null;
+      const fwho = _renewalFollowUpFor(g), fname = fwho ? (String(fwho) === String((state.profile && state.profile.id) || '') ? 'you' : (_renewalRepName(fwho) || 'assigned')) : '';
+      const lbl = String(_renewalCallbackLabel(g)).replace(/\s*\u00b7\s*to:[0-9a-fA-F-]+/g, '');
+      if (x._lane === 0) return el('span', { class: 'text-[10px] font-black', style: { color: '#7C3AED' } }, '⏰ Follow up now · ' + lbl + (fname ? ' · ' + fname : ''));
+      if (x._lane === 3) return el('span', { class: 'text-[10px] font-bold', style: { color: '#7C3AED' } }, '📅 Follow up ' + lbl + (fname ? ' · ' + fname : ''));
       if (x._lane === 2 && la) return el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 tried ' + _renewalAgo(la) + ' · back up ' + _renewalAgo(new Date(Date.parse(la) + RENEWAL_COOLDOWN_MS)));
       return null;
     })();
@@ -1098,7 +1116,7 @@ function reportingRenewals(srcRows, opts) {
       el('div', { class: 'flex items-start justify-between gap-2' },
         el('div', { class: 'min-w-0' },
           el('div', { class: 'text-xs font-bold truncate' }, x.name),
-          el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + x.id + ' · ' + _titleCaseWords(x.office))),
+          el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + x.id + ' · ' + _titleCaseWords(x.office) + (_custTenureLabel(x.id) ? ' · ' + _custTenureLabel(x.id) : ''))),
         x.crm ? null : _renewalClaimChip(x.id),
         verifyChip(x, g),
         // Term end sits top right (per Isaac, Dec 1); once a call has been logged it is just left of the call count.
@@ -1117,15 +1135,17 @@ function reportingRenewals(srcRows, opts) {
                 : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'),
         laneLine),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
-        // Stage on the left, "Log the call" on the right of the same row (per Isaac, Dec 1). Once the call form is open it takes the full width underneath.
-        (() => {
-          const logging = state._renewalDispOpen === String(x.id);
-          const panel = _renewalDispPanel(x, g, { today: _today, save: (patch, msg) => { _renewalLogSave(x.id, patch); if (msg) toast(msg, 'success'); mountApp(); } });
-          const stageRow = el('div', { class: 'flex items-center gap-1.5' },
-            el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Stage'), stageSel);
-          return logging ? el('div', { class: 'flex flex-col gap-1.5' }, stageRow, panel)
-                         : el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' }, stageRow, panel);
-        })(),
+        // How did the call go? — the outcomes, full width. The stage menu and the "Log the call" button are gone (per
+        // Isaac, Dec 3): an outcome IS the stage move, and it counts the attempt. Drag still moves a card by hand.
+        _renewalDispPanel(x, g, { today: _today, assignees: _renewalAssignees(x.office), save: (patch, msg) => { _renewalLogSave(x.id, patch); if (msg) toast(msg, 'success'); mountApp(); } }),
+        // A follow-up can be handed to another rep without logging a call (per Isaac, Dec 3).
+        stage === 'Needs Follow Up' ? (() => { const cur = _renewalFollowUpFor(g), opts = _renewalAssignees(x.office), meId2 = String((state.profile && state.profile.id) || '');
+          return el('div', { class: 'flex items-center gap-1.5 text-[10px]', style: { color: 'var(--text-subtle)' } }, el('span', {}, 'Follow-up assigned to'),
+            el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[10px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: (e) => e.stopPropagation(),
+              onchange: (e) => { _renewalLogSave(x.id, { result: _renewalFollowUpWith(g.result, e.target.value) }); toast('Follow-up ' + (e.target.value ? 'assigned to ' + (_renewalRepName(e.target.value) || 'them') : 'open to anyone on the branch'), 'success'); mountApp(); } },
+              el('option', { value: '', selected: !cur }, 'Anyone on the branch'),
+              ...(cur && !opts.some(p => p.id === cur) ? [{ id: cur, name: _renewalRepName(cur) || 'Someone off this branch' }] : []).concat(opts).map(p => el('option', { value: p.id, selected: p.id === cur }, p.id === meId2 ? 'Me (' + p.name.split(' ')[0] + ')' : p.name)))); })() : null,
+        stage !== 'Eligible' ? el('button', { class: 'self-start text-[10px] font-semibold', style: { color: 'var(--text-muted)', background: 'transparent' }, title: 'Put this card back in Eligible (clears the outcome; attempts are kept)', onclick: (e) => { e.stopPropagation(); moveTo(x, 'Eligible'); } }, '\u21a9 Back to Eligible') : null,
         el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes…', value: g.notes || '',
           onchange: (e) => _renewalLogSave(x.id, { notes: e.target.value }) }),
         g._backFrom ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Said not interested on ' + g._backFrom + ' \u00b7 back after 12 months') : null,
@@ -1246,6 +1266,40 @@ function _renewalCallback(g) { const m = /^Callback\s+(\d{4}-\d{2}-\d{2})/.exec(
 // Callback time + missed follow-ups (per Isaac, Oct 28), carried in the result text so no table change is needed:
 //   'Callback 2026-10-30 14:30' · 'Callback 2026-10-31 14:30 · missed 1'. Older day-only callbacks still read fine.
 function _renewalCallbackTime(g) { const m = /^Callback\s+\d{4}-\d{2}-\d{2}\s+(\d{2}:\d{2})/.exec(String((g && g.result) || '')); return m ? m[1] : ''; }
+// Who a follow-up is assigned to (per Isaac, Dec 3): carried in the result text like the time and the misses, so no
+// table change — 'Callback 2026-12-05 14:30 · to:<profile id>'. No tag = anyone on the branch.
+// Customer tenure in months (per Isaac, Dec 3 — "Tenure: 18mo" on the cards): from the earliest plan the customer
+// STILL HAS (its initial service, or its sold date when it has none) to today. Plans that were cancelled do not count,
+// so someone who left and came back shows how long they have been a customer this time; a customer with no active
+// plan on file falls back to their earliest plan. Counted once per data load.
+function _custTenureMonths(custId) {
+  const rows = state.reportingSubscriptions || [];
+  if (_custTenureMonths._src !== rows) {
+    const act = new Map(), any = new Map();
+    let F = null; try { F = typeof reportingFilters === 'function' ? reportingFilters() : null; } catch (e) { F = null; }
+    const put = (m, k, d) => { const cur = m.get(k); if (!cur || d < cur) m.set(k, d); };
+    for (const r of rows) { if (!r || r.customer_id == null) continue; const d = String(r.initial_service || r.sold_date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+      const k = String(r.customer_id); put(any, k, d);
+      let on = false; try { on = F && typeof F.isActive === 'function' ? !!F.isActive(r) : false; } catch (e) { on = false; }
+      if (on) put(act, k, d); }
+    _custTenureMonths._src = rows; _custTenureMonths._m = { act, any };
+  }
+  const k = String(custId), d = _custTenureMonths._m.act.get(k) || _custTenureMonths._m.any.get(k);
+  return d ? Math.max(0, (Date.now() - Date.parse(d + 'T00:00')) / 2629800000) : null;
+}
+const _custTenureLabel = (custId) => { const t = _custTenureMonths(custId); return t == null ? '' : 'Tenure: ' + Math.floor(t) + 'mo'; };
+function _renewalFollowUpFor(g) { const m = /to:([0-9a-fA-F-]{8,})/.exec(String((g && g.result) || '')); return m ? m[1] : ''; }
+function _renewalFollowUpWith(result, id) { const base = String(result || '').replace(/\s*\u00b7\s*to:[0-9a-fA-F-]+/g, ''); return id ? base + ' \u00b7 to:' + id : base; }
+function _renewalRepName(id) { const p = id ? (state.allProfiles || []).find(q => String(q.id) === String(id)) : null; return p ? String(p.full_name || '').split(' ')[0] : ''; }
+// Who a follow-up on this branch can be given to: the branch's assigned reps (Loyalty tab → Assign reps), or every rep
+// in the pool when none are assigned; the person logging it is always on the list.
+function _renewalAssignees(office) {
+  const pool = typeof _renewalBranchRepPool === 'function' ? _renewalBranchRepPool() : [];
+  const ids = (renewalBranchReps()[_renewalBranchKey(office)] || []).map(String);
+  let list = ids.length ? pool.filter(p => ids.includes(String(p.id))) : pool.slice();
+  const me = state.profile; if (me && !list.some(p => String(p.id) === String(me.id))) list = [me, ...list];
+  return list.map(p => ({ id: String(p.id), name: String(p.full_name || '') })).filter(p => p.name);
+}
 function _renewalCallbackMisses(g) { const m = /missed\s+(\d+)/.exec(String((g && g.result) || '')); return m ? Number(m[1]) : 0; }
 const RENEWAL_UNCONFIRMED_MS = 14 * 86400000;    // a rep-marked Renewed with no Renewal-source plan in FieldRoutes after 14 days goes back to Eligible, flagged
 const RENEWAL_NOTINT_BACK_MS = 365 * 86400000;   // Not Interested returns to Eligible after 12 months
@@ -1385,17 +1439,19 @@ function openRenewalBranchReps(branches) {
 function _renewalDispPanel(x, g, o) {
   const today = o.today || _renewalToday();
   const att = Number(g.attempts) || 0;
+  // The four outcomes are on the open card straight away (per Isaac, Dec 3 — with a Needs Follow Up stage there is no
+  // need for a separate "Log the call" click or a stage menu): pick one, add the day / time / who for a follow-up, Save.
   const open = state._renewalDispOpen === String(x.id);
   const pick = open ? (state._renewalDispPick || '') : '';
   const inSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const btn = (label, title, onclick, sty) => el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition hover:brightness-95 whitespace-nowrap', title,
     style: Object.assign({}, inSty, sty || {}), onclick: (e) => { e.stopPropagation(); onclick(); } }, label);
-  if (!open) return el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
-    btn('📝 Log the call', 'How did the call go?', () => { state._renewalDispOpen = String(x.id); state._renewalDispPick = ''; state._renewalDispDate = ''; state._renewalDispTime = ''; mountApp(); },
-      { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' }));
+  const meId = String((state.profile && state.profile.id) || '');
+  const who = (o.assignees || []), curFor = _renewalFollowUpFor(g);
+  const cbFor = state._renewalDispFor != null && open ? state._renewalDispFor : (curFor || meId);
   const DISPOS = [
     { k: 'noanswer', label: '📵 No answer', tip: 'Moves to the No Contact column right away' },
-    { k: 'callback', label: '⏰ Needs follow up', tip: 'Pick a day and time — under the list until then, then back on top' },
+    { k: 'callback', label: '⏰ Needs follow up', tip: 'Pick a day and time — the card moves to the Needs Follow Up column and comes to its top when due' },
     { k: 'renewed', label: '✅ Renewed', tip: 'Signed a new agreement — confirmed when the renewal (Renewal source) shows up in FieldRoutes' },
     { k: 'notint', label: '❌ Not interested', tip: 'Declined — off the list for everyone' },
   ];
@@ -1411,19 +1467,19 @@ function _renewalDispPanel(x, g, o) {
       msg = (att + 1) + ' attempts with no answer — moved to Not interested';
     } else if (pick === 'noanswer' && cbDue && misses < RENEWAL_CB_MAX_MISSES) {
       const next = _renewalNextWorkday(today);
-      patch = { attempts: att + 1, result: 'Callback ' + next + (cbT ? ' ' + cbT : '') + ' · missed ' + (misses + 1), last_attempt_at: stamp };
+      patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + next + (cbT ? ' ' + cbT : '') + ' · missed ' + (misses + 1), curFor), last_attempt_at: stamp };   // a re-booked follow-up stays with whoever it was assigned to
       msg = 'Missed follow-up — re-booked for ' + next + (cbT ? ' at ' + _renewalTime12(cbT) : '') + ' (' + (misses + 1) + ' of ' + RENEWAL_CB_MAX_MISSES + ')';
     } else if (pick === 'noanswer') {
       patch = { attempts: att + 1, result: 'No Contact', last_attempt_at: stamp };   // → the No Contact column (per Isaac, Nov 11)
       msg = cbDue ? 'Follow-up missed ' + (misses + 1) + ' times — moved to No Contact' : 'No answer — moved to No Contact';
     } else if (pick === 'callback') {
-      patch = { attempts: att + 1, result: 'Callback ' + cbDate + ' ' + cbTime, last_attempt_at: stamp };
-      msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + ' — pops to the top then';
+      patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + cbDate + ' ' + cbTime, cbFor), last_attempt_at: stamp };
+      msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + (cbFor ? ' \u00b7 ' + (_renewalRepName(cbFor) || 'assigned') : '') + ' — in Needs Follow Up';
     } else {
       patch = { attempts: att + 1, result: pick === 'renewed' ? 'Renewed' : 'Not Interested', last_attempt_at: stamp };
       msg = pick === 'renewed' ? x.name + ' renewed 🎉 — confirms once it shows in FieldRoutes (Renewal source)' : 'Marked not interested';
     }
-    state._renewalDispOpen = null; state._renewalDispPick = ''; state._renewalDispDate = ''; state._renewalDispTime = '';
+    state._renewalDispOpen = null; state._renewalDispPick = ''; state._renewalDispDate = ''; state._renewalDispTime = ''; state._renewalDispFor = null;
     o.save(patch, msg);
   };
   const tip = pick === 'noanswer' && att + 1 >= RENEWAL_NOANSWER_MAX ? 'Attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' — no answer moves this customer to Not interested'
@@ -1433,13 +1489,17 @@ function _renewalDispPanel(x, g, o) {
     el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
       ...DISPOS.map(d => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
         style: pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty,
-        onclick: (e) => { e.stopPropagation(); state._renewalDispPick = d.k; mountApp(); } }, d.label)),
+        onclick: (e) => { e.stopPropagation(); if (!open) { state._renewalDispDate = ''; state._renewalDispTime = ''; state._renewalDispFor = null; } state._renewalDispOpen = String(x.id); state._renewalDispPick = d.k; mountApp(); } }, d.label)),
       pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._renewalDispDate = e.target.value; mountApp(); } }) : null,
-      pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._renewalDispTime = e.target.value; mountApp(); } }) : null),
-    el('div', { class: 'flex items-center gap-2 flex-wrap' },
+      pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._renewalDispTime = e.target.value; mountApp(); } }) : null,
+      pick === 'callback' && who.length ? el('select', { class: 'rounded-lg border px-1.5 py-0.5 text-[11px] cursor-pointer', style: inSty, title: 'Who makes this follow-up call', onclick: (e) => e.stopPropagation(),
+        onchange: (e) => { state._renewalDispFor = e.target.value; } },
+        el('option', { value: '', selected: !cbFor }, 'Anyone on the branch'),
+        ...who.map(p => el('option', { value: p.id, selected: p.id === cbFor }, p.id === meId ? 'Me (' + p.name.split(' ')[0] + ')' : p.name))) : null),
+    !pick ? null : el('div', { class: 'flex items-center gap-2 flex-wrap' },
       el('span', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, tip),
       el('span', { class: 'ml-auto inline-flex gap-1.5' },
-        btn('Cancel', '', () => { state._renewalDispOpen = null; mountApp(); }),
+        btn('Cancel', '', () => { state._renewalDispOpen = null; state._renewalDispPick = ''; mountApp(); }),
         el('button', { class: 'rounded-lg px-3 py-1 text-[11px] font-black', disabled: !canSave, title: canSave ? 'Save' : (pick === 'callback' ? 'Pick the follow-up day and time' : 'Pick an outcome first'),
           style: { background: canSave ? 'var(--ok)' : 'var(--card-2)', color: canSave ? '#fff' : 'var(--text-subtle)', cursor: canSave ? 'pointer' : 'not-allowed' },
           onclick: (e) => { e.stopPropagation(); doSave(); } }, 'Save'))));
@@ -1448,7 +1508,11 @@ function _renewalDispPanel(x, g, o) {
 // only while the tab is open; closing it or leaving the queue releases the customer.
 function _renewalClaimTrack(cid) {
   if ((typeof DEMO !== 'undefined' && DEMO) || !supabase || !state.profile) return;
-  const me = String(state.profile.id), name = String(state.profile.full_name || 'Another rep').split(' ')[0];
+  // One presence key per open browser tab, not per user (Dec 3 — Isaac had a customer open and Jackson's board did not
+  // show it): with the user id as the key, anyone signed in as, or viewing as, the same user was treated as "me" and
+  // skipped. Now only this tab's own entry is skipped; the same person on a second screen shows as on it too.
+  const me = window._renewalClaimKey || (window._renewalClaimKey = String(state.profile.id) + ':' + Math.random().toString(36).slice(2, 10));
+  const name = String(state.profile.full_name || 'Another rep').split(' ')[0];
   if (!state._renewalClaimCh) {
     try {
       const ch = supabase.channel('renewal_claims', { config: { presence: { key: me } } });
@@ -1462,11 +1526,14 @@ function _renewalClaimTrack(cid) {
       });
       ch.subscribe((status) => { if (status === 'SUBSCRIBED') { state._renewalClaimReady = true; state._renewalClaimSent = undefined; _renewalClaimTrack(state._renewalClaimWant == null ? null : state._renewalClaimWant); } });
       state._renewalClaimCh = ch;
+      if (!window._renewalClaimBeat) window._renewalClaimBeat = setInterval(() => { try { if (state._renewalClaimWant) _renewalClaimTrack(state._renewalClaimWant); } catch (e) { /* best effort */ } }, 20000);
     } catch (e) { return; }
   }
   state._renewalClaimWant = cid;
-  if (!state._renewalClaimReady || state._renewalClaimSent === cid) return;
-  state._renewalClaimSent = cid;
+  // Re-send every 20 seconds while the same card stays open, so a connection that dropped and came back without
+  // saying so cannot leave everyone else's board stale.
+  if (!state._renewalClaimReady || (state._renewalClaimSent === cid && Date.now() - (state._renewalClaimAt || 0) < 20000)) return;
+  state._renewalClaimSent = cid; state._renewalClaimAt = Date.now();
   try { state._renewalClaimCh.track({ cid: cid || null, name }); } catch (e) { /* presence is best effort */ }
 }
 // The "someone's on it" flag (per Isaac, Oct 28): amber pill on any card another rep has open right now.

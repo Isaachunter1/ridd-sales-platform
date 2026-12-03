@@ -71,6 +71,21 @@ function _closeRatesDeptStore() {
   return state._closeRatesDept;
 }
 
+// Loyalty save rates by rep and month (per Isaac, Dec 3 — scorecards): app_settings.save_rates =
+// { source: 'revhawk', pulled_at, months: { 'YYYY-MM': { reps: { '<name, lower-case>': { name, saves, cancels, rate } } } } },
+// written every 3 hours by the Cloud Run job (server/services/pay/jobs/loyalty-save-rates.js).
+function _saveRatesStore() {
+  if (typeof DEMO !== 'undefined' && DEMO) return state._saveRates || (state._saveRates = { months: {} });
+  if (state._saveRates === undefined) {
+    state._saveRates = null;
+    if (typeof supabase !== 'undefined' && supabase) supabase.from('app_settings').select('value').eq('key', 'save_rates').maybeSingle().then(({ data }) => {
+      state._saveRates = Object.assign({ months: {} }, (data && data.value) || {});
+      mountApp();
+    }).catch(() => { state._saveRates = { months: {} }; });
+  }
+  return state._saveRates;
+}
+
 // The rep's Plaibook close rate, or null = no seat in Plaibook → No Close Rate.
 // With a board range id (today … this_year) the TV copy answers for THAT range: a seated rep with nothing
 // qualified in the range comes back with rate null and 0 / 0 (shown as "—", not "No close rate").

@@ -947,3 +947,223 @@ Talia Collins (#178868) was on the FieldRoutes vs Pest AI list with FieldRoutes 
 ## Renewals board: a card another rep has open is dimmed and warns (Dec 3)
 
 Several reps now share a branch. The board already showed a live "<name> on it" pill on a card another rep has open, and every save lands on every open board within a second. Added: that card is dimmed with an amber border on everyone else's board, and opening it anyway shows "<name> has this customer open right now" at the top. Nothing is locked; it is a warning, so a lead can still step in.
+
+## Competitions landing: paper page, orange only as the accent (Dec 3)
+
+Isaac did not like the full-orange landing and picked mockup A. The poster and the page behind it are now the paper colour (`--card-2`), the headline is ink with "records." in orange, the pickers are white with an ink border, the first Open button is solid ink and the off-calendar one is outlined. A competition that is running now is the one orange button. Colours come from the theme, so dark mode gets the dark version. Layout, copy and what each role sees are unchanged. Cam owns competition looks; this was at Isaac's direct request.
+
+## Competitions landing, Office Staff: Inside Sales | Loyalty tabs (Dec 3)
+
+Admins saw one "All competitions" list with every competition twice ("RIDDTOPIA · Inside Sales", "RIDDTOPIA · Loyalty"). The picker now has two tabs, Inside Sales and Loyalty, and lists that department's competitions by plain name. The "Running now" buttons follow the tab. Reps are unchanged: they only ever get their own department, so they see no tabs.
+
+## Loyalty boards: Needs Follow Up is its own column again (Dec 3)
+
+Per Isaac ("idk why we got rid of that"). On Nov 11 follow-ups were folded into Eligible (due ones on top, booked ones in a strip). They now have their own column on both boards.
+
+- Renewals: Needs Follow Up sits between Eligible and No Contact. A card is there while it carries a follow-up day and time. Due ones on top by time, then booked ones by when they come due. Missed-follow-up rules are unchanged (re-book twice, then No Contact).
+- Customer Health: Needs follow up sits after To call; cards with a Callback outcome used to sit in Contacting.
+- Moving a card into the column (drag or stage menu) opens its call log on the follow-up outcome, because a follow-up needs a day and time. Nothing is saved until that is picked.
+- No stored data changed: the column reads the same `Callback <date> <time>` result the boards already saved.
+
+## Call audits: open a saved audit, and the audit sheet opens on top (Dec 3)
+
+- Clicking a row in a scorecard's Call Audits list opens the full audit sheet filled in: every grade, date, outcome, phone / customer numbers, call type, notes and who audited it. Whoever can edit that scorecard can change it and save; anyone else, and a locked month, sees it view-only.
+- Bug: "+ Audit a call" opened the sheet behind the scorecard pop-up (z-index 210 against the pop-up's 2000), so it only appeared after the scorecard was closed. It now opens on top.
+
+## Scorecards always open on the current month (Dec 3)
+
+The period picker was saved with the app's settings, so the tab reopened on whatever month was last looked at (September, in Isaac's case). The pick is no longer saved, and arriving on Scorecards from another tab resets it to the current month. Changing the month while on the tab still works and holds until the tab is left.
+
+## Scorecard templates live in Settings → Scorecards (Dec 3)
+
+The "Template" button sat on the Scorecards tab (one per department header). A template is set up once and changes what everyone is scored on, so it now lives in Settings → Pay & goals → Scorecards: one card per department with its metrics and weights and an Edit template button that opens the same editor. Admin-only, as before. The buttons on the Scorecards tab are gone.
+
+## Scorecards board simplified (Dec 3)
+
+Per Isaac ("clean up this screen and simplify it"), all seven changes he agreed to:
+
+1. Rep rows are a table: Rep, Review (due the 10th), Coaching (due the 25th), Open items, Score. Due dates are in the header once.
+2. A cell only shows when there is something to say: logged (check and date), late or missed (red), an open-item count, a score. A meeting still to come is a quiet "+ Log" for whoever can log it.
+3. The row opens the scorecard. The Scorecard and History buttons are gone from the row; "1:1 history" is a button in the scorecard's header. The Review and Coaching cells still open the 1:1 log directly.
+4. The four tiles are one strip: Reviews, Coaching, Past due, and Open items when there are any. "1:1s logged" was Reviews + Coaching added together.
+5. Department header: the month's "N of M logged" and the six-month dots. The separate % is gone.
+6. The line under each name shows only when the last 1:1 was more than 31 days ago. "No 1:1 ever logged" is gone.
+7. The Scorecards title card is gone; the department and period pickers sit at the right end of the summary strip.
+
+No scoring, due-date or status logic changed. `meetingMonthStatus` and `meetingCompletion` are untouched.
+
+## Coaching session carries over from the performance review (Dec 3)
+
+Per Isaac: the review decides what to improve, the coaching session follows up on it. A new coaching session now:
+
+- starts with the review's focus areas already filled in (editable);
+- shows a read-only "From the performance review" panel: date, lead, score at the time, focus areas agreed, what the numbers said, wins, and the review's action items with what is still open;
+- keeps carrying open action items from the last meeting, as before.
+
+"The review" is the same month's performance review if one is logged, else the latest review before the session. It is looked up when the form opens; no new field is stored and the meetings table is unchanged. The Review | Coaching switch inside the form is gone: the meeting is the one clicked on the board.
+
+## Performance review is logged in steps (Dec 3)
+
+Per Isaac. The review form has a bar per scorecard metric across the top, taken from the department's template (Inside Sales: Close %, Audit Score, Accuracy Score, then Attendance), and a last bar, Plan. Click a bar or use Back / Next.
+
+- A metric step: that metric's 0 to 100 score and a note on what the number said and why. Attendance: the counts, the worked-out score and a note.
+- Plan: wins, focus areas (these carry into the coaching session), action items, anything else. Log meeting is on this step.
+- The per-metric notes are saved in the meeting's existing notes field as headed paragraphs ("Close %:" then the note). No new column; older reviews with free-form notes open with their text under "Anything else".
+- The date box and the "Start of month" line are gone from both meeting forms. A meeting is dated the day it is logged (or the first of the month when logged from the board for another month). The form shows the date as text.
+- Scores are saved to the scorecard as they are typed, exactly as before; the scoring math is untouched.
+
+## Scorecards: close rate and save rate score by zone; close rate comes from Plaibook (Dec 3)
+
+Isaac wants a perfect score to be objective. His zones for both close rate (Inside Sales) and save rate (Loyalty): under 40% Red, 40–50% Yellow, 50–60% Green, 60%+ Platinum.
+
+- **Rate → score.** He picked "match the bands": 60%+ = 100, 50% = 90, 40% = 75, straight lines between and from 40% down to 0. So Platinum is a perfect score, Green is the scorecard's Strong band (90+), Yellow is Watch (75–89), Red is Intervene. `scorecardRateScore`, `scorecardRateZone`.
+- **What the box holds.** For `close_pct` and `save_pct` the scorecard now holds the RATE, not a typed 0–100 score. This starts with December 2026 (`SCORECARD_RATE_FROM`); earlier months keep the score a lead typed, so no past score changes.
+- **Inside Sales close rate is calculated.** It is Plaibook's sold ÷ qualified for the rep and the month (he chose qualified leads), the same number the pay stub and TV board use, read from the hourly pull's this-month and last-month windows. When it exists the lead cannot type over it, and opening the review writes it onto the card so the month keeps its number after Plaibook's window moves on (never onto a finalized card). No Plaibook rate (no seat, or an older month): the lead enters the rate.
+- **Not yet as he asked:** he chose "sold, minus early cancels". Plaibook's sold figure does not take early cancels back out. Left as Plaibook's number so the scorecard, pay stub and TV board agree; flagged to him.
+- **Loyalty save rate is typed for now.** He chose RevHawk's saves. RevHawk's saves table only lists saves (every row has the same status), so it gives the top number but not the cancel requests handled; the lead enters the rate until the bottom number is agreed. No split with renewals (his call).
+- **Call audits:** 5 per rep per month (`SCORECARD_AUDITS_PER_MONTH`). The scorecard and the review step show "N of 5". Scores still average whatever has been audited; nothing is blocked below 5.
+- Tests added to `app/test/media-plan.test.js` (zone math, cut-offs, start month).
+
+## Scorecards: Loyalty save rate calculated from RevHawk and FieldRoutes; manual override on both rates (Dec 3)
+
+- **Close rate source settled.** Isaac: "Plaibook's number is the number to use to be consistent." Early cancels are not taken out.
+- **Save rate = saves ÷ (saves + cancels).** Saves are RevHawk's qualified save records by call date (Mountain time); cancels are the FieldRoutes subscriptions that same rep cancelled in the month. Isaac checked November (Liam Buckley 64.9%, Noah Gross 64.2%, Javier Baptista 62.9%, Jackson Brooks 59.5%, Dylan Kozian 58.9%, Isaac Weston 54.1%) and said they look correct.
+- **Rep matching.** RevHawk names reps by its own user id and the dataset has no RevHawk user table. Each id is matched to the FieldRoutes employee who left same-day notes on the saved customers. A match under 50% of the user's saves is dropped and logged, never guessed (the weakest real one today is 69%).
+- **New server job** `loyalty-save-rates` (every 3 hours): `server/services/pay/jobs/loyalty-save-rates.js`, SQL in `functions/fetchSaveRates.sql`, shape and tests in `functions/saveRates.js` / `server/test/loyalty-save-rates.test.js`. Writes `app_settings.save_rates` for this month and the two before; older months stay as written. Code-owner path: needs Isaac's review and a Cloud Run deploy. Until it runs, the scorecard has no calculated save rate and the lead types it.
+- **Manual override** (Isaac: "just in case the numbers are off or aren't up to date"). On Close % and Save %, whoever can edit the scorecard can type a rate over the calculated one. It is stored beside the metric with who and when (`<metric>_override`, `<metric>_override_by`), shown as "Manual override by …, calculated is X%", and one click puts the calculated number back. An override wins until cleared.
+
+## Review steps show what goes into each number; "Plan" is "Overview" (Dec 3)
+
+Per Isaac, like the zone chips on close rate. Each step has a row of chips under the number:
+
+- Audit Score: the audit sheet's sections with their weights (and the month's average per section once calls are audited); 5 calls, Yes on every line is a perfect score.
+- Accuracy Score: the accuracy lines, each with its average across the audited calls.
+- Attendance: each penalty and what one occurrence costs this month (a tardy costs one working day's share), red when there are any; none is a perfect score.
+- Overview (was Plan): each metric's weight and current score, and how they add up.
+
+Display only; all values are read from the template, the audit sheet and the existing calculations.
+
+## Call Audits: renamed, and graded on RIDD's call process (Dec 3)
+
+- "Audit Score (Calls)" is now "Call Audits" on both scorecards (also in a saved template still carrying the old default name; notes saved under the old heading still read back).
+- Inside Sales calls are graded on the process Isaac gave: Introduction, Investigation, Agenda, Service, Pricing, Objection Handling, Compliance & Terms.
+- **Draft, not confirmed:** Isaac gave the seven stage names only. The lines under each stage and the weights (5 / 20 / 5 / 20 / 15 / 20 / 15) are Claude's first draft, written as things you can hear on the call and using his own audit notes (state the original price, offer multi-year, offer recurring on a one-time). He needs to edit or approve them.
+- Calls audited on the earlier sheet keep their grades: section ids and a `k` on moved lines keep the saved grade keys (`callAuditKey`). Their stored scores are not recalculated; a re-opened old audit shows a score worked out on the new weights, and saving it would store that.
+- Loyalty's audit sheet is unchanged.
+
+## Accuracy Score (Inside Sales): four account checks (Dec 3)
+
+Per Isaac, Accuracy is graded on four lines: Subscription Setup, Autopay, Doc Signed, Initial Scheduled. They replace "call notes logged", "built right in FieldRoutes" and "follow-up scheduled". Subscription Setup keeps the old "built right" grade key, so earlier audits keep that grade; the two dropped lines no longer count when an old audit is re-opened. The short description after each name is Claude's wording. Loyalty's accuracy lines are unchanged. Still graded by the lead on the audited calls; all four can be read from FieldRoutes data later.
+
+## Call Audits and Accuracy are separate sets of five (Dec 3)
+
+Per Isaac: the five calls audited and the five accounts checked for accuracy may not be the same, because a call that never became an account has nothing to check.
+
+- The Call Audits step and the Accuracy step each list five numbered rows (date, customer #, then call type / outcome or the four accuracy lines, and the score). A filled row opens its sheet; an empty row starts the next one. More than five are all listed.
+- The audit sheet opens as a call sheet only or an account check only. An account check needs the FieldRoutes customer #.
+- A row graded for one kind has no score for the other. The monthly averages count only rows that have that score. Before this, a missing score was read as 0 and dragged the average down. **This can change an existing average:** an earlier audit where no accuracy line was graded (it showed "Acc 0%", for example an unbooked call) used to count as a 0 and now does not count, so that rep's accuracy average for the month goes up. Not checked against the saved rows; flagged to Isaac. Scores already written into a scorecard's metric by "Apply to metrics" are not touched.
+- The full scorecard has "+ Audit a call" and "+ Accuracy check", and its heading counts each ("Call Audits · 3 of 5 · Accuracy · 2 of 5").
+- Earlier audits that were graded for both still count in both.
+
+## The scorecard pop-up is one table (Dec 3)
+
+Per Isaac ("a simpler way… cleaner"). The pop-up was a tinted score box, a metrics list, a separate attendance calculator, an audits list with an "Apply to metrics" box, notes and a footer. Now:
+
+- The score and its band on one line.
+- One table: a row per metric with what it is based on (Plaibook / RevHawk detail, "3 of 5 calls audited", the attendance counts), the number, its weight and the points it adds, then the total.
+- Attendance counts (working days, tardies, call-outs, left early) open under the Attendance row with "Edit counts".
+- "Apply to metrics" is gone: the audits' average is already used whenever the box is blank. A typed score still overrides it and the row says so.
+- Call audits list, coaching notes and the footer buttons are unchanged.
+
+No scoring changed. Numbers save when a box is left (on change), not on every keystroke.
+
+## The scorecard is read-only; everything is entered in the review (Dec 3)
+
+Isaac asked whether edits should be allowed on the scorecard, where audits should be viewed, and said coaching notes should come over from the review's tabs. Built as:
+
+- **No inputs on the scorecard.** The table shows each metric's number, what it is based on, weight and points. Attendance counts open under their row, read-only.
+- **One button**, "Edit in the review" (or "Start the review" when none is logged), closes the scorecard and opens the review's steps for that month. If a review is already logged for the month it opens THAT review for editing; it does not start a second one.
+- **Call audits and accuracy checks are viewed and added only on their review steps.** The scorecard shows the counts ("3 of 5 calls audited", compliance flags) in the table.
+- **Coaching notes come from the review:** focus areas, the per-metric overviews, wins and action items, read-only. Notes typed on a scorecard before this stay visible under their own heading; nothing was deleted.
+- Working days can be typed on the review's Attendance step (it was only on the scorecard before).
+- Finalize & Lock, Reviewed with agent, Clear Scorecard and Done stay on the scorecard.
+
+## Loyalty "on it" presence: one key per browser tab, re-sent every 20 seconds (Dec 3)
+
+Isaac had a customer open on the Loyalty tab and Jackson Brooks's board did not show it. Cause not confirmed from here. Two weaknesses fixed: (1) the presence key was the user id, so anyone signed in as, or viewing as, the same user was skipped as "me"; it is now one key per open tab. (2) the open card was announced once; it is now re-sent every 20 seconds while it stays open, so a dropped connection cannot leave other boards stale. Still a public Realtime channel (`renewal_claims`); if the project's Realtime ever stops allowing public channels it needs a private topic and a policy.
+
+## Loyalty cards: follow-ups can be assigned, the outcomes replace "Log the call", tenure on the card (Dec 3)
+
+- **Assign a follow-up.** Setting "Needs follow up" now takes a day, a time and who makes the call: the rep logging it by default, any rep assigned to the branch (or the whole Loyalty pool when the branch has nobody assigned), or "Anyone on the branch". On a card already in Needs Follow Up, "Follow-up assigned to" hands it to someone else without logging a call. The card shows the name; in the column a rep's own follow-ups sort ahead of other people's (due ones still first). A missed follow-up that re-books stays with the same person.
+- Stored in the result text like the time and the misses (`Callback 2026-12-05 14:30 · to:<profile id>`). No table change. Assigning is not a restriction: anyone on the branch can still open and work the card.
+- **"Log the call" and the Stage menu are gone from the open card** (Isaac asked whether both were needed). The four outcomes (No answer, Needs follow up, Renewed, Not interested) show as soon as a card is opened; picking one and saving is the stage move and counts the attempt, with the same rules as before (5th no answer, missed follow-ups, 14-day renewed check). "Back to Eligible" replaces the menu's undo. Dragging a card still moves it by hand.
+- **Tenure on the cards** (Renewals and Customer Health): "Tenure: 18mo", whole months from the earliest plan the customer still has (its initial service, or sold date when it has none) to today. Cancelled plans do not count, so a customer who left and came back shows this stay; with no active plan on file it falls back to the earliest plan. (Isaac left the choice to Claude.) Follow-up assignment stays a label, not a lock, so a follow-up does not stall when its rep is out (also left to Claude).
+
+## "Reviewed with rep" is a column on the Scorecards table (Dec 3)
+
+Per Isaac: the "Reviewed with agent" button left the scorecard's footer. The board has a "Reviewed with rep" column with a tick box per rep. Ticking stamps the date of that month's review meeting when one is logged (today otherwise) and who ticked it, and shows as a checked date; clicking the date clears it. Same stored stamp as before. The scorecard shows it read-only.
+
+## Scorecards table and review: reviewed per meeting, focus areas, one plan box (Dec 3)
+
+- **"Reviewed with agent" is per meeting.** They meet twice a month, so the single column is gone. In the Review and Coaching columns a logged meeting shows a tick box and its date; ticking stamps "reviewed with agent" for that meeting (the meeting's date, who ticked). Stored on the month's scorecard: the review's stamp as before (`reviewed.on / by`), the coaching session's beside it (`reviewed.coaching`).
+- **Open items column → Focus areas.** The table shows the focus areas the lead picked on the review's Overview step (first two, "+n" for more).
+- **Focus areas and action items are one box** in the review's Overview step and the coaching form: each focus area is a heading with its action items under it. An action item remembers its focus area (`focus` on the item) and keeps it when it carries to the next meeting. Items with no focus area (older ones, or added loose) sit under "Other action items". The meeting still saves `focus` and `action_items`; no table change.
+- "The story so far" is gone from the 1:1 pop-up.
+
+## Each meeting is logged with its meeting date and a reviewed mark (Dec 3)
+
+Per Isaac: the review and the coaching session each need a meeting date and a "reviewed" logged. Beside Log meeting (the last step of the review, the foot of the coaching form) there is a Meeting date (defaults to today, can be set to the day it happened — this reverses the earlier removal of the date box) and a "Reviewed with agent" box, ticked by default. Logging with it ticked stamps reviewed-with-agent for that meeting, with the meeting date, on the month's scorecard — the same stamp the tick on the Scorecards table sets, so the table shows the box ticked and the date as soon as the meeting is logged.
+
+## 2026-12-03 — Scorecards: annual review, meeting dates on the table, a closed call counts for Accuracy
+
+Per Isaac, Dec 3.
+
+- **Annual performance review.** Scorecards has a Monthly | Annual switch. Annual shows, per rep, the twelve monthly
+  scores, the year (the plain average of the months that have a saved score; a month with no scorecard is left out,
+  not counted as 0) and the annual review meeting. The review is a `scorecard_meetings` row with kind `annual` and
+  period `YYYY` (no table change): meeting date, attended by, strengths, areas to grow, goals for next year, notes,
+  and the annual score at the time in `score_snapshot`. Months that are not finalized are drawn dashed and the review
+  warns that the score can still move.
+- **No raise rule is in the app.** Isaac said annual raises will be based on this meeting; no formula tying a score to
+  a raise was given, so none was written, and no raise amount or recommendation is stored (a rep can read their own
+  meeting rows). Open: the rule, and where the raise decision is recorded.
+- **Meeting dates moved to the table.** "The TLs will do the reviews and not necessarily meet with them right after."
+  The review / coaching form no longer asks for a meeting date or a Reviewed with agent tick. Each of the two columns
+  on the table now has the write-up (+ Log, then Written) and a date box for the day the lead met with the rep. A date
+  there is the "reviewed with agent" stamp (`reviewed.on` / `reviewed.coaching.on` on the month's scorecard, as
+  before). Counts ("x of y logged", past due, the streak dots) still go by the write-up, not the meeting date. Open:
+  whether they should go by the meeting date instead.
+- **Focus areas are picked, not typed.** The "Type one" box is gone; anything else goes in Anything else.
+- **A closed call can be the accuracy check too.** The call audit sheet has a box, "This call closed: also use it for
+  Accuracy". Ticked, the four accuracy lines are graded on the same sheet and the one saved row carries both scores,
+  so it fills a row in both lists of five. It needs the FieldRoutes customer #. Unticking clears the accuracy grades
+  on that row. No scoring rule changed.
+
+## 2026-12-03 — A 1:1 is done when it is written up and has its meeting date; annual view ranked
+
+Per Isaac, Dec 3: "scorecards are done once the review is complete and the meeting date is complete."
+
+- From December 2026 on, a review or coaching session counts as done ("x of y done", past due, the streak dots, the
+  Reviews / Coaching counts) only when it is written up AND its meeting date is filled in on the table. Written but
+  not met stays due, then late. Months before December 2026 had no meeting-date box and still go by the write-up, so
+  no past month changes.
+- The board loads the reviewed stamps for the six months the streak shows (`scorecard_cards.reviewed`).
+- Annual view: reps are ranked within their department by the year score, top first; equal scores share a rank, a rep
+  with no score has no rank. Dollar amounts are to be assigned later by Isaac; none are in the app.
+- A stray "null" on the annual review pop-up is gone.
+
+## 2026-12-03 — Annual review: each scorecard section averaged for the year, one talking point each
+
+Per Isaac, Dec 3: "take the averages of all their scores and use each section as a talking point."
+
+- The annual review lists each scorecard section (Close % or Save %, Call Audits, Accuracy, Attendance) with its
+  average for the year, the twelve monthly values and a notes box. Notes are saved in the review's `notes` under the
+  section's name.
+- Each save of a monthly scorecard now also stores that month's section scores and the close / save rate behind them
+  (`scorecard_cards.data.breakdown` / `.rates`, no table change), so a past month is read back as it was saved and is
+  not re-derived from live Plaibook or RevHawk numbers.
+- A month saved before this has no stored breakdown. It is rebuilt only from what was saved: the typed number, the
+  attendance counts, and that month's audited calls. A section with nothing saved for a month is left out of its
+  average, never counted as 0. For those older months the section averages may therefore not add up exactly to the
+  month's saved final score.
+- No monthly score, weight or scoring rule changed.

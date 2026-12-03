@@ -72,7 +72,7 @@ const INDICATOR_SETTINGS_FIELDS = [
   '_scorecardData',
   '_scorecardAudits',   // call-audit cache (cloud table call_audits is the record)
   '_scorecardMeetings', // 1:1 meeting log cache (cloud table scorecard_meetings is the record)
-  '_scorecardPeriod',
+  // ('_scorecardPeriod' is no longer kept — per Isaac, Dec 3, Scorecards always open on the current month.)
 ];
 
 // Bulk-payload fields: large arrays uploaded via CSV. These can fail quota.

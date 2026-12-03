@@ -12466,8 +12466,8 @@ const SCORECARD_DEFAULT_TEMPLATE = {
   // weight, call audits stay meaningful, accuracy and attendance follow.
   metrics: [
     { id: 'close_pct',  label: 'Close %',              weight: 0.35, source: 'manual' },
-    { id: 'audit',      label: 'Audit Score (Calls)',  weight: 0.30, source: 'manual' },
-    { id: 'accuracy',   label: 'Accuracy Score',       weight: 0.20, source: 'manual' },
+    { id: 'audit',      label: 'Call Audits',          weight: 0.30, source: 'manual' },
+    { id: 'accuracy',   label: 'Accuracy',             weight: 0.20, source: 'manual' },
     { id: 'attendance', label: 'Attendance Score',     weight: 0.15, source: 'attendance' },
   ],
   attendance: {
@@ -12518,8 +12518,8 @@ const SCORECARD_LOYALTY_DEFAULT_TEMPLATE = {
   // rename/retune anything in the template editor.
   metrics: [
     { id: 'save_pct',   label: 'Save %',               weight: 0.35, source: 'manual' },
-    { id: 'audit',      label: 'Audit Score (Calls)',  weight: 0.30, source: 'manual' },
-    { id: 'accuracy',   label: 'Accuracy Score',       weight: 0.20, source: 'manual' },
+    { id: 'audit',      label: 'Call Audits',          weight: 0.30, source: 'manual' },
+    { id: 'accuracy',   label: 'Accuracy',             weight: 0.20, source: 'manual' },
     { id: 'attendance', label: 'Attendance Score',     weight: 0.15, source: 'attendance' },
   ],
   attendance: {
@@ -12566,6 +12566,9 @@ function getScorecardTemplate(dept = 'inside_sales') {
     metrics:    Array.isArray(saved.metrics) && saved.metrics.length ? saved.metrics : DEF.metrics,
     attendance: saved.attendance || DEF.attendance,
   };
+  // "Audit Score (Calls)" is "Call Audits" (per Isaac, Dec 3) — also in a saved template that still has the old default name.
+  merged.metrics = (merged.metrics || []).map(m => m && m.id === 'audit' && m.label === 'Audit Score (Calls)' ? { ...m, label: 'Call Audits' } : m);
+  merged.metrics = merged.metrics.map(m => m && m.id === 'accuracy' && m.label === 'Accuracy Score' ? { ...m, label: 'Accuracy' } : m);   // "Accuracy Score" is "Accuracy" (per Isaac, Dec 3)
   // One-time migration: a saved template still carrying the ORIGINAL default
   // weights (15/25/25/35) was never customized — upgrade it to the new
   // close-heavy split. Custom weights are always left alone.
@@ -12625,7 +12628,60 @@ function fmtScore(v, dp = 2) { return Number.isFinite(v) ? String(Math.round(v *
 // wins, but nobody has to click "Apply" for logged audits to count. Pass
 // `profileId` so the rollup can be looked up; `card` may be an empty shell
 // for a rep who has audits but no saved card yet.
+// ── Close rate / save rate → score, by zone (per Isaac, Dec 3) ─────────────────────────────────────────────────
+// "How does a rep get a perfect score" must be objective. For Close % (Inside Sales) and Save % (Loyalty) the
+// scorecard holds the RATE, and the score comes from Isaac's zones:
+//     under 40% Red · 40–50% Yellow · 50–60% Green · 60%+ Platinum
+// lined up with the scorecard's own bands (Isaac picked "match the bands"): 60%+ = 100, 50% = 90 (Strong starts),
+// 40% = 75 (Watch starts), straight lines in between and from 40% down to 0.
+// Applies from December 2026 on. Earlier months keep the 0–100 score a lead typed, so no past score changes.
+const SCORECARD_RATE_FROM = '2026-12';
+const SCORECARD_RATE_METRICS = new Set(['close_pct', 'save_pct']);
+const SCORECARD_AUDITS_PER_MONTH = 5;   // calls audited per rep per month (per Isaac, Dec 3)
+const SCORECARD_ZONES = [
+  { min: 60, label: 'Platinum', color: '#475569', bg: 'rgba(71,85,105,.16)' },
+  { min: 50, label: 'Green',    color: '#3E5A3A', bg: 'rgba(62,90,58,.14)' },
+  { min: 40, label: 'Yellow',   color: '#B45309', bg: 'rgba(180,83,9,.14)' },
+  { min: -Infinity, label: 'Red', color: '#B91C1C', bg: 'rgba(185,28,28,.12)' },
+];
+function scorecardIsRateMetric(metricId, periodKey) { return SCORECARD_RATE_METRICS.has(metricId) && String(periodKey || '') >= SCORECARD_RATE_FROM; }
+function scorecardRateZone(ratePct) { const r = Number(ratePct); return Number.isFinite(r) ? SCORECARD_ZONES.find(z => r >= z.min) : null; }
+function scorecardRateScore(ratePct) {
+  let r = Number(ratePct); if (!Number.isFinite(r)) return null;
+  r = Math.max(0, Math.min(100, r));
+  const v = r >= 60 ? 100 : r >= 50 ? 90 + (r - 50) : r >= 40 ? 75 + (r - 40) * 1.5 : r * 75 / 40;
+  return Math.round(v * 10) / 10;
+}
+// An Inside Sales rep's close rate for a scorecard month, straight from Plaibook (sold ÷ qualified — the same number
+// the pay stub and the TV board use). Plaibook's hourly pull keeps this month and last month; older months have none.
+function scorecardPlaibookRate(profileId, periodKey) {
+  if (typeof repCloseRate !== 'function') return null;
+  const n = new Date(), ymOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const id = periodKey === ymOf(n) ? 'this_month' : periodKey === ymOf(new Date(n.getFullYear(), n.getMonth() - 1, 1)) ? 'last_month' : null;
+  if (!id) return null;
+  let r = null; try { r = repCloseRate(profileId, id); } catch (e) { r = null; }
+  if (!r || !r.window || r.window.id !== id || r.rate == null || !(r.qualified > 0)) return null;
+  return { pct: Math.round(r.rate * 1000) / 10, sold: r.sold, qualified: r.qualified, pulledAt: r.pulledAt || null };
+}
+// A Loyalty rep's save rate for a scorecard month: RevHawk saves ÷ (saves + the FieldRoutes subscriptions that rep
+// cancelled), from the server job's app_settings.save_rates. Matched to the app user by name, as close rates are.
+function scorecardRevhawkSaveRate(profileId, periodKey) {
+  if (typeof _saveRatesStore !== 'function') return null;
+  const S = _saveRatesStore(), M = S && S.months && S.months[periodKey];
+  if (!M || !M.reps) return null;
+  const prof = (state.allProfiles || []).find(p => p.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+  if (!prof) return null;
+  const k = typeof _crMatchKey === 'function' ? _crMatchKey(M.reps, {}, prof.full_name) : null, hit = k ? M.reps[k] : null;
+  if (!hit || hit.rate == null || !Number.isFinite(Number(hit.rate))) return null;
+  return { pct: Math.round(Number(hit.rate) * 1000) / 10, saves: Number(hit.saves) || 0, cancels: Number(hit.cancels) || 0, pulledAt: S.pulled_at || null };
+}
+// Manual override (per Isaac, Dec 3 — "just in case the numbers are off or aren't up to date"): a rate typed over the
+// calculated one. Kept on the card beside the metric (metrics['<id>_override'], and who / when in '<id>_override_by');
+// it wins until it is cleared. Only a real number counts, so a cleared override (null) falls back to the calculation.
+function scorecardRateOverride(card, metricId) { const v = card && card.metrics ? card.metrics[metricId + '_override'] : null; return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 function scorecardAutoMetric(profileId, metricId, periodKey) {
+  if (profileId && metricId === 'close_pct' && scorecardIsRateMetric(metricId, periodKey)) { const pb = scorecardPlaibookRate(profileId, periodKey); return pb ? pb.pct : null; }
+  if (profileId && metricId === 'save_pct' && scorecardIsRateMetric(metricId, periodKey)) { const sv = scorecardRevhawkSaveRate(profileId, periodKey); return sv ? sv.pct : null; }
   if (!profileId || typeof callAuditRollup !== 'function') return null;
   if (metricId !== 'audit' && metricId !== 'accuracy') return null;
   const r = callAuditRollup(profileId, periodKey);
@@ -12638,12 +12694,17 @@ function computeScorecardScore(card, tpl, periodKey, profileId) {
   const attendanceScore = computeAttendanceScore(card.attendance || {}, tpl.attendance, periodKey, profileId);
   let composite = 0;
   let totalWeight = 0;
-  const breakdown = {};
+  const breakdown = {}, rates = {};
   for (const m of tpl.metrics) {
     let v = m.source === 'attendance'
       ? attendanceScore
       : Number(card.metrics?.[m.id]);
-    if (!Number.isFinite(v)) { const auto = scorecardAutoMetric(profileId, m.id, periodKey); if (auto != null) v = auto; }
+    // A rate metric (close / save, Dec 2026 on) holds the RATE; the calculated one (Plaibook) wins over a typed one.
+    const isRate = m.source !== 'attendance' && scorecardIsRateMetric(m.id, periodKey);
+    const ov = isRate ? scorecardRateOverride(card, m.id) : null;   // a manual override beats the calculated rate
+    if (ov != null) v = ov;
+    else if (isRate || !Number.isFinite(v)) { const auto = scorecardAutoMetric(profileId, m.id, periodKey); if (auto != null) v = auto; }
+    if (isRate && Number.isFinite(v)) { rates[m.id] = v; v = scorecardRateScore(v); }
     if (Number.isFinite(v)) {
       composite   += v * m.weight;
       totalWeight += m.weight;
@@ -12658,6 +12719,7 @@ function computeScorecardScore(card, tpl, periodKey, profileId) {
   return {
     final: Math.round(final * 100) / 100,
     breakdown,
+    rates,   // rate metrics: the close / save rate behind the score
     attendanceScore,
     coverage: totalWeight, // 0..1 — how much of the template was filled
   };
@@ -12714,34 +12776,53 @@ function scorecardBand(score) {
 // to be perfect to score well — it earns points for what was done right.
 // Compliance sections flag the call when any criterion is a hard No.
 const SCORECARD_CALL_RUBRICS = {
+  // Inside Sales calls are graded on RIDD's own call process (per Isaac, Dec 3): Introduction → Investigation → Agenda →
+  // Service → Pricing → Objection Handling → Compliance & Terms. Every line is something you can hear on the call.
+  // The lines and weights below are a first draft for Isaac to edit. Section ids and `k` keep the grade keys the
+  // earlier sheet saved (discovery.probe, value.topdown, close.price …), so calls audited before this still open with
+  // their grades under the new headings.
   inside_sales: {
     call: [
-      { id: 'discovery', label: 'Discovery', weight: 20, criteria: [
-        { id: 'probe',   label: 'Asked probing questions to identify the pest & situation' },
-        { id: 'home',    label: 'Confirmed home / property details' },
-        { id: 'concern', label: 'Uncovered the customer’s real concern' },
+      { id: 'intro', label: 'Introduction', weight: 5, criteria: [
+        { id: 'greet', label: 'Gave their own name and RIDD Pest Control in the greeting' },
+        { id: 'name',  label: 'Got the customer\u2019s name and used it' },
       ] },
-      { id: 'value', label: 'Value Build', weight: 25, criteria: [
-        { id: 'topdown', label: 'Started top-down at the right package' },
-        { id: 'tied',    label: 'Tied coverage to the customer’s issue' },
-        { id: 'explain', label: 'Explained the initial + recurring service clearly' },
+      { id: 'discovery', label: 'Investigation', weight: 20, criteria: [
+        { id: 'probe',   label: 'Asked what pest, where it is, and how long it has been going on' },
+        { id: 'home',    label: 'Confirmed the home / property details' },
+        { id: 'concern', label: 'Asked what worries them most and said it back to them' },
       ] },
-      { id: 'close', label: 'Close & Objections', weight: 30, criteria: [
-        { id: 'rebuttal', label: 'Handled objections with a real rebuttal' },
-        { id: 'urgency',  label: 'Created urgency & asked for the sale' },
-        { id: 'price',    label: 'Defended price before discounting' },
+      { id: 'agenda', label: 'Agenda', weight: 5, criteria: [
+        { id: 'set', label: 'Told the customer how the call would go before recommending anything' },
       ] },
-      { id: 'compliance', label: 'Compliance & Terms', weight: 25, flag: true, criteria: [
+      { id: 'value', label: 'Service', weight: 20, criteria: [
+        { id: 'tied',      label: 'Tied the coverage to the pest and concern the customer named' },
+        { id: 'explain',   label: 'Explained the initial service and the recurring service' },
+        { id: 'recurring', label: 'Offered recurring service when the customer asked for a one-time' },
+      ] },
+      { id: 'pricing', label: 'Pricing', weight: 15, criteria: [
+        { id: 'topdown',   k: 'value.topdown', label: 'First price quoted was the highest package that fits' },
+        { id: 'original',  k: 'close.price',   label: 'Stated the original price before any discount' },
+        { id: 'multiyear', label: 'Offered a multi-year agreement' },
+      ] },
+      { id: 'close', label: 'Objection Handling', weight: 20, criteria: [
+        { id: 'rebuttal', label: 'Gave at least one rebuttal before offering a discount' },
+        { id: 'urgency',  label: 'Asked for the sale in words and offered a specific service date' },
+      ] },
+      { id: 'compliance', label: 'Compliance & Terms', weight: 15, flag: true, criteria: [
         { id: 'floor',    label: 'Stayed at / above the pricing floor' },
         { id: 'terms',    label: 'Reviewed agreement terms & length' },
         { id: 'contract', label: 'Sent the contract for signature (no verbal-only)' },
       ] },
     ],
+    // Accuracy = the four things that have to be right on the account after the call (per Isaac, Dec 3). "Subscription
+    // Setup" keeps the old "built right in FieldRoutes" grade key; the old notes and follow-up lines are gone.
     accuracy: [
       { id: 'acc', label: 'Accuracy', weight: 100, criteria: [
-        { id: 'notes',    label: 'Call notes logged accurately' },
-        { id: 'build',    label: 'Subscription / pricing built right in FieldRoutes' },
-        { id: 'followup', label: 'Follow-up scheduled if unbooked' },
+        { id: 'setup',    k: 'acc.build', label: 'Subscription Setup \u2014 service type, price, contract length and source are right in FieldRoutes' },
+        { id: 'autopay',  label: 'Autopay \u2014 a payment method is on file and autopay is on' },
+        { id: 'signed',   label: 'Doc Signed \u2014 the agreement is signed' },
+        { id: 'initial',  label: 'Initial Scheduled \u2014 the initial service is on the schedule' },
       ] },
     ],
   },
@@ -12774,6 +12855,8 @@ const SCORECARD_CALL_RUBRICS = {
   },
 };
 
+// The key a line's grade is saved under: its own `k` when it kept an older key, else section.line.
+function callAuditKey(sec, c) { return c.k || (sec.id + '.' + c.id); }
 // grades: { 'sectionId.criterionId': 2|1|0 } — missing/null = N/A (excluded).
 function callAuditScore(grades, dept, kind) {
   const rub = (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales)[kind] || [];
@@ -12781,7 +12864,7 @@ function callAuditScore(grades, dept, kind) {
   for (const sec of rub) {
     let e = 0, pp = 0;
     for (const c of sec.criteria) {
-      const g = (grades || {})[sec.id + '.' + c.id];
+      const g = (grades || {})[callAuditKey(sec, c)];
       if (g == null) continue;
       pp += 2; e += Number(g) || 0; graded++;
       if (sec.flag && Number(g) === 0) flagged = true;
@@ -12793,10 +12876,12 @@ function callAuditScore(grades, dept, kind) {
 
 function callAuditRollup(profileId, period) {
   const list = ((state._scorecardAudits || {})[profileId + '|' + period]) || [];
-  const calls = list.map(a => Number(a.call_score)).filter(Number.isFinite);
-  const accs  = list.map(a => Number(a.accuracy_score)).filter(Number.isFinite);
+  // Call audits and accuracy checks are separate sets now (per Isaac, Dec 3 — an account that was never created has
+  // nothing to check for accuracy). A row with no score for a kind is "not graded for that", never a 0.
+  const calls = list.filter(a => a.call_score != null).map(a => Number(a.call_score)).filter(Number.isFinite);
+  const accs  = list.filter(a => a.accuracy_score != null).map(a => Number(a.accuracy_score)).filter(Number.isFinite);
   const avg = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-  return { n: list.length, call: avg(calls), accuracy: avg(accs), flags: list.filter(a => a.flagged).length };
+  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), flags: list.filter(a => a.flagged).length };
 }
 
 // ── Scorecards cloud persistence (per Isaac: make the swap permanent) ──
@@ -12863,14 +12948,16 @@ function saveScorecardCardCloud(profileId, period, dept, tpl) {
   if (typeof supabase === 'undefined' || !supabase) return;
   const card = (state._scorecardData || {})[profileId + '|' + period];
   if (!card) return;
-  let final = null;
+  let final = null, secBreakdown = null, secRates = null;
   try {
     const sc = computeScorecardScore(card, tpl, period, profileId);
-    if (sc && sc.coverage > 0) final = Number(sc.final.toFixed(2));
+    if (sc && sc.coverage > 0) { final = Number(sc.final.toFixed(2)); secBreakdown = sc.breakdown; secRates = sc.rates; }
   } catch (e) { /* score stays null */ }
   supabase.from('scorecard_cards').upsert({
     profile_id: profileId, period, dept,
-    data: { metrics: card.metrics || {}, attendance: card.attendance || {}, notes: card.notes || '' },
+    // breakdown / rates: each section's score (and the close / save rate behind it) as it stood at this save, so the
+    // annual review can average the sections without re-deriving a past month from live data (per Isaac, Dec 3).
+    data: { metrics: card.metrics || {}, attendance: card.attendance || {}, notes: card.notes || '', breakdown: secBreakdown, rates: secRates },
     weights: (tpl && Array.isArray(tpl.metrics)) ? tpl.metrics.map(m => ({ id: m.id, label: m.label, weight: m.weight })) : null,
     final_score: final,
     finalized: card.finalized || null,
@@ -12897,6 +12984,14 @@ function saveCallAuditRow(row) {
   }
 }
 
+// Save changes to an audit that is already on file (opened from the Call Audits list).
+function updateCallAuditRow(a, patch) {
+  if (typeof trackAction === 'function') trackAction('call_audit', 'update');
+  Object.assign(a, patch);
+  saveDemoData();
+  if (!(typeof DEMO !== 'undefined' && DEMO) && typeof supabase !== 'undefined' && supabase && a.id && !String(a.id).startsWith('local-'))
+    supabase.from('call_audits').update(patch).eq('id', a.id).then(({ error }) => { if (error) { console.warn('call audit update failed:', error.message); if (typeof toast === 'function') toast('Couldn\u2019t save the audit: ' + error.message, 'error'); } });
+}
 function deleteCallAuditRow(a) {
   const k = a.profile_id + '|' + a.period;
   const list = (state._scorecardAudits || {})[k] || [];
@@ -12909,14 +13004,29 @@ function deleteCallAuditRow(a) {
 
 // Grade-a-call modal: rubric sections with Yes / Partial / No / N-A per
 // criterion, live score, meta fields matching the old audit sheet.
-function openCallAuditModal(profile, period, dept, onDone) {
-  const overlay = el('div', { class: 'modal-overlay', style: { zIndex: '210' } });
+// existing (optional): an audit already on file — the same sheet opens filled in, so a lead can see every grade and
+// note (per Isaac, Dec 3). readOnly: look, no changes (a locked month, or a viewer who cannot edit).
+// kind (optional): 'call' = the call sheet only, 'accuracy' = the account check only; neither = both, as before.
+function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, kind) {
+  const onlyCall = kind === 'call', onlyAcc = kind === 'accuracy';
+  // Above the scorecard pop-up it is opened from (.modal-overlay is z-index 2000). It was 210, so the sheet opened
+  // BEHIND the scorecard and only showed once that was closed.
+  const overlay = el('div', { class: 'modal-overlay', style: { zIndex: '2100' } });
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   const modal = el('div', { class: 'card w-full max-w-2xl p-6 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
   overlay.append(modal);
   const rub = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
-  const meta = { call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
-  const grades = {};
+  const meta = existing
+    ? { call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: existing.call_type || '', outcome: existing.outcome || '', notes: existing.notes || '' }
+    : { call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
+  const grades = existing && existing.grades && typeof existing.grades === 'object' ? { ...existing.grades } : {};
+  const ro = !!(existing && readOnly);
+  // "Also use for Accuracy" (per Isaac, Dec 3): an audited call that CLOSED has an account behind it, so the same row
+  // can be the accuracy check too. Ticking the box shows the accuracy lines here; the one saved row then carries both
+  // scores and appears in both lists of five. Unticking clears its accuracy grades.
+  const accKeys = (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales).accuracy.flatMap(sec => sec.criteria.map(c => callAuditKey(sec, c)));
+  let alsoAcc = !!(onlyCall && existing && existing.accuracy_score != null);
+  const _by = existing && existing.created_by ? ((state.allProfiles || []).find(p => String(p.id) === String(existing.created_by)) || {}).full_name : '';
   const OUTCOMES = dept === 'loyalty'
     ? ['Saved', 'Cancelled', 'Pending', 'Resign', 'Other']
     : ['Qualified - Booked', 'Qualified - Unbooked', 'Not Qualified', 'Follow-Up Set', 'Other'];
@@ -12927,20 +13037,20 @@ function openCallAuditModal(profile, period, dept, onDone) {
     const accSc  = callAuditScore(grades, dept, 'accuracy');
     modal.append(el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
       el('div', {},
-        el('h2', { class: 'text-xl font-bold' }, 'Audit a Call'),
-        el('div', { class: 'text-xs text-muted- mt-1' }, (profile.full_name || 'Agent') + ' · ' + period)),
+        el('h2', { class: 'text-xl font-bold' }, onlyAcc ? (existing ? 'Accuracy Check' : 'Check an Account') : existing ? 'Call Audit' : 'Audit a Call'),
+        el('div', { class: 'text-xs text-muted- mt-1' }, (profile.full_name || 'Agent') + ' · ' + period + (_by ? ' · audited by ' + _by : '') + (ro ? ' · view only' : ''))),
       el('div', { class: 'flex items-center gap-3' },
-        el('div', { class: 'text-right' },
+        onlyAcc ? null : el('div', { class: 'text-right' },
           el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Call'),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: 'var(--accent)' } }, callSc.score == null ? '—' : callSc.score.toFixed(0) + '%')),
-        el('div', { class: 'text-right' },
+        onlyCall ? null : el('div', { class: 'text-right' },
           el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Accuracy'),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: 'var(--accent)' } }, accSc.score == null ? '—' : accSc.score.toFixed(0) + '%')),
         el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))));
-    if (callSc.flagged) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
+    if (callSc.flagged && !onlyAcc) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
       '⚑ Compliance flag — a compliance criterion is graded No. The call still scores; the flag rides with it.'));
     const inp = (key, ph, type) => el('input', {
-      type: type || 'text', placeholder: ph, value: meta[key] || '',
+      type: type || 'text', placeholder: ph, value: meta[key] || '', disabled: ro ? true : null,
       class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full',
       style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
       oninput: (e) => { meta[key] = e.target.value; },
@@ -12950,8 +13060,9 @@ function openCallAuditModal(profile, period, dept, onDone) {
       el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer',
         style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
+        disabled: ro ? true : null,
         onchange: (e) => { meta.outcome = e.target.value; },
-      }, el('option', { value: '' }, 'Outcome…'), ...OUTCOMES.map(o => el('option', { value: o, selected: meta.outcome === o }, o))),
+      }, el('option', { value: '' }, 'Outcome…'), ...(meta.outcome && !OUTCOMES.includes(meta.outcome) ? [meta.outcome] : []).concat(OUTCOMES).map(o => el('option', { value: o, selected: meta.outcome === o }, o))),
       inp('call_ref', 'Five9 / phone #'),
       inp('customer_ref', 'FieldRoutes customer #'),
       el('div', { style: { gridColumn: 'span 2' } }, inp('call_type', 'Call type (e.g. Pest quote, Rodent service, Resign)'))));
@@ -12960,7 +13071,7 @@ function openCallAuditModal(profile, period, dept, onDone) {
         el('div', { class: 'text-[11px] font-bold uppercase tracking-wider' }, sec.label + (sec.flag ? ' ⚑' : '')),
         kind === 'call' ? el('div', { class: 'text-[10px] text-muted-' }, sec.weight + '% of call score') : null),
       ...sec.criteria.map(c => {
-        const k = sec.id + '.' + c.id;
+        const k = callAuditKey(sec, c);
         const cur = grades[k];
         return el('div', { class: 'flex items-center justify-between gap-2 border-t py-1.5', style: { borderColor: 'var(--border)' } },
           el('div', { class: 'text-xs flex-1 min-w-0' }, c.label),
@@ -12971,27 +13082,42 @@ function openCallAuditModal(profile, period, dept, onDone) {
               style: on
                 ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' }
                 : { borderColor: 'var(--border-2)', background: 'transparent', color: 'var(--text-muted)' },
-              onclick: () => { if (v == null) grades[k] = null; else grades[k] = v; render(); },
+              disabled: ro ? true : null,
+              onclick: () => { if (ro) return; if (v == null) grades[k] = null; else grades[k] = v; render(); },
             }, lab);
           })));
       }));
-    modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
-    modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
+    if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
+    if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
+      el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
+      el('div', {}, el('div', { class: 'font-bold' }, 'This call closed \u2014 also use it for Accuracy'),
+        el('div', { class: 'text-[10px] text-muted-' }, 'Grade the account below and this call counts as one of the five accuracy checks too.'))));
+    if (!onlyCall || alsoAcc) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {
-      rows: 3, placeholder: 'Coaching notes — what was great, what to improve…',
+      rows: existing ? 5 : 3, placeholder: 'Coaching notes — what was great, what to improve…', readonly: ro ? true : null,
       class: 'rounded-lg border px-3 py-2 text-sm w-full mb-3',
       style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
       oninput: (e) => { meta.notes = e.target.value; },
     }, meta.notes || ''));
     modal.append(el('div', { class: 'flex items-center justify-between gap-3' },
       el('div', { class: 'text-[10px] text-muted-' }, 'Ungraded rows count as N/A — the call is scored only on what you grade.'),
-      el('button', {
+      ro ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'transparent', cursor: 'pointer' }, onclick: () => overlay.remove() }, 'Close') : el('button', {
         class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold',
         style: { background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', cursor: 'pointer' },
         onclick: () => {
+          if (onlyCall && !alsoAcc) for (const k of accKeys) delete grades[k];
           const cs = callAuditScore(grades, dept, 'call');
           const as2 = callAuditScore(grades, dept, 'accuracy');
-          if (!cs.graded && !as2.graded) { alert('Grade at least one criterion first.'); return; }
+          if (onlyCall && alsoAcc && !as2.graded) { alert('Grade the accuracy lines, or untick \u201calso use it for Accuracy\u201d.'); return; }
+          if (onlyCall && alsoAcc && !String(meta.customer_ref || '').trim()) { alert('Enter the FieldRoutes customer # so the account can be checked.'); return; }
+          if (onlyCall ? !cs.graded : onlyAcc ? !as2.graded : (!cs.graded && !as2.graded)) { alert('Grade at least one line first.'); return; }
+          if (onlyAcc && !String(meta.customer_ref || '').trim()) { alert('Enter the FieldRoutes customer # of the account you checked.'); return; }
+          if (existing) {
+            updateCallAuditRow(existing, { call_date: meta.call_date || null, call_ref: meta.call_ref || null, customer_ref: meta.customer_ref || null, call_type: meta.call_type || null,
+              outcome: meta.outcome || null, notes: meta.notes || null, grades: { ...grades },
+              call_score: cs.score == null ? null : Number(cs.score.toFixed(1)), accuracy_score: as2.score == null ? null : Number(as2.score.toFixed(1)), flagged: !!cs.flagged });
+            overlay.remove(); if (onDone) onDone(); return;
+          }
           saveCallAuditRow({
             id: 'local-' + Math.random().toString(36).slice(2),
             profile_id: profile.id, period, dept,
@@ -13007,7 +13133,7 @@ function openCallAuditModal(profile, period, dept, onDone) {
           overlay.remove();
           if (onDone) onDone();
         },
-      }, 'Save audit')));
+      }, existing ? 'Save changes' : 'Save audit')));
   };
   render();
   document.body.append(overlay);
