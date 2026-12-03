@@ -125,7 +125,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
             el('div', { class: 'text-lg font-black tabular-nums', style: { color: c.pct == null ? 'var(--text)' : c.pct >= 0.999 ? C.done : c.late ? C.late : C.due } }, c.pct == null ? '—' : Math.round(c.pct * 100) + '%'),
             el('div', { class: 'text-[10px] uppercase tracking-widest', style: muted }, c.done + ' of ' + c.owed + ' logged')),
           streak(reps.map(p => p.id)),
-          canScoreRoster && isAdmin ? el('button', { class: 'rounded-lg px-2 py-0.5 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, title: 'Scorecard template for ' + d.label, onclick: () => openScorecardTemplateModal(d.id) }, '⚙ Template') : null)),
+          null)),   // the Template button moved to Settings → Scorecards (per Isaac, Dec 3)
       ...reps.map(p => row(p, d.id))));
   }
 

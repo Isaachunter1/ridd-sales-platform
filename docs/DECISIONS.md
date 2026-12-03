@@ -973,3 +973,7 @@ Per Isaac ("idk why we got rid of that"). On Nov 11 follow-ups were folded into 
 ## Scorecards always open on the current month (Dec 3)
 
 The period picker was saved with the app's settings, so the tab reopened on whatever month was last looked at (September, in Isaac's case). The pick is no longer saved, and arriving on Scorecards from another tab resets it to the current month. Changing the month while on the tab still works and holds until the tab is left.
+
+## Scorecard templates live in Settings → Scorecards (Dec 3)
+
+The "Template" button sat on the Scorecards tab (one per department header). A template is set up once and changes what everyone is scored on, so it now lives in Settings → Pay & goals → Scorecards: one card per department with its metrics and weights and an Edit template button that opens the same editor. Admin-only, as before. The buttons on the Scorecards tab are gone.

@@ -192,6 +192,7 @@ function viewAdmin() {
     { label: 'Pay & goals', items: [
       ['pricing',   'Commissions & payroll', 'Rates by rep type · when sales pay and lock'],
       ['goals',     'Goals',                'Company and rep targets'],
+      ['scorecards', 'Scorecards',          'Templates: metrics, weights, attendance penalties'],   // moved off the Scorecards tab (per Isaac, Dec 3)
       ['comps',     'Competitions',         'Schedule and calendar'],
       ['riddcoin',  'RIDDCOIN Wallet',      'Balances, add / subtract, history'],
     ] },
@@ -250,6 +251,7 @@ function viewAdmin() {
     perms:   adminPermissions,
     slack:   adminSlack,
     comps:   adminCompetitionSchedule,
+    scorecards: adminScorecardTemplates,
     riddcoin: adminRiddcoin,
     calendar: () => (typeof calendarCanManage === 'function' && calendarCanManage(state.profile && state.profile.role)) ? viewCalendarSettings({ embedded: true }) : el('div', { class: 'card p-6 text-sm text-muted-' }, 'Calendar settings are for team leads and admins.'),
     usage:   adminUsage,

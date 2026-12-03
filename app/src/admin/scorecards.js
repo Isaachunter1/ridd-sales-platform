@@ -100,16 +100,7 @@ function viewScorecards() {
       },
         ...periodOpts.map(p => el('option', { value: p.key, selected: p.key === period }, p.label)),
       ),
-      // Template editor — admin-only. The template defines the
-      // metrics + weights + attendance penalties every scorecard uses,
-      // so reps shouldn't be able to retune the formula their own
-      // manager scores them on.
-      isAdmin && !isAllDepts && el('button', {   // template = the formula TLs are held to; admin-only (TLs score and log, not retune)
-        class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border transition hover:brightness-95',
-        style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
-        title: 'Edit template metrics, weights, and attendance penalties',
-        onclick: () => openScorecardTemplateModal(dept),
-      }, '⚙ Template'),
+      // (The Template button moved to Settings → Scorecards per Isaac, Dec 3 — it is set up once, not worked from here.)
     ),
   );
   container.append(header);
@@ -991,6 +982,21 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
   document.body.append(overlay);
 }
 
+// Settings → Scorecards (per Isaac, Dec 3): the template for each department — what is scored and how much each
+// metric counts. Admin-only, as the button on the Scorecards tab was. Opens the same editor.
+function adminScorecardTemplates() {
+  const depts = typeof SCORECARD_DEPTS !== 'undefined' ? SCORECARD_DEPTS : [];
+  return el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '880px' } },
+    el('div', {}, el('h2', { class: 'text-lg font-bold' }, 'Scorecard templates'),
+      el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, 'What each department is scored on and how much each metric counts. A change applies to scorecards that are not finalized yet.')),
+    ...depts.map(d => { const tpl = getScorecardTemplate(d.id) || {}; const ms = Array.isArray(tpl.metrics) ? tpl.metrics : []; const tot = ms.reduce((t, m) => t + (Number(m.weight) || 0), 0);
+      return el('div', { class: 'card p-4' },
+        el('div', { class: 'flex items-center justify-between gap-3 mb-2' },
+          el('div', {}, el('div', { class: 'text-sm font-bold' }, d.label), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ms.length + ' metric' + (ms.length === 1 ? '' : 's') + ' · weights add to ' + tot + '%')),
+          el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openScorecardTemplateModal(d.id) }, 'Edit template')),
+        ms.length ? el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...ms.map(m => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+          el('td', { class: 'py-1.5 pr-3' }, m.label || m.id), el('td', { class: 'py-1.5 text-right tabular-nums font-semibold', style: { width: '70px' } }, (Number(m.weight) || 0) + '%'))))) : null); }));
+}
 function openScorecardTemplateModal(dept = 'inside_sales') {
   const overlay = el('div', { class: 'modal-overlay' });
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
