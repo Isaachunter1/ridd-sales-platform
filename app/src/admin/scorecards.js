@@ -950,9 +950,10 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               el('span', { class: 'text-sm font-black tabular-nums', style: { color: v ? 'var(--text)' : 'var(--text-subtle)' } }, v || '—'),
               noted ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, 'noted') : null)); }));
       // What goes into the step (per Isaac, Dec 3 — like the zones on close rate): a row of chips under each number.
-      const pill = (t, tone) => el('span', { class: 'rounded px-1.5 py-0.5 font-semibold', style: tone === 'bad' ? { background: 'rgba(185,28,28,.12)', color: '#B91C1C' } : tone === 'good' ? { background: 'rgba(62,90,58,.14)', color: '#3E5A3A' } : { background: 'var(--card-2)', color: 'var(--text)' } }, t);
+      const pill = (t, tone, tip) => el('span', { class: 'rounded px-1.5 py-0.5 font-semibold shrink-0', title: tip || '', style: tone === 'bad' ? { background: 'rgba(185,28,28,.12)', color: '#B91C1C' } : tone === 'good' ? { background: 'rgba(62,90,58,.14)', color: '#3E5A3A' } : { background: 'var(--card-2)', color: 'var(--text)' } }, t);
       const inputs = (...kids) => el('div', { class: 'flex items-center gap-1.5 flex-wrap text-[10px]' }, ...kids.filter(Boolean));
       const hint = (t) => el('span', { class: 'text-muted-' }, t);
+      const oneRow = (...kids) => el('div', { class: 'flex items-center gap-1 text-[10px] whitespace-nowrap', style: { overflowX: 'auto' } }, ...kids.filter(Boolean));
       const rub = (typeof SCORECARD_CALL_RUBRICS !== 'undefined' && (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales)) || { call: [], accuracy: [] };
       const audits = ((state._scorecardAudits || {})[profile.id + '|' + m.period]) || [];
       // A rubric section's average across the month's audited calls (Yes 2 · Half 1 · No 0; N/A left out), or null.
@@ -1043,7 +1044,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
             el('span', { class: 'text-muted-' }, '60% or better is a perfect score')),
-          el('div', {}, lab('What the number said and why'), noteBox(S.label, S.key === 'close_pct' ? 'Plaibook AI Overview' : 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
+          el('div', {}, lab('Overview'), noteBox(S.label, S.key === 'close_pct' ? 'Plaibook AI Overview' : 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
       } else {
         // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.
         const auto = autoOf(S), fromCalls = S.key === 'audit' || S.key === 'accuracy';
@@ -1055,11 +1056,12 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
           numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: auto != null ? String(auto) : '0–100',
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
-        fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
+        // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
         fromCalls ? (S.key === 'audit'
-          ? inputs(...rub.call.map(sec => { const v = secAvg(sec); return pill(sec.label + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }), hint(SCORECARD_AUDITS_PER_MONTH + ' calls a month \u00b7 each line Yes, Half or No \u00b7 Yes on every line is a perfect score'))
-          : inputs(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(c.label + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); })), hint(SCORECARD_AUDITS_PER_MONTH + ' accounts a month \u00b7 only calls where an account was created \u00b7 Yes on every line is a perfect score'))) : null,
-        el('div', {}, lab('What the number said and why'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
+          ? oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(sec.label + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }))
+          : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })), hint('only calls where an account was created'))) : null,
+        fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
+        el('div', {}, lab('Overview'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
       }
       return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
