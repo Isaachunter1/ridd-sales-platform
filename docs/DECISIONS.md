@@ -947,3 +947,7 @@ Talia Collins (#178868) was on the FieldRoutes vs Pest AI list with FieldRoutes 
 ## Renewals board: a card another rep has open is dimmed and warns (Dec 3)
 
 Several reps now share a branch. The board already showed a live "<name> on it" pill on a card another rep has open, and every save lands on every open board within a second. Added: that card is dimmed with an amber border on everyone else's board, and opening it anyway shows "<name> has this customer open right now" at the top. Nothing is locked; it is a warning, so a lead can still step in.
+
+## Competitions landing: paper page, orange only as the accent (Dec 3)
+
+Isaac did not like the full-orange landing and picked mockup A. The poster and the page behind it are now the paper colour (`--card-2`), the headline is ink with "records." in orange, the pickers are white with an ink border, the first Open button is solid ink and the off-calendar one is outlined. A competition that is running now is the one orange button. Colours come from the theme, so dark mode gets the dark version. Layout, copy and what each role sees are unchanged. Cam owns competition looks; this was at Isaac's direct request.
