@@ -955,12 +955,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           el('span', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: k.color, color: '#fff' } }, k.label),
           el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { color: 'var(--text)', borderColor: 'var(--border-2)' }, title: 'Open ' + (profile.full_name || 'this rep') + '’s player card', onclick: () => openDashboardPlayerCard(profile.id) }, 'Player card'),
-          el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold' }, 'Scorecard for'),
-          el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer font-semibold', style: { borderColor: 'var(--border-2)' }, onchange: (e) => { m.period = e.target.value; render(); } },
-            ...opts.map(o => el('option', { value: o.key, selected: o.key === m.period }, o.label))),
-          el('span', { class: 'ml-auto text-lg font-black tabular-nums', style: { color: band.color } }, sc && sc.coverage > 0 ? fmtScore(sc.final) : '—'),
-          sc && sc.coverage > 0 && sc.coverage < 0.999 ? el('span', { class: 'text-[10px] text-muted-' }, Math.round(sc.coverage * 100) + '% filled') : null,
-          el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, sc && sc.coverage > 0 ? band.label : 'not scored')),
+          el('select', { class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer font-semibold', title: 'The month this review scores', style: { borderColor: 'var(--border-2)' }, onchange: (e) => { m.period = e.target.value; render(); } },
+            ...opts.map(o => el('option', { value: o.key, selected: o.key === m.period }, o.label)))),
         bars,
         el('div', { class: 'rounded-lg border p-3 flex flex-col gap-3', style: { borderColor: 'var(--border)', background: 'var(--card)' } }, ...body),
         el('div', { class: 'flex items-center gap-2 pt-1 flex-wrap' },
@@ -1030,7 +1026,15 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', { class: 'flex items-center gap-3' },
           avatarNode(profile.avatar_url, profile.initials || (profile.full_name || '?').slice(0, 2), 'w-10 h-10 text-sm'),
           el('div', {}, el('h2', { class: 'text-xl font-bold' }, profile.full_name), el('div', { class: 'text-[11px] font-semibold', style: { color: cad.color } }, cad.label + ' · ' + cad.count + ' meeting' + (cad.count === 1 ? '' : 's') + (cad.openItems ? ' · ' + cad.openItems + ' open item' + (cad.openItems === 1 ? '' : 's') : '')))),
-        el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×')),
+        el('div', { class: 'flex items-center gap-2.5 shrink-0' },
+          // While a performance review is being logged, its scorecard score sits here, left of the close button (per Isaac, Dec 3).
+          ...(() => { if (!editing || editing.kind !== 'review') return [];
+            const c0 = (state._scorecardData || {})[profile.id + '|' + editing.period] || { metrics: {}, attendance: {} };
+            const s0 = computeScorecardScore(c0, tpl, editing.period, profile.id), on0 = s0 && s0.coverage > 0, b0 = scorecardBand(on0 ? s0.final : null);
+            return [el('span', { class: 'text-lg font-black tabular-nums', style: { color: b0.color } }, on0 ? fmtScore(s0.final) : '\u2014'),
+              on0 && s0.coverage < 0.999 ? el('span', { class: 'text-[10px] text-muted-' }, Math.round(s0.coverage * 100) + '% filled') : null,
+              el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: b0.bg, color: b0.color } }, on0 ? b0.label : 'not scored')]; })(),
+          el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))),
       state._scorecardMeetingsMissing ? el('div', { class: 'card p-3 text-xs mb-3', style: { background: 'rgba(220,38,38,.08)', color: '#B91C1C' } }, 'The scorecard_meetings table isn’t in Supabase yet — run scorecard_meetings.sql. Meetings logged now stay on this device only.') : null,
       canEdit && !editing ? el('div', { class: 'flex items-center gap-2 flex-wrap mb-4' },
         ...Object.entries(MEETING_KINDS).map(([kk, kv]) => el('button', {
