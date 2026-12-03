@@ -951,3 +951,7 @@ Several reps now share a branch. The board already showed a live "<name> on it" 
 ## Competitions landing: paper page, orange only as the accent (Dec 3)
 
 Isaac did not like the full-orange landing and picked mockup A. The poster and the page behind it are now the paper colour (`--card-2`), the headline is ink with "records." in orange, the pickers are white with an ink border, the first Open button is solid ink and the off-calendar one is outlined. A competition that is running now is the one orange button. Colours come from the theme, so dark mode gets the dark version. Layout, copy and what each role sees are unchanged. Cam owns competition looks; this was at Isaac's direct request.
+
+## Competitions landing, Office Staff: Inside Sales | Loyalty tabs (Dec 3)
+
+Admins saw one "All competitions" list with every competition twice ("RIDDTOPIA · Inside Sales", "RIDDTOPIA · Loyalty"). The picker now has two tabs, Inside Sales and Loyalty, and lists that department's competitions by plain name. The "Running now" buttons follow the tab. Reps are unchanged: they only ever get their own department, so they see no tabs.

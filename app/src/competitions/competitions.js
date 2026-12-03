@@ -728,8 +728,8 @@ function officeCompsLanding() {
   for (const d of depts) {
     const tag = depts.length > 1 ? ' \u00b7 ' + (d === 'loy' ? 'Loyalty' : 'Inside Sales') : '';
     OFFICE_COMPS.slice().sort((a, b) => a.mo[d] - b.mo[d]).forEach(c => { const D = officeCompDates(c, d, year);
-      out.push({ id: 'oc:' + d + ':' + c.k, name: c.n + tag, oc: true, occ: today >= D.start && today <= D.end ? { start: D.start, end: D.end } : null }); });
-    out.push({ id: 'oc:' + d + ':annual', name: OFFICE_COMP_ANNUAL[d].n + tag, oc: true, occ: null });
+      out.push({ id: 'oc:' + d + ':' + c.k, name: c.n + tag, base: c.n, dept: d, oc: true, occ: today >= D.start && today <= D.end ? { start: D.start, end: D.end } : null }); });
+    out.push({ id: 'oc:' + d + ':annual', name: OFFICE_COMP_ANNUAL[d].n + tag, base: OFFICE_COMP_ANNUAL[d].n, dept: d, oc: true, occ: null });
   }
   return out;
 }

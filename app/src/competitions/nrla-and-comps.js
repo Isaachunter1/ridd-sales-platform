@@ -3732,7 +3732,13 @@ function viewNrlaPublic() {
     const landingAll = repTypeTab === 'Sales Reps' ? comps
       : repTypeTab === 'Office Staff' ? [...(typeof officeCompsLanding === 'function' ? officeCompsLanding() : []), { id: 'isl', name: 'Inside Sales League', offCal: true }]
       : [];
-    const landingComps = landingAll.filter(c => !COMP_ONE_OFFS.has(c.id) && !c.offCal);
+    // Office Staff, both departments in the list (admins): Inside Sales | Loyalty tabs over the picker (per Isaac,
+    // Dec 3) instead of one long list with the department after each name. A rep only ever has their own department.
+    const _ocDepts = [...new Set(landingAll.filter(c => c.oc && c.dept).map(c => c.dept))];
+    const _ocTabs = repTypeTab === 'Office Staff' && _ocDepts.length > 1;
+    if (_ocTabs && !_ocDepts.includes(state._compsOfficeDept)) state._compsOfficeDept = 'is';
+    const landingComps = landingAll.filter(c => !COMP_ONE_OFFS.has(c.id) && !c.offCal && (!_ocTabs || !c.dept || c.dept === state._compsOfficeDept))
+      .map(c => _ocTabs && c.base ? Object.assign({}, c, { name: c.base }) : c);
     const oneOffs = landingAll.filter(c => COMP_ONE_OFFS.has(c.id) || c.offCal);
     // Live right now: calendar competitions carry their own dates (occ); the rest ask compRunningNow.
     const runNow = (c) => c.oc ? c.occ : compRunningNow(c.id);
@@ -3780,7 +3786,13 @@ function viewNrlaPublic() {
                 return b;
               })));
           }
-          box.append(eyebrow((running.length ? '03 / ' : '02 / ') + 'All competitions'), el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
+          box.append(eyebrow((running.length ? '03 / ' : '02 / ') + 'All competitions'),
+            _ocTabs ? el('div', { class: 'flex items-center gap-5 mt-4 border-b', style: { borderColor: 'var(--border-2)' } },
+              ...[['is', 'Inside Sales'], ['loy', 'Loyalty']].filter(t => _ocDepts.includes(t[0])).map(([k, lab]) => { const on = state._compsOfficeDept === k;
+                return el('button', { class: 'pb-2 text-[12px] font-bold uppercase transition', 'aria-pressed': on ? 'true' : 'false',
+                  style: { ...mono, letterSpacing: '.12em', background: 'transparent', color: on ? 'var(--text)' : 'var(--text-muted)', boxShadow: on ? 'inset 0 -3px 0 var(--accent)' : 'none' },
+                  onclick: () => { state._compsOfficeDept = k; state._compsLandingPick = null; mountApp(); } }, lab); })) : null,
+            el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
             el('select', {
               class: 'px-4 text-[13px] font-bold cursor-pointer',
               // Phones: the picker flexes so Open + ★ stay on the same row (per Isaac).
