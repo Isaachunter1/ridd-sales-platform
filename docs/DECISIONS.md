@@ -1076,3 +1076,14 @@ Per Isaac ("a simpler way… cleaner"). The pop-up was a tinted score box, a met
 - Call audits list, coaching notes and the footer buttons are unchanged.
 
 No scoring changed. Numbers save when a box is left (on change), not on every keystroke.
+
+## The scorecard is read-only; everything is entered in the review (Dec 3)
+
+Isaac asked whether edits should be allowed on the scorecard, where audits should be viewed, and said coaching notes should come over from the review's tabs. Built as:
+
+- **No inputs on the scorecard.** The table shows each metric's number, what it is based on, weight and points. Attendance counts open under their row, read-only.
+- **One button**, "Edit in the review" (or "Start the review" when none is logged), closes the scorecard and opens the review's steps for that month. If a review is already logged for the month it opens THAT review for editing; it does not start a second one.
+- **Call audits and accuracy checks are viewed and added only on their review steps.** The scorecard shows the counts ("3 of 5 calls audited", compliance flags) in the table.
+- **Coaching notes come from the review:** focus areas, the per-metric overviews, wins and action items, read-only. Notes typed on a scorecard before this stay visible under their own heading; nothing was deleted.
+- Working days can be typed on the review's Attendance step (it was only on the scorecard before).
+- Finalize & Lock, Reviewed with agent, Clear Scorecard and Done stay on the scorecard.
