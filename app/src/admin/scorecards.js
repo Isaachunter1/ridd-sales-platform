@@ -77,8 +77,9 @@ function viewScorecards() {
   // ── Header strip ──────────────────────────────────────────────────
   const container = el('div', { class: 'flex flex-col gap-4' });
 
-  const header = el('div', { class: 'card p-5 flex items-start justify-between gap-4 flex-wrap' },
-    el('div', {}, el('h2', { class: 'text-xl font-bold' }, 'Scorecards')),
+  // The title card is gone (per Isaac, Dec 3 — the tab already says Scorecards): the department and period pickers
+  // sit at the right end of the board's summary strip.
+  const header = (
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
       // Department scope — admins switch between departments; leads and
       // reps see a pinned pill for their own.
@@ -101,12 +102,11 @@ function viewScorecards() {
         ...periodOpts.map(p => el('option', { value: p.key, selected: p.key === period }, p.label)),
       ),
       // (The Template button moved to Settings → Scorecards per Isaac, Dec 3 — it is set up once, not worked from here.)
-    ),
+    )
   );
-  container.append(header);
 
   if (roster.length === 0) {
-    container.append(
+    container.append(el('div', { class: 'card px-4 py-2.5 flex justify-end' }, header),
       el('div', { class: 'card p-8 text-center' },
         el('div', { class: 'text-3xl mb-3' }, '📋'),
         el('h3', { class: 'text-base font-bold mb-1' }, 'No app users yet'),
@@ -120,7 +120,7 @@ function viewScorecards() {
 
   // The 1:1 accountability board (per Isaac, Nov 9) — src/admin/scorecard-board.js. Meetings first; each row opens
   // its scorecard (the Review's content) and its meeting history.
-  container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles }));
+  container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls: header }));
   return container;
 }
 
@@ -348,7 +348,11 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
                 + (officeName ? ' · ' + officeName : '')),
           ),
         ),
-        el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: close }, '×'),
+        el('div', { class: 'flex items-center gap-3 shrink-0' },
+          // The History button left the board rows (per Isaac, Dec 3); every 1:1 logged with this rep opens from here.
+          typeof openMeetingLogModal === 'function' ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
+            title: 'Every 1:1 logged with ' + name, onclick: () => openMeetingLogModal(profile, scorecardDeptOf(profile), tpl, canEdit, { startKind: null }) }, '1:1 history') : null,
+          el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: close }, '×')),
       ),
     );
 

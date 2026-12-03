@@ -47,22 +47,29 @@ function meetingCompletion(profileIds, ym) {
   return { done, owed, late, pct: owed ? done / owed : null };
 }
 
-function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles }) {
+// Layout (per Isaac, Dec 3 — "clean up this screen and simplify it"): one summary strip with the filters at its right
+// end, then a plain table per department. The due dates are in the column headers, not on every row; a cell only
+// speaks when there is something to say (logged, late, an open item, a score); the row opens the scorecard.
+function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls }) {
   const ym = period, curYm = _scbYm(new Date());
   const muted = { color: 'var(--text-muted)' };
-  const me = state.profile || {};
   const depts = isAllDepts ? SCORECARD_DEPTS : SCORECARD_DEPTS.filter(d => d.id === dept);
   const leadsOf = (d) => (allProfiles || []).filter(p => p.is_active !== false && typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role) && scorecardDeptOf(p) === d);
   const C = { done: '#3E5A3A', late: '#B91C1C', missed: '#B91C1C', due: '#B45309', upcoming: 'var(--text-muted)' };
-  const chip = (kind, s, profile, d) => {
+  const COLS = 'minmax(170px, 1.6fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(90px, .8fr) 64px';
+  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+  // One meeting cell: logged ✓ with its date, late / missed in red, and while it is still coming a quiet "Log".
+  const cell = (kind, s, profile, d) => {
     const k = MEETING_KINDS[kind]; const x = s[kind];
-    const txt = x.st === 'done' ? k.short + ' ✓ ' + new Date(String(x.m.meeting_date).slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })
-      : x.st === 'late' ? k.short + ' · ' + x.daysLate + 'd late' : x.st === 'missed' ? k.short + ' · missed' : x.st === 'due' ? k.short + ' · by the ' + x.due + (x.due === 25 ? 'th' : 'th') : k.short + ' · next month';
-    const bg = x.st === 'done' ? 'rgba(62,90,58,.12)' : (x.st === 'late' || x.st === 'missed') ? 'rgba(185,28,28,.12)' : x.st === 'due' ? 'rgba(180,83,9,.12)' : 'var(--card-2)';
     const can = canScoreRoster && x.st !== 'upcoming';
-    return el('button', { class: 'rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap' + (can ? '' : ' cursor-default'), style: { background: bg, color: C[x.st], border: '1px solid transparent' },
-      title: x.st === 'done' ? 'Logged · open to read or edit' : can ? 'Log the ' + k.label.toLowerCase() + ' now' : k.desc,
-      onclick: can ? () => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, x.st === 'done' ? { startKind: null } : { startKind: kind, period: ym }) : null }, txt);
+    const open = () => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, x.st === 'done' ? { startKind: null } : { startKind: kind, period: ym });
+    if (x.st === 'done') return el('button', { class: 'text-[11px] font-bold whitespace-nowrap text-left', style: { color: C.done, background: 'transparent', justifySelf: 'start' }, title: k.label + ' logged · open to read' + (canScoreRoster ? ' or edit' : ''), onclick: stop(open) },
+      '✓ ' + new Date(String(x.m.meeting_date).slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }));
+    if (x.st === 'late' || x.st === 'missed') return el('button', { class: 'rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap' + (can ? '' : ' cursor-default'), style: { background: 'rgba(185,28,28,.12)', color: C.late, justifySelf: 'start' },
+      title: can ? 'Log the ' + k.label.toLowerCase() + ' now' : k.desc, onclick: can ? stop(open) : (e) => e.stopPropagation() }, x.st === 'late' ? x.daysLate + 'd late' : 'Missed');
+    if (x.st === 'upcoming') return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '—');
+    return can ? el('button', { class: 'rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', background: 'transparent', justifySelf: 'start' }, title: 'Log the ' + k.label.toLowerCase(), onclick: stop(open) }, '+ Log')
+      : el('span', { class: 'text-[11px]', style: muted }, 'Not yet');
   };
   const streak = (ids) => {
     // Six months ending at the selected one: full dot = every meeting logged, half = at least half, hollow = less.
@@ -74,37 +81,50 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
           el('span', { class: 'text-[8px] uppercase', style: muted }, _scbLbl(m))); }));
   };
   const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + ym]; const s = c ? computeScorecardScore(c, tplFor(profile), ym, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };
-
+  const th = (t, sub) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, t, sub ? el('span', { class: 'normal-case tracking-normal font-normal' }, ' · ' + sub) : null);
+  const head = () => el('div', { class: 'grid items-center gap-3 px-4 py-1.5 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
+    th('Rep'), th('Review', 'due the ' + MEETING_DUE_DAY.review + 'th'), th('Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th'), th('Open items'), el('div', { class: 'text-right' }, th('Score')));
   const row = (profile, d) => {
     const s = meetingMonthStatus(profile.id, ym);
     const sc = scoreOf(profile);
     const open = s.openItems.length;
-    return el('div', { class: 'flex items-center gap-3 px-4 py-2.5 border-t flex-wrap', style: { borderColor: 'var(--border)' } },
-      avatarNode(profile.avatar_url, profile.initials || (profile.full_name || '?').slice(0, 2), 'w-8 h-8 text-[11px]'),
-      el('div', { class: 'min-w-0', style: { width: '180px' } },
-        el('div', { class: 'text-sm font-bold truncate' }, profile.full_name || '—'),
-        el('div', { class: 'text-[11px]', style: muted }, s.last ? 'Last 1:1 ' + s.daysSince + 'd ago' : 'No 1:1 ever logged')),
-      chip('review', s, profile, d), chip('coaching', s, profile, d),
-      el('button', { class: 'text-[11px] font-semibold whitespace-nowrap', style: { color: open ? '#B45309' : 'var(--text-muted)' }, title: open ? s.openItems.map(a => '• ' + a.text).join('\n') : 'No open action items',
-        onclick: () => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, { startKind: null }) }, open + ' open item' + (open === 1 ? '' : 's')),
-      el('span', { class: 'ml-auto' }),
-      sc != null ? el('span', { class: 'text-[11px] font-bold tabular-nums', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + ym }, fmtScore(sc, 1)) : el('span', { class: 'text-[11px]', style: muted }, 'not scored'),
-      el('button', { class: 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openScorecardDetailModal(profile, ym, tplFor(profile), upsertCard, canScoreRoster) }, 'Scorecard'),
-      el('button', { class: 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, title: 'Every 1:1 logged with ' + (profile.full_name || 'this rep'), onclick: () => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, { startKind: null }) }, 'History'));
+    const stale = s.last && s.daysSince > 31;   // only said when it has been more than a month
+    return el('div', { class: 'grid items-center gap-3 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
+      title: 'Open ' + (profile.full_name || 'this rep') + '’s scorecard', onclick: () => openScorecardDetailModal(profile, ym, tplFor(profile), upsertCard, canScoreRoster) },
+      el('div', { class: 'flex items-center gap-2.5 min-w-0' },
+        avatarNode(profile.avatar_url, profile.initials || (profile.full_name || '?').slice(0, 2), 'w-7 h-7 text-[10px]'),
+        el('div', { class: 'min-w-0' },
+          el('div', { class: 'text-sm font-bold truncate' }, profile.full_name || '—'),
+          stale ? el('div', { class: 'text-[10px]', style: { color: C.due } }, 'No 1:1 in ' + s.daysSince + ' days') : null)),
+      cell('review', s, profile, d), cell('coaching', s, profile, d),
+      open ? el('button', { class: 'text-[11px] font-bold whitespace-nowrap text-left', style: { color: C.due, background: 'transparent', justifySelf: 'start' }, title: s.openItems.map(a => '• ' + a.text).join('\n'),
+        onclick: stop(() => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, { startKind: null })) }, open + ' open') : el('span', {}),
+      sc != null ? el('div', { class: 'text-[12px] font-bold tabular-nums text-right', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + ym }, fmtScore(sc, 1)) : el('span', {}));
   };
+  const table = (reps, deptOf) => el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '620px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
+  const blockHead = (title, sub, ids) => { const c = meetingCompletion(ids, ym);
+    return el('div', { class: 'px-4 py-2.5 flex items-center gap-3 flex-wrap' },
+      el('div', { class: 'min-w-0' }, el('div', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px]', style: muted }, sub)),
+      el('div', { class: 'ml-auto flex items-center gap-3 flex-wrap' },
+        el('div', { class: 'text-[12px] font-bold tabular-nums whitespace-nowrap', style: { color: c.pct == null ? 'var(--text)' : c.pct >= 0.999 ? C.done : c.late ? C.late : C.due }, title: '1:1s logged this month, of the two each rep owes' }, c.done + ' of ' + c.owed + ' logged'),
+        streak(ids))); };
 
   const out = el('div', { class: 'flex flex-col gap-4' });
-  // ── Summary strip for the month. ──
+  // ── One strip for the month: the counts on the left, the filters on the right. ──
   const ids = roster.map(p => p.id);
   const tot = meetingCompletion(ids, ym);
   const reviews = ids.filter(id => meetingMonthStatus(id, ym).review.st === 'done').length, coachings = ids.filter(id => meetingMonthStatus(id, ym).coaching.st === 'done').length;
   const openAll = ids.reduce((a, id) => a + meetingMonthStatus(id, ym).openItems.length, 0);
-  const monthLbl = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  if (canScoreRoster) out.append(el('div', { class: 'grid grid-cols-2 sm:grid-cols-4 gap-3' },
-    scorecardSummaryCard('1:1s logged · ' + monthLbl, tot.done + ' of ' + tot.owed, tot.pct != null ? Math.round(tot.pct * 100) + '% of the month’s meetings' : 'no reps', tot.pct == null ? null : tot.pct >= 0.999 ? C.done : tot.late ? C.late : C.due),
-    scorecardSummaryCard('Performance reviews', reviews + ' of ' + ids.length, 'due by the 10th', reviews === ids.length ? C.done : null),
-    scorecardSummaryCard('Coaching sessions', coachings + ' of ' + ids.length, 'due by the 25th', coachings === ids.length ? C.done : null),
-    scorecardSummaryCard(ym === curYm ? 'Past due' : 'Missed', String(tot.late), tot.late ? 'meeting' + (tot.late === 1 ? '' : 's') + ' not logged in time · ' + openAll + ' open action item' + (openAll === 1 ? '' : 's') : openAll + ' open action item' + (openAll === 1 ? '' : 's'), tot.late ? C.late : C.done)));
+  const stat = (label, value, color) => el('div', { class: 'flex items-baseline gap-1.5 whitespace-nowrap' },
+    el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, label),
+    el('span', { class: 'text-sm font-black tabular-nums', style: color ? { color } : {} }, value));
+  out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
+    ...(canScoreRoster ? [
+      stat('Reviews', reviews + ' of ' + ids.length, reviews === ids.length && ids.length ? C.done : null),
+      stat('Coaching', coachings + ' of ' + ids.length, coachings === ids.length && ids.length ? C.done : null),
+      stat(ym === curYm ? 'Past due' : 'Missed', String(tot.late), tot.late ? C.late : C.done),
+      openAll ? stat('Open items', String(openAll), C.due) : null] : []),
+    controls ? el('div', { class: 'ml-auto' }, controls) : null));
 
   // ── Blocks by department (a TL's reps). ──
   const isLead = (p) => typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role);
@@ -112,37 +132,18 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     const reps = roster.filter(p => scorecardDeptOf(p) === d.id && !isLead(p));   // a TL's own 1:1 is with an admin — their block below
     if (!reps.length) continue;
     const leads = leadsOf(d.id);
-    const c = meetingCompletion(reps.map(p => p.id), ym);
     const order = (p) => { const s = meetingMonthStatus(p.id, ym); const w = (x) => x.st === 'late' || x.st === 'missed' ? 0 : x.st === 'due' ? 1 : x.st === 'done' ? 3 : 2; return Math.min(w(s.review), w(s.coaching)); };
     reps.sort((a, b) => order(a) - order(b) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
     out.append(el('div', { class: 'card overflow-hidden' },
-      el('div', { class: 'px-4 py-3 flex items-center gap-3 flex-wrap' },
-        el('div', { class: 'min-w-0' },
-          el('div', { class: 'text-base font-bold' }, d.label),
-          el('div', { class: 'text-[11px]', style: muted }, (leads.length ? 'TL: ' + leads.map(l => l.full_name).join(', ') : 'No team lead assigned — give someone the TL role in Settings → Users') + ' · ' + reps.length + ' rep' + (reps.length === 1 ? '' : 's'))),
-        el('div', { class: 'ml-auto flex items-center gap-4 flex-wrap' },
-          el('div', { class: 'text-right' },
-            el('div', { class: 'text-lg font-black tabular-nums', style: { color: c.pct == null ? 'var(--text)' : c.pct >= 0.999 ? C.done : c.late ? C.late : C.due } }, c.pct == null ? '—' : Math.round(c.pct * 100) + '%'),
-            el('div', { class: 'text-[10px] uppercase tracking-widest', style: muted }, c.done + ' of ' + c.owed + ' logged')),
-          streak(reps.map(p => p.id)),
-          null)),   // the Template button moved to Settings → Scorecards (per Isaac, Dec 3)
-      ...reps.map(p => row(p, d.id))));
+      blockHead(d.label, (leads.length ? 'TL: ' + leads.map(l => l.full_name).join(', ') : 'No team lead assigned — give someone the TL role in Settings → Users') + ' · ' + reps.length + ' rep' + (reps.length === 1 ? '' : 's'), reps.map(p => p.id)),
+      table(reps, () => d.id)));
   }
 
   // ── Team leads: their own 1:1s are with an admin (admins only). ──
   const tls = isAdmin ? roster.filter(isLead) : [];
-  if (tls.length) {
-    const c = meetingCompletion(tls.map(p => p.id), ym);
-    out.append(el('div', { class: 'card overflow-hidden' },
-      el('div', { class: 'px-4 py-3 flex items-center gap-3 flex-wrap' },
-        el('div', {}, el('div', { class: 'text-base font-bold' }, 'Team leads'), el('div', { class: 'text-[11px]', style: muted }, 'Their 1:1s are with you · ' + tls.length + ' TL' + (tls.length === 1 ? '' : 's'))),
-        el('div', { class: 'ml-auto flex items-center gap-4 flex-wrap' },
-          el('div', { class: 'text-right' },
-            el('div', { class: 'text-lg font-black tabular-nums', style: { color: c.pct == null ? 'var(--text)' : c.pct >= 0.999 ? C.done : c.late ? C.late : C.due } }, c.pct == null ? '—' : Math.round(c.pct * 100) + '%'),
-            el('div', { class: 'text-[10px] uppercase tracking-widest', style: muted }, c.done + ' of ' + c.owed + ' logged')),
-          streak(tls.map(p => p.id)))),
-      ...tls.map(p => row(p, scorecardDeptOf(p)))));
-  }
+  if (tls.length) out.append(el('div', { class: 'card overflow-hidden' },
+    blockHead('Team leads', 'Their 1:1s are with you · ' + tls.length + ' TL' + (tls.length === 1 ? '' : 's'), tls.map(p => p.id)),
+    table(tls, (p) => scorecardDeptOf(p))));
 
   // ── A rep's own view: their row, plus the action items they own. ──
   if (!canScoreRoster && roster.length) {

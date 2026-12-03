@@ -977,3 +977,17 @@ The period picker was saved with the app's settings, so the tab reopened on what
 ## Scorecard templates live in Settings → Scorecards (Dec 3)
 
 The "Template" button sat on the Scorecards tab (one per department header). A template is set up once and changes what everyone is scored on, so it now lives in Settings → Pay & goals → Scorecards: one card per department with its metrics and weights and an Edit template button that opens the same editor. Admin-only, as before. The buttons on the Scorecards tab are gone.
+
+## Scorecards board simplified (Dec 3)
+
+Per Isaac ("clean up this screen and simplify it"), all seven changes he agreed to:
+
+1. Rep rows are a table: Rep, Review (due the 10th), Coaching (due the 25th), Open items, Score. Due dates are in the header once.
+2. A cell only shows when there is something to say: logged (check and date), late or missed (red), an open-item count, a score. A meeting still to come is a quiet "+ Log" for whoever can log it.
+3. The row opens the scorecard. The Scorecard and History buttons are gone from the row; "1:1 history" is a button in the scorecard's header. The Review and Coaching cells still open the 1:1 log directly.
+4. The four tiles are one strip: Reviews, Coaching, Past due, and Open items when there are any. "1:1s logged" was Reviews + Coaching added together.
+5. Department header: the month's "N of M logged" and the six-month dots. The separate % is gone.
+6. The line under each name shows only when the last 1:1 was more than 31 days ago. "No 1:1 ever logged" is gone.
+7. The Scorecards title card is gone; the department and period pickers sit at the right end of the summary strip.
+
+No scoring, due-date or status logic changed. `meetingMonthStatus` and `meetingCompletion` are untouched.
