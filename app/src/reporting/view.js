@@ -615,6 +615,7 @@ function _healthQueueView(scored) {
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
   const H_STAGES = [
     { key: 'tocall',   label: 'To call',               emoji: '🟢', color: '#5F6C5B', set: '' },
+    { key: 'followup', label: 'Needs follow up',       emoji: '⏰', color: '#0F766E', set: null },   // own column (per Isaac, Dec 3); set by the Callback outcome, which carries the day and time
     { key: 'contact',  label: 'Contacting',            emoji: '📞', color: '#A9441F', set: 'Contacting' },
     { key: 'none',     label: 'No concerns',           emoji: '👍', color: 'var(--ok)', set: 'No Concerns' },
     { key: 'resolved', label: 'Resolved concerns',     emoji: '🛠', color: '#2563EB', set: 'Resolved Concerns' },
@@ -622,7 +623,8 @@ function _healthQueueView(scored) {
   ];
   const stageOfH = (c) => { const r = String(logOf(c).result || '');
     if (/^No Concerns/.test(r)) return 'none'; if (/^Resolved Concerns/.test(r)) return 'resolved'; if (/^Transferred to Loyalty/.test(r)) return 'loyalty';
-    if (r) return 'contact';   // Contacting, Callback …, Unreachable · no answer x5
+    if (/^Callback/.test(r)) return 'followup';
+    if (r) return 'contact';   // Contacting, Unreachable · no answer x5
     return 'tocall'; };
   const boardBody = () => {
     const cols = {}; H_STAGES.forEach(st => { cols[st.key] = []; });
@@ -630,7 +632,11 @@ function _healthQueueView(scored) {
     const prio = (a, b) => _healthTrouble(b) - _healthTrouble(a) || (_healthEarlyReservice(b) ? 1 : 0) - (_healthEarlyReservice(a) ? 1 : 0) || a.oldest - b.oldest || String(a.id).localeCompare(String(b.id));
     cols.tocall.sort(prio);
     ['contact', 'none', 'resolved', 'loyalty'].forEach(k => cols[k].sort((a, b) => String(logOf(b).updated_at || '').localeCompare(String(logOf(a).updated_at || ''))));
-    const moveTo = (c, key) => { const st = H_STAGES.find(x => x.key === key); if (!st || stageOfH(c) === key) return; save(c, { result: st.set }, c.name + ' → ' + st.label); };
+    cols.followup.sort((a, b) => cbKey(a).localeCompare(cbKey(b)));
+    const moveTo = (c, key) => { const st = H_STAGES.find(x => x.key === key); if (!st || stageOfH(c) === key) return;
+      // A follow-up needs a day and time: open the card's disposition on Callback instead of saving a bare stage.
+      if (key === 'followup') { state._healthOpenCard = String(c.id); state._healthDispOpen = String(c.id); state._healthDispPick = 'callback'; state._healthDispDate = ''; state._healthDispTime = ''; mountApp(); return; }
+      save(c, { result: st.set }, c.name + ' → ' + st.label); };
     const drag = { cur: null };
     const CARD_LIMIT = state._healthBoardMore ? 100000 : 100;
     const card = (c, stKey) => {
@@ -670,7 +676,7 @@ function _healthQueueView(scored) {
           !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null));
       return colEl;
     };
-    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(5, minmax(200px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
+    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(180px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
   };
   state._healthBoard = true;   // board only (per Isaac, Nov 4) — the call list below is kept for reference, never shown
   const body = state._healthBoard ? boardBody() : first ? el('div', { class: 'flex flex-col gap-2' },
@@ -991,7 +997,10 @@ function reportingRenewals(srcRows, opts) {
   // there (ready-to-retry first: oldest attempt on top, tried today at the bottom). Follow-ups keep their day and
   // time in Eligible, where a due follow-up pops to the top. The 5th no answer → Not Interested, as before.
   const STAGES = [
-    { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. Follow-ups due on top, then by priority; tried in the last 2 days sinks to the bottom' },
+    { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. In priority order; tried in the last 2 days sinks to the bottom' },
+    // Needs Follow Up is its own column again (per Isaac, Dec 3): every card with a follow-up day and time, the ones
+    // that have come due on top (by time), then the booked ones by when they come due. Before this they sat inside Eligible.
+    { key: 'Needs Follow Up', label: 'Needs Follow Up', emoji: '⏰', color: '#7C3AED', bg: 'rgba(124,58,237,.10)', blurb: 'A rep set a day and time to call back. Due ones on top, then the rest by when they come due. A missed follow-up re-books for the next weekday twice, then moves to No Contact. Follow-ups stay with the branch, whoever is assigned to it' },
     { key: 'No Contact',     label: 'No Contact',     emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: 'Tried, no answer — lands here as soon as the call is logged. Oldest attempt on top (ready to try again), tried today at the bottom. The 5th no answer moves them to Not Interested' },
     { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
     { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
@@ -1001,6 +1010,7 @@ function reportingRenewals(srcRows, opts) {
     if (r === 'Renewed' || r === 'Resigned') return 'Renewed';
     if (/^Not Interested/.test(r)) return 'Not Interested';   // incl. 'Not Interested · no answer x5'
     if (/^No Contact/.test(r) || r === 'Contacting') return 'No Contact';   // 'Contacting' = the queue's older no-answer label
+    if (_renewalFollowUpKey(logOf(x))) return 'Needs Follow Up';
     return 'Eligible';
   };
   const q = String(state._renewalQ || '').trim().toLowerCase();
@@ -1034,11 +1044,13 @@ function reportingRenewals(srcRows, opts) {
       : a._lane === 2 ? String(_renewalLastAttempt(logOf(a)) || '').localeCompare(String(_renewalLastAttempt(logOf(b)) || ''))
       : a._lane === 3 ? _renewalFollowUpKey(logOf(a)).localeCompare(_renewalFollowUpKey(logOf(b)))
       : _renewalPriority(a, b, logOf)));
+  cols['Needs Follow Up'].forEach(x => { x._lane = _renewalFollowUpDue(logOf(x), _now) ? 0 : 3; });
+  cols['Needs Follow Up'].sort((a, b) => a._lane - b._lane || _renewalFollowUpKey(logOf(a)).localeCompare(_renewalFollowUpKey(logOf(b))));
   ['Renewed', 'Not Interested'].forEach(k => cols[k].sort((a, b) => touched(b).localeCompare(touched(a))));
   // No Contact: the ones ready to try again first (oldest attempt), the ones tried today last.
   cols['No Contact'].sort((a, b) => String(_renewalLastAttempt(logOf(a)) || '').localeCompare(String(_renewalLastAttempt(logOf(b)) || '')) || _renewalPriority(a, b, logOf));
   // A follow-up coming due while the board is open re-sorts it on time (per Isaac: the card pops to the top).
-  _renewalScheduleDue(cols.Eligible.map(x => logOf(x)), _now);
+  _renewalScheduleDue(cols.Eligible.concat(cols['Needs Follow Up']).map(x => logOf(x)), _now);
   // Renewed → checked against FieldRoutes (per Isaac, Oct 28). A rep's "Renewed" is a claim until FieldRoutes has a
   // Renewal-source plan on the customer; the moment it does (next snapshot, ~30 min in selling hours) the customer
   // leaves the eligible list and shows as a CRM card. So a rep-marked card still on the board = not in FieldRoutes yet.
@@ -1054,6 +1066,8 @@ function reportingRenewals(srcRows, opts) {
   };
   const moveTo = (x, stage) => {
     if (x.crm) return;
+    // A follow-up needs a day and time, so moving a card to Needs Follow Up opens its call log on that outcome.
+    if (stage === 'Needs Follow Up') { if (stageOf(x) === stage) return; state._renewalOpenCard = String(x.id); state._renewalDispOpen = String(x.id); state._renewalDispPick = 'callback'; state._renewalDispDate = ''; state._renewalDispTime = ''; mountApp(); return; }
     _renewalLogSave(x.id, Object.assign({ result: stage === 'Eligible' ? '' : stage }, stage === 'No Contact' || stage === 'Not Interested' || stage === 'Renewed' ? { last_attempt_at: new Date().toISOString() } : {}));   // a drag into No Contact stamps the try so the column sorts it
     mountApp();
   };
@@ -1078,7 +1092,7 @@ function reportingRenewals(srcRows, opts) {
       if (x.crm) return null;
       const fu = _renewalFollowUpKey(g), la = _renewalLastAttempt(g);
       if (stage === 'No Contact') return la ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 no answer · tried ' + _renewalAgo(la)) : null;
-      if (stage !== 'Eligible') return null;
+      if (stage !== 'Eligible' && stage !== 'Needs Follow Up') return null;
       if (x._lane === 0) return el('span', { class: 'text-[10px] font-black', style: { color: '#7C3AED' } }, '⏰ Follow up now · ' + _renewalCallbackLabel(g));
       if (x._lane === 3) return el('span', { class: 'text-[10px] font-bold', style: { color: '#7C3AED' } }, '📅 Follow up ' + _renewalCallbackLabel(g));
       if (x._lane === 2 && la) return el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 tried ' + _renewalAgo(la) + ' · back up ' + _renewalAgo(new Date(Date.parse(la) + RENEWAL_COOLDOWN_MS)));
@@ -1395,7 +1409,7 @@ function _renewalDispPanel(x, g, o) {
       { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' }));
   const DISPOS = [
     { k: 'noanswer', label: '📵 No answer', tip: 'Moves to the No Contact column right away' },
-    { k: 'callback', label: '⏰ Needs follow up', tip: 'Pick a day and time — under the list until then, then back on top' },
+    { k: 'callback', label: '⏰ Needs follow up', tip: 'Pick a day and time — the card moves to the Needs Follow Up column and comes to its top when due' },
     { k: 'renewed', label: '✅ Renewed', tip: 'Signed a new agreement — confirmed when the renewal (Renewal source) shows up in FieldRoutes' },
     { k: 'notint', label: '❌ Not interested', tip: 'Declined — off the list for everyone' },
   ];
@@ -1418,7 +1432,7 @@ function _renewalDispPanel(x, g, o) {
       msg = cbDue ? 'Follow-up missed ' + (misses + 1) + ' times — moved to No Contact' : 'No answer — moved to No Contact';
     } else if (pick === 'callback') {
       patch = { attempts: att + 1, result: 'Callback ' + cbDate + ' ' + cbTime, last_attempt_at: stamp };
-      msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + ' — pops to the top then';
+      msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + ' — in Needs Follow Up';
     } else {
       patch = { attempts: att + 1, result: pick === 'renewed' ? 'Renewed' : 'Not Interested', last_attempt_at: stamp };
       msg = pick === 'renewed' ? x.name + ' renewed 🎉 — confirms once it shows in FieldRoutes (Renewal source)' : 'Marked not interested';

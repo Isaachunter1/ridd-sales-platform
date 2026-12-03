@@ -955,3 +955,12 @@ Isaac did not like the full-orange landing and picked mockup A. The poster and t
 ## Competitions landing, Office Staff: Inside Sales | Loyalty tabs (Dec 3)
 
 Admins saw one "All competitions" list with every competition twice ("RIDDTOPIA · Inside Sales", "RIDDTOPIA · Loyalty"). The picker now has two tabs, Inside Sales and Loyalty, and lists that department's competitions by plain name. The "Running now" buttons follow the tab. Reps are unchanged: they only ever get their own department, so they see no tabs.
+
+## Loyalty boards: Needs Follow Up is its own column again (Dec 3)
+
+Per Isaac ("idk why we got rid of that"). On Nov 11 follow-ups were folded into Eligible (due ones on top, booked ones in a strip). They now have their own column on both boards.
+
+- Renewals: Needs Follow Up sits between Eligible and No Contact. A card is there while it carries a follow-up day and time. Due ones on top by time, then booked ones by when they come due. Missed-follow-up rules are unchanged (re-book twice, then No Contact).
+- Customer Health: Needs follow up sits after To call; cards with a Callback outcome used to sit in Contacting.
+- Moving a card into the column (drag or stage menu) opens its call log on the follow-up outcome, because a follow-up needs a day and time. Nothing is saved until that is picked.
+- No stored data changed: the column reads the same `Callback <date> <time>` result the boards already saved.
