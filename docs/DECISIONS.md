@@ -1113,3 +1113,28 @@ Per Isaac: the "Reviewed with agent" button left the scorecard's footer. The boa
 ## Each meeting is logged with its meeting date and a reviewed mark (Dec 3)
 
 Per Isaac: the review and the coaching session each need a meeting date and a "reviewed" logged. Beside Log meeting (the last step of the review, the foot of the coaching form) there is a Meeting date (defaults to today, can be set to the day it happened — this reverses the earlier removal of the date box) and a "Reviewed with agent" box, ticked by default. Logging with it ticked stamps reviewed-with-agent for that meeting, with the meeting date, on the month's scorecard — the same stamp the tick on the Scorecards table sets, so the table shows the box ticked and the date as soon as the meeting is logged.
+
+## 2026-12-03 — Scorecards: annual review, meeting dates on the table, a closed call counts for Accuracy
+
+Per Isaac, Dec 3.
+
+- **Annual performance review.** Scorecards has a Monthly | Annual switch. Annual shows, per rep, the twelve monthly
+  scores, the year (the plain average of the months that have a saved score; a month with no scorecard is left out,
+  not counted as 0) and the annual review meeting. The review is a `scorecard_meetings` row with kind `annual` and
+  period `YYYY` (no table change): meeting date, attended by, strengths, areas to grow, goals for next year, notes,
+  and the annual score at the time in `score_snapshot`. Months that are not finalized are drawn dashed and the review
+  warns that the score can still move.
+- **No raise rule is in the app.** Isaac said annual raises will be based on this meeting; no formula tying a score to
+  a raise was given, so none was written, and no raise amount or recommendation is stored (a rep can read their own
+  meeting rows). Open: the rule, and where the raise decision is recorded.
+- **Meeting dates moved to the table.** "The TLs will do the reviews and not necessarily meet with them right after."
+  The review / coaching form no longer asks for a meeting date or a Reviewed with agent tick. Each of the two columns
+  on the table now has the write-up (+ Log, then Written) and a date box for the day the lead met with the rep. A date
+  there is the "reviewed with agent" stamp (`reviewed.on` / `reviewed.coaching.on` on the month's scorecard, as
+  before). Counts ("x of y logged", past due, the streak dots) still go by the write-up, not the meeting date. Open:
+  whether they should go by the meeting date instead.
+- **Focus areas are picked, not typed.** The "Type one" box is gone; anything else goes in Anything else.
+- **A closed call can be the accuracy check too.** The call audit sheet has a box, "This call closed: also use it for
+  Accuracy". Ticked, the four accuracy lines are graded on the same sheet and the one saved row carries both scores,
+  so it fills a row in both lists of five. It needs the FieldRoutes customer #. Unticking clears the accuracy grades
+  on that row. No scoring rule changed.

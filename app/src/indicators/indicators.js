@@ -13019,6 +13019,11 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
     : { call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
   const grades = existing && existing.grades && typeof existing.grades === 'object' ? { ...existing.grades } : {};
   const ro = !!(existing && readOnly);
+  // "Also use for Accuracy" (per Isaac, Dec 3): an audited call that CLOSED has an account behind it, so the same row
+  // can be the accuracy check too. Ticking the box shows the accuracy lines here; the one saved row then carries both
+  // scores and appears in both lists of five. Unticking clears its accuracy grades.
+  const accKeys = (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales).accuracy.flatMap(sec => sec.criteria.map(c => callAuditKey(sec, c)));
+  let alsoAcc = !!(onlyCall && existing && existing.accuracy_score != null);
   const _by = existing && existing.created_by ? ((state.allProfiles || []).find(p => String(p.id) === String(existing.created_by)) || {}).full_name : '';
   const OUTCOMES = dept === 'loyalty'
     ? ['Saved', 'Cancelled', 'Pending', 'Resign', 'Other']
@@ -13081,7 +13086,11 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
           })));
       }));
     if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
-    if (!onlyCall) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
+    if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
+      el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
+      el('div', {}, el('div', { class: 'font-bold' }, 'This call closed \u2014 also use it for Accuracy'),
+        el('div', { class: 'text-[10px] text-muted-' }, 'Grade the account below and this call counts as one of the five accuracy checks too.'))));
+    if (!onlyCall || alsoAcc) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {
       rows: existing ? 5 : 3, placeholder: 'Coaching notes — what was great, what to improve…', readonly: ro ? true : null,
       class: 'rounded-lg border px-3 py-2 text-sm w-full mb-3',
@@ -13094,8 +13103,11 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
         class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold',
         style: { background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', cursor: 'pointer' },
         onclick: () => {
+          if (onlyCall && !alsoAcc) for (const k of accKeys) delete grades[k];
           const cs = callAuditScore(grades, dept, 'call');
           const as2 = callAuditScore(grades, dept, 'accuracy');
+          if (onlyCall && alsoAcc && !as2.graded) { alert('Grade the accuracy lines, or untick \u201calso use it for Accuracy\u201d.'); return; }
+          if (onlyCall && alsoAcc && !String(meta.customer_ref || '').trim()) { alert('Enter the FieldRoutes customer # so the account can be checked.'); return; }
           if (onlyCall ? !cs.graded : onlyAcc ? !as2.graded : (!cs.graded && !as2.graded)) { alert('Grade at least one line first.'); return; }
           if (onlyAcc && !String(meta.customer_ref || '').trim()) { alert('Enter the FieldRoutes customer # of the account you checked.'); return; }
           if (existing) {
