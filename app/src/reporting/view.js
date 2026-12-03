@@ -1114,15 +1114,17 @@ function reportingRenewals(srcRows, opts) {
       // opening it anyway says so at the top, so nobody dials a customer who is already on the phone with RIDD.
       taken && open ? el('div', { class: 'text-[11px] font-bold rounded-md px-2 py-1', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' } }, taken + ' has this customer open right now \u2014 pick another so they are not called twice') : null,
       el('div', { class: 'flex items-start justify-between gap-2' },
-        el('div', { class: 'min-w-0' },
-          el('div', { class: 'text-xs font-bold truncate' }, x.name),
-          el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + x.id + ' · ' + _titleCaseWords(x.office) + (_custTenureLabel(x.id) ? ' · ' + _custTenureLabel(x.id) : ''))),
+        // The name has the top line to itself with the chips (per Isaac, Dec 3: the term-end text was cutting the name
+        // off). Term end moved to the right of the line under it, beside the customer #, office and tenure.
+        el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
         x.crm ? null : _renewalClaimChip(x.id),
         verifyChip(x, g),
-        // Term end sits top right (per Isaac, Dec 1); once a call has been logged it is just left of the call count.
-        el('span', { class: 'text-[10px] font-bold whitespace-nowrap shrink-0', style: { color: endColor } }, endTxt),
         x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? '✓ FieldRoutes' + (g.worked_by ? ' · ' + g.worked_by.split(' ')[0] : '') : 'CRM')
           : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
+      el('div', { class: 'flex items-baseline justify-between gap-x-2 gap-y-0.5 flex-wrap' },
+        el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '#' + x.id + ' · ' + _titleCaseWords(x.office),
+          _custTenureLabel(x.id) ? el('span', { class: 'font-bold', style: { color: 'var(--text)' }, title: 'Time since their initial service date' }, ' · ' + _custTenureLabel(x.id)) : null),
+        el('span', { class: 'text-[10px] font-bold whitespace-nowrap', style: { color: endColor } }, endTxt)),
       el('div', { class: 'flex items-center justify-between gap-2 text-[11px]' },
         el('span', { class: 'truncate', style: { color: 'var(--text-muted)' } }, x.svc),
         el('span', { class: 'font-bold tabular-nums shrink-0' }, fmt.usd0(x.arv))),

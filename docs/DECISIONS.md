@@ -1167,3 +1167,10 @@ Per Isaac, Dec 3: "take the averages of all their scores and use each section as
   average, never counted as 0. For those older months the section averages may therefore not add up exactly to the
   month's saved final score.
 - No monthly score, weight or scoring rule changed.
+
+## 2026-12-03 — Renewals card: full name, tenure visible
+
+Per Isaac: the term-end text was cutting the customer's name off and tenure could not be seen (it sat at the end of
+a line that was being cut). The name now has the top line with the chips and wraps instead of cutting. The line under
+it reads "#id · Office · Tenure: 18mo" on the left and the term end on the right. Tenure is unchanged: months since
+the initial service date of the earliest plan the customer still has (earliest plan of any kind if none is active).
