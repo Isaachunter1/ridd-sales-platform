@@ -1268,17 +1268,23 @@ function _renewalCallback(g) { const m = /^Callback\s+(\d{4}-\d{2}-\d{2})/.exec(
 function _renewalCallbackTime(g) { const m = /^Callback\s+\d{4}-\d{2}-\d{2}\s+(\d{2}:\d{2})/.exec(String((g && g.result) || '')); return m ? m[1] : ''; }
 // Who a follow-up is assigned to (per Isaac, Dec 3): carried in the result text like the time and the misses, so no
 // table change — 'Callback 2026-12-05 14:30 · to:<profile id>'. No tag = anyone on the branch.
-// Customer tenure in months (per Isaac, Dec 3 — "Tenure: 18mo" on the cards): from the customer's earliest plan on
-// file — its initial service, or its sold date when it has none — to today. Counted once per data load.
+// Customer tenure in months (per Isaac, Dec 3 — "Tenure: 18mo" on the cards): from the earliest plan the customer
+// STILL HAS (its initial service, or its sold date when it has none) to today. Plans that were cancelled do not count,
+// so someone who left and came back shows how long they have been a customer this time; a customer with no active
+// plan on file falls back to their earliest plan. Counted once per data load.
 function _custTenureMonths(custId) {
   const rows = state.reportingSubscriptions || [];
   if (_custTenureMonths._src !== rows) {
-    const m = new Map();
+    const act = new Map(), any = new Map();
+    let F = null; try { F = typeof reportingFilters === 'function' ? reportingFilters() : null; } catch (e) { F = null; }
+    const put = (m, k, d) => { const cur = m.get(k); if (!cur || d < cur) m.set(k, d); };
     for (const r of rows) { if (!r || r.customer_id == null) continue; const d = String(r.initial_service || r.sold_date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-      const k = String(r.customer_id), cur = m.get(k); if (!cur || d < cur) m.set(k, d); }
-    _custTenureMonths._src = rows; _custTenureMonths._m = m;
+      const k = String(r.customer_id); put(any, k, d);
+      let on = false; try { on = F && typeof F.isActive === 'function' ? !!F.isActive(r) : false; } catch (e) { on = false; }
+      if (on) put(act, k, d); }
+    _custTenureMonths._src = rows; _custTenureMonths._m = { act, any };
   }
-  const d = _custTenureMonths._m.get(String(custId));
+  const k = String(custId), d = _custTenureMonths._m.act.get(k) || _custTenureMonths._m.any.get(k);
   return d ? Math.max(0, (Date.now() - Date.parse(d + 'T00:00')) / 2629800000) : null;
 }
 const _custTenureLabel = (custId) => { const t = _custTenureMonths(custId); return t == null ? '' : 'Tenure: ' + Math.floor(t) + 'mo'; };
