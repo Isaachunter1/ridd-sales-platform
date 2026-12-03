@@ -976,7 +976,11 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         body = [
           el('div', { class: 'flex items-center gap-3 flex-wrap' },
             el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, what), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard · '
-              + (pb ? 'Plaibook: ' + pb.sold + ' sold of ' + pb.qualified + ' qualified leads' : sv ? 'RevHawk: ' + sv.saves + ' saves, ' + sv.cancels + ' cancels' : S.key === 'close_pct' ? 'No Plaibook close rate for this rep and month — enter it' : 'No calculated save rate for this rep and month — enter it (saves ÷ saves + cancels)'))),
+              + (pb ? 'Plaibook: ' + pb.sold + ' sold of ' + pb.qualified + ' qualified leads' : sv ? 'RevHawk: ' + sv.saves + ' saves, ' + sv.cancels + ' cancels' : S.key === 'close_pct' ? 'No Plaibook close rate for this rep and month — enter it' : 'No calculated save rate for this rep and month — enter it (saves ÷ saves + cancels)')),
+              ov != null ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#B45309' } }, 'Manual override' + (ovBy ? ' by ' + ovBy : '') + ' \u00b7 calculated is ' + auto + '%') : null),
+            // Manual override sits left of the rate (per Isaac, Dec 3), for when the calculated number is off or behind.
+            auto != null && canEdit ? (overriding ? linkBtn('Use the calculated ' + auto + '%', () => { if (ov != null) setOverride(S.key, null); rvOvOpen = null; render(); })
+              : linkBtn('Override this number', () => { rvOvOpen = S.key; render(); }, 'For when the calculated rate is off or not up to date')) : null,
             auto == null ? el('div', { class: 'flex items-center gap-1' }, numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: 'Rate %',
                   onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } }), el('span', { class: 'text-sm font-bold' }, '%'))
               : overriding ? el('div', { class: 'flex items-center gap-1' }, numBox(ov != null ? String(ov) : '', { max: '100', step: '0.1', placeholder: String(auto),
@@ -989,11 +993,6 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
             el('span', { class: 'text-muted-' }, '60% or better is a perfect score')),
-          // Manual override, for when the calculated number is off or behind. Says who typed it; one click puts the calculated one back.
-          auto != null && canEdit ? el('div', { class: 'flex items-center gap-3 flex-wrap text-[11px]', style: { color: ov != null ? '#B45309' : 'var(--text-muted)' } },
-            ov != null ? el('span', { class: 'font-semibold' }, 'Manual override' + (ovBy ? ' by ' + ovBy : '') + ' \u00b7 calculated is ' + auto + '%') : overriding ? el('span', {}, 'Type the rate to use instead of the calculated ' + auto + '%') : null,
-            overriding ? linkBtn('Use the calculated ' + auto + '%', () => { if (ov != null) setOverride(S.key, null); rvOvOpen = null; render(); })
-              : linkBtn('Override this number', () => { rvOvOpen = S.key; render(); }, 'For when the calculated rate is off or not up to date')) : null,
           el('div', {}, lab('What the number said and why'), noteBox(S.label, 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
       } else {
         // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.
