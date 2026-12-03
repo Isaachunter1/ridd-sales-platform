@@ -322,6 +322,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   })();
 
+  let attOpen = false;   // attendance counts shown under the Attendance row
   const render = () => {
     modal.innerHTML = '';
     const score = computeScorecardScore(draft, tpl, period, profileId);
@@ -363,192 +364,94 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
       el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-4', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)', color: 'var(--text-muted)' } },
         'Read-only \u2014 scores on this card are entered by your team lead or an admin.'));
 
-    // ── Composite headline (big number + per-metric stacked bar)
-    modal.append(
-      el('div', {
-        class: 'rounded-lg border p-4 mb-5',
-        style: { borderColor: band.color, background: band.bg },
-      },
-        el('div', { class: 'flex items-baseline gap-3 flex-wrap' },
-          el('div', { class: 'text-4xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' } },
-            score.coverage > 0 ? fmtScore(score.final) : '—'),
-          el('div', { class: 'text-xs font-bold uppercase tracking-widest', style: { color: band.color } }, band.label),
-          el('div', { class: 'text-[11px] text-muted- ml-auto' },
-            score.coverage > 0
-              ? Math.round(score.coverage * 100) + '% of template filled'
-              : 'Fill in metrics below to compute a score'),
-        ),
-      ),
-    );
+    // ── The scorecard as one table (per Isaac, Dec 3 — "a simpler way… cleaner"): the score on one line, then a row
+    // per metric: what it is based on, the number, its weight and the points it adds, and the total. The attendance
+    // counts open under their row. Same numbers and the same saving as before; only the layout changed.
+    modal.append(el('div', { class: 'flex items-baseline gap-3 flex-wrap mb-3' },
+      el('div', { class: 'text-4xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' } }, score.coverage > 0 ? fmtScore(score.final) : '—'),
+      score.coverage > 0 ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
+      el('div', { class: 'text-[11px] text-muted- ml-auto' }, score.coverage <= 0 ? 'Nothing scored yet' : score.coverage < 0.999 ? Math.round(score.coverage * 100) + '% of the scorecard is filled in' : '')));
 
-    // ── Manual metric inputs
-    const metricSection = el('div', { class: 'mb-5' },
-      el('h3', { class: 'text-xs font-bold uppercase tracking-widest text-muted- mb-3' }, 'Performance Metrics'),
-      ...tpl.metrics.filter(m => m.source === 'manual').map(m => {
-        const manual = draft.metrics[m.id];
-        const auto = (typeof scorecardAutoMetric === 'function') ? scorecardAutoMetric(profileId, m.id, period) : null;
-        // Close / save rate (Dec 2026 on): the box holds the RATE and the zones give the score; a calculated rate wins.
-        const isRate = scorecardIsRateMetric(m.id, period);
-        const ov = isRate ? scorecardRateOverride({ metrics: draft.metrics }, m.id) : null;   // manual override of the calculated rate
-        const raw = isRate ? (ov != null ? ov : auto != null ? auto : (Number.isFinite(manual) ? manual : NaN)) : (Number.isFinite(manual) ? manual : (auto != null ? auto : NaN));
-        const v = isRate ? (Number.isFinite(raw) ? scorecardRateScore(raw) : NaN) : raw;
-        const zone = isRate ? scorecardRateZone(raw) : null;
-        const b = zone || scorecardBand(v);
-        const has = Number.isFinite(v);
-        const isAuto = isRate ? auto != null : (!Number.isFinite(manual) && auto != null);
-        const contribution = has ? v * m.weight : 0;
-        return el('div', { class: 'flex items-center gap-3 mb-2.5' },
-          el('div', { class: 'flex-1 min-w-0' },
-            el('div', { class: 'text-xs font-semibold' }, m.label),
-            el('div', { class: 'text-[10px] text-muted-' },
-              'Weight ' + Math.round(m.weight * 100) + '%'
-                + (has ? ' · contributes ' + contribution.toFixed(1) + ' pts' : '')
-                + (isRate ? ' · rate ' + (Number.isFinite(raw) ? raw + '%' : 'not entered') + ' → score ' + (has ? v : '—') + ' · 60%+ is 100, 50% is 90, 40% is 75' + (ov != null ? ' · manual override' + (draft.metrics[m.id + '_override_by'] ? ' by ' + draft.metrics[m.id + '_override_by'] : '') + ' (calculated ' + auto + '%) — clear the box to use the calculated one' : isAuto ? ' · calculated (' + (m.id === 'save_pct' ? 'RevHawk' : 'Plaibook') + ') — type a rate to override' : '')
-                  : isAuto ? ' · from graded calls (type a value to override)' : '')),
-          ),
-          el('input', {
-            type: 'number', min: '0', max: '100', step: '0.1',
-            disabled: canEditNow ? null : true,
-            title: isRate ? (isAuto ? 'Calculated. Type a rate here only to override it' : 'Enter the rate as a percent') : '',
-            placeholder: isRate ? (isAuto ? auto + '%' : 'Rate %') : isAuto ? String(auto) : '0–100',
-            value: isRate && isAuto ? (ov != null ? String(ov) : '') : Number.isFinite(manual) ? String(manual) : '',
-            class: 'rounded-lg border px-2.5 py-1 text-[11px] tabular-nums text-right',
-            style: { borderColor: 'var(--border-2)', width: '90px' },
-            oninput: (e) => {
-              const num = e.target.value === '' ? null : Number(e.target.value);
-              if (isRate && isAuto) {   // typing over a calculated rate is an override, kept beside it with who and when
-                draft.metrics[m.id + '_override'] = num;
-                draft.metrics[m.id + '_override_by'] = num == null ? null : ((state.profile && state.profile.full_name) || 'someone') + ' · ' + new Date().toISOString().slice(0, 10);
-              } else if (num == null) delete draft.metrics[m.id];
-              else draft.metrics[m.id] = num;
-              upsertCard(profileId, { metrics: draft.metrics });
-              render();
-            },
-          }),
-          el('div', {
-            class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded shrink-0',
-            style: has
-              ? { background: b.bg, color: b.color, minWidth: '70px', textAlign: 'center' }
-              : { background: 'var(--card-2)', color: 'var(--text-muted)', minWidth: '70px', textAlign: 'center' },
-          }, has ? b.label : '—'),
-        );
-      }),
-    );
-    modal.append(metricSection);
-
-    // ── Attendance Calculator
-    const attTpl = tpl.attendance;
+    const attTpl = tpl.attendance || { penalties: [] };
     const attScore = computeAttendanceScore(draft.attendance, attTpl, period, profileId);
-    const attBand  = scorecardBand(attScore);
-    const attMetric = tpl.metrics.find(m => m.source === 'attendance');
-    const attWeight = attMetric ? attMetric.weight : 0;
-    const attContribution = attScore * attWeight;
-    // Working days: explicit override > Mon–Sat count for the period >
-    // template fallback. We surface BOTH numbers in the input row so
-    // the user sees the auto-calculated value and can override it.
     const workingDays = resolveWorkingDays(draft.attendance, attTpl, period, profileId);
     const autoWorkingDays = workingDaysForPeriod(period, typeof roleStartForProfileId === 'function' ? roleStartForProfileId(profileId) : '');
-    const usingOverride = draft.attendance.workingDays != null
-      && draft.attendance.workingDays !== '' && draft.attendance.workingDays !== autoWorkingDays;
-    // Show the live deduction breakdown so the manager can see exactly
-    // where the score is coming from (e.g. "−4.5% tardy + −10% call out").
-    const deductionParts = (attTpl.penalties || []).reduce((acc, p) => {
-      const n = Number(draft.attendance[p.id] || 0);
-      if (!n) return acc;
-      const ded = p.unit === 'percent'
-        ? n * Number(p.weight || 0)
-        : (n * Number(p.weightDays || 0)) / workingDays * 100;
-      if (ded > 0) acc.push({ label: p.label, ded });
-      return acc;
-    }, []);
-    const totalDeduction = deductionParts.reduce((s, x) => s + x.ded, 0);
-    const breakdownLabel = totalDeduction > 0
-      ? '−' + totalDeduction.toFixed(1) + '% · ' + attContribution.toFixed(1) + ' pts'
-      : attContribution.toFixed(1) + ' pts (no deductions)';
-
-    const attSection = el('div', { class: 'mb-5 rounded-lg border p-4', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } },
-      el('div', { class: 'flex items-center justify-between mb-3' },
-        el('div', {},
-          el('h3', { class: 'text-xs font-bold uppercase tracking-widest text-muted-' }, 'Attendance Calculator'),
-          el('div', { class: 'text-[10px] text-muted- mt-0.5' },
-            attMetric ? attMetric.label + ' · Weight ' + Math.round(attWeight * 100) + '%' : 'Not in template'),
-        ),
-        el('div', { class: 'text-right' },
-          el('div', { class: 'text-2xl font-black tabular-nums', style: { color: attBand.color, lineHeight: '1' } },
-            fmtScore(attScore, 1)),
-          el('div', { class: 'text-[10px] text-muted- mt-0.5 tabular-nums' }, breakdownLabel),
-        ),
-      ),
-      el('div', { class: 'flex items-center gap-3 mb-2.5' },
-        el('div', { class: 'flex-1' },
-          el('label', { class: 'text-xs font-semibold' }, 'Working Days in Period'),
-          el('div', { class: 'text-[10px] text-muted- mt-0.5' },
-            usingOverride
-              ? 'Override · ' + autoWorkingDays + ' auto-calculated (Mon–Sat in ' + periodLabel + ')'
-              : 'Auto-calculated from ' + periodLabel + ' (Mon–Sat)'),
-        ),
-        el('input', {
-          type: 'number', min: '1', step: '1',
-          disabled: canEditNow ? null : true,
-          value: String(workingDays),
-          placeholder: String(autoWorkingDays || ''),
-          class: 'rounded-lg border px-2.5 py-1 text-[11px] tabular-nums text-right',
-          style: { borderColor: 'var(--border-2)', width: '90px' },
-          oninput: (e) => {
-            const raw = e.target.value;
-            // Empty input → clear the override so we fall back to the
-            // dynamic Mon–Sat count for this period.
-            if (raw === '') {
-              delete draft.attendance.workingDays;
-            } else {
-              const n = Number(raw) || 0;
-              draft.attendance.workingDays = n;
-            }
-            upsertCard(profileId, { attendance: draft.attendance });
-            render();
-          },
-        }),
-      ),
-      ...attTpl.penalties.map(p => {
-        const n = Number(draft.attendance[p.id] || 0);
-        // Build the "each" hint based on the penalty's unit. Days-unit
-        // penalties express as "1 day each (~4.5% on 22 days)" so the
-        // manager sees the real impact on this month's denominator;
-        // percent-unit penalties stay flat.
-        let hint, runningDeduction;
-        if (p.unit === 'percent') {
-          const w = Number(p.weight || 0);
-          hint = '−' + w + '% each';
-          runningDeduction = n * w;
-        } else {
-          const d = Number(p.weightDays || 0);
-          const pctEach = workingDays > 0 ? (d / workingDays) * 100 : 0;
-          hint = '−' + d + ' day' + (d === 1 ? '' : 's') + ' each (~' + pctEach.toFixed(1) + '% on ' + workingDays + ' working days)';
-          runningDeduction = (n * d) / Math.max(1, workingDays) * 100;
+    const usingOverride = draft.attendance.workingDays != null && draft.attendance.workingDays !== '' && draft.attendance.workingDays !== autoWorkingDays;
+    const roll = typeof callAuditRollup === 'function' ? callAuditRollup(profileId, period) : { nCall: 0, nAcc: 0 };
+    const COLS = 'minmax(104px, 1.1fr) minmax(130px, 2.2fr) 92px 44px 52px';
+    const quiet = { color: 'var(--text-muted)' };
+    const num = (attrs) => el('input', Object.assign({ type: 'number', min: '0', disabled: canEditNow ? null : true,
+      class: 'rounded-lg border px-2 py-1 text-[12px] tabular-nums text-right w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } }, attrs));
+    const tag = (b) => el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: b.bg, color: b.color } }, b.label);
+    const line = (label, basis, control, weight, v, b) => el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)' } },
+      el('div', { class: 'min-w-0' }, el('div', { class: 'text-xs font-bold' }, label), b ? el('div', { class: 'mt-0.5' }, tag(b)) : null),
+      el('div', { class: 'text-[11px] min-w-0', style: quiet }, basis),
+      control,
+      el('div', { class: 'text-[11px] tabular-nums text-right', style: quiet }, Math.round(weight * 100) + '%'),
+      el('div', { class: 'text-xs font-bold tabular-nums text-right' }, Number.isFinite(v) ? (v * weight).toFixed(1) : '—'));
+    const me1 = (state.profile && state.profile.full_name) || 'someone';
+    const metricRows = tpl.metrics.flatMap(m => {
+      if (m.source === 'attendance') {
+        const counts = (attTpl.penalties || []).map(p => { const n = Number(draft.attendance[p.id] || 0); return n ? n + ' ' + String(p.label).toLowerCase() : null; }).filter(Boolean);
+        const out = [line(m.label, el('span', {}, (counts.length ? counts.join(' · ') : 'Nothing counted against attendance') + ' · ',
+            el('button', { class: 'font-semibold', style: { color: 'var(--accent)', background: 'transparent' }, onclick: () => { attOpen = !attOpen; render(); } }, attOpen ? 'Hide counts' : (canEditNow ? 'Edit counts' : 'Show counts'))),
+          el('div', { class: 'text-sm font-black tabular-nums text-right', style: { color: scorecardBand(attScore).color } }, fmtScore(attScore, 1)), m.weight, attScore, scorecardBand(attScore))];
+        if (attOpen) {
+          const sub = (label, hintTxt, control) => el('div', { class: 'grid items-center gap-3 px-3 py-1.5', style: { gridTemplateColumns: COLS, background: 'var(--card-2)' } },
+            el('div', {}), el('div', { class: 'min-w-0' }, el('div', { class: 'text-[11px] font-semibold' }, label), el('div', { class: 'text-[10px]', style: quiet }, hintTxt)), control, el('div', {}), el('div', {}));
+          out.push(sub('Working days in ' + periodLabel, usingOverride ? 'Typed · ' + autoWorkingDays + ' by the calendar (Mon–Sat)' : 'Counted from the calendar (Mon–Sat)',
+            num({ min: '1', step: '1', value: String(workingDays), placeholder: String(autoWorkingDays || ''),
+              onchange: (e) => { if (e.target.value === '') delete draft.attendance.workingDays; else draft.attendance.workingDays = Number(e.target.value) || 0; upsertCard(profileId, { attendance: draft.attendance }); render(); } })));
+          (attTpl.penalties || []).forEach(p => { const n = Number(draft.attendance[p.id] || 0);
+            const each = p.unit === 'percent' ? Number(p.weight || 0) : (workingDays > 0 ? Number(p.weightDays || 0) / workingDays * 100 : 0);
+            out.push(sub(p.label, '−' + (Math.round(each * 10) / 10) + ' each' + (n ? ' · −' + (Math.round(n * each * 10) / 10) + ' this month' : ''),
+              num({ step: '1', value: String(n), onchange: (e) => { draft.attendance[p.id] = Number(e.target.value) || 0; upsertCard(profileId, { attendance: draft.attendance }); render(); } }))); });
         }
-        return el('div', { class: 'flex items-center gap-3 mb-2' },
-          el('div', { class: 'flex-1 min-w-0' },
-            el('div', { class: 'text-xs font-semibold' }, '# ' + p.label),
-            el('div', { class: 'text-[10px] text-muted-' },
-              hint + (n > 0 ? ' · −' + runningDeduction.toFixed(1) + '%' : '')),
-          ),
-          el('input', {
-            type: 'number', min: '0', step: '1',
-            disabled: canEditNow ? null : true,
-            value: String(n),
-            class: 'rounded-lg border px-2.5 py-1 text-[11px] tabular-nums text-right',
-            style: { borderColor: 'var(--border-2)', width: '90px' },
-            oninput: (e) => {
-              const v = Number(e.target.value) || 0;
-              draft.attendance[p.id] = v;
-              upsertCard(profileId, { attendance: draft.attendance });
-              render();
-            },
-          }),
-        );
-      }),
-    );
-    modal.append(attSection);
+        return out;
+      }
+      const manual = draft.metrics[m.id];
+      const auto = (typeof scorecardAutoMetric === 'function') ? scorecardAutoMetric(profileId, m.id, period) : null;
+      // Close / save rate (Dec 2026 on): the box holds the RATE and the zones give the score; a calculated rate wins unless overridden.
+      const isRate = scorecardIsRateMetric(m.id, period);
+      const ov = isRate ? scorecardRateOverride({ metrics: draft.metrics }, m.id) : null;
+      const raw = isRate ? (ov != null ? ov : auto != null ? auto : (Number.isFinite(manual) ? manual : NaN)) : (Number.isFinite(manual) ? manual : (auto != null ? auto : NaN));
+      const v = isRate ? (Number.isFinite(raw) ? scorecardRateScore(raw) : NaN) : raw;
+      const b = Number.isFinite(v) ? ((isRate ? scorecardRateZone(raw) : null) || scorecardBand(v)) : null;
+      const fromCalls = m.id === 'audit' || m.id === 'accuracy';
+      let basis;
+      if (isRate) {
+        const pb = m.id === 'close_pct' ? scorecardPlaibookRate(profileId, period) : null, sv = m.id === 'save_pct' ? scorecardRevhawkSaveRate(profileId, period) : null;
+        basis = (ov != null ? 'Typed over the calculated ' + auto + '%' + (draft.metrics[m.id + '_override_by'] ? ' by ' + draft.metrics[m.id + '_override_by'] : '') + ' · clear the box to use it'
+          : pb ? 'Plaibook · ' + pb.sold + ' sold of ' + pb.qualified + ' qualified' : sv ? 'RevHawk · ' + sv.saves + ' saves, ' + sv.cancels + ' cancels' : 'No calculated rate — enter it')
+          + (Number.isFinite(v) ? ' · score ' + v : '');
+      } else if (fromCalls) {
+        const n = m.id === 'audit' ? roll.nCall : roll.nAcc;
+        basis = n + ' of ' + SCORECARD_AUDITS_PER_MONTH + (m.id === 'audit' ? ' calls audited' : ' accounts checked') + (Number.isFinite(manual) && auto != null ? ' · typed over the ' + auto + ' average, clear the box to use it' : auto != null ? ' · the average of those' : '');
+      } else basis = 'Score 0 to 100';
+      const control = num({ max: '100', step: '0.1',
+        title: isRate ? (auto != null ? 'Calculated. Type a rate here only to override it' : 'Enter the rate as a percent') : fromCalls ? 'Comes from the audits below. Type a score only to override the average' : '',
+        placeholder: isRate ? (auto != null ? auto + '%' : 'Rate %') : auto != null ? String(auto) : '0–100',
+        value: isRate && auto != null ? (ov != null ? String(ov) : '') : Number.isFinite(manual) ? String(manual) : '',
+        onchange: (e) => {
+          const n = e.target.value === '' ? null : Number(e.target.value);
+          if (isRate && auto != null) {   // typing over a calculated rate is an override, kept beside it with who and when
+            draft.metrics[m.id + '_override'] = n;
+            draft.metrics[m.id + '_override_by'] = n == null ? null : me1 + ' · ' + new Date().toISOString().slice(0, 10);
+          } else if (n == null) delete draft.metrics[m.id];
+          else draft.metrics[m.id] = n;
+          upsertCard(profileId, { metrics: draft.metrics });
+          render();
+        } });
+      return [line(m.label, basis, control, m.weight, v, b)];
+    });
+    modal.append(el('div', { class: 'mb-5 rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
+      el('div', { class: 'grid items-center gap-3 px-3 py-1.5', style: { gridTemplateColumns: COLS, background: 'var(--card-2)' } },
+        ...['Metric', 'Based on', '', 'Weight', 'Points'].map((t, i) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold' + (i >= 3 ? ' text-right' : ''), style: quiet }, t))),
+      ...metricRows,
+      el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
+        el('div', { class: 'text-xs font-black' }, 'Total'), el('div', {}), el('div', {}),
+        el('div', { class: 'text-[11px] tabular-nums text-right', style: quiet }, Math.round(tpl.metrics.reduce((t, m) => t + (Number(m.weight) || 0), 0) * 100) + '%'),
+        el('div', { class: 'text-sm font-black tabular-nums text-right', style: { color: band.color } }, score.coverage > 0 ? fmtScore(score.final) : '—'))));
 
     // ── Call Audits (per Isaac) — rubric-graded QA replaces the 0/1 sheet.
     (() => {
@@ -580,24 +483,8 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
               onclick: () => openCallAuditModal(profile, period, _dept, () => render(), undefined, false, 'accuracy') }, '+ Accuracy check')) : null),
         _audits.length
           ? el('div', {}, ..._audits.map(auditRow))
-          : el('div', { class: 'text-[11px] text-muted-' }, 'No calls audited for this month yet.' + (canEditNow ? ' Grade a few — they roll up into the Audit and Accuracy scores.' : '')),
-        _roll.n ? el('div', { class: 'flex items-center justify-between gap-2 mt-2 rounded-lg border px-3 py-2', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)' } },
-          el('div', { class: 'text-[11px]' },
-            el('span', { class: 'font-bold' }, 'Rollup from ' + _roll.n + ' call' + (_roll.n === 1 ? '' : 's') + ': '),
-            'Audit ' + (_roll.call == null ? '—' : _roll.call.toFixed(1) + '%') + ' · Accuracy ' + (_roll.accuracy == null ? '—' : _roll.accuracy.toFixed(1) + '%')
-            + (_roll.flags ? ' · ' : ''),
-            _roll.flags ? el('span', { style: { color: '#DC2626', fontWeight: '700' } }, _roll.flags + ' flagged') : null),
-          canEditNow ? el('button', {
-            class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold shrink-0',
-            style: { borderColor: 'var(--accent)', color: 'var(--accent)', background: 'transparent', cursor: 'pointer' },
-            title: 'Write the call rollup into the Call Audits and Accuracy metrics above',
-            onclick: () => {
-              if (_roll.call != null) draft.metrics.audit = Number(_roll.call.toFixed(1));
-              if (_roll.accuracy != null) draft.metrics.accuracy = Number(_roll.accuracy.toFixed(1));
-              upsertCard(profileId, { metrics: draft.metrics });
-              render();
-            },
-          }, 'Apply to metrics →') : null) : null));
+          : el('div', { class: 'text-[11px] text-muted-' }, 'Nothing audited for this month yet.'),
+        _roll.flags ? el('div', { class: 'text-[11px] mt-1.5 font-semibold', style: { color: '#DC2626' } }, _roll.flags + ' call' + (_roll.flags === 1 ? '' : 's') + ' flagged for compliance') : null));
     })();
 
     // ── Coaching notes

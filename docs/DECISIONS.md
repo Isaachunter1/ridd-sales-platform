@@ -1064,3 +1064,15 @@ Per Isaac: the five calls audited and the five accounts checked for accuracy may
 - A row graded for one kind has no score for the other. The monthly averages count only rows that have that score. Before this, a missing score was read as 0 and dragged the average down. **This can change an existing average:** an earlier audit where no accuracy line was graded (it showed "Acc 0%", for example an unbooked call) used to count as a 0 and now does not count, so that rep's accuracy average for the month goes up. Not checked against the saved rows; flagged to Isaac. Scores already written into a scorecard's metric by "Apply to metrics" are not touched.
 - The full scorecard has "+ Audit a call" and "+ Accuracy check", and its heading counts each ("Call Audits · 3 of 5 · Accuracy · 2 of 5").
 - Earlier audits that were graded for both still count in both.
+
+## The scorecard pop-up is one table (Dec 3)
+
+Per Isaac ("a simpler way… cleaner"). The pop-up was a tinted score box, a metrics list, a separate attendance calculator, an audits list with an "Apply to metrics" box, notes and a footer. Now:
+
+- The score and its band on one line.
+- One table: a row per metric with what it is based on (Plaibook / RevHawk detail, "3 of 5 calls audited", the attendance counts), the number, its weight and the points it adds, then the total.
+- Attendance counts (working days, tardies, call-outs, left early) open under the Attendance row with "Edit counts".
+- "Apply to metrics" is gone: the audits' average is already used whenever the box is blank. A typed score still overrides it and the row says so.
+- Call audits list, coaching notes and the footer buttons are unchanged.
+
+No scoring changed. Numbers save when a box is left (on change), not on every keystroke.
