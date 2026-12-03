@@ -1138,3 +1138,16 @@ Per Isaac, Dec 3.
   Accuracy". Ticked, the four accuracy lines are graded on the same sheet and the one saved row carries both scores,
   so it fills a row in both lists of five. It needs the FieldRoutes customer #. Unticking clears the accuracy grades
   on that row. No scoring rule changed.
+
+## 2026-12-03 — A 1:1 is done when it is written up and has its meeting date; annual view ranked
+
+Per Isaac, Dec 3: "scorecards are done once the review is complete and the meeting date is complete."
+
+- From December 2026 on, a review or coaching session counts as done ("x of y done", past due, the streak dots, the
+  Reviews / Coaching counts) only when it is written up AND its meeting date is filled in on the table. Written but
+  not met stays due, then late. Months before December 2026 had no meeting-date box and still go by the write-up, so
+  no past month changes.
+- The board loads the reviewed stamps for the six months the streak shows (`scorecard_cards.reviewed`).
+- Annual view: reps are ranked within their department by the year score, top first; equal scores share a rank, a rep
+  with no score has no rank. Dollar amounts are to be assigned later by Isaac; none are in the app.
+- A stray "null" on the annual review pop-up is gone.
