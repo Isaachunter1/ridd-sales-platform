@@ -1318,6 +1318,8 @@ function _renewalTierOf(x, g, today) {
   if (x.pastBy < 0) return x.life <= RENEWAL_FIRST_LIFE_MAX ? 1 : 2;
   return x.pastBy < 3 ? 3 : 4;
 }
+// SUPERSEDED Dec 3 2026 (see _renewalPriority): the order is now follow-ups due, then terms not yet ended (soonest
+// first), then terms already ended (most recent first). The grouping described below is no longer applied.
 // One priority order for the queue and the board (per Isaac, Oct 28 — no window / sort pickers). Built from the
 // Customer Lifetime curve: renewal-time cancels pile up at months 11–13 of customer life (the first contract ending)
 // and fall off after; long month-to-month customers rarely leave. So:
@@ -1330,11 +1332,16 @@ const RENEWAL_PASTDUE_OFF = 31;   // days past due at which a customer leaves th
 // Past due no longer raises call priority (per Isaac, Dec 1 — it pushed reps toward the customers collections is chasing).
 function _renewalTrouble(x) { return (x.autopay ? 0 : 2); }   // no signed agreement no longer counts (per Isaac, Dec 1 — the flag was wrong on a customer who has one)
 function _renewalPriority(a, b, logOf) {
-  const ta = RENEWAL_TIER_RANK[a._tier] ?? 9, tb = RENEWAL_TIER_RANK[b._tier] ?? 9;
-  if (ta !== tb) return ta - tb;
+  // Order by term end (per Isaac, Dec 3: "reach out to the customers that are the newest first and then roll into the
+  // older ones"). Follow-ups that are due stay on top. Then every customer whose term has NOT ended yet (the two
+  // months before it ends), soonest end first. Then the ones already past their term, most recently ended first, so
+  // the oldest month-to-month customers come last. The old grouping (first contract vs later contract, no-autopay
+  // first) is off: it put an 18- or 24-month customer who was still inside their term BELOW customers already past
+  // theirs, because "first contract" only looked at customers 14 months old or less.
+  const fa = a._tier === 0 ? 0 : 1, fb = b._tier === 0 ? 0 : 1;
+  if (fa !== fb) return fa - fb;
   if (a._tier === 0) return (_renewalCallback(logOf(a)) + (_renewalCallbackTime(logOf(a)) || '99')).localeCompare(_renewalCallback(logOf(b)) + (_renewalCallbackTime(logOf(b)) || '99'));
-  return _renewalTrouble(b) - _renewalTrouble(a)
-    || (a.pastBy < 0 ? a.toGo : 1000 + a.pastBy) - (b.pastBy < 0 ? b.toGo : 1000 + b.pastBy)
+  return (a.pastBy < 0 ? a.toGo : 1000 + a.pastBy) - (b.pastBy < 0 ? b.toGo : 1000 + b.pastBy)
     || String(a.id).localeCompare(String(b.id));
 }
 // ── Eligible lanes (per Isaac, Nov 4) — the board IS the queue now ──────────────────────────────────

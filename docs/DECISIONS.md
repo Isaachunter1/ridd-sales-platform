@@ -1180,3 +1180,17 @@ the initial service date of the earliest plan the customer still has (earliest p
 Per Isaac. The customer # moved from the second line to the top right of the card; the plan's annual value moved from
 the service line to the bottom right, beside the phone number, labelled ACV. Same number as before (the plan's ARV),
 only its place and label changed.
+
+## 2026-12-03 — Renewals: Eligible ordered by term end, newest first
+
+Per Isaac: "reach out to the customers that are the newest first and then roll into the older ones."
+
+- Eligible order is now: follow-ups that are due; then customers whose term has not ended yet (they enter the board two
+  months before the end), soonest end first; then customers past their term, most recently ended first.
+- The earlier grouping (first contract ending, just out of contract, later contract ending, long-term) and the
+  "no autopay first" tiebreak are no longer applied. Found while answering this: "first contract" was read as a
+  customer life of 14 months or less, so an 18- or 24-month customer still inside their term ranked below customers
+  already past theirs.
+- Who is on the board did not change: contract plans from two months before the term ends onward, minus renewed
+  customers and anyone 31+ days past due. The cool-down for cards tried in the last two days and the later-follow-up
+  lane are unchanged.
