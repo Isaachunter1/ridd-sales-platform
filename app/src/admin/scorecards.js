@@ -993,9 +993,9 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       };
       let body;
       if (S.plan) body = [
-        el('div', {}, lab('How the score adds up'), inputs(
+        el('div', {}, lab('How the score adds up'), oneRow(
           ...(tpl.metrics || []).map(x => { const v = sc && sc.breakdown ? sc.breakdown[x.id] : null; return pill(x.label + ' ' + Math.round(x.weight * 100) + '%' + (Number.isFinite(v) ? ' \u00b7 ' + fmtScore(v, 1) : ' \u00b7 not scored'), Number.isFinite(v) ? toneOf(v) : ''); }),
-          hint('each score \u00d7 its weight, added up'))),
+          )),
         el('div', {}, lab('Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
         el('div', {}, lab('Focus areas — these carry into the coaching session'), focusBox),
         el('div', {}, lab('Action items — open ones carry into the next meeting'), itemsBox),
@@ -1004,15 +1004,15 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'worked out from the counts below')),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: scorecardBand(attScore).color } }, fmtScore(attScore, 1))),
+        // What each one costs sits under the score on one row (per Isaac, Dec 3), the counts below it.
+        (() => { const wd = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
+          return oneRow(...(att.penalties || []).map(pn => { const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0); const n = Number((card.attendance || {})[pn.id] || 0);
+            return pill(pn.label + ' \u2212' + (Math.round(each * 10) / 10) + ' each' + (n ? ' \u00b7 ' + n + ' this month' : ''), n ? 'bad' : ''); })); })(),
         ...(att.penalties || []).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined;
           return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs' }, pn.label),
             numBox(Number.isFinite(Number(v)) && v !== '' && v != null ? String(v) : '', { step: '1', placeholder: '0',
               onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2[pn.id] = e.target.value === '' ? 0 : Number(e.target.value); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); }),
-        (() => { const wd = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
-          return inputs(...(att.penalties || []).map(pn => { const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0); const n = Number((card.attendance || {})[pn.id] || 0);
-            return pill(pn.label + ' \u2212' + (Math.round(each * 10) / 10) + ' each' + (n ? ' \u00b7 ' + n + ' this month' : ''), n ? 'bad' : ''); }),
-            hint('starts at 100' + (wd ? ' \u00b7 ' + wd + ' working days this month' : '') + ' \u00b7 none of these is a perfect score')); })(),
-        el('div', {}, lab('What happened and what we agreed'), noteBox(S.label, 'Why the tardies or call-outs happened, and what changes…'))];
+        el('div', {}, lab('Overview'), noteBox(S.label, 'Why the tardies or call-outs happened, and what changes…'))];
       else if (S.rate) {
         // Close rate / save rate: the rate goes in, the zones give the score. Inside Sales close rate comes from Plaibook
         // and cannot be typed over; where there is no calculated rate (Loyalty saves, no Plaibook seat) the lead enters it.
@@ -1039,11 +1039,11 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               : el('div', { class: 'text-lg font-black tabular-nums' }, auto + '%'),
             zone ? el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: zone.bg, color: zone.color } }, zone.label) : null,
             score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums' }, fmtScore(score, 1))) : null),
-          el('div', { class: 'flex items-center gap-1.5 flex-wrap text-[10px]' },
+          el('div', { class: 'flex items-center gap-1 text-[10px] whitespace-nowrap', style: { overflowX: 'auto' } },
             ...SCORECARD_ZONES.slice().reverse().map((z, i, all) => { const hi = all[i + 1] ? all[i + 1].min : null, lo = Number.isFinite(z.min) ? z.min : 0;
-              return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
+              return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold shrink-0', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
-            el('span', { class: 'text-muted-' }, '60% or better is a perfect score')),
+            ),
           el('div', {}, lab('Overview'), noteBox(S.label, S.key === 'close_pct' ? 'Plaibook AI Overview' : 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
       } else {
         // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.
@@ -1059,7 +1059,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
         fromCalls ? (S.key === 'audit'
           ? oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(sec.label + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }))
-          : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })), hint('only calls where an account was created'))) : null,
+          : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })))) : null,
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
         el('div', {}, lab('Overview'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
       }
