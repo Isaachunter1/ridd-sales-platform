@@ -12467,7 +12467,7 @@ const SCORECARD_DEFAULT_TEMPLATE = {
   metrics: [
     { id: 'close_pct',  label: 'Close %',              weight: 0.35, source: 'manual' },
     { id: 'audit',      label: 'Call Audits',          weight: 0.30, source: 'manual' },
-    { id: 'accuracy',   label: 'Accuracy Score',       weight: 0.20, source: 'manual' },
+    { id: 'accuracy',   label: 'Accuracy',             weight: 0.20, source: 'manual' },
     { id: 'attendance', label: 'Attendance Score',     weight: 0.15, source: 'attendance' },
   ],
   attendance: {
@@ -12519,7 +12519,7 @@ const SCORECARD_LOYALTY_DEFAULT_TEMPLATE = {
   metrics: [
     { id: 'save_pct',   label: 'Save %',               weight: 0.35, source: 'manual' },
     { id: 'audit',      label: 'Call Audits',          weight: 0.30, source: 'manual' },
-    { id: 'accuracy',   label: 'Accuracy Score',       weight: 0.20, source: 'manual' },
+    { id: 'accuracy',   label: 'Accuracy',             weight: 0.20, source: 'manual' },
     { id: 'attendance', label: 'Attendance Score',     weight: 0.15, source: 'attendance' },
   ],
   attendance: {
@@ -12568,6 +12568,7 @@ function getScorecardTemplate(dept = 'inside_sales') {
   };
   // "Audit Score (Calls)" is "Call Audits" (per Isaac, Dec 3) — also in a saved template that still has the old default name.
   merged.metrics = (merged.metrics || []).map(m => m && m.id === 'audit' && m.label === 'Audit Score (Calls)' ? { ...m, label: 'Call Audits' } : m);
+  merged.metrics = merged.metrics.map(m => m && m.id === 'accuracy' && m.label === 'Accuracy Score' ? { ...m, label: 'Accuracy' } : m);   // "Accuracy Score" is "Accuracy" (per Isaac, Dec 3)
   // One-time migration: a saved template still carrying the ORIGINAL default
   // weights (15/25/25/35) was never customized — upgrade it to the new
   // close-heavy split. Custom weights are always left alone.

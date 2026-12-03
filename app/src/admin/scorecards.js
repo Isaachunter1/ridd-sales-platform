@@ -590,7 +590,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           canEditNow ? el('button', {
             class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold shrink-0',
             style: { borderColor: 'var(--accent)', color: 'var(--accent)', background: 'transparent', cursor: 'pointer' },
-            title: 'Write the call rollup into the Call Audits and Accuracy Score metrics above',
+            title: 'Write the call rollup into the Call Audits and Accuracy metrics above',
             onclick: () => {
               if (_roll.call != null) draft.metrics.audit = Number(_roll.call.toFixed(1));
               if (_roll.accuracy != null) draft.metrics.accuracy = Number(_roll.accuracy.toFixed(1));
@@ -752,7 +752,7 @@ async function deleteScorecardMeeting(id) {
 // ("Close %:" on its own line, then the note); anything not under a known heading is "other".
 function _mtgNotesParse(txt, labels) {
   const buf = { _other: [] }; let cur = '_other';
-  const OLD = { 'Audit Score (Calls):': 'Call Audits' };   // headings saved before a metric was renamed
+  const OLD = { 'Audit Score (Calls):': 'Call Audits', 'Accuracy Score:': 'Accuracy' };   // headings saved before a metric was renamed
   String(txt || '').split('\n').forEach(line => { const t = line.trim(); const hit = labels.find(l => t === l + ':') || (OLD[t] && labels.includes(OLD[t]) ? OLD[t] : null); if (hit) { cur = hit; buf[cur] = buf[cur] || []; } else (buf[cur] = buf[cur] || []).push(line); });
   const out = {}; for (const k of Object.keys(buf)) out[k] = buf[k].join('\n').trim(); return out;
 }
