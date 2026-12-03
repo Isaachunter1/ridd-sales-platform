@@ -3818,8 +3818,12 @@ function viewNrlaPublic() {
       el('div', { class: 'comp-landing-pad comp-landing-top', style: { paddingBottom: '24px' } },
         eyebrow('01 / Competitions \u00b7 ' + repTypeTab),
         el('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-6 mt-3 items-start' },
-          el('div', { style: { fontFamily: 'var(--font-display)', fontSize: 'clamp(56px, 9vw, 128px)', lineHeight: '.9', letterSpacing: '.01em', textTransform: 'uppercase', color: ink } },
-            'Built to', el('br'), 'break', el('br'), el('span', { style: { color: 'var(--accent)' } }, 'records.')),
+          el('div', { style: { fontFamily: 'var(--font-display)', fontSize: 'clamp(56px, 9vw, 128px)', lineHeight: '.9', letterSpacing: '.01em', textTransform: 'uppercase', color: ink, userSelect: 'none', WebkitUserSelect: 'none', paddingLeft: '.1em' } },
+            'Built to', el('br'), 'break', el('br'),
+            // "records." sits on an orange block (per Isaac, Dec 3). An inline-block the height of its own line, so it
+            // never runs up over "break"; the headline is not selectable, because the orange text-selection colour on
+            // these tight lines painted over the words above.
+            el('span', { style: { display: 'inline-block', background: 'var(--accent)', color: '#111', lineHeight: '.9', padding: '.05em .1em .01em', marginTop: '.07em', marginLeft: '-.1em' } }, 'records.')),
           el('div', {},
             el('div', { class: 'leading-relaxed comp-landing-copy', style: { ...mono, color: 'var(--text)', maxWidth: '520px' } },
               el('p', { class: 'mb-4' }, 'Every board on these pages is pulled live from the company database. If a number changes in FieldRoutes, it changes here.'),
