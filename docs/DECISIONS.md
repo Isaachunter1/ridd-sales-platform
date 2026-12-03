@@ -1174,3 +1174,9 @@ Per Isaac: the term-end text was cutting the customer's name off and tenure coul
 a line that was being cut). The name now has the top line with the chips and wraps instead of cutting. The line under
 it reads "#id · Office · Tenure: 18mo" on the left and the term end on the right. Tenure is unchanged: months since
 the initial service date of the earliest plan the customer still has (earliest plan of any kind if none is active).
+
+## 2026-12-03 — Renewals card: customer # top right, ACV bottom right
+
+Per Isaac. The customer # moved from the second line to the top right of the card; the plan's annual value moved from
+the service line to the bottom right, beside the phone number, labelled ACV. Same number as before (the plan's ARV),
+only its place and label changed.

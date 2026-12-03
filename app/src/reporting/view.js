@@ -1120,14 +1120,14 @@ function reportingRenewals(srcRows, opts) {
         x.crm ? null : _renewalClaimChip(x.id),
         verifyChip(x, g),
         x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? '✓ FieldRoutes' + (g.worked_by ? ' · ' + g.worked_by.split(' ')[0] : '') : 'CRM')
-          : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
+          : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null),
+        // Customer # top right, ACV bottom right (per Isaac, Dec 3).
+        el('span', { class: 'text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0', style: { color: 'var(--text-muted)' }, title: 'FieldRoutes customer #' }, '#' + x.id)),
       el('div', { class: 'flex items-baseline justify-between flex-wrap', style: { columnGap: '8px', rowGap: '2px' } },
-        el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '#' + x.id + ' · ' + _titleCaseWords(x.office),
+        el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, _titleCaseWords(x.office),
           _custTenureLabel(x.id) ? el('span', { class: 'font-bold', style: { color: 'var(--text)' }, title: 'Time since their initial service date' }, ' · ' + _custTenureLabel(x.id)) : null),
         el('span', { class: 'text-[10px] font-bold whitespace-nowrap', style: { color: endColor } }, endTxt)),
-      el('div', { class: 'flex items-center justify-between gap-2 text-[11px]' },
-        el('span', { class: 'truncate', style: { color: 'var(--text-muted)' } }, x.svc),
-        el('span', { class: 'font-bold tabular-nums shrink-0' }, fmt.usd0(x.arv))),
+      el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, x.svc),
       // ("no signed agreement" is off the card per Isaac, Dec 1 — it showed on a customer who does have one.)
       (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
       g._unconfirmed ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
@@ -1135,7 +1135,8 @@ function reportingRenewals(srcRows, opts) {
       el('div', { class: 'flex items-center justify-between gap-2' },
         x.phone ? phoneCopyEl(x.phone, 'text-[12px] font-black')
                 : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'),
-        laneLine),
+        el('div', { class: 'flex items-center gap-2 shrink-0' }, laneLine,
+          el('span', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap', title: 'Annual contract value of this plan' }, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider', style: { color: 'var(--text-subtle)' } }, 'ACV '), fmt.usd0(x.arv)))),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
         // How did the call go? — the outcomes, full width. The stage menu and the "Log the call" button are gone (per
         // Isaac, Dec 3): an outcome IS the stage move, and it counts the attempt. Drag still moves a card by hand.
