@@ -1102,3 +1102,10 @@ Isaac had a customer open on the Loyalty tab and Jackson Brooks's board did not 
 ## "Reviewed with rep" is a column on the Scorecards table (Dec 3)
 
 Per Isaac: the "Reviewed with agent" button left the scorecard's footer. The board has a "Reviewed with rep" column with a tick box per rep. Ticking stamps the date of that month's review meeting when one is logged (today otherwise) and who ticked it, and shows as a checked date; clicking the date clears it. Same stored stamp as before. The scorecard shows it read-only.
+
+## Scorecards table and review: reviewed per meeting, focus areas, one plan box (Dec 3)
+
+- **"Reviewed with agent" is per meeting.** They meet twice a month, so the single column is gone. In the Review and Coaching columns a logged meeting shows a tick box and its date; ticking stamps "reviewed with agent" for that meeting (the meeting's date, who ticked). Stored on the month's scorecard: the review's stamp as before (`reviewed.on / by`), the coaching session's beside it (`reviewed.coaching`).
+- **Open items column → Focus areas.** The table shows the focus areas the lead picked on the review's Overview step (first two, "+n" for more).
+- **Focus areas and action items are one box** in the review's Overview step and the coaching form: each focus area is a heading with its action items under it. An action item remembers its focus area (`focus` on the item) and keeps it when it carries to the next meeting. Items with no focus area (older ones, or added loose) sit under "Other action items". The meeting still saves `focus` and `action_items`; no table change.
+- "The story so far" is gone from the 1:1 pop-up.

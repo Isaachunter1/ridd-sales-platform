@@ -456,7 +456,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           (rv.focus || []).length ? el('div', {}, noteLab('Focus areas'), el('div', { class: 'flex flex-wrap gap-1.5' }, ...rv.focus.map(f => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A' } }, f)))) : null,
           rv.notes ? el('div', {}, noteLab('Overview by metric'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.notes)) : null,
           rv.wins ? el('div', {}, noteLab('Wins'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.wins)) : null,
-          rvItems.length ? el('div', {}, noteLab('Action items'), ...rvItems.map(a => el('div', { class: 'text-xs', style: { color: a.done ? 'var(--text-muted)' : 'var(--text)', textDecoration: a.done ? 'line-through' : 'none' } }, (a.done ? '\u2713 ' : '\u2022 ') + a.text))) : null,
+          rvItems.length ? el('div', {}, noteLab('Action items'), ...rvItems.map(a => el('div', { class: 'text-xs', style: { color: a.done ? 'var(--text-muted)' : 'var(--text)', textDecoration: a.done ? 'line-through' : 'none' } }, (a.done ? '\u2713 ' : '\u2022 ') + (a.focus ? a.focus + ': ' : '') + a.text))) : null,
           !(rv.focus || []).length && !rv.notes && !rv.wins && !rvItems.length ? el('div', { class: 'text-[11px] text-muted-' }, 'The review was logged with no notes.') : null)
         : el('div', { class: 'text-[11px] text-muted-' }, 'No performance review is logged for this month yet. Its notes show here once it is.'),
       // Notes typed on the scorecard before this change stay readable.
@@ -469,7 +469,8 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
       el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' },
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           // "Reviewed with agent" is ticked on the board's table now (per Isaac, Dec 3); here it only reads back.
-          draft.reviewed ? el('span', { class: 'text-[11px] font-semibold', style: { color: '#3E5A3A' } }, '\u2611 Reviewed with rep ' + fmt.dateShort(draft.reviewed.on) + (draft.reviewed.by ? ' \u00b7 ' + draft.reviewed.by : '')) : null,
+          draft.reviewed && (draft.reviewed.on || draft.reviewed.coaching) ? el('span', { class: 'text-[11px] font-semibold', style: { color: '#3E5A3A' } }, '\u2611 Reviewed with agent \u00b7 '
+            + [draft.reviewed.on ? 'review ' + fmt.dateShort(draft.reviewed.on) : '', draft.reviewed.coaching && draft.reviewed.coaching.on ? 'coaching ' + fmt.dateShort(draft.reviewed.coaching.on) : ''].filter(Boolean).join(' \u00b7 ')) : null,
           canEdit && !locked ? el('button', {
             class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border transition hover:brightness-95',
             style: { borderColor: 'var(--accent)', color: 'var(--accent)' },
@@ -658,7 +659,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
   const startNew = (kind, forPeriod) => {
     const ms = meetingsFor(profile.id);
     const prev = ms[0];
-    const carried = prev ? (prev.action_items || []).filter(a => a && !a.done).map(a => ({ text: a.text, done: false, carried_from: prev.meeting_date, carried_count: (a.carried_count || 0) + 1 })) : [];
+    const carried = prev ? (prev.action_items || []).filter(a => a && !a.done).map(a => Object.assign({ text: a.text, done: false, carried_from: prev.meeting_date, carried_count: (a.carried_count || 0) + 1 }, a.focus ? { focus: a.focus } : {})) : [];
     // Logged from the board for another month (per Isaac, Nov 9): the meeting lands in that month (its first day).
     const now = _mtgIso(new Date());
     const today = forPeriod && forPeriod !== now.slice(0, 7) ? forPeriod + '-01' : now;
@@ -676,29 +677,38 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       placeholder: ph, value: m[key] || '', oninput: (e) => { m[key] = e.target.value; },
     }, rows ? { rows } : { type: 'text' }));
     const focusSuggest = [...new Set([...(tpl.metrics || []).map(x => x.label), ...meetingsFor(profile.id).flatMap(x => x.focus || [])])];
-    const focusBox = el('div', { class: 'flex flex-wrap gap-1.5 items-center' });
-    const drawFocus = () => {
-      focusBox.innerHTML = '';
-      (m.focus || []).forEach((f, i) => focusBox.append(el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A' } }, f,
-        el('button', { class: 'text-[11px] leading-none', onclick: () => { m.focus.splice(i, 1); drawFocus(); } }, '×'))));
-      focusSuggest.filter(s => !(m.focus || []).includes(s)).slice(0, 8).forEach(s => focusBox.append(el('button', {
-        class: 'rounded-full px-2 py-0.5 text-[10px] border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
-        onclick: () => { (m.focus = m.focus || []).push(s); drawFocus(); } }, '+ ' + s)));
-      focusBox.append(el('input', { type: 'text', placeholder: 'Add focus…', class: 'rounded-full border px-2 py-0.5 text-[10px]', style: { borderColor: 'var(--border-2)', width: '110px' },
-        onkeydown: (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); (m.focus = m.focus || []).push(e.target.value.trim()); drawFocus(); } } }));
+    // Focus areas and action items are one thing (per Isaac, Dec 3): each focus area is a heading with the action items
+    // that serve it underneath. An action item remembers its focus area (a.focus); ones with none — carried over from
+    // before this, or added loose — sit under "Other action items". The meeting still saves `focus` and `action_items`.
+    const planBox = el('div', { class: 'flex flex-col gap-2' });
+    const drawPlan = () => {
+      planBox.innerHTML = '';
+      m.focus = m.focus || []; m.action_items = m.action_items || [];
+      const itemRow = (a) => el('div', { class: 'flex items-center gap-2' },
+        el('input', { type: 'checkbox', checked: !!a.done, title: 'Done', style: { accentColor: 'var(--accent)' }, onchange: (e) => { a.done = e.target.checked; } }),
+        el('input', { type: 'text', value: a.text || '', placeholder: 'What the rep will do, in a way you can check\u2026', class: 'flex-1 rounded-lg border px-2.5 py-1 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, oninput: (e) => { a.text = e.target.value; } }),
+        a.carried_from ? el('span', { class: 'text-[9px] uppercase tracking-wider font-bold whitespace-nowrap', style: { color: '#A9441F' }, title: 'Open item carried from the ' + _mtgFmt(a.carried_from) + ' meeting' }, 'carried' + (a.carried_count >= 2 ? ' \u00d7' + a.carried_count : '')) : null,
+        el('button', { class: 'text-xs text-muted-', title: 'Remove this action item', onclick: () => { const i = m.action_items.indexOf(a); if (i >= 0) m.action_items.splice(i, 1); drawPlan(); } }, '\u00d7'));
+      const addBtn = (f) => el('button', { class: 'self-start text-[11px] font-semibold', style: { color: 'var(--accent)' },
+        onclick: () => { const a = { text: '', done: false }; if (f) a.focus = f; m.action_items.push(a); drawPlan(); setTimeout(() => { const box = planBox.querySelector('[data-focus="' + (f || '') + '"]'); const t = box ? box.querySelectorAll('input[type=text]') : []; if (t.length) t[t.length - 1].focus(); }, 0); } }, '+ Action item');
+      const group = (f, title, removable) => { const items = m.action_items.filter(a => f ? a.focus === f : (!a.focus || !m.focus.includes(a.focus)));
+        return el('div', { class: 'rounded-lg border p-2 flex flex-col gap-1.5', 'data-focus': f || '', style: { borderColor: 'var(--border)', background: 'var(--card)' } },
+          el('div', { class: 'flex items-center gap-2' },
+            f ? el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-bold', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A' } }, title) : el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, title),
+            el('span', { class: 'text-[10px] text-muted-' }, items.length ? items.filter(a => !a.done).length + ' open' : 'no action items yet'),
+            removable ? el('button', { class: 'ml-auto text-xs text-muted-', title: 'Remove this focus area (its action items move to Other)', onclick: () => { m.focus = m.focus.filter(x => x !== f); drawPlan(); } }, '\u00d7') : null),
+          ...items.map(itemRow), addBtn(f)); };
+      m.focus.forEach(f => planBox.append(group(f, f, true)));
+      const loose = m.action_items.filter(a => !a.focus || !m.focus.includes(a.focus));
+      if (loose.length || !m.focus.length) planBox.append(group('', m.focus.length ? 'Other action items' : 'Action items', false));
+      // Add a focus area: the scorecard's metrics and anything used before, or type one.
+      planBox.append(el('div', { class: 'flex flex-wrap gap-1.5 items-center' },
+        el('span', { class: 'text-[10px] text-muted-' }, 'Add a focus area:'),
+        ...focusSuggest.filter(x => !m.focus.includes(x)).slice(0, 8).map(x => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { m.focus.push(x); drawPlan(); } }, '+ ' + x)),
+        el('input', { type: 'text', placeholder: 'Type one\u2026', class: 'rounded-full border px-2 py-0.5 text-[10px]', style: { borderColor: 'var(--border-2)', width: '110px' },
+          onkeydown: (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); const v = e.target.value.trim(); if (!m.focus.includes(v)) m.focus.push(v); drawPlan(); } } })));
     };
-    drawFocus();
-    const itemsBox = el('div', { class: 'flex flex-col gap-1.5' });
-    const drawItems = () => {
-      itemsBox.innerHTML = '';
-      (m.action_items || []).forEach((a, i) => itemsBox.append(el('div', { class: 'flex items-center gap-2' },
-        el('input', { type: 'checkbox', checked: !!a.done, style: { accentColor: 'var(--accent)' }, onchange: (e) => { a.done = e.target.checked; } }),
-        el('input', { type: 'text', value: a.text || '', class: 'flex-1 rounded-lg border px-2.5 py-1 text-xs', style: { borderColor: 'var(--border-2)' }, oninput: (e) => { a.text = e.target.value; } }),
-        a.carried_from ? el('span', { class: 'text-[9px] uppercase tracking-wider font-bold whitespace-nowrap', style: { color: '#A9441F' }, title: 'Open item carried from the ' + _mtgFmt(a.carried_from) + ' meeting' }, 'carried' + (a.carried_count >= 2 ? ' ×' + a.carried_count : '')) : null,
-        el('button', { class: 'text-xs text-muted-', onclick: () => { m.action_items.splice(i, 1); drawItems(); } }, '×'))));
-      itemsBox.append(el('button', { class: 'self-start text-[11px] font-semibold', style: { color: 'var(--accent)' }, onclick: () => { (m.action_items = m.action_items || []).push({ text: '', done: false }); drawItems(); setTimeout(() => { const t = itemsBox.querySelectorAll('input[type=text]'); if (t.length) t[t.length - 1].focus(); }, 0); } }, '+ Action item'));
-    };
-    drawItems();
+    drawPlan();
     // ── Performance review: the SCORE lives here (per Isaac). Period
     // defaults to the meeting's month; any prior / future month can be
     // picked. Inputs write straight to that month's scorecard.
@@ -719,7 +729,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         (rv.focus || []).length ? el('div', {}, lab('Focus areas agreed'), el('div', { class: 'flex flex-wrap gap-1.5' }, ...rv.focus.map(f => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A' } }, f)))) : null,
         rv.notes ? el('div', {}, lab('What the numbers said'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.notes)) : null,
         rv.wins ? el('div', {}, lab('Wins'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.wins)) : null,
-        items.length ? el('div', {}, lab('Action items from the review \u00b7 ' + openN + ' still open'), ...items.map(a => el('div', { class: 'text-xs', style: { color: a.done ? 'var(--text-muted)' : 'var(--text)', textDecoration: a.done ? 'line-through' : 'none' } }, (a.done ? '\u2713 ' : '\u2022 ') + a.text))) : null,
+        items.length ? el('div', {}, lab('Action items from the review \u00b7 ' + openN + ' still open'), ...items.map(a => el('div', { class: 'text-xs', style: { color: a.done ? 'var(--text-muted)' : 'var(--text)', textDecoration: a.done ? 'line-through' : 'none' } }, (a.done ? '\u2713 ' : '\u2022 ') + (a.focus ? a.focus + ': ' : '') + a.text))) : null,
         !(rv.focus || []).length && !rv.notes && !rv.wins && !items.length ? el('div', { class: 'text-[11px] text-muted-' }, 'The review was logged with nothing written in it.') : null);
     };
     const saveBtn = () => el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
@@ -824,8 +834,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           ...(tpl.metrics || []).map(x => { const v = sc && sc.breakdown ? sc.breakdown[x.id] : null; return pill(x.label + ' ' + Math.round(x.weight * 100) + '%' + (Number.isFinite(v) ? ' \u00b7 ' + fmtScore(v, 1) : ' \u00b7 not scored'), Number.isFinite(v) ? toneOf(v) : ''); }),
           )),
         el('div', {}, lab('Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
-        el('div', {}, lab('Focus areas — these carry into the coaching session'), focusBox),
-        el('div', {}, lab('Action items — open ones carry into the next meeting'), itemsBox),
+        el('div', {}, lab('Focus areas and action items \u2014 these carry into the coaching session'), planBox),
         el('div', {}, lab('Anything else'), noteBox('_other', 'Other notes from the review…', 2))];
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },
@@ -925,8 +934,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       fromReview(),
       el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'review' ? 'Metric review — what the numbers said and why' : 'What we worked on'), inp('notes', m.kind === 'review' ? 'Where they landed vs the template, what drove it, what we agreed to change…' : 'Training covered, role-plays, calls reviewed, what to practise…', 4)),
       el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, 'Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'coaching' ? 'Focus areas \u2014 carried from the review, change them if the plan changed' : 'Focus areas'), focusBox),
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'coaching' ? 'Action items \u2014 open ones from the last meeting are here; tick what got done' : 'Action items — open ones carry into the next meeting'), itemsBox),
+      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'coaching' ? 'Focus areas and action items \u2014 carried from the review; tick what got done' : 'Focus areas and action items'), planBox),
       el('div', { class: 'flex items-center gap-2 pt-1' }, saveBtn(), cancelBtn()));
   };
 
@@ -986,9 +994,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           title: kv.desc, onclick: () => startNew(kk) }, '+ ' + kv.label)),
         el('span', { class: 'text-[11px] text-muted-' }, cad.coachingThisMonth ? 'Coaching 1:1 done for this month.' : 'This month\u2019s coaching 1:1 hasn\u2019t been logged yet.')) : null,
       editing ? el('div', { class: 'mb-4' }, form()) : null,
-      el('div', { class: 'card p-4 mb-4', style: { background: 'var(--card-2)' } },
-        el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1.5', style: { color: 'var(--text-subtle)' } }, 'The story so far'),
-        ...meetingInsights(profile, tpl).map(t => el('div', { class: 'text-xs leading-relaxed' }, '• ' + t))),
+      // ("The story so far" was removed per Isaac, Dec 3.)
       timeline()].filter(Boolean));
   };
   // Open straight into the form (per Isaac): review by default, coaching
