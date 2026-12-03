@@ -1109,3 +1109,7 @@ Per Isaac: the "Reviewed with agent" button left the scorecard's footer. The boa
 - **Open items column → Focus areas.** The table shows the focus areas the lead picked on the review's Overview step (first two, "+n" for more).
 - **Focus areas and action items are one box** in the review's Overview step and the coaching form: each focus area is a heading with its action items under it. An action item remembers its focus area (`focus` on the item) and keeps it when it carries to the next meeting. Items with no focus area (older ones, or added loose) sit under "Other action items". The meeting still saves `focus` and `action_items`; no table change.
 - "The story so far" is gone from the 1:1 pop-up.
+
+## Each meeting is logged with its meeting date and a reviewed mark (Dec 3)
+
+Per Isaac: the review and the coaching session each need a meeting date and a "reviewed" logged. Beside Log meeting (the last step of the review, the foot of the coaching form) there is a Meeting date (defaults to today, can be set to the day it happened — this reverses the earlier removal of the date box) and a "Reviewed with agent" box, ticked by default. Logging with it ticked stamps reviewed-with-agent for that meeting, with the meeting date, on the month's scorecard — the same stamp the tick on the Scorecards table sets, so the table shows the box ticked and the date as soon as the meeting is logged.

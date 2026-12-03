@@ -644,6 +644,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
   const modal = el('div', { class: 'card w-full max-w-3xl p-6 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
   overlay.append(modal);
   let editing = null;
+  let metTick = true, metFor = null;   // "Reviewed with agent" tick on the meeting being logged (on by default)
   let rvOvOpen = null;   // the rate metric whose manual-override box is open
   let rvStep = 0, rvNotes = {}, rvFor = null;   // the stepped performance review: which step, its per-metric notes, and the meeting they belong to
 
@@ -737,8 +738,26 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         if (!m.meeting_date) { toast('Pick a date', 'warn'); return; }
         m.action_items = (m.action_items || []).filter(a => a && String(a.text || '').trim());
         const sc = scoreFor(m.period); m.score_snapshot = sc ? sc.final : null;
-        if (await saveScorecardMeeting(m)) { editing = null; toast('Meeting logged', 'success'); render(); if (state.view === 'scorecards') mountApp(); }
+        const stampReviewed = metTick, kind0 = m.kind, period0 = m.period, day0 = String(m.meeting_date).slice(0, 10);
+        if (await saveScorecardMeeting(m)) {
+          // Logging the meeting with the box ticked stamps "reviewed with agent" for that meeting on the month's scorecard,
+          // with the meeting date — the same stamp the tick on the Scorecards table sets.
+          if (stampReviewed) { const c0 = (state._scorecardData || {})[profile.id + '|' + period0] || {}, r0 = Object.assign({}, c0.reviewed || {}), by0 = (state.profile && state.profile.full_name) || '';
+            if (kind0 === 'coaching') r0.coaching = { on: day0, by: by0 }; else { r0.on = day0; r0.by = by0; }
+            scorecardUpsertCard(profile.id, period0, { reviewed: r0 }); }
+          editing = null; toast('Meeting logged', 'success'); render(); if (state.view === 'scorecards') mountApp();
+        }
       } }, m.id ? 'Save changes' : 'Log meeting');
+    // The day they met, and whether it was gone over with the agent (per Isaac, Dec 3 — each of the two meetings needs
+    // a meeting date and a reviewed mark). The date defaults to today and can be set back to the day it happened.
+    if (metFor !== m) { metFor = m; const c1 = (state._scorecardData || {})[profile.id + '|' + m.period] || {}, r1 = c1.reviewed || {}; metTick = m.id ? !!(m.kind === 'coaching' ? r1.coaching : r1.on) : true; }
+    const metRow = () => el('div', { class: 'flex items-center gap-2 flex-wrap text-[11px]' },
+      el('label', { class: 'font-semibold', for: 'mtg-date' }, 'Meeting date'),
+      el('input', { id: 'mtg-date', type: 'date', value: String(m.meeting_date || '').slice(0, 10), class: 'rounded-lg border px-2 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
+        onchange: (e) => { m.meeting_date = e.target.value; if (m.kind === 'coaching' && e.target.value) m.period = String(e.target.value).slice(0, 7); } }),
+      el('label', { class: 'inline-flex items-center gap-1.5 cursor-pointer font-semibold' },
+        el('input', { type: 'checkbox', checked: metTick, style: { width: '15px', height: '15px', accentColor: 'var(--accent)' }, onchange: (e) => { metTick = e.target.checked; } }),
+        'Reviewed with agent'));
     const cancelBtn = () => el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { editing = null; render(); } }, 'Cancel');
     const k = MEETING_KINDS[m.kind];
     // ── Performance review, in steps (per Isaac, Dec 3): one bar per scorecard metric across the top (Close %, Audit
@@ -913,6 +932,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', { class: 'rounded-lg border p-3 flex flex-col gap-3', style: { borderColor: 'var(--border)', background: 'var(--card)' } }, ...body),
         el('div', { class: 'flex items-center gap-2 pt-1 flex-wrap' },
           rvStep > 0 ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { rvStep--; render(); } }, '← Back') : null,
+          last ? metRow() : null,
           last ? saveBtn() : el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { rvStep++; render(); } }, 'Next: ' + steps[rvStep + 1].label + ' →'),
           cancelBtn(),
           el('button', { class: 'ml-auto text-[11px] font-semibold', style: { color: 'var(--accent)' },
@@ -929,13 +949,12 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { color: 'var(--text)', borderColor: 'var(--border-2)' },
           title: 'Open ' + (profile.full_name || 'this rep') + '\u2019s player card',
           onclick: () => openDashboardPlayerCard(profile.id) }, 'Player card'),
-        // (The date box is gone per Isaac, Dec 3: a meeting is dated the day it is logged.)
-        el('span', { class: 'text-[11px] text-muted-' }, _mtgFmt(m.meeting_date))),
+        el('span', { class: 'text-[11px] text-muted-' }, k.desc)),
       fromReview(),
       el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'review' ? 'Metric review — what the numbers said and why' : 'What we worked on'), inp('notes', m.kind === 'review' ? 'Where they landed vs the template, what drove it, what we agreed to change…' : 'Training covered, role-plays, calls reviewed, what to practise…', 4)),
       el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, 'Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
       el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'coaching' ? 'Focus areas and action items \u2014 carried from the review; tick what got done' : 'Focus areas and action items'), planBox),
-      el('div', { class: 'flex items-center gap-2 pt-1' }, saveBtn(), cancelBtn()));
+      el('div', { class: 'flex items-center gap-2 pt-1 flex-wrap' }, metRow(), saveBtn(), cancelBtn()));
   };
 
   const timeline = () => {
