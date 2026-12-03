@@ -1031,3 +1031,14 @@ Isaac wants a perfect score to be objective. His zones for both close rate (Insi
 - **Rep matching.** RevHawk names reps by its own user id and the dataset has no RevHawk user table. Each id is matched to the FieldRoutes employee who left same-day notes on the saved customers. A match under 50% of the user's saves is dropped and logged, never guessed (the weakest real one today is 69%).
 - **New server job** `loyalty-save-rates` (every 3 hours): `server/services/pay/jobs/loyalty-save-rates.js`, SQL in `functions/fetchSaveRates.sql`, shape and tests in `functions/saveRates.js` / `server/test/loyalty-save-rates.test.js`. Writes `app_settings.save_rates` for this month and the two before; older months stay as written. Code-owner path: needs Isaac's review and a Cloud Run deploy. Until it runs, the scorecard has no calculated save rate and the lead types it.
 - **Manual override** (Isaac: "just in case the numbers are off or aren't up to date"). On Close % and Save %, whoever can edit the scorecard can type a rate over the calculated one. It is stored beside the metric with who and when (`<metric>_override`, `<metric>_override_by`), shown as "Manual override by …, calculated is X%", and one click puts the calculated number back. An override wins until cleared.
+
+## Review steps show what goes into each number; "Plan" is "Overview" (Dec 3)
+
+Per Isaac, like the zone chips on close rate. Each step has a row of chips under the number:
+
+- Audit Score: the audit sheet's sections with their weights (and the month's average per section once calls are audited); 5 calls, Yes on every line is a perfect score.
+- Accuracy Score: the accuracy lines, each with its average across the audited calls.
+- Attendance: each penalty and what one occurrence costs this month (a tardy costs one working day's share), red when there are any; none is a perfect score.
+- Overview (was Plan): each metric's weight and current score, and how they add up.
+
+Display only; all values are read from the template, the audit sheet and the existing calculations.
