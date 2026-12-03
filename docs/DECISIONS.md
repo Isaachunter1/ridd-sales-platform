@@ -1151,3 +1151,19 @@ Per Isaac, Dec 3: "scorecards are done once the review is complete and the meeti
 - Annual view: reps are ranked within their department by the year score, top first; equal scores share a rank, a rep
   with no score has no rank. Dollar amounts are to be assigned later by Isaac; none are in the app.
 - A stray "null" on the annual review pop-up is gone.
+
+## 2026-12-03 — Annual review: each scorecard section averaged for the year, one talking point each
+
+Per Isaac, Dec 3: "take the averages of all their scores and use each section as a talking point."
+
+- The annual review lists each scorecard section (Close % or Save %, Call Audits, Accuracy, Attendance) with its
+  average for the year, the twelve monthly values and a notes box. Notes are saved in the review's `notes` under the
+  section's name.
+- Each save of a monthly scorecard now also stores that month's section scores and the close / save rate behind them
+  (`scorecard_cards.data.breakdown` / `.rates`, no table change), so a past month is read back as it was saved and is
+  not re-derived from live Plaibook or RevHawk numbers.
+- A month saved before this has no stored breakdown. It is rebuilt only from what was saved: the typed number, the
+  attendance counts, and that month's audited calls. A section with nothing saved for a month is left out of its
+  average, never counted as 0. For those older months the section averages may therefore not add up exactly to the
+  month's saved final score.
+- No monthly score, weight or scoring rule changed.

@@ -12948,14 +12948,16 @@ function saveScorecardCardCloud(profileId, period, dept, tpl) {
   if (typeof supabase === 'undefined' || !supabase) return;
   const card = (state._scorecardData || {})[profileId + '|' + period];
   if (!card) return;
-  let final = null;
+  let final = null, secBreakdown = null, secRates = null;
   try {
     const sc = computeScorecardScore(card, tpl, period, profileId);
-    if (sc && sc.coverage > 0) final = Number(sc.final.toFixed(2));
+    if (sc && sc.coverage > 0) { final = Number(sc.final.toFixed(2)); secBreakdown = sc.breakdown; secRates = sc.rates; }
   } catch (e) { /* score stays null */ }
   supabase.from('scorecard_cards').upsert({
     profile_id: profileId, period, dept,
-    data: { metrics: card.metrics || {}, attendance: card.attendance || {}, notes: card.notes || '' },
+    // breakdown / rates: each section's score (and the close / save rate behind it) as it stood at this save, so the
+    // annual review can average the sections without re-deriving a past month from live data (per Isaac, Dec 3).
+    data: { metrics: card.metrics || {}, attendance: card.attendance || {}, notes: card.notes || '', breakdown: secBreakdown, rates: secRates },
     weights: (tpl && Array.isArray(tpl.metrics)) ? tpl.metrics.map(m => ({ id: m.id, label: m.label, weight: m.weight })) : null,
     final_score: final,
     finalized: card.finalized || null,

@@ -99,7 +99,7 @@ function viewScorecards() {
       // Monthly | Annual (per Isaac, Dec 3: the annual performance review is the year's monthly scores rolled up).
       el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
         ...[['monthly', 'Monthly'], ['annual', 'Annual']].map(([k2, l2]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold', 'aria-pressed': annualView === (k2 === 'annual') ? 'true' : 'false',
-          style: annualView === (k2 === 'annual') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; mountApp(); } }, l2))),
+          style: annualView === (k2 === 'annual') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; if (k2 === 'annual') state._scorecardYearData = {}; mountApp(); } }, l2))),
       annualView ? el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer', style: { borderColor: 'var(--border-2)' }, title: 'Year', onchange: (e) => { state._scorecardYear = e.target.value; mountApp(); } },
           ...annualYears.map(y => el('option', { value: y, selected: y === annualYear }, y)))
         : el('select', {
