@@ -1421,3 +1421,17 @@ Isaac asked for customers' FieldRoutes addresses on the Renewals and Proactive O
 ## 2026-12-04 — Renewed cards: the FieldRoutes seller instead of "CRM"
 
 Per Isaac. A renewal that is in FieldRoutes but was never marked Renewed on the board used to show a "CRM" chip. It now shows the first name of the rep on the Renewal-source subscription (its Sold By in FieldRoutes); the hover gives the full name and says it was not logged on the board. "CRM" remains only when FieldRoutes names no seller. A renewal a rep did log still shows the rep who logged it.
+
+## 2026-12-04 — Loyalty cards: address on the card itself, phone at the bottom
+
+Per Isaac: "move the phone number with copy link down to bottom of card and then put address with the hyper link to
+google maps under the id office and sub row". Replaces the open-card-only address from the entry above.
+
+- Both boards: the address line ("📍 street, city, ST zip", a link that opens Google Maps in a new tab) sits under
+  the "#id · office · plan" line on every card, open or closed. The phone number with its copy button is the last
+  thing on the left side of the card.
+- Because every card on screen now needs its address, the endpoint takes a list: `POST /api/crm/customer-address`
+  with `{ customer_ids: [...] }`, up to 300 per request, returning `{ addresses: { id: {...} | null } }`. The app
+  asks only for the cards it has drawn, in batches, fills each line in place, keeps answers for the session and
+  stores nothing. Still code-owner path: needs Isaac's review and a Cloud Run deploy; until then no address shows.
+- A card with no street on file shows no address line.

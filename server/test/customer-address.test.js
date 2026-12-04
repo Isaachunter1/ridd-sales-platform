@@ -17,3 +17,10 @@ test('no street on file is no address (a ZIP alone is not shown)', () => {
   assert.equal(shapeAddress({ street: '', city: 'Atlanta', state: 'GA', zip: '30301' }), null);
   assert.equal(shapeAddress(null), null);
 });
+test('every id asked for comes back, null when there is no address', async () => {
+  const { shapeAddresses } = await import('../services/crm/functions/fetchCustomerAddress.js');
+  const out = shapeAddresses(['1', '2', '3'], [{ customer_id: '1', street: '12 Example Ln', city: 'Atlanta', state: 'GA', zip: '30301' }, { customer_id: '2', street: '' }, { customer_id: '9', street: 'x' }]);
+  assert.equal(out['1'].line, '12 Example Ln, Atlanta, GA 30301');
+  assert.equal(out['2'], null); assert.equal(out['3'], null);
+  assert.equal('9' in out, false);   // a row nobody asked for is not returned
+});
