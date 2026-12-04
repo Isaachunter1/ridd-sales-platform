@@ -8,6 +8,7 @@ import { Router } from 'express';
 import accountIntegrity from './jobs/account-integrity.js';
 import { requireRole } from '../../middleware/auth.js';
 import { fetchCustomerNotes } from './functions/fetchCustomerNotes.js';
+import { fetchCustomerAddress } from './functions/fetchCustomerAddress.js';
 
 export const router = Router();
 // Any signed-in, non-disabled user: the notes come back only for the ids the screen already shows (RLS decided
@@ -17,5 +18,12 @@ router.post('/crm/customer-notes', requireRole(), async (req, res, next) => {
     const out = await fetchCustomerNotes(Array.isArray(req.body && req.body.customer_ids) ? req.body.customer_ids : []);
     res.json(out);
   } catch (e) { if (e && e.status === 400) return res.status(400).json({ error: e.message }); next(e); }
+});
+// One customer's service address (per Isaac, Dec 4 2026) for the Loyalty cards' "open in Google Maps" link. Any
+// signed-in, non-disabled user, one customer per request: the screen asks only for the card that is open.
+// Body { customer_id } → { customer_id, address: { street, city, state, zip, line } | null }.
+router.post('/crm/customer-address', requireRole(), async (req, res, next) => {
+  try { res.json(await fetchCustomerAddress(req.body && req.body.customer_id)); }
+  catch (e) { if (e && e.status === 400) return res.status(400).json({ error: e.message }); next(e); }
 });
 export const jobs = [accountIntegrity];

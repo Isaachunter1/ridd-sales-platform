@@ -1401,3 +1401,19 @@ were in Contacting move to To call, or to Hard to Reach if they already have 3 o
 ## 2026-12-04 — Proactive Outreach: description under the header removed
 
 Per Isaac. The paragraph under the "Proactive Outreach" header is gone; the rules it described are unchanged.
+
+## 2026-12-04 — Loyalty cards: customer address with a Google Maps link
+
+Isaac asked for customers' FieldRoutes addresses on the Renewals and Proactive Outreach cards, opening in Google Maps
+(option 1 of two: a link, not an embedded map, so no Google key).
+
+- **Where it shows:** only on an OPEN card, one line above the outcomes: "📍 street, city, ST zip ↗". Clicking opens
+  that address in Google Maps in a new tab. The closed card is untouched. No street on file, or the lookup not
+  available: the line is not there and takes no room.
+- **Where it comes from:** a new server endpoint, `POST /api/crm/customer-address` (code-owner path; needs Isaac's
+  review and a Cloud Run deploy). It reads the service address (never the billing address) for ONE customer from the
+  FieldRoutes mirror in BigQuery. The app asks only when a card is opened, keeps the answer for the session, and
+  stores nothing: there is no address table in Supabase and no bulk pull.
+- **Who can see it:** any signed-in, non-disabled user can call the endpoint, the same rule as the customer-notes
+  endpoint. In the app it is only reachable from the Loyalty tab's cards.
+- Until the server is deployed the cards simply show no address (the app stops asking after the first 404).

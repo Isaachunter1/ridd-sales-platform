@@ -694,6 +694,7 @@ function _healthQueueView(scored) {
             stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
             stat('ACV', fmt.usd0(c.arr)))),
         isOpen ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
+            _custAddressEl(c.id),
             working ? actions(c) : null,
             // A follow-up can be handed to another rep without logging a call, as on Renewals.
             stKey === 'followup' ? (() => { const opts = _renewalAssignees(c.office), meId2 = String((state.profile && state.profile.id) || '');
@@ -1205,6 +1206,7 @@ function reportingRenewals(srcRows, opts) {
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
         // How did the call go? — the outcomes, full width. The stage menu and the "Log the call" button are gone (per
         // Isaac, Dec 3): an outcome IS the stage move, and it counts the attempt. Drag still moves a card by hand.
+        _custAddressEl(x.id),
         _renewalDispPanel(x, g, { today: _today, assignees: _renewalAssignees(x.office), save: (patch, msg) => { _renewalLogSave(x.id, patch); if (msg) toast(msg, 'success'); mountApp(); } }),
         // A follow-up can be handed to another rep without logging a call (per Isaac, Dec 3).
         stage === 'Needs Follow Up' ? (() => { const cur = _renewalFollowUpFor(g), opts = _renewalAssignees(x.office), meId2 = String((state.profile && state.profile.id) || '');
@@ -1360,6 +1362,36 @@ function _custTenureMonths(custId) {
   return d ? Math.max(0, (Date.now() - Date.parse(d + 'T00:00')) / 2629800000) : null;
 }
 const _custTenureLabel = (custId) => { const t = _custTenureMonths(custId); return t == null ? '' : 'Tenure: ' + Math.floor(t) + 'mo'; };
+// ── Customer address → Google Maps (per Isaac, Dec 4 2026) ────────────────────────────────────────────────────────
+// On an OPEN Loyalty card (Renewals and Proactive Outreach): one line with the service address FieldRoutes has, as a
+// link that opens it in Google Maps in a new tab. No Google key, no map inside the app. The address is asked for
+// one customer at a time, only when their card is opened (POST /api/crm/customer-address), kept for the session
+// and never stored by the app. The line fills in place when the answer arrives, so the card is not redrawn under a
+// rep who has started typing a note. No street on file, or the server not reachable: the line simply is not there.
+function _custAddressEl(custId) {
+  const id = String(custId == null ? '' : custId).replace(/\D/g, '');
+  const holder = el('div', { style: { display: 'none' }, onclick: (e) => e.stopPropagation() });   // takes no room until there is an address to show
+  if (!id || (typeof DEMO !== 'undefined' && DEMO)) return holder;
+  const C = state._custAddr || (state._custAddr = {}), P = state._custAddrP || (state._custAddrP = {});
+  const fill = (a) => { holder.innerHTML = ''; holder.style.display = a && a.line ? '' : 'none'; if (!a || !a.line) return;
+    holder.append(el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.line), target: '_blank', rel: 'noopener noreferrer',
+      class: 'text-[11px] font-semibold', style: { color: 'var(--accent)', overflowWrap: 'anywhere', textDecoration: 'underline' }, title: 'Open this address in Google Maps', onclick: (e) => e.stopPropagation() },
+      '📍 ' + a.line + ' ↗')); };
+  if (C[id] !== undefined) { fill(C[id]); return holder; }
+  if (state._custAddrOff) return holder;
+  if (!P[id]) P[id] = (async () => {
+    try {
+      const headers = typeof _apiAuthHeaders === 'function' ? await _apiAuthHeaders({ 'Content-Type': 'application/json' }) : { 'Content-Type': 'application/json' };
+      const r = await fetch('/api/crm/customer-address', { method: 'POST', headers, body: JSON.stringify({ customer_id: id }) });
+      if (!r.ok) { if (r.status === 404) state._custAddrOff = true; return null; }   // 404 = the server does not have the address lookup yet: stop asking this session
+      const j = await r.json().catch(() => ({}));
+      C[id] = (j && j.address) || null;
+      return C[id];
+    } catch (e) { return null; } finally { delete P[id]; }
+  })();
+  P[id].then(fill);
+  return holder;
+}
 function _renewalFollowUpFor(g) { const m = /to:([0-9a-fA-F-]{8,})/.exec(String((g && g.result) || '')); return m ? m[1] : ''; }
 function _renewalFollowUpWith(result, id) { const base = String(result || '').replace(/\s*\u00b7\s*to:[0-9a-fA-F-]+/g, ''); return id ? base + ' \u00b7 to:' + id : base; }
 function _renewalRepName(id) { const p = id ? (state.allProfiles || []).find(q => String(q.id) === String(id)) : null; return p ? String(p.full_name || '').split(' ')[0] : ''; }
