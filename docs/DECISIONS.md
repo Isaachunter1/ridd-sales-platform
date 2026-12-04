@@ -1670,3 +1670,7 @@ Per Isaac: In Contract; Out of Contract (Includes Loyalty Renewal); Inbound Rene
 ## 2026-12-04 — Loyalty Audit a Call: call reason hint
 
 Per Isaac, the Call reason box on the Loyalty sheet hints "Renewal, Save, Upsell, etc." Inside Sales keeps "pest, rodent, german roach, etc."
+
+## 2026-12-04 — Review, Save % step: overview hint
+
+Per Isaac, the Overview box on the Save % step hints "Plaibook AI Overview", the same as Close %.

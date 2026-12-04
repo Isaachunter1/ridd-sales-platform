@@ -955,7 +955,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
                 style: on ? { background: z.color, color: '#FFFFFF' } : { background: z.bg, color: z.color, opacity: zone ? '.55' : '1' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
             ),
-          el('div', {}, lab('Overview'), noteBox(S.label, S.key === 'close_pct' ? 'Plaibook AI Overview' : 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
+          el('div', {}, lab('Overview'), noteBox(S.label, 'Plaibook AI Overview')   /* the same hint for save rate as for close rate (per Isaac, Dec 4) */)];
       } else {
         // Audit Score and Accuracy come from the month's audited calls (5 per rep per month); a typed number overrides.
         const auto = autoOf(S), fromCalls = S.key === 'audit' || S.key === 'accuracy';
