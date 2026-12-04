@@ -1628,3 +1628,16 @@ to go look for it".
   slightly, including on a card already finalized. A card where the lead typed the days is not touched.
 - The Calendar holds scheduled days, not days actually worked: a day off that was never taken off the Calendar still
   counts until the lead lowers the number.
+
+## 2026-12-04 — Attendance: a tardy is a flat −2
+
+Isaac: "lets do -2 for a tardy". A tardy used to cost one day's share of the month (100 ÷ days worked: about −4 in a
+full month, more for a rep scheduled fewer days). It is now a flat −2 for every rep, like same-day call-outs (−10)
+and left / late over an hour (−5).
+
+- Applies from November 2026 (`TARDY_FLAT_FROM`), the month under review. October and earlier keep the rule they were
+  scored with. A November card with tardies on it scores higher than before, including one already finalized.
+- The default templates carry the new rule, and a saved template still on the old default follows. A tardy rule an
+  admin set by hand in Settings → Scorecards to anything else is left alone and applies to every month.
+- "Days worked this month" (filled from the Calendar) stays on the Attendance step for the conversation. With all
+  three deductions flat it no longer changes the score, and the step says so.

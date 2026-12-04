@@ -12482,7 +12482,7 @@ const SCORECARD_DEFAULT_TEMPLATE = {
     //   unit: 'percent' → deduction = count × weight (flat %)
     // Final score = max(0, 100 − Σ deductions).
     penalties: [
-      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'days',    weightDays: 1 },
+      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'percent', weight: 2  },   // flat -2 each (per Isaac, Dec 4 2026); was one day's share of the month. See attendancePenaltyAt.
       { id: 'sameDayCallout',    label: 'Same-Day Call Outs',   unit: 'percent', weight: 10 },
       { id: 'leftLateOver1Hour', label: 'Left / Late > 1 Hour', unit: 'percent', weight: 5  },
     ],
@@ -12525,7 +12525,7 @@ const SCORECARD_LOYALTY_DEFAULT_TEMPLATE = {
   attendance: {
     workingDays: null,
     penalties: [
-      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'days',    weightDays: 1 },
+      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'percent', weight: 2  },   // flat -2 each (per Isaac, Dec 4 2026); was one day's share of the month. See attendancePenaltyAt.
       { id: 'sameDayCallout',    label: 'Same-Day Call Outs',   unit: 'percent', weight: 10 },
       { id: 'leftLateOver1Hour', label: 'Left / Late > 1 Hour', unit: 'percent', weight: 5  },
     ],
@@ -12589,6 +12589,9 @@ function getScorecardTemplate(dept = 'inside_sales') {
     merged.attendance = {
       ...merged.attendance,
       penalties: merged.attendance.penalties.map(p => {
+        // A tardy is a flat -2 (per Isaac, Dec 4 2026). A saved template still carrying the old default (one day's share
+        // of the month) follows; a tardy rule someone set by hand to anything else is left alone.
+        if (p && p.id === 'tardyLate' && p.unit === 'days' && Number(p.weightDays) === 1) { const q = { ...p, unit: 'percent', weight: 2 }; delete q.weightDays; return q; }
         if (p && p.unit) return p; // already migrated
         const d = defaultsById[p.id];
         if (d) return { ...p, unit: d.unit, weight: d.weight, weightDays: d.weightDays };
@@ -12757,11 +12760,22 @@ function resolveWorkingDays(att, tplAtt, periodKey, profileId) {
   return 22;
 }
 
+// The tardy rule by month. Isaac moved a tardy from "one day's share of the month" (100 ÷ days worked, about -4, and
+// more for a rep scheduled fewer days) to a flat -2 on Dec 4 2026: the same cost for every rep, like the other two
+// deductions. It applies from November 2026, the month under review at the time; October and earlier keep the rule
+// they were scored with. Only the default tardy rule is switched: one an admin customised applies to every month.
+const TARDY_FLAT_FROM = '2026-11';
+function attendancePenaltyAt(p, periodKey) {
+  const ym = String(periodKey || '');
+  if (p && p.id === 'tardyLate' && p.unit === 'percent' && Number(p.weight) === 2 && ym && ym < TARDY_FLAT_FROM) return { ...p, unit: 'days', weightDays: 1 };
+  return p;
+}
 function computeAttendanceScore(att, tplAtt, periodKey, profileId) {
   const workingDays = resolveWorkingDays(att, tplAtt, periodKey, profileId);
   if (workingDays <= 0) return 0;
   let deduction = 0;
-  for (const p of (tplAtt.penalties || [])) {
+  for (const p0 of (tplAtt.penalties || [])) {
+    const p = attendancePenaltyAt(p0, periodKey);
     const n = Number((att && att[p.id]) || 0);
     if (!n) continue;
     if (p.unit === 'percent') {

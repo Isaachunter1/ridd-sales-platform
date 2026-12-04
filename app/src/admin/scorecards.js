@@ -415,7 +415,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
             el('div', {}), el('div', { class: 'min-w-0' }, el('div', { class: 'text-[11px] font-semibold' }, label), el('div', { class: 'text-[10px]', style: quiet }, hintTxt)), control, el('div', {}), el('div', {}));
           out.push(sub('Working days in ' + periodLabel, usingOverride ? 'Typed · ' + autoWorkingDays + ' by the calendar (Mon–Sat)' : 'Counted from the calendar (Mon–Sat)',
             el('div', { class: 'text-[12px] font-bold tabular-nums text-right' }, String(workingDays))));
-          (attTpl.penalties || []).forEach(p => { const n = Number(draft.attendance[p.id] || 0);
+          (attTpl.penalties || []).map(p0 => attendancePenaltyAt(p0, period)).forEach(p => { const n = Number(draft.attendance[p.id] || 0);
             const each = p.unit === 'percent' ? Number(p.weight || 0) : (workingDays > 0 ? Number(p.weightDays || 0) / workingDays * 100 : 0);
             out.push(sub(p.label, '−' + (Math.round(each * 10) / 10) + ' each' + (n ? ' · −' + (Math.round(n * each * 10) / 10) + ' this month' : ''),
               el('div', { class: 'text-[12px] font-bold tabular-nums text-right' }, String(n)))); });
@@ -908,7 +908,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: scorecardBand(attScore).color } }, fmtScore(attScore, 1))),
         // What each one costs sits right of its name, beside the count (per Isaac, Dec 4; the row of boxes above is gone).
         ...(() => { const wd = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
-          return (att.penalties || []).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined, n = Number(v || 0);
+          return (att.penalties || []).map(pn0 => attendancePenaltyAt(pn0, m.period)).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined, n = Number(v || 0);
             const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0), r1 = (x) => Math.round(x * 10) / 10;
             return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs' }, pn.label),
               el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: n ? { color: '#B91C1C', fontWeight: '700' } : { color: 'var(--text-muted)' } }, '\u2212' + r1(each) + ' each' + (n ? ' \u00b7 \u2212' + r1(each * n) + ' this month' : '')),
@@ -923,7 +923,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs' }, 'Days worked this month'),
               el('div', { class: 'text-[10px] text-muted-' }, (() => { const sched = typeof scorecardCalendarDays === 'function' && String(m.period) >= SCORECARD_CAL_DAYS_FROM ? scorecardCalendarDays(profile.id, m.period) : 0;
                 return (sched > 0 ? 'The Calendar has ' + sched + ' day' + (sched === 1 ? '' : 's') + ' scheduled for ' + String(profile.full_name || 'this rep').split(' ')[0] + ' this month.' : 'Nothing on the Calendar for this rep and month, so this is the Mon-Sat count (' + cal + ').')
-                  + ' Lower it for days taken off, raise it for extra days worked.' + (typed ? ' Changed from ' + cal + '.' : ''); })())),
+                  + ((att.penalties || []).some(x => attendancePenaltyAt(x, m.period).unit !== 'percent') ? ' Lower it for days taken off, raise it for extra days worked.' : ' For the conversation only: it does not change the score.') + (typed ? ' Changed from ' + cal + '.' : ''); })())),
             typed ? el('button', { class: 'text-[11px] font-semibold whitespace-nowrap', style: { color: 'var(--accent)', background: 'transparent' }, onclick: () => { const a2 = { ...a0 }; a2.workingDays = null; scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } }, 'Back to ' + cal) : null,
             numBox(String(wdNow || ''), { min: '1', step: '1', onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2.workingDays = e.target.value === '' ? null : (Number(e.target.value) || 0); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); })(),
         el('div', {}, lab('Overview'), noteBox(S.label, 'Why the tardies or call-outs happened, and what changes…'))];
