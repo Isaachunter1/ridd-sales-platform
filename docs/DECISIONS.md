@@ -1723,3 +1723,23 @@ Per Isaac. The "Proactive Outreach" headline inside the tab is gone (the two but
 ## 2026-12-04 — Loyalty sheets: line under the title removed
 
 Per Isaac. "How this list is built" and the Results sheet no longer have a description line under their title.
+
+## 2026-12-04 — New user role: Office Staff - Lifecycle Manager
+
+Isaac: "a loyalty position we are calling lifecycle manager. I want to give them access to the retention tab under
+reporting and then you can give them access to the sales tab too."
+
+- **Role** `lifecycle_manager`, shown as "Office Staff - Lifecycle Manager" in Settings → Users, the "View the app
+  as" menu and Settings → Permissions. It needs `db/migrations/20261204_lifecycle_manager_role.sql` (code-owner path,
+  Isaac to review and run) before it can be given to anyone: the role list is an enum in the database.
+- **What it opens by default:** the Sales tab (Office Staff world) and Reporting with ONLY the Retention tab. Nothing
+  else: no Loyalty tab, Dashboard, Pay, Scorecards, Calendar, Competitions, Pricing or Settings. All of it can be
+  switched on in Settings → Permissions.
+- **Retention only** is a new permission, "Reporting · Retention only" (`rpt_retention`). The existing "Reporting
+  tab" permission opens every read-only Reporting tab; this one shows the Reporting entry with just Retention, and any
+  other Reporting tab asked for lands on Retention.
+- **Sales tab reach** defaults to every sale: the role does not sell, so "own sales" would be an empty tab. Narrow it
+  under Settings → Permissions → Reach if that is too wide.
+- It is not a seller (no leaderboard row, no scorecard, no pay) and not an admin on the database.
+- Not changed (code-owner paths, and not needed for the two tabs): the Slack DM function, the end-of-day Slack job and
+  the "sync now" function do not list the new role, so it gets no Slack DMs and cannot trigger a manual sync.

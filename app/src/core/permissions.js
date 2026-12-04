@@ -3,7 +3,7 @@
 // overrides are edited in Settings → Permissions (checkbox matrix) and ride
 // the synced config row (competitions.extras.perms), so a change reaches
 // every user on every device — no deploy per role tweak.
-const PERM_ROLES = ['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'];
+const PERM_ROLES = ['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'];
 // Technician access profiles (per Isaac, Sep 22): explicit roles instead of inferring from the CRM type.
 const TECH_ROLES = new Set(['tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro']);
 const TECH_MANAGER_ROLES = new Set(['tech_regional', 'tech_branch']);
@@ -33,6 +33,8 @@ const PERM_DEFS = [
   { id: 'view_comps',       label: 'Competitions tab',    group: 'Tabs' },
   { id: 'view_indicators',  label: 'Indicators tab',      group: 'Tabs' },
   { id: 'view_reporting',   label: 'Reporting tab',       group: 'Tabs', sensitive: 'company-wide revenue, attrition and audit reporting' },   // read-only reporting for a non-admin (per Isaac, Sep 22)
+  // Reporting with ONLY the Retention tab in it (per Isaac, Dec 4 — the Lifecycle Manager). 'Reporting tab' above opens every read-only Reporting tab; this one opens just Retention.
+  { id: 'rpt_retention',    label: 'Reporting · Retention only', group: 'Tabs', sensitive: 'company-wide retention, cancel and customer reporting' },
   { id: 'view_pricing',     label: 'Pricing tab',         group: 'Tabs' },
   { id: 'view_tv',          label: 'TV Display',          group: 'Tabs' },
   // The role's Sales group sub-tabs (Inside Sales / D2D / Technician bar).
@@ -86,6 +88,9 @@ const PERM_DEFAULTS = {
   rep_team_lead:   { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, view_settings: 1, set_goals: 1, ..._PERM_D2D_TABS },
   rep_office_lead: { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, ..._PERM_OFFICE_TABS },
   rep_loyalty_lead: { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, ..._PERM_OFFICE_TABS },
+  // Lifecycle Manager (per Isaac, Dec 4 2026): a Loyalty position. The Sales tab and Reporting → Retention, nothing else
+  // by default (no Loyalty tab, pay, scorecards or calendar). Tune in Settings → Permissions like any role.
+  lifecycle_manager: { tab_sales: 1, rpt_retention: 1 },
   // Office Staff - Office (per Isaac, Sep 22): works in the office, doesn't sell — no player card, no pay; sees the boards. Tune in Settings → Permissions.
   office_staff:    { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ..._PERM_OFFICE_TABS, tab_pay: 0 },
   // Technicians (per Isaac, Sep 22): Service Pros get their dashboard / sales / pay; leads add the Indicators table; managers add the Power Ranking + mix.
@@ -115,6 +120,9 @@ const VIEW_TAB_PERM = { dashboard: 'tab_dashboard', sales: 'tab_sales', pay: 'ta
   d2d_dashboard: 'tab_dashboard', d2d_sales: 'tab_sales', commission: 'tab_pay', techs: 'tab_dashboard', all_dashboard: 'tab_dashboard', tech_sales: 'tab_sales', tab_pay: 'tab_pay', tech_pay: 'tab_pay', loyalty_dashboard: 'tab_loyalty', loyalty_renewals: 'tab_loyalty', loyalty_health: 'tab_loyalty' };
 // Loyalty tab (per Isaac, Sep 24): every office rep, loyalty rep and loyalty / office lead — always; others via Settings → Permissions.
 function canOpenLoyalty(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || ['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff'].includes(String(p.role || '')) || userCan('tab_loyalty', p)); }
+// Reporting: admins; a role granted the whole (read-only) Reporting tab; or a role granted Retention only.
+function canOpenReporting(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || userCan('view_reporting', p) || userCan('rpt_retention', p)); }
+function reportingRetentionOnly(profile) { const p = profile || state.profile; return !!p && !isAdminRole(p.role) && !userCan('view_reporting', p) && userCan('rpt_retention', p); }
 // Non-admins may open Settings when granted; only the sections they hold.
 function canOpenSettings(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || userCan('view_settings', p)); }
 function canOpenAdminSection(k, profile) { const p = profile || state.profile; if (!p) return false; if (isAdminRole(p.role)) return true; if (k === 'perms' || k === 'data') return p.role === 'developer' && userCan('view_settings', p); if (k === 'uploads') return false; return userCan('view_settings', p) && !!ADMIN_SECTION_PERM[k] && userCan(ADMIN_SECTION_PERM[k], p); }
@@ -171,6 +179,7 @@ const PERM_SCOPE_DEFAULTS = {
   rep_team_lead:   { drill_scope: 'team' },
   rep_office_lead: { drill_scope: 'dept' },
   rep_loyalty_lead: { drill_scope: 'dept' },
+  lifecycle_manager: { drill_scope: 'none', sales_scope: 'all' },   // does not sell, so "own sales" would be an empty Sales tab: every sale by default (Settings → Permissions → Reach narrows it)
   office_staff:    { drill_scope: 'all', board_scope: 'all' },   // Office Staff - Office walks all three dashboards and opens any rep's player card (per Isaac, Oct 6); Reporting stays off (no view_reporting)
   tech_pro:         { drill_scope: 'self', sales_scope: 'self' },
   tech_senior_lead: { drill_scope: 'team', sales_scope: 'team' },
@@ -229,6 +238,7 @@ const ROLE_LABEL = {
   rep_office_lead: 'Office Staff - Inside Sales TL',   // TL (per Isaac, Nov 8)
   rep_loyalty: 'Office Staff - Loyalty Rep',
   rep_loyalty_lead: 'Office Staff - Loyalty TL',   // TL (per Isaac, Nov 8)
+  lifecycle_manager: 'Office Staff - Lifecycle Manager',   // Loyalty position (per Isaac, Dec 4)
   office_staff: 'Office Staff - Office',   // non-selling office user (per Isaac, Sep 22)
   tech_regional: 'Technician - Regional Manager',
   tech_branch: 'Technician - Office Manager',
@@ -248,6 +258,6 @@ const roleLabelOf = (p) => !p ? '' : (p.is_owner ? 'Admin - Owner' : roleLabel(p
 // Rep access flavors. The explicit roles decide directly; the legacy 'rep'
 // role falls back to the CRM rep-type lookup (state.myRepType, fetched at
 // login) so existing accounts keep working unchanged.
-const isOfficeStaffRole = (r) => r === 'rep_office' || r === 'rep_office_lead' || r === 'rep_loyalty' || r === 'rep_loyalty_lead' || r === 'office_staff'
+const isOfficeStaffRole = (r) => r === 'rep_office' || r === 'rep_office_lead' || r === 'rep_loyalty' || r === 'rep_loyalty_lead' || r === 'lifecycle_manager' || r === 'office_staff'
   || (r === 'rep' && crmSellerIs('office_staff', state.myRepType || ''));
 

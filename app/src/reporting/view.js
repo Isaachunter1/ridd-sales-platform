@@ -4,9 +4,11 @@
 // └────────────────────────────────────────────────────────────────────────
 function viewReporting() {
   const _adminHere = isAdminRole(state.profile?.role);
-  if (!_adminHere && !userCan('view_reporting')) {
+  if (!_adminHere && !canOpenReporting()) {
     return el('div', { class: 'card p-6 text-center text-sm text-muted-' }, 'Reporting is an admin-only tab.');
   }
+  // Granted Retention only (the Lifecycle Manager, per Isaac Dec 4): whatever tab was asked for, they are on Retention.
+  if (reportingRetentionOnly()) state.reportingSubTab = 'waterfall';
   if (!state.reportingSubTab || state.reportingSubTab === 'ops') state.reportingSubTab = 'overview';   // Operations hidden (per Isaac, Nov 18)
   // A non-admin granted Reporting (Settings → Permissions) gets the read-only
   // tabs; Marketing / P&L (spend, QuickBooks) and Configurations / Uploads stay admin.
