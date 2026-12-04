@@ -988,6 +988,14 @@ function reportingRenewals(srcRows, opts) {
       if (isNaN(at0) || Date.now() - at0 < RENEWAL_UNCONFIRMED_MS) return g;
       return Object.assign({}, g, { result: '', _unconfirmed: String(g.last_attempt_at || g.updated_at).slice(0, 10) });
     }
+    // Hard to Reach wears off after 6 months (per Isaac, Dec 4: "lets have it reset after 6 months if they are still
+    // active"). A card with 3+ attempts and no follow-up booked whose last try is 6 months old goes back to Eligible as
+    // a fresh card (attempts start over). "Still active" needs no check here: a customer whose plan is no longer active
+    // is not on this board at all. The stored row is left as it was; the next logged call overwrites it.
+    if (!/^Not Interested/.test(String(g.result || '')) && (Number(g.attempts) || 0) >= RENEWAL_HARD_AT && !_renewalFollowUpKey(g)) {
+      const atH = Date.parse(g.last_attempt_at || g.updated_at || '');
+      if (!isNaN(atH) && Date.now() - atH >= RENEWAL_HARD_BACK_MS) return Object.assign({}, g, { result: '', attempts: 0, last_attempt_at: '', _backHard: true, _backFrom: String(g.last_attempt_at || g.updated_at).slice(0, 10) });
+    }
     if (!/^Not Interested/.test(String(g.result || ''))) return g;
     const at = Date.parse(g.last_attempt_at || g.updated_at || '');
     if (isNaN(at) || Date.now() - at < RENEWAL_NOTINT_BACK_MS) return g;
@@ -1009,7 +1017,7 @@ function reportingRenewals(srcRows, opts) {
     // much type stage"). A card with RENEWAL_HARD_AT or more call attempts and no follow-up booked sits here instead of
     // going back into Eligible, so fresh customers are not buried under repeat tries. Still callable: ready-to-retry
     // (oldest attempt) on top. The 5th no answer still moves it to Not Interested.
-    { key: 'Hard to Reach',  label: 'Hard to Reach',  emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: RENEWAL_HARD_AT + ' or more call attempts with no result. Out of the main list so new customers get worked first; still worth a try now and then. Oldest attempt on top. The ' + RENEWAL_NOANSWER_MAX + 'th no answer moves them to Not Interested' },
+    { key: 'Hard to Reach',  label: 'Hard to Reach',  emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: RENEWAL_HARD_AT + ' or more call attempts with no result. Out of the main list so new customers get worked first; still worth a try now and then. Oldest attempt on top. Back to Eligible with a clean count 6 months after the last try. The ' + RENEWAL_NOANSWER_MAX + 'th no answer moves them to Not Interested' },
     { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
     { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
   ];
@@ -1167,7 +1175,7 @@ function reportingRenewals(srcRows, opts) {
         stage !== 'Eligible' && stage !== 'Hard to Reach' ? el('button', { class: 'self-start text-[10px] font-semibold', style: { color: 'var(--text-muted)', background: 'transparent' }, title: 'Put this card back in Eligible (clears the outcome; attempts are kept)', onclick: (e) => { e.stopPropagation(); moveTo(x, 'Eligible'); } }, '\u21a9 Back to Eligible') : null,
         el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes…', value: g.notes || '',
           onchange: (e) => _renewalLogSave(x.id, { notes: e.target.value }) }),
-        g._backFrom ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Said not interested on ' + g._backFrom + ' \u00b7 back after 12 months') : null,
+        g._backFrom ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, g._backHard ? 'Was hard to reach \u00b7 last tried ' + g._backFrom + ' \u00b7 back after 6 months' : 'Said not interested on ' + g._backFrom + ' \u00b7 back after 12 months') : null,
         g.worked_by ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'last touched by ' + g.worked_by.split(' ')[0] + (g.updated_at ? ' · ' + String(g.updated_at).slice(0, 10) : '')) : null)
         : (open && x.crm ? el('div', { class: 'text-[10px] pt-1.5 border-t', style: { borderColor: 'var(--border)', color: 'var(--text-subtle)' } }, 'Renewed through a Renewal source in FieldRoutes — nothing to work here.') : null),
       !open && g.notes ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-muted)' } }, '✎ ' + g.notes) : null);
@@ -1321,6 +1329,7 @@ function _renewalAssignees(office) {
 }
 function _renewalCallbackMisses(g) { const m = /missed\s+(\d+)/.exec(String((g && g.result) || '')); return m ? Number(m[1]) : 0; }
 const RENEWAL_UNCONFIRMED_MS = 14 * 86400000;    // a rep-marked Renewed with no Renewal-source plan in FieldRoutes after 14 days goes back to Eligible, flagged
+const RENEWAL_HARD_BACK_MS = 183 * 86400000;     // Hard to Reach returns to Eligible after 6 months
 const RENEWAL_NOTINT_BACK_MS = 365 * 86400000;   // Not Interested returns to Eligible after 12 months
 const RENEWAL_HARD_AT = 3;          // call attempts at which a card leaves Eligible for Hard to Reach
 const RENEWAL_NOANSWER_MAX = 5;      // the 5th attempt with no answer → Not interested

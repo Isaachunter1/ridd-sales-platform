@@ -1326,3 +1326,16 @@ much type stage. but i like the cadence of once a call happens it moves down ...
 ## 2026-12-04 — Renewed cards: chip shows the rep only
 
 Per Isaac, the chip on a confirmed Renewed card reads "✓ Drew" instead of "✓ FieldRoutes · Drew" ("✓ Confirmed" when no rep is on the row). The hover still says it is confirmed in FieldRoutes.
+
+## 2026-12-04 — Renewals: Hard to Reach resets after 6 months
+
+Per Isaac: "lets have it reset after 6 months if they are still active." A Hard to Reach card whose last try is six
+months old (183 days) goes back to Eligible as a fresh card with its attempts at 0, the same way Not Interested does
+after 12 months. The card says "Was hard to reach · last tried <date> · back after 6 months". The stored row is not
+rewritten; the next logged call overwrites it.
+
+"Still active" is not a separate check: the board is rebuilt from the synced subscriptions every time it opens, and a
+card exists only while the customer has a plan that is active (status Active, no cancel date), recurring with ARR,
+not one-time, not Sentricon, has a contract length, is within two months of its term end or past it, has never
+renewed before, and is under 31 days past due. A customer who stops meeting any of these drops off every stage,
+including Hard to Reach, Needs Follow Up and Not Interested.
