@@ -12906,6 +12906,10 @@ function callAuditKey(sec, c) { return c.k || (sec.id + '.' + c.id); }
 // callByType: { '<type>': [sections] }. Until Isaac gives the upsell and renewal scripts there is none, and every
 // type is graded on the New Customer script (the department's `call`).
 const CALL_AUDIT_TYPES = ['New Customer', 'Existing Customer Upsell', 'Renewal'];
+// Loyalty's call types (per Isaac, Dec 4 2026), word for word. Like Inside Sales, a type can carry its own script through
+// the department's `callByType`; none is defined yet, so every Loyalty type is graded on the Loyalty script.
+const CALL_AUDIT_TYPES_LOYALTY = ['In Contract Call', 'Out of Contract Call (Includes Loyalty Renewal)', 'Inbound Renewal Call (Includes Service Pro Upsell Renewal)', 'Outbound Renewal Call', 'Current Customer Upsell'];
+const callAuditTypesFor = (dept) => (dept === 'loyalty' ? CALL_AUDIT_TYPES_LOYALTY : CALL_AUDIT_TYPES);
 function callAuditSections(dept, kind, callType) {
   const R = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
   if (kind === 'call' && callType && R.callByType && Array.isArray(R.callByType[callType])) return R.callByType[callType];
@@ -13125,11 +13129,11 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
       // on an older audit is kept on the row, just not asked for).
       // One box for however the lead found the customer (per Isaac, Dec 4): a phone #, a customer ID, a Plaibook link.
       el('div', { style: { gridColumn: 'span 2' } }, inp('call_ref', 'Customer Identifier (Phone #, Customer ID, Plaibook URL, etc.)')),
-      // Call type: a pick list for Inside Sales (the script can differ by type); Loyalty keeps its free-text box.
-      dept === 'loyalty' ? inp('call_type', 'Call type (e.g. Cancel request, Save, Resign)')
-        : el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, disabled: ro ? true : null, 'aria-label': 'Call type',
+      // Call type: a pick list for both departments, each with its own types (the script can differ by type).
+      (() => { const TYPES = callAuditTypesFor(dept);
+        return el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, disabled: ro ? true : null, 'aria-label': 'Call type',
             onchange: (e) => { meta.call_type = e.target.value; render(); } },
-            el('option', { value: '' }, 'Call type\u2026'), ...(meta.call_type && !CALL_AUDIT_TYPES.includes(meta.call_type) ? [meta.call_type] : []).concat(CALL_AUDIT_TYPES).map(o => el('option', { value: o, selected: meta.call_type === o }, o))),
+            el('option', { value: '' }, 'Call type\u2026'), ...(meta.call_type && !TYPES.includes(meta.call_type) ? [meta.call_type] : []).concat(TYPES).map(o => el('option', { value: o, selected: meta.call_type === o }, o))); })(),
       inp('reason', 'Call reason (pest, rodent, german roach, etc.)')));
     const secBlock = (sec, kind) => el('div', { class: 'mb-3' },
       el('div', { class: 'flex items-center justify-between mb-1' },
