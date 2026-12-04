@@ -363,9 +363,10 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           ),
         ),
         el('div', { class: 'flex items-center gap-3 shrink-0' },
-          // The History button left the board rows (per Isaac, Dec 3); every 1:1 logged with this rep opens from here.
-          typeof openMeetingLogModal === 'function' ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
-            title: 'Every 1:1 logged with ' + name, onclick: () => openMeetingLogModal(profile, scorecardDeptOf(profile), tpl, canEdit, { startKind: null }) }, '1:1 history') : null,
+          // The month's score sits here, top right (per Isaac, Dec 4), where the "1:1 history" button was. A rep looking at
+          // their own card does not get the "Intervene" label; team leads and admins still do.
+          el('div', { class: 'text-3xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' }, title: periodLabel + ' score' }, score.coverage > 0 ? fmtScore(score.final) : '\u2014'),
+          score.coverage > 0 && (canEdit || band.label !== 'Intervene') ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
           el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: close }, '×')),
       ),
     );
@@ -380,11 +381,8 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     // ── The scorecard as one table (per Isaac, Dec 3 — "a simpler way… cleaner"): the score on one line, then a row
     // per metric: what it is based on, the number, its weight and the points it adds, and the total. The attendance
     // counts open under their row. Same numbers and the same saving as before; only the layout changed.
-    modal.append(el('div', { class: 'flex items-baseline gap-3 flex-wrap mb-3' },
-      el('div', { class: 'text-4xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' } }, score.coverage > 0 ? fmtScore(score.final) : '—'),
-      // A rep looking at their own card does not get the "Intervene" label (per Isaac, Dec 4); team leads and admins still do.
-      score.coverage > 0 && (canEdit || band.label !== 'Intervene') ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
-      el('div', { class: 'text-[11px] text-muted- ml-auto' }, score.coverage <= 0 ? 'Nothing scored yet' : score.coverage < 0.999 ? Math.round(score.coverage * 100) + '% of the scorecard is filled in' : '')));
+    // (The score moved up beside the close button.) Only a part-filled or empty card says so here.
+    if (score.coverage < 0.999) modal.append(el('div', { class: 'text-[11px] text-muted- mb-3' }, score.coverage <= 0 ? 'Nothing scored yet' : Math.round(score.coverage * 100) + '% of the scorecard is filled in'));
 
     const attTpl = tpl.attendance || { penalties: [] };
     const attScore = computeAttendanceScore(draft.attendance, attTpl, period, profileId);

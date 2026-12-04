@@ -1641,3 +1641,7 @@ and left / late over an hour (−5).
   admin set by hand in Settings → Scorecards to anything else is left alone and applies to every month.
 - "Days worked this month" (filled from the Calendar) stays on the Attendance step for the conversation. With all
   three deductions flat it no longer changes the score, and the step says so.
+
+## 2026-12-04 — Scorecard pop-up: score top right, "1:1 history" button removed
+
+Per Isaac. The month's score and its label moved to the top right of the scorecard pop-up, beside the close button, where the "1:1 history" button was. The button is gone; a rep's past meetings are still listed under the form when a review or coaching session is opened from the scorecard ("Edit in the review") or from the table ("+ Log"). A part-filled card still says how much of it is filled in.
