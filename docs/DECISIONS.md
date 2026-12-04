@@ -1759,3 +1759,82 @@ come back empty). One rule added, same shape as the dashp rule. Not verified aga
 Also corrected: the server is deployed by Cloud Build when `main` is merged (the service in the redirect URLs,
 `ridd-sales-platform` in us-west3). `server/scripts/deploy.sh` targets a different service name and region by default
 and should not be run for this.
+
+## 2026-12-04 — Loyalty boards: black outlines
+
+Per Isaac ("i think it would look cooler"). On Renewals and Proactive Outreach, a 1.5px outline in the ink colour (black on the light theme) goes around the facts panel on each card (term end / tenure / ACV), around each customer card, and around each pipeline stage. A Renewals card another rep has open keeps its amber outline; an open Proactive Outreach card has a thicker one.
+
+## 2026-12-04 — Loyalty cards: no pin icon on the address
+
+Per Isaac. The address line is the underlined address alone, on Renewals and Proactive Outreach.
+
+## 2026-12-04: Loyalty headers: office picker on the right
+- Proactive Outreach: the "N to call, checked in, today" line is removed and the office picker moved to the right of the search row (per Isaac).
+- Renewals: the office picker moved to the right, with the reps line and Assign reps directly to its left (per Isaac).
+- Layout only. No change to who is on either list, the order, or anything saved.
+
+## 2026-12-04 · Media Plan: an office layer
+- Per Isaac ("build an office layer"), in the shape of the agency's 2027 channel plan. A plan can hold offices
+  (`offices: [{ n, s, r, ph[12], br? }]`): `s` = share of the media pool, `r` = share of the new-revenue goal, `ph` = the
+  flight picked for each month (Base, Setup, Pre, Peak, Always, Off).
+- Arithmetic: office budget = media pool × share. A month's weight = flight weight × demand index; the office's month =
+  budget × weight ÷ its twelve weights added up. A month's media pool = the offices added up, plus any share no office
+  has taken (that part stays on the revenue curve). Local Services and the channels still take their percents of each
+  month's pool, so every office has the same channel mix. Flight weights (`phaseW`) and the demand index (`demand`)
+  default to the agency sheet's and can be typed over.
+- Effect: with offices in a plan, SPEND by month follows the offices' calendars, not the revenue curve, so spend can
+  ramp ahead of the season. The revenue goal, sales needed, reps needed and wages stay on the revenue curve. Year
+  totals for the budget and the pool do not change; each channel's month-by-month dollars do.
+- Nothing changes until offices are added: a plan with none reads exactly as before. The agency's split (9 markets,
+  budget and revenue shares, launch waves) loads only from the "Start from the agency's office plan" button; it is a
+  starting point, not a default. A test checks that split reproduces the agency sheet's monthly totals at its own
+  $2.6M (Jan $25,680, Mar $175,511, Jul $373,342).
+- New on the page: an Offices table (flight by month, projected spend, revenue goal; actual revenue and media spend on
+  Actuals, read from the app's office of the same name, "/" joins two) and an Office × channel table for the year or
+  one month. Fixed costs are not split by office. The channel budgets other tabs read (`mkpBudgetFor`) are company-wide
+  as before.
+
+## 2026-12-04 · Media Plan: the 15% lever is "Lead → service rate"
+- Per Isaac: the 15% is leads that become a serviced customer, not a call close rate. The lever and the three lines that
+  use it are relabelled. Wording only; no number changes.
+
+## 2026-12-04 · Media Plan: cost rise as spend grows, reps to start, and what an office can start
+- Per Isaac ("go ahead and make some changes"), from the review of the plan's assumptions. All three do nothing until a
+  number is typed.
+- **Cost rise per doubling** (lever, `creep`, 0% by default): the cost per lead typed for a channel is read as its cost
+  at last year's spend. Each time the channel's planned spend doubles over last year's actual QuickBooks spend, the cost
+  rises by that percent: cost × (1 + rise) ^ log2(planned ÷ last year). A channel at or under last year's spend, a
+  channel with no spend last year, and per-job channels keep the cost as typed. It only changes "leads the spend buys"
+  and "sales the spend buys"; no budget or channel dollar moves. The cost used shows under each channel's cost box.
+- **Reps to start** (Wages block, `labor.ramp` in weeks, blank = none): reps who must start each month to be selling when
+  the plan needs them, on top of the Inside Sales reps active in the app today. Ramp is rounded up to whole months;
+  anything needed sooner than the ramp allows lands in January. Nobody is let go in the count.
+- **Starts / mo** (Offices table, `offices[].cap`, blank = no ceiling): each office shows the new customers it needs by
+  month (its revenue goal ÷ contract value); a month over the typed ceiling is red. The ceiling is typed, not read from
+  FieldRoutes.
+
+## 2026-12-04 · Media Plan: a channel's projected revenue comes from its cost, so ROAS is an output
+- Per Isaac ("yeah do that"): the cost rise and the ROAS benchmark were two levers for the same thing and could
+  disagree. A channel with a cost typed now projects revenue as leads bought (spend ÷ cost, after any cost rise) ×
+  lead-to-service rate × contract value; a per-job channel as jobs × contract value. Its ROAS (revenue ÷ spend) shows
+  under the cost box, green at or above the benchmark and amber below.
+- A channel with no cost typed still projects spend × the ROAS benchmark, as before. The benchmark lever is now only
+  that fallback and the bar the outputs are coloured against.
+- Effect on the built-in 2027 plan: DoLead ($60 a lead, 15%, $800) projects 2.0x where it showed 2.5x; ElectGen ($250 a
+  job) projects 3.2x. Every other channel is unchanged until a cost is typed. Actual revenue is paced against the new
+  projected line. No spend number changes.
+
+## 2026-12-04 · Media Plan: a Pulse strip on top, guardrails, and detail tables that fold
+- Per Isaac ("do we have what matters most … fix what you need with that caution"): the page had grown to six tables.
+- **Pulse** (top of the page, year to date): new revenue against the goal to date, marketing spend against the plan to
+  date, cost per job and acquisition cost. Same definitions as the Dashboard: cost per job = (marketing spend + wages +
+  incentives) ÷ new sales; acquisition cost = those dollars ÷ new revenue. Before the year starts it shows the plan's
+  goal and spend.
+- **Guardrails** (`capJob` dollars, `capPct` percent; typed on the two tiles, blank = none): the tile is green at or
+  under, red over. No default is set; the agency's sheet uses $350 and 40%.
+- **Off pace, biggest first**: a channel or office is listed when its spend is more than 10% over pace or its revenue
+  more than 10% behind, by $1,000 or more; an office also when it is over a guardrail (all-in, with the wages and
+  incentives allocated to it). Sorted by dollars, six shown. Channels are not held to the guardrails because wages and
+  incentives are not split by channel.
+- **Folding**: the Media calendar and Revenue plan are open by default; Offices, Office × channel, What the spend buys
+  and Wages & incentives are closed until clicked. What is open is remembered per browser (`localStorage.mkpOpen`).
