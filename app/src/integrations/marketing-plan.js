@@ -359,7 +359,7 @@ function mktgPlanView() {
       lever(C.feeVaries ? 'Fixed costs / month, average' : 'Fixed costs / month', el('div', { class: 'text-sm font-black tabular-nums' }, usd(C.feeMonth)), usd(C.feeYear) + ' a year \u00b7 ' + C.fixed.length + ' line' + (C.fixed.length === 1 ? '' : 's') + ', set in the calendar'),
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'Expected revenue ' + usd(sum(C.total) * roas)),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
-      lever('Lead → sale close rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
+      lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
 
   // ── 2. The calendar ──
   const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-left' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
@@ -580,9 +580,9 @@ function mktgPlanView() {
       // Paired so "needed" and "bought" read against each other (per Isaac, Dec 1 — the two leads rows were confusing):
       // sales first (needed, bought, share covered), then leads (needed, bought), then the cost.
       line('Sales needed (goal \u00f7 contract value)', C.subs, int),
-      line('Sales the spend buys' + (sum(C.jobs) > 0 ? ' (leads bought \u00d7 close rate + per-job channels)' : ' (leads bought \u00d7 close rate)'), C.buysSales, int, { strong: true }),
+      line('Sales the spend buys' + (sum(C.jobs) > 0 ? ' (leads bought \u00d7 lead-to-service rate + per-job channels)' : ' (leads bought \u00d7 lead-to-service rate)'), C.buysSales, int, { strong: true }),
       line('Share of needed sales covered', C.buysSales.map((b, i) => C.subs[i] > 0 ? b / C.subs[i] : null), (v) => pct(v, 0), { soft: true, total: sum(C.subs) > 0 ? sum(C.buysSales) / sum(C.subs) : null }),
-      line('Leads needed (sales needed \u00f7 close rate)', C.leads, int),
+      line('Leads needed (sales needed \u00f7 lead-to-service rate)', C.leads, int),
       line('Leads the spend buys (spend \u00f7 cost per lead)', C.buys, int, { strong: true }),
       line('Media spend per sale needed', C.total.map((t, i) => C.subs[i] > 0 ? (t - C.fee[i]) / C.subs[i] : null), usd, { soft: true, total: sum(C.subs) > 0 ? (sum(C.total) - C.feeYear) / sum(C.subs) : null }),
       C.noCpl.length ? el('tr', {}, el('td', { colspan: 14, class: 'px-3 py-2 text-[10px]', style: { color: '#B45309' } }, 'Not counted yet, no cost typed: ' + C.noCpl.join(', ') + '. Organic and unpaid leads are not in these numbers either.')) : null]));

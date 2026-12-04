@@ -1793,3 +1793,7 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
   Actuals, read from the app's office of the same name, "/" joins two) and an Office × channel table for the year or
   one month. Fixed costs are not split by office. The channel budgets other tabs read (`mkpBudgetFor`) are company-wide
   as before.
+
+## 2026-12-04 · Media Plan: the 15% lever is "Lead → service rate"
+- Per Isaac: the 15% is leads that become a serviced customer, not a call close rate. The lever and the three lines that
+  use it are relabelled. Wording only; no number changes.
