@@ -1596,7 +1596,7 @@ function _custAddressFill(holder, a) {
   holder.innerHTML = ''; holder.style.display = a && a.line ? '' : 'none'; if (!a || !a.line) return;
   holder.append(el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.line), target: '_blank', rel: 'noopener noreferrer',
     class: 'text-[10px] font-semibold', style: { color: 'var(--accent)', overflowWrap: 'anywhere', textDecoration: 'underline' }, title: 'Open this address in Google Maps', onclick: (e) => e.stopPropagation() },
-    '📍 ' + a.line));
+    a.line));   // (no pin icon, per Isaac Dec 4: the underlined address is enough)
 }
 async function _custAddressFlush() {
   if (state._custAddrBusy) { clearTimeout(state._custAddrT); state._custAddrT = setTimeout(_custAddressFlush, 300); return; }
