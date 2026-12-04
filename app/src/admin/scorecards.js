@@ -744,8 +744,14 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         if (!m.meeting_date) { toast('Pick a date', 'warn'); return; }
         m.action_items = (m.action_items || []).filter(a => a && String(a.text || '').trim());
         const sc = scoreFor(m.period); m.score_snapshot = sc ? sc.final : null;
+        const kind0 = m.kind, period0 = m.period;
         if (await saveScorecardMeeting(m)) {
-          editing = null; toast(m.kind === 'coaching' ? 'Coaching notes saved' : 'Review saved', 'success'); render(); if (state.view === 'scorecards') mountApp();
+          editing = null;
+          // Saving a performance review goes straight to the scorecard for one last look; the lead locks it from there
+          // (per Isaac, Dec 4). A coaching write-up stays on this pop-up as before.
+          if (kind0 === 'review') { toast('Review saved \u2014 check the scorecard, then Finalize & Lock', 'success'); overlay.remove(); if (state.view === 'scorecards') mountApp();
+            openScorecardDetailModal(profile, period0, tpl, (pid, patch) => scorecardUpsertCard(pid, period0, patch), canEdit); return; }
+          toast('Coaching notes saved', 'success'); render(); if (state.view === 'scorecards') mountApp();
         }
       } }, m.id ? 'Save changes' : m.kind === 'coaching' ? 'Save coaching notes' : 'Save review');
     // (The meeting date and the Reviewed with agent tick are on the Scorecards table now, per Isaac Dec 3: the lead
@@ -845,9 +851,24 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', {}, lab('How the score adds up'), oneRow(
           ...(tpl.metrics || []).map(x => { const v = sc && sc.breakdown ? sc.breakdown[x.id] : null; return pill(x.label + ' ' + Math.round(x.weight * 100) + '%' + (Number.isFinite(v) ? ' \u00b7 ' + fmtScore(v, 1) : ' \u00b7 not scored'), Number.isFinite(v) ? toneOf(v) : ''); }),
           )),
+        // Last month beside it, to see the trend (per Isaac, Dec 4). Read from what was saved for that month.
+        (() => { const prevYm = _scbShift(m.period, -1), prevName = new Date(Number(prevYm.slice(0, 4)), Number(prevYm.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long' });
+          const P = (state._scorecardPrevM || {})[profile.id + '|' + prevYm];
+          if (P === undefined && typeof loadScorecardMonthOf === 'function') loadScorecardMonthOf(profile.id, prevYm, () => { if (overlay.isConnected) render(); });
+          if (P == null) return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'text-[11px] text-muted-' }, 'Loading\u2026'));
+          if (P.score == null && !Object.keys(P.sec || {}).length) return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'text-[11px] text-muted-' }, 'No scorecard saved for ' + prevName + '.'));
+          const arrow = (now, was) => Number.isFinite(now) && Number.isFinite(was) && Math.abs(now - was) >= 0.05 ? (now > was ? ' \u25b2 ' : ' \u25bc ') + fmtScore(Math.abs(now - was), 1) : '';
+          return el('div', {}, lab('Last month \u00b7 ' + prevName), oneRow(
+            ...(tpl.metrics || []).map(x => { const was = P.sec && P.sec[x.id] ? P.sec[x.id].score : null, now = sc && sc.breakdown ? sc.breakdown[x.id] : null, up = Number.isFinite(now) && Number.isFinite(was) ? now - was : 0;
+              return pill(x.label + ' \u00b7 ' + (Number.isFinite(was) ? fmtScore(was, 1) : 'no score') + arrow(now, was), up > 0.05 ? 'good' : up < -0.05 ? 'bad' : '', Number.isFinite(was) && Number.isFinite(now) ? 'Was ' + fmtScore(was, 1) + ' in ' + prevName + ', now ' + fmtScore(now, 1) : ''); }),
+            P.score != null ? pill('Total \u00b7 ' + fmtScore(P.score, 1) + arrow(sc ? sc.final : NaN, P.score), sc && sc.final - P.score > 0.05 ? 'good' : sc && sc.final - P.score < -0.05 ? 'bad' : '') : null)); })(),
         el('div', {}, lab('Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
-        el('div', {}, lab('Focus areas and action items \u2014 these carry into the coaching session'), planBox),
-        el('div', {}, lab('Anything else'), noteBox('_other', 'Other notes from the review…', 2))];
+        // The action-item list is gone from the review (per Isaac, Dec 4): action items, advice and notes all go in the
+        // one box below. The focus-area pick stays, because the Scorecards table and the coaching session read it.
+        el('div', {}, lab('Focus areas'), el('div', { class: 'flex flex-wrap gap-1.5 items-center' },
+          ...m.focus.map(f => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', title: 'Remove', style: { background: 'rgba(223,100,58,.12)', color: '#A9441F' }, onclick: () => { m.focus = m.focus.filter(x => x !== f); render(); } }, f + ' \u00d7')),
+          ...focusSuggest.filter(x => !m.focus.includes(x)).slice(0, 8).map(x => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { m.focus.push(x); render(); } }, '+ ' + x)))),
+        el('div', {}, lab('Anything else'), noteBox('_other', 'Action items, advice, notes, etc.', 4))];
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'starts at 100, less the deductions below')),
@@ -935,10 +956,10 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', { class: 'rounded-lg border p-3 flex flex-col gap-3', style: { borderColor: 'var(--border)', background: 'var(--card)' } }, ...body),
         el('div', { class: 'flex items-center gap-2 pt-1 flex-wrap' },
           rvStep > 0 ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { rvStep--; render(); } }, '← Back') : null,
-          last ? saveBtn() : el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { rvStep++; render(); } }, 'Next: ' + steps[rvStep + 1].label + ' →'),
+          last ? null : el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { rvStep++; render(); } }, 'Next: ' + steps[rvStep + 1].label + ' →'),
           cancelBtn(),
-          el('button', { class: 'ml-auto text-[11px] font-semibold', style: { color: 'var(--accent)' },
-            onclick: () => openScorecardDetailModal(profile, m.period, tpl, (pid, patch) => scorecardUpsertCard(pid, m.period, patch), canEdit) }, 'Full scorecard (audits, notes) →')));
+          // Save review sits bottom right, where the "Full scorecard" link was (per Isaac, Dec 4); saving opens the scorecard.
+          el('div', { class: 'ml-auto' }, saveBtn())));
     };
     if (m.kind === 'review') return reviewSteps();
     return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },

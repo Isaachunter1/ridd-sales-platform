@@ -1505,3 +1505,18 @@ Per Isaac.
 - What the day count does, unchanged: a tardy costs one day's share of the month (100 ÷ days worked), so 27 days is
   −3.7 each and 25 days is −4.0 each. Same-day call-outs (−10) and left / late over an hour (−5) are flat and do not
   use it. Days off themselves are not a deduction.
+
+## 2026-12-04 — Review: last month on the Overview step, one notes box, save goes to the scorecard
+
+Per Isaac.
+
+- **Last month's scores on the Overview step**, under "How the score adds up": each section's score last month with
+  an arrow and the change against this month, plus the total. Read from what was saved for that month (the section
+  breakdown saved with the card since Dec 3; for an older month, the typed number, the attendance counts and that
+  month's audited calls). A section with nothing saved says "no score"; no month saved says so.
+- **Action items list removed from the review.** Action items, advice and notes go in the one "Anything else" box
+  (hint: "Action items, advice, notes, etc."). The focus-area pick stays as a row of chips, because the Scorecards
+  table's Focus areas column and the coaching session read it. Action items saved on earlier reviews are kept.
+- **"Full scorecard (audits, notes)" link removed.** Save review sits in its place, bottom right, on every step.
+  Saving a review closes the form and opens that month's scorecard for a last look, where the lead uses Finalize &
+  Lock. Saving coaching notes is unchanged.

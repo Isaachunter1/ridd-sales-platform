@@ -248,6 +248,33 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
 // └─────────────────────────────────────────────────────────────────────────
 const ANNUAL_NOTE_LABELS = ['Attended by', 'Areas to grow', 'Goals for next year', 'Other notes'];
 function annualReviewFor(profileId, year) { return (typeof _mtgAll === 'function' ? _mtgAll() : []).find(m => m.profile_id === profileId && m.kind === 'annual' && String(m.period) === String(year)) || null; }
+function scorecardRowSections(r, aud) { const d = r.data || {}, tpl = getScorecardTemplate(r.dept || 'inside_sales'), out = {}, mt = d.metrics || {};
+    for (const m of (tpl.metrics || [])) { let score = null, rate = null; const b = d.breakdown ? d.breakdown[m.id] : null;
+      if (b != null && Number.isFinite(Number(b))) { score = Number(b); const rt = d.rates ? d.rates[m.id] : null; if (rt != null && Number.isFinite(Number(rt))) rate = Number(rt); }
+      else if (m.source === 'attendance') { const a = computeAttendanceScore(d.attendance || {}, tpl.attendance, r.period, r.profile_id); if (Number.isFinite(a)) score = a; }
+      else { const isRate = scorecardIsRateMetric(m.id, r.period), ov = isRate ? scorecardRateOverride({ metrics: mt }, m.id) : null;
+        let v = ov != null ? ov : (mt[m.id] == null || mt[m.id] === '' ? NaN : Number(mt[m.id]));
+        if (!Number.isFinite(v) && (m.id === 'audit' || m.id === 'accuracy')) { const xs = (aud || {})[m.id] || []; if (xs.length) v = Math.round(xs.reduce((x, y) => x + y, 0) / xs.length * 10) / 10; }
+        if (Number.isFinite(v)) { if (isRate) { rate = v; score = scorecardRateScore(v); } else score = v; } }
+      if (score != null) out[m.id] = { score, rate }; }
+    return out;
+}
+// One rep's scorecard for one month, straight from what was saved (for "last month" on the review's Overview step, per
+// Isaac Dec 4). → state._scorecardPrevM['<id>|<ym>'] = { score, sec } | {} when there is none. Calls onDone when it lands.
+function loadScorecardMonthOf(profileId, ym, onDone) {
+  const M = state._scorecardPrevM || (state._scorecardPrevM = {}), key = profileId + '|' + ym;
+  if (M[key] !== undefined) return;
+  M[key] = null;
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase) { M[key] = {}; return; }
+  Promise.all([supabase.from('scorecard_cards').select('profile_id, period, dept, final_score, data').eq('profile_id', profileId).eq('period', ym).maybeSingle(),
+    supabase.from('call_audits').select('call_score, accuracy_score').eq('profile_id', profileId).eq('period', ym)])
+    .then(([card, audits]) => { const A = { audit: [], accuracy: [] };
+      if (!audits.error) for (const a of (audits.data || [])) { if (a.call_score != null && Number.isFinite(Number(a.call_score))) A.audit.push(Number(a.call_score)); if (a.accuracy_score != null && Number.isFinite(Number(a.accuracy_score))) A.accuracy.push(Number(a.accuracy_score)); }
+      const r = !card.error && card.data ? card.data : null; let sec = {}; try { sec = r ? scorecardRowSections(r, A) : {}; } catch (e) { sec = {}; }
+      M[key] = r ? { score: r.final_score == null ? null : Number(r.final_score), sec } : {};
+      if (typeof onDone === 'function') onDone(); })
+    .catch(() => { M[key] = {}; });
+}
 // The year's monthly scores from the cloud (every month, not only the ones opened this session).
 function loadScorecardYearCloud(year, force) {
   state._scorecardYearData = state._scorecardYearData || {};
@@ -258,16 +285,7 @@ function loadScorecardYearCloud(year, force) {
   // talking point"). A month saved since Dec 3 2026 carries its own section breakdown. An older month is rebuilt only
   // from what was saved: the typed number, the attendance counts, and that month's audited calls. A section with
   // nothing saved for a month is left out of the average, never counted as 0.
-  const secOf = (r, aud) => { const d = r.data || {}, tpl = getScorecardTemplate(r.dept || 'inside_sales'), out = {}, mt = d.metrics || {};
-    for (const m of (tpl.metrics || [])) { let score = null, rate = null; const b = d.breakdown ? d.breakdown[m.id] : null;
-      if (b != null && Number.isFinite(Number(b))) { score = Number(b); const rt = d.rates ? d.rates[m.id] : null; if (rt != null && Number.isFinite(Number(rt))) rate = Number(rt); }
-      else if (m.source === 'attendance') { const a = computeAttendanceScore(d.attendance || {}, tpl.attendance, r.period, r.profile_id); if (Number.isFinite(a)) score = a; }
-      else { const isRate = scorecardIsRateMetric(m.id, r.period), ov = isRate ? scorecardRateOverride({ metrics: mt }, m.id) : null;
-        let v = ov != null ? ov : (mt[m.id] == null || mt[m.id] === '' ? NaN : Number(mt[m.id]));
-        if (!Number.isFinite(v) && (m.id === 'audit' || m.id === 'accuracy')) { const xs = (aud || {})[m.id] || []; if (xs.length) v = Math.round(xs.reduce((x, y) => x + y, 0) / xs.length * 10) / 10; }
-        if (Number.isFinite(v)) { if (isRate) { rate = v; score = scorecardRateScore(v); } else score = v; } }
-      if (score != null) out[m.id] = { score, rate }; }
-    return out; };
+  const secOf = scorecardRowSections;
   Promise.all([supabase.from('scorecard_cards').select('profile_id, period, dept, final_score, finalized, data').gte('period', year + '-01').lte('period', year + '-12'),
     supabase.from('call_audits').select('profile_id, period, call_score, accuracy_score').gte('period', year + '-01').lte('period', year + '-12')])
     .then(([cards, audits]) => { const out = {}, A = {};
