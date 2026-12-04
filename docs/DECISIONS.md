@@ -1772,3 +1772,24 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Proactive Outreach: the "N to call, checked in, today" line is removed and the office picker moved to the right of the search row (per Isaac).
 - Renewals: the office picker moved to the right, with the reps line and Assign reps directly to its left (per Isaac).
 - Layout only. No change to who is on either list, the order, or anything saved.
+
+## 2026-12-04 · Media Plan: an office layer
+- Per Isaac ("build an office layer"), in the shape of the agency's 2027 channel plan. A plan can hold offices
+  (`offices: [{ n, s, r, ph[12], br? }]`): `s` = share of the media pool, `r` = share of the new-revenue goal, `ph` = the
+  flight picked for each month (Base, Setup, Pre, Peak, Always, Off).
+- Arithmetic: office budget = media pool × share. A month's weight = flight weight × demand index; the office's month =
+  budget × weight ÷ its twelve weights added up. A month's media pool = the offices added up, plus any share no office
+  has taken (that part stays on the revenue curve). Local Services and the channels still take their percents of each
+  month's pool, so every office has the same channel mix. Flight weights (`phaseW`) and the demand index (`demand`)
+  default to the agency sheet's and can be typed over.
+- Effect: with offices in a plan, SPEND by month follows the offices' calendars, not the revenue curve, so spend can
+  ramp ahead of the season. The revenue goal, sales needed, reps needed and wages stay on the revenue curve. Year
+  totals for the budget and the pool do not change; each channel's month-by-month dollars do.
+- Nothing changes until offices are added: a plan with none reads exactly as before. The agency's split (9 markets,
+  budget and revenue shares, launch waves) loads only from the "Start from the agency's office plan" button; it is a
+  starting point, not a default. A test checks that split reproduces the agency sheet's monthly totals at its own
+  $2.6M (Jan $25,680, Mar $175,511, Jul $373,342).
+- New on the page: an Offices table (flight by month, projected spend, revenue goal; actual revenue and media spend on
+  Actuals, read from the app's office of the same name, "/" joins two) and an Office × channel table for the year or
+  one month. Fixed costs are not split by office. The channel budgets other tabs read (`mkpBudgetFor`) are company-wide
+  as before.

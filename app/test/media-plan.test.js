@@ -9,7 +9,7 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', 'src', p), 'utf8'
 const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'source markers moved: ' + a); return s.slice(i, j); };
 
 const planSrc = read('integrations/marketing-plan.js');
-const P = new Function(between(planSrc, 'const MKP_DEFAULT_2027', '// The plan\'s dollars for one app channel') + ';return { mkpCalc, MKP_DEFAULT_2027, _mkpFixed, _mkpShortName };')();
+const P = new Function(between(planSrc, 'const MKP_DEFAULT_2027', '// The plan\'s dollars for one app channel') + ';return { mkpCalc, MKP_DEFAULT_2027, _mkpFixed, _mkpShortName, MKP_AGENCY_OFFICES_2027, _mkpOffices };')();
 const K = new Function(between(planSrc, 'const MKP_COMPS', 'function mktgPlanView()') + ';return { mkpCompCost, MKP_COMPS, MKP_STIPEND_MONTH };')();
 const O = new Function(between(read('competitions/competitions.js'), 'const OFFICE_BINGO', 'function officeCompsCalendar()') + ';return { OFFICE_COMPS, OFFICE_BINGO, OFFICE_COMP_ANNUAL, officeCompDates, officeCompFirstMonday };')();
 const sum = (a) => a.reduce((x, y) => x + y, 0), near = (a, b, tol) => assert.ok(Math.abs(a - b) <= (tol == null ? 1 : tol), a + ' vs ' + b);
@@ -52,6 +52,27 @@ test('wages project at 15% of the goal; sales and leads needed follow the levers
   near(sum(C.lab.wagesP), 3000000 * 0.15 * C.curveSum, 2);
   near(sum(C.subs), 3000000 / 800 * C.curveSum, 1);
   near(sum(C.leads), sum(C.subs) / 0.15, 1);
+});
+test('offices: the agency split reproduces the agency sheet\'s monthly spend curve', () => {
+  // The sheet: $2.6M media, no fees. Its blended months: Jan $25,680, Mar $175,511, Jul $373,342.
+  const C = P.mkpCalc(plan({ target: 5000000, ratio: 0.52, fee: 0, offices: JSON.parse(JSON.stringify(P.MKP_AGENCY_OFFICES_2027)) }));
+  near(C.media, 2600000);
+  near(sum(C.mediaM), 2600000, 30);
+  near(C.mediaM[0], 25680, 60); near(C.mediaM[2], 175511, 150); near(C.mediaM[6], 373342, 200);
+  near(sum(C.offices[0].m), C.offices[0].bud, 1);            // an office's months add up to its budget
+  near(C.offices[0].bud, 490000, 10);                         // Atlanta
+  near(C.offices[6].m[1], 1464, 5);                           // Detroit, February (Setup)
+  C.mediaM.forEach((v, i) => near(C.lsa[i] + sum(C.rows.map(r => r.m[i])) + C.left[i], v, 1));   // channels still split each month's pool
+});
+test('offices: a share no office has taken stays on the revenue curve; no offices is the curve', () => {
+  const base = P.mkpCalc(plan());
+  base.mediaM.forEach((v, i) => near(v, base.media * base.curve[i], 0.5));
+  const C = P.mkpCalc(plan({ offices: [{ n: 'Atlanta', s: 40, r: 50, ph: Array(12).fill('PEAK') }] }));
+  near(C.offLeft, 60, 0.001);
+  near(C.offRestM[6], C.media * 0.6 * C.curve[6], 0.5);
+  near(sum(C.mediaM), C.media * (0.4 + 0.6 * C.curveSum), 2);
+  near(sum(C.offices[0].goal), 7000000 * 0.5 * C.curveSum, 2);
+  assert.deepEqual(P._mkpOffices({ offices: [{ n: ' ', s: 5 }, { n: 'X', ph: ['nope'] }] }).map(o => [o.n, o.ph[0], o.ph[5]]), [['X', 'PEAK', 'PEAK']]);
 });
 test('channel names are shown short', () => {
   assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads — P Max']);
