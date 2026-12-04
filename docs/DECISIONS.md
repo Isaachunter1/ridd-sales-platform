@@ -1591,3 +1591,7 @@ really be January through November since December is the month we will do the AP
 ## 2026-12-04 — Annual review: facts row and "not finalized" warning removed
 
 Per Isaac ("we dont need those"). Under the month strip, the row of facts (Built on, Finalized, Jan–Jun, Jul–Nov, Best month, Lowest month, 1:1s written up) and the amber "month is not finalized" box are gone. A month that is not finalized is still drawn with a dashed border in the strip.
+
+## 2026-12-04 — Scorecards table: tick only, date boxes aligned, Rep goals column
+
+Per Isaac. A written-up meeting shows a tick alone (no "Done"). The mark before each date box sits in a fixed-width slot, so the date boxes line up down the Review and Coaching columns whether the mark is a tick, "+ Log", "12d late" or "Missed". A Rep goals column sits between Focus areas and the score: the Rep Goals text from that month's review, two lines at most, the whole text on hover.
