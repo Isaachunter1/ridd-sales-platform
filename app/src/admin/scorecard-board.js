@@ -74,7 +74,7 @@ function meetingCompletion(profileIds, ym) {
 // Layout (per Isaac, Dec 3 — "clean up this screen and simplify it"): one summary strip with the filters at its right
 // end, then a plain table per department. The due dates are in the column headers, not on every row; a cell only
 // speaks when there is something to say (logged, late, an open item, a score); the row opens the scorecard.
-function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls }) {
+function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls, former }) {
   const ym = period, curYm = _scbYm(new Date());
   loadScorecardMetCloud(_scbShift(ym, -5), ym);
   const muted = { color: 'var(--text-muted)' };
@@ -97,6 +97,8 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   //                   (stored on the month's scorecard as before); clearing the date clears it.
   const cell = (kind, s, profile, d) => {
     const k = MEETING_KINDS[kind]; const x = s[kind];
+    // A rep who has since gone inactive owes nothing new: what was written stays, an unwritten meeting is just a dash.
+    if (profile.is_active === false && !x.m) return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '\u2014');
     if (x.st === 'upcoming') return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '—');
     const open = () => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, x.m ? { startKind: null } : { startKind: kind, period: ym });
     const rv = rvOf(profile, kind), who = profile.full_name || 'the agent';
@@ -139,7 +141,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
         avatarNode(profile.avatar_url, profile.initials || (profile.full_name || '?').slice(0, 2), 'w-7 h-7 text-[10px]'),
         el('div', { class: 'min-w-0' },
           el('div', { class: 'text-sm font-bold truncate' }, profile.full_name || '—'),
-          stale ? el('div', { class: 'text-[10px]', style: { color: C.due } }, 'No 1:1 in ' + s.daysSince + ' days') : null)),
+          profile.is_active === false ? el('div', { class: 'text-[10px] font-semibold', style: muted }, 'Inactive') : stale ? el('div', { class: 'text-[10px]', style: { color: C.due } }, 'No 1:1 in ' + s.daysSince + ' days') : null)),
       cell('review', s, profile, d), cell('coaching', s, profile, d),
       // Focus areas the lead picked on the review's Overview step (per Isaac, Dec 3 — in place of open items).
       (() => { const f = (s.review.m && Array.isArray(s.review.m.focus) ? s.review.m.focus : []).filter(Boolean); if (!f.length) return el('span', {});
@@ -172,18 +174,28 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
       openAll ? stat('Open items', String(openAll), C.due) : null] : []),
     controls ? el('div', { class: 'ml-auto' }, controls) : null));
 
+  // Reps who have since gone inactive (per Isaac, Dec 4: "some reps get performance reviews and coaching done but then
+  // they go inactive"). Their work is kept and still shown in the months they have any: a scorecard, an audited call
+  // or a written 1:1 in THIS month puts them at the foot of their department, marked Inactive. They are left out of
+  // every count (done, past due, the streak), and a month with nothing saved for them does not list them at all.
+  const hasWork = (p) => { const c = (state._scorecardData || {})[p.id + '|' + ym];
+    if (c && (c.finalized || c.reviewed || String(c.notes || '').trim() || Object.keys(c.metrics || {}).length || Object.keys(c.attendance || {}).length)) return true;
+    if ((((state._scorecardAudits || {})[p.id + '|' + ym]) || []).length) return true;
+    return meetingsFor(p.id).some(m => String(m.period || m.meeting_date || '').slice(0, 7) === ym); };
+  const formerHere = (former || []).filter(hasWork).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
   // ── Blocks by department (a TL's reps). ──
   const isLead = (p) => typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role);
   for (const d of depts) {
     const reps = roster.filter(p => scorecardDeptOf(p) === d.id && !isLead(p));   // a TL's own 1:1 is with an admin — their block below
-    if (!reps.length) continue;
+    const gone = formerHere.filter(p => scorecardDeptOf(p) === d.id);
+    if (!reps.length && !gone.length) continue;
     const leads = leadsOf(d.id);
     const order = (p) => { const s = meetingMonthStatus(p.id, ym); const w = (x) => x.st === 'late' || x.st === 'missed' ? 0 : x.st === 'due' ? 1 : x.st === 'done' ? 3 : 2; return Math.min(w(s.review), w(s.coaching)); };
     reps.sort((a, b) => order(a) - order(b) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
     out.append(el('div', { class: 'card overflow-hidden' },
       // (The "TL: name \u00b7 n reps" line under the department name is gone, per Isaac Dec 4. A department with no team lead still says so.)
       blockHead(d.label, leads.length ? '' : 'No team lead assigned \u2014 give someone the TL role in Settings \u2192 Users', reps.map(p => p.id)),
-      table(reps, () => d.id)));
+      table(reps.concat(gone), () => d.id)));
   }
 
   // ── Team leads: their own 1:1s are with an admin (admins only). ──
@@ -268,7 +280,7 @@ function annualScoreOf(profileId, year) {
   return { months, sections, n, locked, score: n ? Math.round(sum / n * 100) / 100 : null, h1: half(0, 6), h2: half(6, 12),
     best: scored.slice().sort((a, b) => b.score - a.score)[0] || null, low: scored.slice().sort((a, b) => a.score - b.score)[0] || null };
 }
-function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls, year }) {
+function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls, year, former }) {
   loadScorecardYearCloud(year);
   const muted = { color: 'var(--text-muted)' }, GREEN = '#3E5A3A';
   const loading = (state._scorecardYearData || {})[year] == null;
@@ -278,7 +290,7 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
   const th = (t, right) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold' + (right ? ' text-right' : ''), style: muted }, t);
   const row = (p, i, arr) => { const A = annualScoreOf(p.id, year), rv = annualReviewFor(p.id, year);
     // Rank: top rated first (per Isaac, Dec 3: "rank it based on top rated and then we can assign dollar amounts"). Equal scores share a rank; no score, no rank.
-    const rank = A.score == null ? null : 1 + arr.filter(q => { const b = annualScoreOf(q.id, year).score; return b != null && b > A.score; }).length;
+    const rank = A.score == null || p.is_active === false ? null : 1 + arr.filter(q => { const b = annualScoreOf(q.id, year).score; return b != null && b > A.score; }).length;
     return el('div', { class: 'grid items-center gap-1.5 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
       title: 'Open ' + (p.full_name || 'this rep') + '’s ' + year + ' annual review', onclick: () => openAnnualReviewModal(p, year, canScoreRoster) },
       el('div', { class: 'text-[12px] font-black tabular-nums', style: rank === 1 ? { color: '#DF643A' } : muted }, rank != null ? String(rank) : '\u2014'),
@@ -308,6 +320,9 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
     if (reps.length) out.append(block(d.label, reps.length + ' rep' + (reps.length === 1 ? '' : 's') + ' · ranked by the year score, the average of the monthly scorecard scores · a dashed month is not finalized yet', reps)); }
   const tls = isAdmin ? roster.filter(isLead) : [];
   if (tls.length) out.append(block('Team leads', 'Their annual review is with you', tls));
+  // Reps who have gone inactive keep the months they were scored (per Isaac, Dec 4). Listed apart and not ranked.
+  const gone = (former || []).filter(p => annualScoreOf(p.id, year).n > 0);
+  if (gone.length) out.append(block('No longer active', 'Scorecards from the months they were here \u00b7 not ranked', gone));
   if (!canScoreRoster && roster.length) out.append(block('Your year', 'The average of your monthly scorecard scores', roster));
   return out;
 }

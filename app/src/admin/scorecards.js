@@ -73,6 +73,9 @@ function viewScorecards() {
         && (isAllDepts || scorecardDeptOf(p) === dept))
         .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || ''))
     : allProfiles.filter(p => p.id === state.profile?.id && scorecardEligible(p));
+  // Reps who have gone inactive: off the roster, but the boards still show them in the months they have work saved.
+  const former = canScoreRoster ? (state.allProfiles || []).filter(p => p && p.is_active === false && !isAdminRole(p.role) && !isAuditorRole(p.role)
+    && typeof isOfficeStaffProfile === 'function' && isOfficeStaffProfile(p) && scorecardEligible(p) && (isAllDepts || scorecardDeptOf(p) === dept)) : [];
 
   // ── Header strip ──────────────────────────────────────────────────
   const container = el('div', { class: 'flex flex-col gap-4' });
@@ -129,8 +132,8 @@ function viewScorecards() {
 
   // The 1:1 accountability board (per Isaac, Nov 9) — src/admin/scorecard-board.js. Meetings first; each row opens
   // its scorecard (the Review's content) and its meeting history.
-  if (annualView && typeof scorecardAnnualBoard === 'function') container.append(scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls: header, year: annualYear }));
-  else container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls: header }));
+  if (annualView && typeof scorecardAnnualBoard === 'function') container.append(scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls: header, year: annualYear, former }));
+  else container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls: header, former }));
   return container;
 }
 

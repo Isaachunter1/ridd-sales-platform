@@ -1266,3 +1266,18 @@ saved accuracy score does not change unless the check is opened and saved again.
 ## 2026-12-04 — Scorecards table: TL line under the department name removed
 
 Per Isaac. The "TL: name · n reps" line under each department header is gone. A department with no team lead assigned still says so.
+
+## 2026-12-04 — Scorecards: reps who went inactive keep the months they were scored
+
+Isaac: "some reps get performance reviews and coaching done but then they go inactive. how do we handle the scorecards
+done for the reps in the months where they WERE active?" Nothing was ever deleted, but an inactive rep was dropped
+from the roster, so their past months could not be seen.
+
+- Monthly: a rep who is now inactive is listed at the foot of their department, marked Inactive, in any month where
+  they have something saved (a scorecard, an audited call or a written 1:1). Their saved work opens as before. They
+  are left out of every count (done, past due, the streak), an unwritten meeting shows a dash and not Missed, and a
+  month with nothing saved for them does not list them.
+- Annual: inactive reps with at least one scored month in the year are in their own "No longer active" block, not
+  ranked.
+- Not covered: a rep who is still active but moved to a role that has no scorecard (for example Inside Sales to door
+  sales). Their old months are still saved but not shown. Open for Isaac.
