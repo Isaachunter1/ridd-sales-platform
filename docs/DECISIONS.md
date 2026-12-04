@@ -1565,3 +1565,25 @@ from the review card".
   are gone from the coaching form. What an earlier coaching session saved in them is kept in its row and still shows
   in the meeting history; nothing was deleted.
 - "What we worked on" is the same saved field as Touch-base notes, so earlier coaching notes open in it.
+
+## 2026-12-04 — A month's review scores the month before; the annual score is January through November
+
+Isaac confirmed both: "the reviews in the current month are from the prior month", and for annual reviews "It will
+really be January through November since December is the month we will do the APRs".
+
+**Reviews.** The month on the Scorecards table is the month the meetings are held in.
+- From December 2026 on, that month's review (due the 10th) scores the month BEFORE. "+ Log" in December's Review
+  column opens the review on November's numbers; the column is headed "Review of Nov", the Score column "Nov score",
+  and a rep's row or a Done pill opens November's scorecard. The coaching session (due the 25th) follows up on that
+  review. The "+ Performance review" button in the 1:1 pop-up does the same.
+- Nothing about what is stored changed: a review row's `period` was always the month it scores. Only which table
+  month it counts for changed (`reviewBoardMonth`): reviews of October 2026 and earlier stay in the month they
+  scored; a review of November written in December or later is December's review; one written during November is
+  November's.
+- **Needs a look by the leads:** a review saved this week against DECEMBER's numbers (the form opened on December
+  before this change) is a review of December, so it now belongs to January 2027 and December's Review cell is open
+  again for that rep. Open it from January and delete it, or leave it and redo December's review on November.
+- The table loads two months of scorecards now (the month shown and the one its review scores).
+
+**Annual.** The year score, the section averages, the year table and the annual review use January through November
+(11 months). December is not part of the year. Halves read Jan–Jun and Jul–Nov.

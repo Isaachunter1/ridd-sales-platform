@@ -12916,8 +12916,12 @@ function callAuditRollup(profileId, period) {
 async function loadScorecardCloud(period) {
   if (typeof DEMO !== 'undefined' && DEMO) return;
   if (typeof supabase === 'undefined' || !supabase) return;
-  if (state._scorecardCloudFor === period || state._scorecardCloudLoading) return;
-  state._scorecardCloudLoading = true;
+  // Loaded per month, and more than one month at a time: the Scorecards table needs the month on screen and the month
+  // its review scores (the one before). Clearing state._scorecardCloudFor (refresh, month change) drops them all.
+  if (state._scorecardCloudFor == null) { state._scorecardCloudDone = {}; state._scorecardCloudFor = 'loaded'; }
+  const _done = state._scorecardCloudDone || (state._scorecardCloudDone = {}), _busy = state._scorecardCloudBusy || (state._scorecardCloudBusy = {});
+  if (!period || _done[period] || _busy[period]) return;
+  _busy[period] = true;
   try {
     const [cards, audits] = await Promise.all([
       supabase.from('scorecard_cards').select('*').eq('period', period),
@@ -12941,9 +12945,9 @@ async function loadScorecardCloud(period) {
         (state._scorecardAudits[k] = state._scorecardAudits[k] || []).push(a);
       }
     }
-    state._scorecardCloudFor = period;
+    _done[period] = true;
   } catch (e) { console.warn('scorecard cloud load failed', e); }
-  state._scorecardCloudLoading = false;
+  delete _busy[period];
   if (state.view === 'scorecards') mountApp();
 }
 

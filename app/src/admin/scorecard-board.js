@@ -42,11 +42,30 @@ function loadScorecardMetCloud(fromYm, toYm) {
       state._scorecardMet = out; if (state.view === 'scorecards') mountApp(); })
     .catch(() => {});
 }
+// ┌─ Which month a review scores (per Isaac, Dec 4 2026) ────────────────────────────────────────────────────────────
+// │ "the reviews in the current month are from the prior month": the review a lead holds in December (due the 10th)
+// │ goes over NOVEMBER's scorecard, and December's coaching session follows up on that review.
+// │   · A review row's `period` is the month it SCORES (it always was). From REVIEW_LAG_FROM on, the month it belongs
+// │     to on the Scorecards table is the month after.
+// │   · Reviews of October 2026 and earlier were held inside the month they scored, and stay there.
+// │   · November 2026 is the hand-over month: a review of November written in December or later is December's review;
+// │     one written during November is November's (the old way).
+// └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const REVIEW_LAG_FROM = '2026-12';   // first month on the table whose review scores the month before
+const reviewScoreMonth = (boardYm) => (String(boardYm || '') >= REVIEW_LAG_FROM ? _scbShift(boardYm, -1) : boardYm);
+function reviewBoardMonth(m) {
+  const p = String((m && (m.period || m.meeting_date)) || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(p)) return p;
+  const first = _scbShift(REVIEW_LAG_FROM, -1);
+  if (p > first) return _scbShift(p, 1);
+  if (p === first) return String((m && m.created_at) || '').slice(0, 7) >= REVIEW_LAG_FROM ? REVIEW_LAG_FROM : p;
+  return p;
+}
 const meetingIsAnnualMonth = (ym) => String(ym || '').slice(5, 7) === '12';
 function meetingMonthStatus(profileId, ym) {
   const ms = meetingsFor(profileId);
   const today = new Date(), curYm = _scbYm(today), dom = today.getDate();
-  const inMonth = (m) => String(m.period || m.meeting_date || '').slice(0, 7) === ym;
+  const inMonth = (m) => (m.kind === 'review' ? reviewBoardMonth(m) : String(m.period || m.meeting_date || '').slice(0, 7)) === ym;
   const out = {};
   for (const kind of ['review', 'coaching']) {
     // December's coaching meeting IS the annual performance review (per Isaac, Dec 4 2026: "the coaching meeting in
@@ -81,6 +100,9 @@ function meetingCompletion(profileIds, ym) {
 // speaks when there is something to say (logged, late, an open item, a score); the row opens the scorecard.
 function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls, former }) {
   const ym = period, curYm = _scbYm(new Date());
+  // The month this table's review scores (the month before, from December 2026), and its name for the headers.
+  const sm = reviewScoreMonth(ym), smName = new Date(Number(sm.slice(0, 4)), Number(sm.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'short' });
+  const upsertSm = sm === ym ? upsertCard : (pid, patch) => scorecardUpsertCard(pid, sm, patch);
   loadScorecardMetCloud(_scbShift(ym, -5), ym);
   const muted = { color: 'var(--text-muted)' };
   const depts = isAllDepts ? SCORECARD_DEPTS : SCORECARD_DEPTS.filter(d => d.id === dept);
@@ -107,8 +129,8 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     // A rep who has since gone inactive owes nothing new: what was written stays, an unwritten meeting is just a dash.
     if (profile.is_active === false && !thenActive(profile) && !x.m) return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '\u2014');
     if (x.st === 'upcoming') return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '—');
-    const open = () => annual ? openAnnualReviewModal(profile, ym.slice(0, 4), canScoreRoster) : x.m ? openScorecardDetailModal(profile, ym, tplFor(profile), upsertCard, canScoreRoster)   /* a finished one opens the scorecard with everything on it, not the 1:1 history pop-up (per Isaac, Dec 4) */
-      : openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, { startKind: kind, period: ym });
+    const open = () => annual ? openAnnualReviewModal(profile, ym.slice(0, 4), canScoreRoster) : x.m ? openScorecardDetailModal(profile, sm, tplFor(profile), upsertSm, canScoreRoster)   /* a finished one opens the scorecard with everything on it, not the 1:1 history pop-up (per Isaac, Dec 4) */
+      : openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, { startKind: kind, period: kind === 'review' ? sm : ym });   // a review scores the month before; coaching belongs to this month
     const rv = rvOf(profile, kind), who = profile.full_name || 'the agent';
     const pill = (txt, style, tip) => el('button', { class: 'rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap' + (canScoreRoster || x.m ? '' : ' cursor-default'), style: Object.assign({ background: 'transparent' }, style), title: tip,
       onclick: canScoreRoster || x.m ? stop(open) : (e) => e.stopPropagation() }, txt);
@@ -134,17 +156,17 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
           el('span', { class: 'inline-block rounded-full', style: { width: '10px', height: '10px', border: '2px solid ' + (future ? 'var(--border-2)' : full ? C.done : half ? C.due : C.late), background: future ? 'transparent' : full ? C.done : half ? 'linear-gradient(90deg, ' + C.due + ' 50%, transparent 50%)' : 'transparent' } }),
           el('span', { class: 'text-[8px] uppercase', style: muted }, _scbLbl(m))); }));
   };
-  const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + ym]; const s = c ? computeScorecardScore(c, tplFor(profile), ym, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };
+  const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + sm]; const s = c ? computeScorecardScore(c, tplFor(profile), sm, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };   // the month being reviewed
   const th = (t, sub) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, t, sub ? el('span', { class: 'normal-case tracking-normal font-normal' }, ' · ' + sub) : null);
   const head = () => el('div', { class: 'grid items-center gap-3 px-4 py-1.5 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
-    th('Rep'), th('Review', 'due the ' + MEETING_DUE_DAY.review + 'th \u00b7 date met'), th(meetingIsAnnualMonth(ym) ? 'Annual review' : 'Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th \u00b7 date met'), th('Focus areas'), el('div', { class: 'text-right' }, th('Score')));
+    th('Rep'), th(sm !== ym ? 'Review of ' + smName : 'Review', 'due the ' + MEETING_DUE_DAY.review + 'th \u00b7 date met'), th(meetingIsAnnualMonth(ym) ? 'Annual review' : 'Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th \u00b7 date met'), th('Focus areas'), el('div', { class: 'text-right' }, th(sm !== ym ? smName + ' score' : 'Score')));
   const row = (profile, d) => {
     const s = meetingMonthStatus(profile.id, ym);
     const sc = scoreOf(profile);
     const open = s.openItems.length;
     const stale = s.last && s.daysSince > 31;   // only said when it has been more than a month
     return el('div', { class: 'grid items-center gap-3 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
-      title: 'Open ' + (profile.full_name || 'this rep') + '’s scorecard', onclick: () => openScorecardDetailModal(profile, ym, tplFor(profile), upsertCard, canScoreRoster) },
+      title: 'Open ' + (profile.full_name || 'this rep') + '’s scorecard', onclick: () => openScorecardDetailModal(profile, sm, tplFor(profile), upsertSm, canScoreRoster) },
       el('div', { class: 'flex items-center gap-2.5 min-w-0' },
         avatarNode(profile.avatar_url, profile.initials || (profile.full_name || '?').slice(0, 2), 'w-7 h-7 text-[10px]'),
         el('div', { class: 'min-w-0' },
@@ -155,7 +177,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
       (() => { const f = (s.review.m && Array.isArray(s.review.m.focus) ? s.review.m.focus : []).filter(Boolean); if (!f.length) return el('span', {});
         return el('div', { class: 'flex items-center gap-1 min-w-0', title: f.join(' \u00b7 ') }, ...f.slice(0, 2).map(t => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold truncate', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A', maxWidth: '110px' } }, t)),
           f.length > 2 ? el('span', { class: 'text-[10px]', style: muted }, '+' + (f.length - 2)) : null); })(),
-      sc != null ? el('div', { class: 'text-[12px] font-bold tabular-nums text-right', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + ym }, fmtScore(sc, 1)) : el('span', {}));
+      sc != null ? el('div', { class: 'text-[12px] font-bold tabular-nums text-right', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + sm }, fmtScore(sc, 1)) : el('span', {}));
   };
   const table = (reps, deptOf) => el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '880px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
   const blockHead = (title, sub, ids) => { const c = meetingCompletion(ids, ym);
@@ -297,10 +319,12 @@ function loadScorecardYearCloud(year, force) {
     .catch(() => { state._scorecardYearData[year] = {}; });
 }
 // One rep's year: 12 months (score or null), the average of the months that have one, and the counts behind it.
+const ANNUAL_MONTHS = 11;
 function annualScoreOf(profileId, year) {
   const D = (state._scorecardYearData || {})[year] || {};
   const months = []; let sum = 0, n = 0, locked = 0;
-  for (let i = 1; i <= 12; i++) { const ym = year + '-' + String(i).padStart(2, '0'), c = D[profileId + '|' + ym] || null, v = c && Number.isFinite(c.score) ? c.score : null;
+  // January through November (per Isaac, Dec 4): December is the month the annual reviews are held, so it is not part of the year.
+  for (let i = 1; i <= ANNUAL_MONTHS; i++) { const ym = year + '-' + String(i).padStart(2, '0'), c = D[profileId + '|' + ym] || null, v = c && Number.isFinite(c.score) ? c.score : null;
     months.push({ ym, score: v, finalized: !!(c && c.finalized), sec: (c && v != null && c.sec) || {} }); if (v != null) { sum += v; n++; if (c.finalized) locked++; } }
   const half = (a, b) => { const xs = months.slice(a, b).map(m => m.score).filter(v => v != null); return xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : null; };
   const scored = months.filter(m => m.score != null);
@@ -309,7 +333,7 @@ function annualScoreOf(profileId, year) {
   const sections = ((getScorecardTemplate(scorecardDeptOf(prof)) || {}).metrics || []).map(mt => { const xs = months.map(m => m.sec[mt.id]).filter(Boolean), rs = xs.map(x => x.rate).filter(x => x != null);
     const av = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
     return { id: mt.id, label: mt.label, weight: mt.weight, n: xs.length, score: av(xs.map(x => x.score)), rate: av(rs), nRate: rs.length, months: months.map(m => (m.sec[mt.id] ? m.sec[mt.id].score : null)) }; });
-  return { months, sections, n, locked, score: n ? Math.round(sum / n * 100) / 100 : null, h1: half(0, 6), h2: half(6, 12),
+  return { months, sections, n, locked, score: n ? Math.round(sum / n * 100) / 100 : null, h1: half(0, 6), h2: half(6, ANNUAL_MONTHS),
     best: scored.slice().sort((a, b) => b.score - a.score)[0] || null, low: scored.slice().sort((a, b) => a.score - b.score)[0] || null };
 }
 function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls, year, former }) {
@@ -317,8 +341,8 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
   const muted = { color: 'var(--text-muted)' }, GREEN = '#3E5A3A';
   const loading = (state._scorecardYearData || {})[year] == null;
   const depts = isAllDepts ? SCORECARD_DEPTS : SCORECARD_DEPTS.filter(d => d.id === dept);
-  const ML = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-  const COLS = '26px minmax(160px, 1.4fr) repeat(12, minmax(30px, 1fr)) 64px minmax(96px, .9fr)';
+  const ML = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N'];
+  const COLS = '26px minmax(160px, 1.4fr) repeat(' + ANNUAL_MONTHS + ', minmax(30px, 1fr)) 64px minmax(96px, .9fr)';
   const th = (t, right) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold' + (right ? ' text-right' : ''), style: muted }, t);
   const row = (p, i, arr) => { const A = annualScoreOf(p.id, year), rv = annualReviewFor(p.id, year);
     // Rank: top rated first (per Isaac, Dec 3: "rank it based on top rated and then we can assign dollar amounts"). Equal scores share a rank; no score, no rank.
@@ -388,13 +412,13 @@ function openAnnualReviewModal(profile, year, canEdit) {
           el('span', { class: 'text-3xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' } }, A.score != null ? fmtScore(A.score) : '—'),
           A.score != null ? el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
           el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))),
-      el('div', { class: 'grid gap-1.5 mb-3', style: { gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' } }, ...A.months.map(x => el('div', { class: 'rounded-lg border px-1 py-1.5 text-center', title: x.score != null ? (x.finalized ? 'Finalized' : 'Not finalized yet') : 'No scorecard this month',
+      el('div', { class: 'grid gap-1.5 mb-3', style: { gridTemplateColumns: 'repeat(' + ANNUAL_MONTHS + ', minmax(0, 1fr))' } }, ...A.months.map(x => el('div', { class: 'rounded-lg border px-1 py-1.5 text-center', title: x.score != null ? (x.finalized ? 'Finalized' : 'Not finalized yet') : 'No scorecard this month',
         style: { borderColor: 'var(--border)', borderStyle: x.score != null && !x.finalized ? 'dashed' : 'solid', background: x.score != null ? scorecardBand(x.score).bg : 'transparent' } },
         el('div', { class: 'text-[9px] uppercase tracking-wider', style: muted }, mName(x.ym)),
         el('div', { class: 'text-sm font-black tabular-nums', style: { color: x.score != null ? scorecardBand(x.score).color : 'var(--text-subtle)' } }, x.score != null ? String(Math.round(x.score)) : '—')))),
       el('div', { class: 'flex items-start gap-x-6 gap-y-2 flex-wrap mb-2' },
-        fact('Built on', A.n + ' of 12 months'), fact('Finalized', A.locked + ' of ' + A.n),
-        fact('Jan–Jun', A.h1 != null ? fmtScore(A.h1, 1) : '—'), fact('Jul–Dec', A.h2 != null ? fmtScore(A.h2, 1) : '—'),
+        fact('Built on', A.n + ' of ' + ANNUAL_MONTHS + ' months, Jan to Nov'), fact('Finalized', A.locked + ' of ' + A.n),
+        fact('Jan–Jun', A.h1 != null ? fmtScore(A.h1, 1) : '—'), fact('Jul–Nov', A.h2 != null ? fmtScore(A.h2, 1) : '—'),
         fact('Best month', A.best ? mName(A.best.ym) + ' · ' + Math.round(A.best.score) : '—'), fact('Lowest month', A.low ? mName(A.low.ym) + ' · ' + Math.round(A.low.score) : '—'),
         fact('1:1s written up', held('review') + ' reviews · ' + held('coaching') + ' coaching')),
       A.n && A.locked < A.n ? el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#B45309', background: 'rgba(180,83,9,.08)', color: '#B45309' } },
@@ -408,7 +432,7 @@ function openAnnualReviewModal(profile, year, canEdit) {
               el('span', { class: 'text-[10px]', style: muted }, Math.round(S.weight * 100) + '% of the scorecard \u00b7 ' + (S.n ? 'average of ' + S.n + ' month' + (S.n === 1 ? '' : 's') : 'nothing saved for ' + year)
                 + (S.nRate ? ' \u00b7 average rate ' + fmtScore(S.rate, 1) + '%' + (S.nRate < S.n ? ' (' + S.nRate + ' month' + (S.nRate === 1 ? '' : 's') + ')' : '') : '')),
               el('span', { class: 'ml-auto text-lg font-black tabular-nums', style: { color: b.color } }, S.score != null ? fmtScore(S.score, 1) : '\u2014')),
-            el('div', { class: 'grid gap-1 mb-2', style: { gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' } }, ...S.months.map((v, i) => el('div', { class: 'text-[10px] tabular-nums text-center rounded py-0.5', title: mName(A.months[i].ym) + (v != null ? ': ' + fmtScore(v, 1) : ': nothing saved'),
+            el('div', { class: 'grid gap-1 mb-2', style: { gridTemplateColumns: 'repeat(' + ANNUAL_MONTHS + ', minmax(0, 1fr))' } }, ...S.months.map((v, i) => el('div', { class: 'text-[10px] tabular-nums text-center rounded py-0.5', title: mName(A.months[i].ym) + (v != null ? ': ' + fmtScore(v, 1) : ': nothing saved'),
               style: v != null ? { background: scorecardBand(v).bg, color: scorecardBand(v).color, fontWeight: '700' } : { color: 'var(--text-subtle)' } }, v != null ? String(Math.round(v)) : '\u00b7'))),
             area(() => N[S.label], (v) => { N[S.label] = v; }, S.label + ': what the year showed, what to keep doing, what to change\u2026', 2)); })),
       el('div', { class: 'flex flex-col gap-3 rounded-lg border p-3 mb-3', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } },

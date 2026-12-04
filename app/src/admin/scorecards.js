@@ -26,6 +26,7 @@ function viewScorecards() {
   }
   const period = state._scorecardPeriod;
   loadScorecardCloud(period);   // hydrate cards + call audits from Supabase (no-op in demo)
+  if (typeof reviewScoreMonth === 'function' && reviewScoreMonth(period) !== period) loadScorecardCloud(reviewScoreMonth(period));   // and the month this month's review scores
   loadScorecardMeetingsCloud();  // 1:1 meeting log (all agents, once per session)
   const periodOpts = scorecardPeriodOptions();
   if (period && !periodOpts.some(o => o.key === period)) periodOpts.push({ key: period, label: period });
@@ -102,7 +103,7 @@ function viewScorecards() {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
         style: { borderColor: 'var(--border-2)' },
         title: 'Month',
-        onchange: (e) => { state._scorecardPeriod = e.target.value; state._scorecardYearData = {}; mountApp(); },   // the year table under December reloads fresh
+        onchange: (e) => { state._scorecardPeriod = e.target.value; state._scorecardYearData = {}; state._scorecardCloudFor = null; mountApp(); },   // the year table under December reloads fresh
       },
         ...periodOpts.map(p => el('option', { value: p.key, selected: p.key === period }, p.label)),
       ),
@@ -606,7 +607,7 @@ function meetingCadence(profileId) {
   const last = ms[0] || null;
   const days = last ? _mtgDays(last.meeting_date) : null;
   const ym = _mtgIso(new Date()).slice(0, 7);
-  const reviewThisMonth = ms.some(m => m.kind === 'review' && String(m.period || m.meeting_date || '').slice(0, 7) === ym);
+  const reviewThisMonth = ms.some(m => m.kind === 'review' && (typeof reviewBoardMonth === 'function' ? reviewBoardMonth(m) : String(m.period || m.meeting_date || '').slice(0, 7)) === ym);
   const coachingThisMonth = ms.some(m => m.kind === 'coaching' && String(m.period || m.meeting_date || '').slice(0, 7) === ym);
   const dayOfMonth = new Date().getDate();
   let status, color, label;
@@ -663,7 +664,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
   // one, else the latest review before the session. Looked up when the form draws; nothing extra is stored.
   const reviewBehind = (m) => {
     const rs = meetingsFor(profile.id).filter(x => x.kind === 'review' && x.id !== m.id && String(x.meeting_date || '').slice(0, 10) <= String(m.meeting_date || '9999').slice(0, 10));
-    return rs.find(x => String(x.period || x.meeting_date || '').slice(0, 7) === String(m.period || '').slice(0, 7)) || rs[0] || null;
+    // The review this coaching session follows up on: the one held in the same month (which scores the month before).
+    return rs.find(x => (typeof reviewBoardMonth === 'function' ? reviewBoardMonth(x) : String(x.period || x.meeting_date || '').slice(0, 7)) === String(m.period || '').slice(0, 7)) || rs[0] || null;
   };
   const startNew = (kind, forPeriod) => {
     const ms = meetingsFor(profile.id);
@@ -671,8 +673,12 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
     const carried = prev ? (prev.action_items || []).filter(a => a && !a.done).map(a => Object.assign({ text: a.text, done: false, carried_from: prev.meeting_date, carried_count: (a.carried_count || 0) + 1 }, a.focus ? { focus: a.focus } : {})) : [];
     // Logged from the board for another month (per Isaac, Nov 9): the meeting lands in that month (its first day).
     const now = _mtgIso(new Date());
-    const today = forPeriod && forPeriod !== now.slice(0, 7) ? forPeriod + '-01' : now;
-    editing = { profile_id: profile.id, dept, period: today.slice(0, 7), kind, meeting_date: today,
+    // A review scores the month BEFORE the one it is held in (per Isaac, Dec 4). Started without a month (the
+    // "+ Performance review" button), it is this month's review, so it scores last month.
+    if (kind === 'review' && !forPeriod && typeof reviewScoreMonth === 'function') forPeriod = reviewScoreMonth(now.slice(0, 7));
+    const heldNow = kind === 'review' && typeof reviewBoardMonth === 'function' && reviewBoardMonth({ kind: 'review', period: forPeriod, created_at: now }) === now.slice(0, 7);
+    const today = forPeriod && forPeriod !== now.slice(0, 7) && !heldNow ? forPeriod + '-01' : now;
+    editing = { profile_id: profile.id, dept, period: forPeriod || today.slice(0, 7), kind, meeting_date: today,
       lead_id: state.profile?.id || null, lead_name: state.profile?.full_name || '', notes: '', wins: '', focus: [], action_items: carried };
     // A coaching session starts from the review's focus areas, so the lead follows up on what was agreed there.
     if (kind === 'coaching') { const rv = reviewBehind(editing); if (rv && Array.isArray(rv.focus)) editing.focus = rv.focus.slice(); }
@@ -973,7 +979,10 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           el('span', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: k.color, color: '#fff' } }, k.label),
           el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { color: 'var(--text)', borderColor: 'var(--border-2)' }, title: 'Open ' + (profile.full_name || 'this rep') + '’s player card', onclick: () => openDashboardPlayerCard(profile.id) }, 'Player card'),
-          el('select', { class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer font-semibold', title: 'The month this review scores', style: { borderColor: 'var(--border-2)' }, onchange: (e) => { m.period = e.target.value; render(); } },
+          // Says which month's meeting this is when it scores the month before (e.g. "December's review of" [November 2026]).
+          el('span', { class: 'ml-auto text-[11px] text-muted- whitespace-nowrap' }, (() => { const bm = typeof reviewBoardMonth === 'function' ? reviewBoardMonth(m.id ? m : { kind: 'review', period: m.period, created_at: _mtgIso(new Date()) }) : m.period;
+            return bm !== m.period && /^\d{4}-\d{2}$/.test(bm) ? new Date(Number(bm.slice(0, 4)), Number(bm.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long' }) + '\u2019s review of' : 'Scorecard month'; })()),
+          el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer font-semibold', title: 'The month this review scores', style: { borderColor: 'var(--border-2)' }, onchange: (e) => { m.period = e.target.value; render(); } },
             ...opts.map(o => el('option', { value: o.key, selected: o.key === m.period }, o.label)))),
         bars,
         el('div', { class: 'rounded-lg border p-3 flex flex-col gap-3', style: { borderColor: 'var(--border)', background: 'var(--card)' } }, ...body),
