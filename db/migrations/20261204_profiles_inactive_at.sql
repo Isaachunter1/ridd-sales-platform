@@ -37,3 +37,4 @@ create or replace view public.profiles_roster as
   select id, full_name, initials, avatar_url, role, office_id, rep_type, is_active, created_at, inactive_at
   from public.profiles;
 grant select on public.profiles_roster to authenticated;
+insert into public.schema_migrations (name) values ('20261204_profiles_inactive_at.sql') on conflict do nothing;
