@@ -367,7 +367,7 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
   const out = el('div', { class: 'flex flex-col gap-4' });
   const done = roster.filter(p => annualReviewFor(p.id, year)).length;
   out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
-    el('div', { class: 'flex items-baseline gap-1.5 whitespace-nowrap' }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, 'Month over month \u00b7 ' + year)),
+    el('div', { class: 'flex items-baseline gap-1.5 whitespace-nowrap' }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, 'Scores \u00b7 ' + year + ' \u00b7 month by month')),
     loading ? el('span', { class: 'text-[11px]', style: muted }, 'Loading the year’s scores…') : null,
     controls ? el('div', { class: 'ml-auto' }, controls) : null));
   const isLead = (p) => typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role);

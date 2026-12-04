@@ -1607,3 +1607,7 @@ instead of stacking them under December's board.
 - The year table no longer appears under December's board.
 - This is not the Monthly | Annual switch coming back with its old meaning: the annual review itself is still logged
   from December's coaching column. The Month over month table also still opens it from a rep's row.
+
+## 2026-12-04 — Scorecards switch reads Meetings | Scores
+
+Per Isaac, "Month over month" is renamed "Scores". Same view.
