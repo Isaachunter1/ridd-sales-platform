@@ -1797,3 +1797,18 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-04 · Media Plan: the 15% lever is "Lead → service rate"
 - Per Isaac: the 15% is leads that become a serviced customer, not a call close rate. The lever and the three lines that
   use it are relabelled. Wording only; no number changes.
+
+## 2026-12-04 · Media Plan: cost rise as spend grows, reps to start, and what an office can start
+- Per Isaac ("go ahead and make some changes"), from the review of the plan's assumptions. All three do nothing until a
+  number is typed.
+- **Cost rise per doubling** (lever, `creep`, 0% by default): the cost per lead typed for a channel is read as its cost
+  at last year's spend. Each time the channel's planned spend doubles over last year's actual QuickBooks spend, the cost
+  rises by that percent: cost × (1 + rise) ^ log2(planned ÷ last year). A channel at or under last year's spend, a
+  channel with no spend last year, and per-job channels keep the cost as typed. It only changes "leads the spend buys"
+  and "sales the spend buys"; no budget or channel dollar moves. The cost used shows under each channel's cost box.
+- **Reps to start** (Wages block, `labor.ramp` in weeks, blank = none): reps who must start each month to be selling when
+  the plan needs them, on top of the Inside Sales reps active in the app today. Ramp is rounded up to whole months;
+  anything needed sooner than the ramp allows lands in January. Nobody is let go in the count.
+- **Starts / mo** (Offices table, `offices[].cap`, blank = no ceiling): each office shows the new customers it needs by
+  month (its revenue goal ÷ contract value); a month over the typed ceiling is red. The ceiling is typed, not read from
+  FieldRoutes.

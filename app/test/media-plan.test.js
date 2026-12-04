@@ -74,6 +74,18 @@ test('offices: a share no office has taken stays on the revenue curve; no office
   near(sum(C.offices[0].goal), 7000000 * 0.5 * C.curveSum, 2);
   assert.deepEqual(P._mkpOffices({ offices: [{ n: ' ', s: 5 }, { n: 'X', ph: ['nope'] }] }).map(o => [o.n, o.ph[0], o.ph[5]]), [['X', 'PEAK', 'PEAK']]);
 });
+test('cost rise: a channel planned at twice last year\'s spend costs (1 + rise) more per lead', () => {
+  const p0 = plan(); p0.mix[0].cpl = 100;
+  const flat = P.mkpCalc(p0), fb = sum(flat.rows[0].m);
+  const p1 = plan({ creep: 20 }); p1.mix[0].cpl = 100;
+  const C = P.mkpCalc(p1, { Facebook: fb / 2, DoLead: 1e9 });
+  near(C.rows[0].mult, 2, 0.001); near(C.rows[0].cplEff, 120, 0.001);
+  near(C.rows[1].cplEff, 60, 0.001);                                   // DoLead is under last year's spend: as typed
+  near(C.rows[7].cplEff, 250, 0.001);                                  // per-job price does not rise
+  near(sum(flat.buys) - sum(C.buys), fb / 100 - fb / 120, 0.5);
+  const noBase = P.mkpCalc(plan({ creep: 20 }));                       // no last-year spend: nothing applied
+  near(sum(noBase.buys), sum(P.mkpCalc(plan()).buys), 0.001);
+});
 test('channel names are shown short', () => {
   assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads — P Max']);
 });
