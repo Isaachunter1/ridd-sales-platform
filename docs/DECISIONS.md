@@ -1747,3 +1747,15 @@ reporting and then you can give them access to the sales tab too."
 ## 2026-12-04 — Settings → Scorecards: description lines removed
 
 Per Isaac. The line under "Scorecard templates" and the "n metrics · weights add to" line under Inside Sales and Loyalty are gone. A department only shows a red note when its weights do not add to 100%.
+
+## 2026-12-04 — netlify.toml: /api/crm/* goes to the server (code-owner path, for Isaac's review)
+
+Found while checking what the Loyalty cards' address line needs to go live: `netlify.toml` sends `/api/sync-status`,
+`/api/jobs/*` and `/api/dashp/*` to the Cloud Run server, but had no rule for `/api/crm/*`. Calls to it fell through
+to the catch-all and got `index.html` back, so the new address lookup could never return anything on the live site,
+and neither could the customer-notes lookup the Sales export has used since Nov 18 (its two notes columns would have
+come back empty). One rule added, same shape as the dashp rule. Not verified against the live site.
+
+Also corrected: the server is deployed by Cloud Build when `main` is merged (the service in the redirect URLs,
+`ridd-sales-platform` in us-west3). `server/scripts/deploy.sh` targets a different service name and region by default
+and should not be run for this.
