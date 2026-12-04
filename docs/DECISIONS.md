@@ -1343,3 +1343,7 @@ including Hard to Reach, Needs Follow Up and Not Interested.
 ## 2026-12-04 — Renewals: attempts minus / plus removed
 
 Per Isaac: every outcome already logs the attempt, so the manual -1 / +1 on the open card is gone. The card still shows "Call attempts n of 5", read only. With no minus, a card leaves Hard to Reach only by an outcome (follow-up, renewed, not interested), the 5th no answer, or the 6-month reset.
+
+## 2026-12-04 — Renewals: Hard to Reach returns after 3 months, not 6
+
+Per Isaac: a Hard to Reach card stays there until 3 months (91 days) have passed since its last try, then goes back to Eligible with a clean attempt count. Replaces the 6 months set earlier the same day. Nothing else about the stage changed: it can still be opened and called, and the 5th no answer still moves it to Not Interested.
