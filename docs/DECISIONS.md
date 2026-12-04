@@ -1363,3 +1363,37 @@ the phone number too"). Left side: name with its chips, then "#id · Office · p
 phone number with its copy button, and the follow-up or cool-off line. Right side: a fixed panel with Term ends (or
 Term ended, with how long ago; Renewed with the date on a renewed card), Tenure and ACV, each labelled. Same facts as
 before, only their place changed. The open card (outcomes, attempts, notes) is unchanged.
+
+## 2026-12-04 — Proactive Outreach cards cleaned up to match Renewals
+
+Per Isaac ("a similar cleanup for the proactive outreach tab"). Looks only; no rule about who is on the list, the
+order, or what an outcome does was changed.
+
+- Two-sided card: left is the name with its chips, "#id · plans", the reason line (reservice in the first 2 months,
+  no autopay, single service, high-churn ZIP, or the follow-up day and time) and the phone with its copy button;
+  right is a panel with Tenure, Services (completed services on file) and ACV.
+- The open card shows the outcomes straight away, two across (the "Disposition" button is gone), then the attempt
+  count and notes. "Callback" is renamed "Follow Up".
+- The stage menu on each card is gone, as on Renewals; drag still moves a card. A card in a finished stage has
+  "Back to To call". A card in Needs follow up can now have its outcome logged from the card (before, only To call
+  and Contacting cards could).
+
+## 2026-12-04 — Proactive Outreach: same stages and cadence as Renewals
+
+Isaac approved four changes ("yeah all 4 are good").
+
+1. **Contacting column removed.** A no-answer went there and nothing brought it back. It now stays in To call: one
+   more call attempt, bottom of the list for 2 days, then back in priority order. At 3 attempts the card sits in a new
+   Hard to Reach column until 3 months after its last try, then returns to To call with a clean count. The 5th no
+   answer is still Unreachable, off for good (shown in Hard to Reach, marked, with no outcomes to log).
+2. **Follow-ups can be assigned**, as on Renewals: who makes the call is picked with the day and time (default: the
+   rep logging it), can be changed on the card, shows on the card, and a rep's own follow-ups sort first. Stored in
+   the result text ("· to:<profile id>"), no table change.
+3. **One Checked in column** replaces No concerns / Resolved concerns / Transferred to Loyalty; the outcome is a chip
+   on the card. Six columns became four: To call, Needs follow up, Hard to Reach, Checked in.
+4. **Cooling-off line** on a card tried in the last 2 days: "tried 3 h ago · back up in 2 d".
+
+Nothing stored was changed or migrated: stages are read from the saved result and attempt count, and a no-answer is
+still saved under the word "Contacting". Each outcome now also stamps `last_attempt_at`, which the 2-day wait and
+the 3-month reset read (older rows fall back to the row's last change). Who is on the list is unchanged. Cards that
+were in Contacting move to To call, or to Hard to Reach if they already have 3 or more attempts.

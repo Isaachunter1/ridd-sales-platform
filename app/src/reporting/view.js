@@ -466,7 +466,12 @@ function _healthQueueView(scored) {
   _renewalLogLoad(); _healthLoadReservice();
   const today = _renewalToday();
   const LOG = state._renewalLog || {};
-  const logOf = (c) => LOG[_healthKey(c.id)] || {};
+  // Same cadence as Renewals (per Isaac, Dec 4): a card with 3+ call attempts and no follow-up booked is Hard to Reach,
+  // and goes back to To call with a clean count 3 months after its last try. Unreachable (5 no-answers) stays off for good.
+  const logOf = (c) => { const g = LOG[_healthKey(c.id)] || {}, r0 = String(g.result || '');
+    if ((Number(g.attempts) || 0) >= RENEWAL_HARD_AT && !/^Callback/.test(r0) && !HEALTH_DONE_RE.test(r0)) { const at = Date.parse(_renewalLastAttempt(g) || '');
+      if (!isNaN(at) && Date.now() - at >= RENEWAL_HARD_BACK_MS) return Object.assign({}, g, { result: '', attempts: 0, last_attempt_at: '', _backFrom: String(_renewalLastAttempt(g)).slice(0, 10) }); }
+    return g; };
   const me = (state.profile && state.profile.full_name) || '';
   // Branch only, like Renewals: default = the viewer's own office.
   const branches = renewalMyBranches([...new Set(scored.map(c => String(c.office || '')).filter(b => b && b !== '—'))].sort());
@@ -517,8 +522,8 @@ function _healthQueueView(scored) {
     _renewalLogSave(_healthKey(c.id), patch); if (msg) toast(msg, 'success'); mountApp();
   };
   const DISPOS = [
-    { k: 'noanswer', label: '📵 No answer', tip: 'Back tomorrow — drops to the bottom of today’s list' },
-    { k: 'callback', label: '📅 Callback', tip: 'Pick a day and time — off the list until that day, then back on top' },
+    { k: 'noanswer', label: '📵 No answer', tip: 'Adds a call attempt. The card drops to the bottom of To call for 2 days, then comes back up. At ' + RENEWAL_HARD_AT + ' attempts it moves to Hard to Reach' },
+    { k: 'callback', label: '⏰ Follow Up', tip: 'Pick a day and time — the card moves to Needs follow up and comes to its top when due' },
     { k: 'none', label: '👍 No concerns', tip: 'Checked in, all good — done' },
     { k: 'resolved', label: '🛠 Resolved concerns', tip: 'Had a concern and it was handled on the call — done' },
     { k: 'loyalty', label: '🔁 Transferred to Loyalty', tip: 'Wants to cancel or needs a save — handed to the Loyalty team — done' },
@@ -527,22 +532,24 @@ function _healthQueueView(scored) {
     const g = logOf(c), att = Number(g.attempts) || 0;
     const open = state._healthDispOpen === String(c.id);
     const pick = open ? (state._healthDispPick || '') : '';
-    if (!open) return el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
-      btn('📝 Disposition', 'Log how the call went', () => { state._healthDispOpen = String(c.id); state._healthDispPick = ''; state._healthDispDate = ''; state._healthDispTime = ''; mountApp(); },
-        Object.assign({ background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' }, big ? { fontSize: '12px', padding: '6px 14px' } : {})));
+    // (The "Disposition" button is gone, per Isaac Dec 4, as on Renewals: the outcomes are on the open card straight away.)
     const cbDate = state._healthDispDate || '', cbTime = state._healthDispTime || '';
     const canSave = pick && (pick !== 'callback' || (cbDate && cbTime));
     const cbDue = _renewalCallback(g) && _renewalCallback(g) <= today, misses = _renewalCallbackMisses(g), cbT = _renewalCallbackTime(g);
     const capHit = pick === 'noanswer' && att + 1 >= RENEWAL_NOANSWER_MAX;
+    // Who makes the follow-up call (per Isaac, Dec 4, as on Renewals): the rep logging it unless another is picked.
+    const meId = String((state.profile && state.profile.id) || ''), who = _renewalAssignees(c.office), curFor = _renewalFollowUpFor(g);
+    const cbFor = state._healthDispFor != null && open ? state._healthDispFor : (curFor || meId);
+    const stamp = new Date().toISOString();
     const doSave = () => {
       if (!canSave) return;
       let patch, msg;
-      if (capHit) { patch = { attempts: att + 1, result: 'Unreachable · no answer x' + (att + 1) }; msg = (att + 1) + ' attempts with no answer — off the list'; }
-      else if (pick === 'noanswer' && cbDue && misses < RENEWAL_CB_MAX_MISSES) { const nx = _renewalNextWorkday(today); patch = { attempts: att + 1, result: 'Callback ' + nx + (cbT ? ' ' + cbT : '') + ' · missed ' + (misses + 1) }; msg = 'Missed callback — re-booked for ' + nx + (cbT ? ' at ' + _renewalTime12(cbT) : ''); }
-      else if (pick === 'noanswer') { patch = { attempts: att + 1, result: 'Contacting' }; msg = 'No answer logged — back tomorrow'; }
-      else if (pick === 'callback') { patch = { attempts: att + 1, result: 'Callback ' + cbDate + ' ' + cbTime }; msg = 'Callback set for ' + cbDate + ' at ' + _renewalTime12(cbTime); }
-      else { const r = pick === 'none' ? 'No Concerns' : pick === 'resolved' ? 'Resolved Concerns' : 'Transferred to Loyalty'; patch = { attempts: att + 1, result: r }; msg = r + ' — ' + c.name + ' is done'; }
-      state._healthDispOpen = null; state._healthDispPick = '';
+      if (capHit) { patch = { attempts: att + 1, result: 'Unreachable · no answer x' + (att + 1), last_attempt_at: stamp }; msg = (att + 1) + ' attempts with no answer — off the list'; }
+      else if (pick === 'noanswer' && cbDue && misses < RENEWAL_CB_MAX_MISSES) { const nx = _renewalNextWorkday(today); patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + nx + (cbT ? ' ' + cbT : '') + ' · missed ' + (misses + 1), curFor), last_attempt_at: stamp }; msg = 'Missed follow-up — re-booked for ' + nx + (cbT ? ' at ' + _renewalTime12(cbT) : ''); }
+      else if (pick === 'noanswer') { patch = { attempts: att + 1, result: 'Contacting', last_attempt_at: stamp }; msg = 'No answer \u2014 attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' \u00b7 ' + (att + 1 >= RENEWAL_HARD_AT ? 'in Hard to Reach' : 'back up in 2 days'); }   // 'Contacting' is only the stored word: the card stays in To call
+      else if (pick === 'callback') { patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + cbDate + ' ' + cbTime, cbFor), last_attempt_at: stamp }; msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + (cbFor ? ' \u00b7 ' + (_renewalRepName(cbFor) || 'assigned') : ''); }
+      else { const r = pick === 'none' ? 'No Concerns' : pick === 'resolved' ? 'Resolved Concerns' : 'Transferred to Loyalty'; patch = { attempts: att + 1, result: r, last_attempt_at: stamp }; msg = r + ' — ' + c.name + ' is done'; }
+      state._healthDispOpen = null; state._healthDispPick = ''; state._healthDispFor = null;
       save(c, patch, msg);
     };
     const tip = capHit ? 'Attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' — no answer takes this customer off the list'
@@ -550,15 +557,20 @@ function _healthQueueView(scored) {
       : pick ? (DISPOS.find(d => d.k === pick) || {}).tip : 'Pick how the call went';
     const inSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
     return el('div', { class: 'flex flex-col gap-1.5 rounded-xl border p-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, onclick: (e) => e.stopPropagation() },
-      el('div', { class: 'flex items-center gap-1.5 flex-wrap' }, ...DISPOS.map(d => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
-          style: pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty,
-          onclick: (e) => { e.stopPropagation(); state._healthDispPick = d.k; mountApp(); } }, d.label)),
+      el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
+        // Two across; the fifth outcome takes the full width.
+        el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map((d, di) => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
+          style: Object.assign({}, pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty, di === DISPOS.length - 1 && DISPOS.length % 2 ? { gridColumn: '1 / -1' } : {}),
+          onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; } state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
         pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispDate = e.target.value; mountApp(); } }) : null,
-        pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispTime = e.target.value; mountApp(); } }) : null),
+        pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispTime = e.target.value; mountApp(); } }) : null,
+        pick === 'callback' && who.length ? el('select', { class: 'rounded-lg border px-1.5 py-0.5 text-[11px] cursor-pointer', style: inSty, title: 'Who makes this follow-up call', onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispFor = e.target.value; } },
+          el('option', { value: '', selected: !cbFor }, 'Anyone on the branch'),
+          ...(cbFor && !who.some(p => String(p.id) === String(cbFor)) ? [{ id: cbFor, name: _renewalRepName(cbFor) || 'Someone off this branch' }] : []).concat(who).map(p => el('option', { value: p.id, selected: String(p.id) === String(cbFor) }, String(p.id) === meId ? 'Me (' + String(p.name).split(' ')[0] + ')' : p.name))) : null),
       el('div', { class: 'flex items-center gap-2 flex-wrap' },
         el('span', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, tip),
         el('span', { class: 'ml-auto inline-flex gap-1.5' },
-          btn('Cancel', '', () => { state._healthDispOpen = null; mountApp(); }),
+          pick ? btn('Cancel', '', () => { state._healthDispOpen = null; state._healthDispPick = ''; mountApp(); }) : null,
           el('button', { class: 'rounded-lg px-3 py-1 text-[11px] font-black', disabled: !canSave, title: canSave ? 'Save the disposition' : (pick === 'callback' ? 'Pick the callback day and time' : 'Pick an outcome first'),
             style: { background: canSave ? 'var(--ok)' : 'var(--card-2)', color: canSave ? '#fff' : 'var(--text-subtle)', cursor: canSave ? 'pointer' : 'not-allowed' },
             onclick: (e) => { e.stopPropagation(); doSave(); } }, 'Save'))));
@@ -613,50 +625,86 @@ function _healthQueueView(scored) {
       el('b', {}, list.length.toLocaleString()), ' to call · ', el('b', {}, done.length.toLocaleString()), ' checked in · today ', el('b', {}, String(mCalls)), ' (you) / ', el('b', {}, String(tCalls)), ' (team)'));
   // ── Board view (per Isaac, Oct 29 — same as Renewals): one column per stage; drag a card (or use its stage
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
+  // Four stages (per Isaac, Dec 4 — the same shape as Renewals). "Contacting" is gone: it was where a no-answer went and
+  // nothing brought it back. A no-answer now stays in To call (bottom for 2 days, then back up); at 3 attempts the card
+  // is Hard to Reach until 3 months after its last try. The three finished outcomes share one Checked in column, the
+  // outcome shown as a chip on the card. Nothing stored changed: the stage is read from the saved result and attempts.
   const H_STAGES = [
-    { key: 'tocall',   label: 'To call',               emoji: '🟢', color: '#5F6C5B', set: '' },
-    { key: 'followup', label: 'Needs follow up',       emoji: '⏰', color: '#0F766E', set: null },   // own column (per Isaac, Dec 3); set by the Callback outcome, which carries the day and time
-    { key: 'contact',  label: 'Contacting',            emoji: '📞', color: '#A9441F', set: 'Contacting' },
-    { key: 'none',     label: 'No concerns',           emoji: '👍', color: 'var(--ok)', set: 'No Concerns' },
-    { key: 'resolved', label: 'Resolved concerns',     emoji: '🛠', color: '#2563EB', set: 'Resolved Concerns' },
-    { key: 'loyalty',  label: 'Transferred to Loyalty', emoji: '🔁', color: '#7C3AED', set: 'Transferred to Loyalty' },
+    { key: 'tocall',   label: 'To call',         emoji: '🟢', color: '#5F6C5B' },
+    { key: 'followup', label: 'Needs follow up', emoji: '⏰', color: '#0F766E' },
+    { key: 'hard',     label: 'Hard to Reach',   emoji: '📵', color: '#B45309' },
+    { key: 'done',     label: 'Checked in',      emoji: '✅', color: 'var(--ok)' },
   ];
-  const stageOfH = (c) => { const r = String(logOf(c).result || '');
-    if (/^No Concerns/.test(r)) return 'none'; if (/^Resolved Concerns/.test(r)) return 'resolved'; if (/^Transferred to Loyalty/.test(r)) return 'loyalty';
+  const H_DONE = [[/^No Concerns/, '👍 No concerns', 'var(--ok)'], [/^Resolved Concerns/, '🛠 Resolved concerns', '#2563EB'], [/^Transferred to Loyalty/, '🔁 Transferred to Loyalty', '#7C3AED']];
+  const doneChip = (c) => { const r = String(logOf(c).result || ''), h = H_DONE.find(x => x[0].test(r)); return h ? { label: h[1], color: h[2] } : null; };
+  const stageOfH = (c) => { const g = logOf(c), r = String(g.result || '');
+    if (doneChip(c)) return 'done';
     if (/^Callback/.test(r)) return 'followup';
-    if (r) return 'contact';   // Contacting, Unreachable · no answer x5
-    return 'tocall'; };
+    if (/^Unreachable/.test(r) || (Number(g.attempts) || 0) >= RENEWAL_HARD_AT) return 'hard';
+    return 'tocall'; };   // incl. the stored word 'Contacting' (a no-answer below 3 attempts)
+  const cooling = (c) => { const g = logOf(c), la = _renewalLastAttempt(g); return la && (Number(g.attempts) || 0) > 0 && Date.now() - Date.parse(la) < RENEWAL_COOLDOWN_MS ? la : ''; };
   const boardBody = () => {
     const cols = {}; H_STAGES.forEach(st => { cols[st.key] = []; });
     boardAll.forEach(c => cols[stageOfH(c)].push(c));
     const prio = (a, b) => _healthTrouble(b) - _healthTrouble(a) || (_healthEarlyReservice(b) ? 1 : 0) - (_healthEarlyReservice(a) ? 1 : 0) || a.oldest - b.oldest || String(a.id).localeCompare(String(b.id));
-    cols.tocall.sort(prio);
-    ['contact', 'none', 'resolved', 'loyalty'].forEach(k => cols[k].sort((a, b) => String(logOf(b).updated_at || '').localeCompare(String(logOf(a).updated_at || ''))));
-    cols.followup.sort((a, b) => cbKey(a).localeCompare(cbKey(b)));
+    // To call: cards tried in the last 2 days sink to the bottom (oldest try first), the rest in priority order.
+    cols.tocall.sort((a, b) => (cooling(a) ? 1 : 0) - (cooling(b) ? 1 : 0) || (cooling(a) ? String(cooling(a)).localeCompare(String(cooling(b))) : prio(a, b)));
+    cols.done.sort((a, b) => String(logOf(b).updated_at || '').localeCompare(String(logOf(a).updated_at || '')));
+    cols.hard.sort((a, b) => String(_renewalLastAttempt(logOf(a)) || '').localeCompare(String(_renewalLastAttempt(logOf(b)) || '')));   // ready to retry (oldest attempt) first
+    // Due first, then the viewer's own follow-ups ahead of everyone else's, then by when they come due.
+    const meIdB = String((state.profile && state.profile.id) || ''), mineF = (c) => (_renewalFollowUpFor(logOf(c)) === meIdB ? 0 : 1), dueF = (c) => (_renewalFollowUpDue(logOf(c)) ? 0 : 1);
+    cols.followup.sort((a, b) => dueF(a) - dueF(b) || mineF(a) - mineF(b) || cbKey(a).localeCompare(cbKey(b)));
     const moveTo = (c, key) => { const st = H_STAGES.find(x => x.key === key); if (!st || stageOfH(c) === key) return;
-      // A follow-up needs a day and time: open the card's disposition on Callback instead of saving a bare stage.
-      if (key === 'followup') { state._healthOpenCard = String(c.id); state._healthDispOpen = String(c.id); state._healthDispPick = 'callback'; state._healthDispDate = ''; state._healthDispTime = ''; mountApp(); return; }
-      save(c, { result: st.set }, c.name + ' → ' + st.label); };
+      // A follow-up needs a day and time, and Checked in needs to know how the call went: open the card instead of saving a bare stage.
+      if (key === 'followup') { state._healthOpenCard = String(c.id); state._healthDispOpen = String(c.id); state._healthDispPick = 'callback'; state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; mountApp(); return; }
+      if (key === 'done') { state._healthOpenCard = String(c.id); toast('Pick how the call went', 'warn'); mountApp(); return; }
+      if (key === 'hard') { toast('Hard to Reach fills on its own at ' + RENEWAL_HARD_AT + ' call attempts', 'warn'); return; }
+      save(c, { result: '' }, c.name + ' → ' + st.label); };
     const drag = { cur: null };
     const CARD_LIMIT = state._healthBoardMore ? 100000 : 100;
     const card = (c, stKey) => {
       const g = logOf(c), n = Number(g.attempts) || 0, r = String(g.result || '');
-      const sel = el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[10px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', maxWidth: '100%', minWidth: '0' }, title: 'Move to a stage',
-        onclick: (e) => e.stopPropagation(), onchange: (e) => moveTo(c, e.target.value) }, ...H_STAGES.map(st => el('option', { value: st.key, selected: st.key === stKey }, st.emoji + ' ' + st.label)));
-      const node = el('div', { class: 'rounded-xl border p-2.5 flex flex-col gap-1', draggable: 'true', style: { borderColor: 'var(--border)', background: 'var(--card)', cursor: 'grab' },
+      const isOpen = state._healthOpenCard === String(c.id), working = stKey !== 'done' && !/^Unreachable/.test(r);
+      const chip = doneChip(c), cool = stKey === 'tocall' ? cooling(c) : '', fwho = _renewalFollowUpFor(g), fname = fwho ? (String(fwho) === String((state.profile && state.profile.id) || '') ? 'you' : (_renewalRepName(fwho) || 'assigned')) : '';
+      // Same two-sided card as Renewals (per Isaac, Dec 4): left is who to call, right is a fixed panel of labelled
+      // numbers. The stage menu is gone, as on Renewals: an outcome IS the stage move, and drag still moves a card by hand.
+      const stat = (label, value) => el('div', {},
+        el('div', { class: 'text-[8px] font-bold uppercase tracking-wider', style: { color: 'var(--text-subtle)' } }, label),
+        el('div', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap' }, value));
+      const line = stKey === 'followup' ? (_renewalFollowUpDue(g) ? '⏰ Follow up now · ' : '📅 Follow up ') + String(_renewalCallbackLabel(g)).replace(/\s*\u00b7\s*to:[0-9a-fA-F-]+/g, '') + (fname ? ' · ' + fname : '')
+        : /^Unreachable/.test(r) ? 'unreachable · 5 no-answers' : reasons(c).join(' · ');
+      const node = el('div', { class: 'rounded-xl border p-2.5 flex flex-col gap-1.5', draggable: 'true', style: { borderColor: isOpen ? 'var(--text)' : 'var(--border)', background: 'var(--card)', cursor: 'grab' },
         ondragstart: (e) => { drag.cur = c; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(c.id)); } catch (er) { /* ignore */ } node.style.opacity = '.5'; },
         ondragend: () => { node.style.opacity = '1'; drag.cur = null; } },
-        el('div', { class: 'flex items-start justify-between gap-2' },
-          el('div', { class: 'min-w-0' },
-            el('div', { class: 'text-xs font-bold truncate' }, c.name),
-            el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + c.id + (_custTenureLabel(c.id) ? ' · ' + _custTenureLabel(c.id) : '') + ' · ' + c.subs.join(', '))),
-          _renewalClaimChip(_healthKey(c.id)),
-          n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
-        el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-muted)' } }, stKey === 'contact' && /^Callback/.test(r) ? '📅 ' + _renewalCallbackLabel(g) : /^Unreachable/.test(r) ? 'unreachable · 5 no-answers' : ['month ' + Math.floor(c.oldest + 1) + ' of life', ...reasons(c)].join(' · ')),
-        el('div', { class: 'flex items-center justify-between gap-1.5 flex-wrap' }, phoneA(c), sel),
-        // Click the card to log the call (per Isaac, Nov 4 — the call list is gone, the board is the list).
-        state._healthOpenCard === String(c.id) && (stKey === 'tocall' || stKey === 'contact')
-          ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() }, actions(c), notesIn(c))
+        el('div', { class: 'grid', style: { gridTemplateColumns: 'minmax(0, 1fr) 96px', columnGap: '10px', alignItems: 'stretch' } },
+          el('div', { class: 'flex flex-col gap-1 min-w-0' },
+            el('div', { class: 'flex items-start gap-1.5' },
+              el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, c.name),
+              _renewalClaimChip(_healthKey(c.id)),
+              n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
+            el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + c.id + ' · ' + c.subs.join(', ')),
+            line ? el('div', { class: 'text-[10px] font-semibold', style: { color: stKey === 'followup' ? '#0F766E' : '#A9441F' } }, line) : null,
+            chip ? el('span', { class: 'self-start text-[10px] font-bold px-1.5 py-0.5 rounded-md', style: { color: chip.color, border: '1px solid ' + chip.color } }, chip.label) : null,
+            phoneA(c),
+            cool ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 tried ' + _renewalAgo(cool) + ' · back up ' + _renewalAgo(new Date(Date.parse(cool) + RENEWAL_COOLDOWN_MS))) : null,
+            stKey === 'hard' && _renewalLastAttempt(g) ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 last tried ' + _renewalAgo(_renewalLastAttempt(g))) : null,
+            g._backFrom ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Was hard to reach · last tried ' + g._backFrom) : null),
+          el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px' } },
+            stat('Tenure', Math.floor(c.oldest) + ' mo'),
+            stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
+            stat('ACV', fmt.usd0(c.arr)))),
+        isOpen ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
+            working ? actions(c) : null,
+            // A follow-up can be handed to another rep without logging a call, as on Renewals.
+            stKey === 'followup' ? (() => { const opts = _renewalAssignees(c.office), meId2 = String((state.profile && state.profile.id) || '');
+              return el('div', { class: 'flex items-center gap-1.5 text-[10px]', style: { color: 'var(--text-subtle)' } }, el('span', {}, 'Follow-up assigned to'),
+                el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[10px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: (e) => e.stopPropagation(),
+                  onchange: (e) => { _renewalLogSave(_healthKey(c.id), { result: _renewalFollowUpWith(g.result, e.target.value) }); toast('Follow-up ' + (e.target.value ? 'assigned to ' + (_renewalRepName(e.target.value) || 'them') : 'open to anyone on the branch'), 'success'); mountApp(); } },
+                  el('option', { value: '', selected: !fwho }, 'Anyone on the branch'),
+                  ...(fwho && !opts.some(p => String(p.id) === String(fwho)) ? [{ id: fwho, name: _renewalRepName(fwho) || 'Someone off this branch' }] : []).concat(opts).map(p => el('option', { value: p.id, selected: String(p.id) === String(fwho) }, String(p.id) === meId2 ? 'Me (' + String(p.name).split(' ')[0] + ')' : p.name)))); })() : null,
+            el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Call attempts ', el('span', { class: 'text-[12px] font-black tabular-nums', style: { color: 'var(--text)' } }, n + ' of ' + RENEWAL_NOANSWER_MAX)),
+            notesIn(c),
+            working ? null : el('button', { class: 'self-start text-[10px] font-semibold', style: { color: 'var(--text-muted)', background: 'transparent' }, title: 'Put this card back in To call (clears the outcome; attempts are kept)', onclick: (e) => { e.stopPropagation(); moveTo(c, 'tocall'); } }, '↩ Back to To call'))
           : (g.notes ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-muted)' } }, '✎ ' + g.notes) : null));
       node.addEventListener('click', () => { state._healthOpenCard = state._healthOpenCard === String(c.id) ? null : String(c.id); mountApp(); });
       return node;
@@ -676,7 +724,7 @@ function _healthQueueView(scored) {
           !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null));
       return colEl;
     };
-    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(180px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
+    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(230px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
   };
   state._healthBoard = true;   // board only (per Isaac, Nov 4) — the call list below is kept for reference, never shown
   const body = state._healthBoard ? boardBody() : first ? el('div', { class: 'flex flex-col gap-2' },
