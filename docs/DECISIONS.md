@@ -1487,3 +1487,7 @@ Per Isaac. The zone chip to the right of the rate is gone. In the row of zones u
 ## 2026-12-04 — Audit a Call: no score shown until a line is graded
 
 Per Isaac. The "Call" label with a dash at the top right of an empty sheet is gone. The score (and its label) appears once at least one line is graded. Same for Accuracy, which now also shows on a call sheet when "also use it for Accuracy" is ticked and an accuracy line is graded.
+
+## 2026-12-04 — Review, Call Audits step: no sideways slider on the step chips
+
+Per Isaac. The chip reads "Objection Handling 20%" (the "(If Necessary)" stays on the Audit a Call sheet, where it tells the lead the section can be N/A). The chip rows no longer scroll sideways: they stay on one row when they fit and wrap to a second line when they do not.
