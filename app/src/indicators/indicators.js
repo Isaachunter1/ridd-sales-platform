@@ -12776,43 +12776,42 @@ function scorecardBand(score) {
 // to be perfect to score well — it earns points for what was done right.
 // Compliance sections flag the call when any criterion is a hard No.
 const SCORECARD_CALL_RUBRICS = {
-  // Inside Sales calls are graded on RIDD's own call process (per Isaac, Dec 3): Introduction → Investigation → Agenda →
-  // Service → Pricing → Objection Handling → Compliance & Terms. Every line is something you can hear on the call.
-  // The lines and weights below are a first draft for Isaac to edit. Section ids and `k` keep the grade keys the
-  // earlier sheet saved (discovery.probe, value.topdown, close.price …), so calls audited before this still open with
-  // their grades under the new headings.
+  // Inside Sales calls are graded on RIDD's own call process. The lines below are Isaac's, word for word (Dec 4 2026):
+  // Introduction → Investigation → Agenda → Service → Pricing → Objection Handling (if necessary) → Compliance & Terms.
+  // Weights are still the Dec 3 draft (5/20/5/20/15/20/15); Isaac has not set them.
+  // Grade keys: a line that means the same as an earlier one keeps its key (`k` where the section moved), so calls
+  // audited before this still show that grade. A line that is new in meaning has a new key. Earlier lines that are no
+  // longer asked (discovery.home, discovery.concern, agenda.set, value.explain, value.recurring, value.topdown,
+  // compliance.contract) are simply not shown; the score saved with an old audit is untouched unless it is re-saved.
   inside_sales: {
     call: [
       { id: 'intro', label: 'Introduction', weight: 5, criteria: [
-        { id: 'greet', label: 'Gave their own name and RIDD Pest Control in the greeting' },
-        { id: 'name',  label: 'Got the customer\u2019s name and used it' },
+        { id: 'greet', label: 'Gave their name and said they were with RIDD Pest Control' },
+        { id: 'name',  label: 'Got the customer’s name and was friendly and attentive from the beginning of the call' },
       ] },
       { id: 'discovery', label: 'Investigation', weight: 20, criteria: [
-        { id: 'probe',   label: 'Asked what pest, where it is, and how long it has been going on' },
-        { id: 'home',    label: 'Confirmed the home / property details' },
-        { id: 'concern', label: 'Asked what worries them most and said it back to them' },
+        { id: 'address', label: 'Asked for their address (zip code as a backup)' },
+        { id: 'probe',   label: 'Identified their pest concerns' },
       ] },
       { id: 'agenda', label: 'Agenda', weight: 5, criteria: [
-        { id: 'set', label: 'Told the customer how the call would go before recommending anything' },
+        { id: 'timeframe', label: 'Asked for their time frame on getting serviced and confirmed with a soft close to commit to scheduling' },
       ] },
       { id: 'value', label: 'Service', weight: 20, criteria: [
-        { id: 'tied',      label: 'Tied the coverage to the pest and concern the customer named' },
-        { id: 'explain',   label: 'Explained the initial service and the recurring service' },
-        { id: 'recurring', label: 'Offered recurring service when the customer asked for a one-time' },
+        { id: 'tied',     label: 'Tied coverage to the customer’s needs' },
+        { id: 'features', label: 'Coached the customer through features of the service and kept the customer engaged' },
+        { id: 'confirm',  label: 'Transitioned into Pricing by confirming the service was what the customer was looking for' },
       ] },
       { id: 'pricing', label: 'Pricing', weight: 15, criteria: [
-        { id: 'topdown',   k: 'value.topdown', label: 'First price quoted was the highest package that fits' },
-        { id: 'original',  k: 'close.price',   label: 'Stated the original price before any discount' },
-        { id: 'multiyear', label: 'Offered a multi-year agreement' },
+        { id: 'original',  k: 'close.price',   label: 'Stated the original price first, the monthly price, and then the discount being offered on the initial' },
+        { id: 'multiyear', label: 'Offered a multi-year agreement before lowering to 12 months' },
+        { id: 'hardclose', k: 'close.urgency', label: 'Asked for the sale with a hard close' },
       ] },
-      { id: 'close', label: 'Objection Handling', weight: 20, criteria: [
-        { id: 'rebuttal', label: 'Gave at least one rebuttal before offering a discount' },
-        { id: 'urgency',  label: 'Asked for the sale in words and offered a specific service date' },
+      { id: 'close', label: 'Objection Handling (If Necessary)', weight: 20, criteria: [
+        { id: 'rebuttal', label: 'Gave at least 1 rebuttal for any objection' },
       ] },
       { id: 'compliance', label: 'Compliance & Terms', weight: 15, flag: true, criteria: [
-        { id: 'floor',    label: 'Stayed at / above the pricing floor' },
-        { id: 'terms',    label: 'Reviewed agreement terms & length' },
-        { id: 'contract', label: 'Sent the contract for signature (no verbal-only)' },
+        { id: 'floor', label: 'Stayed within pricing limits' },
+        { id: 'terms', label: 'Reviewed pricing, contract length, and cancellation fee clearly with no over-promises or commitments' },
       ] },
     ],
     // Accuracy = the four things that have to be right on the account after the call (per Isaac, Dec 3). "Subscription

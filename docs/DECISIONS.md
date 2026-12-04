@@ -1206,3 +1206,26 @@ in attrition." This replaces the order in the entry above for the not-yet-ended 
 - Who is on the board is unchanged (contract plans from two months before the term ends). Open: Isaac wants this based
   on the Customer Lifetime chart on the Retention tab; whether the two-month lead is the right one against that chart
   has not been checked against the numbers yet.
+
+## 2026-12-04 — Inside Sales call audit lines are Isaac's
+
+Isaac gave the lines for each step of the call; they replace the Dec 3 draft word for word:
+
+- Introduction: gave their name and said they were with RIDD Pest Control; got the customer's name and was friendly
+  and attentive from the beginning of the call.
+- Investigation: asked for their address (zip code as a backup); identified their pest concerns.
+- Agenda: asked for their time frame on getting serviced and confirmed with a soft close to commit to scheduling.
+- Service: tied coverage to the customer's needs; coached the customer through features of the service and kept the
+  customer engaged; transitioned into Pricing by confirming the service was what the customer was looking for.
+- Pricing: stated the original price first, the monthly price, then the discount on the initial; offered a multi-year
+  agreement before lowering to 12 months; asked for the sale with a hard close.
+- Objection Handling (if necessary): gave at least 1 rebuttal for any objection.
+- Compliance & Terms: stayed within pricing limits; reviewed pricing, contract length and cancellation fee clearly
+  with no over-promises or commitments.
+
+Weights are unchanged and still a draft (5/20/5/20/15/20/15): Isaac has not set them. Objection Handling is graded
+N/A when there was no objection, which takes its 20% out of that call's score instead of counting against it.
+
+Old audits: a line that means the same keeps its saved grade. Lines no longer asked are not shown. The score saved
+with an old audit does not change on its own; if someone opens an old audit and saves it again, it is re-scored on
+these lines.
