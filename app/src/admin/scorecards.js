@@ -1096,12 +1096,13 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
 function adminScorecardTemplates() {
   const depts = typeof SCORECARD_DEPTS !== 'undefined' ? SCORECARD_DEPTS : [];
   return el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '880px' } },
-    el('div', {}, el('h2', { class: 'text-lg font-bold' }, 'Scorecard templates'),
-      el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, 'What each department is scored on and how much each metric counts. A change applies to scorecards that are not finalized yet.')),
+    el('h2', { class: 'text-lg font-bold' }, 'Scorecard templates'),   // (the description lines under this and under each department are gone, per Isaac Dec 4)
     ...depts.map(d => { const tpl = getScorecardTemplate(d.id) || {}; const ms = Array.isArray(tpl.metrics) ? tpl.metrics : []; const tot = ms.reduce((t, m) => t + (Number(m.weight) || 0), 0);
       return el('div', { class: 'card p-4' },
         el('div', { class: 'flex items-center justify-between gap-3 mb-2' },
-          el('div', {}, el('div', { class: 'text-sm font-bold' }, d.label), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ms.length + ' metric' + (ms.length === 1 ? '' : 's') + ' · weights add to ' + tot + '%')),
+          el('div', {}, el('div', { class: 'text-sm font-bold' }, d.label),
+            // Only speaks up when the weights are off: they should add to 100%.
+            Math.abs(tot - 1) > 0.005 && Math.abs(tot - 100) > 0.5 ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#B91C1C' } }, 'Weights do not add to 100%') : null),
           el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openScorecardTemplateModal(d.id) }, 'Edit template')),
         ms.length ? el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...ms.map(m => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           el('td', { class: 'py-1.5 pr-3' }, m.label || m.id), el('td', { class: 'py-1.5 text-right tabular-nums font-semibold', style: { width: '70px' } }, (Number(m.weight) || 0) + '%'))))) : null); }));
