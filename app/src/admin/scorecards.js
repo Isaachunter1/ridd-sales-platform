@@ -888,11 +888,15 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               : overriding ? el('div', { class: 'flex items-center gap-1' }, numBox(ov != null ? String(ov) : '', { max: '100', step: '0.1', placeholder: String(auto),
                   onchange: (e) => { setOverride(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } }), el('span', { class: 'text-sm font-bold' }, '%'))
               : el('div', { class: 'text-lg font-black tabular-nums' }, auto + '%'),
-            zone ? el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: zone.bg, color: zone.color } }, zone.label) : null,
+            // (The zone chip that sat right of the rate is gone, per Isaac Dec 4: the zone row under it already says where they fall.)
             score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums' }, fmtScore(score, 1))) : null),
           el('div', { class: 'flex items-center gap-1 text-[10px] whitespace-nowrap', style: { overflowX: 'auto' } },
             ...SCORECARD_ZONES.slice().reverse().map((z, i, all) => { const hi = all[i + 1] ? all[i + 1].min : null, lo = Number.isFinite(z.min) ? z.min : 0;
-              return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold shrink-0', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
+              const on = !!(zone && zone.label === z.label);
+              // The zone they fall in is filled solid with white text; the others are faded back. (It was a thin outline, which the
+              // row's scroll box clipped on two sides.)
+              return el('span', { class: 'rounded px-1.5 py-0.5 shrink-0 ' + (on ? 'font-black' : 'font-semibold'), 'aria-current': on ? 'true' : null, title: on ? 'This is where they are' : '',
+                style: on ? { background: z.color, color: '#FFFFFF' } : { background: z.bg, color: z.color, opacity: zone ? '.55' : '1' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
             ),
           el('div', {}, lab('Overview'), noteBox(S.label, S.key === 'close_pct' ? 'Plaibook AI Overview' : 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];

@@ -1479,3 +1479,7 @@ Per Isaac. The pill on a written-up review or coaching session reads "Done" (was
 ## 2026-12-04 — Scorecard pop-up: no "Intervene" label for the rep
 
 Per Isaac. A rep viewing their own scorecard no longer sees the "Intervene" label, beside the total or under a metric. Team leads and admins still see it. The score and its colour are unchanged, and "Strong" and "Watch" still show to everyone.
+
+## 2026-12-04 — Review, close / save rate step: zone chip removed, current zone filled in
+
+Per Isaac. The zone chip to the right of the rate is gone. In the row of zones under it, the zone the rep falls in is filled solid with white text and the other three are faded; before it was a thin outline that was cut off on two sides. No rate, zone or score rule changed.
