@@ -1544,3 +1544,11 @@ Per Isaac. "How the score adds up" now ends with the month's total, right-justif
 ## 2026-12-04 — Review Overview: Focus Area Specifics and Rep Goals
 
 Per Isaac. "Anything else" is renamed "Focus Area Specifics", hint "Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc." It is the same saved note as before, so earlier text shows there. A new "Rep Goals" box sits under it for specific goals; it is saved in the review's notes under a "Rep Goals:" heading (no table change) and shows on the scorecard with the rest of the review notes.
+
+## 2026-12-04 — 1:1 pop-up: past meetings show the month's scores in place of Edit / Delete
+
+Per Isaac. Each past meeting in the list now shows, on the right of its header, a box per scorecard metric with that
+month's score (Close % or Save %, Call Audits, Accuracy, Attendance) and the Total (with the change against the
+review before it). Edit and Delete are gone from the card: a lead opens a past meeting by clicking its card, and
+Delete is a link beside Cancel on the form it opens. Scores come from the month's scorecard as loaded, or for a month
+that is not loaded, from what was saved for it; a metric with nothing saved shows a dash.

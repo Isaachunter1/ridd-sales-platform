@@ -756,7 +756,10 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       } }, m.id ? 'Save changes' : m.kind === 'coaching' ? 'Save coaching notes' : 'Save review');
     // (The meeting date and the Reviewed with agent tick are on the Scorecards table now, per Isaac Dec 3: the lead
     // writes the review up first and meets the rep later, so the date belongs to the meeting, not to the write-up.)
-    const cancelBtn = () => el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { editing = null; render(); } }, 'Cancel');
+    const cancelBtn = () => el('span', { class: 'inline-flex items-center gap-2' },
+      el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { editing = null; render(); } }, 'Cancel'),
+      m.id && canEdit ? el('button', { class: 'text-[11px] font-semibold', style: { color: '#DC2626', background: 'transparent' }, title: 'Delete this saved ' + (m.kind === 'coaching' ? 'coaching session' : 'review'),
+        onclick: async () => { if (!confirm('Delete this meeting?')) return; await deleteScorecardMeeting(m.id); editing = null; render(); if (state.view === 'scorecards') mountApp(); } }, 'Delete') : null);
     const k = MEETING_KINDS[m.kind];
     // ── Performance review, in steps (per Isaac, Dec 3): one bar per scorecard metric across the top (Close %, Audit
     // Score, Accuracy, Attendance — whatever the department's template has), then Plan. Click a bar or use Back /
@@ -994,20 +997,30 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const prevScore = prevReview ? (prevReview.score_snapshot != null ? Number(prevReview.score_snapshot) : (scoreFor(prevReview.period)?.final ?? null)) : null;
       const delta = (m.kind === 'review' && sc != null && prevScore != null) ? sc - prevScore : null;
       const items = m.action_items || [];
-      return el('div', { class: 'card p-4', style: { borderLeft: '4px solid ' + k.color } },
+      // The month's scorecard on each past meeting (per Isaac, Dec 4): a box per metric with its score, then the total,
+      // where Edit and Delete used to be. A lead opens a past meeting by clicking its card; Delete is on the form it opens.
+      const ym0 = String(m.period || m.meeting_date || '').slice(0, 7);
+      const live = (state._scorecardData || {})[profile.id + '|' + ym0], liveSc = live ? computeScorecardScore(live, tpl, ym0, profile.id) : null;
+      const saved = (state._scorecardPrevM || {})[profile.id + '|' + ym0];
+      if (!(liveSc && liveSc.coverage > 0) && saved === undefined && /^\d{4}-\d{2}$/.test(ym0) && typeof loadScorecardMonthOf === 'function') loadScorecardMonthOf(profile.id, ym0, () => { if (overlay.isConnected) render(); });
+      const secScore = (id) => liveSc && liveSc.coverage > 0 ? liveSc.breakdown[id] : (saved && saved.sec && saved.sec[id] ? saved.sec[id].score : null);
+      const total = liveSc && liveSc.coverage > 0 ? liveSc.final : (saved && saved.score != null ? saved.score : sc);
+      const box = (label, v) => el('span', { class: 'rounded px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap', style: Number.isFinite(v) ? { background: scorecardBand(v).bg, color: scorecardBand(v).color } : { background: 'var(--card-2)', color: 'var(--text-muted)' } }, label + ' \u00b7 ' + (Number.isFinite(v) ? fmtScore(v, 1) : '\u2014'));
+      return el('div', { class: 'card p-4' + (canEdit ? ' cursor-pointer transition hover:brightness-95' : ''), style: { borderLeft: '4px solid ' + k.color }, title: canEdit ? 'Open to read or edit' : '',
+        onclick: canEdit ? () => { editing = JSON.parse(JSON.stringify(m)); render(); } : null },
         el('div', { class: 'flex items-center gap-2 flex-wrap mb-2' },
           chip(m.kind),
           el('span', { class: 'text-sm font-bold' }, _mtgFmt(m.meeting_date)),
           el('span', { class: 'text-[11px] text-muted-' }, 'with ' + (m.lead_name || 'team lead')),
-          sc != null ? el('span', { class: 'ml-auto text-[11px] font-bold tabular-nums', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + m.period }, fmtScore(sc, 1) + (delta != null ? ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' vs last review)' : '')) : null,
-          canEdit ? el('span', { class: 'flex items-center gap-2' + (sc == null ? ' ml-auto' : '') },
-            el('button', { class: 'text-[11px] font-semibold', style: { color: 'var(--accent)' }, onclick: () => { editing = JSON.parse(JSON.stringify(m)); render(); } }, 'Edit'),
-            el('button', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' }, onclick: async () => { if (!confirm('Delete this meeting?')) return; await deleteScorecardMeeting(m.id); render(); if (state.view === 'scorecards') mountApp(); } }, 'Delete')) : null),
+          el('span', { class: 'ml-auto flex items-center gap-1 flex-wrap justify-end', title: 'Scorecard for ' + ym0 },
+            ...(tpl.metrics || []).map(x => box(String(x.label).replace(/ Score$/, ''), secScore(x.id))),
+            el('span', { class: 'rounded px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap', style: Number.isFinite(total) ? { background: scorecardBand(total).color, color: '#FFFFFF' } : { background: 'var(--card-2)', color: 'var(--text-muted)' } },
+              'Total \u00b7 ' + (Number.isFinite(total) ? fmtScore(total, 1) : '\u2014') + (delta != null ? ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ')' : '')))),
         m.notes ? el('div', { class: 'text-xs leading-relaxed whitespace-pre-wrap mb-2' }, m.notes) : null,
         m.wins ? el('div', { class: 'text-xs mb-2' }, el('span', { class: 'font-bold', style: { color: '#5F6C5B' } }, 'Wins: '), m.wins) : null,
         (m.focus || []).length ? el('div', { class: 'flex items-center gap-1.5 flex-wrap mb-2' }, el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold' }, 'Focus'), ...m.focus.map(f => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A' } }, f))) : null,
         items.length ? el('div', { class: 'flex flex-col gap-1' }, el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold' }, 'Action items'),
-          ...items.map(a => el('label', { class: 'flex items-center gap-2 text-xs' + (canEdit ? ' cursor-pointer' : '') },
+          ...items.map(a => el('label', { class: 'flex items-center gap-2 text-xs' + (canEdit ? ' cursor-pointer' : ''), onclick: (e) => e.stopPropagation() },
             el('input', { type: 'checkbox', checked: !!a.done, disabled: !canEdit, style: { accentColor: 'var(--accent)' }, onchange: async (e) => { a.done = e.target.checked; await saveScorecardMeeting(m); render(); } }),
             el('span', { style: a.done ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : {} }, a.text),
             a.carried_from ? el('span', { class: 'text-[9px] uppercase tracking-wider font-bold', style: { color: '#A9441F' } }, 'carried from ' + _mtgFmt(a.carried_from)) : null))) : null);
