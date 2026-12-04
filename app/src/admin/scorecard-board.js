@@ -416,13 +416,7 @@ function openAnnualReviewModal(profile, year, canEdit) {
         style: { borderColor: 'var(--border)', borderStyle: x.score != null && !x.finalized ? 'dashed' : 'solid', background: x.score != null ? scorecardBand(x.score).bg : 'transparent' } },
         el('div', { class: 'text-[9px] uppercase tracking-wider', style: muted }, mName(x.ym)),
         el('div', { class: 'text-sm font-black tabular-nums', style: { color: x.score != null ? scorecardBand(x.score).color : 'var(--text-subtle)' } }, x.score != null ? String(Math.round(x.score)) : '—')))),
-      el('div', { class: 'flex items-start gap-x-6 gap-y-2 flex-wrap mb-2' },
-        fact('Built on', A.n + ' of ' + ANNUAL_MONTHS + ' months, Jan to Nov'), fact('Finalized', A.locked + ' of ' + A.n),
-        fact('Jan–Jun', A.h1 != null ? fmtScore(A.h1, 1) : '—'), fact('Jul–Nov', A.h2 != null ? fmtScore(A.h2, 1) : '—'),
-        fact('Best month', A.best ? mName(A.best.ym) + ' · ' + Math.round(A.best.score) : '—'), fact('Lowest month', A.low ? mName(A.low.ym) + ' · ' + Math.round(A.low.score) : '—'),
-        fact('1:1s written up', held('review') + ' reviews · ' + held('coaching') + ' coaching')),
-      A.n && A.locked < A.n ? el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#B45309', background: 'rgba(180,83,9,.08)', color: '#B45309' } },
-        (A.n - A.locked) + ' month' + (A.n - A.locked === 1 ? ' is' : 's are') + ' not finalized, so the annual score can still move. Finalize the monthly scorecards before this review is used for a raise.') : null,
+      // (The row of facts under the months, from Built on to 1:1s written up, and the "not finalized" warning are gone, per Isaac Dec 4.)
       // One talking point per scorecard section: its average for the year, the months behind it, and a notes box.
       el('div', { class: 'flex flex-col gap-2 mb-3' }, lab('Section by section \u00b7 the year\u2019s average'),
         ...A.sections.map(S => { const b = scorecardBand(S.score);

@@ -1587,3 +1587,7 @@ really be January through November since December is the month we will do the AP
 
 **Annual.** The year score, the section averages, the year table and the annual review use January through November
 (11 months). December is not part of the year. Halves read Jan–Jun and Jul–Nov.
+
+## 2026-12-04 — Annual review: facts row and "not finalized" warning removed
+
+Per Isaac ("we dont need those"). Under the month strip, the row of facts (Built on, Finalized, Jan–Jun, Jul–Nov, Best month, Lowest month, 1:1s written up) and the amber "month is not finalized" box are gone. A month that is not finalized is still drawn with a dashed border in the strip.
