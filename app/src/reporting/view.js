@@ -825,11 +825,11 @@ function _healthQueueView(scored) {
   const header = el('div', { class: 'flex items-center gap-2 flex-wrap' },
     el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign({ minWidth: '200px' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
       oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } }),
-    el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
-      ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b)))),
     undo ? btn('↶ Undo last', 'Put your last disposition back the way it was', () => { _renewalLogSave(_healthKey(undo.id), Object.assign({ result: '', attempts: 0, notes: '' }, undo.prev)); state._healthUndo = null; toast('Undone', 'success'); mountApp(); }) : null,
-    el('span', { class: 'text-[11px] tabular-nums ml-auto', style: { color: 'var(--text-muted)' } },
-      el('b', {}, list.length.toLocaleString()), ' to call · ', el('b', {}, done.length.toLocaleString()), ' checked in · today ', el('b', {}, String(mCalls)), ' (you) / ', el('b', {}, String(tCalls)), ' (team)'));
+    // (Per Isaac, Dec 4: the "N to call / checked in / today" line is gone and the office picker sits on the right.)
+    el('span', { style: { marginLeft: 'auto' } }),
+    el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
+      ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b)))));
   // ── Board view (per Isaac, Oct 29 — same as Renewals): one column per stage; drag a card (or use its stage
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
   // Four stages (per Isaac, Dec 4 — the same shape as Renewals). "Contacting" is gone: it was where a no-answer went and
@@ -1505,7 +1505,7 @@ function reportingRenewals(srcRows, opts) {
     return el('div', { class: 'flex flex-col gap-3' },
       // Header is the search, the office picker and who works that office (per Isaac, Dec 1 — today's call count, the
       // eligible/ARR line and Export board came off).
-      el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, branchSel, renewalBranchRepsLine(fBranch, allBranches)),
+      el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean)),   // office on the right, Assign reps to its left (per Isaac, Dec 4)
       el('div', { class: 'grid gap-3 renewal-board', style: { gridTemplateColumns: 'repeat(' + STAGES.length + ', minmax(0, 1fr))' } }, ...STAGES.map(column)));
   }
   return el('div', { class: 'flex flex-col gap-4' },

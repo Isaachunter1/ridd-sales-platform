@@ -1767,3 +1767,8 @@ Per Isaac ("i think it would look cooler"). On Renewals and Proactive Outreach, 
 ## 2026-12-04 — Loyalty cards: no pin icon on the address
 
 Per Isaac. The address line is the underlined address alone, on Renewals and Proactive Outreach.
+
+## 2026-12-04: Loyalty headers: office picker on the right
+- Proactive Outreach: the "N to call, checked in, today" line is removed and the office picker moved to the right of the search row (per Isaac).
+- Renewals: the office picker moved to the right, with the reps line and Assign reps directly to its left (per Isaac).
+- Layout only. No change to who is on either list, the order, or anything saved.
