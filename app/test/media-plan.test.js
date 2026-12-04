@@ -86,6 +86,16 @@ test('cost rise: a channel planned at twice last year\'s spend costs (1 + rise) 
   const noBase = P.mkpCalc(plan({ creep: 20 }));                       // no last-year spend: nothing applied
   near(sum(noBase.buys), sum(P.mkpCalc(plan()).buys), 0.001);
 });
+test('projected revenue comes from the cost typed, so ROAS is an output and falls as the cost rises', () => {
+  const C = P.mkpCalc(plan());                                         // DoLead $60 a lead, ElectGen $250 a job, 15%, $800
+  assert.equal(C.rows[0].rev, null);                                   // Facebook: no cost typed, benchmark applies
+  near(C.rows[1].roasOut, 0.15 * 800 / 60, 0.0001);                    // DoLead: 2.0x
+  near(C.rows[7].roasOut, 800 / 250, 0.0001);                          // ElectGen: 3.2x
+  near(sum(C.rows[1].rev), sum(C.rows[1].m) / 60 * 0.15 * 800, 1);
+  const up = P.mkpCalc(plan({ creep: 20 }), { DoLead: sum(C.rows[1].m) / 2 });
+  near(up.rows[1].roasOut, 0.15 * 800 / 72, 0.0001);                   // twice last year's spend at +20%: $72 a lead
+  assert.equal(C.lsaRev, null);
+});
 test('channel names are shown short', () => {
   assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads — P Max']);
 });

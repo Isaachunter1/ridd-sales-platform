@@ -1812,3 +1812,14 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - **Starts / mo** (Offices table, `offices[].cap`, blank = no ceiling): each office shows the new customers it needs by
   month (its revenue goal ÷ contract value); a month over the typed ceiling is red. The ceiling is typed, not read from
   FieldRoutes.
+
+## 2026-12-04 · Media Plan: a channel's projected revenue comes from its cost, so ROAS is an output
+- Per Isaac ("yeah do that"): the cost rise and the ROAS benchmark were two levers for the same thing and could
+  disagree. A channel with a cost typed now projects revenue as leads bought (spend ÷ cost, after any cost rise) ×
+  lead-to-service rate × contract value; a per-job channel as jobs × contract value. Its ROAS (revenue ÷ spend) shows
+  under the cost box, green at or above the benchmark and amber below.
+- A channel with no cost typed still projects spend × the ROAS benchmark, as before. The benchmark lever is now only
+  that fallback and the bar the outputs are coloured against.
+- Effect on the built-in 2027 plan: DoLead ($60 a lead, 15%, $800) projects 2.0x where it showed 2.5x; ElectGen ($250 a
+  job) projects 3.2x. Every other channel is unchanged until a cost is typed. Actual revenue is paced against the new
+  projected line. No spend number changes.
