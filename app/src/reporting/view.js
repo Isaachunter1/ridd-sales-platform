@@ -547,6 +547,113 @@ function openHealthTemplate() {
   document.body.append(overlay);
 }
 
+// ── Results boards for the Loyalty tab (per Isaac, Dec 4): what the calls on Proactive Outreach and on Renewals have
+// produced. Everything is counted from the shared worklog (one row per customer, holding its latest outcome, its call
+// attempts and who touched it last) and from the synced FieldRoutes subscriptions. Two limits, said on the sheet too:
+//   · the worklog keeps a customer's LATEST state, not a history, so a window ("this month") is "last touched then";
+//   · there is no "called vs not called" comparison. Customers who were called had to still be here to be called, so
+//     a straight comparison would flatter the calls. That needs a hold-out group to be done fairly.
+function _fieldRoutesCancelReasons() {
+  const rows = state.reportingSubscriptions || [];
+  if (_fieldRoutesCancelReasons._src !== rows) { const n = new Map();
+    for (const r of rows) { const t = String((r && r.subscription_cancellation_reason) || '').trim(); if (t) n.set(t, (n.get(t) || 0) + 1); }
+    _fieldRoutesCancelReasons._src = rows; _fieldRoutesCancelReasons._v = [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]); }
+  return _fieldRoutesCancelReasons._v;
+}
+function _loyaltyCustIndex() {
+  const rows = state.reportingSubscriptions || [];
+  if (_loyaltyCustIndex._src === rows) return _loyaltyCustIndex._v;
+  const M = new Map(), RS = /^renewal\s*-/i;
+  for (const r of rows) { if (!r || r.customer_id == null) continue; const k = String(r.customer_id);
+    let c = M.get(k); if (!c) { c = { office: r.office_name || '', active: false, renewed: false, renewArr: 0 }; M.set(k, c); }
+    const on = String(r.subscription_status || '').toLowerCase() === 'active' && !r.subscription_date_canceled;
+    if (on) { c.active = true; if (!c.office && r.office_name) c.office = r.office_name;
+      if (RS.test(String(r.subscription_source || ''))) { c.renewed = true; c.renewArr += Number(r.annual_recurring_value) || 0; } } }
+  _loyaltyCustIndex._src = rows; _loyaltyCustIndex._v = M; return M;
+}
+function openLoyaltyResults(kind, branch) {
+  const overlay = el('div', { class: 'modal-overlay' });
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  const modal = el('div', { class: 'card w-full max-w-2xl p-6 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
+  overlay.append(modal);
+  const muted = { color: 'var(--text-muted)' };
+  const isHealth = kind === 'health';
+  let win = 'month', scope = branch ? 'branch' : 'all';
+  const WINS = [['month', 'This month'], ['last', 'Last month'], ['90', 'Last 90 days'], ['all', 'All time']];
+  const render = () => {
+    modal.innerHTML = '';
+    const now = new Date(), ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const from = win === 'month' ? ymd(new Date(now.getFullYear(), now.getMonth(), 1)) : win === 'last' ? ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)) : win === '90' ? ymd(new Date(now.getTime() - 90 * 86400000)) : '0000-00-00';
+    const to = win === 'last' ? ymd(new Date(now.getFullYear(), now.getMonth(), 1)) : '9999-99-99';
+    const IDX = _loyaltyCustIndex(), LOG = state._renewalLog || {};
+    const rows = [];
+    for (const k of Object.keys(LOG)) { const g = LOG[k]; if (!g || k.slice(0, 2) === 'b:') continue;
+      const h = k.slice(0, 2) === 'h:'; if (h !== isHealth) continue;
+      const id = h ? k.slice(2) : k, c = IDX.get(String(id)) || null;
+      if (scope === 'branch' && branch && String((c && c.office) || '') !== String(branch)) continue;
+      const day = String(g.last_attempt_at || g.updated_at || '').slice(0, 10);
+      if (!day || day < from || day >= to) continue;
+      rows.push({ id, g, c, r: String(g.result || ''), n: Number(g.attempts) || 0, day, who: String(g.worked_by || '').trim() || 'Unknown' }); }
+    const cnt = (f) => rows.filter(f).length, pct = (a, b) => (b ? Math.round(a / b * 1000) / 10 + '%' : '—');
+    const tile = (label, value, sub, color) => el('div', { class: 'rounded-lg border px-3 py-2', style: { borderColor: 'var(--border)', background: 'var(--card)' } },
+      el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, label),
+      el('div', { class: 'text-xl font-black tabular-nums', style: color ? { color } : {} }, value),
+      sub ? el('div', { class: 'text-[10px]', style: muted }, sub) : null);
+    const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1.5 mt-4', style: muted }, t);
+    const table = (heads, lines) => el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
+      el('div', { class: 'grid gap-2 px-3 py-1.5 text-[9px] uppercase tracking-wider font-semibold', style: Object.assign({ gridTemplateColumns: 'minmax(0, 1.6fr) ' + heads.slice(1).map(() => 'minmax(0, 1fr)').join(' '), background: 'var(--card-2)' }, muted) }, ...heads.map((h, i) => el('div', { class: i ? 'text-right' : '' }, h))),
+      ...lines.map(L => el('div', { class: 'grid gap-2 px-3 py-1.5 text-xs border-t', style: { gridTemplateColumns: 'minmax(0, 1.6fr) ' + heads.slice(1).map(() => 'minmax(0, 1fr)').join(' '), borderColor: 'var(--border)' } }, ...L.map((v, i) => el('div', { class: i ? 'text-right tabular-nums' : 'font-semibold truncate' }, String(v))))),
+      !lines.length ? el('div', { class: 'px-3 py-3 text-[11px] border-t', style: Object.assign({ borderColor: 'var(--border)' }, muted) }, 'Nothing logged in this window.') : null);
+    const called = cnt(x => x.n > 0);
+    const byRep = (cols) => { const R = new Map(); rows.forEach(x => { if (!x.n) return; const o = R.get(x.who) || { who: x.who, v: cols.map(() => 0) }; cols.forEach((f, i) => { if (f(x)) o.v[i]++; }); R.set(x.who, o); });
+      return [...R.values()].sort((a, b) => b.v[0] - a.v[0] || a.who.localeCompare(b.who)).map(o => [o.who, ...o.v]); };
+    const kids = [
+      el('div', { class: 'flex items-start justify-between gap-4 mb-3' },
+        el('div', {}, el('h2', { class: 'text-xl font-bold' }, (isHealth ? 'Proactive Outreach' : 'Renewals') + ' results'), el('div', { class: 'text-xs mt-1', style: muted }, 'Counted from the calls logged on this tab and the FieldRoutes sync')),
+        el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×')),
+      el('div', { class: 'flex items-center gap-2 flex-wrap mb-3' },
+        el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', 'aria-label': 'Window', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { win = e.target.value; render(); } }, ...WINS.map(([k, l]) => el('option', { value: k, selected: win === k }, l))),
+        branch ? el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', 'aria-label': 'Branch', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { scope = e.target.value; render(); } },
+          el('option', { value: 'branch', selected: scope === 'branch' }, _titleCaseWords(branch)), el('option', { value: 'all', selected: scope === 'all' }, 'All branches')) : null)];
+    if (isHealth) {
+      const DONE = /^(No Concerns|Resolved Concerns|Transferred to Loyalty)/, done = rows.filter(x => DONE.test(x.r)), still = done.filter(x => x.c && x.c.active).length;
+      const reasons = new Map(); rows.forEach(x => { if (!/^Resolved Concerns/.test(x.r)) return; const t = x.r.split(' · ')[1] || 'No reason picked'; reasons.set(t, (reasons.get(t) || 0) + 1); });
+      const vm = (x) => /Voicemail left/.test(String(x.g.notes || ''));
+      kids.push(
+        el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' } },
+          tile('Customers called', called.toLocaleString(), rows.reduce((a, x) => a + x.n, 0).toLocaleString() + ' call attempts'),
+          tile('Checked in', done.length.toLocaleString(), pct(done.length, called) + ' of those called', 'var(--ok)'),
+          tile('Still with us', still.toLocaleString(), pct(still, done.length) + ' of those checked in are active today'),
+          tile('Not reached yet', cnt(x => x.n > 0 && !DONE.test(x.r) && !/^Callback/.test(x.r)).toLocaleString(), cnt(x => /^Unreachable/.test(x.r)) + ' unreachable'),
+          tile('Follow-ups open', cnt(x => /^Callback/.test(x.r)).toLocaleString())),
+        lab('How the check-ins went'),
+        table(['Outcome', 'Customers'], [['No concerns', cnt(x => /^No Concerns/.test(x.r))], ['Resolved concerns', cnt(x => /^Resolved Concerns/.test(x.r))], ['Transferred to Loyalty', cnt(x => /^Transferred to Loyalty/.test(x.r))]]),
+        lab('Resolved concerns, by FieldRoutes cancellation reason'),
+        table(['Reason', 'Customers'], [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => [t, n])),
+        lab('By rep (whoever touched the customer last)'),
+        table(['Rep', 'Called', 'Checked in', 'Voicemails'], byRep([() => true, (x) => DONE.test(x.r), vm])));
+    } else {
+      const marked = rows.filter(x => /^(Renewed|Resigned)$/.test(x.r)), conf = marked.filter(x => x.c && x.c.renewed), ni = cnt(x => /^Not Interested/.test(x.r));
+      const arr = conf.reduce((a, x) => a + (x.c.renewArr || 0), 0);
+      kids.push(
+        el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' } },
+          tile('Customers called', called.toLocaleString(), rows.reduce((a, x) => a + x.n, 0).toLocaleString() + ' call attempts'),
+          tile('Renewed', conf.length.toLocaleString(), 'confirmed in FieldRoutes · ' + (marked.length - conf.length) + ' still awaiting', 'var(--ok)'),
+          tile('ARR renewed', fmt.usd0(arr), 'the confirmed renewals’ plans'),
+          tile('Not interested', ni.toLocaleString(), cnt(x => /no answer x/.test(x.r)) + ' of them from ' + RENEWAL_NOANSWER_MAX + ' no-answers'),
+          tile('Win rate', pct(conf.length, conf.length + ni), 'renewed ÷ (renewed + not interested)'),
+          tile('Follow-ups open', cnt(x => /^Callback/.test(x.r)).toLocaleString())),
+        lab('By rep (whoever touched the customer last)'),
+        table(['Rep', 'Called', 'Renewed', 'Confirmed', 'Not interested'], byRep([() => true, (x) => /^(Renewed|Resigned)$/.test(x.r), (x) => /^(Renewed|Resigned)$/.test(x.r) && x.c && x.c.renewed, (x) => /^Not Interested/.test(x.r)])));
+    }
+    kids.push(el('div', { class: 'text-[11px] mt-4', style: muted }, 'How to read it: each customer is counted once, by their latest outcome, in the window they were last touched. '
+      + (isHealth ? '"Still with us" is how many checked-in customers have an active plan today. It is not compared with customers who were never called: they are not a fair match, because a customer has to still be here to be called.' : 'A renewal a rep marked counts as confirmed once FieldRoutes shows a Renewal-source plan for that customer. Renewals done in FieldRoutes and never logged on this board are not in these numbers.')));
+    modal.append(...kids.filter(Boolean));
+  };
+  render();
+  document.body.append(overlay);
+}
+
 function _healthTrouble(c) { return (_healthEarlyReservice(c) ? 8 : 0) + (c.autopay ? 0 : 2) + (c.flags.single ? 1 : 0) + (c.flags.zip ? 1 : 0); }
 function _healthQueueView(scored) {
   _renewalLogLoad(); _healthLoadReservice();
@@ -620,7 +727,10 @@ function _healthQueueView(scored) {
     const pick = open ? (state._healthDispPick || '') : '';
     // (The "Disposition" button is gone, per Isaac Dec 4, as on Renewals: the outcomes are on the open card straight away.)
     const cbDate = state._healthDispDate || '', cbTime = state._healthDispTime || '';
-    const canSave = pick && (pick !== 'callback' || (cbDate && cbTime));
+    // Resolved concerns names the concern, from the same cancellation reasons FieldRoutes uses (per Isaac, Dec 4), so
+    // concerns caught early can be counted beside the reasons customers actually cancel for.
+    const reason = open && pick === 'resolved' ? String(state._healthDispReason || '') : '';
+    const canSave = pick && (pick !== 'callback' || (cbDate && cbTime)) && (pick !== 'resolved' || !!reason);
     const cbDue = _renewalCallback(g) && _renewalCallback(g) <= today, misses = _renewalCallbackMisses(g), cbT = _renewalCallbackTime(g);
     const capHit = pick === 'noanswer' && att + 1 >= RENEWAL_NOANSWER_MAX;
     // Who makes the follow-up call (per Isaac, Dec 4, as on Renewals): the rep logging it unless another is picked.
@@ -637,9 +747,9 @@ function _healthQueueView(scored) {
       else if (pick === 'noanswer' && cbDue && misses < RENEWAL_CB_MAX_MISSES) { const nx = _renewalNextWorkday(today); patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + nx + (cbT ? ' ' + cbT : '') + ' · missed ' + (misses + 1), curFor), last_attempt_at: stamp }; msg = 'Missed follow-up — re-booked for ' + nx + (cbT ? ' at ' + _renewalTime12(cbT) : ''); }
       else if (pick === 'noanswer') { patch = { attempts: att + 1, result: 'Contacting', last_attempt_at: stamp }; msg = 'No answer \u2014 attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' \u00b7 ' + (att + 1 >= HEALTH_HARD_AT ? 'in Hard to Reach' : 'back up in 2 days') + (vm ? ' \u00b7 voicemail left' : ' \u00b7 no voicemail'); }   // 'Contacting' is only the stored word: the card stays in To call
       else if (pick === 'callback') { patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + cbDate + ' ' + cbTime, cbFor), last_attempt_at: stamp }; msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + (cbFor ? ' \u00b7 ' + (_renewalRepName(cbFor) || 'assigned') : ''); }
-      else { const r = pick === 'none' ? 'No Concerns' : pick === 'resolved' ? 'Resolved Concerns' : 'Transferred to Loyalty'; patch = { attempts: att + 1, result: r, last_attempt_at: stamp }; msg = r + ' — ' + c.name + ' is done'; }
+      else { const r = pick === 'none' ? 'No Concerns' : pick === 'resolved' ? 'Resolved Concerns \u00b7 ' + reason : 'Transferred to Loyalty'; patch = { attempts: att + 1, result: r, last_attempt_at: stamp }; msg = r + ' — ' + c.name + ' is done'; }
       if (pick === 'noanswer' && vm) { const d0 = new Date(), old = String(g.notes || '').trim(); patch.notes = (old ? old + ' | ' : '') + 'Voicemail left ' + (d0.getMonth() + 1) + '/' + d0.getDate(); }
-      state._healthDispOpen = null; state._healthDispPick = ''; state._healthDispFor = null; state._healthDispVm = false;
+      state._healthDispOpen = null; state._healthDispPick = ''; state._healthDispFor = null; state._healthDispVm = false; state._healthDispReason = '';
       save(c, patch, msg);
     };
     const tip = capHit ? 'Attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' — no answer takes this customer off the list'
@@ -651,7 +761,9 @@ function _healthQueueView(scored) {
         // Two across; the fifth outcome takes the full width.
         el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map((d, di) => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
           style: Object.assign({}, pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty, di === DISPOS.length - 1 && DISPOS.length % 2 ? { gridColumn: '1 / -1' } : {}),
-          onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; } if (!open || pick !== d.k) state._healthDispVm = false; state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
+          onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; } if (!open || pick !== d.k) { state._healthDispVm = false; state._healthDispReason = ''; } state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
+        pick === 'resolved' ? el('select', { class: 'rounded-lg border px-1.5 py-1 text-[11px] cursor-pointer', 'aria-label': 'What the concern was', style: Object.assign({ width: '100%' }, inSty, reason ? {} : { borderColor: '#B45309' }), onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispReason = e.target.value; mountApp(); } },
+          el('option', { value: '' }, 'What was the concern? (FieldRoutes cancellation reasons)\u2026'), ..._fieldRoutesCancelReasons().map(t => el('option', { value: t, selected: reason === t }, t))) : null,
         pick === 'noanswer' ? el('label', { class: 'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[12px] font-bold cursor-pointer', role: 'status', style: { width: '100%', borderColor: '#B45309', background: 'rgba(180,83,9,.10)', color: '#7C3A06' } },
           el('input', { type: 'checkbox', checked: !!state._healthDispVm, style: { width: '16px', height: '16px', accentColor: '#B45309', flexShrink: '0' }, onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispVm = e.target.checked; mountApp(); } }),
           el('span', {}, 'Left a voicemail', el('span', { class: 'block text-[10px] font-normal' }, 'Leave one on every no-answer, then tick this before you save.'))) : null,
@@ -664,7 +776,7 @@ function _healthQueueView(scored) {
         el('span', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, tip),
         el('span', { class: 'ml-auto inline-flex gap-1.5' },
           pick ? btn('Cancel', '', () => { state._healthDispOpen = null; state._healthDispPick = ''; mountApp(); }) : null,
-          el('button', { class: 'rounded-lg px-3 py-1 text-[11px] font-black', disabled: !canSave, title: canSave ? 'Save the disposition' : (pick === 'callback' ? 'Pick the callback day and time' : 'Pick an outcome first'),
+          el('button', { class: 'rounded-lg px-3 py-1 text-[11px] font-black', disabled: !canSave, title: canSave ? 'Save the disposition' : (pick === 'callback' ? 'Pick the callback day and time' : pick === 'resolved' ? 'Pick what the concern was' : 'Pick an outcome first'),
             style: { background: canSave ? 'var(--ok)' : 'var(--card-2)', color: canSave ? '#fff' : 'var(--text-subtle)', cursor: canSave ? 'pointer' : 'not-allowed' },
             onclick: (e) => { e.stopPropagation(); doSave(); } }, 'Save'))));
   };
@@ -729,7 +841,7 @@ function _healthQueueView(scored) {
     { key: 'done',     label: 'Checked in',      emoji: '✅', color: 'var(--ok)' },
   ];
   const H_DONE = [[/^No Concerns/, '👍 No concerns', 'var(--ok)'], [/^Resolved Concerns/, '🛠 Resolved concerns', '#2563EB'], [/^Transferred to Loyalty/, '🔁 Transferred to Loyalty', '#7C3AED']];
-  const doneChip = (c) => { const r = String(logOf(c).result || ''), h = H_DONE.find(x => x[0].test(r)); return h ? { label: h[1], color: h[2] } : null; };
+  const doneChip = (c) => { const r = String(logOf(c).result || ''), h = H_DONE.find(x => x[0].test(r)), why = r.split(' \u00b7 ')[1]; return h ? { label: h[1] + (why && /^Resolved/.test(r) ? ' \u00b7 ' + why : ''), color: h[2] } : null; };
   const stageOfH = (c) => { const g = logOf(c), r = String(g.result || '');
     if (doneChip(c)) return 'done';
     if (/^Callback/.test(r)) return 'followup';
@@ -829,10 +941,11 @@ function _healthQueueView(scored) {
       rest.length > LIMIT ? btn('Show all ' + rest.length.toLocaleString(), '', () => { state._healthMore = true; mountApp(); }) : null)
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
   return el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('div', { class: 'flex items-center justify-between gap-3 flex-wrap' },
-      el('h2', { class: 'text-lg font-bold' }, '❤️‍🩹 Proactive Outreach'),
+    el('div', { class: 'flex items-center gap-2 flex-wrap' },
+      el('h2', { class: 'text-lg font-bold', style: { marginRight: 'auto' } }, '❤️‍🩹 Proactive Outreach'),
       // Top right (per Isaac, Dec 4): who is put on this tab and in what order; leads and admins can reorder the rules there.
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built')),   // (description under the header removed, per Isaac Dec 4)
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built'),
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results')),   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 
@@ -1399,7 +1512,8 @@ function reportingRenewals(srcRows, opts) {
           el('h2', { class: 'text-lg font-bold' }, '🔁 Renewals pipeline'),
           el('p', { class: 'text-xs mt-0.5', style: { color: 'var(--text-muted)' } },
             'Eligible = inside the final 2 months of the contract (start date + contract length) or past term and still month-to-month, never renewed before (any Renewal-source sub on the account rules it out), and not Sentricon. Refreshes from the CRM sync. Eligible is the call order: follow-ups due on top, then priority. A call logged as No answer adds a call attempt and keeps the card in Eligible: bottom of the list for 2 days, then back up to be called again; the 5th no answer moves it to Not Interested. Click a card to log the call. Drag a card between stages or use the stage picker on it; attempts and notes save instantly for everyone.')),
-        el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, branchSel, exportAll)),
+        el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, branchSel, exportAll,
+          el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('renewals', fBranch) }, 'Results'))),
       el('div', { class: 'flex gap-x-4 gap-y-1 flex-wrap mt-2 text-[11px] tabular-nums', style: { color: 'var(--text-muted)' } },
         el('span', {}, el('b', {}, allRecs.length.toLocaleString()), ' eligible contracts · ', el('b', {}, fmt.usd0(arrOf(allRecs))), ' ARR in play'),
         el('span', {}, el('b', {}, worked.toLocaleString()), ' worked · ', el('b', { style: { color: 'var(--ok)' } }, renewedManual.toLocaleString()), ' marked renewed, awaiting FieldRoutes'),

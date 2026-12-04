@@ -1693,3 +1693,25 @@ Per Isaac.
   already at 2 attempts move to Hard to Reach.
 - **Voicemail.** Picking No answer shows a highlighted "Left a voicemail" tick box. Ticked, "Voicemail left M/D" is
   added to the card's notes, where it shows on the card and in the export. It is not required to save.
+
+## 2026-12-04 — Loyalty tab: Results boards; Resolved concerns take a FieldRoutes cancellation reason
+
+Per Isaac ("lets do a results board and we can do that for loyalty too ... on resolved concerns lets map those to the
+same cancellation reasons visible in field routes").
+
+- **Results button** on Proactive Outreach and on Renewals. Each opens a sheet for a window (this month, last month,
+  last 90 days, all time) and the branch on screen or all branches.
+  - Proactive Outreach: customers called and call attempts, checked in, still with us (checked-in customers with an
+    active plan today), not reached yet, follow-ups open; check-ins by outcome; resolved concerns by reason; by rep
+    (called, checked in, voicemails).
+  - Renewals: customers called and attempts, renewed (confirmed in FieldRoutes, and how many still awaiting), ARR
+    renewed, not interested, win rate (renewed ÷ renewed + not interested), follow-ups open; by rep.
+- **How it counts, and its limits (stated on the sheet):** the worklog holds each customer's latest state, not a
+  history, so a customer is counted once, by their latest outcome, in the window they were last touched; "by rep" is
+  whoever touched them last. There is **no called-versus-not-called comparison**: a customer has to still be here to
+  be called, so the comparison would flatter the calls. A fair one needs a hold-out group. Renewals done in
+  FieldRoutes and never logged on the board are not in the Renewals numbers.
+- **Resolved concerns** now needs a reason before it saves. The list is the cancellation reasons present in the
+  synced FieldRoutes subscriptions, most common first, so it follows FieldRoutes without a list kept in the app. It is
+  saved in the outcome ("Resolved Concerns · <reason>"), shows on the card's chip, and is counted on the results board.
+  Check-ins saved before this have no reason and count as "No reason picked".
