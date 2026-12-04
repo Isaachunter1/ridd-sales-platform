@@ -1417,3 +1417,7 @@ Isaac asked for customers' FieldRoutes addresses on the Renewals and Proactive O
 - **Who can see it:** any signed-in, non-disabled user can call the endpoint, the same rule as the customer-notes
   endpoint. In the app it is only reachable from the Loyalty tab's cards.
 - Until the server is deployed the cards simply show no address (the app stops asking after the first 404).
+
+## 2026-12-04 — Renewed cards: the FieldRoutes seller instead of "CRM"
+
+Per Isaac. A renewal that is in FieldRoutes but was never marked Renewed on the board used to show a "CRM" chip. It now shows the first name of the rep on the Renewal-source subscription (its Sold By in FieldRoutes); the hover gives the full name and says it was not logged on the board. "CRM" remains only when FieldRoutes names no seller. A renewal a rep did log still shows the rep who logged it.
