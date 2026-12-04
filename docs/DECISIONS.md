@@ -1309,3 +1309,16 @@ Isaac: "just stop displaying them from the current month they were marked as ina
 - With no date on file (everyone marked inactive before the migration runs): unchanged from the entry above, shown
   only in months where they have saved work. No date is guessed; one can be set by hand in Supabase.
 - Annual view unchanged: inactive reps with scored months are in "No longer active", not ranked.
+
+## 2026-12-04 — Renewals: Hard to Reach stage at 3 call attempts
+
+Isaac: "as soon as a customer reaches like 3 contact attempts, we still add a new stage for like a dont bother too
+much type stage. but i like the cadence of once a call happens it moves down ... and after 2 days we put them back."
+
+- Attempts 1 and 2: unchanged from the entry above. The card stays in Eligible, bottom for 2 days, then back up.
+- At 3 call attempts (`RENEWAL_HARD_AT`) with no follow-up booked, the card sits in a new Hard to Reach column
+  instead of going back into Eligible. It can still be called from there: oldest attempt on top. The 5th no answer
+  moves it to Not Interested, as before.
+- The stage is read from the attempt count, so nothing new is stored. Taking an attempt off with the minus button
+  puts a card back in Eligible. The name "Hard to Reach" is Claude's; Isaac did not name the stage.
+- "Attempts" is the card's existing count, which goes up on every logged outcome, not only on no-answers.

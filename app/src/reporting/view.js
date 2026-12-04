@@ -997,7 +997,7 @@ function reportingRenewals(srcRows, opts) {
   // there (ready-to-retry first: oldest attempt on top, tried today at the bottom). Follow-ups keep their day and
   // time in Eligible, where a due follow-up pops to the top. The 5th no answer → Not Interested, as before.
   const STAGES = [
-    { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. Newest onto the board first. A no-answer adds a call attempt and sinks to the bottom for 2 days, then comes back up; the 5th no answer moves to Not Interested' },
+    { key: 'Eligible',       label: 'Eligible',       emoji: '🟢', color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Final 2 months of the agreement (signed date + contract length), or past term and month-to-month · any recurring plan · never renewed before · no Sentricon, no one-time. Newest onto the board first. A no-answer adds a call attempt and sinks to the bottom for 2 days, then comes back up; at ' + RENEWAL_HARD_AT + ' attempts the card moves to Hard to Reach' },
     // Needs Follow Up is its own column again (per Isaac, Dec 3): every card with a follow-up day and time, the ones
     // that have come due on top (by time), then the booked ones by when they come due. Before this they sat inside Eligible.
     { key: 'Needs Follow Up', label: 'Needs Follow Up', emoji: '⏰', color: '#7C3AED', bg: 'rgba(124,58,237,.10)', blurb: 'A rep set a day and time to call back. Due ones on top, then the rest by when they come due. A missed follow-up re-books for the next weekday twice, then goes back into Eligible. Follow-ups stay with the branch, whoever is assigned to it' },
@@ -1005,6 +1005,11 @@ function reportingRenewals(srcRows, opts) {
     // called again". A no-answer stays in Eligible: +1 call attempt, bottom of the list for 2 days, then back in its
     // place in the order so it gets called again. The 5th no answer still goes to Not Interested. Rows already saved
     // as 'No Contact' are read as Eligible; nothing stored was changed.)
+    // Hard to Reach (per Isaac, Dec 4: "as soon as a customer reaches like 3 contact attempts ... a dont bother too
+    // much type stage"). A card with RENEWAL_HARD_AT or more call attempts and no follow-up booked sits here instead of
+    // going back into Eligible, so fresh customers are not buried under repeat tries. Still callable: ready-to-retry
+    // (oldest attempt) on top. The 5th no answer still moves it to Not Interested.
+    { key: 'Hard to Reach',  label: 'Hard to Reach',  emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: RENEWAL_HARD_AT + ' or more call attempts with no result. Out of the main list so new customers get worked first; still worth a try now and then. Oldest attempt on top. The ' + RENEWAL_NOANSWER_MAX + 'th no answer moves them to Not Interested' },
     { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
     { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
   ];
@@ -1013,6 +1018,7 @@ function reportingRenewals(srcRows, opts) {
     if (r === 'Renewed' || r === 'Resigned') return 'Renewed';
     if (/^Not Interested/.test(r)) return 'Not Interested';   // incl. 'Not Interested · no answer x5'
     if (_renewalFollowUpKey(logOf(x))) return 'Needs Follow Up';
+    if ((Number(logOf(x).attempts) || 0) >= RENEWAL_HARD_AT || r === 'Hard to Reach') return 'Hard to Reach';
     return 'Eligible';
   };
   const q = String(state._renewalQ || '').trim().toLowerCase();
@@ -1051,6 +1057,7 @@ function reportingRenewals(srcRows, opts) {
   const _meF = String((state.profile && state.profile.id) || ''), _mineF = (x) => (_renewalFollowUpFor(logOf(x)) === _meF ? 0 : 1);
   cols['Needs Follow Up'].sort((a, b) => a._lane - b._lane || _mineF(a) - _mineF(b) || _renewalFollowUpKey(logOf(a)).localeCompare(_renewalFollowUpKey(logOf(b))));
   ['Renewed', 'Not Interested'].forEach(k => cols[k].sort((a, b) => touched(b).localeCompare(touched(a))));
+  cols['Hard to Reach'].sort((a, b) => String(_renewalLastAttempt(logOf(a)) || '').localeCompare(String(_renewalLastAttempt(logOf(b)) || '')) || _renewalPriority(a, b, logOf));   // ready to retry (oldest attempt) first
   // A follow-up coming due while the board is open re-sorts it on time (per Isaac: the card pops to the top).
   _renewalScheduleDue(cols.Eligible.concat(cols['Needs Follow Up']).map(x => logOf(x)), _now);
   // Renewed → checked against FieldRoutes (per Isaac, Oct 28). A rep's "Renewed" is a claim until FieldRoutes has a
@@ -1093,7 +1100,7 @@ function reportingRenewals(srcRows, opts) {
     const laneLine = (() => {
       if (x.crm) return null;
       const fu = _renewalFollowUpKey(g), la = _renewalLastAttempt(g);
-      if (stage === 'No Contact') return la ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 no answer · tried ' + _renewalAgo(la)) : null;
+      if (stage === 'Hard to Reach') return la ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 no answer · tried ' + _renewalAgo(la)) : null;
       if (stage !== 'Eligible' && stage !== 'Needs Follow Up') return null;
       const fwho = _renewalFollowUpFor(g), fname = fwho ? (String(fwho) === String((state.profile && state.profile.id) || '') ? 'you' : (_renewalRepName(fwho) || 'assigned')) : '';
       const lbl = String(_renewalCallbackLabel(g)).replace(/\s*\u00b7\s*to:[0-9a-fA-F-]+/g, '');
@@ -1157,7 +1164,7 @@ function reportingRenewals(srcRows, opts) {
           return el('div', { class: 'flex items-center gap-1.5 text-[10px]', style: { color: 'var(--text-subtle)' } }, el('span', {}, 'Call attempts'),
             sb('\u2212', 'Take one attempt off (logged by mistake)', n - 1), el('span', { class: 'text-[12px] font-black tabular-nums', style: { color: 'var(--text)', minWidth: '34px', textAlign: 'center' } }, n + ' of ' + RENEWAL_NOANSWER_MAX),
             sb('+', 'Add one attempt without logging an outcome', n + 1)); })(),
-        stage !== 'Eligible' ? el('button', { class: 'self-start text-[10px] font-semibold', style: { color: 'var(--text-muted)', background: 'transparent' }, title: 'Put this card back in Eligible (clears the outcome; attempts are kept)', onclick: (e) => { e.stopPropagation(); moveTo(x, 'Eligible'); } }, '\u21a9 Back to Eligible') : null,
+        stage !== 'Eligible' && stage !== 'Hard to Reach' ? el('button', { class: 'self-start text-[10px] font-semibold', style: { color: 'var(--text-muted)', background: 'transparent' }, title: 'Put this card back in Eligible (clears the outcome; attempts are kept)', onclick: (e) => { e.stopPropagation(); moveTo(x, 'Eligible'); } }, '\u21a9 Back to Eligible') : null,
         el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes…', value: g.notes || '',
           onchange: (e) => _renewalLogSave(x.id, { notes: e.target.value }) }),
         g._backFrom ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Said not interested on ' + g._backFrom + ' \u00b7 back after 12 months') : null,
@@ -1315,6 +1322,7 @@ function _renewalAssignees(office) {
 function _renewalCallbackMisses(g) { const m = /missed\s+(\d+)/.exec(String((g && g.result) || '')); return m ? Number(m[1]) : 0; }
 const RENEWAL_UNCONFIRMED_MS = 14 * 86400000;    // a rep-marked Renewed with no Renewal-source plan in FieldRoutes after 14 days goes back to Eligible, flagged
 const RENEWAL_NOTINT_BACK_MS = 365 * 86400000;   // Not Interested returns to Eligible after 12 months
+const RENEWAL_HARD_AT = 3;          // call attempts at which a card leaves Eligible for Hard to Reach
 const RENEWAL_NOANSWER_MAX = 5;      // the 5th attempt with no answer → Not interested
 const RENEWAL_CB_MAX_MISSES = 2;   // a callback that goes unanswered is re-booked twice; the third miss → back on the regular list
 function _renewalTime12(t) { const m = /^(\d{2}):(\d{2})$/.exec(String(t || '')); if (!m) return ''; const h = Number(m[1]); return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
@@ -1469,7 +1477,7 @@ function _renewalDispPanel(x, g, o) {
   const who = (o.assignees || []), curFor = _renewalFollowUpFor(g);
   const cbFor = state._renewalDispFor != null && open ? state._renewalDispFor : (curFor || meId);
   const DISPOS = [
-    { k: 'noanswer', label: '📵 No answer', tip: 'Adds a call attempt. The card stays in Eligible, drops to the bottom for 2 days, then comes back up' },
+    { k: 'noanswer', label: '📵 No answer', tip: 'Adds a call attempt. The card drops to the bottom of Eligible for 2 days, then comes back up. At ' + RENEWAL_HARD_AT + ' attempts it moves to Hard to Reach' },
     { k: 'callback', label: '⏰ Needs follow up', tip: 'Pick a day and time — the card moves to the Needs Follow Up column and comes to its top when due' },
     { k: 'renewed', label: '✅ Renewed', tip: 'Signed a new agreement — confirmed when the renewal (Renewal source) shows up in FieldRoutes' },
     { k: 'notint', label: '❌ Not interested', tip: 'Declined — off the list for everyone' },
@@ -1490,7 +1498,7 @@ function _renewalDispPanel(x, g, o) {
       msg = 'Missed follow-up — re-booked for ' + next + (cbT ? ' at ' + _renewalTime12(cbT) : '') + ' (' + (misses + 1) + ' of ' + RENEWAL_CB_MAX_MISSES + ')';
     } else if (pick === 'noanswer') {
       patch = { attempts: att + 1, result: 'No Contact', last_attempt_at: stamp };   // stays in Eligible (the stored word is unchanged; it is read as Eligible since Dec 4)
-      msg = cbDue ? 'Follow-up missed ' + (misses + 1) + ' times \u2014 back in Eligible, attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX : 'No answer \u2014 attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' \u00b7 back up in 2 days';
+      msg = cbDue ? 'Follow-up missed ' + (misses + 1) + ' times \u2014 back in Eligible, attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX : 'No answer \u2014 attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' \u00b7 ' + (att + 1 >= RENEWAL_HARD_AT ? 'in Hard to Reach' : 'back up in 2 days');
     } else if (pick === 'callback') {
       patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + cbDate + ' ' + cbTime, cbFor), last_attempt_at: stamp };
       msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + (cbFor ? ' \u00b7 ' + (_renewalRepName(cbFor) || 'assigned') : '') + ' — in Needs Follow Up';
