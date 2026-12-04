@@ -377,7 +377,8 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     // counts open under their row. Same numbers and the same saving as before; only the layout changed.
     modal.append(el('div', { class: 'flex items-baseline gap-3 flex-wrap mb-3' },
       el('div', { class: 'text-4xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' } }, score.coverage > 0 ? fmtScore(score.final) : '—'),
-      score.coverage > 0 ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
+      // A rep looking at their own card does not get the "Intervene" label (per Isaac, Dec 4); team leads and admins still do.
+      score.coverage > 0 && (canEdit || band.label !== 'Intervene') ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
       el('div', { class: 'text-[11px] text-muted- ml-auto' }, score.coverage <= 0 ? 'Nothing scored yet' : score.coverage < 0.999 ? Math.round(score.coverage * 100) + '% of the scorecard is filled in' : '')));
 
     const attTpl = tpl.attendance || { penalties: [] };
@@ -390,7 +391,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     const quiet = { color: 'var(--text-muted)' };
     const num = (attrs) => el('input', Object.assign({ type: 'number', min: '0', disabled: canEditNow ? null : true,
       class: 'rounded-lg border px-2 py-1 text-[12px] tabular-nums text-right w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } }, attrs));
-    const tag = (b) => el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: b.bg, color: b.color } }, b.label);
+    const tag = (b) => !canEdit && b.label === 'Intervene' ? null : el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: b.bg, color: b.color } }, b.label);
     const line = (label, basis, control, weight, v, b) => el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' }, el('div', { class: 'text-xs font-bold' }, label), b ? el('div', { class: 'mt-0.5' }, tag(b)) : null),
       el('div', { class: 'text-[11px] min-w-0', style: quiet }, basis),

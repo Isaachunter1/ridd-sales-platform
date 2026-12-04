@@ -1475,3 +1475,7 @@ annual toggle and lets just make that coaching meeting in december and december 
 ## 2026-12-04 — Scorecards table: "Done", and a finished meeting opens the scorecard
 
 Per Isaac. The pill on a written-up review or coaching session reads "Done" (was "Written"). Clicking it opens the rep's scorecard for that month, with everything on it, where it used to open the 1:1 history pop-up. The history pop-up is still reachable from the "1:1 history" button on the scorecard. December's annual review pill opens the annual review. The count ("x of y done") still also needs the meeting date.
+
+## 2026-12-04 — Scorecard pop-up: no "Intervene" label for the rep
+
+Per Isaac. A rep viewing their own scorecard no longer sees the "Intervene" label, beside the total or under a metric. Team leads and admins still see it. The score and its colour are unchanged, and "Strong" and "Watch" still show to everyone.
