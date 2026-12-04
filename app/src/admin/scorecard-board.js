@@ -311,7 +311,7 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
       ...A.months.map(m => el('div', { class: 'text-[10px] tabular-nums text-center rounded py-1', title: m.ym + (m.score != null ? ': ' + m.score + (m.finalized ? ' · finalized' : ' · not finalized') : ': no scorecard'),
         style: m.score != null ? { background: scorecardBand(m.score).bg, color: scorecardBand(m.score).color, fontWeight: '700', outline: m.finalized ? 'none' : '1px dashed var(--border-2)' } : { color: 'var(--text-subtle)' } }, m.score != null ? String(Math.round(m.score)) : '·')),
       el('div', { class: 'text-sm font-black tabular-nums text-right', style: A.score != null ? { color: scorecardBand(A.score).color } : muted, title: A.n ? 'Average of ' + A.n + ' month' + (A.n === 1 ? '' : 's') + ' · ' + A.locked + ' finalized' : 'No scorecards saved for ' + year }, A.score != null ? fmtScore(A.score, 1) : '—'),
-      rv ? el('div', { class: 'text-[11px] font-bold whitespace-nowrap', style: { color: GREEN } }, '☑ ' + new Date(String(rv.meeting_date).slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }))
+      rv ? el('div', { class: 'text-[11px] font-bold whitespace-nowrap', style: { color: GREEN } }, '✓ Written')   /* the meeting date is on December's column of the month table */
         : canScoreRoster ? el('span', { class: 'rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', justifySelf: 'start' } }, '+ Log')
         : el('span', { class: 'text-[11px]', style: muted }, 'Not yet')); };
   const out = el('div', { class: 'flex flex-col gap-4' });

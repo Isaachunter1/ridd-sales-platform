@@ -102,7 +102,7 @@ function viewScorecards() {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
         style: { borderColor: 'var(--border-2)' },
         title: 'Month',
-        onchange: (e) => { state._scorecardPeriod = e.target.value; mountApp(); },
+        onchange: (e) => { state._scorecardPeriod = e.target.value; state._scorecardYearData = {}; mountApp(); },   // the year table under December reloads fresh
       },
         ...periodOpts.map(p => el('option', { value: p.key, selected: p.key === period }, p.label)),
       ),
