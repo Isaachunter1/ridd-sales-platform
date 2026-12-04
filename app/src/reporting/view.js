@@ -1163,15 +1163,8 @@ function reportingRenewals(srcRows, opts) {
               onchange: (e) => { _renewalLogSave(x.id, { result: _renewalFollowUpWith(g.result, e.target.value) }); toast('Follow-up ' + (e.target.value ? 'assigned to ' + (_renewalRepName(e.target.value) || 'them') : 'open to anyone on the branch'), 'success'); mountApp(); } },
               el('option', { value: '', selected: !cur }, 'Anyone on the branch'),
               ...(cur && !opts.some(p => p.id === cur) ? [{ id: cur, name: _renewalRepName(cur) || 'Someone off this branch' }] : []).concat(opts).map(p => el('option', { value: p.id, selected: p.id === cur }, p.id === meId2 ? 'Me (' + p.name.split(' ')[0] + ')' : p.name)))); })() : null,
-        // Call attempts, with a manual -1 / +1 to correct the count (per Isaac, Dec 4). A real call is still logged with
-        // No answer above; these two only fix the number, between 0 and one below the cap. (A first +1 on a card with no
-        // earlier attempt does start the 2-day wait, because the wait is read from the row's last change when no try is stamped.)
-        (() => { const n = Number(g.attempts) || 0, sb = (t, tip, to) => el('button', { class: 'rounded-md border text-[11px] font-black', disabled: to < 0 || to >= RENEWAL_NOANSWER_MAX ? true : null, title: tip,
-            style: { width: '22px', height: '22px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', opacity: to < 0 || to >= RENEWAL_NOANSWER_MAX ? '.35' : '1' },
-            onclick: (e) => { e.stopPropagation(); _renewalLogSave(x.id, { attempts: to }); mountApp(); } }, t);
-          return el('div', { class: 'flex items-center gap-1.5 text-[10px]', style: { color: 'var(--text-subtle)' } }, el('span', {}, 'Call attempts'),
-            sb('\u2212', 'Take one attempt off (logged by mistake)', n - 1), el('span', { class: 'text-[12px] font-black tabular-nums', style: { color: 'var(--text)', minWidth: '34px', textAlign: 'center' } }, n + ' of ' + RENEWAL_NOANSWER_MAX),
-            sb('+', 'Add one attempt without logging an outcome', n + 1)); })(),
+        // Call attempts, read only (per Isaac, Dec 4: the -1 / +1 buttons are gone, since every outcome already logs the attempt).
+        el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Call attempts ', el('span', { class: 'text-[12px] font-black tabular-nums', style: { color: 'var(--text)' } }, (Number(g.attempts) || 0) + ' of ' + RENEWAL_NOANSWER_MAX)),
         stage !== 'Eligible' && stage !== 'Hard to Reach' ? el('button', { class: 'self-start text-[10px] font-semibold', style: { color: 'var(--text-muted)', background: 'transparent' }, title: 'Put this card back in Eligible (clears the outcome; attempts are kept)', onclick: (e) => { e.stopPropagation(); moveTo(x, 'Eligible'); } }, '\u21a9 Back to Eligible') : null,
         el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes…', value: g.notes || '',
           onchange: (e) => _renewalLogSave(x.id, { notes: e.target.value }) }),

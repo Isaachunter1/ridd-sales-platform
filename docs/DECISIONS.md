@@ -1339,3 +1339,7 @@ card exists only while the customer has a plan that is active (status Active, no
 not one-time, not Sentricon, has a contract length, is within two months of its term end or past it, has never
 renewed before, and is under 31 days past due. A customer who stops meeting any of these drops off every stage,
 including Hard to Reach, Needs Follow Up and Not Interested.
+
+## 2026-12-04 — Renewals: attempts minus / plus removed
+
+Per Isaac: every outcome already logs the attempt, so the manual -1 / +1 on the open card is gone. The card still shows "Call attempts n of 5", read only. With no minus, a card leaves Hard to Reach only by an outcome (follow-up, renewed, not interested), the 5th no answer, or the 6-month reset.
