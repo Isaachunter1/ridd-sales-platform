@@ -1743,3 +1743,7 @@ reporting and then you can give them access to the sales tab too."
 - It is not a seller (no leaderboard row, no scorecard, no pay) and not an admin on the database.
 - Not changed (code-owner paths, and not needed for the two tabs): the Slack DM function, the end-of-day Slack job and
   the "sync now" function do not list the new role, so it gets no Slack DMs and cannot trigger a manual sync.
+
+## 2026-12-04 — Settings → Scorecards: description lines removed
+
+Per Isaac. The line under "Scorecard templates" and the "n metrics · weights add to" line under Inside Sales and Loyalty are gone. A department only shows a red note when its weights do not add to 100%.
