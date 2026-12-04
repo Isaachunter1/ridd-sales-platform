@@ -518,7 +518,7 @@ function _healthQueueView(scored) {
   };
   const DISPOS = [
     { k: 'noanswer', label: '📵 No answer', tip: 'Back tomorrow — drops to the bottom of today’s list' },
-    { k: 'callback', label: '📅 Callback', tip: 'Pick a day and time — off the list until that day, then back on top' },
+    { k: 'callback', label: '⏰ Follow Up', tip: 'Pick a day and time — the card moves to Needs follow up and comes to its top when due' },
     { k: 'none', label: '👍 No concerns', tip: 'Checked in, all good — done' },
     { k: 'resolved', label: '🛠 Resolved concerns', tip: 'Had a concern and it was handled on the call — done' },
     { k: 'loyalty', label: '🔁 Transferred to Loyalty', tip: 'Wants to cancel or needs a save — handed to the Loyalty team — done' },
@@ -527,9 +527,7 @@ function _healthQueueView(scored) {
     const g = logOf(c), att = Number(g.attempts) || 0;
     const open = state._healthDispOpen === String(c.id);
     const pick = open ? (state._healthDispPick || '') : '';
-    if (!open) return el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
-      btn('📝 Disposition', 'Log how the call went', () => { state._healthDispOpen = String(c.id); state._healthDispPick = ''; state._healthDispDate = ''; state._healthDispTime = ''; mountApp(); },
-        Object.assign({ background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' }, big ? { fontSize: '12px', padding: '6px 14px' } : {})));
+    // (The "Disposition" button is gone, per Isaac Dec 4, as on Renewals: the outcomes are on the open card straight away.)
     const cbDate = state._healthDispDate || '', cbTime = state._healthDispTime || '';
     const canSave = pick && (pick !== 'callback' || (cbDate && cbTime));
     const cbDue = _renewalCallback(g) && _renewalCallback(g) <= today, misses = _renewalCallbackMisses(g), cbT = _renewalCallbackTime(g);
@@ -550,15 +548,17 @@ function _healthQueueView(scored) {
       : pick ? (DISPOS.find(d => d.k === pick) || {}).tip : 'Pick how the call went';
     const inSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
     return el('div', { class: 'flex flex-col gap-1.5 rounded-xl border p-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, onclick: (e) => e.stopPropagation() },
-      el('div', { class: 'flex items-center gap-1.5 flex-wrap' }, ...DISPOS.map(d => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
-          style: pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty,
-          onclick: (e) => { e.stopPropagation(); state._healthDispPick = d.k; mountApp(); } }, d.label)),
+      el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
+        // Two across; the fifth outcome takes the full width.
+        el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map((d, di) => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
+          style: Object.assign({}, pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty, di === DISPOS.length - 1 && DISPOS.length % 2 ? { gridColumn: '1 / -1' } : {}),
+          onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; } state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
         pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispDate = e.target.value; mountApp(); } }) : null,
         pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispTime = e.target.value; mountApp(); } }) : null),
       el('div', { class: 'flex items-center gap-2 flex-wrap' },
         el('span', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, tip),
         el('span', { class: 'ml-auto inline-flex gap-1.5' },
-          btn('Cancel', '', () => { state._healthDispOpen = null; mountApp(); }),
+          pick ? btn('Cancel', '', () => { state._healthDispOpen = null; state._healthDispPick = ''; mountApp(); }) : null,
           el('button', { class: 'rounded-lg px-3 py-1 text-[11px] font-black', disabled: !canSave, title: canSave ? 'Save the disposition' : (pick === 'callback' ? 'Pick the callback day and time' : 'Pick an outcome first'),
             style: { background: canSave ? 'var(--ok)' : 'var(--card-2)', color: canSave ? '#fff' : 'var(--text-subtle)', cursor: canSave ? 'pointer' : 'not-allowed' },
             onclick: (e) => { e.stopPropagation(); doSave(); } }, 'Save'))));
@@ -641,22 +641,34 @@ function _healthQueueView(scored) {
     const CARD_LIMIT = state._healthBoardMore ? 100000 : 100;
     const card = (c, stKey) => {
       const g = logOf(c), n = Number(g.attempts) || 0, r = String(g.result || '');
-      const sel = el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[10px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', maxWidth: '100%', minWidth: '0' }, title: 'Move to a stage',
-        onclick: (e) => e.stopPropagation(), onchange: (e) => moveTo(c, e.target.value) }, ...H_STAGES.map(st => el('option', { value: st.key, selected: st.key === stKey }, st.emoji + ' ' + st.label)));
-      const node = el('div', { class: 'rounded-xl border p-2.5 flex flex-col gap-1', draggable: 'true', style: { borderColor: 'var(--border)', background: 'var(--card)', cursor: 'grab' },
+      const isOpen = state._healthOpenCard === String(c.id), working = stKey === 'tocall' || stKey === 'contact' || stKey === 'followup';
+      // Same two-sided card as Renewals (per Isaac, Dec 4): left is who to call, right is a fixed panel of labelled
+      // numbers. The stage menu is gone, as on Renewals: an outcome IS the stage move, and drag still moves a card by hand.
+      const stat = (label, value) => el('div', {},
+        el('div', { class: 'text-[8px] font-bold uppercase tracking-wider', style: { color: 'var(--text-subtle)' } }, label),
+        el('div', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap' }, value));
+      const line = stKey === 'followup' && /^Callback/.test(r) ? '⏰ ' + _renewalCallbackLabel(g) : /^Unreachable/.test(r) ? 'unreachable · 5 no-answers' : reasons(c).join(' · ');
+      const node = el('div', { class: 'rounded-xl border p-2.5 flex flex-col gap-1.5', draggable: 'true', style: { borderColor: isOpen ? 'var(--text)' : 'var(--border)', background: 'var(--card)', cursor: 'grab' },
         ondragstart: (e) => { drag.cur = c; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(c.id)); } catch (er) { /* ignore */ } node.style.opacity = '.5'; },
         ondragend: () => { node.style.opacity = '1'; drag.cur = null; } },
-        el('div', { class: 'flex items-start justify-between gap-2' },
-          el('div', { class: 'min-w-0' },
-            el('div', { class: 'text-xs font-bold truncate' }, c.name),
-            el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' } }, '#' + c.id + (_custTenureLabel(c.id) ? ' · ' + _custTenureLabel(c.id) : '') + ' · ' + c.subs.join(', '))),
-          _renewalClaimChip(_healthKey(c.id)),
-          n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
-        el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-muted)' } }, stKey === 'contact' && /^Callback/.test(r) ? '📅 ' + _renewalCallbackLabel(g) : /^Unreachable/.test(r) ? 'unreachable · 5 no-answers' : ['month ' + Math.floor(c.oldest + 1) + ' of life', ...reasons(c)].join(' · ')),
-        el('div', { class: 'flex items-center justify-between gap-1.5 flex-wrap' }, phoneA(c), sel),
-        // Click the card to log the call (per Isaac, Nov 4 — the call list is gone, the board is the list).
-        state._healthOpenCard === String(c.id) && (stKey === 'tocall' || stKey === 'contact')
-          ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() }, actions(c), notesIn(c))
+        el('div', { class: 'grid', style: { gridTemplateColumns: 'minmax(0, 1fr) 96px', columnGap: '10px', alignItems: 'stretch' } },
+          el('div', { class: 'flex flex-col gap-1 min-w-0' },
+            el('div', { class: 'flex items-start gap-1.5' },
+              el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, c.name),
+              _renewalClaimChip(_healthKey(c.id)),
+              n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
+            el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + c.id + ' · ' + c.subs.join(', ')),
+            line ? el('div', { class: 'text-[10px] font-semibold', style: { color: stKey === 'followup' ? '#0F766E' : '#A9441F' } }, line) : null,
+            phoneA(c)),
+          el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px' } },
+            stat('Tenure', Math.floor(c.oldest) + ' mo'),
+            stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
+            stat('ACV', fmt.usd0(c.arr)))),
+        isOpen ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
+            working ? actions(c) : null,
+            el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Call attempts ', el('span', { class: 'text-[12px] font-black tabular-nums', style: { color: 'var(--text)' } }, n + ' of ' + RENEWAL_NOANSWER_MAX)),
+            notesIn(c),
+            working ? null : el('button', { class: 'self-start text-[10px] font-semibold', style: { color: 'var(--text-muted)', background: 'transparent' }, title: 'Put this card back in To call (clears the outcome; attempts are kept)', onclick: (e) => { e.stopPropagation(); moveTo(c, 'tocall'); } }, '↩ Back to To call'))
           : (g.notes ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-muted)' } }, '✎ ' + g.notes) : null));
       node.addEventListener('click', () => { state._healthOpenCard = state._healthOpenCard === String(c.id) ? null : String(c.id); mountApp(); });
       return node;

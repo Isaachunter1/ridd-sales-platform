@@ -1363,3 +1363,17 @@ the phone number too"). Left side: name with its chips, then "#id · Office · p
 phone number with its copy button, and the follow-up or cool-off line. Right side: a fixed panel with Term ends (or
 Term ended, with how long ago; Renewed with the date on a renewed card), Tenure and ACV, each labelled. Same facts as
 before, only their place changed. The open card (outcomes, attempts, notes) is unchanged.
+
+## 2026-12-04 — Proactive Outreach cards cleaned up to match Renewals
+
+Per Isaac ("a similar cleanup for the proactive outreach tab"). Looks only; no rule about who is on the list, the
+order, or what an outcome does was changed.
+
+- Two-sided card: left is the name with its chips, "#id · plans", the reason line (reservice in the first 2 months,
+  no autopay, single service, high-churn ZIP, or the follow-up day and time) and the phone with its copy button;
+  right is a panel with Tenure, Services (completed services on file) and ACV.
+- The open card shows the outcomes straight away, two across (the "Disposition" button is gone), then the attempt
+  count and notes. "Callback" is renamed "Follow Up".
+- The stage menu on each card is gone, as on Renewals; drag still moves a card. A card in a finished stage has
+  "Back to To call". A card in Needs follow up can now have its outcome logged from the card (before, only To call
+  and Contacting cards could).
