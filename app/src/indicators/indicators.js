@@ -12868,8 +12868,18 @@ const SCORECARD_CALL_RUBRICS = {
 // The key a line's grade is saved under: its own `k` when it kept an older key, else section.line.
 function callAuditKey(sec, c) { return c.k || (sec.id + '.' + c.id); }
 // grades: { 'sectionId.criterionId': 2|1|0 } — missing/null = N/A (excluded).
-function callAuditScore(grades, dept, kind) {
-  const rub = (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales)[kind] || [];
+// The three kinds of Inside Sales call (per Isaac, Dec 4 2026). "An upsell has different processes then a new sale. A
+// renewal has different processes too", so each type can carry its own script: add it to the department's rubric as
+// callByType: { '<type>': [sections] }. Until Isaac gives the upsell and renewal scripts there is none, and every
+// type is graded on the New Customer script (the department's `call`).
+const CALL_AUDIT_TYPES = ['New Customer', 'Existing Customer Upsell', 'Renewal'];
+function callAuditSections(dept, kind, callType) {
+  const R = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
+  if (kind === 'call' && callType && R.callByType && Array.isArray(R.callByType[callType])) return R.callByType[callType];
+  return R[kind] || [];
+}
+function callAuditScore(grades, dept, kind, callType) {
+  const rub = callAuditSections(dept, kind, callType);
   let wEarned = 0, wPossible = 0, flagged = false, graded = 0;
   for (const sec of rub) {
     let e = 0, pp = 0;
@@ -13027,8 +13037,8 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
   overlay.append(modal);
   const rub = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
   const meta = existing
-    ? { call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: existing.call_type || '', outcome: existing.outcome || '', notes: existing.notes || '' }
-    : { call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
+    ? { reason: (existing.grades && typeof existing.grades === 'object' && existing.grades._reason) || '', call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: existing.call_type || '', outcome: existing.outcome || '', notes: existing.notes || '' }
+    : { reason: '', call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
   const grades = existing && existing.grades && typeof existing.grades === 'object' ? { ...existing.grades } : {};
   const ro = !!(existing && readOnly);
   // "Also use for Accuracy" (per Isaac, Dec 3): an audited call that CLOSED has an account behind it, so the same row
@@ -13043,7 +13053,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
   const GRADE_BTNS = [[2, 'Yes'], [1, 'Half'], [0, 'No'], [null, 'N/A']];
   const render = () => {
     modal.innerHTML = '';
-    const callSc = callAuditScore(grades, dept, 'call');
+    const callSc = callAuditScore(grades, dept, 'call', meta.call_type);
     const accSc  = callAuditScore(grades, dept, 'accuracy');
     modal.append(el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
       el('div', {},
@@ -13073,9 +13083,15 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
         disabled: ro ? true : null,
         onchange: (e) => { meta.outcome = e.target.value; },
       }, el('option', { value: '' }, 'Outcome…'), ...(meta.outcome && !OUTCOMES.includes(meta.outcome) ? [meta.outcome] : []).concat(OUTCOMES).map(o => el('option', { value: o, selected: meta.outcome === o }, o))),
-      inp('call_ref', 'Five9 / phone #'),
-      inp('customer_ref', 'FieldRoutes customer #'),
-      el('div', { style: { gridColumn: 'span 2' } }, inp('call_type', 'Call type (e.g. Pest quote, Rodent service, Resign)'))));
+      // The phone number is the customer identifier (per Isaac, Dec 4: the FieldRoutes customer # box is gone; a # saved
+      // on an older audit is kept on the row, just not asked for).
+      inp('call_ref', 'Customer phone #'),
+      // Call type: a pick list for Inside Sales (the script can differ by type); Loyalty keeps its free-text box.
+      dept === 'loyalty' ? inp('call_type', 'Call type (e.g. Cancel request, Save, Resign)')
+        : el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, disabled: ro ? true : null, 'aria-label': 'Call type',
+            onchange: (e) => { meta.call_type = e.target.value; render(); } },
+            el('option', { value: '' }, 'Call type\u2026'), ...(meta.call_type && !CALL_AUDIT_TYPES.includes(meta.call_type) ? [meta.call_type] : []).concat(CALL_AUDIT_TYPES).map(o => el('option', { value: o, selected: meta.call_type === o }, o))),
+      el('div', { style: { gridColumn: 'span 2' } }, inp('reason', 'Call reason (pest, rodent, german roach, etc.)'))));
     const secBlock = (sec, kind) => el('div', { class: 'mb-3' },
       el('div', { class: 'flex items-center justify-between mb-1' },
         el('div', { class: 'text-[11px] font-bold uppercase tracking-wider' }, sec.label + (sec.flag ? ' ⚑' : '')),
@@ -13097,7 +13113,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
             }, lab);
           })));
       }));
-    if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
+    if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...callAuditSections(dept, 'call', meta.call_type).map(sec => secBlock(sec, 'call'))));
     if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
       el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
       el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
@@ -13116,12 +13132,14 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
         style: { background: 'var(--accent)', color: 'var(--accent-text)', border: 'none', cursor: 'pointer' },
         onclick: () => {
           if (onlyCall && !alsoAcc) for (const k of accKeys) delete grades[k];
-          const cs = callAuditScore(grades, dept, 'call');
+          const cs = callAuditScore(grades, dept, 'call', meta.call_type);
+          // The call reason rides in the grades object under _reason (no table change; scoring only reads the script's own keys).
+          delete grades._reason; if (String(meta.reason || '').trim()) grades._reason = String(meta.reason).trim();
           const as2 = callAuditScore(grades, dept, 'accuracy');
           if (onlyCall && alsoAcc && !as2.graded) { alert('Grade the accuracy lines, or untick \u201calso use it for Accuracy\u201d.'); return; }
-          if (onlyCall && alsoAcc && !String(meta.customer_ref || '').trim()) { alert('Enter the FieldRoutes customer # so the account can be checked.'); return; }
+          if (onlyCall && alsoAcc && !String(meta.call_ref || '').trim()) { alert('Enter the customer\u2019s phone # so the account can be found.'); return; }
           if (onlyCall ? !cs.graded : onlyAcc ? !as2.graded : (!cs.graded && !as2.graded)) { alert('Grade at least one line first.'); return; }
-          if (onlyAcc && !String(meta.customer_ref || '').trim()) { alert('Enter the FieldRoutes customer # of the account you checked.'); return; }
+          if (onlyAcc && !String(meta.call_ref || '').trim() && !String(meta.customer_ref || '').trim()) { alert('Enter the phone # of the account you checked.'); return; }
           if (existing) {
             updateCallAuditRow(existing, { call_date: meta.call_date || null, call_ref: meta.call_ref || null, customer_ref: meta.customer_ref || null, call_type: meta.call_type || null,
               outcome: meta.outcome || null, notes: meta.notes || null, grades: { ...grades },

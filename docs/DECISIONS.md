@@ -1435,3 +1435,19 @@ google maps under the id office and sub row". Replaces the open-card-only addres
   asks only for the cards it has drawn, in batches, fills each line in place, keeps answers for the session and
   stores nothing. Still code-owner path: needs Isaac's review and a Cloud Run deploy; until then no address shows.
 - A card with no street on file shows no address line.
+
+## 2026-12-04 — Audit a Call: call type pick list, phone # as the identifier, call reason
+
+Per Isaac.
+
+- **Call type** is a pick list on the Inside Sales sheet: New Customer, Existing Customer Upsell, Renewal. "An upsell
+  has different processes then a new sale. A renewal has different processes too", so the sheet is built to show a
+  different script per type (`callByType` on the department's rubric; `callAuditSections`). **No upsell or renewal
+  script has been given yet, so all three types are graded on the New Customer script for now.** Loyalty's call type
+  stays a free-text box (these three types are Inside Sales calls).
+- **FieldRoutes customer # box removed.** The customer's phone # is the identifier, on both departments' sheets and in
+  the Call Audits / Accuracy lists (column "Phone #"). A customer # saved on an older audit is kept on the row and
+  shown where there is no phone. An accuracy check now needs the phone # where it needed the customer #.
+- **Call reason** box added ("pest, rodent, german roach, etc."). Saved inside the audit's grades under `_reason`, so
+  no table change; scoring reads only the script's own lines.
+- An older audit whose call type was typed by hand keeps its text as an extra choice in the list.
