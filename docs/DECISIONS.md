@@ -1347,3 +1347,7 @@ Per Isaac: every outcome already logs the attempt, so the manual -1 / +1 on the 
 ## 2026-12-04 — Renewals: Hard to Reach returns after 3 months, not 6
 
 Per Isaac: a Hard to Reach card stays there until 3 months (91 days) have passed since its last try, then goes back to Eligible with a clean attempt count. Replaces the 6 months set earlier the same day. Nothing else about the stage changed: it can still be opened and called, and the 5th no answer still moves it to Not Interested.
+
+## 2026-12-04 — Renewals card: outcome buttons two by two, "Follow Up"
+
+Per Isaac: the "Needs follow up" button is renamed "Follow Up" and sits to the right of No answer; Renewed and Not interested are the row under them. The Needs Follow Up column keeps its name.

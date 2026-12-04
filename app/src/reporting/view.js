@@ -1480,7 +1480,7 @@ function _renewalDispPanel(x, g, o) {
   const cbFor = state._renewalDispFor != null && open ? state._renewalDispFor : (curFor || meId);
   const DISPOS = [
     { k: 'noanswer', label: '📵 No answer', tip: 'Adds a call attempt. The card drops to the bottom of Eligible for 2 days, then comes back up. At ' + RENEWAL_HARD_AT + ' attempts it moves to Hard to Reach' },
-    { k: 'callback', label: '⏰ Needs follow up', tip: 'Pick a day and time — the card moves to the Needs Follow Up column and comes to its top when due' },
+    { k: 'callback', label: '⏰ Follow Up', tip: 'Pick a day and time — the card moves to the Needs Follow Up column and comes to its top when due' },
     { k: 'renewed', label: '✅ Renewed', tip: 'Signed a new agreement — confirmed when the renewal (Renewal source) shows up in FieldRoutes' },
     { k: 'notint', label: '❌ Not interested', tip: 'Declined — off the list for everyone' },
   ];
@@ -1516,9 +1516,10 @@ function _renewalDispPanel(x, g, o) {
     : pick ? (DISPOS.find(d => d.k === pick) || {}).tip : 'Pick how the call went';
   return el('div', { class: 'flex flex-col gap-1.5 rounded-xl border p-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
-      ...DISPOS.map(d => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
+      // Two by two (per Isaac, Dec 4): No answer | Follow Up on the first row, Renewed | Not interested under them.
+      el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map(d => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition whitespace-nowrap', title: d.tip,
         style: pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty,
-        onclick: (e) => { e.stopPropagation(); if (!open) { state._renewalDispDate = ''; state._renewalDispTime = ''; state._renewalDispFor = null; } state._renewalDispOpen = String(x.id); state._renewalDispPick = d.k; mountApp(); } }, d.label)),
+        onclick: (e) => { e.stopPropagation(); if (!open) { state._renewalDispDate = ''; state._renewalDispTime = ''; state._renewalDispFor = null; } state._renewalDispOpen = String(x.id); state._renewalDispPick = d.k; mountApp(); } }, d.label))),
       pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._renewalDispDate = e.target.value; mountApp(); } }) : null,
       pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._renewalDispTime = e.target.value; mountApp(); } }) : null,
       pick === 'callback' && who.length ? el('select', { class: 'rounded-lg border px-1.5 py-0.5 text-[11px] cursor-pointer', style: inSty, title: 'Who makes this follow-up call', onclick: (e) => e.stopPropagation(),
