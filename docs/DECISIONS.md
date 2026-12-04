@@ -1397,3 +1397,7 @@ Nothing stored was changed or migrated: stages are read from the saved result an
 still saved under the word "Contacting". Each outcome now also stamps `last_attempt_at`, which the 2-day wait and
 the 3-month reset read (older rows fall back to the row's last change). Who is on the list is unchanged. Cards that
 were in Contacting move to To call, or to Hard to Reach if they already have 3 or more attempts.
+
+## 2026-12-04 — Proactive Outreach: description under the header removed
+
+Per Isaac. The paragraph under the "Proactive Outreach" header is gone; the rules it described are unchanged.

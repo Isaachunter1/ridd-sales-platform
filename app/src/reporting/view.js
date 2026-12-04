@@ -736,8 +736,7 @@ function _healthQueueView(scored) {
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
   return el('div', { class: 'card p-4 flex flex-col gap-3' },
     el('div', {},
-      el('h2', { class: 'text-lg font-bold' }, '❤️‍🩹 Proactive Outreach'),
-      el('p', { class: 'text-xs mt-0.5', style: { color: 'var(--text-muted)' } }, 'One touch-base call for every customer in their first 12 months, once they have had a treatment after the initial. Early reservices first, then first bills (months 0–5), accounts showing trouble first. Past-due accounts are left to collections. Customers with a contract ending are on Renewals.')),
+      el('h2', { class: 'text-lg font-bold' }, '❤️‍🩹 Proactive Outreach')),   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 
