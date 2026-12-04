@@ -829,7 +829,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           rowsEl.push(el('div', { class: 'grid items-center gap-2 px-2 py-1.5 border-t text-[11px]' + (a ? ' cursor-pointer transition hover:brightness-95' : ''), style: { gridTemplateColumns: cols, borderColor: 'var(--border)', background: 'var(--card)' }, onclick: a ? () => open(a) : null },
             el('div', { class: 'tabular-nums text-muted-' }, String(i + 1)),
             el('div', { class: 'tabular-nums' }, a ? (String(a.call_date || '').slice(5, 10).replace('-', '/') || '\u2014') : ''),
-            el('div', { class: 'tabular-nums font-semibold truncate' }, a ? (a.call_ref || (a.customer_ref ? '#' + a.customer_ref : '\u2014')) : ''),   // phone # is the identifier since Dec 4; an older audit falls back to its FieldRoutes #
+            el('div', { class: 'tabular-nums font-semibold truncate' }, a ? String(a.call_ref || (a.customer_ref ? '#' + a.customer_ref : '\u2014')).replace(/^https?:\/\/(www\.)?/i, '') : ''),   // phone # is the identifier since Dec 4; an older audit falls back to its FieldRoutes #
             ...(isAcc ? lines.map(({ sec, c }) => el('div', {}, a ? mark((a.grades || {})[callAuditKey(sec, c)]) : ''))
               : [el('div', { class: 'truncate' }, a ? (a.call_type || '\u2014') : ''), el('div', { class: 'truncate text-muted-' }, a ? (a.outcome || '\u2014') : '')]),
             el('div', { class: 'tabular-nums font-bold text-right', style: a && Number.isFinite(sc1) ? { color: scorecardBand(sc1).color } : {} }, a && Number.isFinite(sc1) ? Math.round(sc1) + '%' : ''),
@@ -839,7 +839,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         }
         return el('div', { style: { overflowX: 'auto' } }, el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)', minWidth: '560px' } },
           el('div', { class: 'grid items-center gap-2 px-2 py-1', style: { gridTemplateColumns: cols, background: 'var(--card-2)' } },
-            hd('#'), hd('Date'), hd('Phone #', 'Customer phone # (older audits: FieldRoutes customer #)'),
+            hd('#'), hd('Date'), hd('Customer', 'Customer identifier: phone #, customer ID or Plaibook URL'),
             ...(isAcc ? lines.map(({ c }) => hd(String(c.label).split(' \u2014')[0], c.label)) : [hd('Call type'), hd('Outcome')]), el('div', { class: 'text-right' }, hd('Score')), hd('')),
           ...rowsEl));
       };

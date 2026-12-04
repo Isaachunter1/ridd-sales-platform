@@ -1451,3 +1451,7 @@ Per Isaac.
 - **Call reason** box added ("pest, rodent, german roach, etc."). Saved inside the audit's grades under `_reason`, so
   no table change; scoring reads only the script's own lines.
 - An older audit whose call type was typed by hand keeps its text as an extra choice in the list.
+
+## 2026-12-04 — Audit a Call: "Customer Identifier" box
+
+Per Isaac, the phone box is now "Customer Identifier (Phone #, Customer ID, Plaibook URL, etc.)": one free box for however the lead found the customer. It takes the full width; call type and call reason share the row under it. The scorecard lists show it in a "Customer" column (a link is shown without its https://).

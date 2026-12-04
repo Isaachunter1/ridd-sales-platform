@@ -13085,13 +13085,14 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
       }, el('option', { value: '' }, 'Outcome…'), ...(meta.outcome && !OUTCOMES.includes(meta.outcome) ? [meta.outcome] : []).concat(OUTCOMES).map(o => el('option', { value: o, selected: meta.outcome === o }, o))),
       // The phone number is the customer identifier (per Isaac, Dec 4: the FieldRoutes customer # box is gone; a # saved
       // on an older audit is kept on the row, just not asked for).
-      inp('call_ref', 'Customer phone #'),
+      // One box for however the lead found the customer (per Isaac, Dec 4): a phone #, a customer ID, a Plaibook link.
+      el('div', { style: { gridColumn: 'span 2' } }, inp('call_ref', 'Customer Identifier (Phone #, Customer ID, Plaibook URL, etc.)')),
       // Call type: a pick list for Inside Sales (the script can differ by type); Loyalty keeps its free-text box.
       dept === 'loyalty' ? inp('call_type', 'Call type (e.g. Cancel request, Save, Resign)')
         : el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, disabled: ro ? true : null, 'aria-label': 'Call type',
             onchange: (e) => { meta.call_type = e.target.value; render(); } },
             el('option', { value: '' }, 'Call type\u2026'), ...(meta.call_type && !CALL_AUDIT_TYPES.includes(meta.call_type) ? [meta.call_type] : []).concat(CALL_AUDIT_TYPES).map(o => el('option', { value: o, selected: meta.call_type === o }, o))),
-      el('div', { style: { gridColumn: 'span 2' } }, inp('reason', 'Call reason (pest, rodent, german roach, etc.)'))));
+      inp('reason', 'Call reason (pest, rodent, german roach, etc.)')));
     const secBlock = (sec, kind) => el('div', { class: 'mb-3' },
       el('div', { class: 'flex items-center justify-between mb-1' },
         el('div', { class: 'text-[11px] font-bold uppercase tracking-wider' }, sec.label + (sec.flag ? ' ⚑' : '')),
@@ -13137,9 +13138,9 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
           delete grades._reason; if (String(meta.reason || '').trim()) grades._reason = String(meta.reason).trim();
           const as2 = callAuditScore(grades, dept, 'accuracy');
           if (onlyCall && alsoAcc && !as2.graded) { alert('Grade the accuracy lines, or untick \u201calso use it for Accuracy\u201d.'); return; }
-          if (onlyCall && alsoAcc && !String(meta.call_ref || '').trim()) { alert('Enter the customer\u2019s phone # so the account can be found.'); return; }
+          if (onlyCall && alsoAcc && !String(meta.call_ref || '').trim()) { alert('Enter a customer identifier (phone #, customer ID or Plaibook URL) so the account can be found.'); return; }
           if (onlyCall ? !cs.graded : onlyAcc ? !as2.graded : (!cs.graded && !as2.graded)) { alert('Grade at least one line first.'); return; }
-          if (onlyAcc && !String(meta.call_ref || '').trim() && !String(meta.customer_ref || '').trim()) { alert('Enter the phone # of the account you checked.'); return; }
+          if (onlyAcc && !String(meta.call_ref || '').trim() && !String(meta.customer_ref || '').trim()) { alert('Enter a customer identifier (phone #, customer ID or Plaibook URL) for the account you checked.'); return; }
           if (existing) {
             updateCallAuditRow(existing, { call_date: meta.call_date || null, call_ref: meta.call_ref || null, customer_ref: meta.customer_ref || null, call_type: meta.call_type || null,
               outcome: meta.outcome || null, notes: meta.notes || null, grades: { ...grades },
