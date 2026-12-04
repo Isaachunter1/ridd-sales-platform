@@ -1520,3 +1520,19 @@ Per Isaac.
 - **"Full scorecard (audits, notes)" link removed.** Save review sits in its place, bottom right, on every step.
   Saving a review closes the form and opens that month's scorecard for a last look, where the lead uses Finalize &
   Lock. Saving coaching notes is unchanged.
+
+## 2026-12-04 — Close / save rate zones apply from November 2026, not December
+
+Isaac: "pere is looking at the november close rate and it looks like its still tracking the old way. December looks
+correct." On Dec 3 the zone rule was started at December so that no past score would move. The leads are reviewing
+November now and expect it scored the new way, so the start moved back one month (`SCORECARD_RATE_FROM = '2026-11'`).
+
+**This re-scores November.** For every November scorecard, Close % (Inside Sales) and Save % (Loyalty) are now read
+as a rate and scored by the zones (60%+ = 100, 50% = 90, 40% = 75) where before the number itself was the score.
+Inside Sales uses Plaibook's November rate when it has one (a manual override beats it); otherwise the number the
+lead typed is the rate. A rate under 60% scores higher than before (21.9% was 21.9, is 41.1; 50% was 50, is 90), so
+November totals go up. This includes any November scorecard already finalized. October and earlier are untouched.
+
+Two limits: Plaibook's November number is only available to the app while November is "last month" (through
+December); a card opened in the review during December keeps it. And the saved total used by the year table updates
+when a November card is next saved, so a November card nobody opens shows its old total there until then.

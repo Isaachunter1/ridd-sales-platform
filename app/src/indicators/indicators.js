@@ -12634,8 +12634,12 @@ function fmtScore(v, dp = 2) { return Number.isFinite(v) ? String(Math.round(v *
 //     under 40% Red · 40–50% Yellow · 50–60% Green · 60%+ Platinum
 // lined up with the scorecard's own bands (Isaac picked "match the bands"): 60%+ = 100, 50% = 90 (Strong starts),
 // 40% = 75 (Watch starts), straight lines in between and from 40% down to 0.
-// Applies from December 2026 on. Earlier months keep the 0–100 score a lead typed, so no past score changes.
-const SCORECARD_RATE_FROM = '2026-12';
+// Applies from NOVEMBER 2026 on (first set to December; see the note on SCORECARD_RATE_FROM). October and earlier keep
+// the 0–100 score a lead typed.
+// Moved back one month, Dec 4 2026: Isaac's leads are reviewing NOVEMBER now and expected it scored the new way
+// ("pere is looking at the november close rate and it looks like its still tracking the old way"). October and earlier
+// keep the old way (the typed number is the score).
+const SCORECARD_RATE_FROM = '2026-11';
 const SCORECARD_RATE_METRICS = new Set(['close_pct', 'save_pct']);
 const SCORECARD_AUDITS_PER_MONTH = 5;   // calls audited per rep per month (per Isaac, Dec 3)
 const SCORECARD_ZONES = [

@@ -112,7 +112,7 @@ test('scorecard zones: names follow Isaac\'s cut-offs and line up with the Stron
   assert.ok(Z.scorecardRateScore(39.9) < 75); assert.ok(Z.scorecardRateScore(49.9) < 90 && Z.scorecardRateScore(49.9) >= 75);
 });
 test('scorecard zones apply to close and save rate from December 2026 only', () => {
-  assert.equal(Z.scorecardIsRateMetric('close_pct', '2026-11'), false); assert.equal(Z.scorecardIsRateMetric('close_pct', '2026-12'), true);
+  assert.equal(Z.scorecardIsRateMetric('close_pct', '2026-10'), false); assert.equal(Z.scorecardIsRateMetric('close_pct', '2026-11'), true); assert.equal(Z.scorecardIsRateMetric('close_pct', '2026-12'), true);
   assert.equal(Z.scorecardIsRateMetric('save_pct', '2027-03'), true); assert.equal(Z.scorecardIsRateMetric('audit', '2027-03'), false);
   assert.equal(Z.SCORECARD_AUDITS_PER_MONTH, 5);
 });
