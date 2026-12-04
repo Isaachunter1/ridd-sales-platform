@@ -1491,3 +1491,17 @@ Per Isaac. The "Call" label with a dash at the top right of an empty sheet is go
 ## 2026-12-04 — Review, Call Audits step: no sideways slider on the step chips
 
 Per Isaac. The chip reads "Objection Handling 20%" (the "(If Necessary)" stays on the Audit a Call sheet, where it tells the lead the section can be N/A). The chip rows no longer scroll sideways: they stay on one row when they fit and wrap to a second line when they do not.
+
+## 2026-12-04 — Review, Attendance step: deductions beside each line; days worked covers time off and overtime
+
+Per Isaac.
+
+- The row of deduction boxes is gone. Each line now shows what one costs right of its name, beside the count
+  ("−3.7 each"), and once there is a count, what it took off this month ("−7.4 this month").
+- Isaac asked how days taken off and overtime days are accounted for. No new rule was written: the box that was
+  "Working days this month" already let the lead type the month's real day count, and it is now labelled "Days worked
+  this month" with the calendar's count (Mon–Sat) beside it, "lower it for days taken off, raise it for extra days
+  worked", and a "Back to <calendar>" link when it has been changed.
+- What the day count does, unchanged: a tardy costs one day's share of the month (100 ÷ days worked), so 27 days is
+  −3.7 each and 25 days is −4.0 each. Same-day call-outs (−10) and left / late over an hour (−5) are flat and do not
+  use it. Days off themselves are not a deduction.

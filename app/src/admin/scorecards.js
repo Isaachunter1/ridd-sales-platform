@@ -850,19 +850,25 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', {}, lab('Anything else'), noteBox('_other', 'Other notes from the review…', 2))];
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },
-          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'worked out from the counts below')),
+          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'starts at 100, less the deductions below')),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: scorecardBand(attScore).color } }, fmtScore(attScore, 1))),
-        // What each one costs sits under the score on one row (per Isaac, Dec 3), the counts below it.
-        (() => { const wd = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
-          return oneRow(...(att.penalties || []).map(pn => { const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0); const n = Number((card.attendance || {})[pn.id] || 0);
-            return pill(pn.label + ' \u2212' + (Math.round(each * 10) / 10) + ' each' + (n ? ' \u00b7 ' + n + ' this month' : ''), n ? 'bad' : ''); })); })(),
-        ...(att.penalties || []).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined;
-          return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs' }, pn.label),
-            numBox(Number.isFinite(Number(v)) && v !== '' && v != null ? String(v) : '', { step: '1', placeholder: '0',
-              onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2[pn.id] = e.target.value === '' ? 0 : Number(e.target.value); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); }),
-        // Working days are counted from the calendar (Mon–Sat); typed here only when the month really was different.
-        (() => { const wdNow = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
-          return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs text-muted-' }, 'Working days this month'),
+        // What each one costs sits right of its name, beside the count (per Isaac, Dec 4; the row of boxes above is gone).
+        ...(() => { const wd = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
+          return (att.penalties || []).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined, n = Number(v || 0);
+            const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0), r1 = (x) => Math.round(x * 10) / 10;
+            return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs' }, pn.label),
+              el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: n ? { color: '#B91C1C', fontWeight: '700' } : { color: 'var(--text-muted)' } }, '\u2212' + r1(each) + ' each' + (n ? ' \u00b7 \u2212' + r1(each * n) + ' this month' : '')),
+              numBox(Number.isFinite(Number(v)) && v !== '' && v != null ? String(v) : '', { step: '1', placeholder: '0',
+                onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2[pn.id] = e.target.value === '' ? 0 : Number(e.target.value); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); }); })(),
+        // Days worked: counted from the calendar (Mon-Sat). The lead changes it when the rep's month really was different:
+        // lower for days taken off, higher for extra days worked (per Isaac, Dec 4). It only moves what a tardy costs
+        // (one day's share of the month); the flat deductions do not use it.
+        (() => { const a0 = card.attendance || {}, wdNow = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(a0, att, m.period, profile.id) : 0;
+          const cal = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(Object.assign({}, a0, { workingDays: null }), att, m.period, profile.id) : 0, typed = Number(a0.workingDays) > 0 && Number(a0.workingDays) !== cal;
+          return el('div', { class: 'flex items-center gap-3' },
+            el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs' }, 'Days worked this month'),
+              el('div', { class: 'text-[10px] text-muted-' }, 'The calendar says ' + cal + ' (Mon\u2013Sat). Lower it for days taken off, raise it for extra days worked.' + (typed ? ' Changed from ' + cal + '.' : ''))),
+            typed ? el('button', { class: 'text-[11px] font-semibold whitespace-nowrap', style: { color: 'var(--accent)', background: 'transparent' }, onclick: () => { const a2 = { ...a0 }; a2.workingDays = null; scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } }, 'Back to ' + cal) : null,
             numBox(String(wdNow || ''), { min: '1', step: '1', onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2.workingDays = e.target.value === '' ? null : (Number(e.target.value) || 0); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); })(),
         el('div', {}, lab('Overview'), noteBox(S.label, 'Why the tardies or call-outs happened, and what changes…'))];
       else if (S.rate) {
