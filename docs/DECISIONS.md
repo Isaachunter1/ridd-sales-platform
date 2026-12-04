@@ -1536,3 +1536,7 @@ November totals go up. This includes any November scorecard already finalized. O
 Two limits: Plaibook's November number is only available to the app while November is "last month" (through
 December); a card opened in the review during December keeps it. And the saved total used by the year table updates
 when a November card is next saved, so a November card nobody opens shows its old total there until then.
+
+## 2026-12-04 — Review Overview: totals at the right of both score rows
+
+Per Isaac. "How the score adds up" now ends with the month's total, right-justified. Last month's total moved to the same spot on its row (with its change arrow), so the two totals line up.

@@ -848,9 +848,10 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       };
       let body;
       if (S.plan) body = [
-        el('div', {}, lab('How the score adds up'), oneRow(
-          ...(tpl.metrics || []).map(x => { const v = sc && sc.breakdown ? sc.breakdown[x.id] : null; return pill(x.label + ' ' + Math.round(x.weight * 100) + '%' + (Number.isFinite(v) ? ' \u00b7 ' + fmtScore(v, 1) : ' \u00b7 not scored'), Number.isFinite(v) ? toneOf(v) : ''); }),
-          )),
+        // The total sits at the right end of the row, here and on last month's row (per Isaac, Dec 4).
+        el('div', {}, lab('How the score adds up'), el('div', { class: 'flex items-center gap-2' }, el('div', { class: 'flex-1 min-w-0' }, oneRow(
+          ...(tpl.metrics || []).map(x => { const v = sc && sc.breakdown ? sc.breakdown[x.id] : null; return pill(x.label + ' ' + Math.round(x.weight * 100) + '%' + (Number.isFinite(v) ? ' \u00b7 ' + fmtScore(v, 1) : ' \u00b7 not scored'), Number.isFinite(v) ? toneOf(v) : ''); }))),
+          el('div', { class: 'text-[10px] shrink-0' }, pill('Total \u00b7 ' + (sc && sc.coverage > 0 ? fmtScore(sc.final, 1) : 'not scored'), sc && sc.coverage > 0 ? toneOf(sc.final) : '')))),
         // Last month beside it, to see the trend (per Isaac, Dec 4). Read from what was saved for that month.
         (() => { const prevYm = _scbShift(m.period, -1), prevName = new Date(Number(prevYm.slice(0, 4)), Number(prevYm.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long' });
           const P = (state._scorecardPrevM || {})[profile.id + '|' + prevYm];
@@ -858,10 +859,11 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           if (P == null) return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'text-[11px] text-muted-' }, 'Loading\u2026'));
           if (P.score == null && !Object.keys(P.sec || {}).length) return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'text-[11px] text-muted-' }, 'No scorecard saved for ' + prevName + '.'));
           const arrow = (now, was) => Number.isFinite(now) && Number.isFinite(was) && Math.abs(now - was) >= 0.05 ? (now > was ? ' \u25b2 ' : ' \u25bc ') + fmtScore(Math.abs(now - was), 1) : '';
-          return el('div', {}, lab('Last month \u00b7 ' + prevName), oneRow(
+          return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'flex items-center gap-2' }, el('div', { class: 'flex-1 min-w-0' }, oneRow(
             ...(tpl.metrics || []).map(x => { const was = P.sec && P.sec[x.id] ? P.sec[x.id].score : null, now = sc && sc.breakdown ? sc.breakdown[x.id] : null, up = Number.isFinite(now) && Number.isFinite(was) ? now - was : 0;
               return pill(x.label + ' \u00b7 ' + (Number.isFinite(was) ? fmtScore(was, 1) : 'no score') + arrow(now, was), up > 0.05 ? 'good' : up < -0.05 ? 'bad' : '', Number.isFinite(was) && Number.isFinite(now) ? 'Was ' + fmtScore(was, 1) + ' in ' + prevName + ', now ' + fmtScore(now, 1) : ''); }),
-            P.score != null ? pill('Total \u00b7 ' + fmtScore(P.score, 1) + arrow(sc ? sc.final : NaN, P.score), sc && sc.final - P.score > 0.05 ? 'good' : sc && sc.final - P.score < -0.05 ? 'bad' : '') : null)); })(),
+            )),
+            el('div', { class: 'text-[10px] shrink-0' }, pill('Total \u00b7 ' + (P.score != null ? fmtScore(P.score, 1) + arrow(sc ? sc.final : NaN, P.score) : 'no score'), P.score == null ? '' : sc && sc.final - P.score > 0.05 ? 'good' : sc && sc.final - P.score < -0.05 ? 'bad' : '')))); })(),
         el('div', {}, lab('Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
         // The action-item list is gone from the review (per Isaac, Dec 4): action items, advice and notes all go in the
         // one box below. The focus-area pick stays, because the Scorecards table and the coaching session read it.
