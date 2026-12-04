@@ -1322,3 +1322,7 @@ much type stage. but i like the cadence of once a call happens it moves down ...
 - The stage is read from the attempt count, so nothing new is stored. Taking an attempt off with the minus button
   puts a card back in Eligible. The name "Hard to Reach" is Claude's; Isaac did not name the stage.
 - "Attempts" is the card's existing count, which goes up on every logged outcome, not only on no-answers.
+
+## 2026-12-04 — Renewed cards: chip shows the rep only
+
+Per Isaac, the chip on a confirmed Renewed card reads "✓ Drew" instead of "✓ FieldRoutes · Drew" ("✓ Confirmed" when no rep is on the row). The hover still says it is confirmed in FieldRoutes.
