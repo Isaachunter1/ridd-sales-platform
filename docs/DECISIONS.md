@@ -1674,3 +1674,22 @@ Per Isaac, the Call reason box on the Loyalty sheet hints "Renewal, Save, Upsell
 ## 2026-12-04 — Review, Save % step: overview hint
 
 Per Isaac, the Overview box on the Save % step hints "Plaibook AI Overview", the same as Close %.
+
+## 2026-12-04 — Proactive Outreach: "How this list is built", Hard to Reach at 2, voicemail tick
+
+Per Isaac.
+
+- **"How this list is built" button, top right.** Opens a sheet with who is put on the tab (first 12 months, at least
+  one treatment after the initial, nothing past due, not in a renewal window, the branch picked), who gets called
+  first, and what each outcome does.
+- **The call order is a list of rules that can be rearranged** by a team lead or an admin (drag a rule, or its up /
+  down arrows); everyone else reads it. Rules, in their starting order: reservice in the first 2 months, no autopay,
+  single service, high-churn ZIP, newest customer first. They are applied top to bottom: the next rule only decides
+  when two customers tie on the one above. Before this the middle three were added up as points (no autopay 2,
+  single service 1, high-churn ZIP 1), so the starting order is close to the old one but not identical. The order is
+  shared by everyone and saved as a worklog row, `b:_health_order` (no table change; the worklog rules migration
+  limits `b:` rows to leads and admins once it is run).
+- **Hard to Reach at 2 call attempts** on Proactive Outreach (`HEALTH_HARD_AT`); it was 3. Renewals stays at 3. Cards
+  already at 2 attempts move to Hard to Reach.
+- **Voicemail.** Picking No answer shows a highlighted "Left a voicemail" tick box. Ticked, "Voicemail left M/D" is
+  added to the card's notes, where it shows on the card and in the export. It is not required to save.

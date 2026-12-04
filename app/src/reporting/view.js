@@ -461,6 +461,92 @@ function _healthLoadReservice() {
     if (ids.length && (state.view === 'loyalty_health' || state.view === 'queues')) mountApp();
   }, () => { /* no list yet — order falls back to the other signals */ });
 }
+// Hard to Reach on Proactive Outreach starts at 2 call attempts (per Isaac, Dec 4; Renewals stays at RENEWAL_HARD_AT).
+const HEALTH_HARD_AT = 2;
+// ── How the To call list is ordered: a short list of rules, applied top to bottom (per Isaac, Dec 4: "a button ...
+// that shows the template for how calls are being put into this tab. Make them rearrangeable"). Two customers are
+// compared on the first rule; only when they tie does the next rule decide. Team leads and admins can reorder the
+// rules; the order is shared by everyone and saved in the worklog under 'b:_health_order' (the same kind of row as
+// the branch assignments, so the same people can change it).
+const HEALTH_ORDER_RULES = [
+  { id: 'reservice', label: 'Reservice in the first 2 months', why: 'The clearest early sign of a problem', has: (c) => _healthEarlyReservice(c) },
+  { id: 'noautopay', label: 'No autopay', why: 'A missed bill is the most common way a new customer drops', has: (c) => !c.autopay },
+  { id: 'single',    label: 'Single service', why: 'Customers with one service leave more often', has: (c) => !!(c.flags && c.flags.single) },
+  { id: 'zip',       label: 'High-churn ZIP', why: 'Lives where cancels run high', has: (c) => !!(c.flags && c.flags.zip) },
+  { id: 'newest',    label: 'Newest customer first', why: 'Fewer months with RIDD goes first', cmp: (a, b) => (a.oldest || 0) - (b.oldest || 0) },
+];
+const HEALTH_ORDER_KEY = 'b:_health_order';
+function healthOrder() {
+  const ids = HEALTH_ORDER_RULES.map(r => r.id);
+  let saved = []; try { saved = JSON.parse(((state._renewalLog || {})[HEALTH_ORDER_KEY] || {}).notes || '[]'); } catch (e) { saved = []; }
+  const out = (Array.isArray(saved) ? saved : []).filter(id => ids.includes(id));
+  ids.forEach(id => { if (!out.includes(id)) out.push(id); });   // a rule added later lands at the end
+  return out;
+}
+function healthOrderCompare(a, b) {
+  for (const id of healthOrder()) { const r = HEALTH_ORDER_RULES.find(x => x.id === id); if (!r) continue;
+    const d = r.cmp ? r.cmp(a, b) : (r.has(b) ? 1 : 0) - (r.has(a) ? 1 : 0); if (d) return d; }
+  return String(a.id).localeCompare(String(b.id));
+}
+// "How this list is built" (per Isaac, Dec 4): who is put on Proactive Outreach, the order they are called in, and what
+// each outcome does. The order rules can be rearranged by a team lead or an admin (drag a rule, or use its arrows);
+// everyone else reads it.
+function openHealthTemplate() {
+  const overlay = el('div', { class: 'modal-overlay' });
+  const close = () => { overlay.remove(); mountApp(); };
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  const modal = el('div', { class: 'card w-full max-w-xl p-6 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
+  overlay.append(modal);
+  const canEdit = typeof renewalCanAssignBranches === 'function' && renewalCanAssignBranches();
+  const muted = { color: 'var(--text-muted)' };
+  const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1.5', style: muted }, t);
+  const li = (t) => el('div', { class: 'flex gap-2 text-xs' }, el('span', { style: muted }, '•'), el('span', {}, t));
+  let dragId = null;
+  const saveOrder = (order) => { _renewalLogSave(HEALTH_ORDER_KEY, { notes: JSON.stringify(order), result: '' }); render(); };
+  const render = () => {
+    modal.innerHTML = '';
+    const order = healthOrder();
+    const move = (id, to) => { const o = order.filter(x => x !== id); o.splice(Math.max(0, Math.min(o.length, to)), 0, id); saveOrder(o); };
+    const arrow = (t, tip, off, fn) => el('button', { class: 'rounded-md border text-[11px] font-black', disabled: off ? true : null, title: tip, 'aria-label': tip,
+      style: { width: '24px', height: '24px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', opacity: off ? '.3' : '1' }, onclick: fn }, t);
+    modal.append(...[
+      el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
+        el('div', {}, el('h2', { class: 'text-xl font-bold' }, 'How this list is built'), el('div', { class: 'text-xs mt-1', style: muted }, 'Proactive Outreach · who is on it, who gets called first, and what each outcome does')),
+        el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: close }, '×')),
+      el('div', { class: 'mb-4' }, lab('Who is on it'),
+        el('div', { class: 'flex flex-col gap-1' },
+          li('Active customers in their first ' + HEALTH_MAX_MO + ' months with RIDD.'),
+          li('They have had at least one treatment after the initial (' + HEALTH_MIN_SERVICES + ' or more completed services).'),
+          li('Nothing past due. Past-due accounts are left to collections until the balance clears.'),
+          li('Not in their renewal window. Those customers are on the Renewals tab.'),
+          li('In the branch picked at the top of the tab.'))),
+      el('div', { class: 'mb-4' }, lab('Who gets called first' + (canEdit ? ' · drag a rule or use its arrows to reorder' : '')),
+        el('div', { class: 'text-[11px] mb-2', style: muted }, 'Rules are applied top to bottom: two customers are compared on the first rule, and the next rule only decides when they tie.'),
+        el('div', { class: 'flex flex-col gap-1.5' }, ...order.map((id, i) => { const r = HEALTH_ORDER_RULES.find(x => x.id === id);
+          const row = el('div', { class: 'flex items-center gap-2.5 rounded-lg border px-2.5 py-2', draggable: canEdit ? 'true' : null, style: { borderColor: 'var(--border-2)', background: 'var(--card)', cursor: canEdit ? 'grab' : 'default' },
+            ondragstart: canEdit ? (e) => { dragId = id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id); } catch (er) { /* ignore */ } row.style.opacity = '.5'; } : null,
+            ondragend: canEdit ? () => { row.style.opacity = '1'; dragId = null; } : null,
+            ondragover: canEdit ? (e) => { e.preventDefault(); row.style.outline = '2px solid var(--accent)'; } : null,
+            ondragleave: canEdit ? () => { row.style.outline = ''; } : null,
+            ondrop: canEdit ? (e) => { e.preventDefault(); row.style.outline = ''; if (dragId && dragId !== id) move(dragId, i); } : null },
+            el('span', { class: 'text-[12px] font-black tabular-nums', style: { width: '16px', color: 'var(--text-muted)' } }, String(i + 1)),
+            el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs font-bold' }, r.label), el('div', { class: 'text-[10px]', style: muted }, r.why)),
+            canEdit ? el('span', { class: 'inline-flex gap-1 shrink-0' }, arrow('↑', 'Move ' + r.label + ' up', i === 0, () => move(id, i - 1)), arrow('↓', 'Move ' + r.label + ' down', i === order.length - 1, () => move(id, i + 1))) : null);
+          return row; })),
+        el('div', { class: 'text-[11px] mt-2', style: muted }, 'Always the same, whatever the order above: a card tried in the last 2 days waits at the bottom of To call, and a follow-up that has come due is at the top of Needs follow up.')),
+      el('div', {}, lab('What each outcome does'),
+        el('div', { class: 'flex flex-col gap-1' },
+          li('No answer: one more call attempt, bottom of To call for 2 days, then back up. Tick "Left a voicemail" when you leave one.'),
+          li(HEALTH_HARD_AT + ' call attempts: the card moves to Hard to Reach, and returns to To call with a clean count 3 months after its last try.'),
+          li(RENEWAL_NOANSWER_MAX + ' no-answers: unreachable, off the list for good.'),
+          li('Follow Up: pick the day, time and who calls; the card waits in Needs follow up.'),
+          li('No concerns, Resolved concerns, Transferred to Loyalty: checked in, done.'))),
+      el('div', { class: 'flex justify-end mt-4' }, el('button', { class: 'rounded-lg px-3 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: close }, 'Done'))].filter(Boolean));
+  };
+  render();
+  document.body.append(overlay);
+}
+
 function _healthTrouble(c) { return (_healthEarlyReservice(c) ? 8 : 0) + (c.autopay ? 0 : 2) + (c.flags.single ? 1 : 0) + (c.flags.zip ? 1 : 0); }
 function _healthQueueView(scored) {
   _renewalLogLoad(); _healthLoadReservice();
@@ -469,7 +555,7 @@ function _healthQueueView(scored) {
   // Same cadence as Renewals (per Isaac, Dec 4): a card with 3+ call attempts and no follow-up booked is Hard to Reach,
   // and goes back to To call with a clean count 3 months after its last try. Unreachable (5 no-answers) stays off for good.
   const logOf = (c) => { const g = LOG[_healthKey(c.id)] || {}, r0 = String(g.result || '');
-    if ((Number(g.attempts) || 0) >= RENEWAL_HARD_AT && !/^Callback/.test(r0) && !HEALTH_DONE_RE.test(r0)) { const at = Date.parse(_renewalLastAttempt(g) || '');
+    if ((Number(g.attempts) || 0) >= HEALTH_HARD_AT && !/^Callback/.test(r0) && !HEALTH_DONE_RE.test(r0)) { const at = Date.parse(_renewalLastAttempt(g) || '');
       if (!isNaN(at) && Date.now() - at >= RENEWAL_HARD_BACK_MS) return Object.assign({}, g, { result: '', attempts: 0, last_attempt_at: '', _backFrom: String(_renewalLastAttempt(g)).slice(0, 10) }); }
     return g; };
   const me = (state.profile && state.profile.full_name) || '';
@@ -522,7 +608,7 @@ function _healthQueueView(scored) {
     _renewalLogSave(_healthKey(c.id), patch); if (msg) toast(msg, 'success'); mountApp();
   };
   const DISPOS = [
-    { k: 'noanswer', label: '📵 No answer', tip: 'Adds a call attempt. The card drops to the bottom of To call for 2 days, then comes back up. At ' + RENEWAL_HARD_AT + ' attempts it moves to Hard to Reach' },
+    { k: 'noanswer', label: '📵 No answer', tip: 'Adds a call attempt. The card drops to the bottom of To call for 2 days, then comes back up. At ' + HEALTH_HARD_AT + ' attempts it moves to Hard to Reach' },
     { k: 'callback', label: '⏰ Follow Up', tip: 'Pick a day and time — the card moves to Needs follow up and comes to its top when due' },
     { k: 'none', label: '👍 No concerns', tip: 'Checked in, all good — done' },
     { k: 'resolved', label: '🛠 Resolved concerns', tip: 'Had a concern and it was handled on the call — done' },
@@ -541,15 +627,19 @@ function _healthQueueView(scored) {
     const meId = String((state.profile && state.profile.id) || ''), who = _renewalAssignees(c.office), curFor = _renewalFollowUpFor(g);
     const cbFor = state._healthDispFor != null && open ? state._healthDispFor : (curFor || meId);
     const stamp = new Date().toISOString();
+    // Voicemail (per Isaac, Dec 4): picking No answer brings up a tick box so the rep records that they left one. It is
+    // written into the card's notes with the date ("Voicemail left 12/4"), so it shows on the card and in the export.
+    const vm = open && pick === 'noanswer' && !!state._healthDispVm;
     const doSave = () => {
       if (!canSave) return;
       let patch, msg;
       if (capHit) { patch = { attempts: att + 1, result: 'Unreachable · no answer x' + (att + 1), last_attempt_at: stamp }; msg = (att + 1) + ' attempts with no answer — off the list'; }
       else if (pick === 'noanswer' && cbDue && misses < RENEWAL_CB_MAX_MISSES) { const nx = _renewalNextWorkday(today); patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + nx + (cbT ? ' ' + cbT : '') + ' · missed ' + (misses + 1), curFor), last_attempt_at: stamp }; msg = 'Missed follow-up — re-booked for ' + nx + (cbT ? ' at ' + _renewalTime12(cbT) : ''); }
-      else if (pick === 'noanswer') { patch = { attempts: att + 1, result: 'Contacting', last_attempt_at: stamp }; msg = 'No answer \u2014 attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' \u00b7 ' + (att + 1 >= RENEWAL_HARD_AT ? 'in Hard to Reach' : 'back up in 2 days'); }   // 'Contacting' is only the stored word: the card stays in To call
+      else if (pick === 'noanswer') { patch = { attempts: att + 1, result: 'Contacting', last_attempt_at: stamp }; msg = 'No answer \u2014 attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' \u00b7 ' + (att + 1 >= HEALTH_HARD_AT ? 'in Hard to Reach' : 'back up in 2 days') + (vm ? ' \u00b7 voicemail left' : ' \u00b7 no voicemail'); }   // 'Contacting' is only the stored word: the card stays in To call
       else if (pick === 'callback') { patch = { attempts: att + 1, result: _renewalFollowUpWith('Callback ' + cbDate + ' ' + cbTime, cbFor), last_attempt_at: stamp }; msg = 'Follow up set for ' + cbDate + ' at ' + _renewalTime12(cbTime) + (cbFor ? ' \u00b7 ' + (_renewalRepName(cbFor) || 'assigned') : ''); }
       else { const r = pick === 'none' ? 'No Concerns' : pick === 'resolved' ? 'Resolved Concerns' : 'Transferred to Loyalty'; patch = { attempts: att + 1, result: r, last_attempt_at: stamp }; msg = r + ' — ' + c.name + ' is done'; }
-      state._healthDispOpen = null; state._healthDispPick = ''; state._healthDispFor = null;
+      if (pick === 'noanswer' && vm) { const d0 = new Date(), old = String(g.notes || '').trim(); patch.notes = (old ? old + ' | ' : '') + 'Voicemail left ' + (d0.getMonth() + 1) + '/' + d0.getDate(); }
+      state._healthDispOpen = null; state._healthDispPick = ''; state._healthDispFor = null; state._healthDispVm = false;
       save(c, patch, msg);
     };
     const tip = capHit ? 'Attempt ' + (att + 1) + ' of ' + RENEWAL_NOANSWER_MAX + ' — no answer takes this customer off the list'
@@ -561,7 +651,10 @@ function _healthQueueView(scored) {
         // Two across; the fifth outcome takes the full width.
         el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map((d, di) => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
           style: Object.assign({}, pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty, di === DISPOS.length - 1 && DISPOS.length % 2 ? { gridColumn: '1 / -1' } : {}),
-          onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; } state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
+          onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; } if (!open || pick !== d.k) state._healthDispVm = false; state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
+        pick === 'noanswer' ? el('label', { class: 'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[12px] font-bold cursor-pointer', role: 'status', style: { width: '100%', borderColor: '#B45309', background: 'rgba(180,83,9,.10)', color: '#7C3A06' } },
+          el('input', { type: 'checkbox', checked: !!state._healthDispVm, style: { width: '16px', height: '16px', accentColor: '#B45309', flexShrink: '0' }, onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispVm = e.target.checked; mountApp(); } }),
+          el('span', {}, 'Left a voicemail', el('span', { class: 'block text-[10px] font-normal' }, 'Leave one on every no-answer, then tick this before you save.'))) : null,
         pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispDate = e.target.value; mountApp(); } }) : null,
         pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispTime = e.target.value; mountApp(); } }) : null,
         pick === 'callback' && who.length ? el('select', { class: 'rounded-lg border px-1.5 py-0.5 text-[11px] cursor-pointer', style: inSty, title: 'Who makes this follow-up call', onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispFor = e.target.value; } },
@@ -640,13 +733,13 @@ function _healthQueueView(scored) {
   const stageOfH = (c) => { const g = logOf(c), r = String(g.result || '');
     if (doneChip(c)) return 'done';
     if (/^Callback/.test(r)) return 'followup';
-    if (/^Unreachable/.test(r) || (Number(g.attempts) || 0) >= RENEWAL_HARD_AT) return 'hard';
+    if (/^Unreachable/.test(r) || (Number(g.attempts) || 0) >= HEALTH_HARD_AT) return 'hard';
     return 'tocall'; };   // incl. the stored word 'Contacting' (a no-answer below 3 attempts)
   const cooling = (c) => { const g = logOf(c), la = _renewalLastAttempt(g); return la && (Number(g.attempts) || 0) > 0 && Date.now() - Date.parse(la) < RENEWAL_COOLDOWN_MS ? la : ''; };
   const boardBody = () => {
     const cols = {}; H_STAGES.forEach(st => { cols[st.key] = []; });
     boardAll.forEach(c => cols[stageOfH(c)].push(c));
-    const prio = (a, b) => _healthTrouble(b) - _healthTrouble(a) || (_healthEarlyReservice(b) ? 1 : 0) - (_healthEarlyReservice(a) ? 1 : 0) || a.oldest - b.oldest || String(a.id).localeCompare(String(b.id));
+    const prio = healthOrderCompare;   // the rules and their order: the "How this list is built" button
     // To call: cards tried in the last 2 days sink to the bottom (oldest try first), the rest in priority order.
     cols.tocall.sort((a, b) => (cooling(a) ? 1 : 0) - (cooling(b) ? 1 : 0) || (cooling(a) ? String(cooling(a)).localeCompare(String(cooling(b))) : prio(a, b)));
     cols.done.sort((a, b) => String(logOf(b).updated_at || '').localeCompare(String(logOf(a).updated_at || '')));
@@ -658,7 +751,7 @@ function _healthQueueView(scored) {
       // A follow-up needs a day and time, and Checked in needs to know how the call went: open the card instead of saving a bare stage.
       if (key === 'followup') { state._healthOpenCard = String(c.id); state._healthDispOpen = String(c.id); state._healthDispPick = 'callback'; state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; mountApp(); return; }
       if (key === 'done') { state._healthOpenCard = String(c.id); toast('Pick how the call went', 'warn'); mountApp(); return; }
-      if (key === 'hard') { toast('Hard to Reach fills on its own at ' + RENEWAL_HARD_AT + ' call attempts', 'warn'); return; }
+      if (key === 'hard') { toast('Hard to Reach fills on its own at ' + HEALTH_HARD_AT + ' call attempts', 'warn'); return; }
       save(c, { result: '' }, c.name + ' → ' + st.label); };
     const drag = { cur: null };
     const CARD_LIMIT = state._healthBoardMore ? 100000 : 100;
@@ -736,8 +829,10 @@ function _healthQueueView(scored) {
       rest.length > LIMIT ? btn('Show all ' + rest.length.toLocaleString(), '', () => { state._healthMore = true; mountApp(); }) : null)
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
   return el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('div', {},
-      el('h2', { class: 'text-lg font-bold' }, '❤️‍🩹 Proactive Outreach')),   // (description under the header removed, per Isaac Dec 4)
+    el('div', { class: 'flex items-center justify-between gap-3 flex-wrap' },
+      el('h2', { class: 'text-lg font-bold' }, '❤️‍🩹 Proactive Outreach'),
+      // Top right (per Isaac, Dec 4): who is put on this tab and in what order; leads and admins can reorder the rules there.
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built')),   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 
@@ -1502,7 +1597,7 @@ function _renewalScheduleDue(logs, now) {
 function _renewalBranchKey(b) { return String(b || '').trim().toLowerCase(); }
 function renewalBranchReps() {
   const out = {}, LOG = state._renewalLog || {};
-  Object.keys(LOG).forEach(k => { if (k.slice(0, 2) !== 'b:') return;
+  Object.keys(LOG).forEach(k => { if (k.slice(0, 2) !== 'b:' || k.slice(0, 3) === 'b:_') return;   // 'b:_…' rows are shared settings (e.g. the Proactive Outreach call order), not branches
     try { const ids = JSON.parse((LOG[k] && LOG[k].notes) || '[]'); if (Array.isArray(ids) && ids.length) out[k.slice(2)] = ids.map(String); } catch (e) { /* bad row: ignore */ } });
   return out;
 }
