@@ -725,19 +725,35 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const rv = reviewBehind(m);
       const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-0.5' }, t);
       if (!rv) return el('div', { class: 'rounded-lg border px-3 py-2 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text-muted)' } },
-        'No performance review is logged for this rep yet, so there is nothing to carry over. Log the review first and its focus areas and action items show up here.');
-      const sc = rv.score_snapshot != null ? Number(rv.score_snapshot) : null;
+        'No performance review is logged for this rep yet, so there is nothing to carry over. Log the review first and what was agreed in it shows up here.');
+      // The whole review, read-only (per Isaac, Dec 4: the coaching session is "just a touching base on those things so
+      // most of this pop up box should just pull over from the review card"): the month's scores, the focus areas, the
+      // specifics and the rep's goals, then each metric's overview note and the wins.
+      const ymR = String(rv.period || rv.meeting_date || '').slice(0, 7);
+      const live = (state._scorecardData || {})[profile.id + '|' + ymR], liveSc = live ? computeScorecardScore(live, tpl, ymR, profile.id) : null, on = !!(liveSc && liveSc.coverage > 0);
+      const saved = (state._scorecardPrevM || {})[profile.id + '|' + ymR];
+      if (!on && saved === undefined && /^\d{4}-\d{2}$/.test(ymR) && typeof loadScorecardMonthOf === 'function') loadScorecardMonthOf(profile.id, ymR, () => { if (overlay.isConnected) render(); });
+      const secScore = (id) => on ? liveSc.breakdown[id] : (saved && saved.sec && saved.sec[id] ? saved.sec[id].score : null);
+      const total = on ? liveSc.final : (saved && saved.score != null ? saved.score : (rv.score_snapshot != null ? Number(rv.score_snapshot) : null));
+      const box = (label, v, solid) => el('span', { class: 'rounded px-1.5 py-0.5 text-[10px] whitespace-nowrap ' + (solid ? 'font-black' : 'font-semibold'),
+        style: !Number.isFinite(v) ? { background: 'var(--card-2)', color: 'var(--text-muted)' } : solid ? { background: scorecardBand(v).color, color: '#FFFFFF' } : { background: scorecardBand(v).bg, color: scorecardBand(v).color } },
+        label + ' · ' + (Number.isFinite(v) ? fmtScore(v, 1) : '—'));
+      const metricLabels = [...(tpl.metrics || []).filter(x => x.source === 'manual').map(x => x.label), 'Attendance'];
+      const N = _mtgNotesParse(rv.notes, [...metricLabels, 'Rep Goals']);
+      const text = (t) => el('div', { class: 'text-xs whitespace-pre-wrap' }, t);
       const items = (rv.action_items || []).filter(a => a && String(a.text || '').trim());
-      const openN = items.filter(a => !a.done).length;
-      return el('div', { class: 'rounded-lg border p-3 flex flex-col gap-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } },
+      const perMetric = metricLabels.filter(l => String(N[l] || '').trim());
+      return el('div', { class: 'rounded-lg border p-3 flex flex-col gap-2.5', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } },
         el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' },
-          el('div', { class: 'text-xs font-bold' }, 'From the performance review \u00b7 ' + _mtgFmt(rv.meeting_date) + (rv.lead_name ? ' \u00b7 ' + rv.lead_name : '')),
-          sc != null ? el('span', { class: 'text-[11px] font-bold tabular-nums', style: { color: scorecardBand(sc).color } }, 'Score ' + fmtScore(sc, 1)) : null),
-        (rv.focus || []).length ? el('div', {}, lab('Focus areas agreed'), el('div', { class: 'flex flex-wrap gap-1.5' }, ...rv.focus.map(f => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', style: { background: 'rgba(223,100,58,.12)', color: '#DF643A' } }, f)))) : null,
-        rv.notes ? el('div', {}, lab('What the numbers said'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.notes)) : null,
-        rv.wins ? el('div', {}, lab('Wins'), el('div', { class: 'text-xs whitespace-pre-wrap' }, rv.wins)) : null,
-        items.length ? el('div', {}, lab('Action items from the review \u00b7 ' + openN + ' still open'), ...items.map(a => el('div', { class: 'text-xs', style: { color: a.done ? 'var(--text-muted)' : 'var(--text)', textDecoration: a.done ? 'line-through' : 'none' } }, (a.done ? '\u2713 ' : '\u2022 ') + (a.focus ? a.focus + ': ' : '') + a.text))) : null,
-        !(rv.focus || []).length && !rv.notes && !rv.wins && !items.length ? el('div', { class: 'text-[11px] text-muted-' }, 'The review was logged with nothing written in it.') : null);
+          el('div', { class: 'text-xs font-bold' }, 'From the performance review · ' + _mtgFmt(rv.meeting_date) + (rv.lead_name ? ' · ' + rv.lead_name : '')),
+          el('span', { class: 'flex items-center gap-1 flex-wrap justify-end', title: 'Scorecard for ' + ymR }, ...(tpl.metrics || []).map(x => box(String(x.label).replace(/ Score$/, ''), secScore(x.id))), box('Total', total, true))),
+        (rv.focus || []).length ? el('div', {}, lab('Focus areas'), el('div', { class: 'flex flex-wrap gap-1.5' }, ...rv.focus.map(f => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', style: { background: 'rgba(223,100,58,.12)', color: '#A9441F' } }, f)))) : null,
+        String(N._other || '').trim() ? el('div', {}, lab('Focus Area Specifics'), text(N._other)) : null,
+        String(N['Rep Goals'] || '').trim() ? el('div', {}, lab('Rep Goals'), text(N['Rep Goals'])) : null,
+        ...perMetric.map(l => el('div', {}, lab(l), text(N[l]))),
+        rv.wins ? el('div', {}, lab('Wins'), text(rv.wins)) : null,
+        items.length ? el('div', {}, lab('Action items from the review'), ...items.map(a => el('div', { class: 'text-xs', style: { color: a.done ? 'var(--text-muted)' : 'var(--text)', textDecoration: a.done ? 'line-through' : 'none' } }, (a.done ? '✓ ' : '• ') + (a.focus ? a.focus + ': ' : '') + a.text))) : null,
+        !(rv.focus || []).length && !String(rv.notes || '').trim() && !rv.wins && !items.length ? el('div', { class: 'text-[11px] text-muted-' }, 'The review was saved with nothing written in it.') : null);
     };
     const saveBtn = () => el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
       onclick: async () => {
@@ -981,9 +997,9 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           onclick: () => openDashboardPlayerCard(profile.id) }, 'Player card'),
         el('span', { class: 'text-[11px] text-muted-' }, k.desc)),
       fromReview(),
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'review' ? 'Metric review — what the numbers said and why' : 'What we worked on'), inp('notes', m.kind === 'review' ? 'Where they landed vs the template, what drove it, what we agreed to change…' : 'Training covered, role-plays, calls reviewed, what to practise…', 4)),
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, 'Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, m.kind === 'coaching' ? 'Focus areas and action items \u2014 carried from the review; tick what got done' : 'Focus areas and action items'), planBox),
+      // One box (per Isaac, Dec 4): the session is a touch-base on what the review set out above. The wins box and the
+      // focus-area / action-item list are gone from this form; what an earlier coaching session saved in them is kept.
+      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, 'Touch-base notes'), inp('notes', 'How they are doing on the focus areas and goals from the review, and what happens before the next review\u2026', 5)),
       el('div', { class: 'flex items-center gap-2 pt-1 flex-wrap' }, saveBtn(), cancelBtn()));
   };
 

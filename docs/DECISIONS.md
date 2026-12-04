@@ -1552,3 +1552,16 @@ month's score (Close % or Save %, Call Audits, Accuracy, Attendance) and the Tot
 review before it). Edit and Delete are gone from the card: a lead opens a past meeting by clicking its card, and
 Delete is a link beside Cancel on the form it opens. Scores come from the month's scorecard as loaded, or for a month
 that is not loaded, from what was saved for it; a metric with nothing saved shows a dash.
+
+## 2026-12-04 — Coaching session form: the review, read-only, and one touch-base box
+
+Isaac: the coaching session is "just a touching base on those things so most of this pop up box should just pull over
+from the review card".
+
+- The top of the form is the performance review, read-only: the month's score per metric and the total, the focus
+  areas, Focus Area Specifics, Rep Goals, each metric's overview note, the wins, and any action items an older review
+  carries.
+- Below it is one box, "Touch-base notes", then Save. "Wins since last time" and the focus-area / action-item list
+  are gone from the coaching form. What an earlier coaching session saved in them is kept in its row and still shows
+  in the meeting history; nothing was deleted.
+- "What we worked on" is the same saved field as Touch-base notes, so earlier coaching notes open in it.
