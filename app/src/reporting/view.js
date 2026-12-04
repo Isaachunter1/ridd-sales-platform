@@ -1128,30 +1128,33 @@ function reportingRenewals(srcRows, opts) {
       // Two reps on one branch (per Isaac, Dec 3): a card another rep has open is dimmed on everyone else's board, and
       // opening it anyway says so at the top, so nobody dials a customer who is already on the phone with RIDD.
       taken && open ? el('div', { class: 'text-[11px] font-bold rounded-md px-2 py-1', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' } }, taken + ' has this customer open right now \u2014 pick another so they are not called twice') : null,
-      el('div', { class: 'flex items-start justify-between gap-2' },
-        // The name has the top line to itself with the chips (per Isaac, Dec 3: the term-end text was cutting the name
-        // off). Term end moved to the right of the line under it, beside the customer #, office and tenure.
-        el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
-        x.crm ? null : _renewalClaimChip(x.id),
-        verifyChip(x, g),
-        x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : 'CRM')   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
-          : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null),
-        // Customer # top right, ACV bottom right (per Isaac, Dec 3).
-        el('span', { class: 'text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0', style: { color: 'var(--text-muted)' }, title: 'FieldRoutes customer #' }, '#' + x.id)),
-      el('div', { class: 'flex items-baseline justify-between flex-wrap', style: { columnGap: '8px', rowGap: '2px' } },
-        el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, _titleCaseWords(x.office),
-          _custTenureLabel(x.id) ? el('span', { class: 'font-bold', style: { color: 'var(--text)' }, title: 'Time since their initial service date' }, ' · ' + _custTenureLabel(x.id)) : null),
-        el('span', { class: 'text-[10px] font-bold whitespace-nowrap', style: { color: endColor } }, endTxt)),
-      el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, x.svc),
-      // ("no signed agreement" is off the card per Isaac, Dec 1 — it showed on a customer who does have one.)
-      (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
-      g._unconfirmed ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
-      // Phone on every card (per Isaac, Nov 4) — a tap-to-call link, no need to open the card first.
-      el('div', { class: 'flex items-center justify-between gap-2' },
-        x.phone ? phoneCopyEl(x.phone, 'text-[12px] font-black')
-                : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'),
-        el('div', { class: 'flex items-center gap-2 shrink-0' }, laneLine,
-          el('span', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap', title: 'Annual contract value of this plan' }, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider', style: { color: 'var(--text-subtle)' } }, 'ACV '), fmt.usd0(x.arv)))),
+      // Two sides (per Isaac, Dec 4, picked from the mockups): left is who to call (name, customer #, office, plan,
+      // phone with its copy button); right is a fixed panel with the three numbers that say why it matters, each with
+      // its own label and always in the same place: term end, tenure, ACV.
+      el('div', { class: 'grid', style: { gridTemplateColumns: 'minmax(0, 1fr) 104px', columnGap: '10px', alignItems: 'stretch' } },
+        el('div', { class: 'flex flex-col gap-1 min-w-0' },
+          el('div', { class: 'flex items-start gap-1.5' },
+            el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
+            x.crm ? null : _renewalClaimChip(x.id),
+            verifyChip(x, g),
+            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : 'CRM')   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
+              : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
+          el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + x.id + ' \u00b7 ' + _titleCaseWords(x.office) + (x.svc ? ' \u00b7 ' + x.svc : '')),
+          (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
+          g._unconfirmed ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
+          // Phone on every card, with the copy button (per Isaac, Nov 4 and Dec 4).
+          x.phone ? phoneCopyEl(x.phone, 'text-[13px] font-black')
+                  : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'),
+          laneLine),
+        (() => { const stat = (label, value, color, sub) => el('div', {},
+            el('div', { class: 'text-[8px] font-bold uppercase tracking-wider', style: { color: 'var(--text-subtle)' } }, label),
+            el('div', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap', style: color ? { color } : {} }, value),
+            sub ? el('div', { class: 'text-[9px] tabular-nums', style: { color: 'var(--text-subtle)' } }, sub) : null);
+          const tn = _custTenureMonths(x.id);
+          return el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px' }, title: endTxt },
+            stat(x.crm ? 'Renewed' : x.pastBy >= 0 ? 'Term ended' : 'Term ends', x.crm ? (x.since ? String(x.since).slice(0, 10) : '\u2014') : x.endMonth, endColor, !x.crm && x.pastBy >= 0 ? x.pastBy.toFixed(1) + ' mo ago' : null),
+            stat('Tenure', tn == null ? '\u2014' : Math.floor(tn) + ' mo'),
+            stat('ACV', fmt.usd0(x.arv))); })()),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
         // How did the call go? — the outcomes, full width. The stage menu and the "Log the call" button are gone (per
         // Isaac, Dec 3): an outcome IS the stage move, and it counts the attempt. Drag still moves a card by hand.
@@ -1298,13 +1301,15 @@ function _custTenureMonths(custId) {
     const act = new Map(), any = new Map();
     let F = null; try { F = typeof reportingFilters === 'function' ? reportingFilters() : null; } catch (e) { F = null; }
     const put = (m, k, d) => { const cur = m.get(k); if (!cur || d < cur) m.set(k, d); };
-    for (const r of rows) { if (!r || r.customer_id == null) continue; const d = String(r.initial_service || r.sold_date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    for (const r of rows) { if (!r || r.customer_id == null) continue; const d = String(r.origin_initial_service || r.initial_service || r.sold_date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
       const k = String(r.customer_id); put(any, k, d);
       let on = false; try { on = F && typeof F.isActive === 'function' ? !!F.isActive(r) : false; } catch (e) { on = false; }
       if (on) put(act, k, d); }
     _custTenureMonths._src = rows; _custTenureMonths._m = { act, any };
   }
-  const k = String(custId), d = _custTenureMonths._m.act.get(k) || _custTenureMonths._m.any.get(k);
+  // From the customer's FIRST initial service on any plan (Dec 4): counting from the plan they hold now showed a
+  // just-renewed customer as "Tenure: 0mo", because the renewal is a new plan.
+  const k = String(custId), d = _custTenureMonths._m.any.get(k) || _custTenureMonths._m.act.get(k);
   return d ? Math.max(0, (Date.now() - Date.parse(d + 'T00:00')) / 2629800000) : null;
 }
 const _custTenureLabel = (custId) => { const t = _custTenureMonths(custId); return t == null ? '' : 'Tenure: ' + Math.floor(t) + 'mo'; };
@@ -1480,7 +1485,7 @@ function _renewalDispPanel(x, g, o) {
   const cbFor = state._renewalDispFor != null && open ? state._renewalDispFor : (curFor || meId);
   const DISPOS = [
     { k: 'noanswer', label: '📵 No answer', tip: 'Adds a call attempt. The card drops to the bottom of Eligible for 2 days, then comes back up. At ' + RENEWAL_HARD_AT + ' attempts it moves to Hard to Reach' },
-    { k: 'callback', label: '⏰ Needs follow up', tip: 'Pick a day and time — the card moves to the Needs Follow Up column and comes to its top when due' },
+    { k: 'callback', label: '⏰ Follow Up', tip: 'Pick a day and time — the card moves to the Needs Follow Up column and comes to its top when due' },
     { k: 'renewed', label: '✅ Renewed', tip: 'Signed a new agreement — confirmed when the renewal (Renewal source) shows up in FieldRoutes' },
     { k: 'notint', label: '❌ Not interested', tip: 'Declined — off the list for everyone' },
   ];
@@ -1516,9 +1521,10 @@ function _renewalDispPanel(x, g, o) {
     : pick ? (DISPOS.find(d => d.k === pick) || {}).tip : 'Pick how the call went';
   return el('div', { class: 'flex flex-col gap-1.5 rounded-xl border p-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'flex items-center gap-1.5 flex-wrap' },
-      ...DISPOS.map(d => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
+      // Two by two (per Isaac, Dec 4): No answer | Follow Up on the first row, Renewed | Not interested under them.
+      el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map(d => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition whitespace-nowrap', title: d.tip,
         style: pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty,
-        onclick: (e) => { e.stopPropagation(); if (!open) { state._renewalDispDate = ''; state._renewalDispTime = ''; state._renewalDispFor = null; } state._renewalDispOpen = String(x.id); state._renewalDispPick = d.k; mountApp(); } }, d.label)),
+        onclick: (e) => { e.stopPropagation(); if (!open) { state._renewalDispDate = ''; state._renewalDispTime = ''; state._renewalDispFor = null; } state._renewalDispOpen = String(x.id); state._renewalDispPick = d.k; mountApp(); } }, d.label))),
       pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._renewalDispDate = e.target.value; mountApp(); } }) : null,
       pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._renewalDispTime = e.target.value; mountApp(); } }) : null,
       pick === 'callback' && who.length ? el('select', { class: 'rounded-lg border px-1.5 py-0.5 text-[11px] cursor-pointer', style: inSty, title: 'Who makes this follow-up call', onclick: (e) => e.stopPropagation(),

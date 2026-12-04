@@ -1347,3 +1347,19 @@ Per Isaac: every outcome already logs the attempt, so the manual -1 / +1 on the 
 ## 2026-12-04 — Renewals: Hard to Reach returns after 3 months, not 6
 
 Per Isaac: a Hard to Reach card stays there until 3 months (91 days) have passed since its last try, then goes back to Eligible with a clean attempt count. Replaces the 6 months set earlier the same day. Nothing else about the stage changed: it can still be opened and called, and the 5th no answer still moves it to Not Interested.
+
+## 2026-12-04 — Renewals card: outcome buttons two by two, "Follow Up"
+
+Per Isaac: the "Needs follow up" button is renamed "Follow Up" and sits to the right of No answer; Renewed and Not interested are the row under them. The Needs Follow Up column keeps its name.
+
+## 2026-12-04 — Tenure counts from the first initial service on any plan
+
+Renewed cards showed "Tenure: 0mo": tenure was counted from the earliest plan the customer still holds, and a renewal is a new plan. It now counts from the customer's first initial service on any plan (the origin plan's date where a renewal chain records one), which is what Isaac asked for: "how long they have been with us since their initial service date". A customer who cancelled and later came back is counted from their first-ever service.
+
+## 2026-12-04 — Renewals card: two-sided layout
+
+Isaac picked option C from the card mockups ("i really like option c but just make sure you give the copy option on
+the phone number too"). Left side: name with its chips, then "#id · Office · plan", the autopay / past-due line, the
+phone number with its copy button, and the follow-up or cool-off line. Right side: a fixed panel with Term ends (or
+Term ended, with how long ago; Renewed with the date on a renewed card), Tenure and ACV, each labelled. Same facts as
+before, only their place changed. The open card (outcomes, attempts, notes) is unchanged.
