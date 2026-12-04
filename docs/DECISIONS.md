@@ -1715,3 +1715,7 @@ same cancellation reasons visible in field routes").
   synced FieldRoutes subscriptions, most common first, so it follows FieldRoutes without a list kept in the app. It is
   saved in the outcome ("Resolved Concerns · <reason>"), shows on the card's chip, and is counted on the results board.
   Check-ins saved before this have no reason and count as "No reason picked".
+
+## 2026-12-04 — Proactive Outreach: headline and heart removed
+
+Per Isaac. The "Proactive Outreach" headline inside the tab is gone (the two buttons stay top right), and the heart is off the tab's label.
