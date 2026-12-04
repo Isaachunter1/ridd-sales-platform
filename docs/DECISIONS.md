@@ -1255,3 +1255,10 @@ A No on a Quality Assurance line flags the call, as Compliance did.
 Old audits: the probe, acknowledge and no-false-promises lines keep their saved grades. The value-rebuild and
 save-attempt lines and "followed the cancel / save process" are no longer shown. A saved score does not change unless
 the audit is opened and saved again. Loyalty's accuracy lines are unchanged.
+
+## 2026-12-04 — Loyalty accuracy lines are Isaac's
+
+Loyalty's Accuracy check is now two lines, per Isaac: "Field Routes Account matches what was agreed upon on the
+loyalty call" and "Revhawk Note reflects the call accurately". They replace cancellation reason coded / account notes
+logged / save-back processed. The note line keeps the old notes grade; the other two old lines are no longer shown. A
+saved accuracy score does not change unless the check is opened and saved again.

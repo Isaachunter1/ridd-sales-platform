@@ -12856,9 +12856,10 @@ const SCORECARD_CALL_RUBRICS = {
     ],
     accuracy: [
       { id: 'acc', label: 'Accuracy', weight: 100, criteria: [
-        { id: 'reason',   label: 'Cancellation reason coded correctly' },
-        { id: 'notes',    label: 'Account notes logged accurately' },
-        { id: 'saveback', label: 'Save-back / cancel processed correctly' },
+        // Isaac's two lines (Dec 4 2026). The note line keeps the old "notes logged accurately" grade key; the old
+        // cancel-reason and save-back lines are no longer asked.
+        { id: 'account', label: 'FieldRoutes Account \u2014 matches what was agreed upon on the loyalty call' },
+        { id: 'notes',   label: 'RevHawk Note \u2014 reflects the call accurately' },
       ] },
     ],
   },
