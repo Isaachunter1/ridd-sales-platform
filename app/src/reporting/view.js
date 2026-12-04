@@ -1298,13 +1298,15 @@ function _custTenureMonths(custId) {
     const act = new Map(), any = new Map();
     let F = null; try { F = typeof reportingFilters === 'function' ? reportingFilters() : null; } catch (e) { F = null; }
     const put = (m, k, d) => { const cur = m.get(k); if (!cur || d < cur) m.set(k, d); };
-    for (const r of rows) { if (!r || r.customer_id == null) continue; const d = String(r.initial_service || r.sold_date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    for (const r of rows) { if (!r || r.customer_id == null) continue; const d = String(r.origin_initial_service || r.initial_service || r.sold_date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
       const k = String(r.customer_id); put(any, k, d);
       let on = false; try { on = F && typeof F.isActive === 'function' ? !!F.isActive(r) : false; } catch (e) { on = false; }
       if (on) put(act, k, d); }
     _custTenureMonths._src = rows; _custTenureMonths._m = { act, any };
   }
-  const k = String(custId), d = _custTenureMonths._m.act.get(k) || _custTenureMonths._m.any.get(k);
+  // From the customer's FIRST initial service on any plan (Dec 4): counting from the plan they hold now showed a
+  // just-renewed customer as "Tenure: 0mo", because the renewal is a new plan.
+  const k = String(custId), d = _custTenureMonths._m.any.get(k) || _custTenureMonths._m.act.get(k);
   return d ? Math.max(0, (Date.now() - Date.parse(d + 'T00:00')) / 2629800000) : null;
 }
 const _custTenureLabel = (custId) => { const t = _custTenureMonths(custId); return t == null ? '' : 'Tenure: ' + Math.floor(t) + 'mo'; };

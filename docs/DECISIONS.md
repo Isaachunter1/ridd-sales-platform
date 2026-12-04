@@ -1351,3 +1351,7 @@ Per Isaac: a Hard to Reach card stays there until 3 months (91 days) have passed
 ## 2026-12-04 — Renewals card: outcome buttons two by two, "Follow Up"
 
 Per Isaac: the "Needs follow up" button is renamed "Follow Up" and sits to the right of No answer; Renewed and Not interested are the row under them. The Needs Follow Up column keeps its name.
+
+## 2026-12-04 — Tenure counts from the first initial service on any plan
+
+Renewed cards showed "Tenure: 0mo": tenure was counted from the earliest plan the customer still holds, and a renewal is a new plan. It now counts from the customer's first initial service on any plan (the origin plan's date where a renewal chain records one), which is what Isaac asked for: "how long they have been with us since their initial service date". A customer who cancelled and later came back is counted from their first-ever service.
