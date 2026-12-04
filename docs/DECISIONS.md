@@ -1674,3 +1674,72 @@ Per Isaac, the Call reason box on the Loyalty sheet hints "Renewal, Save, Upsell
 ## 2026-12-04 — Review, Save % step: overview hint
 
 Per Isaac, the Overview box on the Save % step hints "Plaibook AI Overview", the same as Close %.
+
+## 2026-12-04 — Proactive Outreach: "How this list is built", Hard to Reach at 2, voicemail tick
+
+Per Isaac.
+
+- **"How this list is built" button, top right.** Opens a sheet with who is put on the tab (first 12 months, at least
+  one treatment after the initial, nothing past due, not in a renewal window, the branch picked), who gets called
+  first, and what each outcome does.
+- **The call order is a list of rules that can be rearranged** by a team lead or an admin (drag a rule, or its up /
+  down arrows); everyone else reads it. Rules, in their starting order: reservice in the first 2 months, no autopay,
+  single service, high-churn ZIP, newest customer first. They are applied top to bottom: the next rule only decides
+  when two customers tie on the one above. Before this the middle three were added up as points (no autopay 2,
+  single service 1, high-churn ZIP 1), so the starting order is close to the old one but not identical. The order is
+  shared by everyone and saved as a worklog row, `b:_health_order` (no table change; the worklog rules migration
+  limits `b:` rows to leads and admins once it is run).
+- **Hard to Reach at 2 call attempts** on Proactive Outreach (`HEALTH_HARD_AT`); it was 3. Renewals stays at 3. Cards
+  already at 2 attempts move to Hard to Reach.
+- **Voicemail.** Picking No answer shows a highlighted "Left a voicemail" tick box. Ticked, "Voicemail left M/D" is
+  added to the card's notes, where it shows on the card and in the export. It is not required to save.
+
+## 2026-12-04 — Loyalty tab: Results boards; Resolved concerns take a FieldRoutes cancellation reason
+
+Per Isaac ("lets do a results board and we can do that for loyalty too ... on resolved concerns lets map those to the
+same cancellation reasons visible in field routes").
+
+- **Results button** on Proactive Outreach and on Renewals. Each opens a sheet for a window (this month, last month,
+  last 90 days, all time) and the branch on screen or all branches.
+  - Proactive Outreach: customers called and call attempts, checked in, still with us (checked-in customers with an
+    active plan today), not reached yet, follow-ups open; check-ins by outcome; resolved concerns by reason; by rep
+    (called, checked in, voicemails).
+  - Renewals: customers called and attempts, renewed (confirmed in FieldRoutes, and how many still awaiting), ARR
+    renewed, not interested, win rate (renewed ÷ renewed + not interested), follow-ups open; by rep.
+- **How it counts, and its limits (stated on the sheet):** the worklog holds each customer's latest state, not a
+  history, so a customer is counted once, by their latest outcome, in the window they were last touched; "by rep" is
+  whoever touched them last. There is **no called-versus-not-called comparison**: a customer has to still be here to
+  be called, so the comparison would flatter the calls. A fair one needs a hold-out group. Renewals done in
+  FieldRoutes and never logged on the board are not in the Renewals numbers.
+- **Resolved concerns** now needs a reason before it saves. The list is the cancellation reasons present in the
+  synced FieldRoutes subscriptions, most common first, so it follows FieldRoutes without a list kept in the app. It is
+  saved in the outcome ("Resolved Concerns · <reason>"), shows on the card's chip, and is counted on the results board.
+  Check-ins saved before this have no reason and count as "No reason picked".
+
+## 2026-12-04 — Proactive Outreach: headline and heart removed
+
+Per Isaac. The "Proactive Outreach" headline inside the tab is gone (the two buttons stay top right), and the heart is off the tab's label.
+
+## 2026-12-04 — Loyalty sheets: line under the title removed
+
+Per Isaac. "How this list is built" and the Results sheet no longer have a description line under their title.
+
+## 2026-12-04 — New user role: Office Staff - Lifecycle Manager
+
+Isaac: "a loyalty position we are calling lifecycle manager. I want to give them access to the retention tab under
+reporting and then you can give them access to the sales tab too."
+
+- **Role** `lifecycle_manager`, shown as "Office Staff - Lifecycle Manager" in Settings → Users, the "View the app
+  as" menu and Settings → Permissions. It needs `db/migrations/20261204_lifecycle_manager_role.sql` (code-owner path,
+  Isaac to review and run) before it can be given to anyone: the role list is an enum in the database.
+- **What it opens by default:** the Sales tab (Office Staff world) and Reporting with ONLY the Retention tab. Nothing
+  else: no Loyalty tab, Dashboard, Pay, Scorecards, Calendar, Competitions, Pricing or Settings. All of it can be
+  switched on in Settings → Permissions.
+- **Retention only** is a new permission, "Reporting · Retention only" (`rpt_retention`). The existing "Reporting
+  tab" permission opens every read-only Reporting tab; this one shows the Reporting entry with just Retention, and any
+  other Reporting tab asked for lands on Retention.
+- **Sales tab reach** defaults to every sale: the role does not sell, so "own sales" would be an empty tab. Narrow it
+  under Settings → Permissions → Reach if that is too wide.
+- It is not a seller (no leaderboard row, no scorecard, no pay) and not an admin on the database.
+- Not changed (code-owner paths, and not needed for the two tabs): the Slack DM function, the end-of-day Slack job and
+  the "sync now" function do not list the new role, so it gets no Slack DMs and cannot trigger a manual sync.

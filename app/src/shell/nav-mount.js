@@ -1039,7 +1039,7 @@ function _mountAppRender() {
   _normInd();
   const ADMIN_ONLY_VIEWS = new Set(['reporting', 'marketing', 'admin']);
   // Permissions can open Reporting / Settings to a non-admin (per Isaac, Sep 22).
-  const _grantedView = (v) => (v === 'reporting' && userCan('view_reporting')) || (v === 'admin' && canOpenSettings());
+  const _grantedView = (v) => (v === 'reporting' && canOpenReporting()) || (v === 'admin' && canOpenSettings());
   if (!isAdmin && ADMIN_ONLY_VIEWS.has(state.view) && !_grantedView(state.view)) {
     state.view = 'indicators';
     history.replaceState(null, '', VIEW_TO_HASH.indicators || '#indicators');
@@ -1064,7 +1064,7 @@ function _mountAppRender() {
   const _tabOk = (v) => !VIEW_TAB_PERM[v] || userCan(VIEW_TAB_PERM[v]);
   const repCanSee = (v) => (v === 'nrla' && userCan('view_comps'))
     || (v === 'indicators' && userCan('view_indicators'))
-    || (v === 'reporting' && userCan('view_reporting'))
+    || (v === 'reporting' && canOpenReporting())
     || (v === 'admin' && canOpenSettings())
     || _visibleModules().some(m => m.id === v)             // registered modules (Pricing, riddmarket…) the module itself allows
     || (isTechType && TECH_TAB_KEYS.has(v) && _tabOk(v))                // Technicians: Dashboard + Sales queue
@@ -1114,7 +1114,7 @@ function _mountAppRender() {
     ...(canOpenLoyalty() ? [['loyalty_group', 'Loyalty', iconHeart()]] : []),
     ...(userCan('view_comps') && featureOn('competitions') ? [['nrla', 'Competitions', iconTrophy()]] : []),
     // (Indicators entry removed Oct 4 — it is the Dashboard inside Sales now.)
-    ...(userCan('view_reporting') ? [['reporting', 'Reporting', iconPie()]] : []),   // granted in Settings → Permissions
+    ...(canOpenReporting() ? [['reporting', 'Reporting', iconPie()]] : []),   // granted in Settings → Permissions (the whole tab, or Retention only)
   ] : [
     // Auditors only have the Sales tab, so call the entry what it is.
     // ONE "Sales" entry for every role — admins toggle Inside Sales ⇄ D2D
@@ -1125,7 +1125,7 @@ function _mountAppRender() {
     // own tab, visible to EVERYONE. Read-only for non-admins.
     ...((isAuditor && !userCan('view_comps')) || !featureOn('competitions') ? [] : [['nrla', 'Competitions', iconTrophy()]]),
     ...((isAuditor && userCan('view_indicators')) ? [['indicators', 'Indicators', iconChart()]] : []),   // admins: it's the Sales dashboard now
-    ...(isAdmin || userCan('view_reporting') ? [['reporting',     'Reporting',     iconPie()]]       : []),
+    ...(isAdmin || canOpenReporting() ? [['reporting',     'Reporting',     iconPie()]]       : []),
   ];
   // Registered modules (riddmarket etc.) join the nav for whoever they allow.
   for (const m of _visibleModules()) navItems.push([m.id, m.label || m.id, typeof m.icon === 'function' ? m.icon() : (m.icon || el('span', {}, '▦'))]);
