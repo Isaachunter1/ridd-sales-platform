@@ -1823,3 +1823,18 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Effect on the built-in 2027 plan: DoLead ($60 a lead, 15%, $800) projects 2.0x where it showed 2.5x; ElectGen ($250 a
   job) projects 3.2x. Every other channel is unchanged until a cost is typed. Actual revenue is paced against the new
   projected line. No spend number changes.
+
+## 2026-12-04 · Media Plan: a Pulse strip on top, guardrails, and detail tables that fold
+- Per Isaac ("do we have what matters most … fix what you need with that caution"): the page had grown to six tables.
+- **Pulse** (top of the page, year to date): new revenue against the goal to date, marketing spend against the plan to
+  date, cost per job and acquisition cost. Same definitions as the Dashboard: cost per job = (marketing spend + wages +
+  incentives) ÷ new sales; acquisition cost = those dollars ÷ new revenue. Before the year starts it shows the plan's
+  goal and spend.
+- **Guardrails** (`capJob` dollars, `capPct` percent; typed on the two tiles, blank = none): the tile is green at or
+  under, red over. No default is set; the agency's sheet uses $350 and 40%.
+- **Off pace, biggest first**: a channel or office is listed when its spend is more than 10% over pace or its revenue
+  more than 10% behind, by $1,000 or more; an office also when it is over a guardrail (all-in, with the wages and
+  incentives allocated to it). Sorted by dollars, six shown. Channels are not held to the guardrails because wages and
+  incentives are not split by channel.
+- **Folding**: the Media calendar and Revenue plan are open by default; Offices, Office × channel, What the spend buys
+  and Wages & incentives are closed until clicked. What is open is remembered per browser (`localStorage.mkpOpen`).

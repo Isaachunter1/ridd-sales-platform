@@ -785,7 +785,66 @@ function mktgPlanView() {
         el('thead', {}, el('tr', {}, th('Office'), ...colsX.map(c => th(c.n, true)), th('Total', true))),
         el('tbody', {}, ...rowsX.map(r => tr(r.n, colsX.map(c => val(r.m, c.m)), tot(r.m))), tr('All offices', colsX.map(c => tot(c.m)), tot(C.mediaM), true)))));
   })() : null;
-  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[spendCard, officeCard, matrixCard, revenueCard, buysCard, laborCard].filter(Boolean));
+  // Detail tables fold away (per Isaac, Dec 4 — the page was getting overwhelming): the media calendar and the revenue
+  // plan open by default, the rest one click away. What is open is remembered on this browser.
+  const OPEN = (() => { if (!state._mkpOpen) { let o = {}; try { o = JSON.parse(localStorage.getItem('mkpOpen') || '{}') || {}; } catch (e) { o = {}; } state._mkpOpen = o; } return state._mkpOpen; })();
+  const fold = (card, key, def) => { if (!card || !card.firstChild || card.children.length < 2) return card;
+    const open = OPEN[key] != null ? !!OPEN[key] : def, hd = card.firstChild, h3 = hd.querySelector('h3');
+    const tog = () => { OPEN[key] = !open; try { localStorage.setItem('mkpOpen', JSON.stringify(OPEN)); } catch (e) { /* not remembered */ } mountApp(); };
+    hd.insertBefore(el('button', { class: 'text-[12px] font-bold', style: muted, 'aria-expanded': String(open), title: open ? 'Hide this table' : 'Show this table', onclick: tog }, open ? '▾' : '▸'), hd.firstChild);
+    if (h3) { h3.style.cursor = 'pointer'; h3.title = open ? 'Hide this table' : 'Show this table'; h3.onclick = tog; }
+    if (!open) while (card.children.length > 1) card.removeChild(card.lastChild);
+    return card; };
+  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), C.offices.length ? fold(officeCard, 'off', false) : officeCard, fold(matrixCard, 'ox', false), fold(revenueCard, 'rev', true), fold(buysCard, 'buys', false), fold(laborCard, 'labor', false)].filter(Boolean));
+  // ── Pulse (per Isaac, Dec 4): the ten-second read. Year to date: new revenue against the goal, marketing spend
+  // against the plan, cost per job and acquisition cost against a guardrail typed here, then only what is off, worst
+  // first. Cost per job = (marketing spend + wages + incentives) ÷ new sales; acquisition cost = the same dollars ÷ new
+  // revenue: the Dashboard's definitions. A channel or office is "off" when its spend is more than 10% over pace or
+  // its revenue more than 10% behind, by $1,000 or more; an office also when it is over a guardrail.
+  const pulse = (() => {
+    const toDate = (a) => a.reduce((t, v, i) => t + (v || 0) * part[i], 0), sumA = (a) => a.reduce((t, v) => t + (v || 0), 0);
+    const hasS = Ds.some(D => D && D.hasSpend);
+    const R = sumA(Ds.map(D => D ? D.cv : 0)), S = sumA(Ds.map(D => D && D.hasSpend ? D.spend : 0)), L = sumA(Ds.map(D => D ? D.labor : 0)), V = sumA(Ds.map(D => D ? D.svc : 0));
+    const goalTD = toDate(C.goal), budTD = toDate(C.total), capJob = Number(P.capJob) > 0 ? Number(P.capJob) : 0, capPct = Number(P.capPct) > 0 ? Number(P.capPct) / 100 : 0;
+    const cpj = V > 0 && S + L > 0 ? (S + L) / V : null, acq = R > 0 && S + L > 0 ? (S + L) / R : null;
+    const G = '#15803D', RD = '#DC2626', AM = '#B45309';
+    const tile = (label, big, sub, tone, extra) => el('div', { class: 'rounded-xl border px-3 py-2 flex flex-col', style: { gap: '2px', flex: '1 1 190px', minWidth: '190px', borderColor: 'var(--border)', background: 'var(--card)' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-lg font-black tabular-nums', style: { color: tone || 'var(--text)' } }, big),
+      el('div', { class: 'text-[11px] tabular-nums', style: muted }, sub), extra || null);
+    const guard = (id, shown, onSet, tip) => { const b = inp(id, shown, onSet, 60, tip); if (canEdit) b.placeholder = 'set'; return el('div', { class: 'flex items-center gap-1 text-[10px]', style: Object.assign({ marginTop: '2px' }, muted) }, 'Guardrail', b); };
+    const labNote = L > 0 ? 'incl. ' + usd(L) + ' wages & incentives' : 'marketing only: no wages entered yet';
+    const tiles = el('div', { class: 'flex gap-3 flex-wrap' },
+      tile('New revenue', started ? usd(R) : usd(sum(C.goal)), started ? (goalTD > 0 ? pct(R / goalTD, 0) + ' of pace · ' + usd(goalTD) + ' goal to date' : 'no goal to date') : 'the goal for ' + year, started && goalTD > 0 ? toneOf(R / goalTD, true) : undefined),
+      tile('Marketing spend', started ? (hasS ? usd(S) : '—') : usd(sum(C.total)), started ? (hasS ? (budTD > 0 ? pct(S / budTD, 0) + ' of pace · ' + usd(budTD) + ' planned to date' : 'nothing planned to date') : 'QuickBooks spend isn’t loaded') : 'planned for ' + year, started && hasS && budTD > 0 ? toneOf(S / budTD, false) || G : undefined),
+      tile('Cost per job', started && cpj != null ? usd(cpj) : '—', started ? labNote : '(marketing + wages + incentives) ÷ new sales', cpj != null && capJob ? (cpj <= capJob ? G : RD) : undefined,
+        guard('capJob', capJob ? fmt.usd0(capJob) : '', (v) => edit(n => { if (v > 0) n.capJob = v; else delete n.capJob; }), 'The most a new customer should cost, all in: (marketing spend + wages + incentives) ÷ new sales. Blank = no guardrail.')),
+      tile('Acquisition cost', started && acq != null ? pct(acq, 1) : '—', started ? 'of new revenue · ' + labNote : '(marketing + wages + incentives) ÷ new revenue', acq != null && capPct ? (acq <= capPct ? G : RD) : undefined,
+        guard('capPct', capPct ? (capPct * 100).toFixed(0) + '%' : '', (v) => edit(n => { if (v > 0) n.capPct = v; else delete n.capPct; }), 'The most acquisition should cost as a share of new revenue, all in. Blank = no guardrail.')));
+    const items = [];
+    const check = (name, aS, pS, aR, pR) => { const pSd = toDate(pS), pRd = toDate(pR), sp = sumA(aS), rv = sumA(aR);
+      if (aS.some(v => v != null) && pSd > 0 && sp / pSd > 1.1 && sp - pSd >= 1000) items.push({ gap: sp - pSd, tone: RD, text: [el('b', {}, name), ' spend is ' + pct(sp / pSd, 0) + ' of pace, ' + usd(sp - pSd) + ' over'] });
+      if (aR.some(v => v != null) && pRd > 0 && rv / pRd < 0.9 && pRd - rv >= 1000) items.push({ gap: pRd - rv, tone: AM, text: [el('b', {}, name), ' revenue is ' + pct(rv / pRd, 0) + ' of pace, ' + usd(pRd - rv) + ' behind'] }); };
+    if (started) {
+      check(MKP_LSA_CH, actOf([MKP_LSA_CH], false), C.lsa, actOf([MKP_LSA_CH], true), C.lsaRev || xr(C.lsa));
+      for (const ch of firstOf.keys()) check(ch, actOf([ch], false), groupSpend(ch), actOf([ch], true), groupRev(ch));
+      C.offices.forEach(o => { check(o.n, actOff(o, false), o.m, actOff(o, true), o.goal);
+        if (!capJob && !capPct) return; const want = offNames(o); let sp = 0, lab = 0, svc = 0, cv = 0;
+        Ds.forEach(D => { if (!D || !D.br) return; for (const k in D.br) { if (!want.includes(String(k).toLowerCase())) continue; const c = D.br[k]; sp += D.hasSpend ? (c.spend || 0) : 0; lab += c.labor || 0; svc += c.svc || 0; cv += c.cv || 0; } });
+        const all = sp + lab; if (!(all > 0)) return;
+        if (capJob && svc > 0 && all / svc > capJob) items.push({ gap: all - capJob * svc, tone: RD, text: [el('b', {}, o.n), ' cost per job is ' + usd(all / svc) + ', over the ' + usd(capJob) + ' guardrail'] });
+        else if (capPct && cv > 0 && all / cv > capPct) items.push({ gap: all - capPct * cv, tone: RD, text: [el('b', {}, o.n), ' acquisition cost is ' + pct(all / cv, 0) + ' of its revenue, over the ' + pct(capPct, 0) + ' guardrail'] }); });
+    }
+    items.sort((a, b) => b.gap - a.gap);
+    const SHOW = 6, list = !started ? el('div', { class: 'text-[12px]', style: muted }, year + ' has not started. The pulse fills in from January: revenue from FieldRoutes, spend from QuickBooks, wages and incentives from the Spend tab.')
+      : !items.length ? el('div', { class: 'text-[12px] font-semibold', style: { color: G } }, 'Nothing is more than 10% off pace.')
+      : el('div', { class: 'flex flex-col', style: { gap: '3px' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Off pace, biggest first'),
+          ...items.slice(0, SHOW).map(it => el('div', { class: 'text-[12px] flex items-baseline gap-2' }, el('span', { style: { color: it.tone, fontWeight: '900' } }, '●'), el('span', {}, ...it.text))),
+          items.length > SHOW ? el('div', { class: 'text-[11px]', style: muted }, '+ ' + (items.length - SHOW) + ' more, on the Actuals view') : null);
+    return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-pulse' },
+      el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Pulse · ' + year), el('span', { class: 'text-[11px]', style: muted }, started ? 'Year to date, against the plan' : 'The plan at a glance')),
+      tiles, list);
+  })();
+
 
   // Plan against actuals lives on the Dashboard now (Channel metrics → Year to date); see mkpProgressCard.
   // Budgets by month (the old Budget tab, per Isaac, Nov 25): the plan's dollars per channel per month, with anything
@@ -825,6 +884,6 @@ function mktgPlanView() {
     if (actMode) { const lr = levers.querySelector('[data-mkp-part="levers"]'); if (lr) lr.replaceWith(el('div', { class: 'text-[12px]', style: muted }, started ? 'What actually happened in ' + year + ': spend from QuickBooks, leads from Pest AI, sales and revenue from FieldRoutes (last-touch source), wages and incentives from the Spend tab. Same layout as Projections.' : year + ' has not started yet, so there are no actuals. Switch back to Projections to see the plan.')); }
   } catch (e) { /* no switch */ }
   if (slider && !actMode) levers.appendChild(slider);
-  return el('div', { class: 'flex flex-col gap-4' }, levers, calendar, budgets);
+  return el('div', { class: 'flex flex-col gap-4' }, pulse, levers, calendar, budgets);
 
 }
