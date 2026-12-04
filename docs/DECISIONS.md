@@ -1281,3 +1281,16 @@ from the roster, so their past months could not be seen.
   ranked.
 - Not covered: a rep who is still active but moved to a role that has no scorecard (for example Inside Sales to door
   sales). Their old months are still saved but not shown. Open for Isaac.
+
+## 2026-12-04 — Renewals: No Contact column removed; a no-answer stays in Eligible
+
+Isaac: "My fear is once customers move to no contact, theyll just not get called again." Reverses the Nov 11 column.
+
+- No answer adds a call attempt and the card stays in Eligible: bottom of the list for 2 days (the wait that was
+  already there), then back in its place in the order so it is called again. The 5th no answer still moves the
+  customer to Not Interested (back to Eligible after 12 months), as before.
+- Cards that were sitting in No Contact are read as Eligible. Nothing stored was changed or migrated: the saved word
+  is still "No Contact", so the column can be brought back by reading it again.
+- The open card shows "Call attempts n of 5" with a minus and a plus to correct the count. A real call is still
+  logged with No answer.
+- A follow-up missed three times goes back into Eligible, where it used to go to No Contact.
