@@ -1540,3 +1540,7 @@ when a November card is next saved, so a November card nobody opens shows its ol
 ## 2026-12-04 — Review Overview: totals at the right of both score rows
 
 Per Isaac. "How the score adds up" now ends with the month's total, right-justified. Last month's total moved to the same spot on its row (with its change arrow), so the two totals line up.
+
+## 2026-12-04 — Review Overview: Focus Area Specifics and Rep Goals
+
+Per Isaac. "Anything else" is renamed "Focus Area Specifics", hint "Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc." It is the same saved note as before, so earlier text shows there. A new "Rep Goals" box sits under it for specific goals; it is saved in the review's notes under a "Rep Goals:" heading (no table change) and shows on the scorecard with the rest of the review notes.

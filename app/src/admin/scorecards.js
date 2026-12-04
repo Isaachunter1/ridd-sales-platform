@@ -779,7 +779,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const attW = ((tpl.metrics || []).find(x => x.source === 'attendance') || {}).weight;
       const steps = [...(tpl.metrics || []).filter(x => x.source === 'manual').map(x => ({ key: x.id, label: x.label, w: x.weight, rate: scorecardIsRateMetric(x.id, m.period) })),
         ...(hasAtt ? [{ key: 'attendance', label: 'Attendance', w: attW, att: true }] : []), { key: 'plan', label: 'Overview', plan: true }];   // was "Plan" (renamed per Isaac, Dec 3)
-      const labels = steps.filter(s => !s.plan).map(s => s.label);
+      const labels = [...steps.filter(s => !s.plan).map(s => s.label), 'Rep Goals'];   // 'Rep Goals' is the Overview step's goals box (per Isaac, Dec 4), saved under its own heading like the metric notes
       if (rvFor !== m) { rvFor = m; rvStep = 0; rvNotes = _mtgNotesParse(m.notes, labels); }
       if (rvStep >= steps.length) rvStep = steps.length - 1;
       const S = steps[rvStep], last = rvStep === steps.length - 1;
@@ -870,7 +870,9 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', {}, lab('Focus areas'), el('div', { class: 'flex flex-wrap gap-1.5 items-center' },
           ...m.focus.map(f => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', title: 'Remove', style: { background: 'rgba(223,100,58,.12)', color: '#A9441F' }, onclick: () => { m.focus = m.focus.filter(x => x !== f); render(); } }, f + ' \u00d7')),
           ...focusSuggest.filter(x => !m.focus.includes(x)).slice(0, 8).map(x => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { m.focus.push(x); render(); } }, '+ ' + x)))),
-        el('div', {}, lab('Anything else'), noteBox('_other', 'Action items, advice, notes, etc.', 4))];
+        // Renamed from "Anything else" (per Isaac, Dec 4). Still the same saved note, so what was written there before shows here.
+        el('div', {}, lab('Focus Area Specifics'), noteBox('_other', 'Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc.', 4)),
+        el('div', {}, lab('Rep Goals'), noteBox('Rep Goals', 'Specific goals for the rep to hit before the next review\u2026', 3))];
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'starts at 100, less the deductions below')),
