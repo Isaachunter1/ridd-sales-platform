@@ -12808,6 +12808,7 @@ const SCORECARD_CALL_RUBRICS = {
       ] },
       { id: 'close', label: 'Objection Handling (If Necessary)', weight: 20, criteria: [
         { id: 'rebuttal', label: 'Gave at least 1 rebuttal for any objection' },
+        { id: 'followup', label: 'If there was no clear yes/no, did the rep commit to a follow up?' },   // added by Isaac, Dec 4
       ] },
       { id: 'compliance', label: 'Compliance & Terms', weight: 15, flag: true, criteria: [
         { id: 'floor', label: 'Stayed within pricing limits' },

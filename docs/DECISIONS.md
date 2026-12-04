@@ -1229,3 +1229,8 @@ N/A when there was no objection, which takes its 20% out of that call's score in
 Old audits: a line that means the same keeps its saved grade. Lines no longer asked are not shown. The score saved
 with an old audit does not change on its own; if someone opens an old audit and saves it again, it is re-scored on
 these lines.
+
+## 2026-12-04 — Call audits: follow-up line under Objection Handling
+
+Per Isaac, a second line under Objection Handling (If Necessary): "If there was no clear yes/no, did the rep commit to
+a follow up?" Graded N/A when the call ended in a clear yes or no. Weights unchanged.
