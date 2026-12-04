@@ -12732,9 +12732,24 @@ function computeScorecardScore(card, tpl, periodKey, profileId) {
 // Resolve the working-days denominator for a period. User override on
 // the card wins; otherwise we compute Mon–Sat days from the period;
 // otherwise the template default; otherwise 22 as last resort.
+// Days the rep was SCHEDULED in the month, from the app's own Calendar (per Isaac, Dec 4: "fill in by default what we
+// have on the calendar ... so the TL's dont have to go look for it"). One per calendar day with a shift for the rep;
+// a company holiday counts only when the shift is marked to work it, the same rule the Calendar uses. 0 when the
+// Calendar has nothing for that rep and month.
+const SCORECARD_CAL_DAYS_FROM = '2026-11';   // months before this keep the Mon-Sat count they were scored with
+function scorecardCalendarDays(profileId, periodKey) {
+  if (!profileId || !/^\d{4}-\d{2}$/.test(String(periodKey || '')) || !Array.isArray(state.shifts)) return 0;
+  const days = new Set();
+  for (const sh of state.shifts) { if (!sh || sh.rep_id !== profileId || String(sh.date || '').slice(0, 7) !== periodKey) continue;
+    if (typeof companyHolidayFor === 'function' && companyHolidayFor(sh.date) && !sh.holiday_ok) continue;
+    days.add(sh.date); }
+  return days.size;
+}
 function resolveWorkingDays(att, tplAtt, periodKey, profileId) {
   const override = Number(att && att.workingDays);
   if (Number.isFinite(override) && override > 0) return override;
+  // Default: the days on the Calendar for this rep and month (from November 2026), else the Mon-Sat count below.
+  if (String(periodKey || '') >= SCORECARD_CAL_DAYS_FROM) { const sched = scorecardCalendarDays(profileId, periodKey); if (sched > 0) return sched; }
   const dynamic = workingDaysForPeriod(periodKey, typeof roleStartForProfileId === 'function' ? roleStartForProfileId(profileId) : '');
   if (dynamic > 0) return dynamic;
   const tplDefault = Number(tplAtt && tplAtt.workingDays);

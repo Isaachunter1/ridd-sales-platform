@@ -921,7 +921,9 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           const cal = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(Object.assign({}, a0, { workingDays: null }), att, m.period, profile.id) : 0, typed = Number(a0.workingDays) > 0 && Number(a0.workingDays) !== cal;
           return el('div', { class: 'flex items-center gap-3' },
             el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs' }, 'Days worked this month'),
-              el('div', { class: 'text-[10px] text-muted-' }, 'The calendar says ' + cal + ' (Mon\u2013Sat). Lower it for days taken off, raise it for extra days worked.' + (typed ? ' Changed from ' + cal + '.' : ''))),
+              el('div', { class: 'text-[10px] text-muted-' }, (() => { const sched = typeof scorecardCalendarDays === 'function' && String(m.period) >= SCORECARD_CAL_DAYS_FROM ? scorecardCalendarDays(profile.id, m.period) : 0;
+                return (sched > 0 ? 'The Calendar has ' + sched + ' day' + (sched === 1 ? '' : 's') + ' scheduled for ' + String(profile.full_name || 'this rep').split(' ')[0] + ' this month.' : 'Nothing on the Calendar for this rep and month, so this is the Mon-Sat count (' + cal + ').')
+                  + ' Lower it for days taken off, raise it for extra days worked.' + (typed ? ' Changed from ' + cal + '.' : ''); })())),
             typed ? el('button', { class: 'text-[11px] font-semibold whitespace-nowrap', style: { color: 'var(--accent)', background: 'transparent' }, onclick: () => { const a2 = { ...a0 }; a2.workingDays = null; scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } }, 'Back to ' + cal) : null,
             numBox(String(wdNow || ''), { min: '1', step: '1', onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2.workingDays = e.target.value === '' ? null : (Number(e.target.value) || 0); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); })(),
         el('div', {}, lab('Overview'), noteBox(S.label, 'Why the tardies or call-outs happened, and what changes…'))];

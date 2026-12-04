@@ -1611,3 +1611,20 @@ instead of stacking them under December's board.
 ## 2026-12-04 — Scorecards switch reads Meetings | Scores
 
 Per Isaac, "Month over month" is renamed "Scores". Same view.
+
+## 2026-12-04 — Attendance: days worked defaults to the rep's days on the Calendar
+
+Isaac: "fill in by default what we have on the calendar to show the amount of days worked ... so the TL's dont have
+to go look for it".
+
+- "Days worked this month" on the review's Attendance step now starts at the number of days the rep has a shift on
+  the app's Calendar that month (one per calendar day; a company holiday counts only when the shift is marked to work
+  it). The lead can still change it, and "Back to n" returns to the Calendar's number. When the Calendar has nothing
+  for that rep and month, it falls back to the Mon-Sat count as before, and the box says which one it is using.
+- Applies from November 2026 (`SCORECARD_CAL_DAYS_FROM`); October and earlier keep the Mon-Sat count they were scored
+  with.
+- **Effect on scores:** the day count only sets what a tardy costs (100 ÷ days). A rep scheduled 21 days pays 4.8 per
+  tardy where the 25-day Mon-Sat count gave 4.0, so a November or December attendance score with tardies on it moves
+  slightly, including on a card already finalized. A card where the lead typed the days is not touched.
+- The Calendar holds scheduled days, not days actually worked: a day off that was never taken off the Calendar still
+  counts until the lead lowers the number.
