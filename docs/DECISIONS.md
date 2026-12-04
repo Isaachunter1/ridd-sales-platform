@@ -1471,3 +1471,7 @@ annual toggle and lets just make that coaching meeting in december and december 
 - The year table (twelve months, year score, rank within the department, "No longer active" block) shows under the
   board when December is the selected month, so the ranking Isaac asked for on Dec 3 is still reachable. Open: Isaac
   only asked for the switch to go; say if this table should go too.
+
+## 2026-12-04 — Scorecards table: "Done", and a finished meeting opens the scorecard
+
+Per Isaac. The pill on a written-up review or coaching session reads "Done" (was "Written"). Clicking it opens the rep's scorecard for that month, with everything on it, where it used to open the 1:1 history pop-up. The history pop-up is still reachable from the "1:1 history" button on the scorecard. December's annual review pill opens the annual review. The count ("x of y done") still also needs the meeting date.
