@@ -880,7 +880,7 @@ function _healthQueueView(scored) {
         el('div', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap' }, value));
       const line = stKey === 'followup' ? (_renewalFollowUpDue(g) ? '⏰ Follow up now · ' : '📅 Follow up ') + String(_renewalCallbackLabel(g)).replace(/\s*\u00b7\s*to:[0-9a-fA-F-]+/g, '') + (fname ? ' · ' + fname : '')
         : /^Unreachable/.test(r) ? 'unreachable · 5 no-answers' : reasons(c).join(' · ');
-      const node = el('div', { class: 'rounded-xl border p-2.5 flex flex-col gap-1.5', draggable: 'true', style: { borderColor: isOpen ? 'var(--text)' : 'var(--border)', background: 'var(--card)', cursor: 'grab' },
+      const node = el('div', { class: 'rounded-xl border p-2.5 flex flex-col gap-1.5', draggable: 'true', style: { borderColor: 'var(--text)', borderWidth: isOpen ? '2.5px' : '1.5px', background: 'var(--card)', cursor: 'grab' },
         ondragstart: (e) => { drag.cur = c; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(c.id)); } catch (er) { /* ignore */ } node.style.opacity = '.5'; },
         ondragend: () => { node.style.opacity = '1'; drag.cur = null; } },
         el('div', { class: 'grid', style: { gridTemplateColumns: 'minmax(0, 1fr) 96px', columnGap: '10px', alignItems: 'stretch' } },
@@ -897,7 +897,7 @@ function _healthQueueView(scored) {
             stKey === 'hard' && _renewalLastAttempt(g) ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 last tried ' + _renewalAgo(_renewalLastAttempt(g))) : null,
             g._backFrom ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Was hard to reach · last tried ' + g._backFrom) : null,
             el('div', { style: { marginTop: 'auto', paddingTop: '2px' } }, phoneA(c))),
-          el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px' } },
+          el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px', border: '1.5px solid var(--text)' } },
             stat('Tenure', Math.floor(c.oldest) + ' mo'),
             stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
             stat('ACV', fmt.usd0(c.arr)))),
@@ -919,7 +919,7 @@ function _healthQueueView(scored) {
     };
     const column = (st) => {
       const L = cols[st.key];
-      const colEl = el('div', { class: 'rounded-xl border flex flex-col min-w-0', style: { borderColor: 'var(--border)', background: 'var(--card-2)' },
+      const colEl = el('div', { class: 'rounded-xl border flex flex-col min-w-0', style: { borderColor: 'var(--text)', borderWidth: '1.5px', background: 'var(--card-2)' },
         ondragover: (e) => { e.preventDefault(); colEl.style.outline = '2px solid ' + st.color; },
         ondragleave: () => { colEl.style.outline = ''; },
         ondrop: (e) => { e.preventDefault(); colEl.style.outline = ''; if (drag.cur) moveTo(drag.cur, st.key); } },
@@ -1379,7 +1379,7 @@ function reportingRenewals(srcRows, opts) {
     const c = el('div', {
       class: 'rounded-xl border p-2.5 flex flex-col gap-1.5 transition' + (x.crm ? '' : ' cursor-grab'),
       draggable: x.crm ? 'false' : 'true',
-      style: { borderColor: taken ? '#D97706' : 'var(--border)', background: 'var(--card)', opacity: x.crm ? '.85' : taken && !open ? '.55' : '1' },
+      style: { borderColor: taken ? '#D97706' : 'var(--text)', borderWidth: '1.5px', background: 'var(--card)', opacity: x.crm ? '.85' : taken && !open ? '.55' : '1' },
       ondragstart: (e) => { if (x.crm) { e.preventDefault(); return; } dragKey.cur = x; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(x.id)); } catch { /* ignore */ } c.style.opacity = '.5'; },
       ondragend: () => { c.style.opacity = '1'; dragKey.cur = null; },
       onclick: () => { state._renewalOpenCard = open ? null : String(x.id); mountApp(); },
@@ -1411,7 +1411,7 @@ function reportingRenewals(srcRows, opts) {
             el('div', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap', style: color ? { color } : {} }, value),
             sub ? el('div', { class: 'text-[9px] tabular-nums', style: { color: 'var(--text-subtle)' } }, sub) : null);
           const tn = _custTenureMonths(x.id);
-          return el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px' }, title: endTxt },
+          return el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px', border: '1.5px solid var(--text)' }, title: endTxt },
             stat(x.crm ? 'Renewed' : x.pastBy >= 0 ? 'Term ended' : 'Term ends', x.crm ? (x.since ? String(x.since).slice(0, 10) : '\u2014') : x.endMonth, endColor, !x.crm && x.pastBy >= 0 ? x.pastBy.toFixed(1) + ' mo ago' : null),
             stat('Tenure', tn == null ? '\u2014' : Math.floor(tn) + ' mo'),
             stat('ACV', fmt.usd0(x.arv))); })()),
@@ -1455,7 +1455,7 @@ function reportingRenewals(srcRows, opts) {
     const body = el('div', { class: 'flex flex-col gap-2 p-2 overflow-y-auto', style: { maxHeight: '68vh', minHeight: '120px' } },
       ...(L.length ? [...due.map(x => card(x, s.key)), ...strip, ...rest.slice(0, shownN).map(x => card(x, s.key))] : [el('div', { class: 'text-[11px] text-center py-6', style: { color: 'var(--text-subtle)' } }, 'Nothing here' + (q ? ' for “' + q + '”' : ''))]),
       rest.length > shownN ? el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { state['_renewalMore_' + s.key] = true; mountApp(); } }, 'Show all ' + rest.length.toLocaleString()) : null);
-    const col = el('div', { class: 'rounded-2xl border flex flex-col min-w-0', style: { borderColor: 'var(--border)', background: 'var(--card-2)' },
+    const col = el('div', { class: 'rounded-2xl border flex flex-col min-w-0', style: { borderColor: 'var(--text)', borderWidth: '1.5px', background: 'var(--card-2)', overflow: 'hidden' },
       ondragover: (e) => { if (!dragKey.cur) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.style.outline = '2px solid ' + s.color; },
       ondragleave: () => { col.style.outline = ''; },
       ondrop: (e) => { e.preventDefault(); col.style.outline = ''; if (dragKey.cur) moveTo(dragKey.cur, s.key); },

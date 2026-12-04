@@ -1759,3 +1759,7 @@ come back empty). One rule added, same shape as the dashp rule. Not verified aga
 Also corrected: the server is deployed by Cloud Build when `main` is merged (the service in the redirect URLs,
 `ridd-sales-platform` in us-west3). `server/scripts/deploy.sh` targets a different service name and region by default
 and should not be run for this.
+
+## 2026-12-04 — Loyalty boards: black outlines
+
+Per Isaac ("i think it would look cooler"). On Renewals and Proactive Outreach, a 1.5px outline in the ink colour (black on the light theme) goes around the facts panel on each card (term end / tenure / ACV), around each customer card, and around each pipeline stage. A Renewals card another rep has open keeps its amber outline; an open Proactive Outreach card has a thicker one.
