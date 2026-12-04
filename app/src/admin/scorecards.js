@@ -82,9 +82,6 @@ function viewScorecards() {
 
   // The title card is gone (per Isaac, Dec 3 — the tab already says Scorecards): the department and period pickers
   // sit at the right end of the board's summary strip.
-  const annualView = state._scorecardView === 'annual';
-  const annualYears = [...new Set([String(new Date().getFullYear()), ...periodOpts.map(o => String(o.key).slice(0, 4))])].sort().reverse();
-  const annualYear = annualYears.includes(String(state._scorecardYear || '')) ? String(state._scorecardYear) : annualYears[0];
   const header = (
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
       // Department scope — admins switch between departments; leads and
@@ -99,17 +96,13 @@ function viewScorecards() {
           class: 'rounded-full border px-2.5 py-1 text-[11px] font-semibold',
           style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
         }, deptLabel),
-      // Monthly | Annual (per Isaac, Dec 3: the annual performance review is the year's monthly scores rolled up).
-      el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-        ...[['monthly', 'Monthly'], ['annual', 'Annual']].map(([k2, l2]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold', 'aria-pressed': annualView === (k2 === 'annual') ? 'true' : 'false',
-          style: annualView === (k2 === 'annual') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; if (k2 === 'annual') state._scorecardYearData = {}; mountApp(); } }, l2))),
-      annualView ? el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer', style: { borderColor: 'var(--border-2)' }, title: 'Year', onchange: (e) => { state._scorecardYear = e.target.value; mountApp(); } },
-          ...annualYears.map(y => el('option', { value: y, selected: y === annualYear }, y)))
-        : el('select', {
+      // (The Monthly | Annual switch is gone, per Isaac Dec 4: December's coaching meeting is the annual performance review,
+      // and the year table shows under the December board.)
+      el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
         style: { borderColor: 'var(--border-2)' },
         title: 'Month',
-        onchange: (e) => { state._scorecardPeriod = e.target.value; mountApp(); },
+        onchange: (e) => { state._scorecardPeriod = e.target.value; state._scorecardYearData = {}; mountApp(); },   // the year table under December reloads fresh
       },
         ...periodOpts.map(p => el('option', { value: p.key, selected: p.key === period }, p.label)),
       ),
@@ -132,8 +125,10 @@ function viewScorecards() {
 
   // The 1:1 accountability board (per Isaac, Nov 9) — src/admin/scorecard-board.js. Meetings first; each row opens
   // its scorecard (the Review's content) and its meeting history.
-  if (annualView && typeof scorecardAnnualBoard === 'function') container.append(scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls: header, year: annualYear, former }));
-  else container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls: header, former }));
+  container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls: header, former }));
+  // In December the year table sits under the month: each rep's twelve months, year score and rank (the annual review
+  // itself is logged from December's Annual review column above).
+  if (String(period).slice(5, 7) === '12' && typeof scorecardAnnualBoard === 'function') container.append(scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls: null, year: String(period).slice(0, 4), former }));
   return container;
 }
 
@@ -382,7 +377,8 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     // counts open under their row. Same numbers and the same saving as before; only the layout changed.
     modal.append(el('div', { class: 'flex items-baseline gap-3 flex-wrap mb-3' },
       el('div', { class: 'text-4xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' } }, score.coverage > 0 ? fmtScore(score.final) : '—'),
-      score.coverage > 0 ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
+      // A rep looking at their own card does not get the "Intervene" label (per Isaac, Dec 4); team leads and admins still do.
+      score.coverage > 0 && (canEdit || band.label !== 'Intervene') ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
       el('div', { class: 'text-[11px] text-muted- ml-auto' }, score.coverage <= 0 ? 'Nothing scored yet' : score.coverage < 0.999 ? Math.round(score.coverage * 100) + '% of the scorecard is filled in' : '')));
 
     const attTpl = tpl.attendance || { penalties: [] };
@@ -395,7 +391,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     const quiet = { color: 'var(--text-muted)' };
     const num = (attrs) => el('input', Object.assign({ type: 'number', min: '0', disabled: canEditNow ? null : true,
       class: 'rounded-lg border px-2 py-1 text-[12px] tabular-nums text-right w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } }, attrs));
-    const tag = (b) => el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: b.bg, color: b.color } }, b.label);
+    const tag = (b) => !canEdit && b.label === 'Intervene' ? null : el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: b.bg, color: b.color } }, b.label);
     const line = (label, basis, control, weight, v, b) => el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' }, el('div', { class: 'text-xs font-bold' }, label), b ? el('div', { class: 'mt-0.5' }, tag(b)) : null),
       el('div', { class: 'text-[11px] min-w-0', style: quiet }, basis),
@@ -748,8 +744,14 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         if (!m.meeting_date) { toast('Pick a date', 'warn'); return; }
         m.action_items = (m.action_items || []).filter(a => a && String(a.text || '').trim());
         const sc = scoreFor(m.period); m.score_snapshot = sc ? sc.final : null;
+        const kind0 = m.kind, period0 = m.period;
         if (await saveScorecardMeeting(m)) {
-          editing = null; toast(m.kind === 'coaching' ? 'Coaching notes saved' : 'Review saved', 'success'); render(); if (state.view === 'scorecards') mountApp();
+          editing = null;
+          // Saving a performance review goes straight to the scorecard for one last look; the lead locks it from there
+          // (per Isaac, Dec 4). A coaching write-up stays on this pop-up as before.
+          if (kind0 === 'review') { toast('Review saved \u2014 check the scorecard, then Finalize & Lock', 'success'); overlay.remove(); if (state.view === 'scorecards') mountApp();
+            openScorecardDetailModal(profile, period0, tpl, (pid, patch) => scorecardUpsertCard(pid, period0, patch), canEdit); return; }
+          toast('Coaching notes saved', 'success'); render(); if (state.view === 'scorecards') mountApp();
         }
       } }, m.id ? 'Save changes' : m.kind === 'coaching' ? 'Save coaching notes' : 'Save review');
     // (The meeting date and the Reviewed with agent tick are on the Scorecards table now, per Isaac Dec 3: the lead
@@ -805,7 +807,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const pill = (t, tone, tip) => el('span', { class: 'rounded px-1.5 py-0.5 font-semibold shrink-0', title: tip || '', style: tone === 'bad' ? { background: 'rgba(185,28,28,.12)', color: '#B91C1C' } : tone === 'good' ? { background: 'rgba(62,90,58,.14)', color: '#3E5A3A' } : { background: 'var(--card-2)', color: 'var(--text)' } }, t);
       const inputs = (...kids) => el('div', { class: 'flex items-center gap-1.5 flex-wrap text-[10px]' }, ...kids.filter(Boolean));
       const hint = (t) => el('span', { class: 'text-muted-' }, t);
-      const oneRow = (...kids) => el('div', { class: 'flex items-center gap-1 text-[10px] whitespace-nowrap', style: { overflowX: 'auto' } }, ...kids.filter(Boolean));
+      // One row when it fits; when it does not, it wraps to a second line. It never scrolls sideways (per Isaac, Dec 4).
+      const oneRow = (...kids) => el('div', { class: 'flex items-center gap-1 text-[10px] whitespace-nowrap flex-wrap' }, ...kids.filter(Boolean));
       const rub = (typeof SCORECARD_CALL_RUBRICS !== 'undefined' && (SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales)) || { call: [], accuracy: [] };
       const audits = ((state._scorecardAudits || {})[profile.id + '|' + m.period]) || [];
       // A rubric section's average across the month's audited calls (Yes 2 · Half 1 · No 0; N/A left out), or null.
@@ -829,7 +832,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           rowsEl.push(el('div', { class: 'grid items-center gap-2 px-2 py-1.5 border-t text-[11px]' + (a ? ' cursor-pointer transition hover:brightness-95' : ''), style: { gridTemplateColumns: cols, borderColor: 'var(--border)', background: 'var(--card)' }, onclick: a ? () => open(a) : null },
             el('div', { class: 'tabular-nums text-muted-' }, String(i + 1)),
             el('div', { class: 'tabular-nums' }, a ? (String(a.call_date || '').slice(5, 10).replace('-', '/') || '\u2014') : ''),
-            el('div', { class: 'tabular-nums font-semibold truncate' }, a ? (a.customer_ref ? '#' + a.customer_ref : '\u2014') : ''),
+            el('div', { class: 'tabular-nums font-semibold truncate' }, a ? String(a.call_ref || (a.customer_ref ? '#' + a.customer_ref : '\u2014')).replace(/^https?:\/\/(www\.)?/i, '') : ''),   // phone # is the identifier since Dec 4; an older audit falls back to its FieldRoutes #
             ...(isAcc ? lines.map(({ sec, c }) => el('div', {}, a ? mark((a.grades || {})[callAuditKey(sec, c)]) : ''))
               : [el('div', { class: 'truncate' }, a ? (a.call_type || '\u2014') : ''), el('div', { class: 'truncate text-muted-' }, a ? (a.outcome || '\u2014') : '')]),
             el('div', { class: 'tabular-nums font-bold text-right', style: a && Number.isFinite(sc1) ? { color: scorecardBand(sc1).color } : {} }, a && Number.isFinite(sc1) ? Math.round(sc1) + '%' : ''),
@@ -839,33 +842,56 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         }
         return el('div', { style: { overflowX: 'auto' } }, el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)', minWidth: '560px' } },
           el('div', { class: 'grid items-center gap-2 px-2 py-1', style: { gridTemplateColumns: cols, background: 'var(--card-2)' } },
-            hd('#'), hd('Date'), hd('Cust ID', 'FieldRoutes customer #'),
+            hd('#'), hd('Date'), hd('Customer', 'Customer identifier: phone #, customer ID or Plaibook URL'),
             ...(isAcc ? lines.map(({ c }) => hd(String(c.label).split(' \u2014')[0], c.label)) : [hd('Call type'), hd('Outcome')]), el('div', { class: 'text-right' }, hd('Score')), hd('')),
           ...rowsEl));
       };
       let body;
       if (S.plan) body = [
-        el('div', {}, lab('How the score adds up'), oneRow(
-          ...(tpl.metrics || []).map(x => { const v = sc && sc.breakdown ? sc.breakdown[x.id] : null; return pill(x.label + ' ' + Math.round(x.weight * 100) + '%' + (Number.isFinite(v) ? ' \u00b7 ' + fmtScore(v, 1) : ' \u00b7 not scored'), Number.isFinite(v) ? toneOf(v) : ''); }),
-          )),
+        // The total sits at the right end of the row, here and on last month's row (per Isaac, Dec 4).
+        el('div', {}, lab('How the score adds up'), el('div', { class: 'flex items-center gap-2' }, el('div', { class: 'flex-1 min-w-0' }, oneRow(
+          ...(tpl.metrics || []).map(x => { const v = sc && sc.breakdown ? sc.breakdown[x.id] : null; return pill(x.label + ' ' + Math.round(x.weight * 100) + '%' + (Number.isFinite(v) ? ' \u00b7 ' + fmtScore(v, 1) : ' \u00b7 not scored'), Number.isFinite(v) ? toneOf(v) : ''); }))),
+          el('div', { class: 'text-[10px] shrink-0' }, pill('Total \u00b7 ' + (sc && sc.coverage > 0 ? fmtScore(sc.final, 1) : 'not scored'), sc && sc.coverage > 0 ? toneOf(sc.final) : '')))),
+        // Last month beside it, to see the trend (per Isaac, Dec 4). Read from what was saved for that month.
+        (() => { const prevYm = _scbShift(m.period, -1), prevName = new Date(Number(prevYm.slice(0, 4)), Number(prevYm.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long' });
+          const P = (state._scorecardPrevM || {})[profile.id + '|' + prevYm];
+          if (P === undefined && typeof loadScorecardMonthOf === 'function') loadScorecardMonthOf(profile.id, prevYm, () => { if (overlay.isConnected) render(); });
+          if (P == null) return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'text-[11px] text-muted-' }, 'Loading\u2026'));
+          if (P.score == null && !Object.keys(P.sec || {}).length) return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'text-[11px] text-muted-' }, 'No scorecard saved for ' + prevName + '.'));
+          const arrow = (now, was) => Number.isFinite(now) && Number.isFinite(was) && Math.abs(now - was) >= 0.05 ? (now > was ? ' \u25b2 ' : ' \u25bc ') + fmtScore(Math.abs(now - was), 1) : '';
+          return el('div', {}, lab('Last month \u00b7 ' + prevName), el('div', { class: 'flex items-center gap-2' }, el('div', { class: 'flex-1 min-w-0' }, oneRow(
+            ...(tpl.metrics || []).map(x => { const was = P.sec && P.sec[x.id] ? P.sec[x.id].score : null, now = sc && sc.breakdown ? sc.breakdown[x.id] : null, up = Number.isFinite(now) && Number.isFinite(was) ? now - was : 0;
+              return pill(x.label + ' \u00b7 ' + (Number.isFinite(was) ? fmtScore(was, 1) : 'no score') + arrow(now, was), up > 0.05 ? 'good' : up < -0.05 ? 'bad' : '', Number.isFinite(was) && Number.isFinite(now) ? 'Was ' + fmtScore(was, 1) + ' in ' + prevName + ', now ' + fmtScore(now, 1) : ''); }),
+            )),
+            el('div', { class: 'text-[10px] shrink-0' }, pill('Total \u00b7 ' + (P.score != null ? fmtScore(P.score, 1) + arrow(sc ? sc.final : NaN, P.score) : 'no score'), P.score == null ? '' : sc && sc.final - P.score > 0.05 ? 'good' : sc && sc.final - P.score < -0.05 ? 'bad' : '')))); })(),
         el('div', {}, lab('Wins since last time'), inp('wins', 'What improved, what they nailed…', 2)),
-        el('div', {}, lab('Focus areas and action items \u2014 these carry into the coaching session'), planBox),
-        el('div', {}, lab('Anything else'), noteBox('_other', 'Other notes from the review…', 2))];
+        // The action-item list is gone from the review (per Isaac, Dec 4): action items, advice and notes all go in the
+        // one box below. The focus-area pick stays, because the Scorecards table and the coaching session read it.
+        el('div', {}, lab('Focus areas'), el('div', { class: 'flex flex-wrap gap-1.5 items-center' },
+          ...m.focus.map(f => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', title: 'Remove', style: { background: 'rgba(223,100,58,.12)', color: '#A9441F' }, onclick: () => { m.focus = m.focus.filter(x => x !== f); render(); } }, f + ' \u00d7')),
+          ...focusSuggest.filter(x => !m.focus.includes(x)).slice(0, 8).map(x => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { m.focus.push(x); render(); } }, '+ ' + x)))),
+        el('div', {}, lab('Anything else'), noteBox('_other', 'Action items, advice, notes, etc.', 4))];
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },
-          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'worked out from the counts below')),
+          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'starts at 100, less the deductions below')),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: scorecardBand(attScore).color } }, fmtScore(attScore, 1))),
-        // What each one costs sits under the score on one row (per Isaac, Dec 3), the counts below it.
-        (() => { const wd = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
-          return oneRow(...(att.penalties || []).map(pn => { const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0); const n = Number((card.attendance || {})[pn.id] || 0);
-            return pill(pn.label + ' \u2212' + (Math.round(each * 10) / 10) + ' each' + (n ? ' \u00b7 ' + n + ' this month' : ''), n ? 'bad' : ''); })); })(),
-        ...(att.penalties || []).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined;
-          return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs' }, pn.label),
-            numBox(Number.isFinite(Number(v)) && v !== '' && v != null ? String(v) : '', { step: '1', placeholder: '0',
-              onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2[pn.id] = e.target.value === '' ? 0 : Number(e.target.value); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); }),
-        // Working days are counted from the calendar (Mon–Sat); typed here only when the month really was different.
-        (() => { const wdNow = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
-          return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs text-muted-' }, 'Working days this month'),
+        // What each one costs sits right of its name, beside the count (per Isaac, Dec 4; the row of boxes above is gone).
+        ...(() => { const wd = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(card.attendance || {}, att, m.period, profile.id) : 0;
+          return (att.penalties || []).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined, n = Number(v || 0);
+            const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0), r1 = (x) => Math.round(x * 10) / 10;
+            return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs' }, pn.label),
+              el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: n ? { color: '#B91C1C', fontWeight: '700' } : { color: 'var(--text-muted)' } }, '\u2212' + r1(each) + ' each' + (n ? ' \u00b7 \u2212' + r1(each * n) + ' this month' : '')),
+              numBox(Number.isFinite(Number(v)) && v !== '' && v != null ? String(v) : '', { step: '1', placeholder: '0',
+                onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2[pn.id] = e.target.value === '' ? 0 : Number(e.target.value); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); }); })(),
+        // Days worked: counted from the calendar (Mon-Sat). The lead changes it when the rep's month really was different:
+        // lower for days taken off, higher for extra days worked (per Isaac, Dec 4). It only moves what a tardy costs
+        // (one day's share of the month); the flat deductions do not use it.
+        (() => { const a0 = card.attendance || {}, wdNow = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(a0, att, m.period, profile.id) : 0;
+          const cal = typeof resolveWorkingDays === 'function' ? resolveWorkingDays(Object.assign({}, a0, { workingDays: null }), att, m.period, profile.id) : 0, typed = Number(a0.workingDays) > 0 && Number(a0.workingDays) !== cal;
+          return el('div', { class: 'flex items-center gap-3' },
+            el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs' }, 'Days worked this month'),
+              el('div', { class: 'text-[10px] text-muted-' }, 'The calendar says ' + cal + ' (Mon\u2013Sat). Lower it for days taken off, raise it for extra days worked.' + (typed ? ' Changed from ' + cal + '.' : ''))),
+            typed ? el('button', { class: 'text-[11px] font-semibold whitespace-nowrap', style: { color: 'var(--accent)', background: 'transparent' }, onclick: () => { const a2 = { ...a0 }; a2.workingDays = null; scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } }, 'Back to ' + cal) : null,
             numBox(String(wdNow || ''), { min: '1', step: '1', onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2.workingDays = e.target.value === '' ? null : (Number(e.target.value) || 0); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); })(),
         el('div', {}, lab('Overview'), noteBox(S.label, 'Why the tardies or call-outs happened, and what changes…'))];
       else if (S.rate) {
@@ -892,11 +918,15 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               : overriding ? el('div', { class: 'flex items-center gap-1' }, numBox(ov != null ? String(ov) : '', { max: '100', step: '0.1', placeholder: String(auto),
                   onchange: (e) => { setOverride(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } }), el('span', { class: 'text-sm font-bold' }, '%'))
               : el('div', { class: 'text-lg font-black tabular-nums' }, auto + '%'),
-            zone ? el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: zone.bg, color: zone.color } }, zone.label) : null,
+            // (The zone chip that sat right of the rate is gone, per Isaac Dec 4: the zone row under it already says where they fall.)
             score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums' }, fmtScore(score, 1))) : null),
           el('div', { class: 'flex items-center gap-1 text-[10px] whitespace-nowrap', style: { overflowX: 'auto' } },
             ...SCORECARD_ZONES.slice().reverse().map((z, i, all) => { const hi = all[i + 1] ? all[i + 1].min : null, lo = Number.isFinite(z.min) ? z.min : 0;
-              return el('span', { class: 'rounded px-1.5 py-0.5 font-semibold shrink-0', style: { background: z.bg, color: z.color, outline: zone && zone.label === z.label ? '2px solid ' + z.color : 'none' } },
+              const on = !!(zone && zone.label === z.label);
+              // The zone they fall in is filled solid with white text; the others are faded back. (It was a thin outline, which the
+              // row's scroll box clipped on two sides.)
+              return el('span', { class: 'rounded px-1.5 py-0.5 shrink-0 ' + (on ? 'font-black' : 'font-semibold'), 'aria-current': on ? 'true' : null, title: on ? 'This is where they are' : '',
+                style: on ? { background: z.color, color: '#FFFFFF' } : { background: z.bg, color: z.color, opacity: zone ? '.55' : '1' } },
                 z.label + ' ' + (hi == null ? lo + '%+' : (Number.isFinite(z.min) ? lo + '–' + hi + '%' : 'under ' + hi + '%')) + ' · ' + (hi == null ? '100' : scorecardRateScore(lo) + '–' + scorecardRateScore(hi))); }),
             ),
           el('div', {}, lab('Overview'), noteBox(S.label, S.key === 'close_pct' ? 'Plaibook AI Overview' : 'Where ' + what.toLowerCase() + ' landed, what drove it, what we agreed to change…'))];
@@ -913,7 +943,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
         // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
         fromCalls ? (S.key === 'audit'
-          ? oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(sec.label + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }))
+          ? oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }))
           : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })))) : null,
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
         el('div', {}, lab('Overview'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
@@ -928,10 +958,10 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', { class: 'rounded-lg border p-3 flex flex-col gap-3', style: { borderColor: 'var(--border)', background: 'var(--card)' } }, ...body),
         el('div', { class: 'flex items-center gap-2 pt-1 flex-wrap' },
           rvStep > 0 ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { rvStep--; render(); } }, '← Back') : null,
-          last ? saveBtn() : el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { rvStep++; render(); } }, 'Next: ' + steps[rvStep + 1].label + ' →'),
+          last ? null : el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { rvStep++; render(); } }, 'Next: ' + steps[rvStep + 1].label + ' →'),
           cancelBtn(),
-          el('button', { class: 'ml-auto text-[11px] font-semibold', style: { color: 'var(--accent)' },
-            onclick: () => openScorecardDetailModal(profile, m.period, tpl, (pid, patch) => scorecardUpsertCard(pid, m.period, patch), canEdit) }, 'Full scorecard (audits, notes) →')));
+          // Save review sits bottom right, where the "Full scorecard" link was (per Isaac, Dec 4); saving opens the scorecard.
+          el('div', { class: 'ml-auto' }, saveBtn())));
     };
     if (m.kind === 'review') return reviewSteps();
     return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },

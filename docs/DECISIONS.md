@@ -1397,3 +1397,146 @@ Nothing stored was changed or migrated: stages are read from the saved result an
 still saved under the word "Contacting". Each outcome now also stamps `last_attempt_at`, which the 2-day wait and
 the 3-month reset read (older rows fall back to the row's last change). Who is on the list is unchanged. Cards that
 were in Contacting move to To call, or to Hard to Reach if they already have 3 or more attempts.
+
+## 2026-12-04 — Proactive Outreach: description under the header removed
+
+Per Isaac. The paragraph under the "Proactive Outreach" header is gone; the rules it described are unchanged.
+
+## 2026-12-04 — Loyalty cards: customer address with a Google Maps link
+
+Isaac asked for customers' FieldRoutes addresses on the Renewals and Proactive Outreach cards, opening in Google Maps
+(option 1 of two: a link, not an embedded map, so no Google key).
+
+- **Where it shows:** only on an OPEN card, one line above the outcomes: "📍 street, city, ST zip ↗". Clicking opens
+  that address in Google Maps in a new tab. The closed card is untouched. No street on file, or the lookup not
+  available: the line is not there and takes no room.
+- **Where it comes from:** a new server endpoint, `POST /api/crm/customer-address` (code-owner path; needs Isaac's
+  review and a Cloud Run deploy). It reads the service address (never the billing address) for ONE customer from the
+  FieldRoutes mirror in BigQuery. The app asks only when a card is opened, keeps the answer for the session, and
+  stores nothing: there is no address table in Supabase and no bulk pull.
+- **Who can see it:** any signed-in, non-disabled user can call the endpoint, the same rule as the customer-notes
+  endpoint. In the app it is only reachable from the Loyalty tab's cards.
+- Until the server is deployed the cards simply show no address (the app stops asking after the first 404).
+
+## 2026-12-04 — Renewed cards: the FieldRoutes seller instead of "CRM"
+
+Per Isaac. A renewal that is in FieldRoutes but was never marked Renewed on the board used to show a "CRM" chip. It now shows the first name of the rep on the Renewal-source subscription (its Sold By in FieldRoutes); the hover gives the full name and says it was not logged on the board. "CRM" remains only when FieldRoutes names no seller. A renewal a rep did log still shows the rep who logged it.
+
+## 2026-12-04 — Loyalty cards: address on the card itself, phone at the bottom
+
+Per Isaac: "move the phone number with copy link down to bottom of card and then put address with the hyper link to
+google maps under the id office and sub row". Replaces the open-card-only address from the entry above.
+
+- Both boards: the address line ("📍 street, city, ST zip", a link that opens Google Maps in a new tab) sits under
+  the "#id · office · plan" line on every card, open or closed. The phone number with its copy button is the last
+  thing on the left side of the card.
+- Because every card on screen now needs its address, the endpoint takes a list: `POST /api/crm/customer-address`
+  with `{ customer_ids: [...] }`, up to 300 per request, returning `{ addresses: { id: {...} | null } }`. The app
+  asks only for the cards it has drawn, in batches, fills each line in place, keeps answers for the session and
+  stores nothing. Still code-owner path: needs Isaac's review and a Cloud Run deploy; until then no address shows.
+- A card with no street on file shows no address line.
+
+## 2026-12-04 — Audit a Call: call type pick list, phone # as the identifier, call reason
+
+Per Isaac.
+
+- **Call type** is a pick list on the Inside Sales sheet: New Customer, Existing Customer Upsell, Renewal. "An upsell
+  has different processes then a new sale. A renewal has different processes too", so the sheet is built to show a
+  different script per type (`callByType` on the department's rubric; `callAuditSections`). **No upsell or renewal
+  script has been given yet, so all three types are graded on the New Customer script for now.** Loyalty's call type
+  stays a free-text box (these three types are Inside Sales calls).
+- **FieldRoutes customer # box removed.** The customer's phone # is the identifier, on both departments' sheets and in
+  the Call Audits / Accuracy lists (column "Phone #"). A customer # saved on an older audit is kept on the row and
+  shown where there is no phone. An accuracy check now needs the phone # where it needed the customer #.
+- **Call reason** box added ("pest, rodent, german roach, etc."). Saved inside the audit's grades under `_reason`, so
+  no table change; scoring reads only the script's own lines.
+- An older audit whose call type was typed by hand keeps its text as an extra choice in the list.
+
+## 2026-12-04 — Audit a Call: "Customer Identifier" box
+
+Per Isaac, the phone box is now "Customer Identifier (Phone #, Customer ID, Plaibook URL, etc.)": one free box for however the lead found the customer. It takes the full width; call type and call reason share the row under it. The scorecard lists show it in a "Customer" column (a link is shown without its https://).
+
+## 2026-12-04 — December's coaching meeting is the annual performance review; Annual switch removed
+
+Isaac: "the coaching meeting in december and december only is the annual performance review ... just get rid of the
+annual toggle and lets just make that coaching meeting in december and december only the annual performance review."
+
+- The Monthly | Annual switch is gone. In a December, the Coaching column is headed "Annual review" and its button
+  opens the annual performance review (the year score, the twelve months, each section's average with a talking
+  point, strengths, areas to grow, goals) in place of the coaching form. Every other month is unchanged.
+- December's coaching slot counts as done when the annual review is written AND the meeting date is filled in on the
+  table, the same rule as every other meeting. The annual review no longer has its own meeting-date field.
+- A coaching write-up already saved for a December is kept in the rep's 1:1 history, but it no longer fills that
+  slot; the annual review does.
+- The year table (twelve months, year score, rank within the department, "No longer active" block) shows under the
+  board when December is the selected month, so the ranking Isaac asked for on Dec 3 is still reachable. Open: Isaac
+  only asked for the switch to go; say if this table should go too.
+
+## 2026-12-04 — Scorecards table: "Done", and a finished meeting opens the scorecard
+
+Per Isaac. The pill on a written-up review or coaching session reads "Done" (was "Written"). Clicking it opens the rep's scorecard for that month, with everything on it, where it used to open the 1:1 history pop-up. The history pop-up is still reachable from the "1:1 history" button on the scorecard. December's annual review pill opens the annual review. The count ("x of y done") still also needs the meeting date.
+
+## 2026-12-04 — Scorecard pop-up: no "Intervene" label for the rep
+
+Per Isaac. A rep viewing their own scorecard no longer sees the "Intervene" label, beside the total or under a metric. Team leads and admins still see it. The score and its colour are unchanged, and "Strong" and "Watch" still show to everyone.
+
+## 2026-12-04 — Review, close / save rate step: zone chip removed, current zone filled in
+
+Per Isaac. The zone chip to the right of the rate is gone. In the row of zones under it, the zone the rep falls in is filled solid with white text and the other three are faded; before it was a thin outline that was cut off on two sides. No rate, zone or score rule changed.
+
+## 2026-12-04 — Audit a Call: no score shown until a line is graded
+
+Per Isaac. The "Call" label with a dash at the top right of an empty sheet is gone. The score (and its label) appears once at least one line is graded. Same for Accuracy, which now also shows on a call sheet when "also use it for Accuracy" is ticked and an accuracy line is graded.
+
+## 2026-12-04 — Review, Call Audits step: no sideways slider on the step chips
+
+Per Isaac. The chip reads "Objection Handling 20%" (the "(If Necessary)" stays on the Audit a Call sheet, where it tells the lead the section can be N/A). The chip rows no longer scroll sideways: they stay on one row when they fit and wrap to a second line when they do not.
+
+## 2026-12-04 — Review, Attendance step: deductions beside each line; days worked covers time off and overtime
+
+Per Isaac.
+
+- The row of deduction boxes is gone. Each line now shows what one costs right of its name, beside the count
+  ("−3.7 each"), and once there is a count, what it took off this month ("−7.4 this month").
+- Isaac asked how days taken off and overtime days are accounted for. No new rule was written: the box that was
+  "Working days this month" already let the lead type the month's real day count, and it is now labelled "Days worked
+  this month" with the calendar's count (Mon–Sat) beside it, "lower it for days taken off, raise it for extra days
+  worked", and a "Back to <calendar>" link when it has been changed.
+- What the day count does, unchanged: a tardy costs one day's share of the month (100 ÷ days worked), so 27 days is
+  −3.7 each and 25 days is −4.0 each. Same-day call-outs (−10) and left / late over an hour (−5) are flat and do not
+  use it. Days off themselves are not a deduction.
+
+## 2026-12-04 — Review: last month on the Overview step, one notes box, save goes to the scorecard
+
+Per Isaac.
+
+- **Last month's scores on the Overview step**, under "How the score adds up": each section's score last month with
+  an arrow and the change against this month, plus the total. Read from what was saved for that month (the section
+  breakdown saved with the card since Dec 3; for an older month, the typed number, the attendance counts and that
+  month's audited calls). A section with nothing saved says "no score"; no month saved says so.
+- **Action items list removed from the review.** Action items, advice and notes go in the one "Anything else" box
+  (hint: "Action items, advice, notes, etc."). The focus-area pick stays as a row of chips, because the Scorecards
+  table's Focus areas column and the coaching session read it. Action items saved on earlier reviews are kept.
+- **"Full scorecard (audits, notes)" link removed.** Save review sits in its place, bottom right, on every step.
+  Saving a review closes the form and opens that month's scorecard for a last look, where the lead uses Finalize &
+  Lock. Saving coaching notes is unchanged.
+
+## 2026-12-04 — Close / save rate zones apply from November 2026, not December
+
+Isaac: "pere is looking at the november close rate and it looks like its still tracking the old way. December looks
+correct." On Dec 3 the zone rule was started at December so that no past score would move. The leads are reviewing
+November now and expect it scored the new way, so the start moved back one month (`SCORECARD_RATE_FROM = '2026-11'`).
+
+**This re-scores November.** For every November scorecard, Close % (Inside Sales) and Save % (Loyalty) are now read
+as a rate and scored by the zones (60%+ = 100, 50% = 90, 40% = 75) where before the number itself was the score.
+Inside Sales uses Plaibook's November rate when it has one (a manual override beats it); otherwise the number the
+lead typed is the rate. A rate under 60% scores higher than before (21.9% was 21.9, is 41.1; 50% was 50, is 90), so
+November totals go up. This includes any November scorecard already finalized. October and earlier are untouched.
+
+Two limits: Plaibook's November number is only available to the app while November is "last month" (through
+December); a card opened in the review during December keeps it. And the saved total used by the year table updates
+when a November card is next saved, so a November card nobody opens shows its old total there until then.
+
+## 2026-12-04 — Review Overview: totals at the right of both score rows
+
+Per Isaac. "How the score adds up" now ends with the month's total, right-justified. Last month's total moved to the same spot on its row (with its change arrow), so the two totals line up.

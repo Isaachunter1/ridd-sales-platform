@@ -683,12 +683,13 @@ function _healthQueueView(scored) {
               _renewalClaimChip(_healthKey(c.id)),
               n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
             el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + c.id + ' · ' + c.subs.join(', ')),
+            _custAddressEl(c.id),
             line ? el('div', { class: 'text-[10px] font-semibold', style: { color: stKey === 'followup' ? '#0F766E' : '#A9441F' } }, line) : null,
             chip ? el('span', { class: 'self-start text-[10px] font-bold px-1.5 py-0.5 rounded-md', style: { color: chip.color, border: '1px solid ' + chip.color } }, chip.label) : null,
-            phoneA(c),
             cool ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 tried ' + _renewalAgo(cool) + ' · back up ' + _renewalAgo(new Date(Date.parse(cool) + RENEWAL_COOLDOWN_MS))) : null,
             stKey === 'hard' && _renewalLastAttempt(g) ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '📵 last tried ' + _renewalAgo(_renewalLastAttempt(g))) : null,
-            g._backFrom ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Was hard to reach · last tried ' + g._backFrom) : null),
+            g._backFrom ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Was hard to reach · last tried ' + g._backFrom) : null,
+            el('div', { style: { marginTop: 'auto', paddingTop: '2px' } }, phoneA(c))),
           el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px' } },
             stat('Tenure', Math.floor(c.oldest) + ' mo'),
             stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
@@ -736,8 +737,7 @@ function _healthQueueView(scored) {
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
   return el('div', { class: 'card p-4 flex flex-col gap-3' },
     el('div', {},
-      el('h2', { class: 'text-lg font-bold' }, '❤️‍🩹 Proactive Outreach'),
-      el('p', { class: 'text-xs mt-0.5', style: { color: 'var(--text-muted)' } }, 'One touch-base call for every customer in their first 12 months, once they have had a treatment after the initial. Early reservices first, then first bills (months 0–5), accounts showing trouble first. Past-due accounts are left to collections. Customers with a contract ending are on Renewals.')),
+      el('h2', { class: 'text-lg font-bold' }, '❤️‍🩹 Proactive Outreach')),   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 
@@ -1014,7 +1014,7 @@ function reportingRenewals(srcRows, opts) {
     if (!isActive(r) || !r.customer_id || !renewedCust.has(r.customer_id) || _seenCrm.has(r.customer_id)) return;
     if (!RENEWAL_SRC_RE.test(String(r.subscription_source || ''))) return;
     _seenCrm.add(r.customer_id);
-    crmRenewed.push({ id: r.customer_id, name: _custDisplayName(r), office: r.office_name || '—', phone: r.phone || '', svc: r.subscription, arv: Number(r.annual_recurring_value) || 0, len: Number(r.agreement_length) || 0, mo: 0, toGo: 0, pastBy: 0, autopay: true, pastDue: 0, crm: true, since: r.sold_date || '' });
+    crmRenewed.push({ id: r.customer_id, name: _custDisplayName(r), office: r.office_name || '—', phone: r.phone || '', svc: r.subscription, arv: Number(r.annual_recurring_value) || 0, len: Number(r.agreement_length) || 0, mo: 0, toGo: 0, pastBy: 0, autopay: true, pastDue: 0, crm: true, since: r.sold_date || '', soldBy: String(r.sold_by || '').trim() });
   });
   crmRenewed.sort((a, b) => String(b.since).localeCompare(String(a.since)));
 
@@ -1185,15 +1185,16 @@ function reportingRenewals(srcRows, opts) {
             el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
             x.crm ? null : _renewalClaimChip(x.id),
             verifyChip(x, g),
-            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : 'CRM')   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
+            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + x.soldBy.split(/\s+/)[0] : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
               : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
           el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + x.id + ' \u00b7 ' + _titleCaseWords(x.office) + (x.svc ? ' \u00b7 ' + x.svc : '')),
+          _custAddressEl(x.id),
           (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
           g._unconfirmed ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
-          // Phone on every card, with the copy button (per Isaac, Nov 4 and Dec 4).
-          x.phone ? phoneCopyEl(x.phone, 'text-[13px] font-black')
-                  : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'),
-          laneLine),
+          laneLine,
+          // Phone with its copy button, at the bottom of the left side (per Isaac, Dec 4).
+          el('div', { style: { marginTop: 'auto', paddingTop: '2px' } }, x.phone ? phoneCopyEl(x.phone, 'text-[13px] font-black')
+                  : el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file'))),
         (() => { const stat = (label, value, color, sub) => el('div', {},
             el('div', { class: 'text-[8px] font-bold uppercase tracking-wider', style: { color: 'var(--text-subtle)' } }, label),
             el('div', { class: 'text-[12px] font-black tabular-nums whitespace-nowrap', style: color ? { color } : {} }, value),
@@ -1361,6 +1362,46 @@ function _custTenureMonths(custId) {
   return d ? Math.max(0, (Date.now() - Date.parse(d + 'T00:00')) / 2629800000) : null;
 }
 const _custTenureLabel = (custId) => { const t = _custTenureMonths(custId); return t == null ? '' : 'Tenure: ' + Math.floor(t) + 'mo'; };
+// ── Customer address → Google Maps (per Isaac, Dec 4 2026) ────────────────────────────────────────────────────────
+// On every Loyalty card (Renewals and Proactive Outreach), under the "#id · office · plan" line: the service address
+// FieldRoutes has, as a link that opens it in Google Maps in a new tab. No Google key, no map inside the app.
+// Addresses are asked for only for the cards on screen, in batches (POST /api/crm/customer-address), kept for the
+// session and never stored by the app. A line fills in place when its answer arrives, so the board is not redrawn
+// under a rep who is typing a note. No street on file, or the server not reachable: the line is not there.
+function _custAddressEl(custId) {
+  const id = String(custId == null ? '' : custId).replace(/\D/g, '');
+  const holder = el('div', { style: { display: 'none' }, onclick: (e) => e.stopPropagation() });   // takes no room until there is an address to show
+  if (!id || (typeof DEMO !== 'undefined' && DEMO)) return holder;
+  const C = state._custAddr || (state._custAddr = {});
+  if (C[id] !== undefined) { _custAddressFill(holder, C[id]); return holder; }
+  if (state._custAddrOff) return holder;
+  const W = state._custAddrWait || (state._custAddrWait = {});
+  (W[id] || (W[id] = [])).push(holder);
+  clearTimeout(state._custAddrT); state._custAddrT = setTimeout(_custAddressFlush, 200);
+  return holder;
+}
+function _custAddressFill(holder, a) {
+  holder.innerHTML = ''; holder.style.display = a && a.line ? '' : 'none'; if (!a || !a.line) return;
+  holder.append(el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.line), target: '_blank', rel: 'noopener noreferrer',
+    class: 'text-[10px] font-semibold', style: { color: 'var(--accent)', overflowWrap: 'anywhere', textDecoration: 'underline' }, title: 'Open this address in Google Maps', onclick: (e) => e.stopPropagation() },
+    '📍 ' + a.line));
+}
+async function _custAddressFlush() {
+  if (state._custAddrBusy) { clearTimeout(state._custAddrT); state._custAddrT = setTimeout(_custAddressFlush, 300); return; }
+  const W = state._custAddrWait || {}, C = state._custAddr || (state._custAddr = {});
+  // Only cards still on the page are asked for; a remount leaves the old cards' lines behind.
+  const ids = Object.keys(W).filter(id => { W[id] = W[id].filter(h => h.isConnected); if (!W[id].length) { delete W[id]; return false; } return C[id] === undefined; }).slice(0, 300);
+  if (!ids.length || state._custAddrOff) return;
+  state._custAddrBusy = true;
+  try {
+    const headers = typeof _apiAuthHeaders === 'function' ? await _apiAuthHeaders({ 'Content-Type': 'application/json' }) : { 'Content-Type': 'application/json' };
+    const r = await fetch('/api/crm/customer-address', { method: 'POST', headers, body: JSON.stringify({ customer_ids: ids }) });
+    if (!r.ok) { if (r.status === 404) state._custAddrOff = true; ids.forEach(id => { delete W[id]; }); return; }   // 404 = the server does not have the address lookup yet: stop asking this session
+    const j = await r.json().catch(() => ({})), A = (j && j.addresses) || {};
+    ids.forEach(id => { C[id] = A[id] || null; (W[id] || []).forEach(h => { if (h.isConnected) _custAddressFill(h, C[id]); }); delete W[id]; });
+  } catch (e) { ids.forEach(id => { delete W[id]; }); }
+  finally { state._custAddrBusy = false; if (Object.keys(state._custAddrWait || {}).length && !state._custAddrOff) { clearTimeout(state._custAddrT); state._custAddrT = setTimeout(_custAddressFlush, 200); } }
+}
 function _renewalFollowUpFor(g) { const m = /to:([0-9a-fA-F-]{8,})/.exec(String((g && g.result) || '')); return m ? m[1] : ''; }
 function _renewalFollowUpWith(result, id) { const base = String(result || '').replace(/\s*\u00b7\s*to:[0-9a-fA-F-]+/g, ''); return id ? base + ' \u00b7 to:' + id : base; }
 function _renewalRepName(id) { const p = id ? (state.allProfiles || []).find(q => String(q.id) === String(id)) : null; return p ? String(p.full_name || '').split(' ')[0] : ''; }
