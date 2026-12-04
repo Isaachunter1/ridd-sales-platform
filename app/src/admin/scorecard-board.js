@@ -117,7 +117,13 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const rvOf = (p, kind) => { const r = cardOf(p) && cardOf(p).reviewed; if (!r) return null; return kind === 'coaching' ? (r.coaching || null) : (r.on ? { on: r.on, by: r.by } : null); };
   const rvSet = (p, kind, val) => { const r = Object.assign({}, (cardOf(p) && cardOf(p).reviewed) || {});
     if (kind === 'coaching') { if (val) r.coaching = val; else delete r.coaching; } else if (val) { r.on = val.on; r.by = val.by; } else { delete r.on; delete r.by; }
-    upsertCard(p.id, { reviewed: (r.on || r.coaching) ? r : null }); mountApp(); };
+    upsertCard(p.id, { reviewed: (r.on || r.coaching) ? r : null });
+    // Entering the review's meeting date locks the scorecard that review scored (per Isaac, Dec 4: "just make it
+    // automatic"). The rep has seen it by then. Clearing the date does not unlock it; a lead or admin unlocks it on the
+    // scorecard when an edit is needed.
+    if (kind !== 'coaching' && val) { const c = (state._scorecardData || {})[p.id + '|' + sm];
+      if (c && !c.finalized) upsertSm(p.id, { finalized: { on: new Date().toISOString().slice(0, 10), by: (state.profile && state.profile.full_name) || '', auto: true } }); }
+    mountApp(); };
   // One meeting cell (per Isaac, Dec 3: "put the 2 meeting date boxes on the main table ... the TLs will do the reviews
   // and not necessarily meet with them right after"). Two separate things sit side by side:
   //   the write-up  : "+ Log" until the lead has written it, then "Done" (opens the scorecard; renamed from "Written" per Isaac, Dec 4); late / missed in red

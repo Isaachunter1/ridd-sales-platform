@@ -311,7 +311,15 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     style: { maxHeight: 'calc(100vh - 64px)' },
   });
   overlay.append(modal);
-  const close = () => { overlay.remove(); mountApp(); };
+  // Unlocked from this pop-up to make an edit: it locks again on the way out, as long as the review's meeting date is
+  // still on the table (that date is what locks a scorecard in the first place).
+  let _unlockedHere = false;
+  const close = () => {
+    try { if (_unlockedHere && canEdit && !draft.finalized) {
+      const bm = typeof reviewBoardMonth === 'function' ? reviewBoardMonth({ kind: 'review', period, created_at: new Date().toISOString() }) : period;
+      if (typeof _meetingMetOn === 'function' && _meetingMetOn(profileId, bm, 'review')) { draft.finalized = { on: new Date().toISOString().slice(0, 10), by: (state.profile && state.profile.full_name) || '' }; upsertCard(profileId, { finalized: draft.finalized }); }
+    } } catch (e) { /* leave it unlocked */ }
+    overlay.remove(); mountApp(); };
 
   const profileId = profile.id;
   const name = profile.full_name || 'Unnamed';
@@ -373,7 +381,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
 
     if (locked) modal.append(
       el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-4', style: { borderColor: '#DF643A', background: 'rgba(223,100,58,.08)', color: '#DF643A' } },
-        '\ud83d\udd12 Finalized' + (draft.finalized.by ? ' by ' + draft.finalized.by : '') + (draft.finalized.on ? ' \u00b7 ' + fmt.dateShort(draft.finalized.on) : '') + (_isAdminHere ? ' \u2014 unlock below to edit.' : ' \u2014 this scorecard is locked.')));
+        '\ud83d\udd12 Locked' + (draft.finalized.by ? ' by ' + draft.finalized.by : '') + (draft.finalized.on ? ' \u00b7 ' + fmt.dateShort(draft.finalized.on) : '') + (canEdit ? ' \u2014 unlock below to edit.' : ' \u2014 this scorecard is locked.')));
     else if (!canEdit) modal.append(
       el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-4', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)', color: 'var(--text-muted)' } },
         'Read-only \u2014 scores on this card are entered by your team lead or an admin.'));
@@ -483,28 +491,15 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           // "Reviewed with agent" is ticked on the board's table now (per Isaac, Dec 3); here it only reads back.
           draft.reviewed && (draft.reviewed.on || draft.reviewed.coaching) ? el('span', { class: 'text-[11px] font-semibold', style: { color: '#3E5A3A' } }, '\u2611 Reviewed with agent \u00b7 '
             + [draft.reviewed.on ? 'review ' + fmt.dateShort(draft.reviewed.on) : '', draft.reviewed.coaching && draft.reviewed.coaching.on ? 'coaching ' + fmt.dateShort(draft.reviewed.coaching.on) : ''].filter(Boolean).join(' \u00b7 ')) : null,
-          canEdit && !locked ? el('button', {
-            class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border transition hover:brightness-95',
-            style: { borderColor: 'var(--accent)', color: 'var(--accent)' },
-            title: 'Lock this scorecard \u2014 no more edits unless an admin unlocks it',
-            onclick: () => {
-              if (!confirm('Finalize ' + name + '\'s ' + periodLabel + ' scorecard? It locks for everyone (an admin can unlock).')) return;
-              draft.finalized = { on: _today, by: _me };
-              upsertCard(profileId, { finalized: draft.finalized });
-              render();
-            },
-          }, '\ud83d\udd12 Finalize & Lock') : null,
-          locked && _isAdminHere ? el('button', {
+          // No Finalize & Lock button (per Isaac, Dec 4): the scorecard locks by itself when the review's meeting date is
+          // entered on the Scorecards table. Anyone who can score it (team lead or admin) can unlock it to make an edit;
+          // it locks again when this pop-up is closed.
+          locked && canEdit ? el('button', {
             class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition hover:brightness-95',
             style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
-            title: 'Admin only \u2014 reopen this scorecard for edits',
-            onclick: () => {
-              if (!confirm('Unlock ' + name + '\'s ' + periodLabel + ' scorecard for edits?')) return;
-              draft.finalized = null;
-              upsertCard(profileId, { finalized: null });
-              render();
-            },
-          }, 'Unlock') : null,
+            title: 'Reopen this scorecard to change something. It locks again when you close it.',
+            onclick: () => { draft.finalized = null; _unlockedHere = true; upsertCard(profileId, { finalized: null }); render(); },
+          }, 'Unlock to edit') : null,
         ),
         el('div', { class: 'flex gap-2' },
           canEditNow ? el('button', {
@@ -773,7 +768,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           editing = null;
           // Saving a performance review goes straight to the scorecard for one last look; the lead locks it from there
           // (per Isaac, Dec 4). A coaching write-up stays on this pop-up as before.
-          if (kind0 === 'review') { toast('Review saved \u2014 check the scorecard, then Finalize & Lock', 'success'); overlay.remove(); if (state.view === 'scorecards') mountApp();
+          if (kind0 === 'review') { toast('Review saved \u2014 the scorecard locks when you enter the meeting date', 'success'); overlay.remove(); if (state.view === 'scorecards') mountApp();
             openScorecardDetailModal(profile, period0, tpl, (pid, patch) => scorecardUpsertCard(pid, period0, patch), canEdit); return; }
           toast('Coaching notes saved', 'success'); render(); if (state.view === 'scorecards') mountApp();
         }

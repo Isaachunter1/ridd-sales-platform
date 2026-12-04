@@ -1645,3 +1645,16 @@ and left / late over an hour (−5).
 ## 2026-12-04 — Scorecard pop-up: score top right, "1:1 history" button removed
 
 Per Isaac. The month's score and its label moved to the top right of the scorecard pop-up, beside the close button, where the "1:1 history" button was. The button is gone; a rep's past meetings are still listed under the form when a review or coaching session is opened from the scorecard ("Edit in the review") or from the table ("+ Log"). A part-filled card still says how much of it is filled in.
+
+## 2026-12-04 — Scorecards lock by themselves; the Finalize & Lock button is gone
+
+Isaac: "just make it automatic but im fine if we can make post-edits".
+
+- **No button.** A scorecard locks when the review's meeting date is entered on the Scorecards table (the scorecard
+  that review scored, i.e. the month before). The lock is stamped with the date and who entered it.
+- **Edits after the lock are allowed.** Anyone who can score the card (its team lead or an admin; it was admins only)
+  sees "Unlock to edit" on a locked scorecard. It locks again when the pop-up is closed, as long as the meeting date
+  is still on the table. Clearing the meeting date does not unlock a scorecard.
+- A locked scorecard is still read-only until unlocked, and the calculated close / save rate is still not written
+  over on a locked card.
+- Saving a review now says the scorecard locks when the meeting date is entered.
