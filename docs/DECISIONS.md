@@ -1662,3 +1662,7 @@ Isaac: "just make it automatic but im fine if we can make post-edits".
 ## 2026-12-04 — Loyalty Audit a Call: call type pick list
 
 Per Isaac, Loyalty's call type is a pick list: In Contract Call; Out of Contract Call (Includes Loyalty Renewal); Inbound Renewal Call (Includes Service Pro Upsell Renewal); Outbound Renewal Call; Current Customer Upsell. All five are graded on the Loyalty script for now; like Inside Sales, a type can be given its own script later. A call type typed by hand on an older audit stays as an extra choice.
+
+## 2026-12-04 — Loyalty call types without the word "Call"
+
+Per Isaac: In Contract; Out of Contract (Includes Loyalty Renewal); Inbound Renewal (Includes Service Pro Upsell Renewal); Outbound Renewal; Current Customer Upsell. An audit saved under one of the names with "Call" in it opens under the new name.

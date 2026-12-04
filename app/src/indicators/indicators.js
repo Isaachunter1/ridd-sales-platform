@@ -12908,7 +12908,9 @@ function callAuditKey(sec, c) { return c.k || (sec.id + '.' + c.id); }
 const CALL_AUDIT_TYPES = ['New Customer', 'Existing Customer Upsell', 'Renewal'];
 // Loyalty's call types (per Isaac, Dec 4 2026), word for word. Like Inside Sales, a type can carry its own script through
 // the department's `callByType`; none is defined yet, so every Loyalty type is graded on the Loyalty script.
-const CALL_AUDIT_TYPES_LOYALTY = ['In Contract Call', 'Out of Contract Call (Includes Loyalty Renewal)', 'Inbound Renewal Call (Includes Service Pro Upsell Renewal)', 'Outbound Renewal Call', 'Current Customer Upsell'];
+// ("Call" dropped from the names the same day, per Isaac. An audit saved under a name with "Call" in it reads as the new name.)
+const CALL_AUDIT_TYPES_LOYALTY = ['In Contract', 'Out of Contract (Includes Loyalty Renewal)', 'Inbound Renewal (Includes Service Pro Upsell Renewal)', 'Outbound Renewal', 'Current Customer Upsell'];
+const _callAuditTypeNow = (t) => { const n = String(t || '').replace(/ Call( \(|$)/, '$1'); return CALL_AUDIT_TYPES_LOYALTY.includes(n) ? n : String(t || ''); };
 const callAuditTypesFor = (dept) => (dept === 'loyalty' ? CALL_AUDIT_TYPES_LOYALTY : CALL_AUDIT_TYPES);
 function callAuditSections(dept, kind, callType) {
   const R = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
@@ -13078,7 +13080,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
   overlay.append(modal);
   const rub = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
   const meta = existing
-    ? { reason: (existing.grades && typeof existing.grades === 'object' && existing.grades._reason) || '', call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: existing.call_type || '', outcome: existing.outcome || '', notes: existing.notes || '' }
+    ? { reason: (existing.grades && typeof existing.grades === 'object' && existing.grades._reason) || '', call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: _callAuditTypeNow(existing.call_type), outcome: existing.outcome || '', notes: existing.notes || '' }
     : { reason: '', call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
   const grades = existing && existing.grades && typeof existing.grades === 'object' ? { ...existing.grades } : {};
   const ro = !!(existing && readOnly);
