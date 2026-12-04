@@ -83,6 +83,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const C = { done: '#3E5A3A', late: '#B91C1C', missed: '#B91C1C', due: '#B45309', upcoming: 'var(--text-muted)' };
   const COLS = 'minmax(170px, 1.3fr) minmax(212px, 1.2fr) minmax(212px, 1.2fr) minmax(120px, 1.2fr) 60px';
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+  const thenActive = (p) => !!p && p.is_active === false && !!p.inactive_at && ym < String(p.inactive_at).slice(0, 7);   // inactive now, but still active in the month shown
   // "Reviewed with agent" stamps live on the month's scorecard: the review's as { on, by } (as it always was), the
   // coaching session's beside it as { coaching: { on, by } }.
   const cardOf = (p) => (state._scorecardData || {})[p.id + '|' + ym] || null;
@@ -98,7 +99,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const cell = (kind, s, profile, d) => {
     const k = MEETING_KINDS[kind]; const x = s[kind];
     // A rep who has since gone inactive owes nothing new: what was written stays, an unwritten meeting is just a dash.
-    if (profile.is_active === false && !x.m) return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '\u2014');
+    if (profile.is_active === false && !thenActive(profile) && !x.m) return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '\u2014');
     if (x.st === 'upcoming') return el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, '—');
     const open = () => openMeetingLogModal(profile, d, tplFor(profile), canScoreRoster, x.m ? { startKind: null } : { startKind: kind, period: ym });
     const rv = rvOf(profile, kind), who = profile.full_name || 'the agent';
@@ -159,7 +160,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
 
   const out = el('div', { class: 'flex flex-col gap-4' });
   // ── One strip for the month: the counts on the left, the filters on the right. ──
-  const ids = roster.map(p => p.id);
+  const ids = roster.concat((former || []).filter(thenActive)).map(p => p.id);   // incl. reps since gone inactive who were still active this month
   const tot = meetingCompletion(ids, ym);
   const reviews = ids.filter(id => meetingMonthStatus(id, ym).review.st === 'done').length, coachings = ids.filter(id => meetingMonthStatus(id, ym).coaching.st === 'done').length;
   const openAll = ids.reduce((a, id) => a + meetingMonthStatus(id, ym).openItems.length, 0);
@@ -182,11 +183,17 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     if (c && (c.finalized || c.reviewed || String(c.notes || '').trim() || Object.keys(c.metrics || {}).length || Object.keys(c.attendance || {}).length)) return true;
     if ((((state._scorecardAudits || {})[p.id + '|' + ym]) || []).length) return true;
     return meetingsFor(p.id).some(m => String(m.period || m.meeting_date || '').slice(0, 7) === ym); };
-  const formerHere = (former || []).filter(hasWork).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
+  // When the day they went inactive is known (profiles.inactive_at, stamped by the database from Dec 4 2026), the rule
+  // is Isaac's: "stop displaying them from the current month they were marked as inactive". Every month BEFORE that
+  // month they are on the table like any other rep and counted, because they were active then. From that month on
+  // they are only listed if something was already saved for them in it, and never counted. With no date on file
+  // (anyone marked inactive before the column existed) it is the saved-work rule for every month.
+  const formerThen = (former || []).filter(thenActive);
+  const formerHere = (former || []).filter(p => !thenActive(p) && hasWork(p)).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
   // ── Blocks by department (a TL's reps). ──
   const isLead = (p) => typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role);
   for (const d of depts) {
-    const reps = roster.filter(p => scorecardDeptOf(p) === d.id && !isLead(p));   // a TL's own 1:1 is with an admin — their block below
+    const reps = roster.concat(formerThen).filter(p => scorecardDeptOf(p) === d.id && !isLead(p));   // a TL's own 1:1 is with an admin — their block below
     const gone = formerHere.filter(p => scorecardDeptOf(p) === d.id);
     if (!reps.length && !gone.length) continue;
     const leads = leadsOf(d.id);

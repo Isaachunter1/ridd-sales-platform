@@ -1294,3 +1294,18 @@ Isaac: "My fear is once customers move to no contact, theyll just not get called
 - The open card shows "Call attempts n of 5" with a minus and a plus to correct the count. A real call is still
   logged with No answer.
 - A follow-up missed three times goes back into Eligible, where it used to go to No Contact.
+
+## 2026-12-04 — Scorecards: an inactive rep shows until the month they were marked inactive
+
+Isaac: "just stop displaying them from the current month they were marked as inactive."
+
+- The app did not know WHEN someone went inactive. `db/migrations/20261204_profiles_inactive_at.sql` (code-owner
+  path, Isaac to review and run) adds `profiles.inactive_at`, a trigger that stamps today's date when a user is
+  deactivated and clears it on re-activation, and the column on the `profiles_roster` view for team leads.
+- With a date on file: every month before the inactive month, the rep is on the Scorecards table like any other rep
+  and is counted (they were active then), tagged Inactive. From the inactive month on they are not listed. One
+  exception kept from the entry above: if something was already saved for them in that month (a scorecard, an audit
+  or a written 1:1) they are listed at the foot, uncounted, so saved work is never hidden.
+- With no date on file (everyone marked inactive before the migration runs): unchanged from the entry above, shown
+  only in months where they have saved work. No date is guessed; one can be set by hand in Supabase.
+- Annual view unchanged: inactive reps with scored months are in "No longer active", not ranked.
