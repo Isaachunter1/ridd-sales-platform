@@ -12826,23 +12826,32 @@ const SCORECARD_CALL_RUBRICS = {
       ] },
     ],
   },
+  // Loyalty calls are graded on the Loyalty script pieces, Isaac's lines word for word (Dec 4 2026):
+  // Introduction → Investigation → Empathize → Resolve → Quality Assurance.
+  // WEIGHTS ARE A DRAFT (5/25/15/40/15): Isaac gave the lines, not the weights. The old sheet was Reason Discovery 25,
+  // Value Rebuild 30, Save Attempt 30, Compliance 15.
+  // Grade keys: a line that means the same as an earlier one keeps its key through `k` (discovery.listen,
+  // discovery.ack, compliance.honest), so calls audited before this still show that grade. Earlier lines no longer
+  // asked (value.tied, value.remind, save.offer, save.ask, compliance.process) are not shown; the score saved with an
+  // old audit is untouched unless it is re-saved.
   loyalty: {
     call: [
-      { id: 'discovery', label: 'Reason Discovery', weight: 25, criteria: [
-        { id: 'listen', label: 'Listened & probed WHY they want to cancel' },
-        { id: 'ack',    label: 'Acknowledged the concern before pitching' },
+      { id: 'intro', label: 'Introduction', weight: 5, criteria: [
+        { id: 'greet', label: 'Introduced themselves with their name with RIDD Pest Control' },
+        { id: 'name',  label: 'Asked who they are speaking with and addressed them by name' },
       ] },
-      { id: 'value', label: 'Value Rebuild', weight: 30, criteria: [
-        { id: 'tied',   label: 'Rebuttal tied to their specific reason' },
-        { id: 'remind', label: 'Reminded them of coverage / service history' },
+      { id: 'investigation', label: 'Investigation', weight: 25, criteria: [
+        { id: 'probe', k: 'discovery.listen', label: 'Listened & probed WHY they want to cancel and confirmed the real reason and not just a smokescreen cancel reason' },
       ] },
-      { id: 'save', label: 'Save Attempt', weight: 30, criteria: [
-        { id: 'offer', label: 'Made a real save offer' },
-        { id: 'ask',   label: 'Asked them to stay' },
+      { id: 'empathize', label: 'Empathize', weight: 15, criteria: [
+        { id: 'ack', k: 'discovery.ack', label: 'Acknowledged the concern before pitching' },
       ] },
-      { id: 'compliance', label: 'Compliance', weight: 15, flag: true, criteria: [
-        { id: 'honest',  label: 'No false promises — accurate policy' },
-        { id: 'process', label: 'Followed the cancel / save process' },
+      { id: 'resolve', label: 'Resolve', weight: 40, criteria: [
+        { id: 'proper', label: 'Did the agent provide the proper resolutions? I.e., if the customer was dealing with financial issues, were credits used?' },
+      ] },
+      { id: 'qa', label: 'Quality Assurance', weight: 15, flag: true, criteria: [
+        { id: 'tone',   label: 'No passive aggressive tone was used on the phone call' },
+        { id: 'honest', k: 'compliance.honest', label: 'No false promises were made' },
       ] },
     ],
     accuracy: [
@@ -13048,7 +13057,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: 'var(--accent)' } }, accSc.score == null ? '—' : accSc.score.toFixed(0) + '%')),
         el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))));
     if (callSc.flagged && !onlyAcc) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
-      '⚑ Compliance flag — a compliance criterion is graded No. The call still scores; the flag rides with it.'));
+      '⚑ Flagged — a line in the ⚑ section is graded No. The call still scores; the flag rides with it.'));
     const inp = (key, ph, type) => el('input', {
       type: type || 'text', placeholder: ph, value: meta[key] || '', disabled: ro ? true : null,
       class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full',
@@ -13090,7 +13099,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
     if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...rub.call.map(sec => secBlock(sec, 'call'))));
     if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
       el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
-      el('div', {}, el('div', { class: 'font-bold' }, 'This call closed \u2014 also use it for Accuracy'),
+      el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
         el('div', { class: 'text-[10px] text-muted-' }, 'Grade the account below and this call counts as one of the five accuracy checks too.'))));
     if (!onlyCall || alsoAcc) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {

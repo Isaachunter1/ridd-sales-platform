@@ -1234,3 +1234,24 @@ these lines.
 
 Per Isaac, a second line under Objection Handling (If Necessary): "If there was no clear yes/no, did the rep commit to
 a follow up?" Graded N/A when the call ended in a clear yes or no. Weights unchanged.
+
+## 2026-12-04 — Loyalty call audit lines are Isaac's
+
+Isaac gave the Loyalty script pieces; they replace the old sheet (Reason Discovery, Value Rebuild, Save Attempt,
+Compliance) word for word:
+
+- Introduction: introduced themselves with their name with RIDD Pest Control; asked who they are speaking with and
+  addressed them by name.
+- Investigation: listened & probed WHY they want to cancel and confirmed the real reason and not just a smokescreen
+  cancel reason.
+- Empathize: acknowledged the concern before pitching.
+- Resolve: did the agent provide the proper resolutions? I.e., if the customer was dealing with financial issues, were
+  credits used?
+- Quality Assurance: no passive aggressive tone was used on the phone call; no false promises were made.
+
+**Weights are a draft, not Isaac's: 5 / 25 / 15 / 40 / 15.** He gave the lines only. The old weights were 25/30/30/15.
+A No on a Quality Assurance line flags the call, as Compliance did.
+
+Old audits: the probe, acknowledge and no-false-promises lines keep their saved grades. The value-rebuild and
+save-attempt lines and "followed the cancel / save process" are no longer shown. A saved score does not change unless
+the audit is opened and saved again. Loyalty's accuracy lines are unchanged.
