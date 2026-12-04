@@ -1455,3 +1455,19 @@ Per Isaac.
 ## 2026-12-04 — Audit a Call: "Customer Identifier" box
 
 Per Isaac, the phone box is now "Customer Identifier (Phone #, Customer ID, Plaibook URL, etc.)": one free box for however the lead found the customer. It takes the full width; call type and call reason share the row under it. The scorecard lists show it in a "Customer" column (a link is shown without its https://).
+
+## 2026-12-04 — December's coaching meeting is the annual performance review; Annual switch removed
+
+Isaac: "the coaching meeting in december and december only is the annual performance review ... just get rid of the
+annual toggle and lets just make that coaching meeting in december and december only the annual performance review."
+
+- The Monthly | Annual switch is gone. In a December, the Coaching column is headed "Annual review" and its button
+  opens the annual performance review (the year score, the twelve months, each section's average with a talking
+  point, strengths, areas to grow, goals) in place of the coaching form. Every other month is unchanged.
+- December's coaching slot counts as done when the annual review is written AND the meeting date is filled in on the
+  table, the same rule as every other meeting. The annual review no longer has its own meeting-date field.
+- A coaching write-up already saved for a December is kept in the rep's 1:1 history, but it no longer fills that
+  slot; the annual review does.
+- The year table (twelve months, year score, rank within the department, "No longer active" block) shows under the
+  board when December is the selected month, so the ranking Isaac asked for on Dec 3 is still reachable. Open: Isaac
+  only asked for the switch to go; say if this table should go too.
