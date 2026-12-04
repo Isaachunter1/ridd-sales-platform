@@ -1595,3 +1595,15 @@ Per Isaac ("we dont need those"). Under the month strip, the row of facts (Built
 ## 2026-12-04 — Scorecards table: tick only, date boxes aligned, Rep goals column
 
 Per Isaac. A written-up meeting shows a tick alone (no "Done"). The mark before each date box sits in a fixed-width slot, so the date boxes line up down the Review and Coaching columns whether the mark is a tick, "+ Log", "12d late" or "Missed". A Rep goals column sits between Focus areas and the score: the Rep Goals text from that month's review, two lines at most, the whole text on hover.
+
+## 2026-12-04 — Scorecards: Meetings | Month over month switch
+
+Isaac liked the month-by-month score tables and asked for a switch at the top that swaps the log tables for them,
+instead of stacking them under December's board.
+
+- A two-way switch sits with the department and month pickers: **Meetings** (the log tables: review, coaching, focus
+  areas, rep goals, score) and **Month over month** (per rep: January through November scores, the year score, rank
+  within the department, and the annual review). One shows at a time; the year is the year of the month picked.
+- The year table no longer appears under December's board.
+- This is not the Monthly | Annual switch coming back with its old meaning: the annual review itself is still logged
+  from December's coaching column. The Month over month table also still opens it from a rep's row.

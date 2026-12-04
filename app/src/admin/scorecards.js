@@ -83,6 +83,7 @@ function viewScorecards() {
 
   // The title card is gone (per Isaac, Dec 3 — the tab already says Scorecards): the department and period pickers
   // sit at the right end of the board's summary strip.
+  const momView = state._scorecardView === 'mom';
   const header = (
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
       // Department scope — admins switch between departments; leads and
@@ -97,8 +98,12 @@ function viewScorecards() {
           class: 'rounded-full border px-2.5 py-1 text-[11px] font-semibold',
           style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
         }, deptLabel),
-      // (The Monthly | Annual switch is gone, per Isaac Dec 4: December's coaching meeting is the annual performance review,
-      // and the year table shows under the December board.)
+      // Meetings | Month over month (per Isaac, Dec 4): the same spot shows either the meeting log tables or each rep's
+      // scores month by month for the year of the month picked. (The earlier Monthly | Annual switch went the same day;
+      // the annual review itself is December's coaching column.)
+      el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
+        ...[['log', 'Meetings'], ['mom', 'Month over month']].map(([k2, l2]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', 'aria-pressed': momView === (k2 === 'mom') ? 'true' : 'false',
+          style: momView === (k2 === 'mom') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; if (k2 === 'mom') state._scorecardYearData = {}; mountApp(); } }, l2))),
       el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
         style: { borderColor: 'var(--border-2)' },
@@ -126,10 +131,9 @@ function viewScorecards() {
 
   // The 1:1 accountability board (per Isaac, Nov 9) — src/admin/scorecard-board.js. Meetings first; each row opens
   // its scorecard (the Review's content) and its meeting history.
-  container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls: header, former }));
-  // In December the year table sits under the month: each rep's twelve months, year score and rank (the annual review
-  // itself is logged from December's Annual review column above).
-  if (String(period).slice(5, 7) === '12' && typeof scorecardAnnualBoard === 'function') container.append(scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls: null, year: String(period).slice(0, 4), former }));
+  // One or the other, switched at the top (the year table no longer stacks under December's board).
+  if (momView && typeof scorecardAnnualBoard === 'function') container.append(scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, allProfiles, controls: header, year: String(period).slice(0, 4), former }));
+  else container.append(scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, period, tplFor, upsertCard, allProfiles, controls: header, former }));
   return container;
 }
 
