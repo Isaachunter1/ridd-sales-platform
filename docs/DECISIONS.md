@@ -1719,3 +1719,7 @@ same cancellation reasons visible in field routes").
 ## 2026-12-04 — Proactive Outreach: headline and heart removed
 
 Per Isaac. The "Proactive Outreach" headline inside the tab is gone (the two buttons stay top right), and the heart is off the tab's label.
+
+## 2026-12-04 — Loyalty sheets: line under the title removed
+
+Per Isaac. "How this list is built" and the Results sheet no longer have a description line under their title.

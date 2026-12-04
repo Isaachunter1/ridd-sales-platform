@@ -511,7 +511,7 @@ function openHealthTemplate() {
       style: { width: '24px', height: '24px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', opacity: off ? '.3' : '1' }, onclick: fn }, t);
     modal.append(...[
       el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
-        el('div', {}, el('h2', { class: 'text-xl font-bold' }, 'How this list is built'), el('div', { class: 'text-xs mt-1', style: muted }, 'Proactive Outreach · who is on it, who gets called first, and what each outcome does')),
+        el('h2', { class: 'text-xl font-bold' }, 'How this list is built'),   // (the line under the title is gone, per Isaac Dec 4)
         el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: close }, '×')),
       el('div', { class: 'mb-4' }, lab('Who is on it'),
         el('div', { class: 'flex flex-col gap-1' },
@@ -609,7 +609,7 @@ function openLoyaltyResults(kind, branch) {
       return [...R.values()].sort((a, b) => b.v[0] - a.v[0] || a.who.localeCompare(b.who)).map(o => [o.who, ...o.v]); };
     const kids = [
       el('div', { class: 'flex items-start justify-between gap-4 mb-3' },
-        el('div', {}, el('h2', { class: 'text-xl font-bold' }, (isHealth ? 'Proactive Outreach' : 'Renewals') + ' results'), el('div', { class: 'text-xs mt-1', style: muted }, 'Counted from the calls logged on this tab and the FieldRoutes sync')),
+        el('h2', { class: 'text-xl font-bold' }, (isHealth ? 'Proactive Outreach' : 'Renewals') + ' results'),   // (the line under the title is gone, per Isaac Dec 4)
         el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×')),
       el('div', { class: 'flex items-center gap-2 flex-wrap mb-3' },
         el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', 'aria-label': 'Window', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { win = e.target.value; render(); } }, ...WINS.map(([k, l]) => el('option', { value: k, selected: win === k }, l))),
