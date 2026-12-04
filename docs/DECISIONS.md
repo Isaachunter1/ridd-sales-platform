@@ -1174,3 +1174,176 @@ Per Isaac: the term-end text was cutting the customer's name off and tenure coul
 a line that was being cut). The name now has the top line with the chips and wraps instead of cutting. The line under
 it reads "#id · Office · Tenure: 18mo" on the left and the term end on the right. Tenure is unchanged: months since
 the initial service date of the earliest plan the customer still has (earliest plan of any kind if none is active).
+
+## 2026-12-03 — Renewals card: customer # top right, ACV bottom right
+
+Per Isaac. The customer # moved from the second line to the top right of the card; the plan's annual value moved from
+the service line to the bottom right, beside the phone number, labelled ACV. Same number as before (the plan's ARV),
+only its place and label changed.
+
+## 2026-12-03 — Renewals: Eligible ordered by term end, newest first
+
+Per Isaac: "reach out to the customers that are the newest first and then roll into the older ones."
+
+- Eligible order is now: follow-ups that are due; then customers whose term has not ended yet (they enter the board two
+  months before the end), soonest end first; then customers past their term, most recently ended first.
+- The earlier grouping (first contract ending, just out of contract, later contract ending, long-term) and the
+  "no autopay first" tiebreak are no longer applied. Found while answering this: "first contract" was read as a
+  customer life of 14 months or less, so an 18- or 24-month customer still inside their term ranked below customers
+  already past theirs.
+- Who is on the board did not change: contract plans from two months before the term ends onward, minus renewed
+  customers and anyone 31+ days past due. The cool-down for cards tried in the last two days and the later-follow-up
+  lane are unchanged.
+
+## 2026-12-03 — Renewals: Eligible runs newest onto the board first
+
+Per Isaac: "i want the newest meaning entered 2 month window. We want to proactively call people before we have jumps
+in attrition." This replaces the order in the entry above for the not-yet-ended group.
+
+- Eligible order: follow-ups that are due; then one line by term end, starting with the customer who just entered the
+  two-month window (about two months of term left), through those closer to their end, then those already past it,
+  most recently ended first. Oldest month-to-month customers are last.
+- Who is on the board is unchanged (contract plans from two months before the term ends). Open: Isaac wants this based
+  on the Customer Lifetime chart on the Retention tab; whether the two-month lead is the right one against that chart
+  has not been checked against the numbers yet.
+
+## 2026-12-04 — Inside Sales call audit lines are Isaac's
+
+Isaac gave the lines for each step of the call; they replace the Dec 3 draft word for word:
+
+- Introduction: gave their name and said they were with RIDD Pest Control; got the customer's name and was friendly
+  and attentive from the beginning of the call.
+- Investigation: asked for their address (zip code as a backup); identified their pest concerns.
+- Agenda: asked for their time frame on getting serviced and confirmed with a soft close to commit to scheduling.
+- Service: tied coverage to the customer's needs; coached the customer through features of the service and kept the
+  customer engaged; transitioned into Pricing by confirming the service was what the customer was looking for.
+- Pricing: stated the original price first, the monthly price, then the discount on the initial; offered a multi-year
+  agreement before lowering to 12 months; asked for the sale with a hard close.
+- Objection Handling (if necessary): gave at least 1 rebuttal for any objection.
+- Compliance & Terms: stayed within pricing limits; reviewed pricing, contract length and cancellation fee clearly
+  with no over-promises or commitments.
+
+Weights are unchanged and still a draft (5/20/5/20/15/20/15): Isaac has not set them. Objection Handling is graded
+N/A when there was no objection, which takes its 20% out of that call's score instead of counting against it.
+
+Old audits: a line that means the same keeps its saved grade. Lines no longer asked are not shown. The score saved
+with an old audit does not change on its own; if someone opens an old audit and saves it again, it is re-scored on
+these lines.
+
+## 2026-12-04 — Call audits: follow-up line under Objection Handling
+
+Per Isaac, a second line under Objection Handling (If Necessary): "If there was no clear yes/no, did the rep commit to
+a follow up?" Graded N/A when the call ended in a clear yes or no. Weights unchanged.
+
+## 2026-12-04 — Loyalty call audit lines are Isaac's
+
+Isaac gave the Loyalty script pieces; they replace the old sheet (Reason Discovery, Value Rebuild, Save Attempt,
+Compliance) word for word:
+
+- Introduction: introduced themselves with their name with RIDD Pest Control; asked who they are speaking with and
+  addressed them by name.
+- Investigation: listened & probed WHY they want to cancel and confirmed the real reason and not just a smokescreen
+  cancel reason.
+- Empathize: acknowledged the concern before pitching.
+- Resolve: did the agent provide the proper resolutions? I.e., if the customer was dealing with financial issues, were
+  credits used?
+- Quality Assurance: no passive aggressive tone was used on the phone call; no false promises were made.
+
+**Weights are a draft, not Isaac's: 5 / 25 / 15 / 40 / 15.** He gave the lines only. The old weights were 25/30/30/15.
+A No on a Quality Assurance line flags the call, as Compliance did.
+
+Old audits: the probe, acknowledge and no-false-promises lines keep their saved grades. The value-rebuild and
+save-attempt lines and "followed the cancel / save process" are no longer shown. A saved score does not change unless
+the audit is opened and saved again. Loyalty's accuracy lines are unchanged.
+
+## 2026-12-04 — Loyalty accuracy lines are Isaac's
+
+Loyalty's Accuracy check is now two lines, per Isaac: "Field Routes Account matches what was agreed upon on the
+loyalty call" and "Revhawk Note reflects the call accurately". They replace cancellation reason coded / account notes
+logged / save-back processed. The note line keeps the old notes grade; the other two old lines are no longer shown. A
+saved accuracy score does not change unless the check is opened and saved again.
+
+## 2026-12-04 — Scorecards table: TL line under the department name removed
+
+Per Isaac. The "TL: name · n reps" line under each department header is gone. A department with no team lead assigned still says so.
+
+## 2026-12-04 — Scorecards: reps who went inactive keep the months they were scored
+
+Isaac: "some reps get performance reviews and coaching done but then they go inactive. how do we handle the scorecards
+done for the reps in the months where they WERE active?" Nothing was ever deleted, but an inactive rep was dropped
+from the roster, so their past months could not be seen.
+
+- Monthly: a rep who is now inactive is listed at the foot of their department, marked Inactive, in any month where
+  they have something saved (a scorecard, an audited call or a written 1:1). Their saved work opens as before. They
+  are left out of every count (done, past due, the streak), an unwritten meeting shows a dash and not Missed, and a
+  month with nothing saved for them does not list them.
+- Annual: inactive reps with at least one scored month in the year are in their own "No longer active" block, not
+  ranked.
+- Not covered: a rep who is still active but moved to a role that has no scorecard (for example Inside Sales to door
+  sales). Their old months are still saved but not shown. Open for Isaac.
+
+## 2026-12-04 — Renewals: No Contact column removed; a no-answer stays in Eligible
+
+Isaac: "My fear is once customers move to no contact, theyll just not get called again." Reverses the Nov 11 column.
+
+- No answer adds a call attempt and the card stays in Eligible: bottom of the list for 2 days (the wait that was
+  already there), then back in its place in the order so it is called again. The 5th no answer still moves the
+  customer to Not Interested (back to Eligible after 12 months), as before.
+- Cards that were sitting in No Contact are read as Eligible. Nothing stored was changed or migrated: the saved word
+  is still "No Contact", so the column can be brought back by reading it again.
+- The open card shows "Call attempts n of 5" with a minus and a plus to correct the count. A real call is still
+  logged with No answer.
+- A follow-up missed three times goes back into Eligible, where it used to go to No Contact.
+
+## 2026-12-04 — Scorecards: an inactive rep shows until the month they were marked inactive
+
+Isaac: "just stop displaying them from the current month they were marked as inactive."
+
+- The app did not know WHEN someone went inactive. `db/migrations/20261204_profiles_inactive_at.sql` (code-owner
+  path, Isaac to review and run) adds `profiles.inactive_at`, a trigger that stamps today's date when a user is
+  deactivated and clears it on re-activation, and the column on the `profiles_roster` view for team leads.
+- With a date on file: every month before the inactive month, the rep is on the Scorecards table like any other rep
+  and is counted (they were active then), tagged Inactive. From the inactive month on they are not listed. One
+  exception kept from the entry above: if something was already saved for them in that month (a scorecard, an audit
+  or a written 1:1) they are listed at the foot, uncounted, so saved work is never hidden.
+- With no date on file (everyone marked inactive before the migration runs): unchanged from the entry above, shown
+  only in months where they have saved work. No date is guessed; one can be set by hand in Supabase.
+- Annual view unchanged: inactive reps with scored months are in "No longer active", not ranked.
+
+## 2026-12-04 — Renewals: Hard to Reach stage at 3 call attempts
+
+Isaac: "as soon as a customer reaches like 3 contact attempts, we still add a new stage for like a dont bother too
+much type stage. but i like the cadence of once a call happens it moves down ... and after 2 days we put them back."
+
+- Attempts 1 and 2: unchanged from the entry above. The card stays in Eligible, bottom for 2 days, then back up.
+- At 3 call attempts (`RENEWAL_HARD_AT`) with no follow-up booked, the card sits in a new Hard to Reach column
+  instead of going back into Eligible. It can still be called from there: oldest attempt on top. The 5th no answer
+  moves it to Not Interested, as before.
+- The stage is read from the attempt count, so nothing new is stored. Taking an attempt off with the minus button
+  puts a card back in Eligible. The name "Hard to Reach" is Claude's; Isaac did not name the stage.
+- "Attempts" is the card's existing count, which goes up on every logged outcome, not only on no-answers.
+
+## 2026-12-04 — Renewed cards: chip shows the rep only
+
+Per Isaac, the chip on a confirmed Renewed card reads "✓ Drew" instead of "✓ FieldRoutes · Drew" ("✓ Confirmed" when no rep is on the row). The hover still says it is confirmed in FieldRoutes.
+
+## 2026-12-04 — Renewals: Hard to Reach resets after 6 months
+
+Per Isaac: "lets have it reset after 6 months if they are still active." A Hard to Reach card whose last try is six
+months old (183 days) goes back to Eligible as a fresh card with its attempts at 0, the same way Not Interested does
+after 12 months. The card says "Was hard to reach · last tried <date> · back after 6 months". The stored row is not
+rewritten; the next logged call overwrites it.
+
+"Still active" is not a separate check: the board is rebuilt from the synced subscriptions every time it opens, and a
+card exists only while the customer has a plan that is active (status Active, no cancel date), recurring with ARR,
+not one-time, not Sentricon, has a contract length, is within two months of its term end or past it, has never
+renewed before, and is under 31 days past due. A customer who stops meeting any of these drops off every stage,
+including Hard to Reach, Needs Follow Up and Not Interested.
+
+## 2026-12-04 — Renewals: attempts minus / plus removed
+
+Per Isaac: every outcome already logs the attempt, so the manual -1 / +1 on the open card is gone. The card still shows "Call attempts n of 5", read only. With no minus, a card leaves Hard to Reach only by an outcome (follow-up, renewed, not interested), the 5th no answer, or the 6-month reset.
+
+## 2026-12-04 — Renewals: Hard to Reach returns after 3 months, not 6
+
+Per Isaac: a Hard to Reach card stays there until 3 months (91 days) have passed since its last try, then goes back to Eligible with a clean attempt count. Replaces the 6 months set earlier the same day. Nothing else about the stage changed: it can still be opened and called, and the 5th no answer still moves it to Not Interested.
