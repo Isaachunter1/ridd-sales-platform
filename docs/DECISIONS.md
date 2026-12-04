@@ -1540,3 +1540,137 @@ when a November card is next saved, so a November card nobody opens shows its ol
 ## 2026-12-04 — Review Overview: totals at the right of both score rows
 
 Per Isaac. "How the score adds up" now ends with the month's total, right-justified. Last month's total moved to the same spot on its row (with its change arrow), so the two totals line up.
+
+## 2026-12-04 — Review Overview: Focus Area Specifics and Rep Goals
+
+Per Isaac. "Anything else" is renamed "Focus Area Specifics", hint "Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc." It is the same saved note as before, so earlier text shows there. A new "Rep Goals" box sits under it for specific goals; it is saved in the review's notes under a "Rep Goals:" heading (no table change) and shows on the scorecard with the rest of the review notes.
+
+## 2026-12-04 — 1:1 pop-up: past meetings show the month's scores in place of Edit / Delete
+
+Per Isaac. Each past meeting in the list now shows, on the right of its header, a box per scorecard metric with that
+month's score (Close % or Save %, Call Audits, Accuracy, Attendance) and the Total (with the change against the
+review before it). Edit and Delete are gone from the card: a lead opens a past meeting by clicking its card, and
+Delete is a link beside Cancel on the form it opens. Scores come from the month's scorecard as loaded, or for a month
+that is not loaded, from what was saved for it; a metric with nothing saved shows a dash.
+
+## 2026-12-04 — Coaching session form: the review, read-only, and one touch-base box
+
+Isaac: the coaching session is "just a touching base on those things so most of this pop up box should just pull over
+from the review card".
+
+- The top of the form is the performance review, read-only: the month's score per metric and the total, the focus
+  areas, Focus Area Specifics, Rep Goals, each metric's overview note, the wins, and any action items an older review
+  carries.
+- Below it is one box, "Touch-base notes", then Save. "Wins since last time" and the focus-area / action-item list
+  are gone from the coaching form. What an earlier coaching session saved in them is kept in its row and still shows
+  in the meeting history; nothing was deleted.
+- "What we worked on" is the same saved field as Touch-base notes, so earlier coaching notes open in it.
+
+## 2026-12-04 — A month's review scores the month before; the annual score is January through November
+
+Isaac confirmed both: "the reviews in the current month are from the prior month", and for annual reviews "It will
+really be January through November since December is the month we will do the APRs".
+
+**Reviews.** The month on the Scorecards table is the month the meetings are held in.
+- From December 2026 on, that month's review (due the 10th) scores the month BEFORE. "+ Log" in December's Review
+  column opens the review on November's numbers; the column is headed "Review of Nov", the Score column "Nov score",
+  and a rep's row or a Done pill opens November's scorecard. The coaching session (due the 25th) follows up on that
+  review. The "+ Performance review" button in the 1:1 pop-up does the same.
+- Nothing about what is stored changed: a review row's `period` was always the month it scores. Only which table
+  month it counts for changed (`reviewBoardMonth`): reviews of October 2026 and earlier stay in the month they
+  scored; a review of November written in December or later is December's review; one written during November is
+  November's.
+- **Needs a look by the leads:** a review saved this week against DECEMBER's numbers (the form opened on December
+  before this change) is a review of December, so it now belongs to January 2027 and December's Review cell is open
+  again for that rep. Open it from January and delete it, or leave it and redo December's review on November.
+- The table loads two months of scorecards now (the month shown and the one its review scores).
+
+**Annual.** The year score, the section averages, the year table and the annual review use January through November
+(11 months). December is not part of the year. Halves read Jan–Jun and Jul–Nov.
+
+## 2026-12-04 — Annual review: facts row and "not finalized" warning removed
+
+Per Isaac ("we dont need those"). Under the month strip, the row of facts (Built on, Finalized, Jan–Jun, Jul–Nov, Best month, Lowest month, 1:1s written up) and the amber "month is not finalized" box are gone. A month that is not finalized is still drawn with a dashed border in the strip.
+
+## 2026-12-04 — Scorecards table: tick only, date boxes aligned, Rep goals column
+
+Per Isaac. A written-up meeting shows a tick alone (no "Done"). The mark before each date box sits in a fixed-width slot, so the date boxes line up down the Review and Coaching columns whether the mark is a tick, "+ Log", "12d late" or "Missed". A Rep goals column sits between Focus areas and the score: the Rep Goals text from that month's review, two lines at most, the whole text on hover.
+
+## 2026-12-04 — Scorecards: Meetings | Month over month switch
+
+Isaac liked the month-by-month score tables and asked for a switch at the top that swaps the log tables for them,
+instead of stacking them under December's board.
+
+- A two-way switch sits with the department and month pickers: **Meetings** (the log tables: review, coaching, focus
+  areas, rep goals, score) and **Month over month** (per rep: January through November scores, the year score, rank
+  within the department, and the annual review). One shows at a time; the year is the year of the month picked.
+- The year table no longer appears under December's board.
+- This is not the Monthly | Annual switch coming back with its old meaning: the annual review itself is still logged
+  from December's coaching column. The Month over month table also still opens it from a rep's row.
+
+## 2026-12-04 — Scorecards switch reads Meetings | Scores
+
+Per Isaac, "Month over month" is renamed "Scores". Same view.
+
+## 2026-12-04 — Attendance: days worked defaults to the rep's days on the Calendar
+
+Isaac: "fill in by default what we have on the calendar to show the amount of days worked ... so the TL's dont have
+to go look for it".
+
+- "Days worked this month" on the review's Attendance step now starts at the number of days the rep has a shift on
+  the app's Calendar that month (one per calendar day; a company holiday counts only when the shift is marked to work
+  it). The lead can still change it, and "Back to n" returns to the Calendar's number. When the Calendar has nothing
+  for that rep and month, it falls back to the Mon-Sat count as before, and the box says which one it is using.
+- Applies from November 2026 (`SCORECARD_CAL_DAYS_FROM`); October and earlier keep the Mon-Sat count they were scored
+  with.
+- **Effect on scores:** the day count only sets what a tardy costs (100 ÷ days). A rep scheduled 21 days pays 4.8 per
+  tardy where the 25-day Mon-Sat count gave 4.0, so a November or December attendance score with tardies on it moves
+  slightly, including on a card already finalized. A card where the lead typed the days is not touched.
+- The Calendar holds scheduled days, not days actually worked: a day off that was never taken off the Calendar still
+  counts until the lead lowers the number.
+
+## 2026-12-04 — Attendance: a tardy is a flat −2
+
+Isaac: "lets do -2 for a tardy". A tardy used to cost one day's share of the month (100 ÷ days worked: about −4 in a
+full month, more for a rep scheduled fewer days). It is now a flat −2 for every rep, like same-day call-outs (−10)
+and left / late over an hour (−5).
+
+- Applies from November 2026 (`TARDY_FLAT_FROM`), the month under review. October and earlier keep the rule they were
+  scored with. A November card with tardies on it scores higher than before, including one already finalized.
+- The default templates carry the new rule, and a saved template still on the old default follows. A tardy rule an
+  admin set by hand in Settings → Scorecards to anything else is left alone and applies to every month.
+- "Days worked this month" (filled from the Calendar) stays on the Attendance step for the conversation. With all
+  three deductions flat it no longer changes the score, and the step says so.
+
+## 2026-12-04 — Scorecard pop-up: score top right, "1:1 history" button removed
+
+Per Isaac. The month's score and its label moved to the top right of the scorecard pop-up, beside the close button, where the "1:1 history" button was. The button is gone; a rep's past meetings are still listed under the form when a review or coaching session is opened from the scorecard ("Edit in the review") or from the table ("+ Log"). A part-filled card still says how much of it is filled in.
+
+## 2026-12-04 — Scorecards lock by themselves; the Finalize & Lock button is gone
+
+Isaac: "just make it automatic but im fine if we can make post-edits".
+
+- **No button.** A scorecard locks when the review's meeting date is entered on the Scorecards table (the scorecard
+  that review scored, i.e. the month before). The lock is stamped with the date and who entered it.
+- **Edits after the lock are allowed.** Anyone who can score the card (its team lead or an admin; it was admins only)
+  sees "Unlock to edit" on a locked scorecard. It locks again when the pop-up is closed, as long as the meeting date
+  is still on the table. Clearing the meeting date does not unlock a scorecard.
+- A locked scorecard is still read-only until unlocked, and the calculated close / save rate is still not written
+  over on a locked card.
+- Saving a review now says the scorecard locks when the meeting date is entered.
+
+## 2026-12-04 — Loyalty Audit a Call: call type pick list
+
+Per Isaac, Loyalty's call type is a pick list: In Contract Call; Out of Contract Call (Includes Loyalty Renewal); Inbound Renewal Call (Includes Service Pro Upsell Renewal); Outbound Renewal Call; Current Customer Upsell. All five are graded on the Loyalty script for now; like Inside Sales, a type can be given its own script later. A call type typed by hand on an older audit stays as an extra choice.
+
+## 2026-12-04 — Loyalty call types without the word "Call"
+
+Per Isaac: In Contract; Out of Contract (Includes Loyalty Renewal); Inbound Renewal (Includes Service Pro Upsell Renewal); Outbound Renewal; Current Customer Upsell. An audit saved under one of the names with "Call" in it opens under the new name.
+
+## 2026-12-04 — Loyalty Audit a Call: call reason hint
+
+Per Isaac, the Call reason box on the Loyalty sheet hints "Renewal, Save, Upsell, etc." Inside Sales keeps "pest, rodent, german roach, etc."
+
+## 2026-12-04 — Review, Save % step: overview hint
+
+Per Isaac, the Overview box on the Save % step hints "Plaibook AI Overview", the same as Close %.

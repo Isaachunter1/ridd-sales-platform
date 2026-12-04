@@ -12482,7 +12482,7 @@ const SCORECARD_DEFAULT_TEMPLATE = {
     //   unit: 'percent' → deduction = count × weight (flat %)
     // Final score = max(0, 100 − Σ deductions).
     penalties: [
-      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'days',    weightDays: 1 },
+      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'percent', weight: 2  },   // flat -2 each (per Isaac, Dec 4 2026); was one day's share of the month. See attendancePenaltyAt.
       { id: 'sameDayCallout',    label: 'Same-Day Call Outs',   unit: 'percent', weight: 10 },
       { id: 'leftLateOver1Hour', label: 'Left / Late > 1 Hour', unit: 'percent', weight: 5  },
     ],
@@ -12525,7 +12525,7 @@ const SCORECARD_LOYALTY_DEFAULT_TEMPLATE = {
   attendance: {
     workingDays: null,
     penalties: [
-      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'days',    weightDays: 1 },
+      { id: 'tardyLate',         label: 'Tardies / Lates',      unit: 'percent', weight: 2  },   // flat -2 each (per Isaac, Dec 4 2026); was one day's share of the month. See attendancePenaltyAt.
       { id: 'sameDayCallout',    label: 'Same-Day Call Outs',   unit: 'percent', weight: 10 },
       { id: 'leftLateOver1Hour', label: 'Left / Late > 1 Hour', unit: 'percent', weight: 5  },
     ],
@@ -12589,6 +12589,9 @@ function getScorecardTemplate(dept = 'inside_sales') {
     merged.attendance = {
       ...merged.attendance,
       penalties: merged.attendance.penalties.map(p => {
+        // A tardy is a flat -2 (per Isaac, Dec 4 2026). A saved template still carrying the old default (one day's share
+        // of the month) follows; a tardy rule someone set by hand to anything else is left alone.
+        if (p && p.id === 'tardyLate' && p.unit === 'days' && Number(p.weightDays) === 1) { const q = { ...p, unit: 'percent', weight: 2 }; delete q.weightDays; return q; }
         if (p && p.unit) return p; // already migrated
         const d = defaultsById[p.id];
         if (d) return { ...p, unit: d.unit, weight: d.weight, weightDays: d.weightDays };
@@ -12732,9 +12735,24 @@ function computeScorecardScore(card, tpl, periodKey, profileId) {
 // Resolve the working-days denominator for a period. User override on
 // the card wins; otherwise we compute Mon–Sat days from the period;
 // otherwise the template default; otherwise 22 as last resort.
+// Days the rep was SCHEDULED in the month, from the app's own Calendar (per Isaac, Dec 4: "fill in by default what we
+// have on the calendar ... so the TL's dont have to go look for it"). One per calendar day with a shift for the rep;
+// a company holiday counts only when the shift is marked to work it, the same rule the Calendar uses. 0 when the
+// Calendar has nothing for that rep and month.
+const SCORECARD_CAL_DAYS_FROM = '2026-11';   // months before this keep the Mon-Sat count they were scored with
+function scorecardCalendarDays(profileId, periodKey) {
+  if (!profileId || !/^\d{4}-\d{2}$/.test(String(periodKey || '')) || !Array.isArray(state.shifts)) return 0;
+  const days = new Set();
+  for (const sh of state.shifts) { if (!sh || sh.rep_id !== profileId || String(sh.date || '').slice(0, 7) !== periodKey) continue;
+    if (typeof companyHolidayFor === 'function' && companyHolidayFor(sh.date) && !sh.holiday_ok) continue;
+    days.add(sh.date); }
+  return days.size;
+}
 function resolveWorkingDays(att, tplAtt, periodKey, profileId) {
   const override = Number(att && att.workingDays);
   if (Number.isFinite(override) && override > 0) return override;
+  // Default: the days on the Calendar for this rep and month (from November 2026), else the Mon-Sat count below.
+  if (String(periodKey || '') >= SCORECARD_CAL_DAYS_FROM) { const sched = scorecardCalendarDays(profileId, periodKey); if (sched > 0) return sched; }
   const dynamic = workingDaysForPeriod(periodKey, typeof roleStartForProfileId === 'function' ? roleStartForProfileId(profileId) : '');
   if (dynamic > 0) return dynamic;
   const tplDefault = Number(tplAtt && tplAtt.workingDays);
@@ -12742,11 +12760,22 @@ function resolveWorkingDays(att, tplAtt, periodKey, profileId) {
   return 22;
 }
 
+// The tardy rule by month. Isaac moved a tardy from "one day's share of the month" (100 ÷ days worked, about -4, and
+// more for a rep scheduled fewer days) to a flat -2 on Dec 4 2026: the same cost for every rep, like the other two
+// deductions. It applies from November 2026, the month under review at the time; October and earlier keep the rule
+// they were scored with. Only the default tardy rule is switched: one an admin customised applies to every month.
+const TARDY_FLAT_FROM = '2026-11';
+function attendancePenaltyAt(p, periodKey) {
+  const ym = String(periodKey || '');
+  if (p && p.id === 'tardyLate' && p.unit === 'percent' && Number(p.weight) === 2 && ym && ym < TARDY_FLAT_FROM) return { ...p, unit: 'days', weightDays: 1 };
+  return p;
+}
 function computeAttendanceScore(att, tplAtt, periodKey, profileId) {
   const workingDays = resolveWorkingDays(att, tplAtt, periodKey, profileId);
   if (workingDays <= 0) return 0;
   let deduction = 0;
-  for (const p of (tplAtt.penalties || [])) {
+  for (const p0 of (tplAtt.penalties || [])) {
+    const p = attendancePenaltyAt(p0, periodKey);
     const n = Number((att && att[p.id]) || 0);
     if (!n) continue;
     if (p.unit === 'percent') {
@@ -12877,6 +12906,12 @@ function callAuditKey(sec, c) { return c.k || (sec.id + '.' + c.id); }
 // callByType: { '<type>': [sections] }. Until Isaac gives the upsell and renewal scripts there is none, and every
 // type is graded on the New Customer script (the department's `call`).
 const CALL_AUDIT_TYPES = ['New Customer', 'Existing Customer Upsell', 'Renewal'];
+// Loyalty's call types (per Isaac, Dec 4 2026), word for word. Like Inside Sales, a type can carry its own script through
+// the department's `callByType`; none is defined yet, so every Loyalty type is graded on the Loyalty script.
+// ("Call" dropped from the names the same day, per Isaac. An audit saved under a name with "Call" in it reads as the new name.)
+const CALL_AUDIT_TYPES_LOYALTY = ['In Contract', 'Out of Contract (Includes Loyalty Renewal)', 'Inbound Renewal (Includes Service Pro Upsell Renewal)', 'Outbound Renewal', 'Current Customer Upsell'];
+const _callAuditTypeNow = (t) => { const n = String(t || '').replace(/ Call( \(|$)/, '$1'); return CALL_AUDIT_TYPES_LOYALTY.includes(n) ? n : String(t || ''); };
+const callAuditTypesFor = (dept) => (dept === 'loyalty' ? CALL_AUDIT_TYPES_LOYALTY : CALL_AUDIT_TYPES);
 function callAuditSections(dept, kind, callType) {
   const R = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
   if (kind === 'call' && callType && R.callByType && Array.isArray(R.callByType[callType])) return R.callByType[callType];
@@ -12916,8 +12951,12 @@ function callAuditRollup(profileId, period) {
 async function loadScorecardCloud(period) {
   if (typeof DEMO !== 'undefined' && DEMO) return;
   if (typeof supabase === 'undefined' || !supabase) return;
-  if (state._scorecardCloudFor === period || state._scorecardCloudLoading) return;
-  state._scorecardCloudLoading = true;
+  // Loaded per month, and more than one month at a time: the Scorecards table needs the month on screen and the month
+  // its review scores (the one before). Clearing state._scorecardCloudFor (refresh, month change) drops them all.
+  if (state._scorecardCloudFor == null) { state._scorecardCloudDone = {}; state._scorecardCloudFor = 'loaded'; }
+  const _done = state._scorecardCloudDone || (state._scorecardCloudDone = {}), _busy = state._scorecardCloudBusy || (state._scorecardCloudBusy = {});
+  if (!period || _done[period] || _busy[period]) return;
+  _busy[period] = true;
   try {
     const [cards, audits] = await Promise.all([
       supabase.from('scorecard_cards').select('*').eq('period', period),
@@ -12941,9 +12980,9 @@ async function loadScorecardCloud(period) {
         (state._scorecardAudits[k] = state._scorecardAudits[k] || []).push(a);
       }
     }
-    state._scorecardCloudFor = period;
+    _done[period] = true;
   } catch (e) { console.warn('scorecard cloud load failed', e); }
-  state._scorecardCloudLoading = false;
+  delete _busy[period];
   if (state.view === 'scorecards') mountApp();
 }
 
@@ -13041,7 +13080,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
   overlay.append(modal);
   const rub = SCORECARD_CALL_RUBRICS[dept] || SCORECARD_CALL_RUBRICS.inside_sales;
   const meta = existing
-    ? { reason: (existing.grades && typeof existing.grades === 'object' && existing.grades._reason) || '', call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: existing.call_type || '', outcome: existing.outcome || '', notes: existing.notes || '' }
+    ? { reason: (existing.grades && typeof existing.grades === 'object' && existing.grades._reason) || '', call_date: String(existing.call_date || '').slice(0, 10), call_ref: existing.call_ref || '', customer_ref: existing.customer_ref || '', call_type: _callAuditTypeNow(existing.call_type), outcome: existing.outcome || '', notes: existing.notes || '' }
     : { reason: '', call_date: new Date().toISOString().slice(0, 10), call_ref: '', customer_ref: '', call_type: '', outcome: '', notes: '' };
   const grades = existing && existing.grades && typeof existing.grades === 'object' ? { ...existing.grades } : {};
   const ro = !!(existing && readOnly);
@@ -13092,12 +13131,12 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
       // on an older audit is kept on the row, just not asked for).
       // One box for however the lead found the customer (per Isaac, Dec 4): a phone #, a customer ID, a Plaibook link.
       el('div', { style: { gridColumn: 'span 2' } }, inp('call_ref', 'Customer Identifier (Phone #, Customer ID, Plaibook URL, etc.)')),
-      // Call type: a pick list for Inside Sales (the script can differ by type); Loyalty keeps its free-text box.
-      dept === 'loyalty' ? inp('call_type', 'Call type (e.g. Cancel request, Save, Resign)')
-        : el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, disabled: ro ? true : null, 'aria-label': 'Call type',
+      // Call type: a pick list for both departments, each with its own types (the script can differ by type).
+      (() => { const TYPES = callAuditTypesFor(dept);
+        return el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, disabled: ro ? true : null, 'aria-label': 'Call type',
             onchange: (e) => { meta.call_type = e.target.value; render(); } },
-            el('option', { value: '' }, 'Call type\u2026'), ...(meta.call_type && !CALL_AUDIT_TYPES.includes(meta.call_type) ? [meta.call_type] : []).concat(CALL_AUDIT_TYPES).map(o => el('option', { value: o, selected: meta.call_type === o }, o))),
-      inp('reason', 'Call reason (pest, rodent, german roach, etc.)')));
+            el('option', { value: '' }, 'Call type\u2026'), ...(meta.call_type && !TYPES.includes(meta.call_type) ? [meta.call_type] : []).concat(TYPES).map(o => el('option', { value: o, selected: meta.call_type === o }, o))); })(),
+      inp('reason', dept === 'loyalty' ? 'Call reason (Renewal, Save, Upsell, etc.)' : 'Call reason (pest, rodent, german roach, etc.)')));
     const secBlock = (sec, kind) => el('div', { class: 'mb-3' },
       el('div', { class: 'flex items-center justify-between mb-1' },
         el('div', { class: 'text-[11px] font-bold uppercase tracking-wider' }, sec.label + (sec.flag ? ' ⚑' : '')),
