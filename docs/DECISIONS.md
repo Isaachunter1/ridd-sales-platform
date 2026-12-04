@@ -1666,3 +1666,7 @@ Per Isaac, Loyalty's call type is a pick list: In Contract Call; Out of Contract
 ## 2026-12-04 — Loyalty call types without the word "Call"
 
 Per Isaac: In Contract; Out of Contract (Includes Loyalty Renewal); Inbound Renewal (Includes Service Pro Upsell Renewal); Outbound Renewal; Current Customer Upsell. An audit saved under one of the names with "Call" in it opens under the new name.
+
+## 2026-12-04 — Loyalty Audit a Call: call reason hint
+
+Per Isaac, the Call reason box on the Loyalty sheet hints "Renewal, Save, Upsell, etc." Inside Sales keeps "pest, rodent, german roach, etc."

@@ -13136,7 +13136,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
         return el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, disabled: ro ? true : null, 'aria-label': 'Call type',
             onchange: (e) => { meta.call_type = e.target.value; render(); } },
             el('option', { value: '' }, 'Call type\u2026'), ...(meta.call_type && !TYPES.includes(meta.call_type) ? [meta.call_type] : []).concat(TYPES).map(o => el('option', { value: o, selected: meta.call_type === o }, o))); })(),
-      inp('reason', 'Call reason (pest, rodent, german roach, etc.)')));
+      inp('reason', dept === 'loyalty' ? 'Call reason (Renewal, Save, Upsell, etc.)' : 'Call reason (pest, rodent, german roach, etc.)')));
     const secBlock = (sec, kind) => el('div', { class: 'mb-3' },
       el('div', { class: 'flex items-center justify-between mb-1' },
         el('div', { class: 'text-[11px] font-bold uppercase tracking-wider' }, sec.label + (sec.flag ? ' ⚑' : '')),
