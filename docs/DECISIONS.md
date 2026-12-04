@@ -1262,3 +1262,7 @@ Loyalty's Accuracy check is now two lines, per Isaac: "Field Routes Account matc
 loyalty call" and "Revhawk Note reflects the call accurately". They replace cancellation reason coded / account notes
 logged / save-back processed. The note line keeps the old notes grade; the other two old lines are no longer shown. A
 saved accuracy score does not change unless the check is opened and saved again.
+
+## 2026-12-04 — Scorecards table: TL line under the department name removed
+
+Per Isaac. The "TL: name · n reps" line under each department header is gone. A department with no team lead assigned still says so.

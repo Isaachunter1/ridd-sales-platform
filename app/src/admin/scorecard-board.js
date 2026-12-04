@@ -150,7 +150,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const table = (reps, deptOf) => el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '880px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
   const blockHead = (title, sub, ids) => { const c = meetingCompletion(ids, ym);
     return el('div', { class: 'px-4 py-2.5 flex items-center gap-3 flex-wrap' },
-      el('div', { class: 'min-w-0' }, el('div', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px]', style: muted }, sub)),
+      el('div', { class: 'min-w-0' }, el('div', { class: 'text-base font-bold' }, title), sub ? el('div', { class: 'text-[11px]', style: muted }, sub) : null),
       el('div', { class: 'ml-auto flex items-center gap-3 flex-wrap' },
         el('div', { class: 'text-[12px] font-bold tabular-nums whitespace-nowrap', style: { color: c.pct == null ? 'var(--text)' : c.pct >= 0.999 ? C.done : c.late ? C.late : C.due }, title: '1:1s done this month (written up and met), of the two each rep owes' }, c.done + ' of ' + c.owed + ' done'),
         streak(ids))); };
@@ -181,7 +181,8 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     const order = (p) => { const s = meetingMonthStatus(p.id, ym); const w = (x) => x.st === 'late' || x.st === 'missed' ? 0 : x.st === 'due' ? 1 : x.st === 'done' ? 3 : 2; return Math.min(w(s.review), w(s.coaching)); };
     reps.sort((a, b) => order(a) - order(b) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
     out.append(el('div', { class: 'card overflow-hidden' },
-      blockHead(d.label, (leads.length ? 'TL: ' + leads.map(l => l.full_name).join(', ') : 'No team lead assigned — give someone the TL role in Settings → Users') + ' · ' + reps.length + ' rep' + (reps.length === 1 ? '' : 's'), reps.map(p => p.id)),
+      // (The "TL: name \u00b7 n reps" line under the department name is gone, per Isaac Dec 4. A department with no team lead still says so.)
+      blockHead(d.label, leads.length ? '' : 'No team lead assigned \u2014 give someone the TL role in Settings \u2192 Users', reps.map(p => p.id)),
       table(reps, () => d.id)));
   }
 
