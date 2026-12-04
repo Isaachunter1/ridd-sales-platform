@@ -1014,7 +1014,7 @@ function reportingRenewals(srcRows, opts) {
     if (!isActive(r) || !r.customer_id || !renewedCust.has(r.customer_id) || _seenCrm.has(r.customer_id)) return;
     if (!RENEWAL_SRC_RE.test(String(r.subscription_source || ''))) return;
     _seenCrm.add(r.customer_id);
-    crmRenewed.push({ id: r.customer_id, name: _custDisplayName(r), office: r.office_name || '—', phone: r.phone || '', svc: r.subscription, arv: Number(r.annual_recurring_value) || 0, len: Number(r.agreement_length) || 0, mo: 0, toGo: 0, pastBy: 0, autopay: true, pastDue: 0, crm: true, since: r.sold_date || '' });
+    crmRenewed.push({ id: r.customer_id, name: _custDisplayName(r), office: r.office_name || '—', phone: r.phone || '', svc: r.subscription, arv: Number(r.annual_recurring_value) || 0, len: Number(r.agreement_length) || 0, mo: 0, toGo: 0, pastBy: 0, autopay: true, pastDue: 0, crm: true, since: r.sold_date || '', soldBy: String(r.sold_by || '').trim() });
   });
   crmRenewed.sort((a, b) => String(b.since).localeCompare(String(a.since)));
 
@@ -1185,7 +1185,7 @@ function reportingRenewals(srcRows, opts) {
             el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
             x.crm ? null : _renewalClaimChip(x.id),
             verifyChip(x, g),
-            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : 'CRM')   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
+            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + x.soldBy.split(/\s+/)[0] : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
               : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
           el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + x.id + ' \u00b7 ' + _titleCaseWords(x.office) + (x.svc ? ' \u00b7 ' + x.svc : '')),
           (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
