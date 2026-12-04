@@ -1194,3 +1194,15 @@ Per Isaac: "reach out to the customers that are the newest first and then roll i
 - Who is on the board did not change: contract plans from two months before the term ends onward, minus renewed
   customers and anyone 31+ days past due. The cool-down for cards tried in the last two days and the later-follow-up
   lane are unchanged.
+
+## 2026-12-03 — Renewals: Eligible runs newest onto the board first
+
+Per Isaac: "i want the newest meaning entered 2 month window. We want to proactively call people before we have jumps
+in attrition." This replaces the order in the entry above for the not-yet-ended group.
+
+- Eligible order: follow-ups that are due; then one line by term end, starting with the customer who just entered the
+  two-month window (about two months of term left), through those closer to their end, then those already past it,
+  most recently ended first. Oldest month-to-month customers are last.
+- Who is on the board is unchanged (contract plans from two months before the term ends). Open: Isaac wants this based
+  on the Customer Lifetime chart on the Retention tab; whether the two-month lead is the right one against that chart
+  has not been checked against the numbers yet.
