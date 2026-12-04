@@ -13060,10 +13060,11 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
         el('h2', { class: 'text-xl font-bold' }, onlyAcc ? (existing ? 'Accuracy Check' : 'Check an Account') : existing ? 'Call Audit' : 'Audit a Call'),
         el('div', { class: 'text-xs text-muted- mt-1' }, (profile.full_name || 'Agent') + ' · ' + period + (_by ? ' · audited by ' + _by : '') + (ro ? ' · view only' : ''))),
       el('div', { class: 'flex items-center gap-3' },
-        onlyAcc ? null : el('div', { class: 'text-right' },
+        // Nothing shows here until a line is graded (per Isaac, Dec 4: no dash under "Call" on an empty sheet); then the score.
+        onlyAcc || callSc.score == null ? null : el('div', { class: 'text-right' },
           el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Call'),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: 'var(--accent)' } }, callSc.score == null ? '—' : callSc.score.toFixed(0) + '%')),
-        onlyCall ? null : el('div', { class: 'text-right' },
+        (onlyCall && !alsoAcc) || accSc.score == null ? null : el('div', { class: 'text-right' },
           el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Accuracy'),
           el('div', { class: 'text-lg font-black tabular-nums', style: { color: 'var(--accent)' } }, accSc.score == null ? '—' : accSc.score.toFixed(0) + '%')),
         el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))));
