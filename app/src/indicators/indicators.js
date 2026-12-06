@@ -363,6 +363,25 @@ function _pacerWeek(R, win, goalFn, byDay) {
 // range's share of the department goal (Settings → Goals — its month-by-month allocation, spread over the
 // month's work days), with the same one line as the Me pacer (to go today / per work day needed / hit / missed)
 // and the annual goal kept underneath. Office Staff: New + Renewal bars; Sales Reps / Technicians: one bar.
+// Office Staff day weights from the Calendar (per Isaac, Dec 6 — "rely on the calendar to divvy out the weight"): a full
+// staff works weekdays and one or two reps work weekends, so a day's share of the month's goal is the reps scheduled
+// that day ÷ every rep-day scheduled in the month. New revenue reads the Inside Sales schedule, Renewal the Loyalty one.
+// A shift on a company holiday counts only when it was put there on purpose (holiday_ok), as on the scorecards.
+// From December 2026, and only for a month that has a schedule; any other month keeps Monday to Friday.
+const OFFICE_GOAL_CAL_FROM = '2026-12';
+function officeCalRepsOn(iso, dept) {
+  const SH = Array.isArray(state.shifts) ? state.shifts : [];
+  let M = officeCalRepsOn._m;
+  if (!M || M.src !== SH || M.n !== SH.length) {
+    const idx = new Map();
+    for (const sh of SH) { if (!sh || !sh.rep_id || !sh.date) continue;
+      if (typeof companyHolidayFor === 'function' && companyHolidayFor(sh.date) && !sh.holiday_ok) continue;
+      const k = (sh.department === 'loyalty' ? 'loyalty' : 'inside_sales') + '|' + String(sh.date).slice(0, 10);
+      let set = idx.get(k); if (!set) idx.set(k, set = new Set()); set.add(sh.rep_id); }
+    M = officeCalRepsOn._m = { src: SH, n: SH.length, idx };
+  }
+  const set = M.idx.get(dept + '|' + iso); return set ? set.size : 0;
+}
 function deptRangePacer(dept) {
   let R = _pacerRange(), _weekOf = false;
   const _wt = dept === 'd2d' ? 'd2d' : dept === 'techs' ? 'techs' : 'office';
@@ -381,7 +400,20 @@ function deptRangePacer(dept) {
   // Work days per month / per year counted once, not once per day of the range (speed pass, Nov 2).
   const _wdMemo = new Map();
   const _wd = (k, a, b) => { let v = _wdMemo.get(k); if (v === undefined) { v = goalWorkDays(_wt, a, b); _wdMemo.set(k, v); } return v; };
+  const _iso = (y, mi, dd) => y + '-' + String(mi + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+  const _calDept = (def) => def.key === 'renewal' ? 'loyalty' : 'inside_sales';
+  // Rep-days scheduled in a month (0 = no schedule for it, or before the Calendar rule starts: weekdays apply).
+  const _calMonth = (y, mi, def) => { if (!isOffice || _iso(y, mi, 1).slice(0, 7) < OFFICE_GOAL_CAL_FROM) return 0;
+    const k = 'cal' + def.key + y + '-' + mi; let v = _wdMemo.get(k);
+    if (v === undefined) { v = 0; const n = new Date(y, mi + 1, 0).getDate(), dp = _calDept(def); for (let dd = 1; dd <= n; dd++) v += officeCalRepsOn(_iso(y, mi, dd), dp); _wdMemo.set(k, v); }
+    return v; };
+  let _calUsed = false;
   const dayGoal = (d, def) => {
+    const cm = _calMonth(d.getFullYear(), d.getMonth(), def);
+    if (cm > 0) { _calUsed = true; const mi = d.getMonth(), y = d.getFullYear(), w = officeCalRepsOn(_iso(y, mi, d.getDate()), _calDept(def)); if (!w) return 0;
+      // The month's dollars are what they were (its allocation, or its weekday share of the annual goal); only the split inside the month changes.
+      const amt = def.monthly ? (Number(def.monthly[mi]) || 0) : def.annual * (_wd(y + '-' + mi, new Date(y, mi, 1), new Date(y, mi + 1, 0)) || 0) / (_wd('year', yearWin.start, yearWin.end) || 1);
+      return amt * w / cm; }
     if (!goalIsWorkDay(_wt, d)) return 0;
     if (def.monthly) { const mi = d.getMonth(), y = d.getFullYear(); const n = _wd(y + '-' + mi, new Date(y, mi, 1), new Date(y, mi + 1, 0)) || 1; return (Number(def.monthly[mi]) || 0) / n; }
     const n = _wd('year', yearWin.start, yearWin.end) || 1; return def.annual / n;
@@ -430,11 +462,11 @@ function deptRangePacer(dept) {
       S.over = over; S.elapsed = over || before > 0 || live > 0;
       S.need = p.need; S.left = p.left;
       S.tickLabel = todayIn && !over ? _pacerClock(new Date()) : '';
-      S.tip = R.label + ': ' + fmt.usd0(goal) + ' goal — the ' + fmt.usd0(def.annual) + ' annual goal by its monthly allocation, over the range’s work days (' + goalWorkRule(_wt) + ')';
+      S.tip = R.label + ': ' + fmt.usd0(goal) + ' goal — the ' + fmt.usd0(def.annual) + ' annual goal by its monthly allocation, ' + (_calUsed ? 'split across the month by the reps on the Calendar each day' : 'over the range’s work days (' + goalWorkRule(_wt) + ')');
       if (_weekOf) S.sub = (S.sub ? S.sub + ' · ' : '') + 'this week';
       S.week = _pacerWeek(R, WK, (d) => d.getFullYear() === yr ? dayGoal(d, def) : 0, wkA[def.key]);
     } else if (!(def.annual > 0)) S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
-    else S.hint = R.oneDay ? 'Not a work day, so there is no goal for it' : 'No work days in this range';
+    else S.hint = R.oneDay ? (_calUsed ? 'Nobody is on the Calendar this day, so there is no goal for it' : 'Not a work day, so there is no goal for it') : 'No work days in this range';
     if (def.annual > 0) {
       const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);
       const ySp = Math.min(1, goalOf(def, yearWin.start, yEnd < yearWin.start ? yearWin.start : yEnd) / def.annual);
@@ -454,7 +486,7 @@ function deptRangePacer(dept) {
   const _keep = state.dashDateRange; state.dashDateRange = 'today';
   try {
     return pacerCard({ title: 'Revenue Pacer', subtitle: (isOffice ? 'Office Staff' : dept === 'techs' ? 'Technicians' : 'Sales Reps') + ' · ' + R.label + ' · follows the date picker',
-      note: 'goal = annual goal × the month’s share ÷ its work days · Settings → Goals', rangeLabel: R.label, streams, side,
+      note: _calUsed ? 'goal = the month’s goal × reps on the Calendar that day ÷ rep-days in the month · Settings → Goals' : 'goal = annual goal × the month’s share ÷ its work days · Settings → Goals', rangeLabel: R.label, streams, side,
       projection: isAdminRole(state.profile?.role) });
   } finally { state.dashDateRange = _keep; }
 }

@@ -1855,3 +1855,16 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-06 · Scorecards table: "date met" dropped from the two column headers
 - Per Isaac: the Review and Coaching / Annual review headers read "due the 10th" and "due the 25th". Wording only; the
   date boxes and what counts as done are unchanged.
+
+## 2026-12-06 · Office Staff department pacer: the Calendar decides each day's share of the month's goal
+- Per Isaac ("rely on the calendar to divvy out the weight … the amount of reps assigned to work the weekend helps
+  dictate the daily goal"): full staff on weekdays, one or two reps on weekends, so neither "weekdays only" nor "seven
+  equal days" is right.
+- Rule (`OFFICE_GOAL_CAL_FROM = '2026-12'`, Revenue Pacer on the All / admin view only): a day's goal = the month's goal
+  × reps on the Calendar that day ÷ every rep-day on the Calendar that month. New revenue reads the Inside Sales
+  schedule, Renewal revenue the Loyalty schedule. A shift on a company holiday counts only when it was added on purpose.
+- The month's and year's goals do not change. Only the split inside a month does: a Saturday with 2 reps of 12 carries
+  one sixth of a full weekday, and weekdays give up that much. A day with nobody scheduled has no goal.
+- A month with no schedule on the Calendar, and every month before December 2026, keeps Monday to Friday.
+- Not changed: each rep's own pacer (Me / My Team), which still spreads a rep's goal over Monday to Friday, and the
+  "per work day needed · days left" line, which still counts weekdays.
