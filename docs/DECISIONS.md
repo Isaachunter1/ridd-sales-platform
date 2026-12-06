@@ -1838,3 +1838,16 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
   incentives are not split by channel.
 - **Folding**: the Media calendar and Revenue plan are open by default; Offices, Office × channel, What the spend buys
   and Wages & incentives are closed until clicked. What is open is remembered per browser (`localStorage.mkpOpen`).
+
+## 2026-12-06 · Revenue pacer: a weekend day shows that day, not its whole week
+- Per Isaac: with RevHawk now refreshing on weekends, the Office Staff pacer showed "some random really high amount"
+  on a Saturday or Sunday. Cause: the Oct 18 rule. A single day with no scheduled work (Today or Yesterday landing on a
+  weekend or holiday) was swapped for that day's whole Sunday-to-Saturday week, with a small "this week" beside the
+  name. Dec 5 (a Saturday) showed $50,350 new revenue: the week of Nov 29, not the day.
+- Now a single non-work day shows its own revenue, on both the All / admin pacer and the Me / My Team pacer. The day
+  carries no goal (Office Staff goals sit on work days only), so the card says "Not a work day, so there is no goal for
+  it" where the hit / missed chip was. Work days, weeks, months and the year are unchanged. Goals are unchanged.
+- Fixed with it: the Me pacer named an undefined variable when a range had no goal, which threw. It now says why
+  (no goal set, not a work day, or no work days in the range).
+- The sync itself was healthy when checked (Sunday Dec 6, 15:32 UTC): last run finished OK one minute earlier,
+  110,285 rows, running every five minutes.

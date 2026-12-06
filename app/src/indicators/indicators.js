@@ -387,11 +387,9 @@ function deptRangePacer(dept) {
     const n = _wd('year', yearWin.start, yearWin.end) || 1; return def.annual / n;
   };
   const goalOf = (def, a, b) => { let t = 0; const d = new Date(a); const e = new Date(b); while (d <= e) { if (d.getFullYear() === yr) t += dayGoal(d, def); d.setDate(d.getDate() + 1); } return t; };
-  // A single day with no work scheduled shows that day's week (same as the Me pacer, Oct 18).
-  if (R.oneDay && !goalIsWorkDay(_wt, R.start)) {
-    const ws = new Date(R.start); ws.setDate(ws.getDate() - ws.getDay()); const we = new Date(ws); we.setDate(we.getDate() + 6);
-    R = Object.assign({}, R, { start: ws, end: we, oneDay: false, label: 'Week of ' + (ws.getMonth() + 1) + '/' + ws.getDate() }); _weekOf = true;
-  }
+  // A single day with no work scheduled shows THAT DAY (per Isaac, Dec 6): RevHawk now refreshes on weekends, and the
+  // Oct 18 rule (show the day's whole week instead) read as a random, far too high number for a Saturday. The day has
+  // no goal, so the bar has nothing to judge; the revenue is the day's own.
   const PW = _pacerClip(R, yearWin);
   const endOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
   const acc = {}; defs.forEach(d => { acc[d.key] = { amt: 0, ytd: 0 }; });
@@ -436,7 +434,7 @@ function deptRangePacer(dept) {
       if (_weekOf) S.sub = (S.sub ? S.sub + ' · ' : '') + 'this week';
       S.week = _pacerWeek(R, WK, (d) => d.getFullYear() === yr ? dayGoal(d, def) : 0, wkA[def.key]);
     } else if (!(def.annual > 0)) S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
-    else S.hint = 'No work days in this range';
+    else S.hint = R.oneDay ? 'Not a work day, so there is no goal for it' : 'No work days in this range';
     if (def.annual > 0) {
       const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);
       const ySp = Math.min(1, goalOf(def, yearWin.start, yEnd < yearWin.start ? yearWin.start : yEnd) / def.annual);
@@ -503,15 +501,8 @@ function dashLensPacer(dept) {
     }
   };
   _calc();
-  // A single day with no scheduled work (a Sunday, a Saturday for office staff, a holiday) shows that day's WEEK
-  // instead (per Isaac, Oct 18) — Sunday-start, like FieldRoutes and the rest of the app.
-  if (R.oneDay && !(goal > 0) && annual > 0) {
-    const ws = new Date(R.start); ws.setDate(ws.getDate() - ws.getDay());
-    const we = new Date(ws); we.setDate(we.getDate() + 6);
-    R = Object.assign({}, R, { start: ws, end: we, oneDay: false, label: 'Week of ' + (ws.getMonth() + 1) + '/' + ws.getDate() });
-    _weekOf = true;
-    _calc();
-  }
+  // A single day with no scheduled work (a Sunday, a Saturday for office staff, a holiday) shows that day on its own
+  // (per Isaac, Dec 6 — see deptRangePacer): no goal for it, just what came in.
   // Revenue counts inside the range; for Me also inside the selling window when the range overlaps it.
   const RW = _pacerClip(R, W);
   const cnt = (v === 'me' && RW) ? RW : R;
@@ -598,7 +589,7 @@ function dashLensPacer(dept) {
       if (_loy) for (const k of Object.keys(wkA.renewal)) byDay[k] = (byDay[k] || 0) + wkA.renewal[k];
       S.week = _pacerWeek(R, WK, wkGoal, byDay);
     }
-  } else S.hint = hint;
+  } else S.hint = !(annual > 0) ? 'No goal set \u2014 add one in Settings \u2192 Goals' : R.oneDay ? 'Not a work day, so there is no goal for it' : 'No work days in this range';   // (was an undefined name: a range with no goal threw here)
   if (annual > 0 && R.pre !== 'this_year') {
     const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);
     const yTot = goalWorkDays(_wt, yW.start, yW.end), yDone = yEnd < yW.start ? 0 : goalWorkDays(_wt, yW.start, yEnd < yW.end ? yEnd : yW.end);
