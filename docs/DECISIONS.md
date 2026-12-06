@@ -1888,3 +1888,20 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - To keep the app's own production visible: a renewal a rep logged on the board keeps the filled green chip; one that
   was only found in FieldRoutes (never logged here) has an outlined chip. The hover says which. The Results board
   already counts only what was logged on the board.
+
+## 2026-12-06 · Spend: what the platforms have spent that QuickBooks has not booked, how solid the office split is, rolling 3 months
+- Per Isaac, to keep a pulse on spend. Three additions; none changes a QuickBooks total, an allocation, or CAC.
+- **Not in QuickBooks yet** (`spqPlatformAhead`): Google Ads, Google Local Services and Facebook report their own spend
+  daily. Their platform spend for the month and the month before, less what QuickBooks holds for them over the same two
+  months (never below zero), shows as "to come" on the Spend tab, in the Dashboard's spend tile note for the open
+  month, and on the Media Plan's Pulse spend tile. Two months together because a charge often posts the month after.
+  Those three channels only (per Isaac: "we only have visibility across a few channels"); it is shown beside the
+  QuickBooks figure and never added into it.
+- **How solid is the split by office** (`spqSplitQuality`, Spend tab): each provider's dollars fall into exact (platform
+  spend by office, an uploaded breakout, DoLead's leads since it bills per lead, or pinned to one office), estimated
+  (another vendor's GoHighLevel leads by office, or an even split), agency (follows the media), waiting, or no vendor
+  yet. A provider with any estimated part counts as estimated in full. The card lists what to tighten, biggest first.
+- **Rolling 3 months** (Dashboard year grid, a dropdown beside the metric): each month's cell is that month plus the two
+  before it, summed, so ratios come from the three months' dollars and sales. January and February reach into last
+  year. YTD stays the plain year to date. Clicking a cell for its breakdown is off in this view, and only the
+  month-on-month hover is kept, since a year-on-year compare would not be like for like.
