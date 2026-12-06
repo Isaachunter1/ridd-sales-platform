@@ -167,7 +167,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + sm]; const s = c ? computeScorecardScore(c, tplFor(profile), sm, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };   // the month being reviewed
   const th = (t, sub) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, t, sub ? el('span', { class: 'normal-case tracking-normal font-normal' }, ' · ' + sub) : null);
   const head = () => el('div', { class: 'grid items-center gap-3 px-4 py-1.5 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
-    th('Rep'), th(sm !== ym ? 'Review of ' + smName : 'Review', 'due the ' + MEETING_DUE_DAY.review + 'th \u00b7 date met'), th(meetingIsAnnualMonth(ym) ? 'Annual review' : 'Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th \u00b7 date met'), th('Focus areas'), th('Rep goals'), el('div', { class: 'text-right' }, th(sm !== ym ? smName + ' score' : 'Score')));
+    th('Rep'), th(sm !== ym ? 'Review of ' + smName : 'Review', 'due the ' + MEETING_DUE_DAY.review + 'th'), th(meetingIsAnnualMonth(ym) ? 'Annual review' : 'Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th'), th('Focus areas'), th('Rep goals'), el('div', { class: 'text-right' }, th(sm !== ym ? smName + ' score' : 'Score')));
   const row = (profile, d) => {
     const s = meetingMonthStatus(profile.id, ym);
     const sc = scoreOf(profile);

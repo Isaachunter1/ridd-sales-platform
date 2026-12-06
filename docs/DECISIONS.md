@@ -1851,3 +1851,7 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
   (no goal set, not a work day, or no work days in the range).
 - The sync itself was healthy when checked (Sunday Dec 6, 15:32 UTC): last run finished OK one minute earlier,
   110,285 rows, running every five minutes.
+
+## 2026-12-06 · Scorecards table: "date met" dropped from the two column headers
+- Per Isaac: the Review and Coaching / Annual review headers read "due the 10th" and "due the 25th". Wording only; the
+  date boxes and what counts as done are unchanged.
