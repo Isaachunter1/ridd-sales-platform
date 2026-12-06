@@ -1868,3 +1868,16 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - A month with no schedule on the Calendar, and every month before December 2026, keeps Monday to Friday.
 - Not changed: each rep's own pacer (Me / My Team), which still spreads a rep's goal over Monday to Friday, and the
   "per work day needed · days left" line, which still counts weekdays.
+
+## 2026-12-06 · Me / My Team pacer: a rep's daily goal sits on the days that rep is on the Calendar
+- Per Isaac ("do that the same way too"), the per-rep half of the Calendar rule. A rep's annual goal is still spread
+  over the weekdays in their goal window, so each month carries the same dollars as before. Inside a month from
+  December 2026, an Office Staff rep who has shifts on the Calendar that month carries the month's dollars on their own
+  scheduled days, in equal parts: a Wednesday-to-Sunday rep has a goal on Saturday and Sunday and none on Monday or
+  Tuesday. A shift on a company holiday counts only when it was added on purpose.
+- A rep with nothing on the Calendar that month keeps Monday to Friday. Sales Reps and Technicians are unchanged.
+- My Team adds its reps up, each on their own schedule. "Days left" and "per work day needed" now count the days that
+  have a goal for that lens, the pace tick is the goal dollars that should be in by now, and the week strip shows a
+  weekend day when someone in the lens is scheduled.
+- Checked with a fake Wednesday-to-Sunday December schedule: the month's dollars equal the weekday rule's, the year
+  still adds up to the annual goal, Saturday carries a goal and Monday does not, and November is untouched.

@@ -382,6 +382,19 @@ function officeCalRepsOn(iso, dept) {
   }
   const set = M.idx.get(dept + '|' + iso); return set ? set.size : 0;
 }
+// The days one rep is on the Calendar (any department), for that rep's own daily goals.
+function officeCalDaysOf(repId) {
+  const SH = Array.isArray(state.shifts) ? state.shifts : [];
+  let M = officeCalDaysOf._m;
+  if (!M || M.src !== SH || M.n !== SH.length) {
+    const idx = new Map();
+    for (const sh of SH) { if (!sh || !sh.rep_id || !sh.date) continue;
+      if (typeof companyHolidayFor === 'function' && companyHolidayFor(sh.date) && !sh.holiday_ok) continue;
+      let set = idx.get(sh.rep_id); if (!set) idx.set(sh.rep_id, set = new Set()); set.add(String(sh.date).slice(0, 10)); }
+    M = officeCalDaysOf._m = { src: SH, n: SH.length, idx };
+  }
+  return M.idx.get(repId) || officeCalDaysOf._none || (officeCalDaysOf._none = new Set());
+}
 function deptRangePacer(dept) {
   let R = _pacerRange(), _weekOf = false;
   const _wt = dept === 'd2d' ? 'd2d' : dept === 'techs' ? 'techs' : 'office';
@@ -508,29 +521,51 @@ function dashLensPacer(dept) {
     const p = profOfName(name); if (p) return Number(p.annual_revenue_goal) || 0;
     const g = (state._repNameGoals || {})[name]; return g ? Number(g.annual_revenue_goal) || 0 : 0;
   };
-  // The range's share of one person's annual goal: goal ÷ work days in their window × work days of it in the range.
-  const shareOf = (goal, win) => {
-    if (!(goal > 0)) return 0;
-    const tot = goalWorkDays(_wt, win.start, win.end); if (!tot) return 0;
-    const c = _pacerClip(R, win); if (!c) return 0;
-    return goal * goalWorkDays(_wt, c.start, c.end) / tot;
+  // One person's goal for one day (per Isaac, Dec 6 — "do that the same way too"). Their annual goal is spread over the
+  // work days in their goal window, so a month's dollars = goal × that month's weekdays ÷ the window's weekdays. That
+  // does not change. Inside a month, an Office Staff rep who is on the Calendar that month (December 2026 on) carries
+  // the month's dollars on the days THEY are scheduled, in equal parts: a Wednesday-to-Sunday rep has a goal on Saturday
+  // and none on Monday. A rep with nothing on the Calendar that month, and Sales Reps and Technicians, keep the work-day
+  // rule (each work day = goal ÷ work days in the window), which is the arithmetic this replaced.
+  const _isoD = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const _gm = new Map(), _memo = (k, fn) => { let x = _gm.get(k); if (x === undefined) { x = fn(); _gm.set(k, x); } return x; };
+  let _calUsed = false;
+  const repDayGoal = (pid, g, win, d) => {
+    if (!(g > 0) || d < win.start || d > win.end) return 0;
+    const wk = +win.start + '_' + +win.end, tot = _memo('t' + wk, () => goalWorkDays(_wt, win.start, win.end)); if (!tot) return 0;
+    const y = d.getFullYear(), mi = d.getMonth();
+    const C = _memo('c' + pid + '|' + wk + '|' + y + '-' + mi, () => { const ms = new Date(y, mi, 1), me = new Date(y, mi + 1, 0), a = ms > win.start ? ms : win.start, b = me < win.end ? me : win.end;
+      let n = 0; if (isOffice && pid && _isoD(ms).slice(0, 7) >= OFFICE_GOAL_CAL_FROM) { const D = officeCalDaysOf(pid), x = new Date(a); while (x <= b) { if (D.has(_isoD(x))) n++; x.setDate(x.getDate() + 1); } }
+      return { wd: goalWorkDays(_wt, a, b), n }; });
+    if (C.n > 0) { _calUsed = true; return officeCalDaysOf(pid).has(_isoD(d)) ? g * C.wd / tot / C.n : 0; }
+    return goalIsWorkDay(_wt, d) ? g / tot : 0;
   };
+  // Everyone in the lens (me, or my team's active reps), and their goal between two days.
+  let mem = [];
+  const memGoal = (m, a, b) => { if (!(m.g > 0)) return 0; const c = _pacerClip({ start: a, end: b }, m.win); if (!c) return 0;
+    let t = 0; const d = new Date(c.start); while (d <= c.end) { t += repDayGoal(m.pid, m.g, m.win, d); d.setDate(d.getDate() + 1); } return t; };
+  const lensGoal = (a, b) => mem.reduce((t, m) => t + memGoal(m, a, b), 0);
+  // Days with a goal in a window: how many, how many are behind us, how many are left, and what each remaining one needs.
+  const lensPlan = (win, g, actual) => { let total = 0, done = 0, left = 0, gDone = 0; const d = new Date(win.start);
+    while (d <= win.end) { const x = lensGoal(d, d); if (x > 0) { total++; if (d < R.today) { done++; gDone += x; } else left++; } d.setDate(d.getDate() + 1); }
+    return { total, done, left, sp: g > 0 ? Math.max(0, Math.min(1, gDone / g)) : 0, need: g > 0 && left > 0 ? Math.max(0, (g - actual) / left) : null }; };
   let goal = 0, annual = 0, members = 0, W;
   const _calc = () => {
-    goal = 0; annual = 0; members = 0;
+    goal = 0; annual = 0; members = 0; mem = [];
     if (v === 'me') {
       W = goalWindow(state.profile);
       annual = Number(state.profile && state.profile.annual_revenue_goal) || 0;
-      goal = shareOf(annual, W);
+      mem.push({ pid: (state.profile && state.profile.id) || null, g: annual, win: W });
     } else {
       W = yearWin;
       const map = state._indicatorRepTeam || {};
       for (const n of Object.keys(map)) {
         if (map[n] !== team) continue; if (typeof isRepActive === 'function' && !isRepActive(n)) continue;
         members++; const g = goalOfName(n); annual += g;
-        const p = profOfName(n); goal += shareOf(g, p ? goalWindow(p) : yearWin);
+        const p = profOfName(n); mem.push({ n, pid: p ? p.id : null, g, win: p ? goalWindow(p) : yearWin });
       }
     }
+    goal = lensGoal(R.start, R.end);
   };
   _calc();
   // A single day with no scheduled work (a Sunday, a Saturday for office staff, a holiday) shows that day on its own
@@ -565,7 +600,7 @@ function dashLensPacer(dept) {
     if (!goalOn) return null;
     const PW = v === 'me' ? RW : _pacerClip(R, yearWin);
     if (!PW) return null;
-    const p = goalPlan(_wt, PW, goal, actual);
+    const p = lensPlan(PW, goal, actual);
     const over = R.today > PW.end;
     let text;
     if (!p.total) text = 'No work days in this range';
@@ -591,18 +626,18 @@ function dashLensPacer(dept) {
   const streamLabel = isOffice ? (_loy ? 'Total revenue' : 'New revenue') : (v === 'me' ? 'My revenue' : team + ' revenue');
   const PWm = v === 'me' ? RW : _pacerClip(R, yearWin);
   // Live pace: work days before today + today's share by the clock (pacer-card.js PACER_DAY_HOURS).
-  const liveSp = (win, g) => {
+  // gb(a, b) = the goal dollars between two days for whoever is being paced (the lens, or one rep).
+  const liveSp = (win, g, gb) => {
     if (!(g > 0) || !win) return { sp: 0, elapsed: false, over: false };
-    const p = goalPlan(_wt, win, g, 0);
-    const over = R.today > win.end;
-    const todayIn = R.today >= win.start && R.today <= win.end && goalIsWorkDay(_wt, R.today);
+    const over = R.today > win.end, yest = new Date(R.today); yest.setDate(yest.getDate() - 1);
+    const before = R.today <= win.start ? 0 : gb(win.start, yest < win.end ? yest : win.end);
+    const todayG = R.today >= win.start && R.today <= win.end ? gb(R.today, R.today) : 0, todayIn = todayG > 0;
     const frac = todayIn ? pacerDayFraction(_wt, new Date()) : 0;
-    const sp = over ? 1 : (p.total > 0 ? Math.min(1, (p.done + frac) / p.total) : 0);
-    return { sp, elapsed: over || p.done > 0 || frac > 0, over, need: p.need, left: p.left, total: p.total, todayIn };
+    return { sp: over ? 1 : Math.min(1, (before + todayG * frac) / g), elapsed: over || before > 0 || frac > 0, over, todayIn };
   };
   const S = { key: _loy ? 'total' : 'new', label: streamLabel, parts: _loy ? [{ label: 'Renewal', value: acc.renewal.amt }, { label: 'New', value: acc.new.amt }] : null, sub: v === 'me' ? '' : members + ' reps', actual: bucket.amt, target: goal, sp: 0, over: false, elapsed: false, need: null, left: null, tip: '', hint: '' };
   if (goalOn && PWm) {
-    const L = liveSp(PWm, goal); const p = goalPlan(_wt, PWm, goal, bucket.amt);
+    const L = liveSp(PWm, goal, lensGoal); const p = lensPlan(PWm, goal, bucket.amt);
     Object.assign(S, { sp: L.sp, over: L.over, elapsed: L.elapsed, need: p.need, left: p.left, tickLabel: L.todayIn && !L.over ? _pacerClock(new Date()) : '' });
     S.tip = R.label + ': ' + fmt.usd0(goal) + ' goal = ' + fmt.usd0(annual) + ' annual ÷ work days, × ' + p.total + ' work day' + (p.total === 1 ? '' : 's') + ' in range (' + goalWorkRule(_wt) + ')'
       + (v === 'me' ? ' · selling window ' + _fmtD(W.start) + ' – ' + _fmtD(W.end) + ' · change it in ⚙ Settings → Goals' : '');
@@ -610,18 +645,12 @@ function dashLensPacer(dept) {
     if (bucket.ytdN > 0) S.avgSale = bucket.ytd / bucket.ytdN;
     if (WK) {
       // A day's goal: each person's annual goal ÷ the work days in their own goal window (a team = its members added up).
-      const mem = [];
-      if (v === 'me') mem.push({ g: annual, win: W });
-      else { const map = state._indicatorRepTeam || {};
-        for (const n of Object.keys(map)) { if (map[n] !== team) continue; if (typeof isRepActive === 'function' && !isRepActive(n)) continue;
-          const pr = profOfName(n); mem.push({ g: goalOfName(n), win: pr ? goalWindow(pr) : yearWin }); } }
-      mem.forEach(m => { m.tot = m.g > 0 ? goalWorkDays(_wt, m.win.start, m.win.end) : 0; });
-      const wkGoal = (d) => { if (!goalIsWorkDay(_wt, d)) return 0; let t = 0; for (const m of mem) if (m.tot && d >= m.win.start && d <= m.win.end) t += m.g / m.tot; return t; };
+      const wkGoal = (d) => lensGoal(d, d);
       const byDay = Object.assign({}, wkA.new);
       if (_loy) for (const k of Object.keys(wkA.renewal)) byDay[k] = (byDay[k] || 0) + wkA.renewal[k];
       S.week = _pacerWeek(R, WK, wkGoal, byDay);
     }
-  } else S.hint = !(annual > 0) ? 'No goal set \u2014 add one in Settings \u2192 Goals' : R.oneDay ? 'Not a work day, so there is no goal for it' : 'No work days in this range';   // (was an undefined name: a range with no goal threw here)
+  } else S.hint = !(annual > 0) ? 'No goal set \u2014 add one in Settings \u2192 Goals' : R.oneDay ? (_calUsed ? 'Not on the Calendar this day, so there is no goal for it' : 'Not a work day, so there is no goal for it') : 'No work days in this range';   // (was an undefined name: a range with no goal threw here)
   if (annual > 0 && R.pre !== 'this_year') {
     const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);
     const yTot = goalWorkDays(_wt, yW.start, yW.end), yDone = yEnd < yW.start ? 0 : goalWorkDays(_wt, yW.start, yEnd < yW.end ? yEnd : yW.end);
@@ -642,9 +671,9 @@ function dashLensPacer(dept) {
     for (const n of Object.keys(map)) {
       if (map[n] !== team) continue; if (typeof isRepActive === 'function' && !isRepActive(n)) continue;
       const g = goalOfName(n); const pr = profOfName(n); const win = _pacerClip(R, pr ? goalWindow(pr) : yearWin);
-      const share = shareOf(g, pr ? goalWindow(pr) : yearWin); const act = byRep[n] || 0;
+      const m1 = { pid: pr ? pr.id : null, g, win: pr ? goalWindow(pr) : yearWin }, share = memGoal(m1, R.start, R.end); const act = byRep[n] || 0;
       if (!(share > 0)) { rows.push({ n, act, share: 0, gap: null }); continue; }
-      const L = liveSp(win, share); rows.push({ n, act, share, sp: L.sp, gap: act - share * L.sp });
+      const L = liveSp(win, share, (a, b) => memGoal(m1, a, b)); rows.push({ n, act, share, sp: L.sp, gap: act - share * L.sp });
     }
     const paced = rows.filter(r => r.gap != null).sort((x, y) => y.gap - x.gap);
     if (paced.length) {
