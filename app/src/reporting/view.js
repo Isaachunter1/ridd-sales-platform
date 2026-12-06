@@ -1396,7 +1396,7 @@ function reportingRenewals(srcRows, opts) {
             el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
             x.crm ? null : _renewalClaimChip(x.id),
             verifyChip(x, g),
-            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: { background: 'rgba(22,163,74,.12)', color: 'var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + x.soldBy.split(/\s+/)[0] : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
+            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? { background: 'rgba(22,163,74,.12)', color: 'var(--ok)', border: '1px solid transparent' } : { background: 'transparent', color: 'var(--ok)', border: '1px solid var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + _renewalFirstName(x.soldBy) : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
               : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
           el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + x.id + ' \u00b7 ' + _titleCaseWords(x.office) + (x.svc ? ' \u00b7 ' + x.svc : '')),
           _custAddressEl(x.id),
@@ -1712,6 +1712,12 @@ function _renewalScheduleDue(logs, now) {
 // Stored in renewal_worklog under a 'b:<branch>' key (notes = JSON list of profile ids), the same way Customer Health
 // shares that table under 'h:' — team leads cannot write admin rules or app_settings, and this needs no new table.
 function _renewalBranchKey(b) { return String(b || '').trim().toLowerCase(); }
+// A rep's first name for the Renewed chip. FieldRoutes writes sellers "Last, First" ("Borup, Jason"); the app writes
+// "First Last". Either way the chip shows the first name (per Isaac, Dec 6).
+function _renewalFirstName(n) {
+  const t = String(n || '').trim(), i = t.indexOf(',');
+  return ((i >= 0 ? t.slice(i + 1) : t).trim().split(/\s+/)[0] || t).replace(/,$/, '');
+}
 function renewalBranchReps() {
   const out = {}, LOG = state._renewalLog || {};
   Object.keys(LOG).forEach(k => { if (k.slice(0, 2) !== 'b:' || k.slice(0, 3) === 'b:_') return;   // 'b:_…' rows are shared settings (e.g. the Proactive Outreach call order), not branches

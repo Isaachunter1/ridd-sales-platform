@@ -1881,3 +1881,10 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
   weekend day when someone in the lens is scheduled.
 - Checked with a fake Wednesday-to-Sunday December schedule: the month's dollars equal the weekday rule's, the year
   still adds up to the annual goal, Saturday carries a goal and Monday does not, and November is untouched.
+
+## 2026-12-06 · Renewals: the Renewed chip shows a first name either way; outlined when it was not logged on the board
+- Per Isaac: a renewal found in FieldRoutes showed the seller as FieldRoutes writes it ("Borup, Jason" → "BORUP,").
+  The chip now shows the first name for both ("✓ JASON").
+- To keep the app's own production visible: a renewal a rep logged on the board keeps the filled green chip; one that
+  was only found in FieldRoutes (never logged here) has an outlined chip. The hover says which. The Results board
+  already counts only what was logged on the board.
