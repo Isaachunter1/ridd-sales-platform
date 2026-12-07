@@ -1953,3 +1953,8 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-07 — Cohort Waterfall: "Cohorts by Source" renamed "Cohorts by Channel"
 - Per Isaac. The label lives on the semantic dimension (`SEM_DIMENSIONS.source.label`), so the picker, the first column header and the table titles all read Channel. The grouping itself is unchanged: the source on the subscription.
+
+## 2026-12-07 — Channel metrics lead with Spend, New revenue, ROAS
+- Per Isaac: "the first thing I should see is Spend, then New Revenue, and then ROAS. That is what matters most to me." Leads, bookings and the CAC columns follow.
+- ROAS = new revenue (contract value of the bookings, FieldRoutes) ÷ spend (QuickBooks), shown as 1.25x; green at 1.00x or better, red under. It is CAC % turned over, so it was dropped on Nov 30 and is back at Isaac's request.
+- Same order on Channel metrics Month, Year to date, and All measures by office / month.
