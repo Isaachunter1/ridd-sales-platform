@@ -1838,3 +1838,106 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
   incentives are not split by channel.
 - **Folding**: the Media calendar and Revenue plan are open by default; Offices, Office × channel, What the spend buys
   and Wages & incentives are closed until clicked. What is open is remembered per browser (`localStorage.mkpOpen`).
+
+## 2026-12-06 · Revenue pacer: a weekend day shows that day, not its whole week
+- Per Isaac: with RevHawk now refreshing on weekends, the Office Staff pacer showed "some random really high amount"
+  on a Saturday or Sunday. Cause: the Oct 18 rule. A single day with no scheduled work (Today or Yesterday landing on a
+  weekend or holiday) was swapped for that day's whole Sunday-to-Saturday week, with a small "this week" beside the
+  name. Dec 5 (a Saturday) showed $50,350 new revenue: the week of Nov 29, not the day.
+- Now a single non-work day shows its own revenue, on both the All / admin pacer and the Me / My Team pacer. The day
+  carries no goal (Office Staff goals sit on work days only), so the card says "Not a work day, so there is no goal for
+  it" where the hit / missed chip was. Work days, weeks, months and the year are unchanged. Goals are unchanged.
+- Fixed with it: the Me pacer named an undefined variable when a range had no goal, which threw. It now says why
+  (no goal set, not a work day, or no work days in the range).
+- The sync itself was healthy when checked (Sunday Dec 6, 15:32 UTC): last run finished OK one minute earlier,
+  110,285 rows, running every five minutes.
+
+## 2026-12-06 · Scorecards table: "date met" dropped from the two column headers
+- Per Isaac: the Review and Coaching / Annual review headers read "due the 10th" and "due the 25th". Wording only; the
+  date boxes and what counts as done are unchanged.
+
+## 2026-12-06 · Office Staff department pacer: the Calendar decides each day's share of the month's goal
+- Per Isaac ("rely on the calendar to divvy out the weight … the amount of reps assigned to work the weekend helps
+  dictate the daily goal"): full staff on weekdays, one or two reps on weekends, so neither "weekdays only" nor "seven
+  equal days" is right.
+- Rule (`OFFICE_GOAL_CAL_FROM = '2026-12'`, Revenue Pacer on the All / admin view only): a day's goal = the month's goal
+  × reps on the Calendar that day ÷ every rep-day on the Calendar that month. New revenue reads the Inside Sales
+  schedule, Renewal revenue the Loyalty schedule. A shift on a company holiday counts only when it was added on purpose.
+- The month's and year's goals do not change. Only the split inside a month does: a Saturday with 2 reps of 12 carries
+  one sixth of a full weekday, and weekdays give up that much. A day with nobody scheduled has no goal.
+- A month with no schedule on the Calendar, and every month before December 2026, keeps Monday to Friday.
+- Not changed: each rep's own pacer (Me / My Team), which still spreads a rep's goal over Monday to Friday, and the
+  "per work day needed · days left" line, which still counts weekdays.
+
+## 2026-12-06 · Me / My Team pacer: a rep's daily goal sits on the days that rep is on the Calendar
+- Per Isaac ("do that the same way too"), the per-rep half of the Calendar rule. A rep's annual goal is still spread
+  over the weekdays in their goal window, so each month carries the same dollars as before. Inside a month from
+  December 2026, an Office Staff rep who has shifts on the Calendar that month carries the month's dollars on their own
+  scheduled days, in equal parts: a Wednesday-to-Sunday rep has a goal on Saturday and Sunday and none on Monday or
+  Tuesday. A shift on a company holiday counts only when it was added on purpose.
+- A rep with nothing on the Calendar that month keeps Monday to Friday. Sales Reps and Technicians are unchanged.
+- My Team adds its reps up, each on their own schedule. "Days left" and "per work day needed" now count the days that
+  have a goal for that lens, the pace tick is the goal dollars that should be in by now, and the week strip shows a
+  weekend day when someone in the lens is scheduled.
+- Checked with a fake Wednesday-to-Sunday December schedule: the month's dollars equal the weekday rule's, the year
+  still adds up to the annual goal, Saturday carries a goal and Monday does not, and November is untouched.
+
+## 2026-12-06 · Renewals: the Renewed chip shows a first name either way; outlined when it was not logged on the board
+- Per Isaac: a renewal found in FieldRoutes showed the seller as FieldRoutes writes it ("Borup, Jason" → "BORUP,").
+  The chip now shows the first name for both ("✓ JASON").
+- To keep the app's own production visible: a renewal a rep logged on the board keeps the filled green chip; one that
+  was only found in FieldRoutes (never logged here) has an outlined chip. The hover says which. The Results board
+  already counts only what was logged on the board.
+
+## 2026-12-06 · Spend: what the platforms have spent that QuickBooks has not booked, how solid the office split is, rolling 3 months
+- Per Isaac, to keep a pulse on spend. Three additions; none changes a QuickBooks total, an allocation, or CAC.
+- **Not in QuickBooks yet** (`spqPlatformAhead`): Google Ads, Google Local Services and Facebook report their own spend
+  daily. Their platform spend for the month and the month before, less what QuickBooks holds for them over the same two
+  months (never below zero), shows as "to come" on the Spend tab, in the Dashboard's spend tile note for the open
+  month, and on the Media Plan's Pulse spend tile. Two months together because a charge often posts the month after.
+  Those three channels only (per Isaac: "we only have visibility across a few channels"); it is shown beside the
+  QuickBooks figure and never added into it.
+- **How solid is the split by office** (`spqSplitQuality`, Spend tab): each provider's dollars fall into exact (platform
+  spend by office, an uploaded breakout, DoLead's leads since it bills per lead, or pinned to one office), estimated
+  (another vendor's GoHighLevel leads by office, or an even split), agency (follows the media), waiting, or no vendor
+  yet. A provider with any estimated part counts as estimated in full. The card lists what to tighten, biggest first.
+- **Rolling 3 months** (Dashboard year grid, a dropdown beside the metric): each month's cell is that month plus the two
+  before it, summed, so ratios come from the three months' dollars and sales. January and February reach into last
+  year. YTD stays the plain year to date. Clicking a cell for its breakdown is off in this view, and only the
+  month-on-month hover is kept, since a year-on-year compare would not be like for like.
+
+## 2026-12-06 · Plaibook close-rate job: reads the new close-rate format, exact fraction from the leaderboard report
+- The hourly `plaibook-close-rates` job had been failing ("Plaibook returned no per-rep close rates"), so the pay stub,
+  scorecards, TV board and Marketing tile were holding the last rates saved. Cause, seen by running the job's own read
+  through the Plaibook connector: `aggregate`'s close-rate figure now answers "49%" (a whole percent) or "1 of 1", where
+  it answered "53.8% (107/199)". The reader required the fraction and found no rate.
+- Fix (`server/`, code-owner path, Isaac to review): the reader takes all three shapes. The reps, revenue and
+  opportunities still come from `aggregate` (the Sales role's reps). Each rep's exact close rate now comes from
+  `read_report callAnalytics.getAgentStats` (the Rep Performance leaderboard), which returns the numerator and
+  denominator. Checked on November: Drew Sauer 107/215 = 49.8% beside the card's "50%", and the seven Sales reps add up
+  to 370/911 = 40.6% beside the team card's "41%". The team month is that sum; team revenue and opportunities are still
+  the Sales cards' totals.
+- If the report cannot be read with the job's key, the whole-percent rates are saved marked `rounded: true` (sold = the
+  Sales card's count, qualified = Plaibook's qualified-leads figure) and the run's summary counts them
+  (`roundedRates`), instead of the job failing. A rounded rate can sit up to half a point from the true one: do not run
+  a backend payout on a run that reports rounded rates.
+- Same definition of close rate as before (Plaibook's own); no pay rule, tier or threshold changed. Not run against
+  the live key from here: it deploys with the server from `main`, and the next hourly run is the test.
+
+## 2026-12-06 · Marketing → Calls, from Plaibook
+- Per Isaac ("we can use Plaibook for the call data … they did the hard part syncing up with Five9"; "anything else
+  like speed to lead, closed by source"): no Five9 connection. Plaibook already imports the Five9 and GoHighLevel calls.
+- **Server** (`server/`, code-owner path): `functions/plaibookCalls.js` reads, per month for six months, inbound calls
+  answered / missed by lead source and by Five9 queue, leads by source reached and timed (first response inside 5
+  minutes / an hour), and Plaibook's lead-source table (leads, qualified, sold, close rate, revenue); plus inbound calls
+  by hour for 28 days and the count of missed calls nobody returned. It rides the hourly `plaibook-close-rates` job as a
+  last stage, after the close rates are saved and inside its own try, so it needs no new schedule and cannot fail the
+  close rates. Closed months already held are not read again. Written to `app_settings.plaibook_calls`.
+- **App**: a Calls tab under Marketing (`integrations/marketing-calls.js`). Tiles, calls by source or queue, missed
+  calls by weekday and hour, speed to first response by source, Plaibook's lead-source table. A Lead lines / Every line
+  switch leaves out the lines customers call in on (Existing Customer, Loyalty, Service Pro or Sales Rep): that list is
+  Claude's reading of the queue names, to be corrected by Isaac.
+- Not available: seconds to answer. Five9 does not pass Plaibook the pickup time, so it is answered or missed only.
+- Plaibook's sold and revenue by source follow ITS Sale attribution setting, which was First Touch when checked. The
+  app's rule is last touch, so that table is labelled as Plaibook's view and revenue by channel stays FieldRoutes.
+- Nothing here feeds pay. The page is empty until the server change is live and the hourly job has run once.

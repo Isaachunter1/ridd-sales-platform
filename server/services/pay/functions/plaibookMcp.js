@@ -168,16 +168,39 @@ const NOT_A_REP = /unattributed|no seated rep|^ai receptionist$|^unknown$/i;
 // aggregate (figures) → one row per rep — or one "Team" row when the read was not grouped — Plaibook's own numbers.
 // rate / sold / qualified are the close rate's own fraction (its numerator and denominator), as before; deals is the
 // Sales card's count (every sale made in the window), which can be a few higher than the close rate's numerator.
+// Dec 6 2026: the close-rate figure stopped carrying its fraction. `aggregate` now answers "49%" (a whole percent), or
+// "1 of 1" for a handful of leads, where it answered "53.8% (107/199)"; the old reader found no rate in that and the
+// hourly job failed with "no per-rep close rates". The reader below takes all three. A bare percent has no fraction,
+// so its row is marked `rounded`: sold is then the Sales card's count and qualified is Plaibook's qualified-leads
+// figure, until the exact fraction is laid over it from the leaderboard report (parseAgentStatsRates).
+const pctLoose = (text) => { const p = pctOf(text); if (p) return p; const t = String(text || '').trim();
+  let m = t.match(/^(\d[\d,]*)\s+of\s+(\d[\d,]*)$/i);
+  if (m) { const a = Number(m[1].replace(/,/g, '')), b = Number(m[2].replace(/,/g, '')); return b > 0 ? { rate: Math.round(a / b * 1000) / 1000, sold: a, qualified: b } : null; }
+  m = t.match(/^([\d.]+)\s*%$/);
+  return m ? { rate: Math.round(Number(m[1]) * 10) / 1000, sold: null, qualified: null, rounded: true } : null; };
+// read_report callAnalytics.getAgentStats (Inside Sales' Rep Performance leaderboard) → the close rate's own numerator
+// and denominator per rep, exact: { '<rep, lower-case>': { rate, sold, qualified } }. The same figure the `aggregate`
+// close rate rounds (checked Dec 6 on November: Drew Sauer 107/215 = 49.8% beside "50%", and so on down the table).
+export function parseAgentStatsRates(payload) {
+  let j = payload;
+  if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { const i = j.indexOf('{'); try { j = i >= 0 ? JSON.parse(j.slice(i)) : null; } catch (e2) { j = null; } } }
+  const out = {};
+  for (const r of (j && Array.isArray(j.data) ? j.data : [])) { const n = String((r && r.agentName) || '').trim(), c = r && r.closeRate; if (!n || !c) continue;
+    const a = Number(c.numerator), b = Number(c.denominator); if (!(b > 0) || !Number.isFinite(a)) continue;
+    out[n.toLowerCase()] = { rate: Math.round(a / b * 1000) / 1000, sold: a, qualified: b }; }
+  return out;
+}
 export function parseAggregateKpis(payload) {
   const out = [];
   for (const x of replyRows(payload)) {
     if (!x || typeof x !== 'object') continue;
     const name = x.rep == null ? 'Team' : String(x.rep).trim(); if (!name || NOT_A_REP.test(name)) continue;
-    const p = pctOf(figText(x.closeRate)); if (!p) continue;
+    const p = pctLoose(figText(x.closeRate)); if (!p) continue;
     const r = { name, ...p };
     if (x.revenue != null) r.revenue = moneyOf(figText(x.revenue));
     if (x.opportunities != null) r.opportunities = cellNum(figText(x.opportunities));
     if (x.sold != null) r.deals = cellNum(figText(x.sold));
+    if (r.rounded) { r.sold = r.deals != null ? r.deals : 0; r.qualified = x.qualified != null ? cellNum(figText(x.qualified)) : 0; }
     out.push(r);
   }
   return out;

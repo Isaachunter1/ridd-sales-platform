@@ -296,7 +296,7 @@ function _mktgLeanView() {
   const close = (D) => { const m = deptOf(D); return m && Number.isFinite(Number(m.rate)) ? Number(m.rate) : D.leads ? D.s / D.leads : null; };
   const closeNote = (() => { const m = deptOf(cur); return m ? 'Plaibook · ' + fmt.int(m.sold) + ' sold of ' + fmt.int(m.qualified) + ' qualified' : DEPT === null || DEPT === undefined ? 'Plaibook loading…' : 'Plaibook has no ' + _mklLblS(ym) + ' yet — new sales ÷ GHL leads shown'; })();
   const spendOf = (D) => D.hasSpend ? D.spend : null, cvOf = (D) => D.hasSubs ? D.cv : null, leadsOf = (D) => D.hasLeads ? D.leads : null, salesOf = (D) => D.hasSubs ? D.s : null;
-  const spendNote = !cur.hasSpend ? 'No QuickBooks lines for this month yet' : [cur.spendLines + ' charges', cur.spendUnassigned > 0 ? _mklUsd(cur.spendUnassigned) + ' need a vendor' : '', cur.spendWaiting > 0 ? _mklUsd(cur.spendWaiting) + ' waiting on vendor reports' : ''].filter(Boolean).join(' · ') + ' → Spend tab';
+  const spendNote = !cur.hasSpend ? 'No QuickBooks lines for this month yet' : [cur.spendLines + ' charges', cur.spendUnassigned > 0 ? _mklUsd(cur.spendUnassigned) + ' need a vendor' : '', cur.spendWaiting > 0 ? _mklUsd(cur.spendWaiting) + ' waiting on vendor reports' : '', (() => { if (ym !== _mklYm(new Date()) || typeof spqPlatformAhead !== 'function') return ''; const PA = spqPlatformAhead(ym); return PA && PA.ahead >= 1 ? '+ ' + _mklUsd(PA.ahead) + ' on Google / Facebook not in QuickBooks yet' : ''; })()].filter(Boolean).join(' · ') + ' → Spend tab';
   const MONTHS12 = []; for (let i = 11; i >= 0; i--) MONTHS12.push(_mklShift(ym, -i));
   const series = (fn) => MONTHS12.map(m => { const v = fn(mklMonth(m)); return v == null || !isFinite(v) ? null : v; });
   const spark = (vals, color) => {
@@ -653,25 +653,32 @@ function mklYearGrid(ym) {
   // RIDD total row still adds every channel, so it matches the By office view.
   const keys = [...new Set(months.flatMap(D => Object.keys(D[by] || {})))].filter(k => !/^(Unspecified|Unmapped GHL source|No branch)$/.test(k) && (by !== 'ch' || typeof mktgChannelShown !== 'function' || (mktgChannelShown(k) && !(typeof mktgChannelHidden === 'function' && mktgChannelHidden(k)))));
   const allKeys = [...new Set(months.flatMap(D => Object.keys(D[by] || {})))].filter(k => !/^(Unspecified|Unmapped GHL source|No branch)$/.test(k));
-  const cellOf = (k, i) => (months[i][by] || {})[k] || zero();
+  // Rolling 3 months (per Isaac, Dec 6 — a single month is noisy: a vendor billed in arrears or prepaid makes one month
+  // jump for reasons that are not performance). Each month's cell becomes that month plus the two before it, summed,
+  // so a ratio (cost per job, ROAS, CPL) is the three months' dollars over the three months' sales, not an average of
+  // three ratios. January and February reach back into last year. YTD stays the plain year to date.
+  const SM = state._mklGridSmooth === '3';
+  const _pm3 = SM ? (prevMonths || (() => { const o = []; for (let i = 0; i < 12; i++) o.push(mklMonth((year - 1) + '-' + String(i + 1).padStart(2, '0'))); return o; })()) : null;
+  const rawOf = (k, i) => (months[i][by] || {})[k] || zero();
+  const cellOf = (k, i) => { if (!SM) return rawOf(k, i); const t = zero(); for (let j = 0; j < 3; j++) { const x = i - j; add(t, x >= 0 ? rawOf(k, x) : ((_pm3[12 + x][by] || {})[k] || zero())); } return t; };
   const pcellOf = (k, i) => prevMonths ? ((prevMonths[i][by] || {})[k] || zero()) : zero();
-  const ytdOf = (k) => { const t = zero(); for (let i = 0; i < 12; i++) if (months[i].ym <= ym) add(t, cellOf(k, i)); return t; };
+  const ytdOf = (k) => { const t = zero(); for (let i = 0; i < 12; i++) if (months[i].ym <= ym) add(t, rawOf(k, i)); return t; };
   const pytdOf = (k) => { const t = zero(); for (let i = 0; i < 12; i++) if (months[i].ym <= ym) add(t, pcellOf(k, i)); return t; };
   // Channels A→Z (per Isaac, Nov 24); offices and reps keep biggest-revenue-first.
   keys.sort((a, b) => by === 'ch' ? a.toLowerCase().localeCompare(b.toLowerCase()) : ((ytdOf(b).cv - ytdOf(a).cv) || (ytdOf(b).spend - ytdOf(a).spend)));
   const totOf = (i) => allKeys.reduce((t, k) => add(t, cellOf(k, i)), zero());
   const ptotOf = (i) => allKeys.reduce((t, k) => add(t, pcellOf(k, i)), zero());
-  const totYtd = () => { const t = zero(); for (let i = 0; i < 12; i++) if (months[i].ym <= ym) add(t, totOf(i)); return t; };
+  const totYtd = () => { const t = zero(); for (let i = 0; i < 12; i++) if (months[i].ym <= ym) for (const k of allKeys) add(t, rawOf(k, i)); return t; };
   const ptotYtd = () => { const t = zero(); for (let i = 0; i < 12; i++) if (months[i].ym <= ym) add(t, ptotOf(i)); return t; };
   // The cell a change compares against: MoM = the month before (Jan → last Dec), YoY = same month last year.
-  const baseOf = (getCur, getPrev, i) => chg === 'yoy' ? getPrev(i) : i > 0 ? getCur(i - 1) : getPrev(11);
+  const baseOf = (getCur, getPrev, i) => SM ? (chg === 'mom' && i > 0 ? getCur(i - 1) : null) : chg === 'yoy' ? getPrev(i) : i > 0 ? getCur(i - 1) : getPrev(11);   // rolling: only month-on-month is like for like
   const UP_GOOD = { cv: true, s: true, avg: true, leads: true, close: true, spend: null, wages: null, inc: null, tot: null, cpl: false, mcac: false, cac: false, cacp: false, ret: true, rpl: true };
   const muted = { color: 'var(--text-muted)' };
   const th = (t, r, extra) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 }, extra || {}) }, t);
   const show = (c) => { const v = M.get(c); return v == null || !isFinite(v) ? '—' : M.fmt(v); };
   const td = (c, bold, future, base, pop, band) => {
     const cellEl = _td(c, bold, future, base, band);
-    if (pop && !future && pop.by !== 'rep') { cellEl.classList.add('cursor-pointer', 'hover:underline'); cellEl.title = (cellEl.title ? cellEl.title + ' \u00b7 ' : '') + 'click for every metric here'; cellEl.onclick = (e) => { e.stopPropagation(); mklCellPop(pop); }; }
+    if (pop && !future && pop.by !== 'rep' && !(SM && pop.ym)) { cellEl.classList.add('cursor-pointer', 'hover:underline'); cellEl.title = (cellEl.title ? cellEl.title + ' \u00b7 ' : '') + 'click for every metric here'; cellEl.onclick = (e) => { e.stopPropagation(); mklCellPop(pop); }; }
     return cellEl;
   };
   // Cells like the By office & channel table (per Isaac, Dec 1 — "I think I just like having the cells"): one value in
@@ -705,15 +712,17 @@ function mklYearGrid(ym) {
   // One dropdown (per Isaac, Nov 19): By office · By channel · By rep (Office Staff reps — the only sales counted here).
   const bySel = el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: selSt, onchange: (e) => { state._mklGridBy = e.target.value; _swap(); } },
     ...[['br', 'By office'], ['ch', 'By channel'], ['rep', 'By rep']].map(([v, l]) => el('option', { value: v, selected: by === v }, l)));
-  const chgLbl = chg === 'mom' ? ' · MoM change' : chg === 'yoy' ? ' · YoY change' : '';
+  const chgLbl = chg === 'mom' ? ' · MoM change' : chg === 'yoy' && !SM ? ' · YoY change' : '';
+  const smSel = el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: selSt, title: 'Each month on its own, or each month with the two before it added in (steadier for costs)', onchange: (e) => { state._mklGridSmooth = e.target.value; _swap(); } },
+    ...[['1', 'Each month'], ['3', 'Rolling 3 months']].map(([v, l]) => el('option', { value: v, selected: (SM ? '3' : '1') === v }, l)));
   // The grid's own dropdowns rebuild just this card in place (per Isaac, Nov 24 — the table jumped on the page when
   // the metric changed because the whole page re-rendered). Scroll position is held across the swap.
   const _swap = () => { const y = window.scrollY, next = mklYearGrid(ym); card.replaceWith(next); window.scrollTo(0, y); };
   const card = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + ' by month · ' + year),
+      el('h3', { class: 'text-base font-bold', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + (SM ? ' · rolling 3 months · ' : ' by month · ') + year),
       chgLbl ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, chgLbl.replace(/^ · /, '') + ' on hover') : null,
-      el('span', { class: 'ml-auto' }), typeof mkxTableSwitch === 'function' ? mkxTableSwitch('month') : null, bySel, metricSel),
+      el('span', { class: 'ml-auto' }), typeof mkxTableSwitch === 'function' ? mkxTableSwitch('month') : null, smSel, bySel, metricSel),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th(by === 'br' ? 'Office' : by === 'rep' ? 'Rep · Office Staff' : 'Channel', false, { position: 'sticky', left: 0, zIndex: 2 }), ...MON.map((m, i) => th(m, true, i === curMi ? { color: 'var(--accent)' } : null)), th('YTD', true))),
       el('tbody', {}, ...keys.map(rowOf), totRow))),

@@ -306,6 +306,46 @@ function spqOfficeTotals(ym) {
   return o;
 }
 
+// How much of a month's branch split rests on real data (per Isaac, Dec 6 — "we have to be able to get that split
+// accurate"). Every provider's QuickBooks dollars land in one bucket, by how they were split across offices:
+//   exact      the platform's own spend by office, an uploaded vendor breakout, DoLead's leads (it bills per lead),
+//              or a provider pinned to one office
+//   estimated  a stand-in: another vendor's GoHighLevel leads by office, or an even split
+//   agency     agency fees and tools, spread in proportion to the media they support (no branch of their own)
+//   waiting    held until a report or a campaign's office is in;  unassigned = charges with no vendor yet
+// A provider with any estimated part counts as estimated in full, so the exact share is never overstated.
+// The buckets add up to the month's QuickBooks total.
+function spqSplitQuality(ym) {
+  const A = spqAllocMonth(ym); if (!A) return null;
+  const out = { total: A.total, exact: 0, estimated: 0, agency: 0, waiting: 0, unassigned: A.unassigned || 0, rows: [] };
+  for (const p in A.byProv) { const bp = A.byProv[p], how = String(bp.how || '');
+    const kind = p === SPQ_TOOLS ? 'agency' : /even across/i.test(how) || (/GoHighLevel leads/i.test(how) && !/^do ?lead/i.test(p)) ? 'estimated' : 'exact';
+    out[kind] += bp.amt; out.rows.push({ prov: spqLabel(p), amt: bp.amt, kind, how }); }
+  for (const p in (A.waiting || {})) { out.waiting += A.waiting[p].amt; out.rows.push({ prov: spqLabel(p), amt: A.waiting[p].amt, kind: 'waiting', how: A.waiting[p].why === 'campaigns' ? 'its campaigns have no office yet' : 'waiting on a vendor report' }); }
+  if (out.unassigned > 0.005) out.rows.push({ prov: 'No vendor yet', amt: out.unassigned, kind: 'unassigned', how: 'charges nobody has given a vendor' });
+  out.rows.sort((a, b) => b.amt - a.amt);
+  return out;
+}
+// Spent on the ad platforms but not yet in QuickBooks (per Isaac, Dec 6 — QuickBooks runs behind, and the open month
+// reads low until the card charges post). Google Ads, Google Local Services and Facebook report their own spend
+// daily; nobody else does, so this covers those three only. Counted over the given month AND the month before
+// together, because a charge often posts the month after the spend: platform spend less what QuickBooks has for that
+// provider across both months, never below zero. It is shown beside the QuickBooks figure, never added into it.
+const SPQ_PLATFORMS = ['Google Ads', 'Google Local Services', 'Facebook'];
+function spqPlatformAhead(ym) {
+  const prev = (() => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })();
+  const plat = {}, qbo = {}; let any = false;
+  for (const m of [prev, ym]) { const y = Number(m.slice(0, 4));
+    if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
+    const S = (state._adSpend || {})[y] || {};
+    for (const r of S.rows || []) { if (String(r.ym) !== m || !(Number(r.spend) > 0)) continue; any = true; const pv = adProviderOf(r); plat[pv] = (plat[pv] || 0) + Number(r.spend); }
+    const A = spqAllocMonth(m);
+    if (A) for (const pv of SPQ_PLATFORMS) qbo[pv] = (qbo[pv] || 0) + ((A.byProv[pv] && A.byProv[pv].amt) || 0) + ((A.waiting && A.waiting[pv] && A.waiting[pv].amt) || 0); }
+  if (!any) return null;
+  const rows = SPQ_PLATFORMS.map(pv => ({ prov: pv, plat: plat[pv] || 0, qbo: qbo[pv] || 0, ahead: Math.max(0, (plat[pv] || 0) - (qbo[pv] || 0)) })).filter(r => r.plat > 0 || r.qbo > 0);
+  return { ym, prev, rows, ahead: rows.reduce((a, r) => a + r.ahead, 0) };
+}
+
 // ── The tab ────────────────────────────────────────────────────────────────
 function mktgSpendQboView() {
   if (typeof reportingLoadQboSpend === 'function') reportingLoadQboSpend();
@@ -401,7 +441,27 @@ function mktgSpendQboView() {
     el('summary', { class: 'px-5 py-3 text-sm font-bold cursor-pointer' }, '4 · Vendor breakouts (uploads) — optional driver for Angi, Baton, DoLead…'),
     mktgSpendUploadCard(_mktgBranchList(Number(ym.slice(0, 4))), Number(ym.slice(0, 4)))) : null;
 
+  // How much of the branch split is real (per Isaac, Dec 6), and what the platforms say was spent that QuickBooks
+  // does not have yet. Both sit right under the header.
+  const Q = spqSplitQuality(ym), usd0 = (v) => '$' + Math.round(v || 0).toLocaleString('en-US');
+  const qualityCard = Q && Q.total > 0 ? (() => {
+    const KIND = [['exact', 'Split by real data', '#15803D'], ['estimated', 'Estimated split', '#B45309'], ['agency', 'Agency, follows the media', '#5F6C5B'], ['waiting', 'Waiting on a report', '#DC2626'], ['unassigned', 'No vendor yet', '#DC2626']];
+    const pc = (v) => Math.round(v / Q.total * 100) + '%';
+    const fix = Q.rows.filter(r => r.kind !== 'exact' && r.kind !== 'agency');
+    return el('div', { class: 'card px-5 py-3 flex flex-col gap-2' },
+      el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'How solid is the split by office?'),
+        el('span', { class: 'text-[11px]', style: muted }, pc(Q.exact) + ' of ' + reportingMonthLbl(ym) + '’s spend is split by real data')),
+      el('div', { class: 'flex rounded-md overflow-hidden', style: { height: '10px', background: 'var(--card-2)' } }, ...KIND.filter(k => Q[k[0]] > 0).map(k => el('div', { title: k[1] + ': ' + usd0(Q[k[0]]) + ' (' + pc(Q[k[0]]) + ')', style: { width: (Q[k[0]] / Q.total * 100) + '%', background: k[2] } }))),
+      el('div', { class: 'flex gap-x-4 gap-y-1 flex-wrap text-[11px] tabular-nums' }, ...KIND.filter(k => Q[k[0]] > 0).map(k => el('span', {}, el('span', { style: { color: k[2], fontWeight: '900' } }, '● '), k[1] + ' ', el('b', {}, pc(Q[k[0]])), ' · ' + usd0(Q[k[0]])))),
+      fix.length ? el('div', { class: 'flex flex-col text-[11px]', style: { gap: '2px' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'To tighten it, biggest first'),
+        ...fix.slice(0, 8).map(r => el('div', {}, el('b', {}, r.prov), ' · ' + usd0(r.amt) + ' · ', el('span', { style: muted }, r.kind === 'estimated' ? r.how + '. Upload its breakout by office below, or pin how it splits' : r.how)))) : el('div', { class: 'text-[11px] font-semibold', style: { color: '#15803D' } }, 'Every channel is split by real data this month.'));
+  })() : null;
+  const PA = spqPlatformAhead(ym);
+  const aheadCard = PA && PA.ahead >= 1 ? el('div', { class: 'card px-5 py-3 flex flex-col gap-1' },
+    el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Spent on the platforms, not in QuickBooks yet'), el('span', { class: 'text-sm font-black tabular-nums' }, usd0(PA.ahead)),
+      el('span', { class: 'text-[11px]', style: muted }, 'Google and Facebook only: no other channel reports its own spend. ' + reportingMonthLbl(PA.prev) + ' and ' + reportingMonthLbl(PA.ym) + ' together, since a charge often posts the month after. Not added into any total.')),
+    el('div', { class: 'flex flex-wrap text-[11px] tabular-nums', style: { columnGap: '20px', rowGap: '4px' } }, ...PA.rows.map(r => el('span', {}, el('b', {}, r.prov), ' platform ' + usd0(r.plat) + ' · QuickBooks ' + usd0(r.qbo) + (r.ahead >= 1 ? ' · ' : ''), r.ahead >= 1 ? el('b', { style: { color: '#B45309' } }, usd0(r.ahead) + ' to come') : null)))) : null;
   return el('div', { class: 'flex flex-col gap-4' },
     head(usd(A.total) + ' of Advertising & Marketing in QuickBooks for ' + reportingMonthLbl(ym) + ' · ' + provs.length + ' providers · ' + offices.length + ' offices'),
-    linesCard, tableCard, campCard, up);
+    ...[aheadCard, qualityCard, linesCard, tableCard, campCard, up].filter(Boolean));
 }
