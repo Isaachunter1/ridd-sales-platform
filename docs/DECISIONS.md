@@ -1941,3 +1941,8 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Plaibook's sold and revenue by source follow ITS Sale attribution setting, which was First Touch when checked. The
   app's rule is last touch, so that table is labelled as Plaibook's view and revenue by channel stays FieldRoutes.
 - Nothing here feeds pay. The page is empty until the server change is live and the hourly job has run once.
+
+## 2026-12-07 — Renewal Retention tables show one row per plan
+- Per Isaac: a renewal and the subscription it replaced are "one plan", so they should not read as two rows.
+- `drillMergeRenewalRows` (reporting/core.js) folds an earlier subscription into its renewal's row when BOTH are in the table (the loader's `renewed_into` link). The renewal's figures stand; completed services add up across the plan; the first sale date and source show as a second line. Header totals (contract, ARR) no longer count the plan twice.
+- An earlier subscription whose renewal is not in the table keeps its own row. Opt-in per table (`mergeRenewals: true`); only the Renewal Retention customer tables use it so far. No metric or commission math changed.

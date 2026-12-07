@@ -2944,7 +2944,7 @@ function reportingWaterfall() {
     const mo = (v) => v == null ? '—' : v.toFixed(1) + ' mo';
     const th = (t, right, help) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', /* left-justified (per Isaac, Oct 14) */ style: { color: 'var(--text-muted)', background: 'var(--card-2)' }, title: help || '' }, t);
     const td = (t, o = {}) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left' + (o.left ? ' font-semibold' : '') + (o.bold ? ' font-black' : ''), style: { color: o.color, cursor: o.onclick ? 'pointer' : undefined }, onclick: o.onclick, title: o.title || '' }, t);
-    const open = (title, n, rs) => rs.length ? () => openReportingDrillModal({ chartTitle: 'Renewal Retention · ' + title, sliceLabel: fmt.int(n) + ' customer' + (n === 1 ? '' : 's') + ' · every subscription they have had', rows: rs, formatValue: (v) => fmt.usd0(v) }) : undefined;
+    const open = (title, n, rs) => rs.length ? () => openReportingDrillModal({ chartTitle: 'Renewal Retention · ' + title, sliceLabel: fmt.int(n) + ' customer' + (n === 1 ? '' : 's') + ' · one row per plan (a renewal and the plan it replaced are one row)', rows: rs, mergeRenewals: true, formatValue: (v) => fmt.usd0(v) }) : undefined;
     // One table (per Isaac, Nov 24 — Renewal Retention + Renewals by Cohort combined): one row per START YEAR. Renewed
     // vs month-to-month from the same year, as paired bars (churned · still here 12 months on) with the gap, and where
     // that cohort's active customers sit today (first contract / renewed under contract / renewed now M2M / never
