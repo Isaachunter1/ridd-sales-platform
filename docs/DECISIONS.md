@@ -1958,3 +1958,9 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Per Isaac: "the first thing I should see is Spend, then New Revenue, and then ROAS. That is what matters most to me." Leads, bookings and the CAC columns follow.
 - ROAS = new revenue (contract value of the bookings, FieldRoutes) ÷ spend (QuickBooks), shown as 1.25x; green at 1.00x or better, red under. It is CAC % turned over, so it was dropped on Nov 30 and is back at Isaac's request.
 - Same order on Channel metrics Month, Year to date, and All measures by office / month.
+
+## 2026-12-07 — Config wipe guard, second pass (teams lost again)
+- Found Dec 7: Manage Teams held one team (RIDD) and no assignments in any year; partner "Teams led", team colors/types and Permissions overrides were empty too. That is why partners could not open their reps' player cards (reach is by team). Config history could not restore it: all 50 kept snapshots were from the same afternoon, already empty.
+- Client guard (`_indicatorConfigUpsertNow`) and a new server migration (`db/migrations/20261207_indicator_config_wipe_guard_v2.sql`, to be reviewed and run by Isaac) now refuse a save that takes teams from several to one or none, or drops more than half of this year's assignments at once. The old test only caught exactly zero, and the app's auto-added RIDD team made the count one.
+- History now also keeps the last snapshot of each day for 120 days and, permanently, the newest snapshot with more than one team.
+- Not done here: the lost data is not restored (needs a Supabase backup, or the June 17 baseline in `db/scripts/20260617_assign-teams.sql`), and the path that produced the empty save is not yet identified.
