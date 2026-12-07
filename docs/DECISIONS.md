@@ -1905,3 +1905,21 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
   before it, summed, so ratios come from the three months' dollars and sales. January and February reach into last
   year. YTD stays the plain year to date. Clicking a cell for its breakdown is off in this view, and only the
   month-on-month hover is kept, since a year-on-year compare would not be like for like.
+
+## 2026-12-06 · Plaibook close-rate job: reads the new close-rate format, exact fraction from the leaderboard report
+- The hourly `plaibook-close-rates` job had been failing ("Plaibook returned no per-rep close rates"), so the pay stub,
+  scorecards, TV board and Marketing tile were holding the last rates saved. Cause, seen by running the job's own read
+  through the Plaibook connector: `aggregate`'s close-rate figure now answers "49%" (a whole percent) or "1 of 1", where
+  it answered "53.8% (107/199)". The reader required the fraction and found no rate.
+- Fix (`server/`, code-owner path, Isaac to review): the reader takes all three shapes. The reps, revenue and
+  opportunities still come from `aggregate` (the Sales role's reps). Each rep's exact close rate now comes from
+  `read_report callAnalytics.getAgentStats` (the Rep Performance leaderboard), which returns the numerator and
+  denominator. Checked on November: Drew Sauer 107/215 = 49.8% beside the card's "50%", and the seven Sales reps add up
+  to 370/911 = 40.6% beside the team card's "41%". The team month is that sum; team revenue and opportunities are still
+  the Sales cards' totals.
+- If the report cannot be read with the job's key, the whole-percent rates are saved marked `rounded: true` (sold = the
+  Sales card's count, qualified = Plaibook's qualified-leads figure) and the run's summary counts them
+  (`roundedRates`), instead of the job failing. A rounded rate can sit up to half a point from the true one: do not run
+  a backend payout on a run that reports rounded rates.
+- Same definition of close rate as before (Plaibook's own); no pay rule, tier or threshold changed. Not run against
+  the live key from here: it deploys with the server from `main`, and the next hourly run is the test.

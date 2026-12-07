@@ -1,7 +1,7 @@
 // Plaibook payload parsers pinned on the shapes the MCP returned on Nov 7 2026. Run: npm test --workspace server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSalesKpis, parseSalesKpisTable, parseRecords, recordCount, PlaibookMcp, parseAggregateKpis, parseListCounts, parseSaleRows, replyRows, replyCut, figText } from '../services/pay/functions/plaibookMcp.js';
+import { parseSalesKpis, parseSalesKpisTable, parseRecords, recordCount, PlaibookMcp, parseAggregateKpis, parseAgentStatsRates, parseListCounts, parseSaleRows, replyRows, replyCut, figText } from '../services/pay/functions/plaibookMcp.js';
 import { tvWindow, tvWindows, TV_RANGE_IDS } from '../services/pay/functions/tvWindows.js';
 
 const kpis = { metadata: { action: 'query_sales_kpis', metrics: {
@@ -127,6 +127,22 @@ test('parseAggregateKpis: one row per rep from the close-rate fraction, links re
 test('parseAggregateKpis: an ungrouped read is one Team row', () => {
   const rows = parseAggregateKpis('Read every record at the company: 1 rows.\n[{"closeRate":"39.5% (481/1217)","opportunities":"2,580","revenue":"$320,076.13","sold":"481"}]');
   assert.deepEqual(rows, [{ name: 'Team', rate: 0.395, sold: 481, qualified: 1217, revenue: 320076.13, opportunities: 2580, deals: 481 }]);
+});
+
+// ── Dec 6 2026: the close-rate figure lost its fraction ("49%", or "1 of 1" on a handful of leads) ──
+test('parseAggregateKpis: a bare percent is read and marked rounded; "a of b" is its own fraction', () => {
+  const rows = parseAggregateKpis('Read from every sale at the company: 3 rows.\n[{"rep":"Drew Sauer","closeRate":"[49%","opportunities":"1,990","qualified":"255","revenue":"$273,206.00","sold":"444"},{"rep":"Andrew Peterson","closeRate":"32%","opportunities":"1,772","revenue":"$168,892.93","sold":"255"},{"rep":"Elijah Gunderson","closeRate":"1 of 1","opportunities":"8","revenue":"$1,501.57","sold":"1"},{"rep":"No seated rep","closeRate":"69%","opportunities":"214","revenue":"$0.00","sold":"0"}]');
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[0], { name: 'Drew Sauer', rate: 0.49, sold: 444, qualified: 255, rounded: true, revenue: 273206, opportunities: 1990, deals: 444 });
+  assert.deepEqual([rows[1].rate, rows[1].rounded, rows[1].qualified], [0.32, true, 0]);
+  assert.deepEqual({ rate: rows[2].rate, sold: rows[2].sold, qualified: rows[2].qualified, rounded: rows[2].rounded }, { rate: 1, sold: 1, qualified: 1, rounded: undefined });
+});
+test('parseAgentStatsRates: the leaderboard report\'s own numerator and denominator, per rep', () => {
+  const rep = { data: [{ agentName: 'Drew Sauer', closeRate: { numerator: 107, denominator: 215, rate: 0.49767441860465117 }, totalRevenue: 79482.32 }, { agentName: 'Isaac Weston', closeRate: { numerator: 0, denominator: 7, rate: 0 } }, { agentName: 'Nobody Yet', closeRate: { numerator: 0, denominator: 0, rate: 0 } }, { agentName: '', closeRate: { numerator: 3, denominator: 4 } }], team: { agent: { agentName: '__team__' } } };
+  assert.deepEqual(parseAgentStatsRates(rep), { 'drew sauer': { rate: 0.498, sold: 107, qualified: 215 }, 'isaac weston': { rate: 0, sold: 0, qualified: 7 } });
+  assert.deepEqual(parseAgentStatsRates(JSON.stringify(rep))['drew sauer'].qualified, 215);
+  assert.deepEqual(parseAgentStatsRates('not json'), {});
+  assert.deepEqual(parseAgentStatsRates(null), {});
 });
 
 test('replyRows: the where-clause in the prose is not mistaken for the rows', () => {

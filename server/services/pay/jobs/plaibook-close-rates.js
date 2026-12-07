@@ -22,7 +22,7 @@
 // │ (the count is kept) so the year window stays a sane row size.
 // └─────────────────────────────────────────────────────────────────────────
 import { job } from '../../../runtime/job.js';
-import { PlaibookMcp, parseAggregateKpis, parseListCounts, parseSaleRows, replyCut } from '../functions/plaibookMcp.js';
+import { PlaibookMcp, parseAggregateKpis, parseAgentStatsRates, parseListCounts, parseSaleRows, replyCut } from '../functions/plaibookMcp.js';
 import { tvWindows, localParts, BOARD_TZ } from '../functions/tvWindows.js';
 
 const LIST_CAP = 200;   // rows per drill column per rep per window — Plaibook's `list` returns at most 200; the count beside it is the full number
@@ -34,7 +34,7 @@ const LIST_CAP = 200;   // rows per drill column per rep per window — Plaibook
 //   Qualified, not closed = `qualifiedNotSold`, dated by the day the lead arrived
 //   Unqualified           = `unqualified`, dated by the day the lead arrived
 // all three on the Sales pages only (`onSalesPages`), for the rep Plaibook credits the sale to.
-const FIGURES = { closeRate: { figure: 'close_rate' }, sold: { figure: 'deals_won' }, revenue: { figure: 'total_revenue' }, opportunities: { figure: 'total_opportunities' } };
+const FIGURES = { closeRate: { figure: 'close_rate' }, sold: { figure: 'deals_won' }, revenue: { figure: 'total_revenue' }, opportunities: { figure: 'total_opportunities' }, qualified: { figure: 'qualified_leads' } };
 const LIST_FIELDS = ['id', 'rep', 'status', 'customer', 'customerPhone', 'arrived', 'soldDate', 'serviceLine', 'value', 'closureReason', 'notSoldReason', 'unqualifiedReason'];
 const LISTS = [['closed', 'sold', 'resultDate'], ['qualified_not_closed', 'qualifiedNotSold', 'arrived'], ['unqualified', 'unqualified', 'arrived']];
 
@@ -62,7 +62,26 @@ export default job('plaibook-close-rates', {
 
   await ctx.stage('rates');
   const mcp = new PlaibookMcp({ url: ctx.env.PLAIBOOK_MCP_URL, token: ctx.env.PLAIBOOK_MCP_TOKEN });
-  const kpisFor = async (win, grouped) => parseAggregateKpis(await mcp.call('aggregate', Object.assign({ record: 'sale', measures: FIGURES, window: { start: win.start, end: win.end } }, grouped ? { groupBy: ['rep'] } : {})));
+  // Dec 6 2026: `aggregate` gives the close rate as a whole percent now, with no fraction. The reps and their revenue
+  // still come from it (it reads the Sales role's reps, as the Sales page does); each rep's exact close rate (its
+  // numerator ÷ denominator) is laid over it from the Rep Performance leaderboard report. If that report cannot be
+  // read, the whole-percent rates stand, marked `rounded`, and the job says so instead of failing.
+  let roundedRows = 0;
+  const exactFor = async (win) => { try { return parseAgentStatsRates(await mcp.call('read_report', { report: 'callAnalytics.getAgentStats', input: { startDate: win.start, endDate: win.end } })); }
+    catch (e) { ctx.log.warn('exact close rates ' + win.start + ' → ' + win.end + ' not read; whole-percent rates kept: ' + String(e && e.message).slice(0, 200)); return {}; } };
+  const aggFor = async (win, grouped) => parseAggregateKpis(await mcp.call('aggregate', Object.assign({ record: 'sale', measures: FIGURES, window: { start: win.start, end: win.end } }, grouped ? { groupBy: ['rep'] } : {})));
+  const kpisFor = async (win, grouped) => {
+    const rows = await aggFor(win, true), ex = rows.length ? await exactFor(win) : {};
+    for (const r of rows) { const e = ex[r.name.trim().toLowerCase()]; if (e) { r.rate = e.rate; r.sold = e.sold; r.qualified = e.qualified; delete r.rounded; } else if (r.rounded) roundedRows++; }
+    if (grouped) return rows;
+    // The team (the Marketing tile's month): revenue and opportunities are the Sales cards' own totals; the close rate is
+    // the reps' fractions added up, which is the team figure the card rounds (November: 370/911 = 40.6% beside "41%").
+    const team = (await aggFor(win, false))[0] || null; if (!team) return [];
+    const exact = rows.filter(r => !r.rounded && r.qualified > 0);
+    if (exact.length && !rows.some(r => r.rounded)) { const a = exact.reduce((t, r) => t + r.sold, 0), b = exact.reduce((t, r) => t + r.qualified, 0); team.rate = Math.round(a / b * 1000) / 1000; team.sold = a; team.qualified = b; delete team.rounded; }
+    else if (team.rounded) roundedRows++;
+    return [team];
+  };
   const countsFor = async (win) => { try { return parseListCounts(await mcp.call('aggregate', { record: 'sale', groupBy: ['rep'], where: [{ fact: 'onSalesPages' }], measures: { qnc: { countWhere: [{ fact: 'qualifiedNotSold' }] }, unq: { countWhere: [{ fact: 'unqualified' }] } }, window: { start: win.start, end: win.end, on: 'arrived' } })); } catch (e) { ctx.log.warn('list counts (' + win.label + ') skipped: ' + (e && e.message)); return {}; } };
   const reps = await kpisFor(window, true);
   if (!reps.length) throw new Error('Plaibook returned no per-rep close rates for ' + window.label);
@@ -78,7 +97,7 @@ export default job('plaibook-close-rates', {
 
   // One rep's three drill lists for a window: Closed · Qualified, not closed · Unqualified (Plaibook's own outcomes).
   const listsFor = async (r, win, cap, counts) => {
-    const row = { name: r.name, rate: r.rate, sold: r.sold, qualified: r.qualified, revenue: r.revenue || 0 };
+    const row = { name: r.name, rate: r.rate, sold: r.sold, qualified: r.qualified, revenue: r.revenue || 0 }; if (r.rounded) row.rounded = true;
     const full = (counts || {})[r.name.trim().toLowerCase()] || {};
     for (const [kind, fact, on] of LISTS) {
       try {
@@ -131,7 +150,7 @@ export default job('plaibook-close-rates', {
     const start = ym + '-01', end = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0');
     try {
       const row = (await kpisFor({ start, end }, false))[0] || null;
-      if (row) dept.months[ym] = { rate: row.rate, sold: row.sold, qualified: row.qualified, opportunities: row.opportunities || null, revenue: row.revenue || null, start, end };
+      if (row) dept.months[ym] = { ...(row.rounded ? { rounded: true } : {}), rate: row.rate, sold: row.sold, qualified: row.qualified, opportunities: row.opportunities || null, revenue: row.revenue || null, start, end };
     } catch (e) { ctx.log.warn('dept close rate ' + ym + ' skipped: ' + (e && e.message)); }
   }
 
@@ -148,5 +167,5 @@ export default job('plaibook-close-rates', {
   if (e2) throw new Error('app_settings.close_rates_tv write failed: ' + e2.message);
   const { error: e3 } = await supabase.from('app_settings').upsert({ key: 'close_rates_dept', value: dept }, { onConflict: 'key' });
   if (e3) throw new Error('app_settings.close_rates_dept write failed: ' + e3.message);
-  return { reps: reps.length, window: window.label, tvWindows: Object.keys(tv.windows).length, deptMonths: Object.keys(dept.months).length, lists: Object.values(out).reduce((a, r) => a + ((r.closed || []).length + (r.qualified_not_closed || []).length + (r.unqualified || []).length), 0) + tvLists };
+  return { reps: reps.length, roundedRates: roundedRows, window: window.label, tvWindows: Object.keys(tv.windows).length, deptMonths: Object.keys(dept.months).length, lists: Object.values(out).reduce((a, r) => a + ((r.closed || []).length + (r.qualified_not_closed || []).length + (r.unqualified || []).length), 0) + tvLists };
 });
