@@ -108,3 +108,32 @@ end $$;
 
 revoke all on function public.save_indicator_config(jsonb, timestamptz, boolean) from public;
 grant execute on function public.save_indicator_config(jsonb, timestamptz, boolean) to authenticated;
+
+-- Table-level half (added Dec 7 after a restore was overwritten 10 seconds later): the app falls back to a
+-- direct upsert when the RPC is unavailable, which never reaches the check above. This trigger skips any
+-- UPDATE that would take teams from several to one or none, or halve this year's roster, whoever sends it.
+-- A deliberate reset: `set local ridd.allow_wipe = 'on'` in the same transaction.
+create or replace function public.indicator_config_no_wipe()
+returns trigger
+language plpgsql
+as $$
+declare
+  yr text := to_char(now(), 'YYYY');
+  ot int; nt int; orp int; nrp int;
+begin
+  ot  := coalesce(jsonb_array_length(case when jsonb_typeof(old.teams) = 'array' then old.teams else '[]'::jsonb end), 0);
+  nt  := coalesce(jsonb_array_length(case when jsonb_typeof(new.teams) = 'array' then new.teams else '[]'::jsonb end), 0);
+  orp := (select count(*) from jsonb_object_keys(case when jsonb_typeof(old.rep_teams -> yr) = 'object' then old.rep_teams -> yr else '{}'::jsonb end));
+  nrp := (select count(*) from jsonb_object_keys(case when jsonb_typeof(new.rep_teams -> yr) = 'object' then new.rep_teams -> yr else '{}'::jsonb end));
+  if current_setting('ridd.allow_wipe', true) is distinct from 'on'
+     and ((ot > 1 and nt <= 1) or (orp > 20 and nrp * 2 < orp)) then
+    return null;   -- skip the write; the row keeps what it had
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists trg_indicator_config_no_wipe on public.indicator_config;
+create trigger trg_indicator_config_no_wipe
+  before update on public.indicator_config
+  for each row execute function public.indicator_config_no_wipe();
