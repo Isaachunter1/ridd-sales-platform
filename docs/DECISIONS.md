@@ -1946,3 +1946,7 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Per Isaac: a renewal and the subscription it replaced are "one plan", so they should not read as two rows.
 - `drillMergeRenewalRows` (reporting/core.js) folds an earlier subscription into its renewal's row when BOTH are in the table (the loader's `renewed_into` link). The renewal's figures stand; completed services add up across the plan; the first sale date and source show as a second line. Header totals (contract, ARR) no longer count the plan twice.
 - An earlier subscription whose renewal is not in the table keeps its own row. Opt-in per table (`mergeRenewals: true`); only the Renewal Retention customer tables use it so far. No metric or commission math changed.
+
+## 2026-12-07 — "Inside Sale" source reads as Organic
+- Isaac removed the "Inside Sale" source in FieldRoutes; those plans show Organic there. The plans' own updated date did not change, so the feed (RevHawk mirror) still carries "Inside Sale" on 626 subscriptions.
+- Added to `RETIRED_SOURCE_NAMES` (snapshot-loaders.js): read as Organic everywhere; the fed name is kept as `subscription_source_crm`. Remove the entry once a full re-sync brings the new name through.

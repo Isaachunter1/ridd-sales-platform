@@ -388,7 +388,10 @@ function reportingShowLastSnapshot() {
 // Pro", but FieldRoutes leaves the old name on the plans sold under it (99 plans, sold 2022–2025, none active), so it
 // kept showing as a source of its own. The old name is read as the new one everywhere; the name FieldRoutes holds is
 // kept on the row as subscription_source_crm. "Renewal - Service Pro Upsell" is a different, live source — untouched.
-const RETIRED_SOURCE_NAMES = { 'service pro upsell': 'Upsell - Service Pro' };
+// "Inside Sale" (per Isaac, Dec 7 2026): he removed it in FieldRoutes and those plans now read Organic there, but the
+// plans themselves were not marked as updated, so the feed still carries the old name on 626 of them (sold 2021-2026).
+// Read as Organic, the same as FieldRoutes shows; the fed name stays on the row as subscription_source_crm.
+const RETIRED_SOURCE_NAMES = { 'service pro upsell': 'Upsell - Service Pro', 'inside sale': 'Organic' };
 function retiredSourceName(s) { const k = String(s || '').trim(); return RETIRED_SOURCE_NAMES[k.toLowerCase()] || k; }
 function retiredSourceRename(rows) {
   let n = 0;
