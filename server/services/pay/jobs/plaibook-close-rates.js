@@ -24,6 +24,7 @@
 import { job } from '../../../runtime/job.js';
 import { PlaibookMcp, parseAggregateKpis, parseAgentStatsRates, parseListCounts, parseSaleRows, replyCut } from '../functions/plaibookMcp.js';
 import { tvWindows, localParts, BOARD_TZ } from '../functions/tvWindows.js';
+import { pullPlaibookCalls } from '../functions/plaibookCalls.js';
 
 const LIST_CAP = 200;   // rows per drill column per rep per window — Plaibook's `list` returns at most 200; the count beside it is the full number
 
@@ -167,5 +168,18 @@ export default job('plaibook-close-rates', {
   if (e2) throw new Error('app_settings.close_rates_tv write failed: ' + e2.message);
   const { error: e3 } = await supabase.from('app_settings').upsert({ key: 'close_rates_dept', value: dept }, { onConflict: 'key' });
   if (e3) throw new Error('app_settings.close_rates_dept write failed: ' + e3.message);
-  return { reps: reps.length, roundedRates: roundedRows, window: window.label, tvWindows: Object.keys(tv.windows).length, deptMonths: Object.keys(dept.months).length, lists: Object.values(out).reduce((a, r) => a + ((r.closed || []).length + (r.qualified_not_closed || []).length + (r.unqualified || []).length), 0) + tvLists };
+  // Calls (per Isaac, Dec 6 — Marketing → Calls): answered / missed by source and queue, speed to first response,
+  // Plaibook's lead-source funnel. Rides this job so it needs no schedule of its own, and runs AFTER the close rates
+  // are saved: nothing here can fail them.
+  let calls = 'skipped';
+  try {
+    await ctx.stage('calls');
+    const { data: pc } = await supabase.from('app_settings').select('value').eq('key', 'plaibook_calls').maybeSingle();
+    const value = await pullPlaibookCalls(mcp, ctx.now, (pc && pc.value) || null, ctx.log);
+    const got = Object.values(value.months).filter(M => M.sources && M.sources.length).length;
+    if (!got) calls = 'no call rows read' + (value.errors.length ? ' (' + value.errors.length + ' errors)' : '');
+    else { const { error: e4 } = await supabase.from('app_settings').upsert({ key: 'plaibook_calls', value }, { onConflict: 'key' });
+      calls = e4 ? 'write failed: ' + e4.message : got + ' months' + (value.errors.length ? ', ' + value.errors.length + ' reads failed' : ''); }
+  } catch (e) { calls = 'failed: ' + String(e && e.message || e).slice(0, 160); ctx.log.warn('plaibook calls: ' + calls); }
+  return { calls, reps: reps.length, roundedRates: roundedRows, window: window.label, tvWindows: Object.keys(tv.windows).length, deptMonths: Object.keys(dept.months).length, lists: Object.values(out).reduce((a, r) => a + ((r.closed || []).length + (r.qualified_not_closed || []).length + (r.unqualified || []).length), 0) + tvLists };
 });

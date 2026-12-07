@@ -1923,3 +1923,21 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
   a backend payout on a run that reports rounded rates.
 - Same definition of close rate as before (Plaibook's own); no pay rule, tier or threshold changed. Not run against
   the live key from here: it deploys with the server from `main`, and the next hourly run is the test.
+
+## 2026-12-06 · Marketing → Calls, from Plaibook
+- Per Isaac ("we can use Plaibook for the call data … they did the hard part syncing up with Five9"; "anything else
+  like speed to lead, closed by source"): no Five9 connection. Plaibook already imports the Five9 and GoHighLevel calls.
+- **Server** (`server/`, code-owner path): `functions/plaibookCalls.js` reads, per month for six months, inbound calls
+  answered / missed by lead source and by Five9 queue, leads by source reached and timed (first response inside 5
+  minutes / an hour), and Plaibook's lead-source table (leads, qualified, sold, close rate, revenue); plus inbound calls
+  by hour for 28 days and the count of missed calls nobody returned. It rides the hourly `plaibook-close-rates` job as a
+  last stage, after the close rates are saved and inside its own try, so it needs no new schedule and cannot fail the
+  close rates. Closed months already held are not read again. Written to `app_settings.plaibook_calls`.
+- **App**: a Calls tab under Marketing (`integrations/marketing-calls.js`). Tiles, calls by source or queue, missed
+  calls by weekday and hour, speed to first response by source, Plaibook's lead-source table. A Lead lines / Every line
+  switch leaves out the lines customers call in on (Existing Customer, Loyalty, Service Pro or Sales Rep): that list is
+  Claude's reading of the queue names, to be corrected by Isaac.
+- Not available: seconds to answer. Five9 does not pass Plaibook the pickup time, so it is answered or missed only.
+- Plaibook's sold and revenue by source follow ITS Sale attribution setting, which was First Touch when checked. The
+  app's rule is last touch, so that table is labelled as Plaibook's view and revenue by channel stays FieldRoutes.
+- Nothing here feeds pay. The page is empty until the server change is live and the hourly job has run once.

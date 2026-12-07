@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSalesKpis, parseSalesKpisTable, parseRecords, recordCount, PlaibookMcp, parseAggregateKpis, parseAgentStatsRates, parseListCounts, parseSaleRows, replyRows, replyCut, figText } from '../services/pay/functions/plaibookMcp.js';
 import { tvWindow, tvWindows, TV_RANGE_IDS } from '../services/pay/functions/tvWindows.js';
+import { shapeCalls, shapeHours, shapeSpeed, shapeFunnel, rateOf, reportValue, callMonths, pullPlaibookCalls } from '../services/pay/functions/plaibookCalls.js';
 
 const kpis = { metadata: { action: 'query_sales_kpis', metrics: {
   a: { label: 'close rate, Drew Sauer', text: '45.1% (390/865)' }, b: { label: 'revenue, Drew Sauer', text: '$268,092.92' }, c: { label: 'opportunities, Drew Sauer', text: '1,584' },
@@ -160,4 +161,43 @@ test('parseListCounts + parseSaleRows + replyCut: the three drill lists', () => 
   assert.deepEqual(parseSaleRows(qnc, 'qualified_not_closed').map(r => r.sub), ['Still open · Wants to Shop Around', 'Booked · not sold yet', 'Still open']);
   const unq = 'x\n[{"id":"c1","status":"lost","unqualifiedReason":"out_of_area","closureReason":"disqualified","customer":"Kim Example"},{"id":"c2","status":"contacted, not qualified","unqualifiedReason":null,"closureReason":"unknown","customer":"Unknown"}]';
   assert.deepEqual(parseSaleRows(unq, 'unqualified').map(r => r.sub), ['Out of area', 'Unqualified']);
+});
+
+
+// ── Dec 6 2026: Marketing → Calls, from Plaibook. Shapes copied from the live replies. ──
+const callsBySource = 'Read from every call at the company: 3 rows.\n[{"marketingSource":"Existing Customer","answered":3938,"calls":4483,"notAnswered":544},{"marketingSource":null,"answered":11,"calls":929,"notAnswered":918},{"marketingSource":"Angi Leads","answered":435,"calls":727,"notAnswered":287}]';
+test('shapeCalls / shapeHours: inbound calls by source and by hour', () => {
+  assert.deepEqual(shapeCalls(callsBySource, 'marketingSource'), [{ name: 'Existing Customer', calls: 4483, answered: 3938, missed: 544 }, { name: '', calls: 929, answered: 11, missed: 918 }, { name: 'Angi Leads', calls: 727, answered: 435, missed: 287 }]);
+  assert.deepEqual(shapeHours('x\n[{"when_hour":"2026-12-04T08:00","answered":55,"calls":75,"notAnswered":20},{"when_hour":"2026-12-04T07:00","answered":48,"calls":58,"notAnswered":10},{"when_hour":"bad","calls":3}]'),
+    [{ h: '2026-12-04T07:00', calls: 58, answered: 48, missed: 10 }, { h: '2026-12-04T08:00', calls: 75, answered: 55, missed: 20 }]);
+});
+test('shapeSpeed / shapeFunnel / rateOf / reportValue', () => {
+  assert.deepEqual(shapeSpeed('x\n[{"leadSource":"Facebook Ads","contacted":1023,"leads":1916,"timed":695,"within5":51,"within60":117}]'), [{ name: 'Facebook Ads', leads: 1916, contacted: 1023, timed: 695, within5: 51, within60: 117 }]);
+  // The live reply's row line can lose its opening bracket; the rows are still read.
+  const f = shapeFunnel('Sold jobs and revenue by source are credited by First Touch.\n{"source":"Angi","closeRate":"[41%","leads":"209","qualified":"46","revenue":"$9,963.74","sold":"15"},{"source":"ElectGen","closeRate":"1 of 3","leads":"36","qualified":"7","revenue":"$636.44","sold":"1"},{"source":"GRAVITATE","closeRate":"—","leads":"0","qualified":"0","revenue":"$0.00","sold":"0"}]');
+  assert.deepEqual(f.map(r => [r.name, r.leads, r.qualified, r.sold, r.revenue, r.rate]), [['Angi', 209, 46, 15, 9963.74, 0.41], ['ElectGen', 36, 7, 1, 636.44, 0.333]]);
+  assert.deepEqual([rateOf('53.8% (107/199)'), rateOf('—'), rateOf('0 of 1')], [0.538, null, 0]);
+  assert.equal(reportValue('{"value":646,"measure":{"kind":"count"}}'), 646);
+  assert.equal(reportValue({ value: 12 }), 12); assert.equal(reportValue('nope'), null);
+});
+test('callMonths + pullPlaibookCalls: six months, closed months already held are not read again, a failed read is named', async () => {
+  const now = new Date('2026-12-07T05:00:00Z');   // still Dec 6 on the board's clock
+  assert.deepEqual(callMonths(now).map(M => M.ym), ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+  assert.deepEqual(callMonths(now)[4], { ym: '2026-11', start: '2026-11-01', end: '2026-11-30' });
+  const seen = [];
+  const mcp = { call: async (tool, args) => { seen.push(tool + ':' + (args.report || (args.record + '/' + JSON.stringify(args.groupBy))) + ':' + ((args.window || args.input || {}).start || args.input.startDate));
+    if (tool === 'read_report') return '{"value":646}';
+    if (args.record === 'call' && args.groupBy[0] === 'queue') throw new Error('boom');
+    if (args.record === 'call' && typeof args.groupBy[0] === 'object') return 'x\n[{"when_hour":"2026-12-04T08:00","answered":55,"calls":75,"notAnswered":20}]';
+    if (args.record === 'call') return callsBySource;
+    return 'x\n[]'; } };
+  const prev = { months: { '2026-07': { sources: [{ name: 'Old', calls: 1, answered: 1, missed: 0 }] }, '2026-11': { sources: [{ name: 'Stale', calls: 9, answered: 9, missed: 0 }] } } };
+  const v = await pullPlaibookCalls(mcp, now, prev, null);
+  assert.equal(v.months['2026-07'].sources[0].name, 'Old');                 // closed and held: kept, not read
+  assert.equal(seen.some(x => x.endsWith(':2026-07-01')), false);
+  assert.equal(v.months['2026-11'].sources[0].name, 'Existing Customer');   // last month is read again
+  assert.equal(v.months['2026-12'].sources.length, 3);
+  assert.equal(v.hours.length, 2);
+  assert.deepEqual(v.unreturned.week, { start: '2026-11-30', end: '2026-12-06', value: 646 });
+  assert.equal(v.errors.filter(e => /calls by queue: boom/.test(e)).length, 5);   // Aug–Dec; July was held
 });
