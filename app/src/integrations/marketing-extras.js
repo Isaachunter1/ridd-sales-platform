@@ -260,9 +260,11 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       tdR(el('div', { class: 'font-semibold' }, c.spend ? fmt.usd0(c.spend) : '—'),
         isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : r && r.runOut != null && isOpen && r.runOut < dim ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : r && r.runOut != null && isOpen && r.runOut < dim ? '#B45309' : undefined)
           : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'no budget · set on Media Plan') : null)),
+      // Spend, New revenue, ROAS first (per Isaac, Dec 7: "that is what matters most to me"), then leads, bookings and the CACs.
+      tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(c.s && c.cv ? fmt.usd0(c.cv / c.s) + ' each' : '')),
+      tdR(el('div', { class: 'font-black', style: { color: c.spend > 0 && c.cv > 0 ? (c.cv / c.spend >= 1 ? '#15803D' : '#B91C1C') : undefined } }, c.spend > 0 && c.cv > 0 ? (c.cv / c.spend).toFixed(2) + 'x' : '—')),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(c.leads || 0)), sub(c.leads > 0 && c.spend > 0 ? fmt.usd0(c.spend / c.leads) + ' a lead' : '')),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(c.s || 0)), sub(c.leads > 0 ? (c.s / c.leads * 100).toFixed(1) + '% close' : '')),
-      tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(c.s && c.cv ? fmt.usd0(c.cv / c.s) + ' each' : '')),
       tdR(el('div', { class: 'font-black' }, cac != null ? fmt.usd0(cac) : '—')),
       tdR(el('div', { class: 'font-black' }, pctT(cacp(c)))),
       el('td', { class: 'px-3 py-2 align-top', style: { borderLeft: '1px solid var(--border)' }, title: r ? r.why : '' }, r && r.verdict ? el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap', style: { background: V[r.verdict][1], color: V[r.verdict][2] } }, V[r.verdict][0]) : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, strong || isRange ? '' : 'Too little to read'))); };
@@ -271,8 +273,9 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     strip,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
       el('thead', {}, el('tr', {}, th('Channel'), thR('Spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : ', and how much of its monthly budget (Media Plan) that is')),
+        thR('New revenue', 'Contract value of the bookings, from FieldRoutes'), thR('ROAS', 'New revenue ÷ spend. 1.00x means the channel sold as much contract value as it cost'),
         thR('Leads', 'Pest AI leads, and spend ÷ leads'), thR('Bookings', 'New sales with the initial appointment scheduled or done, by the FieldRoutes source (last touch), and bookings ÷ leads'),
-        thR('Revenue', 'Contract value of those bookings, from FieldRoutes'), thR('CAC $', 'Spend ÷ bookings'), thR('CAC %', 'Spend ÷ new revenue'),
+        thR('CAC $', 'Spend ÷ bookings'), thR('CAC %', 'Spend ÷ new revenue'),
         th('Read', 'Bookings so far ÷ the bookings the spend so far should have bought, on the channel’s own last three closed months. Ahead = 110% or more, behind = under 90%. Needs at least 3 expected bookings. Hover a row’s read for the numbers.'))),
       el('tbody', {}, ...rows.map(r => line(r.k, r.c, r.budget, r, false)), line('RIDD · these channels', T, isRange ? null : T.budget || null, null, true)))));
 }
@@ -493,8 +496,9 @@ function mkxSummaryCard(ym, cur, RNG) {
   const sp = (c) => hasSpend ? (c.spend || 0) : 0;
   const cols = by === 'rep'
     ? (typeof MKL_GRID_METRICS !== 'undefined' ? MKL_GRID_METRICS : []).filter(x => (x.in || '').split(' ').includes('rep')).map(x => [x.k === 'cac' ? 'Cost per job' : x.label, x.get, x.fmt, x.tip])
-    : [['Spend', (c) => sp(c) || null, usd, 'QuickBooks marketing spend'], ['Leads', (c) => c.leads || null, int, 'Pest AI leads'], ['Bookings', (c) => c.s || null, int, 'New sales with the initial appointment scheduled or done'],
-       ['Revenue', (c) => c.cv || null, usd, 'Contract value of those bookings'], ['CAC $', (c) => sp(c) > 0 && c.s > 0 ? sp(c) / c.s : null, usd, 'Spend \u00f7 bookings'],
+    : [['Spend', (c) => sp(c) || null, usd, 'QuickBooks marketing spend'], ['New revenue', (c) => c.cv || null, usd, 'Contract value of the bookings'], ['ROAS', (c) => sp(c) > 0 && c.cv > 0 ? c.cv / sp(c) : null, (v) => v.toFixed(2) + 'x', 'New revenue \u00f7 spend'],
+       ['Leads', (c) => c.leads || null, int, 'Pest AI leads'], ['Bookings', (c) => c.s || null, int, 'New sales with the initial appointment scheduled or done'],
+       ['CAC $', (c) => sp(c) > 0 && c.s > 0 ? sp(c) / c.s : null, usd, 'Spend \u00f7 bookings'],
        ['CAC %', (c) => sp(c) > 0 && c.cv > 0 ? sp(c) / c.cv : null, p1, 'Spend \u00f7 new revenue'], ['Close rate', (c) => c.leads > 0 ? (c.s || 0) / c.leads : null, p1, 'Bookings \u00f7 leads']];
   const th = (t, right, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const val = (col, c) => { let v = null; try { v = col[1](c); } catch (e) { v = null; } return v == null || !isFinite(v) || v === 0 ? '\u2014' : col[2](v); };

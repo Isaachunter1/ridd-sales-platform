@@ -777,7 +777,33 @@ function reportingPinBar(key, bar) {
 // review (optional, per Isaac, Nov 16): { key, idOf } — the Auditing task this list belongs to. Each row gets a
 // "Fixed" box; ticking it checks that account off the task (shared with every admin, review-marks.js). The task's
 // count on the Auditing tab is what's left unticked; the list re-renders when the modal closes.
-function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, summary, review }) {
+// One plan, one row (per Isaac, Dec 7: "it really is just One plan under the renewal"). A renewal closes the old
+// subscription and opens a new one, so a customer who renewed once read as two rows and their ARR counted twice in the
+// table's totals. Where a table holds BOTH the renewal and the subscription it replaced (the loader's renewed_into
+// link), the earlier row folds into the renewal's row: the renewal's own figures stand, completed services add up
+// across the plan, and the first sale (date, source, rep) rides along for the cells to show. An earlier subscription
+// whose renewal is NOT in the table stays as its own row, so nothing drops out of a list it was counted in.
+function drillMergeRenewalRows(rows) {
+  const list = rows || [], byId = new Map();
+  for (const r of list) if (r && r.subscription_id != null) byId.set(String(r.subscription_id), r);
+  const nextOf = (r) => { if (!r || !r.renewed_into || r.renewed_into === true) return null; const n = byId.get(String(r.renewed_into)); return n && n !== r ? n : null; };
+  const finalOf = (r) => { let x = r, n, hops = 0; while ((n = nextOf(x)) && hops++ < 12) x = n; return x; };
+  const groups = new Map();
+  for (const r of list) { const f = finalOf(r); (groups.get(f) || groups.set(f, []).get(f)).push(r); }
+  const out = []; let folded = 0;
+  for (const r of list) {
+    const g = groups.get(r); if (!g) continue;                 // an earlier plan: it shows on its renewal's row
+    if (g.length < 2) { out.push(r); continue; }
+    const olds = g.filter(x => x !== r).sort((a, b) => String(a.sold_date || '').localeCompare(String(b.sold_date || '')));
+    const prior = olds.reduce((s, x) => s + (Number(x.subscription_completed_services) || 0), 0);
+    folded += olds.length;
+    out.push(Object.assign({}, r, { _plan_first: olds[0], _plan_rows: olds.length + 1, _plan_prior_services: prior, subscription_completed_services: (Number(r.subscription_completed_services) || 0) + prior }));
+  }
+  return { rows: out, folded };
+}
+function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, summary, review, mergeRenewals }) {
+  let _planFolded = 0;
+  if (mergeRenewals) { const mm = drillMergeRenewalRows(rows); rows = mm.rows; _planFolded = mm.folded; }
   if (typeof trackAction === 'function') trackAction('drill', String(chartTitle || '').split(' · ')[0].slice(0, 60), { rows: (rows || []).length });
   const overlay = el('div', { class: 'modal-overlay' });
   let closeMenu = null;   // set while a column filter menu is open
@@ -926,7 +952,7 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     el('td', { class: 'px-3 py-2' }, r.sold_by ? el('div', {}, el('div', {}, r.sold_by), r.sold_by_type ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.sold_by_type) : null) : '—'),
     hasLoc && el('td', { class: 'px-3 py-2 tabular-nums' }, r.zip_code || '—'),
     el('td', { class: 'px-3 py-2' }, r.subscription || '—'),
-    el('td', { class: 'px-3 py-2' }, r.subscription_source || '—'),
+    el('td', { class: 'px-3 py-2' }, r._plan_first && r._plan_first.subscription_source ? el('div', {}, el('div', {}, r.subscription_source || '—'), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' }, title: 'The source on the plan this renewal replaced' + (r._plan_first.sold_by ? ' \u00b7 sold by ' + r._plan_first.sold_by : '') }, 'first sold: ' + r._plan_first.subscription_source)) : (r.subscription_source || '—')),
     el('td', { class: 'px-3 py-2' }, r.subscription_status || '—'),
     hasCancel && el('td', { class: 'px-3 py-2 whitespace-nowrap' }, r.subscription_date_canceled ? fmtDate(r.subscription_date_canceled) : '—'),
     hasCancel && el('td', { class: 'px-3 py-2', style: { minWidth: '120px', maxWidth: '220px', whiteSpace: 'normal', lineHeight: '1.3' } }, r.subscription_cancellation_reason || '—'),
@@ -935,9 +961,9 @@ function openReportingDrillModal({ chartTitle, sliceLabel, rows, formatValue, su
     el('td', { class: 'px-3 py-2 text-right tabular-nums' }, r.initial_price != null && r.initial_price !== '' ? '$' + Math.round(Number(r.initial_price)).toLocaleString() : '—'),
     el('td', { class: 'px-3 py-2 text-right tabular-nums' }, (() => { const v = _drillRecurring(r); return v ? el('span', { title: r.recurring_charge != null ? 'Recurring charge in FieldRoutes' + (r.recurring_frequency ? ' · every ' + r.recurring_frequency + ' days' : '') : 'ARR ÷ services per year (frequency ' + (r.recurring_frequency || '?') + ' days)' }, '$' + Math.round(v).toLocaleString()) : '—'; })()),
     el('td', { class: 'px-3 py-2 text-right tabular-nums' }, Number(r.agreement_length) ? r.agreement_length + ' mo' : '—'),
-    el('td', { class: 'px-3 py-2 text-right tabular-nums' }, String(Number(r.subscription_completed_services) || 0)),
+    el('td', { class: 'px-3 py-2 text-right tabular-nums', title: r._plan_first ? fmt.int(r._plan_prior_services || 0) + ' before the renewal + ' + fmt.int((Number(r.subscription_completed_services) || 0) - (r._plan_prior_services || 0)) + ' since' : '' }, String(Number(r.subscription_completed_services) || 0)),
     el('td', { class: 'px-3 py-2' }, _drillAutopay(r) ? el('span', { style: { color: 'var(--ok)' } }, 'Yes') : el('span', { style: { color: 'var(--text-subtle)' } }, 'No')),
-    el('td', { class: 'px-3 py-2' }, fmtDate(r.sold_date)),
+    el('td', { class: 'px-3 py-2' }, r._plan_first && r._plan_first.sold_date ? el('div', {}, el('div', {}, fmtDate(r.sold_date)), el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: 'var(--text-subtle)' }, title: 'When the plan this renewal replaced was first sold' }, 'since ' + fmtDate(r._plan_first.sold_date))) : fmtDate(r.sold_date)),
     (() => { const x = _drillInitial(r); return el('td', { class: 'px-3 py-2 whitespace-nowrap', title: x.scheduled ? 'Initial booked for this date \u2014 not done yet' : '' }, x.iso ? (x.scheduled ? el('span', { style: { color: 'var(--accent)' } }, fmtDate(x.iso), el('span', { class: 'text-[10px] font-semibold ml-1', style: { color: 'var(--text-muted)' } }, 'scheduled')) : fmtDate(x.iso)) : '\u2014'); })(),
     hasDue && el('td', {
       class: 'px-3 py-2 text-right tabular-nums',

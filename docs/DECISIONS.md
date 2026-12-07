@@ -1941,3 +1941,20 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Plaibook's sold and revenue by source follow ITS Sale attribution setting, which was First Touch when checked. The
   app's rule is last touch, so that table is labelled as Plaibook's view and revenue by channel stays FieldRoutes.
 - Nothing here feeds pay. The page is empty until the server change is live and the hourly job has run once.
+
+## 2026-12-07 — Renewal Retention tables show one row per plan
+- Per Isaac: a renewal and the subscription it replaced are "one plan", so they should not read as two rows.
+- `drillMergeRenewalRows` (reporting/core.js) folds an earlier subscription into its renewal's row when BOTH are in the table (the loader's `renewed_into` link). The renewal's figures stand; completed services add up across the plan; the first sale date and source show as a second line. Header totals (contract, ARR) no longer count the plan twice.
+- An earlier subscription whose renewal is not in the table keeps its own row. Opt-in per table (`mergeRenewals: true`); only the Renewal Retention customer tables use it so far. No metric or commission math changed.
+
+## 2026-12-07 — "Inside Sale" source reads as Organic
+- Isaac removed the "Inside Sale" source in FieldRoutes; those plans show Organic there. The plans' own updated date did not change, so the feed (RevHawk mirror) still carries "Inside Sale" on 626 subscriptions.
+- Added to `RETIRED_SOURCE_NAMES` (snapshot-loaders.js): read as Organic everywhere; the fed name is kept as `subscription_source_crm`. Remove the entry once a full re-sync brings the new name through.
+
+## 2026-12-07 — Cohort Waterfall: "Cohorts by Source" renamed "Cohorts by Channel"
+- Per Isaac. The label lives on the semantic dimension (`SEM_DIMENSIONS.source.label`), so the picker, the first column header and the table titles all read Channel. The grouping itself is unchanged: the source on the subscription.
+
+## 2026-12-07 — Channel metrics lead with Spend, New revenue, ROAS
+- Per Isaac: "the first thing I should see is Spend, then New Revenue, and then ROAS. That is what matters most to me." Leads, bookings and the CAC columns follow.
+- ROAS = new revenue (contract value of the bookings, FieldRoutes) ÷ spend (QuickBooks), shown as 1.25x; green at 1.00x or better, red under. It is CAC % turned over, so it was dropped on Nov 30 and is back at Isaac's request.
+- Same order on Channel metrics Month, Year to date, and All measures by office / month.
