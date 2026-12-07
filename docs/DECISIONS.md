@@ -1950,3 +1950,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-07 — "Inside Sale" source reads as Organic
 - Isaac removed the "Inside Sale" source in FieldRoutes; those plans show Organic there. The plans' own updated date did not change, so the feed (RevHawk mirror) still carries "Inside Sale" on 626 subscriptions.
 - Added to `RETIRED_SOURCE_NAMES` (snapshot-loaders.js): read as Organic everywhere; the fed name is kept as `subscription_source_crm`. Remove the entry once a full re-sync brings the new name through.
+
+## 2026-12-07 — Cohort Waterfall: "Cohorts by Source" renamed "Cohorts by Channel"
+- Per Isaac. The label lives on the semantic dimension (`SEM_DIMENSIONS.source.label`), so the picker, the first column header and the table titles all read Channel. The grouping itself is unchanged: the source on the subscription.

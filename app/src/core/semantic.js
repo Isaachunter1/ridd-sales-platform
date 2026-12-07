@@ -116,7 +116,7 @@ const SEM_DIMENSIONS = {
   contract: { label: 'Contract Length', meaning: 'The agreement length on the subscription, in months.', order: ['12 mo', '18 mo', '24 mo', '24+ mo', 'Under 12 mo', 'No term'],
     of: (r) => { const m = Number(r.agreement_length) || 0; return m === 12 ? '12 mo' : m === 18 ? '18 mo' : m === 24 ? '24 mo' : m > 24 ? '24+ mo' : m > 0 ? 'Under 12 mo' : 'No term'; } },
   service:  { label: 'Service Type', meaning: 'The FieldRoutes service type on the subscription.', of: (r) => String(r.subscription || '').trim() || 'Unspecified' },
-  source:   { label: 'Source', meaning: 'Where the account came from: the lead source on the subscription.', of: (r) => String(r.subscription_source || '').trim() || 'Unspecified' },
+  source:   { label: 'Channel' /* was Source (per Isaac, Dec 7) */, meaning: 'Where the account came from: the lead source on the subscription.', of: (r) => String(r.subscription_source || '').trim() || 'Unspecified' },
   type:     { label: 'Rep Type', meaning: 'Who sold it: Door to Door, Office Staff or Technician, from the seller\u2019s FieldRoutes type.', order: ['Door to Door', 'Office Staff', 'Technician'],
     of: (r) => { const t = String(r.sold_by_type || '').trim(); const role = crmSellerRole(t); if (role) return CRM_SELLER_LABELS[role]; return t ? (t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()) : 'Unknown'; } },
   // A rep who has left FieldRoutes has an id on the subscription but no name in the export \u2192 "Former rep #id".
