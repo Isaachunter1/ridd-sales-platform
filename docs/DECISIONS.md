@@ -2009,3 +2009,7 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-08 — ZIP list: a second export with ZIP and office only
 - Per Isaac: the full workbook stays for people who can see everything. A second button ("ZIPs only") writes the same tabs (ALL and one per office) and the same two groups, 5 or more and under 5, with only the ZIP code and its office. No state, county, customer or subscription counts, and no totals in the group headings.
 - Same rules as the full file: 5 or more active customers is the cutoff, one office per ZIP, every recurring subscription whatever the page's date range or office.
+
+
+## **Dec 8, 2026 — `services/ticket-data`
+**A second pass-through to the DASHP API.** The DASHP API gained a second group of read-only routes under `/ticket-data/` (the copy of FieldRoutes: customers, employees, ticket items, who is credited, changes of credit). The app reads them through `/api/ticket-data/*`, a pass-through of the same shape as `services/dashp`, using the same `DASHP_API_URL` and `DASHP_API_TOKEN`, so no new env var. It is its own folder, not more routes in `services/dashp`, because its allowlist, parameter lengths and cache times differ (a search is kept one minute, the totals five). Like dashp it is an exception to "the server never proxies ordinary reads": the data sits behind an API key, not behind RLS. Admins and developers only.
