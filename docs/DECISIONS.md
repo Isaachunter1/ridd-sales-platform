@@ -1995,3 +1995,8 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-08 — Media Plan shows its tables for a year with no saved plan
 - Per Isaac: the "No media plan for 2026 yet" card is gone. A year with nothing saved shows the whole page on the built-in levers (the 2027 starting assumptions), with one line saying so. The first lever changed saves a plan for that year.
 - Only the Media Plan page does this. Budgets and pace elsewhere still read a year as having no plan until one is saved, so no 2026 budget appears from assumptions.
+
+## 2026-12-08 — Media Plan pulse: estimated ROAS, and CAC % with cost per job in one tile
+- Per Isaac: the two right-hand pulse tiles were blank until the year starts. They now show what the levers work out to. Estimated ROAS = the year's revenue goal ÷ planned marketing spend (media + agency fee). Estimated CAC % = (planned marketing spend + projected wages and incentives) ÷ the goal; estimated cost per job = the same dollars ÷ the sales the goal implies at the plan's contract value. Wages and incentives come from the plan's own labor levers (15% and 1% of new revenue unless typed).
+- CAC % and cost per job share one tile and keep both guardrails. Once the year has started the tiles show the year to date as before, with the plan's figure beside it; ROAS to date is FieldRoutes new revenue ÷ QuickBooks marketing spend.
+- No lever, projection or actual is computed differently; these are ratios of figures the page already showed.
