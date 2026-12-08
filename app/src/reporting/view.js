@@ -1902,6 +1902,7 @@ function _renewalLogLoad() {
   supabase.from('renewal_worklog').select('*').then(({ data, error }) => {
     if (error) { console.warn('[renewals] worklog load failed (run renewal_worklog.sql?)', error.message); return; }
     (data || []).forEach(r => { state._renewalLog[String(r.customer_id)] = r; });
+    window._riddMutRev = (window._riddMutRev || 0) + 1;   // kept pages (nav-mount _vc) must not outlive this change
     if (state.view === 'loyalty_renewals' || state.view === 'loyalty_health' || state.view === 'queues') mountApp();
   });
   // Many reps work the board at once (per Isaac): every save lands on every
@@ -1917,6 +1918,7 @@ function _renewalLogLoad() {
           const row = p.record && p.record.customer_id ? p.record : null;
           if (p.operation === 'DELETE') { const k = p.old_record && p.old_record.customer_id; if (k) delete state._renewalLog[String(k)]; }
           else if (row) state._renewalLog[String(row.customer_id)] = row;
+          window._riddMutRev = (window._riddMutRev || 0) + 1;   // kept pages (nav-mount _vc) must not outlive this change
           try { localStorage.setItem('ridd_renewal_log_v1', JSON.stringify(state._renewalLog)); } catch (e) { /* quota */ }
           if (state.view === 'loyalty_renewals' || state.view === 'loyalty_health' || state.view === 'queues') { clearTimeout(state._renewalRtT); state._renewalRtT = setTimeout(mountApp, 300); }
         }).subscribe();
@@ -1944,6 +1946,7 @@ function _renewalLogRefetch(key) {
       const got = new Set();
       (data || []).forEach(r => { state._renewalLog[String(r.customer_id)] = r; got.add(String(r.customer_id)); });
       ids.forEach(k => { if (!got.has(k)) delete state._renewalLog[k]; });
+      window._riddMutRev = (window._riddMutRev || 0) + 1;   // kept pages (nav-mount _vc) must not outlive this change
       try { localStorage.setItem('ridd_renewal_log_v1', JSON.stringify(state._renewalLog)); } catch (e) { /* quota */ }
       if (state.view === 'loyalty_renewals' || state.view === 'loyalty_health' || state.view === 'queues') { clearTimeout(state._renewalRtT); state._renewalRtT = setTimeout(mountApp, 300); }
     });
@@ -1955,6 +1958,7 @@ function _renewalLogSave(custId, patch) {
   const row = Object.assign({ customer_id: key, attempts: 0, result: '', notes: '' }, state._renewalLog[key] || {}, patch,
     { worked_by: (state.profile && state.profile.full_name) || '', updated_at: new Date().toISOString() });
   state._renewalLog[key] = row;
+  window._riddMutRev = (window._riddMutRev || 0) + 1;   // kept pages (nav-mount _vc) must not outlive this change
   try { localStorage.setItem('ridd_renewal_log_v1', JSON.stringify(state._renewalLog)); } catch (e) { /* quota */ }
   if (typeof DEMO !== 'undefined' && DEMO) return;
   if (!supabase || !state.profile) return;

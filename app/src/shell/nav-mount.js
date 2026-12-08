@@ -748,11 +748,17 @@ function _ensureEditBanner() {
 // Pay, commission, settings, renewals (presence), competitions (live timers)
 // and the calendar are NOT cached — they always rebuild.
 const _VC_VIEWS = new Set(['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'reporting', 'marketing', 'sales', 'd2d_sales', 'tech_sales', 'scorecards', 'loyalty_dashboard', 'loyalty_health']);
-const _VC_TTL = 180000, _VC_MAX = 6;
-const _vc = new Map();   // view → { shell, fp, at, scrollY, builders }
+const _VC_TTL = 180000, _VC_MAX = 12;
+const _vc = new Map();   // key → { shell, fp, at, scrollY, builders }
+// One kept page per Reporting sub-tab (Dec 8 2026): Overview ⇄ Marketing ⇄ Retention each rebuilt from nothing on
+// every switch (0.3–1.0s frozen on a fast laptop). Every other view keeps one page, keyed by the view as before.
+const _vcKeyOf = (view) => view === 'reporting' ? 'reporting|' + (state.reportingSubTab || 'overview') + (state.reportingSubTab === 'marketing' ? '|' + (state._mktSub || '') : '') : view;
+let _vcLastKey = null;
 // Navigation bookkeeping + values every render rewrites (measured on live):
 // not inputs to what a screen shows.
-const _VC_SKIP = new Set(['view', '_lastAnimView', '_prevAnimView', '_lastIsTab', '_lastD2dTab', '_lastLoyaltyTab', '_lastModuleView', '_indLbAllReps', '_compsLanding', '_navChosen']);
+// _lastPaintKey / _deferPaint (the skeleton-first bookkeeping) name the screen last painted, so with them in the
+// fingerprint a kept page could never match on the way back: the cache had been dead since that change (found Dec 8).
+const _VC_SKIP = new Set(['_lastPaintKey', '_deferPaint', 'view', '_lastAnimView', '_prevAnimView', '_lastIsTab', '_lastD2dTab', '_lastLoyaltyTab', '_lastModuleView', '_indLbAllReps', '_compsLanding', '_navChosen']);
 const _vcIds = new WeakMap(); let _vcN = 1;
 const _vcId = (o) => { let v = _vcIds.get(o); if (!v) { v = _vcN++; _vcIds.set(o, v); } return v; };
 const _vcPrim = (v) => v == null || (typeof v !== 'object' && typeof v !== 'function');
@@ -777,11 +783,12 @@ function _vcStore(view, shell) {
   try {
     if (!_VC_VIEWS.has(view) || !shell) return;
     const cw = shell.querySelector('.content-wrap');
-    if (!cw || /Loading…|Loading\.\.\.|Loading snapshot/.test(cw.textContent || '')) { _vc.delete(view); return; }
-    _vc.delete(view);
-    _vc.set(view, { shell, fp: _vcFp(view), at: Date.now(), scrollY: 0, builders: Object.assign({}, typeof _indSectionBuilders !== 'undefined' ? _indSectionBuilders : {}) });
+    const key = _vcKeyOf(view);
+    if (!cw || /Loading…|Loading\.\.\.|Loading snapshot/.test(cw.textContent || '') || cw.querySelector('[aria-busy="true"]')) { _vc.delete(key); return; }
+    _vc.delete(key);
+    _vc.set(key, { shell, fp: _vcFp(view), at: Date.now(), scrollY: 0, builders: Object.assign({}, typeof _indSectionBuilders !== 'undefined' ? _indSectionBuilders : {}) });
     while (_vc.size > _VC_MAX) _vc.delete(_vc.keys().next().value);
-  } catch (e) { _vc.delete(view); }
+  } catch (e) { try { _vc.delete(_vcKeyOf(view)); } catch (e2) { /* no state yet */ } }
 }
 function _vcClear() { _vc.clear(); }
 // The + FAB (office staff only) — shared by a full render and a cache hit.
@@ -808,11 +815,14 @@ function _mountFab() {
 // Returning to a cached screen: re-attach it and replay only the cheap
 // bookkeeping a full render does. Returns true when it handled the mount.
 function _vcTryRestore(keepY) {
-  if (_lastMountedView && _lastMountedView !== state.view && _vc.has(_lastMountedView)) _vc.get(_lastMountedView).scrollY = keepY;
-  if (_lastMountedView === state.view || !_VC_VIEWS.has(state.view)) return false;
-  const hit = _vc.get(state.view);
+  const key = _vcKeyOf(state.view), sameView = _lastMountedView === state.view;
+  if (_vcLastKey && _vcLastKey !== key && _vc.has(_vcLastKey)) _vc.get(_vcLastKey).scrollY = keepY;
+  // The same page again (a filter, a toggle, a background refresh) always rebuilds; only a move to another view or
+  // another Reporting sub-tab may reuse a kept page. Never while a pop-up or the page editor is open.
+  if (_vcLastKey === key || !_VC_VIEWS.has(state.view) || state._editMode) return false;
+  const hit = _vc.get(key);
   if (!hit) return false;
-  if (Date.now() - hit.at > _VC_TTL || hit.fp !== _vcFp(state.view)) { _vc.delete(state.view); return false; }
+  if (Date.now() - hit.at > _VC_TTL || hit.fp !== _vcFp(state.view)) { _vc.delete(key); return false; }
   const t0 = performance.now();
   const _isWorld = (v) => typeof IND_WORLD !== 'undefined' && !!IND_WORLD[v];
   const worldHop = _isWorld(state.view) && _isWorld(state._prevAnimView);
@@ -822,7 +832,7 @@ function _vcTryRestore(keepY) {
   if (LOYALTY_TAB_KEYS.has(state.view)) state._lastLoyaltyTab = state.view;
   if (hit.builders && typeof _indSectionBuilders !== 'undefined') Object.assign(_indSectionBuilders, hit.builders);
   const cw = hit.shell.querySelector('.content-wrap');
-  if (cw) { cw.classList.remove('view-enter'); if (!worldHop) { void cw.offsetWidth; cw.classList.add('view-enter'); } }
+  if (cw) { cw.classList.remove('view-enter'); if (!worldHop && !sameView) { void cw.offsetWidth; cw.classList.add('view-enter'); } }
   usagePing('view', state.view);
   mount(hit.shell);
   try { _mountFab(); } catch (e) { /* never block a render */ }
@@ -832,9 +842,11 @@ function _vcTryRestore(keepY) {
   } catch (e) { /* noop */ }
   const y = hit.scrollY || 0;
   requestAnimationFrame(() => { try { fitCardNumbers(); } catch (e) { /* noop */ } window.scrollTo(0, y); });
-  _lastMountedView = state.view;
+  _lastMountedView = state.view; _vcLastKey = key;
+  // The kept page IS this screen's paint: without this the next click on it painted the loading skeleton first.
+  state._lastPaintKey = state.view + (state.view === 'reporting' ? ':' + (state.reportingSubTab || 'overview') : ''); state._deferPaint = null;
   try { _indGlobalFpAtMount = _indGlobalFp(); } catch (e) { _indGlobalFpAtMount = null; }
-  _vc.delete(state.view); _vc.set(state.view, hit);   // most recently used
+  _vc.delete(key); _vc.set(key, hit);   // most recently used
   return true;
 }
 
@@ -1691,7 +1703,7 @@ function _mountAppRender() {
     const kx = _mountKeepX, ky = _mountKeepY;
     requestAnimationFrame(() => window.scrollTo(kx, ky));
   }
-  _lastMountedView = state.view;
+  _lastMountedView = state.view; _vcLastKey = _vcKeyOf(state.view);
   try { _indGlobalFpAtMount = _indGlobalFp(); } catch (e) { _indGlobalFpAtMount = null; }
   _vcStore(state.view, shell);
   _profEnd();
