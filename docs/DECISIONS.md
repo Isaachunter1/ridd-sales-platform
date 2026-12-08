@@ -2009,3 +2009,7 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-08 — ZIP list: a second export with ZIP and office only
 - Per Isaac: the full workbook stays for people who can see everything. A second button ("ZIPs only") writes the same tabs (ALL and one per office) and the same two groups, 5 or more and under 5, with only the ZIP code and its office. No state, county, customer or subscription counts, and no totals in the group headings.
 - Same rules as the full file: 5 or more active customers is the cutoff, one office per ZIP, every recurring subscription whatever the page's date range or office.
+
+## 2026-12-08 — Loyalty card: long status chip no longer squeezes the customer name
+- On a renewal board card, the name and its chips shared one line with no wrapping, so a long chip ("Awaiting FieldRoutes") left the name about one character wide.
+- The name now keeps at least 96px and a chip that does not fit beside it drops to its own line. Layout only; no data or stage logic changed.

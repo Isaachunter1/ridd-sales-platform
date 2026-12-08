@@ -1392,8 +1392,10 @@ function reportingRenewals(srcRows, opts) {
       // its own label and always in the same place: term end, tenure, ACV.
       el('div', { class: 'grid', style: { gridTemplateColumns: 'minmax(0, 1fr) 104px', columnGap: '10px', alignItems: 'stretch' } },
         el('div', { class: 'flex flex-col gap-1 min-w-0' },
-          el('div', { class: 'flex items-start gap-1.5' },
-            el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
+          // The name keeps at least 96px; a chip that does not fit beside it (e.g. "Awaiting FieldRoutes") drops to
+          // its own line instead of squeezing the name to one letter per line (per Isaac, Dec 8).
+          el('div', { class: 'flex items-start', style: { flexWrap: 'wrap', columnGap: '6px', rowGap: '4px' } },
+            el('div', { class: 'text-xs font-bold', style: { flex: '1 1 96px', minWidth: '96px', overflowWrap: 'break-word' } }, x.name),
             x.crm ? null : _renewalClaimChip(x.id),
             verifyChip(x, g),
             x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? { background: 'rgba(22,163,74,.12)', color: 'var(--ok)', border: '1px solid transparent' } : { background: 'transparent', color: 'var(--ok)', border: '1px solid var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + _renewalFirstName(x.soldBy) : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
