@@ -192,8 +192,29 @@ function _indCfgSyncRec() {
   if (_indCfgTabRec) return _indCfgTabRec;
   try { return JSON.parse(localStorage.getItem(IND_CFG_SYNC_KEY) || 'null'); } catch { return null; }
 }
+// The same content as the fingerprint, hashed part by part, so a push can say WHICH part differed from the copy this
+// browser last had from the server (Dec 8 2026: the shared config was being saved ~50 times in three hours with nobody
+// editing teams; this names the part that keeps changing). Diagnostic only: it decides nothing.
+function _indCfgParts() {
+  const h = (v) => { const t = JSON.stringify(v == null ? null : v); let k = 5381; for (let i = 0; i < t.length; i++) k = ((k << 5) + k + t.charCodeAt(i)) | 0; return k + ':' + t.length; };
+  const p = { teams: h(state._indicatorTeams || []), teamColors: h(state._indicatorTeamColors || {}), teamLogos: h(state._indicatorTeamLogos || {}), teamExcluded: h(state._indicatorExcludedTeams || []),
+    compList: h(state._indicatorCompetitions || []), compRemoved: h(state._indicatorRemovedDefaults || []), rankExclude: h(state._indicatorRankExclude || {}), repAlias: h(state._indicatorRepAlias || {}),
+    teamTypes: h(state._indicatorTeamTypes || {}), dupesDismissed: h(state._indicatorDismissedDupes || []), tierYears: h(state._indicatorRepTierYear || {}), pillOrder: h(state._compPillOrder || []), favMystery: h(!!state._compFavoriteMystery),
+    repTeams: h(state._indicatorRepTeamByYear || {}), repTier: h(state._indicatorRepTier || {}), repActive: h(state._indicatorRepActive || {}), repOffice: h(state._indicatorRepOffice || {}) };
+  const x = state._compExtras || {}; for (const k of Object.keys(x)) p['extras.' + k] = h(x[k]);
+  return p;
+}
+function _indCfgLogPush() {
+  try {
+    const rec = _indCfgSyncRec(), now = _indCfgParts(), was = (rec && rec.parts) || null;
+    const changed = was ? Object.keys(Object.assign({}, was, now)).filter(k => was[k] !== now[k]) : ['(no baseline)'];
+    const log = JSON.parse(localStorage.getItem('ridd_cfg_push_log') || '[]');
+    log.unshift({ at: new Date().toISOString(), changed, msSinceLoad: Math.round(performance.now()), view: state.view || '' });
+    localStorage.setItem('ridd_cfg_push_log', JSON.stringify(log.slice(0, 40)));
+  } catch (e) { /* diagnostic only */ }
+}
 function _indCfgRecordSynced(serverAt) {
-  _indCfgTabRec = { hash: _indCfgFingerprint(), serverAt: serverAt || new Date().toISOString() };
+  _indCfgTabRec = { hash: _indCfgFingerprint(), serverAt: serverAt || new Date().toISOString(), parts: _indCfgParts() };
   try { localStorage.setItem(IND_CFG_SYNC_KEY, JSON.stringify(_indCfgTabRec)); } catch {}
 }
 function _indCfgDirty() {
@@ -211,6 +232,7 @@ function _indCfgDirty() {
 // local cache). Fire-and-forget pattern means UI never blocks waiting on
 // the network; failures surface as a toast and a console warning.
 async function _indicatorConfigUpsertNow() {
+  _indCfgLogPush();
   const payload = {
     id: 1,
     teams:         state._indicatorTeams || [],

@@ -1982,3 +1982,7 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Same rules as before decide when a kept page may be used: nothing in `state` changed, no save since (`_riddMutRev`), same day and width, under 3 minutes old, and never for the same page clicked again. Data that changes in place now bumps `_riddMutRev` too: the renewal work log (load, save, another rep's change), scorecard cloud loads, and every cloud resync.
 - Checked in demo mode with a headless browser, before and after: before, 0 of 4 returns reused a page; after, returns reuse it once the screen's state has settled, the same page clicked again rebuilds, a save elsewhere rebuilds, and controls on a reused page work. Demo mode has no reporting data, so the time saved is to be measured on the live site after deploy.
 - Also: a scorecard that fails to save to the server, and a call audit that fails to delete, now say so (both were console-only).
+
+## 2026-12-08 — Config pushes name what changed (diagnostic)
+- The shared indicator config was saved about 50 times in three hours on Dec 7 by two admins with nobody editing teams, which is what rolled the last good snapshot out of the 50-row history. Cause not yet known.
+- Each push now records, in this browser only (`localStorage.ridd_cfg_push_log`, newest 40), which part of the config differed from the copy last received from the server, how long after page load, and the view. Nothing is sent anywhere and no behaviour changes. To be read back after a day of use, then removed once the cause is fixed.
