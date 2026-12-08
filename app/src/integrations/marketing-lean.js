@@ -796,20 +796,27 @@ function mklMetricPop(k, D, ym, cap) {
     const row = (x, c, total) => el('tr', { class: 'border-t' + (total ? '' : ' cursor-pointer hover:brightness-95'), style: Object.assign({ borderColor: 'var(--border)' }, total ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)', fontWeight: '800' } : {}), title: total ? '' : (leadList ? 'Click for the lead list for ' + x : 'Click for every metric for ' + x),
         // On the Leads tile a row opens the lead list itself (per Isaac, Dec 1), not the every-metric pop-up.
         onclick: total ? null : leadList ? () => _mkdOpenLeads(x + ' \u00b7 leads \u00b7 ' + when, _mkdLeadsOf(D, by === 'br' ? x : null, by === 'ch' ? x : null)) : () => mklCellPop({ by, key: x, ym, cell: c, D }) },
-      td(x, false, { fontWeight: total ? '800' : '700' }), td(val(c), true, { fontWeight: '700' }), td(c.spend ? fmt.usd0(c.spend) : '—', true), td(c.leads ? fmt.int(c.leads) : '—', true), td(c.s ? fmt.int(c.s) : '—', true), td(c.cv ? fmt.usd0(c.cv) : '—', true));
+      // Only the tile's own figure (per Isaac, Dec 8): the Spend / Leads / Sales / Revenue columns are gone. A row still opens every metric for it.
+      td(x, false, { fontWeight: total ? '800' : '700' }), td(val(c), true, { fontWeight: '700' }));
     return el('div', { class: 'min-w-0' },
       el('div', { class: 'px-1 pb-1 text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, label),
       keys.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-        el('thead', {}, el('tr', {}, th(label.replace('By ', '')), th(M.label, true), th('Spend', true), th('Leads', true), th('Sales', true), th('Revenue', true))),
+        el('thead', {}, el('tr', {}, th(label.replace('By ', '')), th(M.label, true))),
         el('tbody', {}, ...keys.map(x => row(x, o[x], false)), row('RIDD', tot, true)))) : el('div', { class: 'text-[11px] py-2 px-1', style: muted }, 'Nothing for ' + when + '.'));
   };
   const big = (() => { const c = { spend: D.hasSpend ? D.spend : 0, leads: D.leads || 0, s: D.s, svc: D.svc, cv: D.cv, labor: D.labor, wages: D.wages, inc: D.incentives }; return val(c); })();
-  const card = el('div', { class: 'card', style: { width: 'min(1100px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
+  // A figure the grid does not split by channel (wages, incentives, anything built on them) says so instead of
+  // showing a channel table that would leave the wages out.
+  const _splits = String(M.in || '').split(' ');
+  const notByCh = el('div', { class: 'min-w-0' },
+    el('div', { class: 'px-1 pb-1 text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, 'By channel'),
+    el('div', { class: 'text-[11px] py-2 px-1', style: muted }, M.label + ' is not split by channel: wages and incentives belong to an office, not a channel.'));
+  const card = el('div', { class: 'card', style: { width: 'min(760px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, M.label + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, M.tip)),
       el('div', { class: 'ml-auto text-2xl font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace' } }, big),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
-    el('div', { class: 'p-4 grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' } }, tableOf('br', D.br, 'By office'), tableOf('ch', D.ch, 'By channel')),
+    el('div', { class: 'p-4 grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' } }, tableOf('br', D.br, 'By office'), _splits.includes('ch') ? tableOf('ch', D.ch, 'By channel') : notByCh),
     /^(spend|wages|inc|tot)$/.test(k) ? el('div', { class: 'px-5 pb-3 text-[11px]' }, el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { close(); state._mktSub = 'spend'; state._mktCtrlMonth = ym; mountApp(); } }, 'Open the Spend tab →')) : null);
   overlay.append(card); document.body.append(overlay);
 }

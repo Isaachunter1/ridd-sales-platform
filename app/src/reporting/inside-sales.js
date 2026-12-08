@@ -1085,7 +1085,9 @@ const ZIP_DENSE_MIN_ACTIVE = 5;   // under 5 active customers = too thin to poin
 //   Active customers = distinct customers with an active recurring subscription in the ZIP (the tab's own rule).
 //   One office per ZIP = the office with the most active subscriptions there, then the most overall (Oct 9 rule), so
 //   a ZIP is on exactly one office tab and the office tabs add up to ALL. Counts are the whole ZIP's, every office.
-async function exportReportingGeoZipXlsx(rows, isActive) {
+// slim (per Isaac, Dec 8): a second file for people who should not see customer or subscription figures. The same
+// tabs and the same two groups, but each ZIP shows only its ZIP code and office: no state, county, counts or totals.
+async function exportReportingGeoZipXlsx(rows, isActive, slim) {
   if (!rows || !rows.length) { toast('Nothing to export', 'warn'); return; }
   try { await loadXlsxLibOnce(); } catch (e) { toast('Could not load Excel library — check your connection', 'error'); return; }
   const XLSX = window.XLSX; if (!XLSX) { toast('Excel library missing after load', 'error'); return; }
@@ -1102,13 +1104,15 @@ async function exportReportingGeoZipXlsx(rows, isActive) {
     zips.push({ zip, office, state: mostOf(rs, 'state'), county: mostOf(rs, 'county'), ac: new Set(act.map(r => r.customer_id).filter(Boolean)).size, as: act.length, all: new Set(rs.map(r => r.customer_id).filter(Boolean)).size });
   }
   zips.sort((x, y) => y.ac - x.ac || y.all - x.all || x.zip.localeCompare(y.zip));
-  const HEAD = ['ZIP', 'Office', 'State', 'County', 'Active customers', 'Active subscriptions', 'All customers'];
-  const cells = (z) => z ? [z.zip, tc(z.office), z.state, z.county, z.ac, z.as, z.all] : ['', '', '', '', '', '', ''];
+  const HEAD = slim ? ['ZIP', 'Office'] : ['ZIP', 'Office', 'State', 'County', 'Active customers', 'Active subscriptions', 'All customers'];
+  const cells = (z) => slim ? (z ? [z.zip, tc(z.office)] : ['', '']) : z ? [z.zip, tc(z.office), z.state, z.county, z.ac, z.as, z.all] : ['', '', '', '', '', '', ''];
   const pulled = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const sheet = (title, list) => {
     const dense = list.filter(z => z.ac >= MIN), thin = list.filter(z => z.ac < MIN);
     const sum = (L, k) => L.reduce((t, z) => t + z[k], 0);
-    const aoa = [[title + ' · pulled ' + pulled], ['Active customers = distinct customers with an active recurring subscription in the ZIP. Each ZIP is listed under the one office with the most active subscriptions there.'], [],
+    const aoa = slim
+      ? [[title + ' · pulled ' + pulled], ['Each ZIP is listed under one office.'], [], [MIN + ' or more', '', '', 'Under ' + MIN], [...HEAD, '', ...HEAD]]
+      : [[title + ' · pulled ' + pulled], ['Active customers = distinct customers with an active recurring subscription in the ZIP. Each ZIP is listed under the one office with the most active subscriptions there.'], [],
       [MIN + ' or more active customers — ' + dense.length + ' ZIPs · ' + sum(dense, 'ac') + ' active customers', '', '', '', '', '', '', '', 'Under ' + MIN + ' active customers — ' + thin.length + ' ZIPs · ' + sum(thin, 'ac') + ' active customers'],
       [...HEAD, '', ...HEAD]];
     for (let i = 0; i < Math.max(dense.length, thin.length); i++) aoa.push([...cells(dense[i]), '', ...cells(thin[i])]);
@@ -1122,9 +1126,9 @@ async function exportReportingGeoZipXlsx(rows, isActive) {
   const offices = [...new Set(zips.map(z => z.office).filter(Boolean))].sort((x, y) => x.localeCompare(y));
   for (const o of offices) XLSX.utils.book_append_sheet(wb, sheet('RIDD ZIP list · ' + tc(o), zips.filter(z => z.office === o)), nameOf(tc(o)));
   const noOffice = zips.filter(z => !z.office); if (noOffice.length) XLSX.utils.book_append_sheet(wb, sheet('RIDD ZIP list · No office on the account', noOffice), nameOf('No office'));
-  XLSX.writeFile(wb, 'ridd-zip-list-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  XLSX.writeFile(wb, 'ridd-zip-list-' + (slim ? 'zips-only-' : '') + new Date().toISOString().slice(0, 10) + '.xlsx');
   const d = zips.filter(z => z.ac >= MIN).length;
-  toast('Exported ' + zips.length.toLocaleString() + ' ZIPs · ' + d.toLocaleString() + ' with ' + MIN + '+ active customers · ' + offices.length + ' office tabs', 'success');
+  toast('Exported ' + zips.length.toLocaleString() + ' ZIPs · ' + d.toLocaleString() + ' with ' + MIN + '+ active customers · ' + offices.length + ' office tabs' + (slim ? ' · ZIP and office only, no counts in the file' : ''), 'success');
 }
 
 function exportReportingGeoCsv(items, kind, scopeTag) {

@@ -459,7 +459,16 @@ function reportingGeographic() {
           onclick: () => breakdown.labelKey === 'county'
             ? exportReportingGeoCsv(sortedItems, breakdown.labelKey, exportScopeTag + (bOffice !== 'all' ? '-' + (bOffice === 'multi' ? bPicked.length + '-offices' : bOffice.toLowerCase().replace(/\s+/g, '_')) : ''))
             : exportReportingGeoZipXlsx((scope.visible || scopeA).filter(r => geoF.isRecurring(r)), geoF.isActive),
-        }, '⬇')),
+        }, '⬇'),
+        // A second file to hand out (per Isaac, Dec 8): ZIP code and office only, in the same "5 or more" / "under 5"
+        // groups. No customer or subscription figures anywhere in it.
+        breakdown.labelKey === 'county' ? null : el('button', {
+          class: 'shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95 whitespace-nowrap',
+          style: { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
+          title: 'Export Excel, ZIPs only: the same tabs and the same two groups (5 or more, under 5), but each ZIP shows only its ZIP code and office. No customer or subscription numbers in the file',
+          'aria-label': 'Export Excel, ZIPs only',
+          onclick: () => exportReportingGeoZipXlsx((scope.visible || scopeA).filter(r => geoF.isRecurring(r)), geoF.isActive, true),
+        }, '⬇ ZIPs only')),
     ),
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '500px' } },
       // frozen-table: stays a REAL table on phones so the sticky # / ZIP

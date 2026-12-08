@@ -1986,3 +1986,26 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-08 — Config pushes name what changed (diagnostic)
 - The shared indicator config was saved about 50 times in three hours on Dec 7 by two admins with nobody editing teams, which is what rolled the last good snapshot out of the 50-row history. Cause not yet known.
 - Each push now records, in this browser only (`localStorage.ridd_cfg_push_log`, newest 40), which part of the config differed from the copy last received from the server, how long after page load, and the view. Nothing is sent anywhere and no behaviour changes. To be read back after a day of use, then removed once the cause is fixed.
+
+## 2026-12-08 — A Marketing Dashboard tile opens only its own figure, by office and by channel
+- Per Isaac: "when I click on any of these cards, only show me the individual card statistics by channel and by branch." The pop-up kept its two tables but dropped the Spend / Leads / Sales / Revenue columns that sat beside every tile's figure.
+- Tiles built on wages or incentives (Wages, Incentives, Total spend, Cost per job, CAC %) show the office table and say they are not split by channel, since those costs belong to an office. Before, the channel table showed them with the wages left out.
+- Unchanged: how each figure is computed, the sort (largest first), the RIDD total row, and a row click opening every metric for that office or channel (the lead list on the Leads tile).
+
+## 2026-12-08 — Media Plan shows its tables for a year with no saved plan
+- Per Isaac: the "No media plan for 2026 yet" card is gone. A year with nothing saved shows the whole page on the built-in levers (the 2027 starting assumptions), with one line saying so. The first lever changed saves a plan for that year.
+- Only the Media Plan page does this. Budgets and pace elsewhere still read a year as having no plan until one is saved, so no 2026 budget appears from assumptions.
+
+## 2026-12-08 — Media Plan pulse: estimated ROAS, and CAC % with cost per job in one tile
+- Per Isaac: the two right-hand pulse tiles were blank until the year starts. They now show what the levers work out to. Estimated ROAS = the year's revenue goal ÷ planned marketing spend (media + agency fee). Estimated CAC % = (planned marketing spend + projected wages and incentives) ÷ the goal; estimated cost per job = the same dollars ÷ the sales the goal implies at the plan's contract value. Wages and incentives come from the plan's own labor levers (15% and 1% of new revenue unless typed).
+- CAC % and cost per job share one tile and keep both guardrails. Once the year has started the tiles show the year to date as before, with the plan's figure beside it; ROAS to date is FieldRoutes new revenue ÷ QuickBooks marketing spend.
+- No lever, projection or actual is computed differently; these are ratios of figures the page already showed.
+
+## 2026-12-08 — Media Plan: the cost of scaling is built in, not typed
+- Per Isaac: "I don't even want a fixed number, I just want like as we slide every $1m in revenue, leads incrementally cost more." The "Cost rise per doubling" input is gone. The rule it drove stays and is always on: a channel's cost per lead is 15% higher each time its planned spend doubles over last year's actual spend (QuickBooks, by channel). 15% is a planning assumption chosen with Isaac, not a measured figure; he judged 2026 too unusual a year to derive one from.
+- In its place the levers row shows the effect at the current goal: how much more a lead costs across the plan than at last year's spend levels, weighted by planned dollars. It moves as the goal slider moves. A channel at or under last year's spend is unaffected; per-job channels do not rise; with no prior-year spend loaded, costs stay flat and the page says so.
+- Effect on a saved plan: one that had 0% typed now projects fewer leads and lower channel ROAS for any channel planned above last year's spend. Budgets, the goal and the spend calendar do not change.
+
+## 2026-12-08 — ZIP list: a second export with ZIP and office only
+- Per Isaac: the full workbook stays for people who can see everything. A second button ("ZIPs only") writes the same tabs (ALL and one per office) and the same two groups, 5 or more and under 5, with only the ZIP code and its office. No state, county, customer or subscription counts, and no totals in the group headings.
+- Same rules as the full file: 5 or more active customers is the cutoff, one office per ZIP, every recurring subscription whatever the page's date range or office.

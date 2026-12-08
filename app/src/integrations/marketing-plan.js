@@ -42,6 +42,11 @@ function _mkpAgencyCh() { return typeof spqLabel === 'function' && typeof SPQ_TO
 // gone: the same plan is read without it (one object per saved plan, so the calendar's memo still holds), and the
 // share it held shows as Left over until a channel is added for it.
 const _mkpNormMemo = new WeakMap();
+// Cost of scaling, built in (per Isaac, Dec 8: "I don't even want a fixed number... as we slide every $1m in revenue,
+// leads incrementally cost more"). There is no lever to type. Each time a channel's planned spend doubles over last
+// year's actual spend, its cost per lead is taken as 15% higher (a planning assumption, not a measured figure), so as
+// the revenue goal slides up, the budget and every channel's spend rise with it and leads cost more on their own.
+const MKP_SCALE_RISE = 0.15;
 function _mkpNorm(P) {
   if (!Array.isArray(P.mix) || !P.mix.some(r => r && !r.ch && /^new channels/i.test(String(r.n || '')))) return P;
   let N = _mkpNormMemo.get(P);
@@ -165,7 +170,7 @@ function mkpCalc(P, B) {
   // channel, from QuickBooks) the cost goes up by P.creep percent: cost × (1 + creep) ^ log2(planned ÷ last year).
   // 0% (the default), no last-year spend, or a channel at or under last year's spend = the cost as typed. Per-job
   // channels are a fixed price a job, so they do not rise.
-  const creep = Math.max(0, n(P.creep)) / 100, chYear = {};
+  const creep = MKP_SCALE_RISE, chYear = {};   // built in; an older plan's typed P.creep is no longer read
   rows.forEach(r => { if (r.ch) chYear[r.ch] = (chYear[r.ch] || 0) + r.m.reduce((a, b) => a + b, 0); });
   const multOf = (ch, yr) => B && ch && B[ch] > 0 && yr > 0 ? yr / B[ch] : null;
   const riseOf = (mult) => creep > 0 && mult > 1 ? Math.pow(1 + creep, Math.log2(mult)) : 1;
@@ -354,16 +359,21 @@ function mktgPlanView() {
   // (the plan's own lines, with everything you type) or what actually happened (QuickBooks spend, Pest AI leads,
   // FieldRoutes sales and revenue, Spend-tab wages and incentives), coloured by pace against the projection.
   const actMode = state._mkpMode === 'act';
-  const P0 = mkpPlan(year);
+  // A year with no plan saved still shows the whole page, on the built-in levers (per Isaac, Dec 8: "don't show
+  // this, still show all the tables... this media plan is just all assumptions"). Nothing is saved for that year
+  // until a lever is changed, and the rest of the app (budgets, pace) still treats it as having no plan.
+  const _saved = mkpPlan(year), _builtIn = !_saved;
+  const P0 = _saved || MKP_DEFAULT_2027;   // the same object 2027 uses when nothing is saved (edits copy it before saving)
   // While the goal slider is being dragged the page shows the plan at that goal without saving it (state._mkpPreview);
   // letting go saves.
   const _pv = state._mkpPreview && state._mkpPreview.year === year ? Number(state._mkpPreview.target) : null;
   const P = P0 && _pv ? Object.assign({}, P0, { target: _pv }) : P0;
-  if (!P) return el('div', { class: 'card p-6 flex items-center gap-3 flex-wrap' },
-    el('div', { class: 'text-sm flex-1' }, el('b', {}, 'No media plan for ' + year + ' yet. '), 'The 2027 plan is built in; use the year arrows above to open it' + (canEdit ? ', or start ' + year + ' from the same levers.' : '.')),
-    canEdit ? el('button', { class: 'rounded-lg px-3 py-1.5 text-[12px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Start ' + year + ' from the 2027 levers') : null);
-  const _base = Number(P.creep) > 0 ? mkpSpendBase(year) : null;   // last year's spend by channel, only needed once a cost rise is set
+  const _base = mkpSpendBase(year);   // last year's spend by channel: what "scaling" is measured against
   const C = mkpCalc(P, _base);
+  // How much more a lead costs across the plan at this goal than at last year's spend: each per-lead channel's rise,
+  // weighted by its planned dollars. Null when no channel has a cost typed.
+  const _scale = (() => { let sp = 0, ex = 0; const add = (m, cost, eff) => { const y = (m || []).reduce((a, b) => a + (b || 0), 0); if (!(cost > 0) || !(eff > 0) || !(y > 0)) return; sp += y; ex += y * (eff / cost); };
+    (C.rows || []).forEach(r => { if (r.per === 'lead') add(r.m, r.cpl, r.cplEff); }); add(C.lsa, Number(P.lsaCpl) || 0, C.lsaCplEff); return sp > 0 ? ex / sp - 1 : null; })();
   const usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), int = (v) => v == null || !isFinite(v) ? '—' : fmt.int(Math.round(v));
   const pct = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
   const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -393,8 +403,9 @@ function mktgPlanView() {
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'For channels with no cost typed'),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
-      lever('Cost rise per doubling', inp('creep', (C.creep * 100).toFixed(0) + '%', (v) => edit(n => { n.creep = v > 0 ? v : 0; }), 60, 'How much a channel’s cost per lead goes up each time its planned spend doubles over ' + (year - 1) + '’s actual spend. The cost typed for a channel is read as its cost at last year’s spend. 0% = costs stay flat however much is spent.'),
-        C.creep > 0 ? (_base ? 'Against ' + (year - 1) + ' spend, by channel' : (year - 1) + ' QuickBooks spend isn’t loaded, so it isn’t applied') : 'Cost per lead as spend grows. 0% = flat')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
+      lever('Cost of scaling', el('div', { class: 'text-[13px] font-black tabular-nums', style: { padding: '3px 0', color: _scale != null && _scale > 0.0005 ? '#B45309' : 'var(--text)' }, title: 'Built in, nothing to set. Each time a channel\u2019s planned spend doubles over ' + (year - 1) + '\u2019s actual spend, its cost per lead is taken as ' + (MKP_SCALE_RISE * 100).toFixed(0) + '% higher. Raise the revenue goal and the budget, every channel\u2019s spend and this figure rise with it. A channel at or under last year\u2019s spend is not affected.' },
+          _scale == null ? '\u2014' : (_scale > 0.0005 ? '+' : '') + (_scale * 100).toFixed(1) + '% per lead'),
+        !_base ? (year - 1) + ' QuickBooks spend isn\u2019t loaded, so costs stay flat' : _scale == null ? 'Needs a cost per lead on a channel' : 'vs ' + (year - 1) + ' spend levels \u00b7 moves with the goal')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
 
   // ── 2. The calendar ──
   const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-left' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
@@ -809,19 +820,34 @@ function mktgPlanView() {
     const goalTD = toDate(C.goal), budTD = toDate(C.total), capJob = Number(P.capJob) > 0 ? Number(P.capJob) : 0, capPct = Number(P.capPct) > 0 ? Number(P.capPct) / 100 : 0;
     const cpj = V > 0 && S + L > 0 ? (S + L) / V : null, acq = R > 0 && S + L > 0 ? (S + L) / R : null;
     const G = '#15803D', RD = '#DC2626', AM = '#B45309';
+    // The plan's own figures for the whole year: goal revenue, planned marketing spend (media + agency fee), projected
+    // wages and incentives (the labor levers), and the sales the goal implies at the plan's contract value.
+    const eRev = sum(C.goal), eSpend = sum(C.total), eLab = C.lab && Array.isArray(C.lab.laborP) ? sum(C.lab.laborP) : 0, eSales = Number(P.acv) > 0 ? eRev / Number(P.acv) : 0;
+    const roasE = eSpend > 0 && eRev > 0 ? eRev / eSpend : null, acqE = eRev > 0 && eSpend + eLab > 0 ? (eSpend + eLab) / eRev : null, cpjE = eSales > 0 && eSpend + eLab > 0 ? (eSpend + eLab) / eSales : null;
+    const roasA = hasS && S > 0 && R > 0 ? R / S : null, xf = (v) => v.toFixed(2) + 'x';
     const tile = (label, big, sub, tone, extra) => el('div', { class: 'rounded-xl border px-3 py-2 flex flex-col', style: { gap: '2px', flex: '1 1 190px', minWidth: '190px', borderColor: 'var(--border)', background: 'var(--card)' } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-lg font-black tabular-nums', style: { color: tone || 'var(--text)' } }, big),
       el('div', { class: 'text-[11px] tabular-nums', style: muted }, sub), extra || null);
-    const guard = (id, shown, onSet, tip) => { const b = inp(id, shown, onSet, 60, tip); if (canEdit) b.placeholder = 'set'; return el('div', { class: 'flex items-center gap-1 text-[10px]', style: Object.assign({ marginTop: '2px' }, muted) }, 'Guardrail', b); };
+    const guard = (id, shown, onSet, tip, lbl) => { const b = inp(id, shown, onSet, 60, tip); if (canEdit) b.placeholder = 'set'; return el('div', { class: 'flex items-center gap-1 text-[10px]', style: Object.assign({ marginTop: '2px' }, muted) }, lbl || 'Guardrail', b); };
     const PA = started && hasS && year === today.getFullYear() && typeof spqPlatformAhead === 'function' ? spqPlatformAhead(openYm) : null, aheadNote = PA && PA.ahead >= 1 ? ' \u00b7 + ' + usd(PA.ahead) + ' on Google / Facebook not in QuickBooks yet' : '';
     const labNote = L > 0 ? 'incl. ' + usd(L) + ' wages & incentives' : 'marketing only: no wages entered yet';
     const tiles = el('div', { class: 'flex gap-3 flex-wrap' },
       tile('New revenue', started ? usd(R) : usd(sum(C.goal)), started ? (goalTD > 0 ? pct(R / goalTD, 0) + ' of pace · ' + usd(goalTD) + ' goal to date' : 'no goal to date') : 'the goal for ' + year, started && goalTD > 0 ? toneOf(R / goalTD, true) : undefined),
       tile('Marketing spend', started ? (hasS ? usd(S) : '—') : usd(sum(C.total)), started ? (hasS ? (budTD > 0 ? pct(S / budTD, 0) + ' of pace · ' + usd(budTD) + ' planned to date' + aheadNote : 'nothing planned to date') : 'QuickBooks spend isn’t loaded') : 'planned for ' + year, started && hasS && budTD > 0 ? toneOf(S / budTD, false) || G : undefined),
-      tile('Cost per job', started && cpj != null ? usd(cpj) : '—', started ? labNote : '(marketing + wages + incentives) ÷ new sales', cpj != null && capJob ? (cpj <= capJob ? G : RD) : undefined,
-        guard('capJob', capJob ? fmt.usd0(capJob) : '', (v) => edit(n => { if (v > 0) n.capJob = v; else delete n.capJob; }), 'The most a new customer should cost, all in: (marketing spend + wages + incentives) ÷ new sales. Blank = no guardrail.')),
-      tile('Acquisition cost', started && acq != null ? pct(acq, 1) : '—', started ? 'of new revenue · ' + labNote : '(marketing + wages + incentives) ÷ new revenue', acq != null && capPct ? (acq <= capPct ? G : RD) : undefined,
-        guard('capPct', capPct ? (capPct * 100).toFixed(0) + '%' : '', (v) => edit(n => { if (v > 0) n.capPct = v; else delete n.capPct; }), 'The most acquisition should cost as a share of new revenue, all in. Blank = no guardrail.')));
+      // Before the year starts these two tiles show what the levers below work out to (per Isaac, Dec 8); once it
+      // has started they show the year to date with the plan's figure beside it. ROAS = new revenue ÷ marketing spend.
+      // CAC % and cost per job share one tile: both are (marketing + wages + incentives), over revenue and over sales.
+      tile(started ? 'ROAS' : 'Estimated ROAS', started ? (roasA != null ? xf(roasA) : '—') : (roasE != null ? xf(roasE) : '—'),
+        started ? 'new revenue ÷ marketing spend' + (roasE != null ? ' · plan ' + xf(roasE) : '') : 'goal ' + usd(eRev) + ' ÷ planned spend ' + usd(eSpend),
+        started && roasA != null && roasE != null ? (roasA >= roasE ? G : AM) : undefined),
+      tile(started ? 'CAC % · cost per job' : 'Estimated CAC % · cost per job',
+        started ? (acq != null ? pct(acq, 1) : '—') + ' · ' + (cpj != null ? usd(cpj) : '—') : (acqE != null ? pct(acqE, 1) : '—') + ' · ' + (cpjE != null ? usd(cpjE) : '—'),
+        started ? labNote + (acqE != null && cpjE != null ? ' · plan ' + pct(acqE, 1) + ' · ' + usd(cpjE) : '')
+          : '(marketing ' + usd(eSpend) + ' + wages & incentives ' + usd(eLab) + ') ÷ revenue, and ÷ ' + int(eSales) + ' sales',
+        (() => { const a = started ? acq : acqE, c = started ? cpj : cpjE; const over = (capPct && a != null && a > capPct) || (capJob && c != null && c > capJob); const set = capPct || capJob; return over ? RD : set && (a != null || c != null) ? G : undefined; })(),
+        el('div', { class: 'flex items-center gap-3 flex-wrap' },
+          guard('capPct', capPct ? (capPct * 100).toFixed(0) + '%' : '', (v) => edit(n => { if (v > 0) n.capPct = v; else delete n.capPct; }), 'The most acquisition should cost as a share of new revenue, all in. Blank = no guardrail.', 'CAC % guardrail'),
+          guard('capJob', capJob ? fmt.usd0(capJob) : '', (v) => edit(n => { if (v > 0) n.capJob = v; else delete n.capJob; }), 'The most a new customer should cost, all in: (marketing spend + wages + incentives) ÷ new sales. Blank = no guardrail.', 'Cost per job guardrail'))));
     const items = [];
     const check = (name, aS, pS, aR, pR) => { const pSd = toDate(pS), pRd = toDate(pR), sp = sumA(aS), rv = sumA(aR);
       if (aS.some(v => v != null) && pSd > 0 && sp / pSd > 1.1 && sp - pSd >= 1000) items.push({ gap: sp - pSd, tone: RD, text: [el('b', {}, name), ' spend is ' + pct(sp / pSd, 0) + ' of pace, ' + usd(sp - pSd) + ' over'] });
@@ -886,6 +912,7 @@ function mktgPlanView() {
     if (actMode) { const lr = levers.querySelector('[data-mkp-part="levers"]'); if (lr) lr.replaceWith(el('div', { class: 'text-[12px]', style: muted }, started ? 'What actually happened in ' + year + ': spend from QuickBooks, leads from Pest AI, sales and revenue from FieldRoutes (last-touch source), wages and incentives from the Spend tab. Same layout as Projections.' : year + ' has not started yet, so there are no actuals. Switch back to Projections to see the plan.')); }
   } catch (e) { /* no switch */ }
   if (slider && !actMode) levers.appendChild(slider);
-  return el('div', { class: 'flex flex-col gap-4' }, pulse, levers, calendar, budgets);
+  const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, levers, calendar, budgets);
 
 }
