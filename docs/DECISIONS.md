@@ -1964,3 +1964,8 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Client guard (`_indicatorConfigUpsertNow`) and a new server migration (`db/migrations/20261207_indicator_config_wipe_guard_v2.sql`, to be reviewed and run by Isaac) now refuse a save that takes teams from several to one or none, or drops more than half of this year's assignments at once. The old test only caught exactly zero, and the app's auto-added RIDD team made the count one.
 - History now also keeps the last snapshot of each day for 120 days and, permanently, the newest snapshot with more than one team.
 - Not done here: the lost data is not restored (needs a Supabase backup, or the June 17 baseline in `db/scripts/20260617_assign-teams.sql`), and the path that produced the empty save is not yet identified.
+
+## 2026-12-08 — A dragged card shows on the other reps' boards
+- Per Isaac: "when a rep clicks and drags a card to new stage, it doesnt update for the other user", while the "on it" flag (a rep has the card open) does show. The flag rides a browser-to-browser presence channel; a stage change relied only on the database broadcast (`ridd:renewal_worklog`, 20261105_realtime_broadcast.sql), which needs a private-channel join and the trigger.
+- Now every saved card (drag, disposition, undo; Renewals board and Health board) also pings the presence channel with the customer id. Each open board then reads that row from `renewal_worklog` itself and repaints, so nothing on screen is taken from another browser. The database broadcast stays as it was.
+- Not established: why the database broadcast is not arriving in production (trigger missing after the Dec 7 database restore, or the private topic not joining). Worth checking, but boards no longer depend on it.

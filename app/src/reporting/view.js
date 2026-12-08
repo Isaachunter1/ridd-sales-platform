@@ -1866,6 +1866,10 @@ function _renewalClaimTrack(cid) {
         state._renewalClaims = m;
         if (changed && (state.view === 'loyalty_renewals' || state.view === 'loyalty_health' || state.view === 'queues')) { clearTimeout(state._renewalClaimT); state._renewalClaimT = setTimeout(mountApp, 200); }
       });
+      // A saved card (a drag to another stage, a disposition) pings the same channel the "on it" flag uses
+      // (per Isaac, Dec 8: a drag did not show on the other rep's board). The ping only names the customer;
+      // each board then reads that row from the database itself, so nothing shown comes from another browser.
+      ch.on('broadcast', { event: 'log' }, (msg) => { const c = msg && msg.payload && msg.payload.cid; if (c) _renewalLogRefetch(String(c)); });
       ch.subscribe((status) => { if (status === 'SUBSCRIBED') { state._renewalClaimReady = true; state._renewalClaimSent = undefined; _renewalClaimTrack(state._renewalClaimWant == null ? null : state._renewalClaimWant); } });
       state._renewalClaimCh = ch;
       if (!window._renewalClaimBeat) window._renewalClaimBeat = setInterval(() => { try { if (state._renewalClaimWant) _renewalClaimTrack(state._renewalClaimWant); } catch (e) { /* best effort */ } }, 20000);
@@ -1919,6 +1923,32 @@ function _renewalLogLoad() {
     }
   } catch (e) { /* realtime unavailable — saves still land, boards refresh on reload */ }
 }
+// Tell the other open boards a card was saved. Rides the presence channel, which every open board already holds.
+function _renewalLogPing(key) {
+  try {
+    const ch = state._renewalClaimCh;
+    if (ch && state._renewalClaimReady) ch.send({ type: 'broadcast', event: 'log', payload: { cid: String(key) } });
+  } catch (e) { /* best effort: the database broadcast and a reload still carry the change */ }
+}
+// Another board saved these customers: read their rows again (batched), then repaint. A row that is gone is dropped.
+function _renewalLogRefetch(key) {
+  if ((typeof DEMO !== 'undefined' && DEMO) || !supabase || !state.profile) return;
+  (state._renewalRefetchIds = state._renewalRefetchIds || new Set()).add(String(key));
+  clearTimeout(state._renewalRefetchT);
+  state._renewalRefetchT = setTimeout(() => {
+    const ids = [...state._renewalRefetchIds]; state._renewalRefetchIds = new Set();
+    if (!ids.length) return;
+    supabase.from('renewal_worklog').select('*').in('customer_id', ids).then(({ data, error }) => {
+      if (error) { console.warn('[renewals] refetch after a ping failed', error.message); return; }
+      state._renewalLog = state._renewalLog || {};
+      const got = new Set();
+      (data || []).forEach(r => { state._renewalLog[String(r.customer_id)] = r; got.add(String(r.customer_id)); });
+      ids.forEach(k => { if (!got.has(k)) delete state._renewalLog[k]; });
+      try { localStorage.setItem('ridd_renewal_log_v1', JSON.stringify(state._renewalLog)); } catch (e) { /* quota */ }
+      if (state.view === 'loyalty_renewals' || state.view === 'loyalty_health' || state.view === 'queues') { clearTimeout(state._renewalRtT); state._renewalRtT = setTimeout(mountApp, 300); }
+    });
+  }, 250);
+}
 function _renewalLogSave(custId, patch) {
   state._renewalLog = state._renewalLog || {};
   const key = String(custId);
@@ -1930,12 +1960,12 @@ function _renewalLogSave(custId, patch) {
   if (!supabase || !state.profile) return;
   const fail = (error) => { console.warn('[renewals] worklog save failed (run renewal_worklog.sql?)', error.message); toast('Saved locally — server sync failed (run renewal_worklog.sql)', 'warn'); };
   supabase.from('renewal_worklog').upsert(row, { onConflict: 'customer_id' }).then(({ error }) => {
-    if (!error) return;
+    if (!error) { _renewalLogPing(key); return; }
     // last_attempt_at arrives with db/migrations/20261104_renewal_worklog_last_attempt.sql; until it has run,
     // save without it (the board then reads updated_at as the last try).
     if (/last_attempt_at/.test(error.message || '') && 'last_attempt_at' in row) {
       const { last_attempt_at: _d, ...rest } = row;
-      supabase.from('renewal_worklog').upsert(rest, { onConflict: 'customer_id' }).then(({ error: e2 }) => { if (e2) fail(e2); });
+      supabase.from('renewal_worklog').upsert(rest, { onConflict: 'customer_id' }).then(({ error: e2 }) => { if (e2) fail(e2); else _renewalLogPing(key); });
       return;
     }
     fail(error);
