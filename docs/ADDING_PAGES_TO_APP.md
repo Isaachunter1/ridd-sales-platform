@@ -52,7 +52,19 @@ Every new file gets a line in `app/src/bundle.order.js`, or the bundle refuses. 
 
 ## 5. Routing, the nav and `netlify.toml`
 
-Nothing to do. `netlify.toml` already sends every `/api/*` request to the server, so a new `/api/<domain>/...` path works the moment the server has it. `registerRiddModule` puts the page in the nav, and `boot()` already maps `#<id>` to it for every registered module. `TAB_TITLES` and `HASH_MAP` in `shell/app-shell.js` are for the older built-in tabs; leave them alone.
+**Routing and the nav:** nothing to do. `registerRiddModule` puts the page in the nav, and `boot()` already maps `#<id>` to it for every registered module. `TAB_TITLES` and `HASH_MAP` in `shell/app-shell.js` are for the older built-in tabs; leave them alone.
+
+**`netlify.toml`: one rule per server path.** Until the port is finished there is no blanket `/api/*` rule; each path that lives on the server has its own. A new `/api/<domain>/...` needs this block, in the Cloud Run section, above the final `/*` catch-all:
+
+```toml
+[[redirects]]
+  from = "/api/<domain>/*"
+  to   = "https://ridd-sales-platform-69617826151.us-west3.run.app/api/<domain>/:splat"
+  status = 200
+  force = true
+```
+
+Without it the call falls through to the catch-all and gets `index.html` back with status 200. The page then shows "unavailable (HTTP 200)", and opening the `/api/...` address in a tab shows the app's loading screen. This has happened twice: `/api/crm/*` (Dec 4, 2026) and `/api/ticket-data/*` (Dec 8, 2026).
 
 ## 6. Check and hand over
 
