@@ -1969,3 +1969,9 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Per Isaac: "when a rep clicks and drags a card to new stage, it doesnt update for the other user", while the "on it" flag (a rep has the card open) does show. The flag rides a browser-to-browser presence channel; a stage change relied only on the database broadcast (`ridd:renewal_worklog`, 20261105_realtime_broadcast.sql), which needs a private-channel join and the trigger.
 - Now every saved card (drag, disposition, undo; Renewals board and Health board) also pings the presence channel with the customer id. Each open board then reads that row from `renewal_worklog` itself and repaints, so nothing on screen is taken from another browser. The database broadcast stays as it was.
 - Not established: why the database broadcast is not arriving in production (trigger missing after the Dec 7 database restore, or the private topic not joining). Worth checking, but boards no longer depend on it.
+
+## 2026-12-08 — A logged call audit no longer disappears on refresh
+- Reported by Jackson (Loyalty) through Isaac: logging a third audit seemed to overwrite an earlier one.
+- Cause: "Save audit" added the row on screen and sent it to `call_audits` without waiting. The app's background resync drops the scorecard cache, and the reload then replaced the month's list with the server's copy. A reload that ran before the write landed removed the new audit from the screen; a write that failed did so for good, with only a console warning.
+- Now: audits not yet on the server survive a reload and are sent again; one that is already there (same rep, day, grader, scores, grades) is not sent twice; a failed write shows the reason; an edit made while the first write is on its way is sent once the row has its id. No scoring or rubric change.
+- Not verified against Jackson's account: whether any of his audits failed to write. If one did, he will now see the error text.

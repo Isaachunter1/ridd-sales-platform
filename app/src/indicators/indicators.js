@@ -13026,10 +13026,24 @@ async function loadScorecardCloud(period) {
     }
     if (!audits.error) {
       state._scorecardAudits = state._scorecardAudits || {};
-      for (const k of Object.keys(state._scorecardAudits)) if (k.endsWith('|' + period)) delete state._scorecardAudits[k];
+      // Audits saved on this device that the server does not hold yet (still sending, or the send failed) are kept
+      // through the reload and sent again. Dec 8: a refresh that landed between "Save audit" and the server write
+      // replaced the list with the server's older copy, so a just-logged audit vanished ("it overwrites the last one").
+      const _unsent = [];
+      for (const k of Object.keys(state._scorecardAudits)) if (k.endsWith('|' + period)) {
+        for (const a of (state._scorecardAudits[k] || [])) if (a && String(a.id || '').startsWith('local-')) _unsent.push(a);
+        delete state._scorecardAudits[k];
+      }
       for (const a of (audits.data || [])) {
         const k = a.profile_id + '|' + a.period;
         (state._scorecardAudits[k] = state._scorecardAudits[k] || []).push(a);
+      }
+      for (const a of _unsent) {
+        const k = a.profile_id + '|' + a.period, list = (state._scorecardAudits[k] = state._scorecardAudits[k] || []);
+        // Already on the server (the write landed but this device never heard back): same rep, day, grader, scores and grades.
+        if (list.some(b => _callAuditSame(a, b))) continue;
+        list.push(a);
+        if (!a._sending) _callAuditSend(a);
       }
     }
     _done[period] = true;
@@ -13089,14 +13103,36 @@ function saveCallAuditRow(row) {
   state._scorecardAudits = state._scorecardAudits || {};
   (state._scorecardAudits[k] = state._scorecardAudits[k] || []).push(row);
   saveDemoData();
-  if (!(typeof DEMO !== 'undefined' && DEMO) && typeof supabase !== 'undefined' && supabase) {
-    const payload = { ...row };
-    delete payload.id;
-    supabase.from('call_audits').insert(payload).select().then(({ data, error }) => {
-      if (!error && data && data[0]) row.id = data[0].id;
-      else if (error) console.warn('call audit save failed:', error.message);
-    });
-  }
+  _callAuditSend(row);
+}
+const _CALL_AUDIT_COLS = ['profile_id', 'period', 'dept', 'call_date', 'call_ref', 'customer_ref', 'call_type', 'outcome', 'notes', 'grades', 'call_score', 'accuracy_score', 'flagged', 'created_by'];
+function _callAuditSame(a, b) {
+  const n = (x) => x == null ? null : Number(x);
+  return String(a.profile_id) === String(b.profile_id) && a.period === b.period && String(a.call_date || '').slice(0, 10) === String(b.call_date || '').slice(0, 10)
+    && String(a.created_by || '') === String(b.created_by || '') && n(a.call_score) === n(b.call_score) && n(a.accuracy_score) === n(b.accuracy_score)
+    && String(a.call_ref || '') === String(b.call_ref || '') && JSON.stringify(a.grades || {}) === JSON.stringify(b.grades || {});
+}
+// Write one locally-saved audit to the server. A failure is said out loud and the audit stays on this device (it is
+// sent again on the next refresh) instead of disappearing at the next reload.
+function _callAuditSend(row) {
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase) return;
+  if (row._sending || !String(row.id || '').startsWith('local-')) return;
+  row._sending = true;
+  const payload = {}; for (const c of _CALL_AUDIT_COLS) if (row[c] !== undefined) payload[c] = row[c];
+  const sent = JSON.stringify(payload);
+  supabase.from('call_audits').insert(payload).select().then(({ data, error }) => {
+    row._sending = false;
+    if (!error && data && data[0]) {
+      row.id = data[0].id; if (data[0].created_at) row.created_at = data[0].created_at;
+      // Edited while the first write was on its way: send the newer values now that the row has an id.
+      const now = {}; for (const c of _CALL_AUDIT_COLS) if (row[c] !== undefined) now[c] = row[c];
+      if (JSON.stringify(now) !== sent) supabase.from('call_audits').update(now).eq('id', row.id).then(({ error: e2 }) => { if (e2 && typeof toast === 'function') toast('Couldn\u2019t save the audit changes: ' + e2.message, 'error'); });
+      saveDemoData();
+    } else if (error) {
+      console.warn('call audit save failed:', error.message);
+      if (typeof toast === 'function') toast('The audit is not saved to the server yet (' + error.message + '). It is kept on this device and will be sent again on refresh.', 'error');
+    }
+  }, (e) => { row._sending = false; if (typeof toast === 'function') toast('The audit is not saved to the server yet (connection). It is kept on this device and will be sent again on refresh.', 'error'); });
 }
 
 // Save changes to an audit that is already on file (opened from the Call Audits list).
