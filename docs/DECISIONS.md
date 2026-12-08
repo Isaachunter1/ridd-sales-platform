@@ -1986,3 +1986,8 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-08 — Config pushes name what changed (diagnostic)
 - The shared indicator config was saved about 50 times in three hours on Dec 7 by two admins with nobody editing teams, which is what rolled the last good snapshot out of the 50-row history. Cause not yet known.
 - Each push now records, in this browser only (`localStorage.ridd_cfg_push_log`, newest 40), which part of the config differed from the copy last received from the server, how long after page load, and the view. Nothing is sent anywhere and no behaviour changes. To be read back after a day of use, then removed once the cause is fixed.
+
+## 2026-12-08 — A Marketing Dashboard tile opens only its own figure, by office and by channel
+- Per Isaac: "when I click on any of these cards, only show me the individual card statistics by channel and by branch." The pop-up kept its two tables but dropped the Spend / Leads / Sales / Revenue columns that sat beside every tile's figure.
+- Tiles built on wages or incentives (Wages, Incentives, Total spend, Cost per job, CAC %) show the office table and say they are not split by channel, since those costs belong to an office. Before, the channel table showed them with the wages left out.
+- Unchanged: how each figure is computed, the sort (largest first), the RIDD total row, and a row click opening every metric for that office or channel (the lead list on the Leads tile).
