@@ -42,6 +42,11 @@ function _mkpAgencyCh() { return typeof spqLabel === 'function' && typeof SPQ_TO
 // gone: the same plan is read without it (one object per saved plan, so the calendar's memo still holds), and the
 // share it held shows as Left over until a channel is added for it.
 const _mkpNormMemo = new WeakMap();
+// Cost of scaling, built in (per Isaac, Dec 8: "I don't even want a fixed number... as we slide every $1m in revenue,
+// leads incrementally cost more"). There is no lever to type. Each time a channel's planned spend doubles over last
+// year's actual spend, its cost per lead is taken as 15% higher (a planning assumption, not a measured figure), so as
+// the revenue goal slides up, the budget and every channel's spend rise with it and leads cost more on their own.
+const MKP_SCALE_RISE = 0.15;
 function _mkpNorm(P) {
   if (!Array.isArray(P.mix) || !P.mix.some(r => r && !r.ch && /^new channels/i.test(String(r.n || '')))) return P;
   let N = _mkpNormMemo.get(P);
@@ -165,7 +170,7 @@ function mkpCalc(P, B) {
   // channel, from QuickBooks) the cost goes up by P.creep percent: cost × (1 + creep) ^ log2(planned ÷ last year).
   // 0% (the default), no last-year spend, or a channel at or under last year's spend = the cost as typed. Per-job
   // channels are a fixed price a job, so they do not rise.
-  const creep = Math.max(0, n(P.creep)) / 100, chYear = {};
+  const creep = MKP_SCALE_RISE, chYear = {};   // built in; an older plan's typed P.creep is no longer read
   rows.forEach(r => { if (r.ch) chYear[r.ch] = (chYear[r.ch] || 0) + r.m.reduce((a, b) => a + b, 0); });
   const multOf = (ch, yr) => B && ch && B[ch] > 0 && yr > 0 ? yr / B[ch] : null;
   const riseOf = (mult) => creep > 0 && mult > 1 ? Math.pow(1 + creep, Math.log2(mult)) : 1;
@@ -363,8 +368,12 @@ function mktgPlanView() {
   // letting go saves.
   const _pv = state._mkpPreview && state._mkpPreview.year === year ? Number(state._mkpPreview.target) : null;
   const P = P0 && _pv ? Object.assign({}, P0, { target: _pv }) : P0;
-  const _base = Number(P.creep) > 0 ? mkpSpendBase(year) : null;   // last year's spend by channel, only needed once a cost rise is set
+  const _base = mkpSpendBase(year);   // last year's spend by channel: what "scaling" is measured against
   const C = mkpCalc(P, _base);
+  // How much more a lead costs across the plan at this goal than at last year's spend: each per-lead channel's rise,
+  // weighted by its planned dollars. Null when no channel has a cost typed.
+  const _scale = (() => { let sp = 0, ex = 0; const add = (m, cost, eff) => { const y = (m || []).reduce((a, b) => a + (b || 0), 0); if (!(cost > 0) || !(eff > 0) || !(y > 0)) return; sp += y; ex += y * (eff / cost); };
+    (C.rows || []).forEach(r => { if (r.per === 'lead') add(r.m, r.cpl, r.cplEff); }); add(C.lsa, Number(P.lsaCpl) || 0, C.lsaCplEff); return sp > 0 ? ex / sp - 1 : null; })();
   const usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), int = (v) => v == null || !isFinite(v) ? '—' : fmt.int(Math.round(v));
   const pct = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
   const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -394,8 +403,9 @@ function mktgPlanView() {
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'For channels with no cost typed'),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
-      lever('Cost rise per doubling', inp('creep', (C.creep * 100).toFixed(0) + '%', (v) => edit(n => { n.creep = v > 0 ? v : 0; }), 60, 'How much a channel’s cost per lead goes up each time its planned spend doubles over ' + (year - 1) + '’s actual spend. The cost typed for a channel is read as its cost at last year’s spend. 0% = costs stay flat however much is spent.'),
-        C.creep > 0 ? (_base ? 'Against ' + (year - 1) + ' spend, by channel' : (year - 1) + ' QuickBooks spend isn’t loaded, so it isn’t applied') : 'Cost per lead as spend grows. 0% = flat')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
+      lever('Cost of scaling', el('div', { class: 'text-[13px] font-black tabular-nums', style: { padding: '3px 0', color: _scale != null && _scale > 0.0005 ? '#B45309' : 'var(--text)' }, title: 'Built in, nothing to set. Each time a channel\u2019s planned spend doubles over ' + (year - 1) + '\u2019s actual spend, its cost per lead is taken as ' + (MKP_SCALE_RISE * 100).toFixed(0) + '% higher. Raise the revenue goal and the budget, every channel\u2019s spend and this figure rise with it. A channel at or under last year\u2019s spend is not affected.' },
+          _scale == null ? '\u2014' : (_scale > 0.0005 ? '+' : '') + (_scale * 100).toFixed(1) + '% per lead'),
+        !_base ? (year - 1) + ' QuickBooks spend isn\u2019t loaded, so costs stay flat' : _scale == null ? 'Needs a cost per lead on a channel' : 'vs ' + (year - 1) + ' spend levels \u00b7 moves with the goal')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
 
   // ── 2. The calendar ──
   const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-left' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
