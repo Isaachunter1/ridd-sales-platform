@@ -236,11 +236,13 @@ async function _indicatorConfigUpsertNow() {
       const yr = String(new Date().getFullYear());
       const nt = Array.isArray(payload.teams) ? payload.teams.length : 0;
       const nr = Object.keys((payload.rep_teams || {})[yr] || {}).length;
-      if ((sc.teams > 1 && nt === 0) || (sc.reps > 20 && nr === 0)) {
+      // Dec 7 2026: the wipe came through again as "1 team (the auto-added RIDD), 0 assignments" — the === 0 test
+      // missed it. Now: teams falling to one or none, or this year's roster losing more than half in a single save.
+      if ((sc.teams > 1 && nt <= 1) || (sc.reps > 20 && nr * 2 < sc.reps)) {
         console.warn('[ridd] config save refused by wipe guard — would drop teams ' + sc.teams + '→' + nt + ', ' + yr + ' assignments ' + sc.reps + '→' + nr + '; adopting server copy');
         try { logActivity('config_change', { detail: 'Config save refused (wipe guard): teams ' + sc.teams + '→' + nt + ', ' + yr + ' roster ' + sc.reps + '→' + nr }); } catch { /* log only */ }
         try { await loadIndicatorConfigFromSupabase(); if (typeof mountApp === 'function') mountApp(); } catch { /* next poll heals */ }
-        if (typeof toast === 'function') toast('That save would have removed every team — pulled the shared config back instead.', 'warn');
+        if (typeof toast === 'function') toast('That save would have removed the teams or most of the roster — pulled the shared config back instead.', 'warn');
         return true;   // handled; never retry this payload
       }
     }
@@ -257,7 +259,7 @@ async function _indicatorConfigUpsertNow() {
       // The server half of the wipe guard said no: adopt its copy, tell the admin, drop the payload.
       console.warn('[ridd] config save refused by the server wipe guard: ' + (casRes.error || ''));
       try { await loadIndicatorConfigFromSupabase(); if (typeof mountApp === 'function') mountApp(); } catch { /* next poll heals */ }
-      if (typeof toast === 'function') toast('That save would have removed every team — pulled the shared config back instead.', 'warn');
+      if (typeof toast === 'function') toast('That save would have removed the teams or most of the roster — pulled the shared config back instead.', 'warn');
       return true;
     }
     if (!casErr && casRes && casRes.ok) {

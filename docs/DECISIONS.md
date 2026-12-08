@@ -1958,3 +1958,20 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Per Isaac: "the first thing I should see is Spend, then New Revenue, and then ROAS. That is what matters most to me." Leads, bookings and the CAC columns follow.
 - ROAS = new revenue (contract value of the bookings, FieldRoutes) ÷ spend (QuickBooks), shown as 1.25x; green at 1.00x or better, red under. It is CAC % turned over, so it was dropped on Nov 30 and is back at Isaac's request.
 - Same order on Channel metrics Month, Year to date, and All measures by office / month.
+
+## 2026-12-07 — Config wipe guard, second pass (teams lost again)
+- Found Dec 7: Manage Teams held one team (RIDD) and no assignments in any year; partner "Teams led", team colors/types and Permissions overrides were empty too. That is why partners could not open their reps' player cards (reach is by team). Config history could not restore it: all 50 kept snapshots were from the same afternoon, already empty.
+- Client guard (`_indicatorConfigUpsertNow`) and a new server migration (`db/migrations/20261207_indicator_config_wipe_guard_v2.sql`, to be reviewed and run by Isaac) now refuse a save that takes teams from several to one or none, or drops more than half of this year's assignments at once. The old test only caught exactly zero, and the app's auto-added RIDD team made the count one.
+- History now also keeps the last snapshot of each day for 120 days and, permanently, the newest snapshot with more than one team.
+- Not done here: the lost data is not restored (needs a Supabase backup, or the June 17 baseline in `db/scripts/20260617_assign-teams.sql`), and the path that produced the empty save is not yet identified.
+
+## 2026-12-08 — A dragged card shows on the other reps' boards
+- Per Isaac: "when a rep clicks and drags a card to new stage, it doesnt update for the other user", while the "on it" flag (a rep has the card open) does show. The flag rides a browser-to-browser presence channel; a stage change relied only on the database broadcast (`ridd:renewal_worklog`, 20261105_realtime_broadcast.sql), which needs a private-channel join and the trigger.
+- Now every saved card (drag, disposition, undo; Renewals board and Health board) also pings the presence channel with the customer id. Each open board then reads that row from `renewal_worklog` itself and repaints, so nothing on screen is taken from another browser. The database broadcast stays as it was.
+- Not established: why the database broadcast is not arriving in production (trigger missing after the Dec 7 database restore, or the private topic not joining). Worth checking, but boards no longer depend on it.
+
+## 2026-12-08 — A logged call audit no longer disappears on refresh
+- Reported by Jackson (Loyalty) through Isaac: logging a third audit seemed to overwrite an earlier one.
+- Cause: "Save audit" added the row on screen and sent it to `call_audits` without waiting. The app's background resync drops the scorecard cache, and the reload then replaced the month's list with the server's copy. A reload that ran before the write landed removed the new audit from the screen; a write that failed did so for good, with only a console warning.
+- Now: audits not yet on the server survive a reload and are sent again; one that is already there (same rep, day, grader, scores, grades) is not sent twice; a failed write shows the reason; an edit made while the first write is on its way is sent once the row has its id. No scoring or rubric change.
+- Not verified against Jackson's account: whether any of his audits failed to write. If one did, he will now see the error text.
