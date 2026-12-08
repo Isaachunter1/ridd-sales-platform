@@ -13043,7 +13043,7 @@ async function loadScorecardCloud(period) {
         // Already on the server (the write landed but this device never heard back): same rep, day, grader, scores and grades.
         if (list.some(b => _callAuditSame(a, b))) continue;
         list.push(a);
-        if (!a._sending) _callAuditSend(a);
+        _callAuditSend(a);   // skips one already on its way
       }
     }
     _done[period] = true;
@@ -13114,14 +13114,16 @@ function _callAuditSame(a, b) {
 }
 // Write one locally-saved audit to the server. A failure is said out loud and the audit stays on this device (it is
 // sent again on the next refresh) instead of disappearing at the next reload.
+const _callAuditSending = new Set();   // local ids being written now (kept off the row so it is never saved to the device as "sending")
 function _callAuditSend(row) {
   if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase) return;
-  if (row._sending || !String(row.id || '').startsWith('local-')) return;
-  row._sending = true;
+  const _lid = String(row.id || '');
+  if (!_lid.startsWith('local-') || _callAuditSending.has(_lid)) return;
+  _callAuditSending.add(_lid);
   const payload = {}; for (const c of _CALL_AUDIT_COLS) if (row[c] !== undefined) payload[c] = row[c];
   const sent = JSON.stringify(payload);
   supabase.from('call_audits').insert(payload).select().then(({ data, error }) => {
-    row._sending = false;
+    _callAuditSending.delete(_lid);
     if (!error && data && data[0]) {
       row.id = data[0].id; if (data[0].created_at) row.created_at = data[0].created_at;
       // Edited while the first write was on its way: send the newer values now that the row has an id.
@@ -13132,7 +13134,7 @@ function _callAuditSend(row) {
       console.warn('call audit save failed:', error.message);
       if (typeof toast === 'function') toast('The audit is not saved to the server yet (' + error.message + '). It is kept on this device and will be sent again on refresh.', 'error');
     }
-  }, (e) => { row._sending = false; if (typeof toast === 'function') toast('The audit is not saved to the server yet (connection). It is kept on this device and will be sent again on refresh.', 'error'); });
+  }, (e) => { _callAuditSending.delete(_lid); if (typeof toast === 'function') toast('The audit is not saved to the server yet (connection). It is kept on this device and will be sent again on refresh.', 'error'); });
 }
 
 // Save changes to an audit that is already on file (opened from the Call Audits list).
