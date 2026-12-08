@@ -245,6 +245,7 @@ async function resyncFromCloud(reason) {
   }));
   // Scorecards: drop the per-period cache so the next render refetches.
   state._scorecardCloudFor = null;
+  window._riddMutRev = (window._riddMutRev || 0) + 1;   // kept pages (nav-mount _vc) must not outlive a cloud resync
   if (typeof loadScorecardMeetingsCloud === 'function') safe(() => loadScorecardMeetingsCloud(true));
   try { await Promise.all(jobs); } catch (e) { /* individual jobs already swallowed */ }
   _resyncBusy = false;

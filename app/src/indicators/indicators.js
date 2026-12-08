@@ -13047,6 +13047,7 @@ async function loadScorecardCloud(period) {
       }
     }
     _done[period] = true;
+    window._riddMutRev = (window._riddMutRev || 0) + 1;   // kept pages (nav-mount _vc) must not outlive this change
   } catch (e) { console.warn('scorecard cloud load failed', e); }
   delete _busy[period];
   if (state.view === 'scorecards') mountApp();
@@ -13093,7 +13094,7 @@ function saveScorecardCardCloud(profileId, period, dept, tpl) {
     reviewed: card.reviewed || null,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'profile_id,period' }).then(({ error }) => {
-    if (error) console.warn('scorecard cloud save failed:', error.message);
+    if (error) { console.warn('scorecard cloud save failed:', error.message); if (typeof toast === 'function') toast('Couldn\u2019t save the scorecard to the server: ' + error.message + '. It is kept on this device; change it again to retry.', 'error'); }
   });
 }
 
@@ -13152,7 +13153,7 @@ function deleteCallAuditRow(a) {
   if (i >= 0) list.splice(i, 1);
   saveDemoData();
   if (!(typeof DEMO !== 'undefined' && DEMO) && typeof supabase !== 'undefined' && supabase && a.id && !String(a.id).startsWith('local-'))
-    supabase.from('call_audits').delete().eq('id', a.id).then(({ error }) => { if (error) console.warn('call audit delete failed:', error.message); });
+    supabase.from('call_audits').delete().eq('id', a.id).then(({ error }) => { if (error) { console.warn('call audit delete failed:', error.message); if (typeof toast === 'function') toast('Couldn\u2019t delete the audit on the server: ' + error.message + '. It will come back on refresh.', 'error'); } });
 }
 
 // Grade-a-call modal: rubric sections with Yes / Partial / No / N-A per
