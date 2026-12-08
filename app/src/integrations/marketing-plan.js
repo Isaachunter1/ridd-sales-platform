@@ -354,14 +354,15 @@ function mktgPlanView() {
   // (the plan's own lines, with everything you type) or what actually happened (QuickBooks spend, Pest AI leads,
   // FieldRoutes sales and revenue, Spend-tab wages and incentives), coloured by pace against the projection.
   const actMode = state._mkpMode === 'act';
-  const P0 = mkpPlan(year);
+  // A year with no plan saved still shows the whole page, on the built-in levers (per Isaac, Dec 8: "don't show
+  // this, still show all the tables... this media plan is just all assumptions"). Nothing is saved for that year
+  // until a lever is changed, and the rest of the app (budgets, pace) still treats it as having no plan.
+  const _saved = mkpPlan(year), _builtIn = !_saved;
+  const P0 = _saved || MKP_DEFAULT_2027;   // the same object 2027 uses when nothing is saved (edits copy it before saving)
   // While the goal slider is being dragged the page shows the plan at that goal without saving it (state._mkpPreview);
   // letting go saves.
   const _pv = state._mkpPreview && state._mkpPreview.year === year ? Number(state._mkpPreview.target) : null;
   const P = P0 && _pv ? Object.assign({}, P0, { target: _pv }) : P0;
-  if (!P) return el('div', { class: 'card p-6 flex items-center gap-3 flex-wrap' },
-    el('div', { class: 'text-sm flex-1' }, el('b', {}, 'No media plan for ' + year + ' yet. '), 'The 2027 plan is built in; use the year arrows above to open it' + (canEdit ? ', or start ' + year + ' from the same levers.' : '.')),
-    canEdit ? el('button', { class: 'rounded-lg px-3 py-1.5 text-[12px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Start ' + year + ' from the 2027 levers') : null);
   const _base = Number(P.creep) > 0 ? mkpSpendBase(year) : null;   // last year's spend by channel, only needed once a cost rise is set
   const C = mkpCalc(P, _base);
   const usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), int = (v) => v == null || !isFinite(v) ? '—' : fmt.int(Math.round(v));
@@ -886,6 +887,7 @@ function mktgPlanView() {
     if (actMode) { const lr = levers.querySelector('[data-mkp-part="levers"]'); if (lr) lr.replaceWith(el('div', { class: 'text-[12px]', style: muted }, started ? 'What actually happened in ' + year + ': spend from QuickBooks, leads from Pest AI, sales and revenue from FieldRoutes (last-touch source), wages and incentives from the Spend tab. Same layout as Projections.' : year + ' has not started yet, so there are no actuals. Switch back to Projections to see the plan.')); }
   } catch (e) { /* no switch */ }
   if (slider && !actMode) levers.appendChild(slider);
-  return el('div', { class: 'flex flex-col gap-4' }, pulse, levers, calendar, budgets);
+  const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, levers, calendar, budgets);
 
 }
