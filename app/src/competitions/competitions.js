@@ -817,7 +817,7 @@ function officeCompBoard(k, dept, year, now) {
         ['Sent. + Pest', (xs) => { const a2 = new Set(xs.filter(r => /sentricon/i.test(r.svc)).map(r => r.cust)), b2 = new Set(xs.filter(r => /pest/i.test(r.svc)).map(r => r.cust)); return { v: [...a2].filter(x => x && b2.has(x)).length, need: 3, f: String }; }]]) {
       cols.push('Wk ' + (i + 1) + ' · ' + h); make.push((rep) => { const all = of(rep, a, b), m = fn(all), mS = fn(all.filter(r => r.serviced)); return { v: m.v, t: m.f(m.v), tone: mS.v > m.need ? 'good' : m.v > m.need ? 'wait' : '', hit: mS.v > m.need }; }); } });
     const rows = reps.map(p => { const cells = make.map(f => f(p.id)), n = cells.filter(x => x.hit).length; return named(p, { cells, total: String(n), totalSub: '', sort: n * 1e9 + cells.reduce((t, x, i) => t + (i % 4 === 1 ? x.v : 0), 0) }); }).sort(byTotal);
-    return { loaded: true, cols, rows, totalLabel: 'Metrics hit' }; }
+    return { loaded: true, cols, rows, totalLabel: 'Metrics hit', noPodium: !rows.some(r => r.total !== '0') }; }
   if (k === 'riddmania') { const seedTo = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() - 1)), s0 = officeCompIso(D.start);
     const m1End = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 0)), m2Start = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1));
     const mName = (d) => d.toLocaleDateString('en-US', { month: 'long' });
@@ -1032,19 +1032,20 @@ function officeCompsCalendar() {
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
           : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
+  // Drawn with the board kit the Sales Rep boards use (per Isaac, Dec 9: "follow a similar trend for office staff too"):
+  // a podium for the top three, then the ranked list. The numbers are officeCompBoard's, unchanged.
   const boardOf = (x) => { const B = officeCompBoard(x.k, dept, year, now); if (!B) return null;
     if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, 'Sales are still loading.');
-    const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length;
-    const cols = '28px minmax(120px, 1.3fr) repeat(' + n + ', minmax(' + (n > 6 ? 64 : 84) + 'px, 1fr)) minmax(110px, 1fr)';
-    const hd = (t, cls) => el('div', { class: 'pb-2 text-[10px] uppercase font-bold ' + (cls || 'text-right'), style: Object.assign({ letterSpacing: '.06em', lineHeight: '1.15' }, muted) }, t);
-    return el('div', { 'data-oc-board': x.k, style: { overflowX: 'auto' } }, el('div', { style: { minWidth: (260 + n * (n > 6 ? 64 : 84)) + 'px' } },
-      el('div', { class: 'grid items-end gap-x-2', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } }, hd('#', 'text-left'), hd('Rep', 'text-left'), ...B.cols.map(t => hd(t)), hd(B.totalLabel)),
-      ...(B.rows.length ? B.rows.map((r, i) => el('div', { class: 'grid items-center gap-x-2', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)', padding: '6px 0' } },
-        el('div', { class: 'text-[12px] tabular-nums', style: muted }, String(i + 1)), el('div', { class: 'text-[12px] font-bold truncate' }, r.name),
-        ...r.cells.map(cl => el('div', { class: 'text-right tabular-nums', 'data-tone': cl.tone || null }, el('div', { class: 'text-[12px]', style: { color: TONE[cl.tone] || 'var(--text)', fontWeight: cl.tone ? '800' : '400' } }, cl.t),
-          cl.sub ? el('div', { class: 'text-[10px] whitespace-nowrap', style: muted }, cl.sub) : null)),
-        el('div', { class: 'text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.total), r.totalSub ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' } }, r.totalSub) : null)))
-        : [el('div', { class: 'py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')]))); };
+    const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length, w = n > 6 ? 70 : 96;
+    const cols = '40px minmax(130px, 1.3fr) repeat(' + n + ', minmax(' + w + 'px, 1fr)) minmax(120px, 1fr)';
+    const lead = B.noPodium ? [] : B.rows.filter(r => (r.sort || 0) > 0).slice(0, 3);
+    return el('div', { 'data-oc-board': x.k }, cbWrap(x.color,
+      lead.length ? cbPodium(lead.map((r, i) => ({ rank: i + 1, name: r.name, sub: r.totalSub || '', big: r.total, label: B.totalLabel }))) : null,
+      B.rows.length ? cbTable(cols, ['#', 'Rep', ...B.cols.map(t => ({ t, align: 'r' })), { t: B.totalLabel, align: 'r' }],
+        B.rows.map((r, i) => ({ cells: [cbRank(i + 1, i < 3 && (r.sort || 0) > 0), cbName(r.name),
+          ...r.cells.map(cl => el('div', { 'data-tone': cl.tone || null }, cbNum(cl.t, { bold: !!cl.tone, color: TONE[cl.tone] || 'inherit' }), cl.sub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, cl.sub) : null)),
+          el('div', {}, cbNum(r.total, { bold: true, big: true }), r.totalSub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: '#B45309' }, CB_MONO) }, r.totalSub) : null)] })), 300 + n * w)
+        : el('div', { class: 'py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.'))); };
   const focusIt = focus ? items.find(x => x.k === focus) : null;
   const detail = focusIt && !(heroIt && heroIt.k === focusIt.k) ? el('div', { 'data-oc-detail': focusIt.k, class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderLeft: '6px solid ' + focusIt.color } },
     el('div', { class: 'flex items-center gap-2 px-4 pt-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '20px', lineHeight: '1.05' }, HEADF) }, focusIt.n),
