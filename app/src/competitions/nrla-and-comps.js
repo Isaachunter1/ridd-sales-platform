@@ -3660,7 +3660,28 @@ function islSection(raw, cfg, isAdmin) {
   return wrap;
 }
 
+// Sales Reps: picking a competition shows its board UNDER the posters, on the same page, the way Office Staff's does
+// (per Isaac, Dec 9 2026: "when i click on a card opens like another page whereas with the office staff, it just shows
+// the tables on the bottom of the main page. Lets follow the office staff template instead"). The page is drawn once
+// as the landing page and once as the competition's board, and the board goes under the landing page. The band, the
+// tabs and the "← Competitions" button are left off the board, since the page above it already has them. Clicking
+// the same poster again, or the x, closes it. Other tabs (the Inside Sales League page) are unchanged.
 function viewNrlaPublic() {
+  if (state._compsLanding !== false) { state._compsShown = null; return _viewNrlaPublicPage(); }
+  let top; state._compsLanding = true; state._compsShown = state._compsTabSel || null;
+  try { top = _viewNrlaPublicPage(); } finally { state._compsLanding = false; }
+  if (top.getAttribute('data-comp-tab') !== 'Sales Reps' || !top.querySelector('[data-comp-landing]')) { state._compsShown = null; return _viewNrlaPublicPage(); }
+  let board; state._compsEmbed = true; try { board = _viewNrlaPublicPage(); } finally { state._compsEmbed = false; }
+  const shown = top.querySelector('[data-comp-tile][data-on="1"]'), name = shown ? shown.getAttribute('data-name') : '';
+  const close = () => { state._compsLanding = true; mountApp(); };
+  board.setAttribute('data-comp-board', state._compsShown || '');
+  top.append(el('div', { class: 'flex items-center gap-3', style: { marginTop: '6px' } },
+    el('div', { class: 'flex-1 min-w-0 truncate', style: { fontFamily: 'var(--font-display)', fontSize: '26px', lineHeight: '1', textTransform: 'uppercase', letterSpacing: '.01em' } }, name),
+    el('button', { type: 'button', 'aria-label': 'Close', class: 'border px-2 py-0.5 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: close }, '✕')), board);
+  if (state._compsJustOpened) { state._compsJustOpened = false; requestAnimationFrame(() => { try { board.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* older browsers */ } }); }
+  return top;
+}
+function _viewNrlaPublicPage() {
   const wrap = el('div', { class: 'flex flex-col gap-5 w-full' });
   const isAdmin = isAdminRole(state.profile?.role);
   let comps = (typeof getIndicatorCompetitions === 'function') ? getIndicatorCompetitions() : [];
@@ -3753,7 +3774,9 @@ function viewNrlaPublic() {
       : (isOfficeStaffRole(state.profile?.role) ? 'Office Staff' : 'Sales Reps');
   }
   const repTypeTab = COMP_REPTYPE_TABS.includes(state._compsRepTypeTab) ? state._compsRepTypeTab : 'Sales Reps';
-  if (!_myCompType) {
+  wrap.setAttribute('data-comp-tab', repTypeTab);
+  const _embed = !!state._compsEmbed;   // drawn as the board under the Sales Reps landing page
+  if (!_myCompType && !_embed) {
     wrap.append(el('div', { class: 'flex items-center gap-1 border-b flex-wrap', 'data-comp-tabs': '1', style: { borderColor: 'var(--border)' } },
       ...COMP_REPTYPE_TABS.map(t => {
         const on = repTypeTab === t;
@@ -3796,7 +3819,8 @@ function viewNrlaPublic() {
     // Live right now: calendar competitions carry their own dates (occ); the rest ask compRunningNow.
     const runNow = (c) => c.oc ? c.occ : compRunningNow(c.id);
     const open = (id) => {
-      state._compsLanding = false;
+      if (repTypeTab === 'Sales Reps' && state._compsShown === id) { state._compsLanding = true; mountApp(); return; }   // the open one: close it
+      state._compsLanding = false; state._compsJustOpened = true;
       if (repTypeTab === 'Sales Reps') state._compsTabSel = id;
       if (repTypeTab === 'Office Staff') state._compsOfficeSel = id;
       mountApp();
@@ -3850,7 +3874,7 @@ function viewNrlaPublic() {
         el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.c.name),
         el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates),
         el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
-    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done ? '.45' : '1', boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
+    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
       el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
         el('span', { class: 'self-start' }, onColor(x.off ? 'OFF-CALENDAR' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
         el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
@@ -3875,7 +3899,7 @@ function viewNrlaPublic() {
     style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
     onclick: () => { state._compsLanding = true; mountApp(); },
   }, '\u2190 Competitions');
-  wrap.append(backBtn);
+  if (!_embed) wrap.append(backBtn);
   // PLAIN MODE (per Isaac, Sep 2026): competition LOOKS are moving to Cam's
   // app — this tab is now a data-verification surface. The .comp-plain
   // rules in index.html strip posters, colours, display type and artwork
@@ -3908,7 +3932,7 @@ function viewNrlaPublic() {
   if (!comps.some(c => c.id === selId)) selId = comps[0].id;
   const sel = comps.find(c => c.id === selId);
   if (sel.id !== 'mystery_box' && getActiveCompId() !== sel.id) state._indicatorActiveCompId = sel.id;
-  wrap.append(compPageHero(sel.id, sel.name, comps.indexOf(sel)));   // the same band every competition page opens with (per Isaac, Dec 9)
+  if (!_embed) wrap.append(compPageHero(sel.id, sel.name, comps.indexOf(sel)));   // the same band every competition page opens with (per Isaac, Dec 9)
   // (Comp switcher pill bar retired — per Isaac; the landing page's
   // dropdown is the one place to pick a competition. Admins star the
   // default there too.)
