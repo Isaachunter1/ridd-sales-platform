@@ -2674,3 +2674,38 @@ posters, heroes and panels take the app's 12px, tables and podium cards 10px, bu
 pills. Done by removing the square-corner rule for the plain boards, swapping the inline square corners in
 competitions.js and nrla-and-comps.js for the app's radius variables, and a short block at the end of app.css.
 The TV board keeps its own look (it was not asked about).
+
+## 2026-12-09 — RIDDMAS, Loyalty: the day-by-day table, from RevHawk saves and FieldRoutes
+
+Isaac: "lets take a look at the riddmas competition for loyalty and lets build the table out for that. We should be
+able to pull in the metrics from either rev hawk or or field routes."
+
+HIS RULINGS (asked the same day):
+- A save is every RevHawk save marked qualified, on the day of the call ("every qualified save. I can raise the metrics
+  if needed which i should be able to edit in settings for competitions").
+- Save % is the scorecard's math for the one day: saves ÷ (saves + subscriptions that rep cancelled that day).
+  Out-of-contract save % uses out-of-contract saves and out-of-contract cancels only.
+- "1 upsell / inside sale" is renamed "1 upsell / new sale": an add-on or a new sale.
+- Extend the existing save-rate server job rather than add a new one.
+
+WHAT WAS BUILT
+- SERVER (his review path, he deploys): `loyalty-save-rates` also runs `fetchSaveDays.sql` and writes
+  `app_settings.save_rates.days` = per day, per rep: saves, saved ARR and cancels, in and out of contract, for the last
+  21 days (62 kept). Same user-to-employee match and weak-match rule as the monthly rates. The query was run by hand
+  against RevHawk for Dec 7–9 before it was written down.
+- APP: Loyalty's RIDDMAS card shows a table, one row per Loyalty rep, one column per day, RIDDCOIN earned; a day opens
+  the numbers behind it (saves / cancels in and out of contract, save %, saved ARR; or the day's sales). Until the job
+  has written days, save days read "—" and a line says so; renewal and add-on days work from sales now.
+- The ten Loyalty days are editable under Settings → Competitions (what is shown, what counts, the number needed, the
+  renewal source to match, the RIDDCOIN), saved as `_compExtras.riddmas_days_loy`.
+- "Send the accounts and dates for each day" came off the Loyalty card: the days are read automatically.
+
+CLAUDE'S READINGS, TO BE CONFIRMED BY ISAAC
+- "> 60%", "> 40%", "> $4,000", "> $2,000" are more than; the counts are at least.
+- A cancel is in contract when the plan's term (date added + agreement length) had not ended on the cancel date; a plan
+  with no term is out of contract. RevHawk's own flag decides it for a save.
+- Saved ARR is the saved plan's annual recurring value in FieldRoutes, in and out of contract together.
+- A renewal is found by its source name ("Renewal - Loyalty", "Renewal - Outbound"). A renewal or add-on counts when
+  sold; a new sale once it is serviced.
+- On raw numbers the save targets are easy: Dec 7–9, Loyalty reps logged 5 to 27 in-contract saves and $4,600 to
+  $22,000 of saved ARR a day. Isaac will raise them in Settings if needed.

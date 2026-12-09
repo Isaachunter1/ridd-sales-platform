@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'competitions', 'c
 const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
 const P = new Function(between(src, 'function compPortalSaleKeys', 'function officeCompSales(') + ';return compPortalSaleKeys;')();
 const R = new Function(between(src, 'const OFFICE_COMP_TRAIL_DAYS', 'function officeCompFirstMonday') + between(src, 'const RIDDMAS_IS_TARGETS', '// The live numbers for the page.')
-  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue };')();
+  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue, riddmasLoyDefaults, riddmasLoyValue, riddmasLoyMet, riddmasLoyScore };')();
 const DAYS = R.riddmasDays(new Date(2026, 11, 7)), rc = (n) => n <= 5 ? 25000 : 50000;
 const sale = (o) => Object.assign({ rep: 'a', day: DAYS[0], svc: 'Pest Control', months: 12, rev: 700, init: 99, ren: false, ots: false, pest: true, combo: false, serviced: true, addon: false }, o);
 const run = (rows, today) => R.riddmasScore(rows, ['a'], DAYS, today || '2026-12-31', rc)[0];
@@ -52,3 +52,21 @@ test('a day edited in Settings: renewals in or out is per day, and the defaults 
   const D = R.riddmasDayDefaults(); assert.equal(D.length, 10); assert.deepEqual(D.map(d => d.rc), [25000, 25000, 25000, 25000, 25000, 50000, 50000, 50000, 50000, 50000]);
   assert.equal(D[3].renewals, false); assert.equal(R.RIDDMAS_IS_TARGETS[9].money, true); assert.equal(R.RIDDMAS_IS_TARGETS[0].need, 5);
 });
+test('Loyalty days: save % is saves over saves + cancels, out-of-contract on its own, renewals by source, strict where the card says more than', () => {
+  const D = R.riddmasLoyDefaults(), V = R.riddmasLoyValue, rec = { si: 27, so: 1, ai: 22157.92, ao: 646.44, ci: 10, co: 9 };
+  assert.equal(D.length, 10); assert.equal(D[3].label, '1 upsell / new sale');
+  assert.equal(Math.round(V(D[0], rec).v * 10) / 10, 59.6);            // 28 / 47: not over 60
+  assert.equal(R.riddmasLoyMet(D[0], V(D[0], rec).v), false); assert.equal(R.riddmasLoyMet(D[0], 60), false); assert.equal(R.riddmasLoyMet(D[0], 60.1), true);   // "> 60%" is more than
+  assert.equal(V(D[1], rec).v, 27); assert.equal(R.riddmasLoyMet(D[1], 6), true);                                  // counts are at least
+  assert.equal(V(D[5], rec).v, 10); assert.equal(V(D[5], { si: 0, so: 0, ai: 0, ao: 0, ci: 0, co: 0 }).v, null);   // 1 / 10; nothing to divide is no rate, never 0
+  assert.equal(Math.round(V(D[6], rec).v), 22804); assert.equal(V(D[8], rec).v, 1);
+  const s = (o) => Object.assign({ rep: 'a', day: DAYS[2], src: 'Renewal - Outbound', ren: true, addon: false, rev: 900, serviced: false }, o);
+  const sales = [s({}), s({}), s({ src: 'Renewal - Loyalty' }), s({ ren: false, src: 'Facebook', rev: 700 }), s({ ren: false, addon: true, src: '', rev: 240 })];
+  assert.equal(V(D[4], null, sales).v, 2); assert.equal(V(D[2], null, sales).v, 1); assert.equal(V(D[7], null, sales).v, 1800);
+  assert.deepEqual(V(D[3], null, sales), { v: 2, vS: 1 });             // the add-on counts now, the new sale once serviced
+  const by = { [DAYS[0]]: { a: rec } }, sb = new Map([['a|' + DAYS[2], sales]]);
+  const row = R.riddmasLoyScore(D, ['a'], DAYS, DAYS[3], by, sb)[0];
+  assert.deepEqual(row.cells.slice(0, 5).map(c => c.st), ['miss', 'miss', 'hit', 'open', 'future']); assert.equal(row.rc, 25000);
+  assert.deepEqual(R.riddmasLoyScore(D, ['a'], DAYS, DAYS[3], null, sb)[0].cells.slice(0, 3).map(c => c.st), ['nodata', 'nodata', 'hit']);   // no save job yet: save days wait, they are not misses
+});
+
