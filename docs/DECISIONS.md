@@ -2392,3 +2392,7 @@ WHAT EACH SHOWS (Claude's reading of each card, for Isaac to check):
 - GOLDEN PHONE: new revenue for the year against the $750,000 minimum.
 - RIDDTOPIA: none (being replaced). Loyalty: none yet (its competitions run on saves).
 Results are not frozen when a competition goes final: a finished competition's board still reads today's data.
+
+## 2026-12-09 — Settings → Permissions: one row per tab, what is inside opens under it
+Per Isaac ("get rid of the descriptions here. Can we simplfy this down? I think we should have the initial permissions to each dropdown tab from the logo icon. Then from there, if they DO have the permissions, I can drill down by type from there on who can see what"). The sentence under the heading is gone. The page is one row per tab on the logo menu: Sales, Loyalty, Competitions, Indicators, Reporting, Pricing, TV Display, Settings, then Reach. A row with more inside (Sales, Indicators, Reporting, Settings, Reach) has an arrow that opens it. Inside a tab, a user type that does not have the tab is greyed out ("no tab") and cannot be ticked there, and the count is out of the types that have the tab.
+SCREEN ONLY: no permission id, default, saved override or access check changed. Sales has no switch of its own (there is no "Sales tab" permission); its row shows how many user types have any Sales tab. "Reporting · Retention only" sits under Reporting but is not tied to the Reporting tab, because it is a separate way in. Any permission not placed under a tab still lists at the bottom so none can go missing.
