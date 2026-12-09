@@ -312,6 +312,9 @@ function reportingCustomerHealth() {
     { const _ap = String(r.customer_auto_pay || '').trim(); if (_ap && !/^no$/i.test(_ap)) c.autopay = true; }
     const mo = moSince(r.initial_service);
     if (mo != null && (c.oldest == null || mo > c.oldest)) c.oldest = mo;
+    // What they paid to start (per Isaac, Dec 8 — "last resorts"): the initial price on the customer's oldest active
+    // plan. Renewals ($0 initial by rule) and upsell plans (a second service added later) are not how they were won.
+    { const ip = r.initial_price; if (ip != null && ip !== '' && mo != null && !/renew|upsell/i.test(String(r.subscription_source || '')) && (c._ipMo == null || mo > c._ipMo)) { c._ipMo = mo; c.initPrice = Number(ip); } }
     const len = Number(r.agreement_length) || 0;
     if (len > 1 && mo != null && mo >= len - 2 && mo <= len + 1) c.renewal = true;
   });
@@ -330,6 +333,7 @@ function reportingCustomerHealth() {
     // High-churn service type (back per Isaac, Dec 8, as a Proactive Outreach group — it adds nothing to the score):
     // a service family with 100+ subscriptions that cancels more than 15% above RIDD's average.
     { const rf = [...c.fams].filter(riskyFam); if (rf.length) { flags.fam = true; c.riskFams = rf; } }
+    if (c.initPrice != null && isFinite(c.initPrice) && c.initPrice < HEALTH_LOW_INITIAL) flags.lowinit = true;
     // Golden autopay conversion: pays reliably by hand (zero past due, 3+
     // months tenure) but no autopay — the easiest "flip them on" ask.
     // (True "billing method on file" isn't in the CRM export yet.)
@@ -482,6 +486,21 @@ const HEALTH_ORDER_RULES = [
   { id: 'newest',    label: 'Newest customer first', why: 'Fewer months with RIDD goes first', cmp: (a, b) => (a.oldest || 0) - (b.oldest || 0) },
 ];
 const HEALTH_ORDER_KEY = 'b:_health_order';
+// "Last resort" pricing (per Isaac, Dec 8): a customer won with an initial service under this many dollars.
+const HEALTH_LOW_INITIAL = 39;
+// Rescheduled / missed visits and repeated failed payments (per Isaac, Dec 8) are not in the reporting snapshot. The
+// server job outreach-signals reads them from RevHawk (last 12 months) into app_settings.outreach_signals, ids only.
+function _healthLoadSignals() {
+  if (state._outreachSigLoaded) return; state._outreachSigLoaded = true;
+  if ((typeof DEMO !== 'undefined' && DEMO) || !supabase) return;
+  supabase.from('app_settings').select('value').eq('key', 'outreach_signals').maybeSingle().then(({ data }) => {
+    const v = (data && data.value) || null; if (!v) return;
+    state._outreachSignals = { appts: new Set((Array.isArray(v.appts) ? v.appts : []).map(String)), failPay: new Set((Array.isArray(v.fail_pay) ? v.fail_pay : []).map(String)), pulledAt: v.pulled_at || '' };
+    window._riddMutRev = (window._riddMutRev || 0) + 1;
+    if (state.view === 'loyalty_health' || state.view === 'queues') mountApp();
+  }, () => { /* no lists yet — those two groups stay empty */ });
+}
+const _healthSig = (k, c) => !!(state._outreachSignals && state._outreachSignals[k] && state._outreachSignals[k].has(String(c.id)));
 // ── Who is on the list: groups that can be switched on and off (per Isaac, Dec 8: "have all of these listed, and in
 // the who's in the list tab I can toggle on or off the people that get added from that group"). A customer is on
 // Proactive Outreach when they pass the rules that always apply (healthBase) AND belong to at least one group that is
@@ -494,6 +513,9 @@ const HEALTH_GROUPS = [
   { id: 'single',    label: 'Single service', why: 'Any tenure, only one service with RIDD', on: false, has: (c) => !!(c.flags && c.flags.single) },
   { id: 'zip',       label: 'High-churn ZIP', why: 'Any tenure, in a ZIP (20+ subscriptions) that cancels more than 25% above RIDD\u2019s average', on: false, has: (c) => !!(c.flags && c.flags.zip) },
   { id: 'fam',       label: 'High-churn service type', why: 'Any tenure, on a service type (100+ subscriptions) that cancels more than 15% above RIDD\u2019s average', on: false, has: (c) => !!(c.flags && c.flags.fam) },
+  { id: 'lowinit',   label: 'Last resort pricing', why: 'Any tenure, started on an initial service under $' + HEALTH_LOW_INITIAL + ' (renewal and upsell plans are not counted)', on: false, has: (c) => !!(c.flags && c.flags.lowinit) },
+  { id: 'appts',     label: 'Rescheduled or missed visit', why: 'Any tenure, an appointment rescheduled or a no-show in the last 12 months (includes visits the office moved)', on: false, sig: true, has: (c) => _healthSig('appts', c) },
+  { id: 'failpay',   label: 'Failed payments', why: 'Any tenure, a card or bank payment failed in 2 or more separate months of the last 12', on: false, sig: true, has: (c) => _healthSig('failPay', c) },
 ];
 const HEALTH_GROUPS_KEY = 'b:_health_groups';
 function healthGroupsOn() {
@@ -566,7 +588,7 @@ function openHealthTemplate() {
               onclick: canEdit ? () => setOn(g.id, !on[g.id]) : null },
               el('span', { style: { display: 'block', width: '16px', height: '16px', borderRadius: '999px', background: '#fff', transform: on[g.id] ? 'translateX(14px)' : 'none', transition: 'transform .15s' } }));
             return el('div', { class: 'flex items-center gap-2.5 rounded-lg border px-2.5 py-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)', opacity: on[g.id] ? '1' : '.75' } }, sw,
-              el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs font-bold' }, g.label), el('div', { class: 'text-[10px]', style: muted }, g.why)),
+              el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs font-bold' }, g.label), el('div', { class: 'text-[10px]', style: muted }, g.why + (g.sig && !state._outreachSignals ? ' · no data yet: this fills in once the outreach-signals sync has run' : ''))),
               el('div', { class: 'text-right shrink-0' }, el('div', { class: 'text-xs font-black tabular-nums' }, n.toLocaleString()),
                 el('div', { class: 'text-[10px] tabular-nums', style: muted }, on[g.id] ? (only ? only.toLocaleString() + ' only here' : 'all in another group') : (only ? '+' + only.toLocaleString() + ' if on' : 'adds nobody new')))); })),
           el('div', { class: 'text-[11px] mt-2 font-semibold', 'data-health-total': '1' }, 'On the list now: ' + total.toLocaleString() + ' customer' + (total === 1 ? '' : 's') + (ctx.branch ? ' in ' + ctx.branch : '') + (total ? '' : '. Every group is off, so the list is empty.'))); })(),
@@ -706,7 +728,7 @@ function openLoyaltyResults(kind, branch) {
 
 function _healthTrouble(c) { return (_healthEarlyReservice(c) ? 8 : 0) + (c.autopay ? 0 : 2) + (c.flags.single ? 1 : 0) + (c.flags.zip ? 1 : 0); }
 function _healthQueueView(scored) {
-  _renewalLogLoad(); _healthLoadReservice();
+  _renewalLogLoad(); _healthLoadReservice(); _healthLoadSignals();
   const today = _renewalToday();
   const LOG = state._renewalLog || {};
   // Same cadence as Renewals (per Isaac, Dec 4): a card with 3+ call attempts and no follow-up booked is Hard to Reach,
@@ -829,7 +851,7 @@ function _healthQueueView(scored) {
             style: { background: canSave ? 'var(--ok)' : 'var(--card-2)', color: canSave ? '#fff' : 'var(--text-subtle)', cursor: canSave ? 'pointer' : 'not-allowed' },
             onclick: (e) => { e.stopPropagation(); doSave(); } }, 'Save'))));
   };
-  const reasons = (c) => [_healthEarlyReservice(c) ? '🔁 reservice in first 2 months' : '', c.autopay ? '' : 'no autopay', c.flags.single ? 'single service' : '', c.flags.zip ? 'high-churn ZIP' : '', c.flags.fam ? 'high-churn service' : ''].filter(Boolean);
+  const reasons = (c) => [_healthEarlyReservice(c) ? '🔁 reservice in first 2 months' : '', c.autopay ? '' : 'no autopay', c.flags.single ? 'single service' : '', c.flags.zip ? 'high-churn ZIP' : '', c.flags.fam ? 'high-churn service' : '', c.flags.lowinit ? 'initial under $' + HEALTH_LOW_INITIAL : '', _healthSig('appts', c) ? 'rescheduled or missed visit' : '', _healthSig('failPay', c) ? 'failed payments' : ''].filter(Boolean);
   const why = (c) => {
     const g = logOf(c);
     const head = c._band === 0 ? 'callback due ' + _renewalCallbackLabel(g) : 'month ' + Math.floor(c.oldest + 1) + ' of life' + (c._band === 2 ? ' · first bills' : '');
