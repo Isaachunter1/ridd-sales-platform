@@ -2597,3 +2597,10 @@ on renewals in RIDDMAS: "its day specific. some we include renewals, others we d
 - The wording and the rule are separate fields: changing "Shown as" does not change what is counted.
 - NOT done: results are still not frozen, so editing a day that has already passed re-scores it for everyone. Loyalty's
   days are still text only.
+
+## 2026-12-09 — Scorecards: next month can be logged, not just looked at
+
+Isaac: "did we fix the scorecards for january 2027 im still not seeing the option to log like the prior months". The
+earlier change only added next month to the picker; every meeting cell in a future month was still drawn as a dash.
+Next month's cells now read as due ("+ Log" and the meeting date box), never late. Months further out stay a dash.
+No score or stored scorecard changed.
