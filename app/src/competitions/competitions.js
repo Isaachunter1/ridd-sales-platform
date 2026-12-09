@@ -877,6 +877,7 @@ function compTimelineRow(cells, min, attrs, now) {
 function officeCompsCalendar() {
   const me = state.profile || {}, role = String(me.role || '');
   const admin = typeof isAdminRole === 'function' && isAdminRole(role);
+  if (admin && !state._ocDept) { try { const d = localStorage.getItem('ridd_comps_dept'); if (d === 'loy' || d === 'is') state._ocDept = d; } catch (e) { /* private mode */ } }   // remembered across a refresh, like the tab
   const dept = admin ? (state._ocDept === 'loy' ? 'loy' : 'is') : /loyalty/.test(role) ? 'loy' : 'is';
   const focus = String(state._ocFocus || '');
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1070,7 +1071,7 @@ function officeCompsCalendar() {
       el('span', { class: 'flex-1' }),   // the sentence that sat here is gone (per Isaac, Dec 10)
       // The Inside Sales League is off the calendar; its page is one click from here.
       dept === 'is' && state.view === 'nrla' ? el('button', { type: 'button', 'data-oc-league': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compsOfficeSel = 'isl'; state._compsLanding = false; mountApp(); } }, 'Inside Sales League') : null,
-      admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
+      admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; try { localStorage.setItem('ridd_comps_dept', k); } catch (e) { /* private mode */ } state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
       // A year dropdown in place of the two arrows (per Isaac, Dec 10): 2026, when the calendar began, through next year.
       el('select', { 'data-oc-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
         ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),

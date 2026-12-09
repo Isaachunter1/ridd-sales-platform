@@ -2494,3 +2494,6 @@ REBUILT
 - Office Staff boards (RIDD Madness, Las Riddas, RIDDMANIA, RIDDTOBER Fest, Golden Phone / Loyalty Royalty when it has a board): podium + the same ranked rows. Same numbers as before.
 NOT REBUILT YET: Spring Cleaning (the scorecard), The Arena (round by round), Top Gun, NRLA's By round view, prize table and bracket, Mystery Boxes, Avg Pest & Raffle, the Inside Sales League, and the RIDDMAS day table (already its own design). They still show as the plain tables.
 NO SCORE, RANK OR RULE CHANGED. Checked in the demo with made-up D2D sales, not against live data.
+
+## 2026-12-09 — Competitions remembers the tab across a refresh
+Per Isaac ("every time i refresh competitions it defaults to sales reps can you have it stay on the tab i was on"). For admins (the only ones with the tabs), the Sales Reps / Office Staff / Technicians tab last clicked is kept in this browser and reopened after a refresh; so is Inside Sales / Loyalty on Office Staff. Kept per browser (localStorage), not synced. Reps are still pinned to their own type.

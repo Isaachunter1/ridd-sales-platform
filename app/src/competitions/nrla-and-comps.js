@@ -3624,7 +3624,10 @@ function _viewNrlaPublicPage() {
     return grp === 'office' ? 'Office Staff' : grp === 'tech' ? 'Technicians' : 'Sales Reps';
   })();
   if (_myCompType) state._compsRepTypeTab = _myCompType;
-  else if (!state._compsRepTypeTab) {
+  // An admin's tab is remembered across a refresh (per Isaac, Dec 9 2026: "every time i refresh competitions it defaults
+  // to sales reps can you have it stay on the tab i was on"). Kept in this browser only.
+  if (!_myCompType && !state._compsRepTypeTab) { try { const t = localStorage.getItem('ridd_comps_tab'); if (COMP_REPTYPE_TABS.includes(t)) state._compsRepTypeTab = t; } catch (e) { /* private mode */ } }
+  if (!_myCompType && !state._compsRepTypeTab) {
     const _hasFav = comps.some(c => c.favorite) || !!state._compFavoriteMystery;
     state._compsRepTypeTab = _hasFav ? 'Sales Reps'
       : (isOfficeStaffRole(state.profile?.role) ? 'Office Staff' : 'Sales Reps');
@@ -3640,7 +3643,7 @@ function _viewNrlaPublicPage() {
           'aria-pressed': on ? 'true' : 'false',
           class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
           style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
-          onclick: () => { state._compsRepTypeTab = t; state._compsLanding = true; mountApp(); },
+          onclick: () => { state._compsRepTypeTab = t; state._compsLanding = true; try { localStorage.setItem('ridd_comps_tab', t); } catch (e) { /* private mode */ } mountApp(); },
         }, t);
       })));
   }
