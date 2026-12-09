@@ -2556,3 +2556,10 @@ august 22 description in the top boxes too".
 Per Isaac: "the bottom cards still need to match size of the top cards" / "on office staff, have the card sizes match
 too". The off-calendar row (Sales Reps) and the all-year row (Office Staff) take the height of the rail's cards
 (`compRowMatchHeight`), on top of the matching width from earlier today.
+
+## 2026-12-09 — Golden Phone: pacer bar
+
+Per Isaac: "on golden phone can you include a pacer bar?". Each rep's row shows a bar of serviced new revenue against
+the $750,000 minimum, with a tick where an even pace through the year puts them today (minimum x share of the year
+gone), and how far ahead or behind that tick they are. Even pace is Claude's reading, not a target Isaac set; a
+seasonal pace would need his monthly weights. The revenue figure and ranking are unchanged.

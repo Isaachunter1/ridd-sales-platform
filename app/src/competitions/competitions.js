@@ -826,8 +826,15 @@ function officeCompBoard(k, dept, year, now) {
     const rows = per.map(x => named(x.p, { cells: [x.seed, x.a, x.b], total: x.all.t, totalSub: x.all.sub, sort: x.all.v })).sort(byTotal);
     return { loaded: true, cols: ['Seed round', mName(D.start), mName(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1))], rows, totalLabel: 'New revenue' }; }
   if (k === 'annual') { const MIN = 750000;
-    const rows = reps.map(p => { const all = money(of(p.id, from, to).filter(isNew)); return named(p, { cells: [{ t: all.v >= MIN ? 'Qualified' : usd(MIN - all.v) + ' to go', tone: all.v >= MIN ? 'good' : '' }], total: all.t, totalSub: all.sub, sort: all.v }); }).sort(byTotal);
-    return { loaded: true, cols: ['$750,000 minimum'], rows, totalLabel: 'New revenue' }; }
+    // Pacer (per Isaac, Dec 9: "on golden phone can you include a pacer bar?"): the bar is serviced new revenue against
+    // the $750,000 minimum; the tick is where an even pace through the year puts a rep today (minimum x share of the
+    // year gone). Even pace is Claude's reading, not a target Isaac set; a past year's tick sits at the end.
+    const n0 = now || new Date(), y0 = new Date(year, 0, 1), y1 = new Date(year + 1, 0, 1);
+    const frac = Math.max(0, Math.min(1, (new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() + 1) - y0) / (y1 - y0))), paceAt = MIN * frac;
+    const rows = reps.map(p => { const all = money(of(p.id, from, to).filter(isNew)), gap = all.v - paceAt;
+      return named(p, { cells: [{ t: all.v >= MIN ? 'Qualified' : usd(MIN - all.v) + ' to go', tone: all.v >= MIN ? 'good' : '',
+        sub: all.v >= MIN ? '' : (gap >= 0 ? usd(gap) + ' ahead of pace' : usd(-gap) + ' behind pace'), bar: { pct: Math.max(0, Math.min(1, all.v / MIN)), pace: frac, ok: gap >= 0 } }], total: all.t, totalSub: all.sub, sort: all.v }); }).sort(byTotal);
+    return { loaded: true, cols: ['Pace to the $750,000 minimum'], wide: true, rows, totalLabel: 'New revenue' }; }
   return null;
 }
 // The live numbers for the page. null when it is not Inside Sales; { loaded: false } until the FieldRoutes sales set is in.
@@ -1052,14 +1059,18 @@ function officeCompsCalendar() {
   const boardOf = (x) => { const B = officeCompBoard(x.k, dept, year, now); if (!B) return null;
     if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, 'Sales are still loading.');
     const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length, w = n > 6 ? 70 : 96;
-    const cols = '40px minmax(130px, 1.3fr) repeat(' + n + ', minmax(' + w + 'px, 1fr)) minmax(120px, 1fr)';
+    const cols = '40px minmax(130px, 1.3fr) repeat(' + n + ', minmax(' + (B.wide ? 240 : w) + 'px, ' + (B.wide ? '2.4fr' : '1fr') + ')) minmax(120px, 1fr)';
+    const pacer = (cl) => el('div', { 'data-oc-pacer': '1', title: 'Bar: serviced new revenue against the minimum. Tick: an even pace through the year, today.' },
+      el('div', { style: { position: 'relative', height: '10px', background: 'var(--card-2)' } }, el('div', { style: { height: '100%', width: (cl.bar.pct * 100) + '%', background: cl.tone === 'good' ? TONE.good : 'var(--cbc)' } }),
+        el('i', { style: { position: 'absolute', top: '-4px', bottom: '-4px', left: 'calc(' + (cl.bar.pace * 100) + '% - 1px)', width: '2px', background: 'var(--text)' } })),
+      el('div', { class: 'flex justify-between whitespace-nowrap', style: Object.assign({ fontSize: '11px', marginTop: '4px', gap: '10px' }, CB_MONO) }, el('span', { style: { fontWeight: cl.tone ? '700' : '400', color: TONE[cl.tone] || 'inherit' } }, cl.t), cl.sub ? el('span', { style: { color: cl.bar.ok ? TONE.good : TONE.wait } }, cl.sub) : null));
     const lead = B.noPodium ? [] : B.rows.filter(r => (r.sort || 0) > 0).slice(0, 3);
     return el('div', { 'data-oc-board': x.k }, cbWrap(x.color,
       lead.length ? cbPodium(lead.map((r, i) => ({ rank: i + 1, name: r.name, sub: r.totalSub || '', big: r.total, label: B.totalLabel }))) : null,
-      B.rows.length ? cbTable(cols, ['#', 'Rep', ...B.cols.map(t => ({ t, align: 'r' })), { t: B.totalLabel, align: 'r' }],
+      B.rows.length ? cbTable(cols, ['#', 'Rep', ...B.cols.map(t => ({ t, align: B.wide ? 'l' : 'r' })), { t: B.totalLabel, align: 'r' }],
         B.rows.map((r, i) => ({ cells: [cbRank(i + 1, i < 3 && (r.sort || 0) > 0), cbName(r.name),
-          ...r.cells.map(cl => el('div', { 'data-tone': cl.tone || null }, cbNum(cl.t, { bold: !!cl.tone, color: TONE[cl.tone] || 'inherit' }), cl.sub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, cl.sub) : null)),
-          el('div', {}, cbNum(r.total, { bold: true, big: true }), r.totalSub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: '#B45309' }, CB_MONO) }, r.totalSub) : null)] })), 300 + n * w)
+          ...r.cells.map(cl => cl.bar ? pacer(cl) : el('div', { 'data-tone': cl.tone || null }, cbNum(cl.t, { bold: !!cl.tone, color: TONE[cl.tone] || 'inherit' }), cl.sub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, cl.sub) : null)),
+          el('div', {}, cbNum(r.total, { bold: true, big: true }), r.totalSub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: '#B45309' }, CB_MONO) }, r.totalSub) : null)] })), 300 + n * (B.wide ? 240 : w))
         : el('div', { class: 'py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.'))); };
   const focusIt = focus ? items.find(x => x.k === focus) : null;
   const detail = focusIt && !(heroIt && heroIt.k === focusIt.k) ? el('div', { 'data-oc-detail': focusIt.k, class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderLeft: '6px solid ' + focusIt.color } },
