@@ -2139,3 +2139,7 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Bookings drill-down: Rep moved beside Sold
 - Per Isaac. Column order is now Sold, Rep, Customer, Plan, Add-ons, Source, Lead it came from.
+
+## 2026-12-08 — Weather and demand: one Bookings column, with the lead total beside it
+- Per Isaac ("combine the leads and bookings columns. The leads column is less relevant but I still like seeing the total but bookings is more important"). One column, "Bookings · 14 days": the booking count and its change against the prior 14 days first, then the lead total for the same days, smaller. The booking number opens the drill-down on its Bookings tab and the lead total opens it on Leads.
+- The Suggestion reads bookings when the market has enough to give a percentage (10 or more in the prior 14 days) and falls back to leads when it does not, and says which ("Bookings here are …" / "Leads here are …").

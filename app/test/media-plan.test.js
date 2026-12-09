@@ -266,6 +266,7 @@ test('content calendar: the suggestion reads the template, the weather and the l
   // up 25% when the whole company is up 25% is the ramp, not this market: nothing said
   assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.25, pctAll: 0.25, rel: 0 }), 'Stay on Pest + Rodent.');
   assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: null, pctAll: 0.25, rel: null }), 'Stay on Pest + Rodent.');
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.5, pctAll: 0.1, rel: 0.4 }, 'Bookings'), 'Stay on Pest + Rodent. Bookings here are up 50% while the company is up 10%: demand is building in this market.');
 });
 test('content calendar: the drill-down splits one market by source, this fortnight against the last', () => {
   const today = new Date(2026, 11, 8), iso = (off) => { const d = new Date(2026, 11, 8 - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
