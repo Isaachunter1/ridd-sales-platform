@@ -643,7 +643,7 @@ const OFFICE_COMPS = [
     blurb: 'Top rep on the floor, every week for four weeks.',
     rules: { both: [], is: ['New revenue counts.'], loy: ['Highest save % each week.'] },
     prizes: [['1st place', '200,000 RC'], ['2nd place', '100,000 RC'], ['3rd place', '50,000 RC']], prizeNote: 'per week', max: 800, pool: 1400 },
-  { k: 'riddmas', n: '10 DAYS OF RIDDMAS', color: '#19b24b', mo: { is: 11, loy: 11 }, days: 10,
+  { k: 'riddmas', n: 'RIDDMAS', color: '#19b24b', mo: { is: 11, loy: 11 }, days: 10,
     blurb: 'A different target every working day for ten days.',
     rules: { both: ['Send the accounts and dates for each day so it can be audited.'],
       is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Sell a RIDD Package · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],

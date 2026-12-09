@@ -2312,3 +2312,6 @@ Isaac, Dec 10: "I just really want competitions to be like top of mind ... Once 
 - A competition is live from its start date through its end date on the Office Staff competition calendar (`OFFICE_COMPS`, `officeCompDates`). While it is, a card for it sits at the top of the Office Staff dashboard, above the Revenue Pacer: a LIVE tag in the competition's colour, its name, where it is (day, week or month of how many), when it ends, and for a day-by-day competition today's target and prize (10 Days of RIDDMAS: "Today: 1 new sale > $1,000 ACV · 25,000 RC"). On a weekend a day-by-day competition shows how many days are done and no target. Clicking the card opens that competition in the Competitions tab.
 - A rep sees their own department's; an admin sees Inside Sales and Loyalty side by side. When nothing is live, nothing shows.
 - Nothing is scored on the card: it reads the calendar only. Door-to-door and technician dashboards are unchanged.
+
+## "10 Days of RIDDMAS" is now "RIDDMAS"
+Isaac, Dec 10: "lets rename 10 days of riddmas to just RIDDMAS." The name changed on the competition calendar (`OFFICE_COMPS`), which is what the Competitions tab and the live card on the dashboard show, and on the Media Plan's competition list (`MKP_COMPS`). Its key, dates, daily targets, prizes and cost are unchanged; it still runs ten working days.
