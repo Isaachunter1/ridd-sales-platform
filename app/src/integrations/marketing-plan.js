@@ -818,7 +818,7 @@ function mktgPlanView() {
     const toDate = (a) => a.reduce((t, v, i) => t + (v || 0) * part[i], 0), sumA = (a) => a.reduce((t, v) => t + (v || 0), 0);
     const hasS = Ds.some(D => D && D.hasSpend);
     const R = sumA(Ds.map(D => D ? D.cv : 0)), S = sumA(Ds.map(D => D && D.hasSpend ? D.spend : 0)), L = sumA(Ds.map(D => D ? D.labor : 0)), V = sumA(Ds.map(D => D ? D.svc : 0));
-    const goalTD = toDate(C.goal), budTD = toDate(C.total), capJob = Number(P.capJob) > 0 ? Number(P.capJob) : 0, capPct = Number(P.capPct) > 0 ? Number(P.capPct) / 100 : 0;
+    const goalTD = toDate(C.goal), budTD = toDate(C.total), capJob = 0, capPct = 0;   // no CAC guardrails (per Isaac, Dec 9: the plan's own targets are the line — 40% marketing + 15% wages + 1% incentives of a $750 ACV); a guardrail saved earlier is ignored
     const cpj = V > 0 && S + L > 0 ? (S + L) / V : null, acq = R > 0 && S + L > 0 ? (S + L) / R : null;
     const G = '#15803D', RD = '#DC2626', AM = '#B45309';
     // The plan's own figures for the whole year: goal revenue, planned marketing spend (media + agency fee), projected
@@ -829,7 +829,6 @@ function mktgPlanView() {
     const tile = (label, big, sub, tone, extra) => el('div', { class: 'rounded-xl border px-3 py-2 flex flex-col', style: { gap: '2px', flex: '1 1 190px', minWidth: '190px', borderColor: 'var(--border)', background: 'var(--card)' } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-lg font-black tabular-nums', style: { color: tone || 'var(--text)' } }, big),
       el('div', { class: 'text-[11px] tabular-nums', style: muted }, sub), extra || null);
-    const guard = (id, shown, onSet, tip, lbl) => { const b = inp(id, shown, onSet, 60, tip); if (canEdit) b.placeholder = 'set'; return el('div', { class: 'flex items-center gap-1 text-[10px]', style: Object.assign({ marginTop: '2px' }, muted) }, lbl || 'Guardrail', b); };
     const PA = started && hasS && year === today.getFullYear() && typeof spqPlatformAhead === 'function' ? spqPlatformAhead(openYm) : null, aheadNote = PA && PA.ahead >= 1 ? ' \u00b7 + ' + usd(PA.ahead) + ' on Google / Facebook not in QuickBooks yet' : '';
     const labNote = L > 0 ? 'incl. ' + usd(L) + ' wages & incentives' : 'marketing only: no wages entered yet';
     const tiles = el('div', { class: 'flex gap-3 flex-wrap' },
@@ -846,9 +845,7 @@ function mktgPlanView() {
         started ? labNote + (acqE != null && cpjE != null ? ' · plan ' + pct(acqE, 1) + ' · ' + usd(cpjE) : '')
           : '(marketing ' + usd(eSpend) + ' + wages & incentives ' + usd(eLab) + ') ÷ revenue, and ÷ ' + int(eSales) + ' sales',
         (() => { const a = started ? acq : acqE, c = started ? cpj : cpjE; const over = (capPct && a != null && a > capPct) || (capJob && c != null && c > capJob); const set = capPct || capJob; return over ? RD : set && (a != null || c != null) ? G : undefined; })(),
-        el('div', { class: 'flex items-center gap-3 flex-wrap' },
-          guard('capPct', capPct ? (capPct * 100).toFixed(0) + '%' : '', (v) => edit(n => { if (v > 0) n.capPct = v; else delete n.capPct; }), 'The most acquisition should cost as a share of new revenue, all in. Blank = no guardrail.', 'CAC % guardrail'),
-          guard('capJob', capJob ? fmt.usd0(capJob) : '', (v) => edit(n => { if (v > 0) n.capJob = v; else delete n.capJob; }), 'The most a new customer should cost, all in: (marketing spend + wages + incentives) ÷ new sales. Blank = no guardrail.', 'Cost per job guardrail'))));
+        null));
     const items = [];
     const check = (name, aS, pS, aR, pR) => { const pSd = toDate(pS), pRd = toDate(pR), sp = sumA(aS), rv = sumA(aR);
       if (aS.some(v => v != null) && pSd > 0 && sp / pSd > 1.1 && sp - pSd >= 1000) items.push({ gap: sp - pSd, tone: RD, text: [el('b', {}, name), ' spend is ' + pct(sp / pSd, 0) + ' of pace, ' + usd(sp - pSd) + ' over'] });
