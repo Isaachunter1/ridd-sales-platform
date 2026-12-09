@@ -2453,3 +2453,6 @@ TEAMS THAT SIT OUT
 
 ## 2026-12-09 — Competitions timeline: a star where today is
 Per Isaac ("on the date rail, put a star of 'Where we are at today' in the year"). An orange star sits on the rail where today falls: in the stretch that starts at the last competition already begun, as far along as today is between that start and the next competition's start (for the last one, its own end). The rail is dark up to the star and faint after it. No star before the first competition of the row (Sales Reps today, whose cards are next year's estimated dates), or when another year is picked on Office Staff.
+
+## 2026-12-09 — Sales Rep competitions: Genesis is renamed No Bad Days
+Per Isaac ("we are changing the sales rep competition to No Bad Days"; asked which one, he picked Genesis). Display name only: the id stays `genesis`, so its dates in Settings → Competitions, its place first in the season and anything saved against it carry over. No dates, rules or scoring changed.

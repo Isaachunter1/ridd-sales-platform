@@ -4,7 +4,8 @@
 const COMP_2026_ORDER = ['genesis', 'greatest_day', 'top_gun', 'spring_cleaning', 'last_man_standing', 'pr_week', 'nrla', 'unknwn', 'team_week', 'kobe_week'];
 // The Greatest Day in D2D = the Labor Day comp, every year (per Isaac); the
 // 2026 schedule shows it May 25 (Memorial Day) — same idea, one big day.
-const COMP_2026_NEW = [['genesis', 'Genesis'], ['greatest_day', 'The Greatest Day in D2D'], ['pr_week', 'PR Week'], ['unknwn', 'UNKNWN'], ['team_week', 'Team Week']];
+// Genesis is now "No Bad Days" (per Isaac, Dec 9 2026). The id stays 'genesis' so its dates, default star and saved settings carry over.
+const COMP_2026_NEW = [['genesis', 'No Bad Days'], ['greatest_day', 'The Greatest Day in D2D'], ['pr_week', 'PR Week'], ['unknwn', 'UNKNWN'], ['team_week', 'Team Week']];
 const COMP_2026_WINDOWS = {
   genesis: ['2026-05-04', '2026-05-23'], greatest_day: ['2026-05-25', '2026-05-25'], top_gun: ['2026-05-25', '2026-06-06'],
   spring_cleaning: ['2026-06-08', '2026-06-20'], last_man_standing: ['2026-06-20', '2026-06-20'], pr_week: ['2026-06-22', '2026-06-27'],
