@@ -2010,6 +2010,18 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Per Isaac: the full workbook stays for people who can see everything. A second button ("ZIPs only") writes the same tabs (ALL and one per office) and the same two groups, 5 or more and under 5, with only the ZIP code and its office. No state, county, customer or subscription counts, and no totals in the group headings.
 - Same rules as the full file: 5 or more active customers is the cutoff, one office per ZIP, every recurring subscription whatever the page's date range or office.
 
+## 2026-12-08 — Loyalty card: long status chip no longer squeezes the customer name
+- On a renewal board card, the name and its chips shared one line with no wrapping, so a long chip ("Awaiting FieldRoutes") left the name about one character wide.
+- The name now keeps at least 96px and a chip that does not fit beside it drops to its own line. Layout only; no data or stage logic changed.
+
+## 2026-12-08 — Marketing → Content Calendar (new sub-tab)
+- Per Isaac: the content calendar from his Google Sheet lives in the sales app, under Marketing, with offers he can "plug and play" as the promotions over the months.
+- New file `app/src/integrations/marketing-calendar.js`. Three parts on one page: the calendar (a focus per market per period, February split at the 15th), a Promotions row for Standard markets and one for Warm markets (pick an offer per period), and an Offers library (deal name, lead service, what is free on the first service, optional own price).
+- The offer sentence writes itself in his wording: "Get pest control for $1 (regularly $199) and get a rodent treatment added to your first service free. Offer ends Feb 14." Months in a row on the same offer are one promotion and its deadline is the last day of its last period. The flipped version shows when both halves are a service.
+- Saved with the shared config as admin rule `contentCalendar`, one entry per year, the same way the Media Plan is. No migration. A year with nothing saved shows the built-in calendar and stores nothing until something is changed.
+- Built-in values are what he set on Dec 8: $1 offer price, $199 regular price, 11 markets with their satellites, Destin and Fort Myers warm (termite where the others run rodent). The app's below-minimum check ($39) is NOT changed by this; the calendar is content only.
+- Editing follows the Media Plan: admins edit, and Marketing is already admin-only.
+- Tests added to `app/test/media-plan.test.js` (offer wording, flipped wording, promotion runs and deadlines, saved-shape normalising).
 
 ## **Dec 8, 2026 — `services/ticket-data`
 **A second pass-through to the DASHP API.** The DASHP API gained a second group of read-only routes under `/ticket-data/` (the copy of FieldRoutes: customers, employees, ticket items, who is credited, changes of credit). The app reads them through `/api/ticket-data/*`, a pass-through of the same shape as `services/dashp`, using the same `DASHP_API_URL` and `DASHP_API_TOKEN`, so no new env var. It is its own folder, not more routes in `services/dashp`, because its allowlist, parameter lengths and cache times differ (a search is kept one minute, the totals five). Like dashp it is an exception to "the server never proxies ordinary reads": the data sits behind an API key, not behind RLS. Admins and developers only.
