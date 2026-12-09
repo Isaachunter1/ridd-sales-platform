@@ -718,6 +718,12 @@ function mktgPlanView() {
       ...one('Total leads bought', C.buys, int, { strong: true, band: true, tip: 'Spend \u00f7 cost per lead, every per-lead channel' }),
       ...one('Leads needed', C.leads, int, { tip: 'Sales needed \u00f7 the lead-to-service rate' }),
       ...one('Short or over', leadGap, gapF, { total: sum(leadGap) }),
+      // The two costs side by side (per Isaac, Dec 9: "how many leads do we need to buy with the variable spend ... and
+      // what does my cost per lead need to be in order to achieve that"): the cost per lead the plan can afford
+      // (variable spend ÷ leads needed) against the cost the channels are actually read at (their spend ÷ leads bought).
+      ...one('Cost per lead the plan needs', C.total.map((t, k) => C.leads[k] > 0 ? (t - (C.fee[k] || 0)) / C.leads[k] : null), usd, { total: sum(C.leads) > 0 ? (sum(C.total) - C.feeYear) / sum(C.leads) : null, tip: 'Variable spend \u00f7 leads needed: what a lead has to cost, on average, for this budget to reach the goal' }),
+      ...(() => { const sp = MON.map((_, k) => (C.lsaCplEff > 0 ? C.lsa[k] : 0) + C.rows.reduce((t, r) => t + (r.per === 'lead' && r.cplEff > 0 ? r.m[k] : 0), 0)), T = sum(sp), B2 = sum(C.buys), need = sum(C.leads) > 0 ? (sum(C.total) - C.feeYear) / sum(C.leads) : null, got = B2 > 0 ? T / B2 : null;
+        return one('Cost per lead you are buying at', sp.map((v, k) => C.buys[k] > 0 ? v / C.buys[k] : null), (v) => v == null ? '\u2014' : el('span', { style: { color: need != null && v > need * 1.005 ? '#DC2626' : '#15803D', fontWeight: '700' } }, usd(v)), { total: got, tip: 'Spend on the per-lead channels \u00f7 the leads they buy. Red = above what the plan needs.' }); })(),
       sect('Sales', ''),
       ...one('Sales the spend buys', C.buysSales, int, { strong: true, band: true, tip: 'Leads bought \u00d7 the lead-to-service rate' + (sum(C.jobs) > 0 ? ', plus the jobs bought per job' : '') }),
       ...one('Sales needed', C.subs, int, { tip: 'Goal \u00f7 contract value' }),
@@ -769,43 +775,47 @@ function mktgPlanView() {
     const hiresTotal = hires.reduce((a, v) => a + (v || 0), 0);
     const perBox = inp('labPer', perTyped > 0 ? plain(perTyped) : '', (x) => setLab(L => { if (x > 0) L.perRep = x; else delete L.perRep; }), 66, 'Sales one rep closes in a month. Leave blank to use what reps actually did over the last three closed months' + (perBase ? ': ' + plain(perBase) + ' a rep (reps with 10+ sales; PestBooker, Sellify AI and RIDD Account left out)' : ''));
     perBox.placeholder = perBase ? plain(perBase) : 'sales';
-    // Label over its box, so nothing is cut off in the narrow Pay column (per Isaac, Dec 1).
-    const stack = (label, node) => el('div', { class: 'flex flex-col', style: { gap: '1px' } }, el('span', { class: 'text-[10px] whitespace-nowrap', style: muted }, label), node);
-    const payBox = el('div', { class: 'flex flex-col gap-1.5' },
-      stack('% of revenue', inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 66, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)')),
-      stack('Sales / rep / mo', perBox),
-      stack('Ramp, weeks', (() => { const b = inp('labRamp', rampW > 0 ? plain(rampW) : '', (x) => setLab(L => { if (x > 0) L.ramp = x; else delete L.ramp; }), 66, 'Weeks from a rep’s start date to selling at full pace. Moves “Reps to start” that much earlier. Blank = no ramp.'); b.placeholder = '0'; return b; })()));
-    const annBox = el('div', { class: 'flex flex-col gap-1.5' },
-      stack('Golden Phone / mo', inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 66, 'Monthly stipend paid this year to LAST year\u2019s Golden Phone winner (Inside Sales). $0 if nobody earned it.')),
-      stack('Loyalty Royalty / mo', inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 66, 'Monthly stipend paid this year to LAST year\u2019s Loyalty Royalty winner. $0 if nobody earned it.')));
-    const nW = (started ? 2 : 1) + (LB.wage ? 1 : 0), nI = started ? 2 : 1;
+    // In the Media calendar's shape (per Isaac, Dec 9: "take a look at the wages and incentives table and do a similar
+    // thing"): Cost · its setting · the year · Jan…Dec, one row per thing, each setting on the row it drives. No
+    // Line column; Actuals shows plan, Actual and Difference. No number changed.
+    const setBox = (box, unit) => cCell(el('span', { class: 'inline-flex items-center gap-1' }, box, el('span', { class: 'text-[10px] whitespace-nowrap', style: muted }, unit)));
+    const rampBox = (() => { const b = inp('labRamp', rampW > 0 ? plain(rampW) : '', (x) => setLab(L => { if (x > 0) L.ramp = x; else delete L.ramp; }), 44, 'Weeks from a rep\u2019s start date to selling at full pace. Moves \u201cReps to start\u201d that much earlier. Blank = no ramp.'); b.placeholder = '0'; return b; })();
+    perBox.style.width = '44px';
+    // plan, then (once the year has started) what was spent and the difference to date
+    const pad = (plan, act, ed) => [{ label: actMode ? 'plan' : '', vals: plan, both: true, edit: ed || null },
+      started && act ? { label: 'Actual', vals: act, act: true } : null,
+      started && act ? { label: 'Difference', vals: act.map((v, k) => v == null ? null : v - (plan[k] || 0) * part[k]), act: true, diff: plan } : null];
+    const incAll = MON.map((_, i) => incProj[i] + annualP[i]), actLab = Ds.map(D => D ? (D.labor || 0) : null);
     const rows = [
-      ...group('Wages', null, inCell(payBox, nW), [
-        { label: 'Reps needed', vals: repsNeed, f: (v) => v == null || !isFinite(v) ? '—' : plain(v), total: repsPeak, soft: true },
-        { label: 'Reps to start', vals: hires, total: perRep > 0 ? '+' + hiresTotal : '—', soft: true,
-          f: (v) => typeof v === 'string' ? v : v == null ? '—' : v > 0 ? el('span', { title: 'Start ' + v + ' rep' + (v === 1 ? '' : 's') + ' this month' + (rampM ? ' to be selling ' + rampM + ' month' + (rampM === 1 ? '' : 's') + ' later' : '') + '. Counted on top of the ' + isN + ' Inside Sales reps active in the app today.', style: { fontWeight: '800', color: '#B45309' } }, '+' + v) : '' },
-        started ? { label: 'Reps selling (10+ sales)', vals: repsAct, act: true, f: plain, total: Math.max(0, ...repsAct.map(v => v || 0)) } : null,
-        { label: 'Projected', vals: LB.wagesP },
-        started ? { label: 'Actual', vals: actW, act: true, cmp: LB.wagesP } : null], { blank: true, tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal. Reps needed = sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '; the year column is the peak month. Actual wages = Spend \u2192 Wages.' }),
-      ...group('Incentives', null, null, [
-        { label: 'Competitions', vals: CC.names.map(a2 => a2.join(' + ')), total: '', soft: true, f: (v) => v ? el('span', { class: 'text-[10px]', style: { whiteSpace: 'normal', lineHeight: '1.15', display: 'inline-block' } }, v) : '' },
+      sect('Wages', ''),
+      ...cgroup('Wages', setBox(inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 44, 'Wages as a percent of each month\u2019s new-revenue goal (15% unless changed)'), 'of goal'), null, pad(LB.wagesP, actW),
+        { strong: true, tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal. Actual wages = Spend \u2192 Wages.' }),
+      ...cgroup('Reps needed', setBox(perBox, 'sales / rep'), null, [{ label: '', vals: repsNeed, f: (v) => v == null || !isFinite(v) ? '\u2014' : plain(v), total: repsPeak }],
+        { indent: true, tip: 'Sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. The year column is the peak month.' }),
+      ...cgroup('Reps to start', setBox(rampBox, 'wk ramp'), null, [{ label: '', vals: hires, total: perRep > 0 ? '+' + hiresTotal : '\u2014',
+          f: (v) => typeof v === 'string' ? v : v == null ? '\u2014' : v > 0 ? el('span', { title: 'Start ' + v + ' rep' + (v === 1 ? '' : 's') + ' this month' + (rampM ? ' to be selling ' + rampM + ' month' + (rampM === 1 ? '' : 's') + ' later' : '') + '. Counted on top of the ' + isN + ' Inside Sales reps active in the app today.', style: { fontWeight: '800', color: '#B45309' } }, '+' + v) : '' }],
+        { indent: true, tip: 'Reps who must start that month to be selling when the plan needs them' }),
+      started ? cgroup('Reps selling', null, null, [{ label: '10+ sales', vals: repsAct, act: true, f: plain, total: Math.max(0, ...repsAct.map(v => v || 0)) }], { indent: true }) : [],
+      sect('Incentives', ''),
+      ...cgroup('Incentives', null, null, [
+        ...pad(actMode ? incAll : incProj, actI, { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) }),
+        { label: 'Competitions', vals: CC.names.map(a2 => a2.join(' + ')), total: '', f: (v) => v ? el('span', { class: 'text-[10px]', style: { whiteSpace: 'normal', lineHeight: '1.15', display: 'inline-block' } }, v) : '' },
         // Hit rate by competition (per Isaac, Dec 1): a box in the month each competition's cost is booked.
         { label: 'Hit rate', vals: CC.booked.map(k => k ? CC.hitOf(k) : null), total: '', f: (v) => v == null || v === '' ? '' : plain(v) + '%',
-          edit: { id: 'labH', fmt: (v) => plain(v) + '%', only: (i) => !!CC.booked[i], tip: 'share of this competition\u2019s full payout you expect to pay (100% = all of it)', fn: (i, x) => setLab(L => { const h = Object.assign({}, L.hits || {}); h[CC.booked[i]] = x; L.hits = h; }) } },
-        { label: 'Projected', vals: incProj, edit: { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) } },
-        started ? { label: 'Actual', vals: actI, act: true, cmp: MON.map((_, i) => incProj[i] + annualP[i]) } : null], { blank: true, tip: 'Projected = the set competitions: prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 each competition\u2019s hit rate. A month typed by hand wins. Actual = Spend \u2192 Incentives, and is paced against these plus the annual competitions below.' }),
-      ...group('Annual competitions', null, inCell(annBox, 2), [
-        { label: 'Golden Phone', vals: MON.map(() => gpAmt) },
-        { label: 'Loyalty Royalty', vals: MON.map(() => lrAmt) }], { tip: 'The annual prize is a monthly stipend paid over the year AFTER it is won, so this year carries last year\u2019s winners.' }),
-      ...group('Total acquisition cost', null, null, [
-        { label: 'Projected', vals: allP },
-        started ? { label: 'Actual', vals: actAll, act: true, cmp: allP } : null,
-        { label: 'Projected \u00f7 goal', vals: allP.map((t, i) => C.goal[i] > 0 ? t / C.goal[i] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(allP) / sum(C.goal) : null, soft: true },
+          edit: { id: 'labH', fmt: (v) => plain(v) + '%', only: (i) => !!CC.booked[i], tip: 'share of this competition\u2019s full payout you expect to pay (100% = all of it)', fn: (i, x) => setLab(L => { const h = Object.assign({}, L.hits || {}); h[CC.booked[i]] = x; L.hits = h; }) } }],
+        { strong: true, tip: 'The set competitions: prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 each competition\u2019s hit rate. A month typed by hand wins. Actual = Spend \u2192 Incentives, read against these plus the annual stipends.' }),
+      ...cgroup('Golden Phone', setBox(inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 44, 'Monthly stipend paid this year to LAST year\u2019s Golden Phone winner (Inside Sales). $0 if nobody earned it.'), '/ mo'), null, [{ label: '', vals: MON.map(() => gpAmt) }], { indent: true }),
+      ...cgroup('Loyalty Royalty', setBox(inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 44, 'Monthly stipend paid this year to LAST year\u2019s Loyalty Royalty winner. $0 if nobody earned it.'), '/ mo'), null, [{ label: '', vals: MON.map(() => lrAmt) }], { indent: true }),
+      sect('Totals', ''),
+      ...cgroup('Total wages & incentives', null, null, pad(laborP, actLab), { strong: true, band: true, blank: true }),
+      ...cgroup('Total acquisition cost', null, null, pad(allP, actAll), { strong: true, band: true, blank: true, tip: 'Marketing spend (fixed + variable) plus wages and incentives \u2014 the same basis as CAC $ and CAC % on the Dashboard tiles' }),
+      ...cgroup(actMode ? 'Acquisition cost \u00f7 revenue' : 'Acquisition cost \u00f7 goal', null, null, [
+        { label: '', vals: allP.map((t, i) => C.goal[i] > 0 ? t / C.goal[i] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(allP) / sum(C.goal) : null },
         started ? (() => { const rv = actOf(allKeys, true), S = actAll.reduce((a, v) => a + (v || 0), 0), R = rv.reduce((a, v) => a + (v || 0), 0);
-          return { label: 'Actual \u00f7 revenue', vals: actAll.map((v, i) => v != null && rv[i] > 0 ? v / rv[i] : null), act: true, f: (v) => pct(v, 1), total: R > 0 && S > 0 ? S / R : null }; })() : null],
-        { strong: true, band: true, blank: true, tip: 'Marketing spend (fixed + variable) plus wages and incentives \u2014 the same basis as CAC $ and CAC % on the Dashboard tiles' })].flat();
-    return block('Wages & incentives \u00b7 ' + year + (actMode ? ' \u00b7 actuals' : ''), actMode ? 'From the Spend tab. Admins only' : 'Projected beside the media, outside the marketing ratio. Admins only', actMode ? usd(Ds.reduce((a, D) => a + (D ? (D.labor || 0) : 0), 0) || null) : usd(sum(laborP)),
-      tableOf(true, [th('Cost'), th(''), th(actMode ? '' : 'Pay'), th('Line')], rows));
+          return { label: '', vals: actAll.map((v, i) => v != null && rv[i] > 0 ? v / rv[i] : null), act: true, f: (v) => pct(v, 1), total: R > 0 && S > 0 ? S / R : null }; })() : null],
+        { strong: true, band: true, blank: true })].flat();
+    return block('Wages & incentives \u00b7 ' + year + (actMode ? ' \u00b7 actuals' : ''), '', actMode ? usd(Ds.reduce((a, D) => a + (D ? (D.labor || 0) : 0), 0) || null) : usd(sum(laborP)),
+      cTable([th('Cost'), th(''), th(String(year), true), th('')], rows));
   })() : null;
   // ── Offices (per Isaac, Dec 4): the media pool split by office, each on its own flight calendar. See _mkpOffices. ──
   const PH_LABEL = {}; MKP_PHASES.forEach(p => { PH_LABEL[p[0]] = p[1]; });
