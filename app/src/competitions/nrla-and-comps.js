@@ -3520,6 +3520,12 @@ function islSection(raw, cfg, isAdmin) {
 // as the landing page and once as the competition's board, and the board goes under the landing page. The band, the
 // tabs and the "← Competitions" button are left off the board, since the page above it already has them. Clicking
 // the same poster again, or the x, closes it. Other tabs (the Inside Sales League page) are unchanged.
+function compHideWindowBars(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('span').forEach(sp => { if (sp.children.length || !/^(d2d )?comp window$/i.test((sp.textContent || '').trim())) return;
+    const bar = sp.parentElement;   // every bar is a small card with the label as its first child; nothing else is touched
+    if (bar && bar !== root && bar.classList.contains('card') && bar.style.display !== 'none') bar.style.display = 'none'; });
+}
 function viewNrlaPublic() {
   if (state._compsLanding !== false) { state._compsShown = null; return _viewNrlaPublicPage(); }
   let top; state._compsLanding = true; state._compsShown = state._compsTabSel || null;
@@ -3527,11 +3533,13 @@ function viewNrlaPublic() {
   if (top.getAttribute('data-comp-tab') !== 'Sales Reps' || !top.querySelector('[data-comp-landing]')) { state._compsShown = null; return _viewNrlaPublicPage(); }
   let board; state._compsEmbed = true; try { board = _viewNrlaPublicPage(); } finally { state._compsEmbed = false; }
   const shown = top.querySelector('[data-comp-tile][data-on="1"]'), name = shown ? shown.getAttribute('data-name') : '';
-  const close = () => { state._compsLanding = true; mountApp(); };
   board.setAttribute('data-comp-board', state._compsShown || '');
-  top.append(el('div', { class: 'flex items-center gap-3', style: { marginTop: '6px' } },
-    el('div', { class: 'flex-1 min-w-0 truncate', style: { fontFamily: 'var(--font-display)', fontSize: '26px', lineHeight: '1', textTransform: 'uppercase', letterSpacing: '.01em' } }, name),
-    el('button', { type: 'button', 'aria-label': 'Close', class: 'border px-2 py-0.5 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: close }, '✕')), board);
+  // No x and no Comp Window bar on a board (per Isaac, Dec 9: "we can get rid of the comp window and export and i bar
+  // on all the competitions. You can also get rid of that x"). Clicking the same poster again closes the board. The
+  // bars are built in many places and some are redrawn when a date changes, so they are hidden wherever they turn up.
+  top.append(el('div', { class: 'min-w-0 truncate', style: { marginTop: '6px', fontFamily: 'var(--font-display)', fontSize: '26px', lineHeight: '1', textTransform: 'uppercase', letterSpacing: '.01em' } }, name), board);
+  compHideWindowBars(board);
+  try { new MutationObserver(() => compHideWindowBars(board)).observe(board, { childList: true, subtree: true }); } catch (e) { /* no observer: the first pass still ran */ }
   if (state._compsJustOpened) { state._compsJustOpened = false; requestAnimationFrame(() => { try { board.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* older browsers */ } }); }
   return top;
 }

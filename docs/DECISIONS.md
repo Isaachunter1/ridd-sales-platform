@@ -2523,3 +2523,14 @@ default sort", NRLA "bottom tables are actually the most important too and shoul
 Per Isaac: "avg pest needs to be fixed too". The Avg Pest Initial and Raffle Tickets tables are drawn with the board
 kit (podium of the top three averages, then the two tables side by side). Same rows, ranking, exports and spin; the
 orange banner is gone. Nothing about who qualifies or how tickets are counted changed.
+
+## 2026-12-09 — Sales Rep boards: no Comp Window bar, no x
+
+Per Isaac: "we can get rid of the comp window and export and i bar on all the competitions. You can also get rid of
+that x you have in the top right of the table too" / "do that across any comps that still have that".
+The bar is hidden on every Sales Rep board opened from the Competitions page (`compHideWindowBars`), and the x is gone
+(click the same poster again to close). The bars are hidden, not deleted, so bringing one control back is a small job.
+What rode on those bars and is no longer on the page: the date window / round dates (still in Settings → Competitions),
+Export and the rules ⓘ on each board, the NRLA season picker, rosters and payout tools on its bar, The Arena's comp-day
+chips, pending-revenue and survivors-poster buttons, Spring Cleaning's transfer and export buttons, Kobe Week's year
+picker. The Inside Sales League page is not opened this way and keeps its bar.
