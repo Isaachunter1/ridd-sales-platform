@@ -2093,3 +2093,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Weather triggers: temperatures coloured blue / yellow / orange / red
 - Per Isaac. In the Next 7 days column the low and the high are each coloured by their own temperature: blue at 40°F or below, yellow (a dark gold, so it reads on white) from 41 to 69, orange from 70 to 84, red at 85 or above. The blue and orange steps sit on the two trigger lines (cold snap at 40, warm stretch at 70).
+
+## 2026-12-08 — Ad copy: Save button per line
+- Per Isaac ("add a save feature here too and not just a reset so I can save ad copy as I'd like to"). Typing in a line no longer saves it on its own. The words are held as a draft (they survive leaving the tab and coming back in the same session), the row shows a Save button, and Save or Enter keeps them for that promotion. Reset shows beside it and puts back the written line. Typing a line back to what it was hides Save again.

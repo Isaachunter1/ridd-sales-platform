@@ -305,15 +305,21 @@ function mktgCalendarView() {
     const ends = deal.adhoc ? '' : PER[deal.to][2], when = deal.adhoc ? 'launch now' : PER[deal.from][1] + ' – ' + ends;
     // A launch-early deal keeps its edits by bundle, whichever market opened it.
     const cid = deal.adhoc ? 'now:' + deal.code : deal.id, mine = (C.copy && C.copy[cid]) || {};
-    const lines = mccAdCopy(C, deal.code, ends, deal.name).map(l => mine[l.k] ? Object.assign({}, l, { auto: l.text, text: mine[l.k], edited: true }) : l);
-    const setLine = (k, v, auto) => edit(n => { n.copy = n.copy || {}; const L = n.copy[cid] = n.copy[cid] || {}; const t = String(v || '').trim();
-      if (!t || t === auto) delete L[k]; else L[k] = t; if (!Object.keys(L).length) delete n.copy[cid]; });
+    // Typing a line does not save it (per Isaac, Dec 8: "add a save feature here too and not just a reset"): the
+    // words are held as a draft, the row shows Save, and Save (or Enter) keeps them. Reset puts back the written line.
+    const D = state._mccDraft = state._mccDraft || {}, drafts = D[cid] = D[cid] || {};
+    const lines = mccAdCopy(C, deal.code, ends, deal.name).map(l => { const saved = mine[l.k] || '', draft = drafts[l.k];
+      const shown = draft != null ? draft : (saved || l.text);
+      return Object.assign({}, l, { auto: l.text, saved, text: shown, edited: !!saved, dirty: draft != null && draft.trim() !== (saved || l.text) }); });
+    const setLine = (k, v, auto) => { delete drafts[k]; edit(n => { n.copy = n.copy || {}; const L = n.copy[cid] = n.copy[cid] || {}; const t = String(v || '').trim();
+      if (!t || t === auto) delete L[k]; else L[k] = t; if (!Object.keys(L).length) delete n.copy[cid]; }); };
     const fit = (t) => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; };
+    const saveBtn = {}, resetBtn = {};   // line → its Save / Reset buttons, shown the moment the words differ from what is kept
     const cell = (l) => { if (!canEdit) return el('div', { class: 'text-[12px]' }, l.text);
-      const t = el('textarea', { rows: 1, 'data-mcc': 'cp_' + l.k, title: 'Click to edit. Clear it to go back to the written line.', class: 'rounded-md text-[12px]',
+      const t = el('textarea', { rows: 1, 'data-mcc': 'cp_' + l.k, title: 'Click to edit, then Save (or press Enter)', class: 'rounded-md text-[12px]',
         style: { display: 'block', width: '100%', resize: 'none', overflow: 'hidden', padding: '2px 6px', margin: '-2px -6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12px', lineHeight: '1.45' },
-        oninput: (e) => fit(e.target), onchange: (e) => setLine(l.k, e.target.value, l.edited ? l.auto : l.text),
-        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); } } });
+        oninput: (e) => { fit(e.target); const v = e.target.value, same = v.trim() === (l.saved || l.auto); if (same) delete drafts[l.k]; else drafts[l.k] = v; const b = saveBtn[l.k]; if (b) b.style.display = same ? 'none' : ''; const r = resetBtn[l.k]; if (r) r.style.display = same && !l.edited ? 'none' : ''; },
+        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (drafts[l.k] != null) setLine(l.k, e.target.value, l.auto); else e.target.blur(); } } });
       t.value = l.text; setTimeout(() => fit(t), 0); return t; };
     const all = deal.name + ' (' + when + ', ' + deal.who + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
     return [
@@ -329,8 +335,10 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap align-top', style: Object.assign({ paddingLeft: '16px', paddingRight: '16px', width: '150px' }, muted) }, l.label),
         el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, cell(l)),
         // An edited line says so and can be put back to the written one.
-        el('td', { class: 'py-2 align-top whitespace-nowrap text-right', style: { width: '70px', paddingRight: '16px' } }, l.edited && canEdit
-          ? el('button', { class: 'text-[10px] underline', 'data-mcc-reset': l.k, style: muted, title: 'Back to: ' + l.auto, onclick: () => setLine(l.k, '', l.auto) }, 'Reset') : null)))))]; })());
+        el('td', { class: 'py-2 align-top whitespace-nowrap text-right', style: { width: '120px', paddingRight: '16px' } }, canEdit ? el('span', { class: 'inline-flex items-center gap-2' },
+          (saveBtn[l.k] = el('button', { class: 'rounded-md px-2 py-0.5 text-[10px] font-bold', 'data-mcc-save': l.k, style: { background: 'var(--accent)', color: 'var(--accent-text)', display: l.dirty ? '' : 'none' }, title: 'Keep this line as typed',
+            onclick: () => setLine(l.k, drafts[l.k] != null ? drafts[l.k] : l.text, l.auto) }, 'Save')),
+          (resetBtn[l.k] = el('button', { class: 'text-[10px] underline', 'data-mcc-reset': l.k, style: Object.assign({ display: l.edited || l.dirty ? '' : 'none' }, muted), title: 'Back to: ' + l.auto, onclick: () => setLine(l.k, '', l.auto) }, 'Reset'))) : null)))))]; })());
 
   // ── 4. weather triggers: each market's next 7 days, and whether the weather is ahead of the calendar ──
   const wxCard = (() => {
