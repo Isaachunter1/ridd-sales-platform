@@ -870,7 +870,8 @@ function mktgPlanView() {
           items.length > SHOW ? el('div', { class: 'text-[11px]', style: muted }, '+ ' + (items.length - SHOW) + ' more, on the Actuals view') : null);
     return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-pulse' },
       el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Pulse · ' + year), el('span', { class: 'text-[11px]', style: muted }, started ? 'Year to date, against the plan' : 'The plan at a glance')),
-      tiles, list);
+      // The "Off pace, biggest first" list under the tiles is gone (per Isaac, Dec 8); the Actuals view still shows pace line by line.
+      tiles, started ? null : list);
   })();
 
 

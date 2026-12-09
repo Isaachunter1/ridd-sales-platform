@@ -312,6 +312,9 @@ function reportingCustomerHealth() {
     { const _ap = String(r.customer_auto_pay || '').trim(); if (_ap && !/^no$/i.test(_ap)) c.autopay = true; }
     const mo = moSince(r.initial_service);
     if (mo != null && (c.oldest == null || mo > c.oldest)) c.oldest = mo;
+    // What they paid to start (per Isaac, Dec 8 — "last resorts"): the initial price on the customer's oldest active
+    // plan. Renewals ($0 initial by rule) and upsell plans (a second service added later) are not how they were won.
+    { const ip = r.initial_price; if (ip != null && ip !== '' && mo != null && !/renew|upsell/i.test(String(r.subscription_source || '')) && (c._ipMo == null || mo > c._ipMo)) { c._ipMo = mo; c.initPrice = Number(ip); } }
     const len = Number(r.agreement_length) || 0;
     if (len > 1 && mo != null && mo >= len - 2 && mo <= len + 1) c.renewal = true;
   });
@@ -327,6 +330,10 @@ function reportingCustomerHealth() {
     // (Danger-zone tenure retired per Isaac, Oct 28 — the check-in list already covers the first year.)
     // (Renewal window + high-churn service retired per Isaac, Sep 23 — renewals have their own tab.)
     if (riskyZip(c.zip))      { score += 10; why.push('high-churn ZIP'); flags.zip = true; }
+    // High-churn service type (back per Isaac, Dec 8, as a Proactive Outreach group — it adds nothing to the score):
+    // a service family with 100+ subscriptions that cancels more than 15% above RIDD's average.
+    { const rf = [...c.fams].filter(riskyFam); if (rf.length) { flags.fam = true; c.riskFams = rf; } }
+    if (c.initPrice != null && isFinite(c.initPrice) && c.initPrice < HEALTH_LOW_INITIAL) flags.lowinit = true;
     // Golden autopay conversion: pays reliably by hand (zero past due, 3+
     // months tenure) but no autopay — the easiest "flip them on" ask.
     // (True "billing method on file" isn't in the CRM export yet.)
@@ -453,7 +460,9 @@ const HEALTH_MIN_SERVICES = 2;   // the initial + one regular treatment
 const _healthKey = (id) => 'h:' + id;
 // Early reservice (server job early-reservice → app_settings.early_reservice, ids only): a reservice inside the
 // first 2 months is the clearest early sign of a problem, so it outranks everything else (per Isaac, Oct 28).
-function _healthEarlyReservice(c) { return !!(state._earlyReservice && state._earlyReservice.has(String(c.id))); }
+// RIDD does not log reservices in FieldRoutes (per Isaac, Dec 8): one is inferred by the outreach-signals job as a
+// visit 20 or more days sooner than the plan's frequency. Either list counts.
+function _healthEarlyReservice(c) { const id = String(c.id); return !!((state._earlyReservice && state._earlyReservice.has(id)) || (state._outreachSignals && state._outreachSignals.earlyReservice && state._outreachSignals.earlyReservice.has(id))); }
 function _healthLoadReservice() {
   if (state._earlyResLoaded) return; state._earlyResLoaded = true;
   if ((typeof DEMO !== 'undefined' && DEMO) || !supabase) return;
@@ -471,18 +480,66 @@ const HEALTH_HARD_AT = 2;
 // rules; the order is shared by everyone and saved in the worklog under 'b:_health_order' (the same kind of row as
 // the branch assignments, so the same people can change it).
 const HEALTH_ORDER_RULES = [
-  { id: 'reservice', label: 'Reservice in the first 2 months', why: 'The clearest early sign of a problem', has: (c) => _healthEarlyReservice(c) },
+  { id: 'reservice', label: 'Reservice in the first 2 months', why: 'The clearest early sign of a problem. A reservice is a visit 20 or more days sooner than the plan\u2019s frequency', has: (c) => _healthEarlyReservice(c) },
   { id: 'noautopay', label: 'No autopay', why: 'A missed bill is the most common way a new customer drops', has: (c) => !c.autopay },
   { id: 'single',    label: 'Single service', why: 'Customers with one service leave more often', has: (c) => !!(c.flags && c.flags.single) },
   { id: 'zip',       label: 'High-churn ZIP', why: 'Lives where cancels run high', has: (c) => !!(c.flags && c.flags.zip) },
+  { id: 'fam',       label: 'High-churn service type', why: 'On a service type that cancels more than most', has: (c) => !!(c.flags && c.flags.fam) },
   { id: 'newest',    label: 'Newest customer first', why: 'Fewer months with RIDD goes first', cmp: (a, b) => (a.oldest || 0) - (b.oldest || 0) },
 ];
 const HEALTH_ORDER_KEY = 'b:_health_order';
+// "Last resort" pricing (per Isaac, Dec 8): a customer won with an initial service under this many dollars.
+const HEALTH_LOW_INITIAL = 39;
+// Rescheduled / missed visits and repeated failed payments (per Isaac, Dec 8) are not in the reporting snapshot. The
+// server job outreach-signals reads them from RevHawk (last 12 months) into app_settings.outreach_signals, ids only.
+function _healthLoadSignals() {
+  if (state._outreachSigLoaded) return; state._outreachSigLoaded = true;
+  if ((typeof DEMO !== 'undefined' && DEMO) || !supabase) return;
+  supabase.from('app_settings').select('value').eq('key', 'outreach_signals').maybeSingle().then(({ data }) => {
+    const v = (data && data.value) || null; if (!v) return;
+    state._outreachSignals = { appts: new Set((Array.isArray(v.appts) ? v.appts : []).map(String)), failPay: new Set((Array.isArray(v.fail_pay) ? v.fail_pay : []).map(String)),
+      reservice: new Set((Array.isArray(v.reservice) ? v.reservice : []).map(String)), earlyReservice: new Set((Array.isArray(v.early_reservice) ? v.early_reservice : []).map(String)), pulledAt: v.pulled_at || '' };
+    window._riddMutRev = (window._riddMutRev || 0) + 1;
+    if (state.view === 'loyalty_health' || state.view === 'queues') mountApp();
+  }, () => { /* no lists yet — those two groups stay empty */ });
+}
+const _healthSig = (k, c) => !!(state._outreachSignals && state._outreachSignals[k] && state._outreachSignals[k].has(String(c.id)));
+// ── Who is on the list: groups that can be switched on and off (per Isaac, Dec 8: "have all of these listed, and in
+// the who's in the list tab I can toggle on or off the people that get added from that group"). A customer is on
+// Proactive Outreach when they pass the rules that always apply (healthBase) AND belong to at least one group that is
+// on. "First 12 months" is the list as it was before this, and the only group on to start, so nothing changes until a
+// group is switched. The other groups reach customers of any tenure. Saved for everyone in the worklog under
+// 'b:_health_groups' (same kind of row, and the same people can change it, as the call order).
+const HEALTH_GROUPS = [
+  { id: 'first12',   label: 'First ' + HEALTH_MAX_MO + ' months', why: 'Every customer in their first ' + HEALTH_MAX_MO + ' months with RIDD', on: true, has: (c) => c.oldest != null && c.oldest <= HEALTH_MAX_MO },
+  { id: 'noautopay', label: 'No autopay', why: 'Any tenure, not on autopay', on: false, has: (c) => !c.autopay },
+  { id: 'single',    label: 'Single service', why: 'Any tenure, only one service with RIDD', on: false, has: (c) => !!(c.flags && c.flags.single) },
+  { id: 'zip',       label: 'High-churn ZIP', why: 'Any tenure, in a ZIP (20+ subscriptions) that cancels more than 25% above RIDD\u2019s average', on: false, has: (c) => !!(c.flags && c.flags.zip) },
+  { id: 'fam',       label: 'High-churn service type', why: 'Any tenure, on a service type (100+ subscriptions) that cancels more than 15% above RIDD\u2019s average', on: false, has: (c) => !!(c.flags && c.flags.fam) },
+  { id: 'lowinit',   label: 'Last resort pricing', why: 'Any tenure, started on an initial service under $' + HEALTH_LOW_INITIAL + ' (renewal and upsell plans are not counted)', on: false, has: (c) => !!(c.flags && c.flags.lowinit) },
+  { id: 'appts',     label: 'Rescheduled or missed visit', why: 'Any tenure, an appointment rescheduled or a no-show in the last 12 months (includes visits the office moved)', on: false, sig: true, has: (c) => _healthSig('appts', c) },
+  { id: 'failpay',   label: 'Failed payments', why: 'Any tenure, a card or bank payment failed in 2 or more separate months of the last 12, and nothing past due now', on: false, sig: true, has: (c) => _healthSig('failPay', c) },
+  { id: 'reservice', label: 'Reservice', why: 'Any tenure, a visit in the last 12 months that came 20 or more days sooner than the plan\u2019s normal frequency', on: false, sig: true, has: (c) => _healthSig('reservice', c) },
+];
+const HEALTH_GROUPS_KEY = 'b:_health_groups';
+function healthGroupsOn() {
+  let saved = {}; try { saved = JSON.parse(((state._renewalLog || {})[HEALTH_GROUPS_KEY] || {}).notes || '{}') || {}; } catch (e) { saved = {}; }
+  const out = {}; HEALTH_GROUPS.forEach(g => { out[g.id] = typeof saved[g.id] === 'boolean' ? saved[g.id] : g.on; }); return out;
+}
+// Wait for one treatment after the initial (per Isaac, Oct 28 — calling at month 0 is too early): 2+ completed
+// services. A book without the service count falls back to a month after the initial.
+const _healthTreated = (c) => c.hasCount ? (c.treatments || 0) >= HEALTH_MIN_SERVICES : (c.oldest || 0) >= 1;
+// Always applies, whatever the groups: past due is left to collections (per Isaac, Oct 28), a renewal window belongs
+// to the Renewals tab, and the customer has had a treatment after the initial.
+const healthBase = (c) => c.oldest != null && !c.renewal && !(c.pastDue > 0) && _healthTreated(c);
+const healthInScope = (c, on) => healthBase(c) && HEALTH_GROUPS.some(g => on[g.id] && g.has(c));
+let _healthCtx = null;   // the scored customers and branch the tab is showing, for the counts on "How this list is built"
 function healthOrder() {
   const ids = HEALTH_ORDER_RULES.map(r => r.id);
   let saved = []; try { saved = JSON.parse(((state._renewalLog || {})[HEALTH_ORDER_KEY] || {}).notes || '[]'); } catch (e) { saved = []; }
   const out = (Array.isArray(saved) ? saved : []).filter(id => ids.includes(id));
-  ids.forEach(id => { if (!out.includes(id)) out.push(id); });   // a rule added later lands at the end
+  // A rule added later lands just above "Newest customer first": that one always picks a winner, so anything under it never decides.
+  ids.forEach(id => { if (!out.includes(id)) { const at = out.indexOf('newest'); if (at >= 0 && id !== 'newest') out.splice(at, 0, id); else out.push(id); } });
   return out;
 }
 function healthOrderCompare(a, b) {
@@ -515,13 +572,30 @@ function openHealthTemplate() {
       el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
         el('h2', { class: 'text-xl font-bold' }, 'How this list is built'),   // (the line under the title is gone, per Isaac Dec 4)
         el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: close }, '×')),
-      el('div', { class: 'mb-4' }, lab('Who is on it'),
+      el('div', { class: 'mb-4' }, lab('Who is on it · always'),
         el('div', { class: 'flex flex-col gap-1' },
-          li('Active customers in their first ' + HEALTH_MAX_MO + ' months with RIDD.'),
-          li('They have had at least one treatment after the initial (' + HEALTH_MIN_SERVICES + ' or more completed services).'),
+          li('Active customers who have had at least one treatment after the initial (' + HEALTH_MIN_SERVICES + ' or more completed services).'),
           li('Nothing past due. Past-due accounts are left to collections until the balance clears.'),
           li('Not in their renewal window. Those customers are on the Renewals tab.'),
           li('In the branch picked at the top of the tab.'))),
+      (() => { const on = healthGroupsOn(), ctx = _healthCtx || { scored: [], branch: '' };
+        const pool = ctx.scored.filter(c => String(c.office) === ctx.branch && healthBase(c));
+        const total = pool.filter(c => HEALTH_GROUPS.some(g => on[g.id] && g.has(c))).length;
+        const setOn = (id, v) => { const next = Object.assign({}, on); next[id] = v; _renewalLogSave(HEALTH_GROUPS_KEY, { notes: JSON.stringify(next), result: '' }); render(); };
+        return el('div', { class: 'mb-4' }, lab('Who is on it · groups' + (canEdit ? ' · switch a group on to add its customers' : '')),
+          el('div', { class: 'text-[11px] mb-2', style: muted }, 'A customer is on the list when they are in at least one group that is on. Counts are for ' + (ctx.branch || 'the branch picked') + '.'),
+          el('div', { class: 'flex flex-col gap-1.5' }, ...HEALTH_GROUPS.map(g => { const n = pool.filter(c => g.has(c)).length;
+            // What this group changes: customers nobody else's group already covers.
+            const others = (c) => HEALTH_GROUPS.some(x => x.id !== g.id && on[x.id] && x.has(c)), only = pool.filter(c => g.has(c) && !others(c)).length;
+            const sw = el('button', { type: 'button', role: 'switch', 'aria-checked': on[g.id] ? 'true' : 'false', disabled: canEdit ? null : true, title: canEdit ? (on[g.id] ? 'Take ' + g.label + ' off the list' : 'Add ' + g.label + ' to the list') : 'A team lead or an admin can change this',
+              'data-health-group': g.id, class: 'shrink-0 rounded-full', style: { width: '34px', height: '20px', padding: '2px', background: on[g.id] ? 'var(--accent)' : 'var(--border-2)', cursor: canEdit ? 'pointer' : 'default', transition: 'background .15s' },
+              onclick: canEdit ? () => setOn(g.id, !on[g.id]) : null },
+              el('span', { style: { display: 'block', width: '16px', height: '16px', borderRadius: '999px', background: '#fff', transform: on[g.id] ? 'translateX(14px)' : 'none', transition: 'transform .15s' } }));
+            return el('div', { class: 'flex items-center gap-2.5 rounded-lg border px-2.5 py-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)', opacity: on[g.id] ? '1' : '.75' } }, sw,
+              el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs font-bold' }, g.label), el('div', { class: 'text-[10px]', style: muted }, g.why + (g.sig && !state._outreachSignals ? ' · no data yet: this fills in once the outreach-signals sync has run' : ''))),
+              el('div', { class: 'text-right shrink-0' }, el('div', { class: 'text-xs font-black tabular-nums' }, n.toLocaleString()),
+                el('div', { class: 'text-[10px] tabular-nums', style: muted }, on[g.id] ? (only ? only.toLocaleString() + ' only here' : 'all in another group') : (only ? '+' + only.toLocaleString() + ' if on' : 'adds nobody new')))); })),
+          el('div', { class: 'text-[11px] mt-2 font-semibold', 'data-health-total': '1' }, 'On the list now: ' + total.toLocaleString() + ' customer' + (total === 1 ? '' : 's') + (ctx.branch ? ' in ' + ctx.branch : '') + (total ? '' : '. Every group is off, so the list is empty.'))); })(),
       el('div', { class: 'mb-4' }, lab('Who gets called first' + (canEdit ? ' · drag a rule or use its arrows to reorder' : '')),
         el('div', { class: 'text-[11px] mb-2', style: muted }, 'Rules are applied top to bottom: two customers are compared on the first rule, and the next rule only decides when they tie.'),
         el('div', { class: 'flex flex-col gap-1.5' }, ...order.map((id, i) => { const r = HEALTH_ORDER_RULES.find(x => x.id === id);
@@ -658,7 +732,7 @@ function openLoyaltyResults(kind, branch) {
 
 function _healthTrouble(c) { return (_healthEarlyReservice(c) ? 8 : 0) + (c.autopay ? 0 : 2) + (c.flags.single ? 1 : 0) + (c.flags.zip ? 1 : 0); }
 function _healthQueueView(scored) {
-  _renewalLogLoad(); _healthLoadReservice();
+  _renewalLogLoad(); _healthLoadReservice(); _healthLoadSignals();
   const today = _renewalToday();
   const LOG = state._renewalLog || {};
   // Same cadence as Renewals (per Isaac, Dec 4): a card with 3+ call attempts and no follow-up booked is Hard to Reach,
@@ -677,11 +751,10 @@ function _healthQueueView(scored) {
     state._healthBranch = fBranch;
   }
   const q = String(state._healthQ || '').trim().toLowerCase();
-  // Wait for one treatment after the initial (per Isaac, Oct 28 — calling at month 0 is too early): 2+ completed
-  // services. A book without the service count falls back to a month after the initial.
-  const treated = (c) => c.hasCount ? (c.treatments || 0) >= HEALTH_MIN_SERVICES : (c.oldest || 0) >= 1;
-  // Past due → collections already has them (per Isaac, Oct 28); they stay off this list until the balance clears.
-  const inScope = (c) => c.oldest != null && c.oldest <= HEALTH_MAX_MO && !c.renewal && !(c.pastDue > 0) && treated(c);
+  // Who is on the list: the rules that always apply, plus the groups switched on under "How this list is built".
+  const _groupsOn = healthGroupsOn();
+  const inScope = (c) => healthInScope(c, _groupsOn);
+  _healthCtx = { scored, branch: fBranch };
   const list = [], done = [], boardAll = [];
   scored.forEach(c => {
     if (!inScope(c) || String(c.office) !== fBranch) return;
@@ -782,7 +855,7 @@ function _healthQueueView(scored) {
             style: { background: canSave ? 'var(--ok)' : 'var(--card-2)', color: canSave ? '#fff' : 'var(--text-subtle)', cursor: canSave ? 'pointer' : 'not-allowed' },
             onclick: (e) => { e.stopPropagation(); doSave(); } }, 'Save'))));
   };
-  const reasons = (c) => [_healthEarlyReservice(c) ? '🔁 reservice in first 2 months' : '', c.autopay ? '' : 'no autopay', c.flags.single ? 'single service' : '', c.flags.zip ? 'high-churn ZIP' : ''].filter(Boolean);
+  const reasons = (c) => [_healthEarlyReservice(c) ? '🔁 reservice in first 2 months' : '', c.autopay ? '' : 'no autopay', c.flags.single ? 'single service' : '', c.flags.zip ? 'high-churn ZIP' : '', c.flags.fam ? 'high-churn service' : '', c.flags.lowinit ? 'initial under $' + HEALTH_LOW_INITIAL : '', _healthSig('appts', c) ? 'rescheduled or missed visit' : '', _healthSig('failPay', c) ? 'failed payments' : '', !_healthEarlyReservice(c) && _healthSig('reservice', c) ? 'reservice' : ''].filter(Boolean);
   const why = (c) => {
     const g = logOf(c);
     const head = c._band === 0 ? 'callback due ' + _renewalCallbackLabel(g) : 'month ' + Math.floor(c.oldest + 1) + ' of life' + (c._band === 2 ? ' · first bills' : '');
