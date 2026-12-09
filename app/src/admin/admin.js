@@ -86,7 +86,12 @@ function adminPermissions() {
   const cb = (checked, onChange) => { const c = el('input', { type: 'checkbox', style: { accentColor: 'var(--accent)' }, onchange: (e) => onChange(e.target.checked) }); c.checked = checked; return c; };
   const famHead = (label, control) => el('div', { class: 'flex items-center justify-between gap-2 px-2 pt-2 pb-1 text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, label, control || null);
 
-  const permRow = (d) => {
+  // parentId = the tab this one sits under (per Isaac, Dec 9: "the initial permissions to each dropdown tab from the
+  // logo icon. Then from there, if they DO have the permissions, I can drill down by type from there on who can see
+  // what"). A user type that does not have the tab is listed greyed out and cannot be ticked; the count is out of the
+  // types that do have it. What is saved for a type is never changed by this, only what can be ticked here.
+  const permRow = (d, parentId, shortLabel) => {
+    const pool = parentId ? PERM_ROLES.filter(r => !!effOf(r)[parentId]) : PERM_ROLES, inPool = (r) => pool.includes(r);
     const on = PERM_ROLES.filter(r => !!effOf(r)[d.id]);
     const changed = PERM_ROLES.some(r => overrides[r] && overrides[r][d.id] !== undefined);
     // Sensitive permissions (per Isaac, Sep 22): granting asks first.
@@ -97,12 +102,14 @@ function adminPermissions() {
     };
     const body = () => el('div', {},
       el('div', { class: 'flex items-center gap-1 px-1.5 pb-1.5 mb-1', style: { borderBottom: '1px solid var(--border)' } },
-        ...[['All', () => grant(PERM_ROLES, true)], ['None', () => grant(PERM_ROLES, false)]].map(([l, fn]) => el('button', { class: 'rounded-lg px-2 py-0.5 text-[10px] font-bold', style: { background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)' }, onclick: fn }, l)),
+        ...[['All', () => grant(pool, true)], ['None', () => grant(pool, false)]].map(([l, fn]) => el('button', { class: 'rounded-lg px-2 py-0.5 text-[10px] font-bold', style: { background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)' }, onclick: fn }, l)),
         changed ? el('button', { class: 'ml-auto text-[10px] font-semibold', style: { color: 'var(--accent)' }, onclick: () => { for (const r of PERM_ROLES) if (overrides[r]) delete overrides[r][d.id]; for (const r of Object.keys(overrides)) if (!Object.keys(overrides[r]).length) delete overrides[r]; saveIndicatorState(); mountApp(); } }, 'defaults') : null),
       ...fams.flatMap(g => {
         return [
           famHead(g.f),
-          ...g.roles.map(r => el('label', { class: 'w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer', style: { background: on.includes(r) ? 'var(--card-2)' : 'transparent', color: 'var(--text)' } },
+          ...g.roles.map(r => !inPool(r) ? el('div', { class: 'w-full flex items-center gap-2 px-2.5 py-1 text-[11px]', 'data-perm-notab': r, style: { color: 'var(--text-subtle)' } },
+              el('span', { style: { width: '13px', textAlign: 'center' } }, '\u2013'), el('span', { class: 'flex-1' }, g.roles.length > 1 ? shortOf(r) : rl(r)), el('span', { class: 'text-[9px]' }, 'no tab'))
+            : el('label', { class: 'w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer', style: { background: on.includes(r) ? 'var(--card-2)' : 'transparent', color: 'var(--text)' } },
             cb(on.includes(r), (v) => grant([r], v)), el('span', { class: 'flex-1' }, g.roles.length > 1 ? shortOf(r) : rl(r)),
             overrides[r] && overrides[r][d.id] !== undefined ? el('span', { class: 'text-[9px]', style: { color: 'var(--accent)' }, title: 'Changed from default' }, '●') : null)),
         ];
@@ -112,10 +119,11 @@ function adminPermissions() {
       el('label', { class: 'w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-semibold', style: { background: 'var(--card-2)', color: 'var(--text)', cursor: 'default', opacity: '.75' }, title: 'Admins can see and do everything' },
         (() => { const c = el('input', { type: 'checkbox', disabled: true, style: { accentColor: 'var(--accent)' } }); c.checked = true; return c; })(),
         el('span', { class: 'flex-1' }, 'Admin'), el('span', { class: 'text-[9px]', style: { color: 'var(--text-subtle)' } }, 'always')));
+    const text = shortLabel || d.label;
     const label = d.sensitive
-      ? el('span', { class: 'inline-flex items-center gap-1.5 flex-wrap' }, d.label, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' }, title: 'Sensitive — ' + d.sensitive }, 'sensitive'))
-      : d.label;
-    return row(label, dropdown('p:' + d.id, summarize(on), changed, body, describe(on)));
+      ? el('span', { class: 'inline-flex items-center gap-1.5 flex-wrap' }, text, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' }, title: 'Sensitive — ' + d.sensitive }, 'sensitive'))
+      : text;
+    return row(label, dropdown('p:' + d.id, parentId ? on.filter(inPool).length + '/' + pool.length + ' users' : summarize(on), changed, body, describe(on)), !!parentId);
   };
 
   const reachRow = (d) => {
@@ -140,8 +148,35 @@ function adminPermissions() {
     return row(el('span', { title: d.help || '' }, d.label), dropdown('s:' + d.id, summary, changed, body));
   };
 
-  const row = (label, control) => el('div', { class: 'flex items-center justify-between gap-x-3 gap-y-1 py-1.5 border-t flex-wrap', style: { borderColor: 'var(--border)' } },
-    el('div', { class: 'text-sm font-semibold min-w-0' }, label), control);
+  const row = (label, control, child) => el('div', { class: 'flex items-center justify-between gap-x-3 gap-y-1 py-1.5 border-t flex-wrap', style: { borderColor: 'var(--border)', paddingLeft: child ? '26px' : '0' } },
+    el('div', { class: (child ? 'text-[13px] font-medium' : 'text-sm font-semibold') + ' min-w-0' }, label), control);
+  // One row per tab on the logo menu; what sits inside a tab opens under it.
+  const byId = (id) => PERM_DEFS.find(d => d.id === id), short = (d) => String(d.label).replace(/^(Sales|Settings|Reporting) \u00b7 /, '');
+  const kids = (group, skip) => PERM_DEFS.filter(d => d.group === group && d.id !== skip);
+  const SECTIONS = [
+    { k: 'sales', label: 'Sales', kids: kids('Sales tabs') },
+    { k: 'loyalty', label: 'Loyalty', parent: 'tab_loyalty', kids: [] },
+    { k: 'comps', label: 'Competitions', parent: 'view_comps', kids: [] },
+    { k: 'indicators', label: 'Indicators', parent: 'view_indicators', kids: kids('Indicators sections') },
+    { k: 'reporting', label: 'Reporting', parent: 'view_reporting', kids: [], also: ['rpt_retention'] },
+    { k: 'pricing', label: 'Pricing', parent: 'view_pricing', kids: [] },
+    { k: 'tv', label: 'TV Display', parent: 'view_tv', kids: [] },
+    { k: 'settings', label: 'Settings', parent: 'view_settings', kids: kids('Settings', 'view_settings') },
+  ];
+  const openSet = state._permExpand || (state._permExpand = {});
+  const chev = (k, has) => el('button', { type: 'button', 'data-perm-toggle': k, 'aria-expanded': openSet[k] ? 'true' : 'false', 'aria-label': (openSet[k] ? 'Hide' : 'Show') + ' what is inside', class: 'inline-flex items-center justify-center rounded',
+    style: { width: '20px', height: '20px', marginRight: '6px', visibility: has ? 'visible' : 'hidden', color: 'var(--text-muted)', fontSize: '10px' }, onclick: () => { openSet[k] = !openSet[k]; mountApp(); } }, openSet[k] ? '\u25be' : '\u25b8');
+  const sectionRows = (S) => { const P = S.parent ? byId(S.parent) : null, inside = [...(S.also || []).map(byId).filter(Boolean), ...S.kids], has = inside.length > 0;
+    const name = el('span', { class: 'inline-flex items-center', style: { cursor: has ? 'pointer' : 'default' }, onclick: has ? () => { openSet[S.k] = !openSet[S.k]; mountApp(); } : null }, chev(S.k, has), S.label);
+    // Sales has no switch of its own: a user type has it when it has any of the tabs inside.
+    const anyOn = PERM_ROLES.filter(r => S.kids.some(d => !!effOf(r)[d.id]));
+    const head = P ? (() => { const on = PERM_ROLES.filter(r => !!effOf(r)[P.id]), changed = PERM_ROLES.some(r => overrides[r] && overrides[r][P.id] !== undefined);
+        const lab = P.sensitive ? el('span', { class: 'inline-flex items-center gap-1.5 flex-wrap' }, name, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' }, title: 'Sensitive \u2014 ' + P.sensitive }, 'sensitive')) : name;
+        const r0 = permRow(P); r0.firstChild.replaceChildren(lab); return r0; })()
+      : row(name, el('span', { class: 'text-[11px] font-semibold tabular-nums', style: { color: 'var(--text-muted)', width: '240px', paddingLeft: '11px' } }, anyOn.length + '/' + PERM_ROLES.length + ' users'));
+    head.setAttribute('data-perm-section', S.k);
+    // "Retention only" is its own way in to Reporting, not something inside the Reporting tab, so it is not tied to it.
+    return [head, ...(openSet[S.k] ? inside.map(d => permRow(d, (S.also || []).includes(d.id) ? null : S.parent, short(d))).map(r => { r.style.paddingLeft = '26px'; return r; }) : [])]; };
   const groupHead = (t) => el('div', { class: 'pt-3 pb-1 text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, t);
   const groups = [...new Set(PERM_DEFS.map(d => d.group))];
   // The developer sees this page but can't change it (per Isaac, Nov 3): every control
@@ -152,17 +187,18 @@ function adminPermissions() {
     el('div', { class: 'card p-4' },
       el('div', { class: 'flex items-center justify-between gap-3 flex-wrap' },
         el('div', {},
-          el('h2', { class: 'text-lg font-bold' }, 'Permissions'),
-          el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'Pick which user types get each one. Outlined = changed from the defaults. Admins always have everything.')),
+          el('h2', { class: 'text-lg font-bold' }, 'Permissions')),   // the sentence under it is gone (per Isaac, Dec 9)
         anyChanged ? el('button', { class: 'text-[11px] font-semibold', style: { color: 'var(--accent)' }, onclick: () => {
           if (!confirm('Reset every permission for every user type to the defaults?')) return;
           state._compExtras.perms = {}; state._compExtras.permScopes = {};
           saveIndicatorState(); logActivity('config_change', { detail: 'Permissions: all reset to defaults' }); mountApp();
         } }, 'Reset all to defaults') : el('span', { class: 'text-[11px] text-muted-' }, 'defaults')),
       el('div', { class: 'mt-2' },
-        ...groups.flatMap(g => [groupHead(g), ...PERM_DEFS.filter(d => d.group === g).map(permRow)]),
-        groupHead('Reach'),
-        ...PERM_SCOPE_DEFS.map(reachRow))));
+        ...SECTIONS.flatMap(sectionRows),
+        // Anything not placed under a tab above still shows, so a new permission can never go missing from this page.
+        ...PERM_DEFS.filter(d => !SECTIONS.some(S => S.parent === d.id || (S.also || []).includes(d.id) || S.kids.includes(d))).map(d => permRow(d)),
+        (() => { const r0 = row(el('span', { class: 'inline-flex items-center', style: { cursor: 'pointer' }, onclick: () => { openSet.reach = !openSet.reach; mountApp(); } }, chev('reach', true), 'Reach'), el('span', {})); r0.setAttribute('data-perm-section', 'reach'); return r0; })(),
+        ...(openSet.reach ? PERM_SCOPE_DEFS.map(reachRow).map(r => { r.style.paddingLeft = '26px'; return r; }) : []))));
   if (readOnly) root.querySelectorAll('input, button, select').forEach(x => { x.disabled = true; x.style.cursor = 'default'; });
   return root;
 }

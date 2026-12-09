@@ -283,7 +283,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
 // └─────────────────────────────────────────────────────────────────────────
 const ANNUAL_NOTE_LABELS = ['Attended by', 'Areas to grow', 'Goals for next year', 'Other notes'];
 function annualReviewFor(profileId, year) { return (typeof _mtgAll === 'function' ? _mtgAll() : []).find(m => m.profile_id === profileId && m.kind === 'annual' && String(m.period) === String(year)) || null; }
-function scorecardRowSections(r, aud) { const d = r.data || {}, tpl = getScorecardTemplate(r.dept || 'inside_sales'), out = {}, mt = d.metrics || {};
+function scorecardRowSections(r, aud) { const d = r.data || {}, tpl = scorecardTplFor(getScorecardTemplate(r.dept || 'inside_sales'), r.period), out = {}, mt = d.metrics || {};
     for (const m of (tpl.metrics || [])) { let score = null, rate = null; const b = d.breakdown ? d.breakdown[m.id] : null;
       if (b != null && Number.isFinite(Number(b))) { score = Number(b); const rt = d.rates ? d.rates[m.id] : null; if (rt != null && Number.isFinite(Number(rt))) rate = Number(rt); }
       else if (m.source === 'attendance') { const a = computeAttendanceScore(d.attendance || {}, tpl.attendance, r.period, r.profile_id); if (Number.isFinite(a)) score = a; }
@@ -343,7 +343,7 @@ function annualScoreOf(profileId, year) {
   const scored = months.filter(m => m.score != null);
   // The year by section: each scorecard metric averaged over the months that have it.
   const prof = (state.allProfiles || []).find(p => p.id === profileId) || state.profile || {};
-  const sections = ((getScorecardTemplate(scorecardDeptOf(prof)) || {}).metrics || []).map(mt => { const xs = months.map(m => m.sec[mt.id]).filter(Boolean), rs = xs.map(x => x.rate).filter(x => x != null);
+  const sections = ((scorecardTplFor(getScorecardTemplate(scorecardDeptOf(prof)), year + '-12') || {}).metrics || []).map(mt => { const xs = months.map(m => m.sec[mt.id]).filter(Boolean), rs = xs.map(x => x.rate).filter(x => x != null);
     const av = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
     return { id: mt.id, label: mt.label, weight: mt.weight, n: xs.length, score: av(xs.map(x => x.score)), rate: av(rs), nRate: rs.length, months: months.map(m => (m.sec[mt.id] ? m.sec[mt.id].score : null)) }; });
   return { months, sections, n, locked, score: n ? Math.round(sum / n * 100) / 100 : null, h1: half(0, 6), h2: half(6, ANNUAL_MONTHS),
@@ -404,7 +404,7 @@ function openAnnualReviewModal(profile, year, canEdit) {
   const leads = (state.allProfiles || []).filter(p => p.is_active !== false && typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role) && scorecardDeptOf(p) === dept).map(p => p.full_name).filter(Boolean);
   const _t = new Date(), todayIso = _t.getFullYear() + '-' + String(_t.getMonth() + 1).padStart(2, '0') + '-' + String(_t.getDate()).padStart(2, '0');
   const m = existing ? JSON.parse(JSON.stringify(existing)) : { profile_id: profile.id, dept, period: String(year), kind: 'annual', meeting_date: todayIso, lead_id: me.id || null, lead_name: me.full_name || '', notes: '', wins: '', focus: [], action_items: [] };
-  const secLabels = ((getScorecardTemplate(dept) || {}).metrics || []).map(x => x.label), NOTE_LABELS = [...secLabels, ...ANNUAL_NOTE_LABELS];
+  const secLabels = ((scorecardTplFor(getScorecardTemplate(dept), year + '-12') || {}).metrics || []).map(x => x.label), NOTE_LABELS = [...secLabels, ...ANNUAL_NOTE_LABELS];
   const N = _mtgNotesParse(m.notes, NOTE_LABELS);
   if (!existing && !N['Attended by']) N['Attended by'] = [...new Set([...leads, me.full_name].filter(Boolean))].join(', ');
   const muted = { color: 'var(--text-muted)' };

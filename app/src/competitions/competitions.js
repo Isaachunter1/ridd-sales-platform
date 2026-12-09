@@ -12,7 +12,10 @@ function viewCompetitions() {
 
   const container = el('div', { class: 'flex flex-col gap-6 w-full' });
 
-  container.append(
+  // The "Competitions / Live progress on your active competitions." heading is gone for Office Staff and admins (per
+  // Isaac, Dec 10); the page already says where you are. Door-to-door and technician roles keep it.
+  const _ocRole = String((state.profile && state.profile.role) || ''), _ocHead = !((typeof isAdminRole === 'function' && isAdminRole(_ocRole)) || /^rep_(office|loyalty)/.test(_ocRole) || _ocRole === 'office_staff');
+  if (_ocHead) container.append(
     el('div', {},
       el('h1', { class: 'text-3xl font-bold' }, 'Competitions'),
       el('p', { class: 'text-muted- text-sm mt-1' }, 'Live progress on your active competitions.'),
@@ -618,42 +621,55 @@ const OFFICE_BINGO = {
   loy: [['3 Out of Contract Saves In A Day', 'Save 1 Moved Account In A Day', '> 40% OOC Save % On The Week', '> 5 Loyalty Resigns on the week', 'Avg ARR Change < $200 On The Week', 'Save 3 Finances Cancellations In A Day', '> 60% Save % On The Week', 'All Saveable Accounts Are Also Payable', '> 70% True Save % on the Week', '> $20,000 Saved ARR On The Week', '20 In Contract Saves On The Week', '2 Loyalty Resigns In A day', 'FREE', '1 Loyalty Resign > $550 ACV', '$1,000 in Loyalty Resigns in a day', '> 20 Loyalty Calls In A Day', '12 Out of Contract Saves On The Week', 'Save 1 Sales Rep Error In a Day', '$3,500 saved ARR in a day', '1 Inside Sale Sold On The Week', '1 Office Upsell On The Week', '< 3% of Avg Allowance Given On The Week', '5 In Contract Saves In A day', '$2,000 in Loyalty Resigns on the week', '$2,000 Loyalty Resign Revenue On The Week'],
         ['Save 1 Sales Rep Error In a Day', '5 In Contract Saves In A day', '> 5 Loyalty Resigns on the week', 'Save 1 Moved Account In A Day', '3 Out of Contract Saves In A Day', '12 Out of Contract Saves On The Week', '> 40% OOC Save % On The Week', '1 Office Upsell On The Week', 'Save 3 Finances Cancellations In A Day', '> 70% True Save % on the Week', 'All Saveable Accounts Are Also Payable', '> 60% Save % On The Week', 'FREE', '< 3% of Avg Allowance Given On The Week', '1 Loyalty Resign > $550 ACV', '2 Loyalty Resigns In A day', '20 In Contract Saves On The Week', '$2,000 in Loyalty Resigns on the week', '$2,000 Loyalty Resign Revenue On The Week', '$3,500 saved ARR in a day', '> 20 Loyalty Calls In A Day', 'Avg ARR Change < $200 On The Week', '$1,000 in Loyalty Resigns in a day', '1 Inside Sale Sold On The Week', '> $20,000 Saved ARR On The Week']],
 };
+// Wording (per Isaac, Dec 10: "can you clean up the description where you can?"): blurbs are one short line, and three
+// kinds of rule lines came off the cards because the page already says them: the trailing week (every competition now
+// shows TRAILING WEEK and its final date), RIDDMANIA's seed round and bracket size (both printed on its card), and
+// lines that only restated the blurb. No scoring rule, limit or prize was changed or removed.
+// Colours (per Isaac, Dec 10: "can you think of a better color palette for these competitions?"). They were the
+// sheets' own (Dec 1): a grey-brown, two near-identical ambers and a pink too dark for the black lettering on it.
+// Now one hue each, walked round the colour wheel in calendar order so neighbours never look alike, all at a similar
+// strength so the black lettering reads the same on every card:
+//   RIDDTOPIA violet · RIDD MADNESS blue · LAS RIDDAS teal · RIDDMANIA coral · RIDDTOBER FEST orange · RIDDMAS green
+//   · Golden Phone gold · Loyalty Royalty pink.
 const OFFICE_COMPS = [
-  { k: 'riddtopia', n: 'RIDDTOPIA', color: '#806c65', mo: { is: 0, loy: 0 }, weeks: 2,
-    blurb: 'Two weeks of bingo. A new card each week, ticked off by hand.',
-    rules: { both: ['All sales and communication must be auditable.', 'One trailing week for any metric to be serviced.'], is: ['Total revenue counts.'], loy: [] },
+  { k: 'riddtopia', n: 'RIDDTOPIA', color: '#8B5E3C', mo: { is: 0, loy: 0 }, weeks: 2,
+    blurb: 'Two weeks of bingo, a new card each week.',
+    rules: { both: ['All sales and communication must be auditable.'], is: ['Total revenue counts.'], loy: [] },
     prizes: [['Blackout', '150,000 RC'], ['7 bingos', '125,000 RC'], ['5 bingos', '100,000 RC'], ['3 bingos', '75,000 RC'], ['1 bingo', '50,000 RC']], prizeNote: 'per week', max: 300, bingo: OFFICE_BINGO },
-  { k: 'madness', n: 'RIDD MADNESS', color: '#80a6d8', mo: { is: 2, loy: 2 }, weeks: 5,
-    blurb: 'Five-week team competition. Teams of two, picked on year-to-date performance.',
-    rules: { both: ['Work together to beat the other team(s).', 'Teams may change with hire timing.', 'Trailing week after it ends for accounts to be serviced.'], is: ['Scored on new revenue and close %.'], loy: ['Scored on saved ARR, save % and renewal revenue.'] },
+  { k: 'madness', n: 'RIDD MADNESS', color: '#1D5FB8', mo: { is: 2, loy: 2 }, weeks: 5,
+    blurb: 'Five weeks, in teams of two picked on year-to-date performance.',
+    rules: { both: ['Teams may change with hire timing.'], is: ['Scored on new revenue and close %.'], loy: ['Scored on saved ARR, save % and renewal revenue.'] },
     prizes: [['1st place team', '300,000 RC each'], ['2nd place team', '150,000 RC each']], max: 300, pool: 900 },
-  { k: 'lasriddas', n: 'LAS RIDDAS', color: '#53a79d', mo: { is: 4, loy: 4 }, weeks: 2,
+  { k: 'lasriddas', n: 'LAS RIDDAS', color: '#B3202A', mo: { is: 4, loy: 4 }, weeks: 2,
     blurb: 'You start with 40,000 RC. Keep it, or bet it on yourself each week.',
-    rules: { both: ['Miss the metric and you keep what you wagered. Hit it and the multiplier applies.', 'Harder bets carry bigger multipliers.'],
+    rules: { both: ['Miss the metric and you keep what you wagered. Hit it and the multiplier applies.'],
       is: ['ACV > $850 on the week: 2x', '> $25,000 new revenue sold on the week: 4x', '> 60% close % on the week: 3x', '> 10 outbound renewals on the week: 2x', '> 3 Sentricon + Pest bundles on new customer accounts: 3x'],
       loy: ['> 60% save % on the week: 2x', '> 75% in-contract save % on the week: 3x', '> 30% out-of-contract save % on the week: 2x', '> 10 outbound renewals on the week: 2x', '> 6 loyalty renewals on the week: 4x', '> $50,000 saved ARR on the week: 2x', 'Upsell a Sentricon on a retention call: 4x'] },
     prizes: [['Starting stake', '40,000 RC']], max: 640 },
-  { k: 'riddmania', n: 'RIDDMANIA', color: '#e27056', colorLoy: '#f2684e', mo: { is: 5, loy: 6 }, months: 2, bracket: true,
-    blurb: 'Two-month bracket. The seed round is the week before it starts.',
-    rules: { both: ['The bracket is sized to the active reps when it starts.'],
-      is: ['Only new revenue counts.', 'Every account is audited and must be payable and above Inside Sales limits.', 'Trailing week after each month for accounts to be audited.', 'The prize is the trip itself. It cannot be swapped for anything else.'],
+  { k: 'riddmania', n: 'RIDDMANIA', color: '#566579', colorLoy: '#566579', mo: { is: 5, loy: 6 }, months: 2, bracket: true,
+    blurb: 'Two-month bracket.',
+    rules: { both: [],
+      is: ['Only new revenue counts.', 'Every account is audited and must be payable and above Inside Sales limits.', 'The prize is the trip. It cannot be swapped.'],
       loy: ['Highest save % moves on. Double elimination.', 'Every account is audited and must be within the save limit, not just payable.'] },
     prizes: { is: [['Winner', 'Company trip']], loy: [['Winner', 'Weekend getaway']] }, max: { is: 2200, loy: 1500 } },
-  { k: 'riddtober', n: 'RIDDTOBER FEST', color: '#fcb53f', mo: { is: 9, loy: 9 }, weeks: 4,
-    blurb: 'Top rep on the floor, every week for four weeks.',
+  { k: 'riddtober', n: 'RIDDTOBER FEST', color: '#C47A14', mo: { is: 9, loy: 9 }, weeks: 4,
+    blurb: 'Top rep each week, for four weeks.',
     rules: { both: [], is: ['New revenue counts.'], loy: ['Highest save % each week.'] },
     prizes: [['1st place', '200,000 RC'], ['2nd place', '100,000 RC'], ['3rd place', '50,000 RC']], prizeNote: 'per week', max: 800, pool: 1400 },
-  { k: 'riddmas', n: '10 DAYS OF RIDDMAS', color: '#19b24b', mo: { is: 11, loy: 11 }, days: 10,
-    blurb: 'A different target every working day for ten days.',
-    rules: { both: ['Send the accounts and dates for each day so it can be audited.'],
-      is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Sell a RIDD Package · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],
-      loy: ['Day 1 · Save % > 60% · 25,000 RC', 'Day 2 · 6 in-contract saves · 25,000 RC', 'Day 3 · 1 loyalty renewal · 25,000 RC', 'Day 4 · 1 upsell / inside sale · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Out-of-contract save % > 40% · 50,000 RC', 'Day 7 · > $4,000 saved ARR · 50,000 RC', 'Day 8 · > $2,000 in outbound renewal revenue · 50,000 RC', 'Day 9 · 4 out-of-contract saves · 50,000 RC', 'Day 10 · 1 upsell / inside sale · 50,000 RC'] },
+  { k: 'riddmas', n: 'RIDDMAS', color: '#1E6B45', mo: { is: 11, loy: 11 }, days: 10,
+    blurb: 'A new target every working day for ten days.',
+    rules: { both: [],   // "Send the accounts and dates..." came off Inside Sales (per Isaac, Dec 9: "we are automating this"); Loyalty keeps it until its days are read automatically
+      is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · Sell a Pest or Rodent + Mosquito plan · 25,000 RC', 'Day 6 · Sell a RIDD Package · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],
+      loy: ['Day 1 · Save % > 60% · 25,000 RC', 'Day 2 · 6 in-contract saves · 25,000 RC', 'Day 3 · 1 loyalty renewal · 25,000 RC', 'Day 4 · 1 upsell / inside sale · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Out-of-contract save % > 40% · 50,000 RC', 'Day 7 · > $4,000 saved ARR · 50,000 RC', 'Day 8 · > $2,000 in outbound renewal revenue · 50,000 RC', 'Day 9 · 4 out-of-contract saves · 50,000 RC', 'Day 10 · 1 upsell / inside sale · 50,000 RC', 'Send the accounts and dates for each day so it can be audited.'] },
     prizes: [['Days 1–5', '25,000 RC a day'], ['Days 6–10', '50,000 RC a day']], max: 375 },
 ];
 const OFFICE_COMP_ANNUAL = {
-  is: { n: 'GOLDEN PHONE', color: '#fbb03a', blurb: 'Top Inside Sales rep for the year, on new revenue sold.', rules: ['Minimum $750,000 in new revenue to qualify.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
-  loy: { n: 'LOYALTY ROYALTY', color: '#ed1e79', blurb: 'Top Loyalty rep for the year, on annual recurring revenue saved.', rules: ['Minimum $1,000,000 in saved ARR to qualify.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+  is: { n: 'GOLDEN PHONE', color: '#B8922E', blurb: 'Top Inside Sales rep for the year, on new revenue sold.', rules: ['Minimum $750,000 in new revenue to qualify.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+  loy: { n: 'LOYALTY ROYALTY', color: '#5B3F9E', blurb: 'Top Loyalty rep for the year, on annual recurring revenue saved.', rules: ['Minimum $1,000,000 in saved ARR to qualify.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
 };
+const OFFICE_COMP_TRAIL_DAYS = 7;   // the trailing week after a competition ends, for its accounts to be serviced
+const officeCompIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const officeCompDay = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(NaN); };
 function officeCompFirstMonday(year, mo) { const d = new Date(year, mo, 1); d.setDate(1 + ((8 - d.getDay()) % 7)); return d; }
 // Start, end and seed week for one competition in one department and year.
 function officeCompDates(c, dept, year) {
@@ -664,9 +680,225 @@ function officeCompDates(c, dept, year) {
   const seed = c.bracket ? new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7) : null;
   return { start, end, seed };
 }
+// ── RIDDMAS, Inside Sales: who hit each day (per Isaac, Dec 9 2026) ──────────────────────────────────────────────
+// "we need a way for RIDDMAS specifically to show what reps are actually hitting these metrics each day ... add a
+// third table with the leaderboard for each day." Day 5 changed the same day: "sell a pest or rodent + Mosquito plan
+// which would be a pest or rodent base with a mosquito ticket item add on."
+// His standing rule: "everything is based on accounts that get serviced", with a trailing week to get them serviced.
+// So a day is HIT once the sales that meet its target have been serviced, and PENDING while they are sold but not
+// serviced yet. Sales are the rep's own, by the day they were created, initial pending or serviced, with cancelled /
+// NSF / not payable / reschedule / rejected out (the TV board's pool).
+// HOW EACH TARGET IS READ — Claude's reading of the card wording, flagged to Isaac, not confirmed by him:
+//   1, 9  "5 sales on the day"          every sale: new, renewal, one-time, and upsells (add-on tickets) — Isaac, Dec 9
+//   2     "Sell a Sentricon"            a sale whose service name has "Sentricon"
+//   3     "2 multi-year agreements"     plans of 18 months or more
+//   4     "1 new sale > $1,000 ACV"     a non-renewal sale with contract value over $1,000
+//   5     pest or rodent + mosquito     a recurring plan named Pest or Rodent, with a Mosquito add-on (ticket item) on
+//                                       the same customer dated the same day
+//   6     "Sell a RIDD Package"         a sale whose service name has "RIDD Package"
+//   7     "2 sales > $850 ACV"          contract value over $850, any sale
+//   8     "PCI initial > $179"          read as a pest initial: a non-renewal sale that is not one of the high-ticket
+//                                       services left out of Avg Pest Initial, with an initial over $179
+//   10    "$4,000 in total revenue"     contract value of every sale that day, renewals and add-ons included
+// Loyalty's days run on saves, which this does not read yet, so Loyalty has no table.
+// hit(s) = this sale counts toward the day's target. A money day adds up contract value instead of counting sales.
+const RIDDMAS_IS_TARGETS = [
+  { need: 5, hit: () => true },
+  { need: 1, hit: (s) => /sentricon/i.test(s.svc) },
+  { need: 2, hit: (s) => !s.ots && s.months >= 18 },
+  { need: 1, hit: (s) => !s.ren && s.rev > 1000 },
+  { need: 1, hit: (s) => !!s.combo },
+  { need: 1, hit: (s) => /ridd\s*package/i.test(s.svc) },
+  { need: 2, hit: (s) => s.rev > 850 },
+  { need: 1, hit: (s) => !!s.pest && s.init > 179 },
+  { need: 5, hit: () => true },
+  { need: 4000, money: true, hit: () => true },
+];
+// What a day's sales add up to: the sales that count, or on a money day their contract value. An upsell (an add-on
+// ticket) IS a sale (per Isaac, Dec 9: "Upsells count too for a sale" — Jason Borup's upsell on #158225 read 0/5), so
+// it counts on any day whose target it meets.
+function riddmasValue(T, all) { return T.money ? all.reduce((t, s) => t + s.rev, 0) : all.filter(s => T.hit(s)).length; }
+// The ten working days of the competition: Monday to Friday, two weeks, from its start.
+function riddmasDays(start) { const out = []; for (const k of [0, 1, 2, 3, 4, 7, 8, 9, 10, 11]) out.push(officeCompIso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + k))); return out; }
+// rows: [{ rep, day, svc, months, rev, init, ren, ots, pest, combo, serviced, addon }] → per rep, per day:
+// { v, vS, need, money, st } with st 'hit' (met on serviced accounts) | 'pending' (met on sold, waiting on service)
+// | 'open' (today, not met yet) | 'miss' | 'future'. rcOf(n) = that day's RIDDCOIN.
+function riddmasScore(rows, repIds, days, todayIso, rcOf) {
+  const by = new Map(); for (const r of rows) { const k = r.rep + '|' + r.day; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0;
+    const cells = days.map((day, i) => { const T = RIDDMAS_IS_TARGETS[i], all = by.get(rep + '|' + day) || [];
+      if (day > todayIso) return { need: T.need, money: !!T.money, v: 0, vS: 0, st: 'future' };
+      const v = riddmasValue(T, all), vS = riddmasValue(T, all.filter(s => s.serviced));
+      const st = vS >= T.need ? 'hit' : v >= T.need ? 'pending' : day === todayIso ? 'open' : 'miss';
+      if (st === 'hit') { rc += rcOf(i + 1); hits++; } else if (st === 'pending') rcPending += rcOf(i + 1);
+      return { need: T.need, money: !!T.money, v, vS, st }; });
+    return { rep, cells, rc, rcPending, hits }; });
+}
+// Every board's sales: the Office Staff pool (FieldRoutes sales + add-on tickets), by created day inside the window,
+// initial pending or serviced, cancelled / NSF / not payable / reschedule / rejected out. One record per sale:
+// { rep, day, svc, src, cust, months, rev, init, ren, ots, addon, pest, combo, serviced }. loaded false until the
+// FieldRoutes sales set is in, so a board is never drawn from half the data.
+// An upsell only counts for a rep when it is theirs (per Isaac, Dec 9 2026: #161462 on Sean Hernandez's RIDDMAS Day 1
+// "was not sold by sean, this was an add on from the pest booker portal ... lets make sure we are only flagging
+// upsells if they are assigned to the rep"). What was found on that account: the customer bought Rodent through the
+// PestBooker portal on Dec 7 (FieldRoutes subscription sold by "Pest Booker"), and the add-ons sync logged the add-on
+// that came with it on Sean's June plan as his upsell. So: an upsell on a customer who has a FieldRoutes sale by
+// PestBooker or another system account (FR_SYSTEM_NAME_RE) within a day of it is the portal's, not the rep's.
+// raw: the FieldRoutes sales feed rows ({ rep, customerId, dateSold }). → Set of "customer|day".
+function compPortalSaleKeys(raw, isSystem, toIso) {
+  const out = new Set(), pad = (n) => String(n).padStart(2, '0');
+  for (const r of (raw || [])) { if (!r || r.customerId == null) continue; const nm = String(r.rep || ''); if (!nm) continue;
+    const flipped = nm.includes(',') ? nm.split(',').map(x => x.trim()).reverse().join(' ') : nm; if (!isSystem(nm) && !isSystem(flipped)) continue;
+    const iso = toIso(r.dateSold); if (!iso) continue; const d = new Date(iso + 'T00:00'); if (isNaN(d)) continue;
+    for (const k of [-1, 0, 1]) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + k); out.add(String(r.customerId) + '|' + x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate())); } }
+  return out;
+}
+function officeCompSales(fromIso, toIso) {
+  if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return { loaded: false, rows: [] };
+  const pool = dashboardSales() || []; if (!warRoomCrmSales().length) return { loaded: false, rows: [] };
+  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+  const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null; return d && !isNaN(d) ? officeCompIso(d) : String(s.sold_date || '').slice(0, 10); };
+  const svcOf = (s) => String(s._crmService || s.crm_subscription || (s.service_type_id != null && typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, s.service_type_id) : '') || '');
+  const srcOf = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return String((o && o.name) || s._crmSource || s.source || ''); };
+  const pestOut = typeof pestInitialExclRe === 'function' ? pestInitialExclRe() : /sentricon|german roach|interior flea/i;
+  // Mosquito add-ons by customer and day: the add_ons table, and the upsell sales rows the add-ons sync logs.
+  const mosq = new Set();
+  for (const a of ((Array.isArray(state.addOns) && state.addOns.length) ? state.addOns : (state._tvAddOns || []))) if (a && /mosquito/i.test(String(a.service_name || '')) && a.customer_id != null) mosq.add(String(a.customer_id) + '|' + String(a.added_at || '').slice(0, 10));
+  const portal = compPortalSaleKeys(state._indicatorRawSales, (n) => typeof FR_SYSTEM_NAME_RE !== 'undefined' && FR_SYSTEM_NAME_RE.test(n), (v) => (typeof dateSoldToIso === 'function' ? dateSoldToIso(v) : '') || '');
+  const kept = pool.filter(s => { if (!s || !s.rep_id || EXCL.has(s.audit_status) || (typeof saleHasAppt === 'function' && !saleHasAppt(s))) return false; const d = dayOf(s); if (d < fromIso || d > toIso) return false;
+    return !(s.sale_kind === 'upsell' && s.customer_number != null && portal.has(String(s.customer_number) + '|' + d)); });   // a portal add-on is not the rep's upsell
+  for (const s of kept) if (s.sale_kind === 'upsell' && /mosquito/i.test(svcOf(s)) && s.customer_number != null) mosq.add(String(s.customer_number) + '|' + dayOf(s));
+  const rows = kept.map(s => { const svc = svcOf(s), day = dayOf(s), addon = s.sale_kind === 'upsell', ren = s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
+    const ots = s._crm ? (!/sentricon/i.test(svc) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
+    return { rep: s.rep_id, day, svc, src: srcOf(s), cust: s.customer_number != null ? String(s.customer_number) : '', custName: String(s.customer_name || ''), addon, ren, ots, months: Number(s.contract_months) || 0, rev: Number(s.revenue_amount) || 0, init: Number(s.initial_amount) || 0,
+      pest: !addon && !ren && !pestOut.test(svc), combo: !addon && !ots && /pest|rodent/i.test(svc) && s.customer_number != null && mosq.has(String(s.customer_number) + '|' + day),
+      // An add-on ticket goes on an account that is already a customer, so it is not waiting on a first service.
+      serviced: s._crm ? !!s._crmServiced : !!(addon || s.crm_serviced_at || /^completed$/i.test(String(s.crm_initial_status || '').trim())) }; });
+  return { loaded: true, rows };
+}
+// Inside Sales reps on a board: everyone active now, plus anyone with an office role who sold inside the window.
+function officeCompReps(rows) { const sold = new Set((rows || []).map(r => r.rep));
+  return (state.allProfiles || []).filter(p => p && ['rep_office', 'rep_office_lead'].includes(String(p.role || '')) && (p.is_active !== false || sold.has(p.id))); }
+// ── A leaderboard for each of the other competitions (per Isaac, Dec 9: "try to wire up a leaderboard for each
+// competition as best as you can and ill take a look at each"; RIDDTOPIA is left alone, it is being replaced) ──
+// Inside Sales only. Everything is read from the sales above; nothing here pays anyone. What each one shows is
+// Claude's reading of the card, for Isaac to check:
+//   RIDD MADNESS    new revenue by week and in all, rep by rep. Teams of two and close % are not in it.
+//   LAS RIDDAS      each week's multiplier metrics, met or not: ACV over $850 (new recurring plans), new revenue over
+//                   $25,000, more than 10 outbound renewals (source "Renewal - Outbound"), more than 3 Sentricon + Pest
+//                   bundles (customers sold both that week). Close % and the wagers themselves are not in it.
+//   RIDDMANIA       new revenue in the seed week (with the seed it gives), each month, and in all. No bracket.
+//   RIDDTOBER FEST  new revenue by week; 1st / 2nd / 3rd each week and the RIDDCOIN that pays.
+//   GOLDEN PHONE    new revenue for the year against the $750,000 minimum.
+// "New revenue" = contract value of non-renewal sales, add-ons in (his rule, Dec 9). The number is what has been
+// serviced; revenue sold and still waiting on service is shown under it as pending.
+// → { loaded, cols: [label], rows: [{ name, cells: [{ t, sub, tone }], total, totalSub }], totalLabel } | null
+function officeCompBoard(k, dept, year, now) {
+  if (dept !== 'is' || k === 'riddtopia' || k === 'riddmas') return null;
+  const c = OFFICE_COMPS.find(x => x.k === k); if (!c && k !== 'annual') return null;
+  const D = c ? officeCompDates(c, dept, year) : { start: new Date(year, 0, 1), end: new Date(year, 11, 31), seed: null };
+  const from = officeCompIso(D.seed || D.start), to = officeCompIso(D.end), S = officeCompSales(from, to);
+  if (!S.loaded) return { loaded: false };
+  const usd = (n) => '$' + Math.round(n || 0).toLocaleString('en-US'), reps = officeCompReps(S.rows), isNew = (r) => !r.ren;
+  const sum = (xs) => xs.reduce((t, r) => t + r.rev, 0), of = (rep, a, b) => S.rows.filter(r => r.rep === rep && r.day >= a && r.day <= b);
+  const money = (xs) => { const done = sum(xs.filter(r => r.serviced)), all = sum(xs); return { v: done, t: usd(done), sub: all - done > 0.5 ? '+' + usd(all - done) + ' pending' : '' }; };
+  const weeks = c && c.weeks ? Array.from({ length: c.weeks }, (_, i) => [officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + i * 7)), officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + i * 7 + 6))]) : [];
+  const named = (p, o) => Object.assign({ name: p.full_name || 'Rep' }, o), byTotal = (a, b) => b.sort - a.sort || String(a.name).localeCompare(String(b.name));
+  if (k === 'madness') { const rows = reps.map(p => { const all = money(of(p.id, from, to).filter(isNew)); return named(p, { cells: weeks.map(([a, b]) => money(of(p.id, a, b).filter(isNew))), total: all.t, totalSub: all.sub, sort: all.v }); }).sort(byTotal);
+    return { loaded: true, cols: weeks.map((_, i) => 'Week ' + (i + 1)), rows, totalLabel: 'New revenue' }; }
+  if (k === 'riddtober') { const PAY = [200000, 100000, 50000];
+    const per = reps.map(p => ({ p, w: weeks.map(([a, b]) => money(of(p.id, a, b).filter(isNew))) }));
+    weeks.forEach((_, i) => { per.filter(x => x.w[i].v > 0).sort((a, b) => b.w[i].v - a.w[i].v).slice(0, 3).forEach((x, n) => { x.w[i].tone = n === 0 ? 'good' : 'place'; x.w[i].sub = ['1st', '2nd', '3rd'][n] + (x.w[i].sub ? ' · ' + x.w[i].sub : ''); x.w[i].rc = PAY[n]; }); });
+    const rows = per.map(x => { const rc = x.w.reduce((t, w) => t + (w.rc || 0), 0); return named(x.p, { cells: x.w, total: rc.toLocaleString('en-US'), totalSub: '', sort: rc * 1e9 + x.w.reduce((t, w) => t + w.v, 0) }); }).sort(byTotal);
+    return { loaded: true, cols: weeks.map((_, i) => 'Week ' + (i + 1)), rows, totalLabel: 'RC won' }; }
+  if (k === 'lasriddas') { const cols = [], make = [];
+    weeks.forEach(([a, b], i) => { for (const [h, fn] of [['ACV', (xs) => { const s = xs.filter(r => isNew(r) && !r.ots && !r.addon); return { v: s.length ? sum(s) / s.length : 0, need: 850, f: usd }; }],
+        ['New rev', (xs) => ({ v: sum(xs.filter(isNew)), need: 25000, f: usd })], ['Outbound', (xs) => ({ v: xs.filter(r => /renewal\s*-\s*outbound/i.test(r.src)).length, need: 10, f: String })],
+        ['Sent. + Pest', (xs) => { const a2 = new Set(xs.filter(r => /sentricon/i.test(r.svc)).map(r => r.cust)), b2 = new Set(xs.filter(r => /pest/i.test(r.svc)).map(r => r.cust)); return { v: [...a2].filter(x => x && b2.has(x)).length, need: 3, f: String }; }]]) {
+      cols.push('Wk ' + (i + 1) + ' · ' + h); make.push((rep) => { const all = of(rep, a, b), m = fn(all), mS = fn(all.filter(r => r.serviced)); return { v: m.v, t: m.f(m.v), tone: mS.v > m.need ? 'good' : m.v > m.need ? 'wait' : '', hit: mS.v > m.need }; }); } });
+    const rows = reps.map(p => { const cells = make.map(f => f(p.id)), n = cells.filter(x => x.hit).length; return named(p, { cells, total: String(n), totalSub: '', sort: n * 1e9 + cells.reduce((t, x, i) => t + (i % 4 === 1 ? x.v : 0), 0) }); }).sort(byTotal);
+    return { loaded: true, cols, rows, totalLabel: 'Metrics hit', noPodium: !rows.some(r => r.total !== '0') }; }
+  if (k === 'riddmania') { const seedTo = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() - 1)), s0 = officeCompIso(D.start);
+    const m1End = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 0)), m2Start = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1));
+    const mName = (d) => d.toLocaleDateString('en-US', { month: 'long' });
+    const per = reps.map(p => ({ p, seed: money(of(p.id, from, seedTo).filter(isNew)), a: money(of(p.id, s0, m1End).filter(isNew)), b: money(of(p.id, m2Start, to).filter(isNew)), all: money(of(p.id, s0, to).filter(isNew)) }));
+    if (per.some(x => x.seed.v > 0)) per.slice().sort((x, y) => y.seed.v - x.seed.v).forEach((x, i) => { x.seed.sub = 'seed ' + (i + 1) + (x.seed.sub ? ' · ' + x.seed.sub : ''); });
+    const rows = per.map(x => named(x.p, { cells: [x.seed, x.a, x.b], total: x.all.t, totalSub: x.all.sub, sort: x.all.v })).sort(byTotal);
+    return { loaded: true, cols: ['Seed round', mName(D.start), mName(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1))], rows, totalLabel: 'New revenue' }; }
+  if (k === 'annual') { const MIN = 750000;
+    // Pacer (per Isaac, Dec 9: "on golden phone can you include a pacer bar?"): the bar is serviced new revenue against
+    // the $750,000 minimum; the tick is where an even pace through the year puts a rep today (minimum x share of the
+    // year gone). Even pace is Claude's reading, not a target Isaac set; a past year's tick sits at the end.
+    const n0 = now || new Date(), y0 = new Date(year, 0, 1), y1 = new Date(year + 1, 0, 1);
+    const frac = Math.max(0, Math.min(1, (new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() + 1) - y0) / (y1 - y0))), paceAt = MIN * frac;
+    const rows = reps.map(p => { const all = money(of(p.id, from, to).filter(isNew)), gap = all.v - paceAt;
+      return named(p, { cells: [{ t: all.v >= MIN ? 'Qualified' : usd(MIN - all.v) + ' to go', tone: all.v >= MIN ? 'good' : '',
+        sub: all.v >= MIN ? '' : (gap >= 0 ? usd(gap) + ' ahead of pace' : usd(-gap) + ' behind pace'), bar: { pct: Math.max(0, Math.min(1, all.v / MIN)), pace: frac, ok: gap >= 0 } }], total: all.t, totalSub: all.sub, sort: all.v }); }).sort(byTotal);
+    return { loaded: true, cols: ['Pace to the $750,000 minimum'], wide: true, rows, totalLabel: 'New revenue' }; }
+  return null;
+}
+// The live numbers for the page. null when it is not Inside Sales; { loaded: false } until the FieldRoutes sales set is in.
+function riddmasBoard(dept, year, now) {
+  if (dept !== 'is') return null;
+  const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return null;
+  const D = officeCompDates(c, dept, year), days = riddmasDays(D.start), today = officeCompIso(now || new Date());
+  const S = officeCompSales(days[0], days[days.length - 1]); if (!S.loaded) return { loaded: false, days };
+  const rows = S.rows;
+  const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && ['rep_office', 'rep_office_lead'].includes(String(p.role || '')));
+  const rcOf = (n) => n <= 5 ? 25000 : 50000;
+  const scored = riddmasScore(rows, reps.map(p => p.id), days, today, rcOf).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
+    .sort((a, b) => b.rc - a.rc || b.rcPending - a.rcPending || String(a.name).localeCompare(String(b.name)));
+  return { loaded: true, days, today, rows: scored, sales: rows, start: D.start, end: D.end };
+}
+// One row of posters as a timeline (per Isaac, Dec 9: "since we can fit all the competitions in one row ... display
+// like a timeline with dates above the cards"; then, of three mockups, "i like the dates on a rail but just have one
+// rail across the top is all we need"). Over each poster: its start date, and a dot on one rail that runs the row.
+// The rail is dark up to today and faint after it. cells: [{ label, at: 'past' | 'now' | 'next', color, node }].
+// Columns for a row of cards that sits under the rail: each card as wide as the rail's (per Isaac, Dec 9: "the off
+// calendar competitions should be the same size as the all competitions section").
+function compRowCols(n, min) { n = Math.max(1, n || 1); return 'repeat(auto-fill, minmax(max(' + (min || 118) + 'px, calc((100% - ' + ((n - 1) * 10) + 'px) / ' + n + ')), 1fr))'; }
+// ...and as tall (per Isaac, Dec 9: "the bottom cards still need to match size of the top cards"). The rail's cards
+// stretch to the tallest one, so the row under it is given that height once the page is laid out, and again on resize.
+function compRowMatchHeight(row, sel) {
+  if (!row) return row;
+  const fit = () => { const root = row.parentElement, rail = root && root.querySelector('[data-comp-timeline]'); if (!rail) return;
+    let h = 0; rail.querySelectorAll(sel).forEach(n => { h = Math.max(h, n.getBoundingClientRect().height); });
+    if (h > 0) row.querySelectorAll(sel).forEach(n => { n.style.minHeight = Math.round(h) + 'px'; }); };
+  requestAnimationFrame(() => { fit(); setTimeout(fit, 400); });   // again once the display font has loaded
+  const onR = () => { if (!row.isConnected) { window.removeEventListener('resize', onR); return; } fit(); }; window.addEventListener('resize', onR);
+  return row;
+}
+function compTimelineRow(cells, min, attrs, now) {
+  const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" }, GAP = 10;
+  // Where today falls on the rail (per Isaac, Dec 9: "put a star of 'Where we are at today' in the year"): in the
+  // stretch that starts at the last card already begun, as far along it as today is between that card's start and the
+  // next card's start (for the last card, its own end). The rail is dark up to the star. Before the first card it sits at the start of the rail.
+  const off = now === false;   // another year is on screen: no star; finished cards are dark, the rest faint
+  const n0 = now || new Date(), today = new Date(n0.getFullYear(), n0.getMonth(), n0.getDate()).getTime();
+  let at = -1; if (!off) cells.forEach((c, i) => { if (c.start != null && +c.start <= today) at = i; });
+  const frac = at < 0 ? 0 : (() => { const a = +cells[at].start, nx = cells.slice(at + 1).find(c => c.start != null), b = nx ? +nx.start : (cells[at].end != null ? +cells[at].end + 864e5 : a + 864e5);
+    return Math.max(0, Math.min(1, b > a ? (today - a) / (b - a) : 1)); })();
+  // Today is before the first card (Sales Reps out of season): the star sits at the very start of the rail, and the
+  // first card's dot moves in beside it, so the star is always on the rail (per Isaac, Dec 9).
+  const before = !off && at < 0 && cells.some(c => c.start != null);
+  const star = () => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('viewBox', '0 0 20 20'); sv.setAttribute('width', 24); sv.setAttribute('height', 24); sv.setAttribute('aria-hidden', 'true');
+    const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', 'M10 1.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L10 14.6 4.9 17.4 6 11.6 1.7 7.6l5.8-.7z'); pa.setAttribute('fill', 'var(--accent)'); pa.setAttribute('stroke', 'var(--bg, #fff)'); pa.setAttribute('stroke-width', '1.5'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
+  return el('div', Object.assign({ 'data-comp-timeline': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(' + (min || 118) + 'px, 100%), 1fr))', columnGap: GAP + 'px', rowGap: '18px', minWidth: '0' } }, attrs || {}),
+    ...cells.map((c, i) => { const fill = off ? (c.at === 'next' ? 0 : 1) : at < 0 ? 0 : i < at ? 1 : i === at ? frac : 0;
+      return el('div', { class: 'flex flex-col', 'data-at': c.at, style: { minWidth: '0' } },
+        el('div', { class: 'uppercase tabular-nums truncate', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: c.at === 'now' ? 'var(--text)' : 'var(--text-muted)', fontWeight: c.at === 'now' ? '700' : '400', marginBottom: '6px' }, MONOF) }, c.label || ' '),
+        el('div', { style: { position: 'relative', height: '10px', marginBottom: '8px', marginRight: i === cells.length - 1 ? '0' : '-' + GAP + 'px' } },
+          el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: '0', right: '0', top: '4px', height: '2px', background: 'var(--border-2)' } }),
+          fill > 0 ? el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: '0', width: (fill * 100) + '%', top: '4px', height: '2px', background: 'var(--text)' } }) : null,
+          el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: before && i === 0 ? '30px' : '0', top: '0', width: '10px', height: '10px', borderRadius: '50%', boxSizing: 'border-box', border: '2px solid ' + c.color, background: c.at === 'next' ? 'var(--bg, #fff)' : c.color } }),
+          i === at || (before && i === 0) ? el('div', { 'data-comp-today': '1', role: 'img', 'aria-label': 'Today', title: 'Today · ' + new Date(today).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            style: { position: 'absolute', top: '-7px', left: before ? '0' : 'max(14px, calc(' + (frac * 100) + '% - 12px))', width: '24px', height: '24px', zIndex: '1' } }, star()) : null),
+        c.node); }));
+}
 function officeCompsCalendar() {
   const me = state.profile || {}, role = String(me.role || '');
   const admin = typeof isAdminRole === 'function' && isAdminRole(role);
+  if (admin && !state._ocDept) { try { const d = localStorage.getItem('ridd_comps_dept'); if (d === 'loy' || d === 'is') state._ocDept = d; } catch (e) { /* private mode */ } }   // remembered across a refresh, like the tab
   const dept = admin ? (state._ocDept === 'loy' ? 'loy' : 'is') : /loyalty/.test(role) ? 'loy' : 'is';
   const focus = String(state._ocFocus || '');
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -674,53 +906,250 @@ function officeCompsCalendar() {
   const muted = { color: 'var(--text-muted)' };
   const fmtD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const repsN = (state.allProfiles || []).filter(p => p && p.is_active !== false && (dept === 'loy' ? ['rep_loyalty', 'rep_loyalty_lead'] : ['rep_office', 'rep_office_lead']).includes(String(p.role || ''))).length;
-  const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : muted, onclick: () => { if (cur !== k) { set(k); mountApp(); } } }, l)));
+  const seg = (opts, cur, set) => el('div', { class: 'inline-flex border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : muted, onclick: () => { if (cur !== k) { set(k); mountApp(); } } }, l)));
   const chip = (t, bg, fg) => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-black whitespace-nowrap', style: { background: bg, color: fg } }, t);
   const list = (items) => items.length ? el('ul', { class: 'text-[12px] flex flex-col gap-0.5', style: { paddingLeft: '16px', listStyle: 'disc' } }, ...items.map(t => el('li', {}, t))) : null;
-  const card = (c) => {
-    const D = officeCompDates(c, dept, year), color = dept === 'loy' && c.colorLoy ? c.colorLoy : c.color;
-    const live = today >= D.start && today <= D.end, done = today > D.end, seeding = D.seed && today >= D.seed && today < D.start;
-    const prizes = Array.isArray(c.prizes) ? c.prizes : c.prizes[dept], max = typeof c.max === 'object' ? c.max[dept] : c.max;
-    const rules = [...(c.rules.both || []), ...(c.rules[dept] || [])];
+  // After a competition ends (per Isaac, Dec 10): "we generally give a trailing week on everything from the competition
+  // ending to get accounts serviced to hit the metrics", then "once a competition finalizes, we need to lock the
+  // information for that competition." So: ended → TRAILING WEEK for OFFICE_COMP_TRAIL_DAYS days → FINAL. When one
+  // goes final its name, dates, rules and prizes are saved as they stood (admin rule "officeCompFinal", by year and
+  // department), and the card is drawn from that copy from then on, so a later change to the competition (a rename,
+  // new prizes, new rules for next year) never rewrites a year that is finished. The copy is written the first time
+  // an admin opens the page after it goes final.
+  const finalStore = ((typeof _adminRules === 'function' && _adminRules()) || {}).officeCompFinal || {}, toLock = [];
+  const card = (c0) => {
+    const D0 = officeCompDates(c0, dept, year), finalOn = new Date(D0.end.getFullYear(), D0.end.getMonth(), D0.end.getDate() + OFFICE_COMP_TRAIL_DAYS);
+    const isFinal = today > finalOn, lockKey = dept + ':' + c0.k, snap = isFinal ? ((finalStore[String(year)] || {})[lockKey] || null) : null;
+    const flat = { n: c0.n, blurb: c0.blurb, rules: [...(c0.rules.both || []), ...(c0.rules[dept] || [])], prizes: Array.isArray(c0.prizes) ? c0.prizes : c0.prizes[dept], prizeNote: c0.prizeNote || '', max: typeof c0.max === 'object' ? c0.max[dept] : c0.max, pool: c0.pool || 0, start: officeCompIso(D0.start), end: officeCompIso(D0.end) };
+    if (isFinal && !snap && admin) toLock.push([lockKey, Object.assign({ at: officeCompIso(today) }, flat)]);
+    const L = snap || flat, c = Object.assign({}, c0, { n: L.n, blurb: L.blurb, prizeNote: L.prizeNote, pool: L.pool });
+    const D = snap ? { start: officeCompDay(snap.start), end: officeCompDay(snap.end), seed: D0.seed } : D0, color = dept === 'loy' && c.colorLoy ? c.colorLoy : c.color;
+    const live = today >= D.start && today <= D.end, done = today > D.end, trailing = done && !isFinal, seeding = D.seed && today >= D.seed && today < D.start;
+    const prizes = L.prizes, max = L.max;
+    const rules = L.rules;
     // Bracket sized to the active reps: next power of two, byes to the top seeds.
     const br = c.bracket && repsN > 1 ? (() => { let size = 1; while (size < repsN) size *= 2; return { size, byes: size - repsN, rounds: Math.log2(size) }; })() : null;
     const grid = c.bingo && c.bingo[dept] ? el('details', { class: 'mt-1' }, el('summary', { class: 'text-[11px] font-bold cursor-pointer', style: { color: 'var(--accent)' } }, 'Bingo cards'),
       ...c.bingo[dept].map((sq, w) => el('div', { class: 'mt-2' }, el('div', { class: 'text-[10px] uppercase tracking-wider font-bold mb-1', style: muted }, 'Week ' + (w + 1)),
         el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '3px' } }, ...sq.map(t => el('div', { class: 'text-[9px] text-center rounded', style: { padding: '5px 3px', lineHeight: '1.15', background: t === 'FREE' ? color : 'var(--card-2)', color: t === 'FREE' ? '#1d1d1d' : 'var(--text)', fontWeight: t === 'FREE' ? '900' : '500', border: '1px solid var(--border)' } }, t)))))) : null;
     const dayBefore = new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() - 1);
-    return el('div', { class: 'card overflow-hidden flex flex-col', style: { minWidth: '0', opacity: done && focus !== c.k ? '.6' : '1', boxShadow: focus === c.k ? 'inset 0 0 0 3px var(--text)' : undefined } },
-      el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: color, color: '#1d1d1d' } },
-        el('div', { class: 'text-sm font-black tracking-wide flex-1' }, c.n),
-        live ? chip('LIVE', '#1d1d1d', '#fff') : seeding ? chip('SEED ROUND', '#1d1d1d', '#fff') : done ? chip('DONE', 'rgba(29,29,29,.2)', '#1d1d1d') : null),
-      el('div', { class: 'p-4 flex flex-col gap-2 flex-1' },
-        el('div', { class: 'text-[12px] font-bold tabular-nums' }, fmtD(D.start) + ' – ' + fmtD(D.end) + ', ' + D.start.getFullYear(), D.seed ? el('span', { class: 'font-normal', style: muted }, ' · seed round ' + fmtD(D.seed) + ' – ' + fmtD(dayBefore)) : null),
-        el('div', { class: 'text-[12px]', style: muted }, c.blurb),
-        br ? el('div', { class: 'text-[12px]' }, el('b', {}, repsN + ' active reps'), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
-        list(rules), grid,
-        el('div', { class: 'mt-auto pt-2 border-t flex flex-col gap-0.5', style: { borderColor: 'var(--border)' } },
-          ...prizes.map(([a, b]) => el('div', { class: 'flex items-baseline justify-between gap-3 text-[12px]' }, el('span', { style: muted }, a), el('b', { class: 'tabular-nums' }, b))),
-          el('div', { class: 'text-[10px]', style: muted }, (c.prizeNote ? c.prizeNote + ' · ' : '') + 'up to ' + fmt.usd0(max) + ' a rep' + (c.pool ? ' · ' + fmt.usd0(c.pool) + ' in all' : '')))));
+    const status = live ? 'LIVE' : seeding ? 'SEED ROUND' : trailing ? 'TRAILING WEEK' : done ? (snap ? 'FINAL · LOCKED' : 'FINAL') : '';
+    const statusTip = trailing ? 'It has ended. Accounts sold in it can still be serviced through ' + fmtD(finalOn) + ' to count.' : snap ? 'Final. Locked ' + fmtD(officeCompDay(snap.at)) + ': its name, dates, rules and prizes are kept as they stood.' : '';
+    const dates = fmtD(D.start) + ' – ' + fmtD(D.end);
+    const prizeBlock = () => el('div', { class: 'pt-2 border-t flex flex-col gap-0.5', style: { borderColor: 'var(--border)' } },
+      ...prizes.map(([a, b]) => el('div', { class: 'flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]' }, el('span', { style: muted }, a), el('b', { class: 'tabular-nums' }, b))),
+      el('div', { class: 'text-[10px]', style: muted }, (c.prizeNote ? c.prizeNote + ' · ' : '') + 'up to ' + fmt.usd0(max) + ' a rep' + (c.pool ? ' · ' + fmt.usd0(c.pool) + ' in all' : '')));
+    // What the card used to carry: dates, the one-line blurb, the bracket size, the rules, the bingo cards, the prizes.
+    const body = (noDays) => [
+      el('div', { class: 'text-[12px] font-bold tabular-nums' }, dates + ', ' + D.start.getFullYear(), trailing ? el('span', { class: 'font-normal', style: muted }, ' · final ' + fmtD(new Date(finalOn.getFullYear(), finalOn.getMonth(), finalOn.getDate() + 1))) : null, D.seed ? el('span', { class: 'font-normal', style: muted }, ' · seed round ' + fmtD(D.seed) + ' – ' + fmtD(dayBefore)) : null),
+      el('div', { class: 'text-[12px]', style: muted }, c.blurb),
+      br ? el('div', { class: 'text-[12px]' }, el('b', {}, repsN + ' active reps'), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
+      list(noDays ? rules.filter(t => !/^Day \d+ · /.test(t)) : rules), grid, prizeBlock()];
+    return { k: c.k, n: c.n, c, color, D, dates, live, done, trailing, seeding, status, statusTip, top: prizes && prizes[0] ? prizes[0][1] : '', sub: 'up to ' + fmt.usd0(max) + ' a rep', rules, body };
   };
   const A = OFFICE_COMP_ANNUAL[dept];
-  const annual = el('div', { class: 'card overflow-hidden flex flex-col', style: { minWidth: '0', boxShadow: focus === 'annual' ? 'inset 0 0 0 3px var(--text)' : undefined } },
-    el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: A.color, color: '#1d1d1d' } }, el('div', { class: 'text-sm font-black tracking-wide flex-1' }, A.n), chip('ALL YEAR', 'rgba(29,29,29,.2)', '#1d1d1d')),
-    el('div', { class: 'p-4 flex flex-col gap-2 flex-1' }, el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
-      el('div', { class: 'mt-auto pt-2 border-t flex items-baseline justify-between gap-3 text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months'))));
-  const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]);
+  const annual = { k: 'annual', n: A.n, color: A.color, dates: 'January – December', live: false, done: false, status: 'ALL YEAR', statusTip: '', top: '$300 a month', sub: 'for 12 months', rules: A.rules,
+    body: () => [el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
+      el('div', { class: 'pt-2 border-t flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months'))] };
+  const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]), items = [...ordered.map(card), annual];
+  // ── Layout (per Isaac, Dec 9: "i actually really like the poster tiles from A but then i like the live hero. Lets
+  // do that combination") ── the live competition is one big card on top (the next one up when nothing is live, this
+  // year only); every competition is a small poster under it: status, name, dates, top prize. The rules, bingo cards
+  // and prize table that used to fill each card open under the posters when one is clicked.
+  const HEADF = { fontFamily: 'var(--font-display)', letterSpacing: '.01em', textTransform: 'uppercase', fontWeight: '400' };
+    // The look of the old "Built to break records" poster, kept (per Isaac, Dec 9: "i do like the font and the vibes
+    // ... lets try to incorporate that into all the departments"): the display face set huge and tight, numbered mono
+    // labels ("01 / Live now"), mono dates, square corners.
+    const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+    const eyebrow = (t) => el('div', { class: 'text-[11px] uppercase', 'data-comp-eyebrow': '1', style: Object.assign({ letterSpacing: '.22em', color: 'var(--text-muted)' }, MONOF) }, t);
+  const onColor = (t, strong) => el('span', { class: 'px-1.5 py-0.5 font-bold whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
+  const thisYear = year === now.getFullYear();
+  const heroIt = items.find(x => x.live) || (thisYear ? items.filter(x => x.D && today < x.D.start).sort((a, b) => a.D.start - b.D.start)[0] : null) || null;
+  const tile = (x) => { const on = focus === x.k, isHero = heroIt && heroIt.k === x.k;
+    return el('button', { type: 'button', 'data-oc-tile': x.k, 'aria-pressed': on ? 'true' : 'false', title: x.statusTip || '', class: 'text-left flex flex-col',
+      style: { minWidth: '0', minHeight: '138px', borderRadius: '0', flex: '1 1 auto', padding: '12px', gap: '5px', background: x.color, color: '#FFFFFF', cursor: 'pointer', opacity: x.done && !on ? '.45' : '1',
+        boxShadow: on ? 'inset 0 0 0 3px var(--text), inset 0 0 0 5px #FFFFFF' : x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined },   /* rings drawn inside the card, so every card keeps the same left edge as the big card */
+      onclick: () => { state._ocFocus = on ? '' : x.k; mountApp(); } },
+      x.status ? el('span', { 'data-oc-final': x.status === 'FINAL · LOCKED' ? 'locked' : x.status === 'FINAL' ? 'open' : null, class: 'self-start' }, onColor(x.status, x.live)) : el('span', { class: 'self-start' }, onColor(isHero ? 'UP NEXT' : 'UPCOMING')),
+      el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.n),
+      el('span', { class: 'tabular-nums', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates),
+      el('span', { class: 'mt-auto font-bold', style: { fontSize: '12px', lineHeight: '1.2' } }, x.top),
+      el('span', { style: { fontSize: '10px', opacity: '.85' } }, x.sub)); };
+  const hero = (() => { const x = heroIt; if (!x) return null;
+    const L = x.live ? (officeCompsLive([dept], now).find(v => v.c.k === x.k) || null) : null;
+    const startsIn = !x.live ? Math.round((x.D.start - today) / 864e5) : 0;
+    const dayN = L && x.c.days ? Number((/(\d+) of/.exec(L.at) || [])[1]) || 0 : 0, isDayNow = !!(L && /^Day /.test(L.at));
+    const days = x.c.days ? x.rules.map(t => /^Day (\d+) · (.*) · ([\d,]+ RC)$/.exec(t)).filter(Boolean) : [];
+    const right = days.length ? [el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Daily targets'),
+        el('div', { class: 'flex flex-col' }, ...days.map(m => { const n = Number(m[1]), cur = x.live && isDayNow && n === dayN, past = x.live && (n < dayN || (!isDayNow && n <= dayN));
+          return el('div', { 'data-oc-day': String(n), 'aria-current': cur ? 'true' : null, class: 'flex items-baseline gap-2 text-[12px] rounded', style: { padding: '3px 6px', background: cur ? 'var(--card-2)' : 'transparent', fontWeight: cur ? '800' : '400', color: past ? 'var(--text-muted)' : 'var(--text)' } },
+            el('span', { class: 'tabular-nums shrink-0', style: { width: '44px' } }, cur ? 'Today' : 'Day ' + n), el('span', { class: 'flex-1 min-w-0' }, m[2]), el('span', { class: 'tabular-nums shrink-0' }, m[3])); }))]   /* the rules line and prize table under the days are gone (per Isaac, Dec 9): the RC is on every day and the most a rep can win is on the left */
+      : x.body().slice(1);
+    return el('div', { 'data-oc-hero': x.k, class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', minWidth: '0' } },
+      el('div', { class: 'flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px' } },
+        el('span', { class: 'self-start' }, onColor(x.live ? 'LIVE' + (L ? ' · ' + L.at.toUpperCase() : '') : startsIn === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + startsIn + ' DAYS', true)),
+        el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.n),
+        L && L.line ? el('div', { class: 'font-bold', style: { fontSize: '16px' } }, 'Today: ' + L.line) : el('div', { class: 'font-bold', style: { fontSize: '15px' } }, x.c.blurb),
+        el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '12px', opacity: '.85' }, MONOF) }, x.dates + ', ' + x.D.start.getFullYear() + ' · ' + x.top + ' · ' + x.sub),
+        x.c.days ? el('div', { class: 'flex mt-auto', style: { gap: '5px' }, 'aria-hidden': 'true' }, ...Array.from({ length: x.c.days }, (_, i) => el('i', { style: { flex: '1', height: '8px', borderRadius: '4px',
+          background: !x.live ? 'rgba(255,255,255,.28)' : (isDayNow && i + 1 === dayN) ? '#F2C230' : i + 1 <= dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null),
+      el('div', { class: 'flex flex-col gap-2', style: { padding: '16px 18px', minWidth: '0' } }, ...right)); })();
+  // RIDDMAS day-by-day (Inside Sales): shown while it is the big card, and when its poster is open.
+  const rmShow = dept === 'is' && ((heroIt && heroIt.k === 'riddmas' && heroIt.live) || focus === 'riddmas' || (items.find(x => x.k === 'riddmas') || {}).trailing);
+  const rmTable = (() => { if (!rmShow) return null; const B = riddmasBoard(dept, year, now); if (!B) return null;
+    const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45';
+    const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', 'RIDD Package', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
+    // The marks are drawn (per Isaac, Dec 9: the typed x "looks a little janky"), so they are the same in every font.
+    const mark = (kind, col, size) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), z = size || 14; sv.setAttribute('viewBox', '0 0 16 16'); sv.setAttribute('width', z); sv.setAttribute('height', z); sv.setAttribute('aria-hidden', 'true'); sv.style.display = 'inline-block'; sv.style.verticalAlign = 'middle';
+      const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
+    const G = '#1E6B45', A = '#B45309', X = '#B91C1C';
+    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS · day by day'),
+      ...[['check', 'hit and serviced', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
+    if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
+    const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
+    // Every day that has happened opens its sales (per Isaac, Dec 9: "make all of these drilldowns so we can see their
+    // contributions to each day"). A day met on sold accounts that are still waiting on service is a check too, in amber.
+    const cell = (x, isToday, r, i) => { const prog = x.money ? fmt.usd0(x.v) : x.v + '/' + x.need;
+      const inner = x.st === 'hit' ? mark('check', G) : x.st === 'pending' ? mark('check', A)
+        : x.st === 'open' ? el('span', { class: 'tabular-nums', style: { color: 'var(--text)' } }, prog) : x.st === 'miss' ? (x.v > 0 ? el('span', { class: 'tabular-nums', style: { color: X } }, prog) : mark('x', X, 12)) : el('span', { style: { color: 'var(--border-2)' } }, '·');
+      const tip = x.st === 'future' ? '' : (x.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (x.money ? fmt.usd0(x.vS) : x.vS) + ' serviced · click for the sales';
+      if (x.st === 'future') return el('div', { 'data-st': x.st, class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, inner);
+      return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-haspopup': 'dialog', class: 'text-center text-[12px]', title: tip,
+        style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
+    // The sales behind one rep's day: which ones count toward the target, and which are serviced.
+    // A pop-up box, not a table under the table (per Isaac, Dec 9). Closes on the x, a click outside it, or Esc.
+    const openDay = (r, i) => { const drill = { rep: r.rep, i }, T = RIDDMAS_IS_TARGETS[i]; if (!T) return;
+      const overlay = el('div', { class: 'modal-overlay', 'data-oc-drill-overlay': '1' }), shut = () => { overlay.remove(); document.removeEventListener('keydown', onKey); }, onKey = (e) => { if (e.key === 'Escape' || !overlay.isConnected) shut(); };
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) shut(); }); document.addEventListener('keydown', onKey);
+      const x = r.cells[drill.i], list = B.sales.filter(v => v.rep === drill.rep && v.day === B.days[drill.i]).sort((a, b) => b.rev - a.rev);
+      const counts = (v) => T.money ? true : T.hit(v);
+      const dc = '84px minmax(120px, 1.2fr) minmax(140px, 1.6fr) 96px 80px 70px 110px 84px', hd = (t, rt) => el('div', { class: 'text-[10px] uppercase font-bold' + (rt ? ' text-right' : ''), style: Object.assign({ letterSpacing: '.06em' }, muted) }, t);
+      const dName = officeCompDay(B.days[drill.i]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      overlay.append(el('div', { 'data-oc-drill': drill.rep + ':' + drill.i, role: 'dialog', 'aria-modal': 'true', class: 'card w-full max-w-4xl my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)', padding: '6px 4px 8px' } },
+        el('div', { class: 'flex items-center gap-2 flex-wrap px-4 pt-3 pb-2' },
+          el('div', { class: 'flex-1 min-w-0 text-[13px] font-bold' }, r.name + ' · Day ' + (drill.i + 1) + ' · ' + short[drill.i] + ' · ' + dName),
+          el('span', { class: 'text-[12px] tabular-nums', style: muted }, (T.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (T.money ? fmt.usd0(x.vS) : x.vS) + ' serviced'),
+          el('button', { type: 'button', class: 'rounded-lg border px-2 py-0.5 text-[11px] font-bold', 'aria-label': 'Close', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, onclick: shut }, '✕')),
+        list.length ? el('div', { style: { overflowX: 'auto' } }, el('div', { class: 'px-4 pb-3', style: { minWidth: '820px' } },
+          el('div', { class: 'grid gap-x-3 pb-1', style: { gridTemplateColumns: dc, borderBottom: '1px solid var(--border)' } }, hd('Customer #'), hd('Customer'), hd('Service'), hd('Contract value', true), hd('Initial', true), hd('Term', true), hd('Serviced'), hd('Counts')),
+          ...list.map(v => el('div', { class: 'grid gap-x-3 items-center text-[12px]', style: { gridTemplateColumns: dc, borderBottom: '1px solid var(--border)', padding: '5px 0', opacity: counts(v) ? '1' : '.6' } },
+            el('div', { class: 'tabular-nums' }, v.cust || '—'), el('div', { class: 'truncate' }, v.custName || '—'),
+            el('div', { class: 'truncate', title: v.svc }, (v.svc || '—') + (v.addon ? ' · add-on' : v.ren ? ' · renewal' : '') + (v.combo ? ' + Mosquito' : '')),
+            el('div', { class: 'tabular-nums text-right' }, fmt.usd0(v.rev)), el('div', { class: 'tabular-nums text-right' }, v.addon ? '—' : fmt.usd0(v.init)), el('div', { class: 'tabular-nums text-right' }, v.addon ? '—' : v.months > 1 ? v.months + ' mo' : 'one-time'),
+            el('div', { style: { color: v.serviced ? G : A, fontWeight: '700' } }, v.serviced ? 'Serviced' : 'Pending'),
+            el('div', {}, counts(v) ? mark('check', v.serviced ? G : A, 13) : el('span', { style: muted }, '—'))))))
+          : el('div', { class: 'px-4 pb-3 text-[12px]', style: muted }, 'No sales that day.')));
+      document.body.append(overlay); };
+    return el('div', { 'data-oc-riddmas': '1', class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
+      el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
+        el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
+          el('div', { class: 'px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
+          ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
+            el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.06em' }, d === B.today ? {} : muted) }, d === B.today ? 'Today' : 'Day ' + (i + 1)),
+            el('div', { class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, short[i]))),
+          el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
+        ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
+          el('div', { class: 'px-4 text-[12px] font-bold truncate' }, r.name),
+          ...r.cells.map((x, i) => cell(x, B.days[i] === B.today, r, i)),
+          el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
+            r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
+  // Drawn with the board kit the Sales Rep boards use (per Isaac, Dec 9: "follow a similar trend for office staff too"):
+  // a podium for the top three, then the ranked list. The numbers are officeCompBoard's, unchanged.
+  const boardOf = (x) => { const B = officeCompBoard(x.k, dept, year, now); if (!B) return null;
+    if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, 'Sales are still loading.');
+    const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length, w = n > 6 ? 70 : 96;
+    const cols = '40px minmax(130px, 1.3fr) repeat(' + n + ', minmax(' + (B.wide ? 240 : w) + 'px, ' + (B.wide ? '2.4fr' : '1fr') + ')) minmax(120px, 1fr)';
+    const pacer = (cl) => el('div', { 'data-oc-pacer': '1', title: 'Bar: serviced new revenue against the minimum. Tick: an even pace through the year, today.' },
+      el('div', { style: { position: 'relative', height: '10px', background: 'var(--card-2)' } }, el('div', { style: { height: '100%', width: (cl.bar.pct * 100) + '%', background: cl.tone === 'good' ? TONE.good : 'var(--cbc)' } }),
+        el('i', { style: { position: 'absolute', top: '-4px', bottom: '-4px', left: 'calc(' + (cl.bar.pace * 100) + '% - 1px)', width: '2px', background: 'var(--text)' } })),
+      el('div', { class: 'flex justify-between whitespace-nowrap', style: Object.assign({ fontSize: '11px', marginTop: '4px', gap: '10px' }, CB_MONO) }, el('span', { style: { fontWeight: cl.tone ? '700' : '400', color: TONE[cl.tone] || 'inherit' } }, cl.t), cl.sub ? el('span', { style: { color: cl.bar.ok ? TONE.good : TONE.wait } }, cl.sub) : null));
+    const lead = B.noPodium ? [] : B.rows.filter(r => (r.sort || 0) > 0).slice(0, 3);
+    return el('div', { 'data-oc-board': x.k }, cbWrap(x.color,
+      lead.length ? cbPodium(lead.map((r, i) => ({ rank: i + 1, name: r.name, sub: r.totalSub || '', big: r.total, label: B.totalLabel }))) : null,
+      B.rows.length ? cbTable(cols, ['#', 'Rep', ...B.cols.map(t => ({ t, align: B.wide ? 'l' : 'r' })), { t: B.totalLabel, align: 'r' }],
+        B.rows.map((r, i) => ({ cells: [cbRank(i + 1, i < 3 && (r.sort || 0) > 0), cbName(r.name),
+          ...r.cells.map(cl => cl.bar ? pacer(cl) : el('div', { 'data-tone': cl.tone || null }, cbNum(cl.t, { bold: !!cl.tone, color: TONE[cl.tone] || 'inherit' }), cl.sub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, cl.sub) : null)),
+          el('div', {}, cbNum(r.total, { bold: true, big: true }), r.totalSub ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: '#B45309' }, CB_MONO) }, r.totalSub) : null)] })), 300 + n * (B.wide ? 240 : w))
+        : el('div', { class: 'py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.'))); };
+  const focusIt = focus ? items.find(x => x.k === focus) : null;
+  const detail = focusIt && !(heroIt && heroIt.k === focusIt.k) ? el('div', { 'data-oc-detail': focusIt.k, class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderLeft: '6px solid ' + focusIt.color } },
+    el('div', { class: 'flex items-center gap-2 px-4 pt-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '20px', lineHeight: '1.05' }, HEADF) }, focusIt.n),
+      el('button', { type: 'button', class: 'rounded-lg border px-2 py-0.5 text-[11px] font-bold', 'aria-label': 'Close', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._ocFocus = ''; mountApp(); } }, '✕')),
+    (() => { const b = boardOf(focusIt); return b ? el('div', { class: 'px-4 pt-3' }, b) : null; })(),
+    el('div', { class: 'flex flex-col gap-2 px-4 pb-4 pt-3', style: { maxWidth: '760px' } }, ...focusIt.body())) : null;
+  // Save the copies for anything that went final since an admin last looked (once, after the cards are drawn).
+  const _lockOnce = state._ocLockTried || (state._ocLockTried = {}), _lockId = year + ':' + dept;   // one try a visit, so a copy that cannot be saved never loops the page
+  if (toLock.length && !_lockOnce[_lockId] && typeof _setAdminRule === 'function') { _lockOnce[_lockId] = true; const all = Object.assign({}, finalStore), Y = Object.assign({}, all[String(year)] || {}); toLock.forEach(([k, v]) => { Y[k] = v; }); all[String(year)] = Y;
+    setTimeout(() => { try { _setAdminRule('officeCompFinal', all); if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); mountApp(); } catch (e) { /* locks on the next visit */ } }, 0); }
+  const years = (() => { const cy = now.getFullYear(), ys = []; for (let y = Math.min(year, 2026); y <= Math.max(year, cy + 1); y++) ys.push(y); return ys; })();
   // No horizontal slider (per Isaac, Dec 1): the block never grows past its container, and long words break.
   return el('div', { class: 'flex flex-col gap-3', style: { minWidth: '0', maxWidth: '100%', overflowX: 'hidden', overflowWrap: 'anywhere' } },
     el('div', { class: 'flex items-center gap-3 flex-wrap' },
-      el('h2', { class: 'text-lg font-bold' }, (dept === 'loy' ? 'Loyalty' : 'Inside Sales') + ' competitions · ' + year),
-      el('span', { class: 'text-[11px] flex-1', style: muted }, 'Each one starts the first Monday of its month. 1,000 RC = $1.'),
-      admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
-      el('div', { class: 'inline-flex items-center gap-1' },
-        el('button', { class: 'rounded-lg border px-2 py-0.5 text-[12px] font-bold', style: { borderColor: 'var(--border-2)' }, 'aria-label': 'Previous year', onclick: () => { state._ocYear = year - 1; mountApp(); } }, '‹'),
-        el('button', { class: 'rounded-lg border px-2 py-0.5 text-[12px] font-bold', style: { borderColor: 'var(--border-2)' }, 'aria-label': 'Next year', onclick: () => { state._ocYear = year + 1; mountApp(); } }, '›'))),
-    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '12px', minWidth: '0' } }, ...ordered.map(card), annual));
+      // Back to the dashboard (per Isaac, Dec 10: "if they click on the competition they can click back to the sales
+      // dashboard"): shown when the page was opened from a live competition card, and takes them back where they were.
+      state._ocBack && state._ocBack !== 'competitions' && state._ocBack !== 'nrla' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' },
+        onclick: () => { const v = state._ocBack; state._ocBack = null; state._ocFocus = ''; state.view = v; mountApp(); } }, '\u2190 Dashboard') : null,
+      // The "Inside Sales competitions · 2026" title is gone (per Isaac, Dec 9: the switch and the year on the right
+      // already say it). The first section's label takes its place, so the row lines up with everything under it.
+      eyebrow('01 / ' + (hero ? (heroIt.live ? 'Live now' : 'Up next') : 'All competitions')),
+      el('span', { class: 'flex-1' }),   // the sentence that sat here is gone (per Isaac, Dec 10)
+      // The Inside Sales League is off the calendar; its page is one click from here.
+      dept === 'is' && state.view === 'nrla' ? el('button', { type: 'button', 'data-oc-league': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compsOfficeSel = 'isl'; state._compsLanding = false; mountApp(); } }, 'Inside Sales League') : null,
+      admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; try { localStorage.setItem('ridd_comps_dept', k); } catch (e) { /* private mode */ } state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
+      // A year dropdown in place of the two arrows (per Isaac, Dec 10): 2026, when the calendar began, through next year.
+      el('select', { 'data-oc-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
+        ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),
+    // One row (per Isaac, Dec 10: "make those cards small enough so they all fit on one row ... you can just make them
+    // vertically taller"): every card is narrow and as tall as it needs; on a screen too narrow for that they wrap.
+    hero, rmTable,
+    hero ? eyebrow('02 / All competitions') : null,
+    compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', start: x.D ? x.D.start : null, end: x.D ? x.D.end : null, color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }, year === now.getFullYear() ? now : false),
+    // The annual prize is not a date on the rail, so it sits on the next row down (per Isaac, Dec 9).
+    eyebrow((hero ? '03' : '02') + ' / All year'),
+    compRowMatchHeight(el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.filter(x => x.k !== 'annual').length), gap: '10px', minWidth: '0' } }, tile(annual)), '[data-oc-tile]'),
+    detail);
 }
 
 // The calendar competitions as entries for the Competitions landing page (Office Staff tab): this year's, in calendar
 // order, for the viewer's department — both departments for an admin. occ = { start, end } while one is live.
+// ── Live competitions on the Office Staff dashboard (per Isaac, Dec 10 2026) ──
+// "Once a competition is LIVE, those competitions make their way on to the sales dashboard so they are visible to the
+// reps. So RIDDMAS would be visible right now." A competition is live from its start date through its end date on
+// the calendar above. A rep sees their own department's; an admin sees both. Each one says where it is (day, week or
+// month of how many), when it ends, and for a day-by-day competition today's target. Nothing is scored here.
+function officeCompsLive(depts, now) {
+  now = now || new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), year = today.getFullYear(), out = [];
+  for (const d of depts) for (const c of OFFICE_COMPS) { const D = officeCompDates(c, d, year); if (today < D.start || today > D.end) continue;
+    const gone = Math.round((today - D.start) / 864e5); let at = '', line = '';
+    if (c.days) { let n = 0; for (let k = 0; k <= gone; k++) { const w = new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + k).getDay(); if (w >= 1 && w <= 5) n++; }
+      const wd = today.getDay() >= 1 && today.getDay() <= 5; at = wd ? 'Day ' + Math.min(n, c.days) + ' of ' + c.days : n + ' of ' + c.days + ' days done';
+      line = wd ? String(((c.rules && c.rules[d]) || [])[n - 1] || '').replace(/^Day \d+ \u00b7 /, '') : ''; }
+    else if (c.months) at = 'Month ' + Math.min(c.months, (today.getFullYear() - D.start.getFullYear()) * 12 + today.getMonth() - D.start.getMonth() + 1) + ' of ' + c.months;
+    else at = 'Week ' + Math.min(c.weeks, Math.floor(gone / 7) + 1) + ' of ' + c.weeks;
+    out.push({ c, dept: d, start: D.start, end: D.end, at, line }); }
+  return out;
+}
+function officeCompsLiveCard() {
+  const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
+  const live = officeCompsLive(admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is']); if (!live.length) return null;
+  const md = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const one = (x) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
+    // The click goes to 'nrla', the Competitions tab itself, so the Sales tabs are not carried along (per Isaac, Dec 10).
+    return el('button', { type: 'button', class: 'card text-left flex items-center min-w-0', 'data-live-comp': x.dept + ':' + x.c.k, title: x.c.blurb + ' Open it in Competitions.',
+      style: { flex: '1 1 320px', padding: '12px 16px', gap: '14px', borderLeft: '6px solid ' + color, cursor: 'pointer' },
+      onclick: () => { state._ocBack = state.view; state.view = 'nrla'; state._compsLanding = true; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
+      el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px', flex: '1 1 auto' } },
+        el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('span', { class: 'uppercase font-bold', style: { fontSize: '9px', letterSpacing: '.1em', padding: '2px 7px', background: color, color: '#1d1d1d' } }, 'Live'),
+          el('span', { class: 'font-black whitespace-nowrap', style: { fontSize: '15px', letterSpacing: '.01em' } }, x.c.n),
+          admin ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, x.dept === 'loy' ? 'Loyalty' : 'Inside Sales') : null),
+        x.line ? el('div', { class: 'text-[13px] font-semibold', style: { color: 'var(--text)' } }, 'Today: ' + x.line) : null),
+      el('div', { class: 'flex flex-col items-end shrink-0 tabular-nums', style: { gap: '2px' } },
+        el('span', { class: 'font-bold', style: { fontSize: '13px' } }, x.at),
+        el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'ends ' + md(x.end)))); };
+  return el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...live.map(one));
+}
 function officeCompsLanding() {
   const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
   const depts = admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is'];

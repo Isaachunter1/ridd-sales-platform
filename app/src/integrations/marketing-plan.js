@@ -369,7 +369,7 @@ const MKP_COMPS = [
   { k: 'riddmania_is', n: 'RIDDMANIA (Inside Sales)', short: 'Riddmania', team: 'is', mo: [5, 6], pool: 2200 },
   { k: 'riddmania_loy', n: 'RIDDMANIA (Loyalty)', short: 'Riddmania', team: 'loy', mo: [6, 7], pool: 1500 },
   { k: 'riddtober', n: 'RIDDTOBER FEST', short: 'Riddtober', team: 'both', mo: [9], pool: 1400 },
-  { k: 'riddmas', n: '10 Days of RIDDMAS', short: 'Riddmas', team: 'both', mo: [11], per: 375 },
+  { k: 'riddmas', n: 'RIDDMAS', short: 'Riddmas', team: 'both', mo: [11], per: 375 },
 ];
 const MKP_STIPEND_MONTH = 300;
 // Projected competition cost by month. isN / loyN = active reps in each department; hits = { competition key: the

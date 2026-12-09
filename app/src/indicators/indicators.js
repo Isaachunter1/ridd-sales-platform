@@ -500,7 +500,7 @@ function deptRangePacer(dept) {
   try {
     return pacerCard({ title: 'Revenue Pacer', subtitle: (isOffice ? 'Office Staff' : dept === 'techs' ? 'Technicians' : 'Sales Reps') + ' · ' + R.label + ' · follows the date picker',
       note: _calUsed ? 'goal = the month’s goal × reps on the Calendar that day ÷ rep-days in the month · Settings → Goals' : 'goal = annual goal × the month’s share ÷ its work days · Settings → Goals', rangeLabel: R.label, streams, side,
-      projection: isAdminRole(state.profile?.role) });
+      projection: isAdminRole(state.profile?.role), office: isOffice });   // office: the Office Staff layout of the card (Dec 10); other departments are unchanged
   } finally { state.dashDateRange = _keep; }
 }
 function _mktgTCish(o) { return String(o || '').split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w).join(' '); }
@@ -888,6 +888,12 @@ function viewWorldDashboard() {
         if (barHost) barHost.after(goal); else node.prepend(goal);
       }
     } catch (e) { console.warn('[ridd] goal card skipped', e); }
+  }
+  // Live Office Staff competitions sit at the very top of the dashboard, above the pacer (per Isaac, Dec 10).
+  if (dept === 'office' && typeof officeCompsLiveCard === 'function') {
+    try { const live = officeCompsLiveCard();
+      if (live) { live.setAttribute('data-section', 'live-comps'); const g = node.querySelector('[data-section="goal-pacer"]'), barHost = [...node.children].find(c => c.querySelector && c.querySelector('#indFixedBar'));
+        if (g) g.before(live); else if (barHost) barHost.after(live); else node.prepend(live); } } catch (e) { console.warn('[ridd] live competitions skipped', e); }
   }
   return node;
 }
@@ -3224,90 +3230,38 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
   };
 
   // ── Card 1: Avg Pest Initial — ALL qualifying reps (6+ accounts), ranked. ──
-  const avgInitialCard = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex items-start justify-between gap-3 flex-wrap' },
-        el('div', {},
-          el('h3', { class: 'text-base font-black', style: { letterSpacing: '0.02em', textTransform: 'uppercase' } }, '🏆 Avg Pest Initial'),
-        ),
-        el('button', { class: 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition hover:brightness-95 shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, title: 'Export top-5 avg pest initial sales', onclick: exportAvgPestCsv }, '↓ Export'),
-      ),
-    ),
-    compPendingExcluded > 0 && el('div', {
-      class: 'px-5 py-1.5 text-[10px] italic',
-      style: { color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' },
-      title: 'Accounts must be serviced by the Friday after the window ends to qualify — re-upload the CSV after that Friday for the final standings.',
-    }, '⏳ ' + compPendingExcluded + ' pending account' + (compPendingExcluded === 1 ? '' : 's') + ' not yet serviced — excluded until serviced (deadline: Friday after window ends)'),
+  // Drawn with the competitions board kit (per Isaac, Dec 9: "avg pest needs to be fixed too"). Same rows, same
+  // exports, same spin; only the drawing changed.
+  const _apBtn = (t, title, onclick) => el('button', { type: 'button', title, onclick, class: 'px-2 py-1 text-[10px] font-bold uppercase cursor-pointer', style: Object.assign({ letterSpacing: '.08em', border: '1px solid var(--border-2)' }, CB_MONO) }, t);
+  const _apScroll = (n) => el('div', { style: { maxHeight: '460px', overflowY: 'auto' } }, n);
+  const _apEmpty = (t) => el('div', { class: 'text-center', style: Object.assign({ padding: '22px', fontSize: '12px', color: 'var(--text-muted)', border: '1px solid var(--border)', background: 'var(--card)' }, CB_MONO) }, t);
+  // Spin and the date range carry data-comp-title-ctl: on the Competitions page they are lifted onto the title row,
+  // right side (per Isaac, Dec 9: "get rid of the exports. Move the spin to the same row as avg pest & raffle on the
+  // right side justified and then we need a date range selector"). The range is for looking only: it is kept for the
+  // session and does not change the competition's saved dates.
+  const _apSpin = _apBtn('Spin', 'Spin a wheel to pick a winner (weighted by tickets)', () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel));
+  _apSpin.setAttribute('data-comp-title-ctl', '2');
+  const _apDate = (key) => cbCtl(el('input', { type: 'date', value: cf[key] || '', 'aria-label': key === 'start' ? 'From' : 'To', class: 'px-2 py-1 text-[11px]',
+    onchange: (e) => { cf[key] = e.target.value; state._apRange = { start: cf.start || '', end: cf.end || '' }; rerender(); } }));
+  const _apRangeCtl = el('div', { 'data-comp-title-ctl': '1', class: 'inline-flex items-center', style: { gap: '6px' } }, _apDate('start'), el('span', { style: Object.assign({ fontSize: '11px', color: 'var(--text-muted)' }, CB_MONO) }, '–'), _apDate('end'),
+    (cf.start || cf.end) ? _apBtn('All dates', 'Clear the range', () => { cf.start = ''; cf.end = ''; state._apRange = { start: '', end: '' }; rerender(); }) : null);
+  const avgInitialCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
+    cbEyebrow('02 / Avg pest initial · ' + rankedByPest.length + ' rep' + (rankedByPest.length === 1 ? '' : 's')),
     rankedByPest.length === 0
-      ? el('div', { class: 'p-6 text-center text-xs text-muted- italic' }, 'No reps with more than ' + AVG_PEST_MIN_ACCOUNTS + ' accounts in this window.')
-      : el('div', { class: 'scroll-x', style: { maxHeight: '320px', overflowY: 'auto' } },
-          el('table', { class: 'w-full text-xs' },
-            el('thead', {
-              class: 'text-[9px] uppercase tracking-wider text-muted-',
-              style: { position: 'sticky', top: '0', background: 'var(--card)', zIndex: 1 },
-            },
-              el('tr', {},
-                el('th', { class: 'text-left pl-5 pr-2 py-2 w-8' }, '#'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Rep'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Accounts'),
-                el('th', { class: 'text-left pl-2 pr-5 py-2 font-bold' }, 'Avg Initial'),
-              ),
-            ),
-            el('tbody', {},
-              ...rankedByPest.map((r, i) => el('tr', { class: 'border-t border-' },
-                el('td', { class: 'pl-5 pr-2 py-2 font-bold tabular-nums', style: i === 0 ? { color: '#DF643A' } : {} }, i + 1),
-                el('td', { class: 'px-2 py-2 font-semibold' }, r.name),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, fmt.int(r.count)),
-                el('td', { class: 'pl-2 pr-5 py-2 text-left tabular-nums font-black', style: i === 0 ? { color: '#DF643A' } : {} }, fmt.usd(r.avgPest)),
-              )),
-            ),
-          ),
-        ),
-  );
+      ? _apEmpty('No reps with more than ' + AVG_PEST_MIN_ACCOUNTS + ' accounts in this window.')
+      : _apScroll(cbTable('40px minmax(140px, 1fr) 80px 104px', ['#', 'Rep', { t: 'Accounts', align: 'r' }, { t: 'Avg initial', align: 'r' }],
+          rankedByPest.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.name), cbNum(fmt.int(r.count)), cbNum(fmt.usd(r.avgPest), { bold: true, big: i < 3 })] })), 380)),
+    compPendingExcluded > 0 ? el('div', { title: 'Accounts must be serviced by the Friday after the window ends to qualify.', style: Object.assign({ fontSize: '11px', color: CB_AUD.pending }, CB_MONO) },
+      compPendingExcluded + ' pending account' + (compPendingExcluded === 1 ? '' : 's') + ' not serviced yet · out until serviced') : null);
 
   // ── Card 2: Raffle Tickets — all reps with tickets, ranked by total. ──
-  const raffleCard = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 border-b flex items-start justify-between gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex items-baseline gap-2 flex-wrap' },
-        el('h3', { class: 'text-base font-black', style: { letterSpacing: '0.02em', textTransform: 'uppercase' } }, '🎟️ Raffle Tickets'),
-        el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Entries'),
-        el('span', { class: 'text-base font-black tabular-nums', style: { color: '#DF643A' } }, fmt.int(raffleTotalTickets)),
-      ),
-      el('div', { class: 'flex items-center gap-3' },
-        el('button', { class: 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition hover:brightness-95', style: { background: '#DF643A', color: '#323230' }, title: 'Spin a wheel to pick a winner (weighted by tickets)', onclick: () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel) }, '🎰 Spin'),
-        el('button', { class: 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition hover:brightness-95', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, title: 'Export raffle tickets', onclick: () => exportRaffleCsv() }, '↓ Export'),
-      ),
-    ),
+  const raffleCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
+    cbEyebrow('03 / Raffle tickets · ' + fmt.int(raffleTotalTickets) + ' entries',
+      _apSpin),
     raffleSorted.length === 0
-      ? el('div', { class: 'p-6 text-center text-xs text-muted- italic' }, 'No qualifying sales (initial ≥ $149) in this window.')
-      : el('div', { class: 'scroll-x', style: { maxHeight: '320px', overflowY: 'auto' } },
-          el('table', { class: 'w-full text-xs' },
-            el('thead', {
-              class: 'text-[9px] uppercase tracking-wider text-muted-',
-              style: { position: 'sticky', top: '0', background: 'var(--card)', zIndex: 1 },
-            },
-              el('tr', {},
-                el('th', { class: 'text-left pl-5 pr-2 py-2 w-8' }, '#'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Rep'),
-                el('th', { class: 'text-left px-2 py-2' }, '×1'),
-                el('th', { class: 'text-left px-2 py-2' }, '×2'),
-                el('th', { class: 'text-left px-2 py-2' }, '×3'),
-                el('th', { class: 'text-left pl-2 pr-5 py-2 font-bold' }, 'Tickets'),
-              ),
-            ),
-            el('tbody', {},
-              ...raffleSorted.map((r, i) => el('tr', { class: 'border-t border-' },
-                el('td', { class: 'pl-5 pr-2 py-2 font-bold tabular-nums', style: i === 0 ? { color: '#DF643A' } : {} }, i + 1),
-                el('td', { class: 'px-2 py-2 font-semibold' }, r.name),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier1 ? fmt.int(r.tier1) : '—'),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier2 ? fmt.int(r.tier2) : '—'),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier3 ? fmt.int(r.tier3) : '—'),
-                el('td', { class: 'pl-2 pr-5 py-2 text-left tabular-nums font-black', style: { color: '#DF643A' } }, fmt.int(r.total)),
-              )),
-            ),
-          ),
-        ),
-  );
+      ? _apEmpty('No qualifying sales (initial ≥ $149) in this window.')
+      : _apScroll(cbTable('40px minmax(140px, 1fr) 56px 56px 56px 80px', ['#', 'Rep', { t: '×1', align: 'r' }, { t: '×2', align: 'r' }, { t: '×3', align: 'r' }, { t: 'Tickets', align: 'r' }],
+          raffleSorted.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.name), cbNum(r.tier1 ? fmt.int(r.tier1) : '—'), cbNum(r.tier2 ? fmt.int(r.tier2) : '—'), cbNum(r.tier3 ? fmt.int(r.tier3) : '—'), cbNum(fmt.int(r.total), { bold: true, big: i < 3 })] })), 420)));
 
   const exportRaffleCsv = () => {
     if (raffleSorted.length === 0) return toast('No raffle entries to export', 'warn');
@@ -3405,30 +3359,11 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
     // can find and swap just this chunk on date changes — no full re-render.
     // The shaded outer card visually unifies the filter + the two scoped
     // tables so it's clear the filter only applies to those two.
-    return el('div', {
-      'data-section': 'd2d-comp',
-      class: 'rounded-xl border overflow-hidden',
-      style: { borderColor: '#DF643A', background: 'var(--card-2)' },
-    },
-      // Spanning banner that unifies both scoped tables under one competition
-      // heading while keeping the two cards visually separate below it.
-      el('div', { style: { background: '#DF643A', padding: '12px 16px', borderBottom: '3px solid #A9441F' } },
-        el('div', { class: 'flex items-center justify-between gap-3' },
-          el('div', { class: 'flex items-center gap-3' },
-            el('div', { style: { fontSize: '26px', lineHeight: '1' } }, '🏆'),
-            el('div', {},
-              el('div', { style: { fontWeight: '900', fontSize: '20px', letterSpacing: '-0.01em', color: '#323230', textTransform: 'uppercase', lineHeight: '1' } }, 'Avg Pest Initial Competitions'),
-              el('div', { style: { fontWeight: '800', fontSize: '10px', letterSpacing: '0.08em', color: '#323230', opacity: '0.8', marginTop: '3px', textTransform: 'uppercase' } }, 'Door-to-Door · by RIDDMADE™'),
-              indicatorCompWindowStr() !== 'All dates' && el('div', { style: { display: 'inline-block', marginTop: '6px', padding: '3px 10px', borderRadius: '0', background: '#323230', color: '#DF643A', fontWeight: '900', fontSize: '11px', letterSpacing: '0.03em' } }, '📅 ' + indicatorCompWindowStr()),
-              indicatorLastUpdatedStr() && el('div', { style: { fontSize: '10px', color: '#323230', opacity: '0.7', marginTop: '3px', fontWeight: '700' } }, indicatorLastUpdatedStr()),
-            ),
-          ),
-          // (ⓘ rules button rides the shared Comp Window bar now — per Isaac)
-        ),
-      ),
-      // Date window now lives in the shared Comp Window bar at the top.
-      el('div', { class: 'grid grid-cols-1 md:grid-cols-2 gap-3 p-3' }, avgInitialCard, raffleCard),
-    );
+    const _apWin = indicatorCompWindowStr(), _apSync = indicatorLastUpdatedStr();
+    return el('div', { 'data-section': 'd2d-comp' }, cbWrap('#2B2F38',
+      cbEyebrow('01 / Top avg pest initial', _apRangeCtl, _apSync ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, _apSync) : null),
+      cbPodium(rankedByPest.slice(0, 3).map((r, i) => ({ rank: i + 1, name: r.name, sub: fmt.int(r.count) + ' accounts', big: fmt.usd(r.avgPest), label: 'Avg initial' }))),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: '16px', alignItems: 'start', minWidth: '0' } }, avgInitialCard, raffleCard)));
 }
 
 // ── Avg Pest / Raffle comp helpers — MODULE scope. The comp card was
@@ -12666,7 +12601,9 @@ function scorecardPeriodOptions() {
   Object.keys(state._scorecardData || {}).forEach(k => consider(k.split('|')[1]));
   (state._scorecardMeetings || []).forEach(m => consider(String(m.period || m.meeting_date || '').slice(0, 7)));
   const opts = [];
-  for (let d = new Date(today.getFullYear(), today.getMonth(), 1); ym(d) >= earliest; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {
+  // The month AFTER this one is on the list too (per Isaac, Dec 9 2026): next month's review scores this month, so a
+  // team lead can get ahead on it before the month turns. The page still opens on the current month.
+  for (let d = new Date(today.getFullYear(), today.getMonth() + 1, 1); ym(d) >= earliest; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {
     opts.push({ key: ym(d), label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) });
   }
   return opts;
@@ -12741,15 +12678,140 @@ function scorecardRateOverride(card, metricId) { const v = card && card.metrics 
 function scorecardAutoMetric(profileId, metricId, periodKey) {
   if (profileId && metricId === 'close_pct' && scorecardIsRateMetric(metricId, periodKey)) { const pb = scorecardPlaibookRate(profileId, periodKey); return pb ? pb.pct : null; }
   if (profileId && metricId === 'save_pct' && scorecardIsRateMetric(metricId, periodKey)) { const sv = scorecardRevhawkSaveRate(profileId, periodKey); return sv ? sv.pct : null; }
+  if (profileId && metricId === 'indicators') { const I = scorecardIndicators(profileId, periodKey); return I ? I.score : null; }
   if (!profileId || typeof callAuditRollup !== 'function') return null;
   if (metricId !== 'audit' && metricId !== 'accuracy') return null;
   const r = callAuditRollup(profileId, periodKey);
   if (!r || !r.n) return null;
-  const v = metricId === 'audit' ? r.call : r.accuracy;
+  // From the Indicators months on, Call Audits is the call audit and the accuracy check together (see scorecardAuditBlend).
+  const v = metricId === 'audit' ? (scorecardUsesIndicators(periodKey) ? scorecardAuditBlend(r.call, r.accuracy) : r.call) : r.accuracy;
   return Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
+}
+// ── Indicators on the scorecard (per Isaac, Dec 9 2026) ─────────────────────────────────────────────────────────
+// "We are going to move call audits and accuracy into the same thing. We are replacing accuracy with Indicators."
+// Weights he set: Close % 35, Call Audits 30, Indicators 25, Attendance 10. Benchmarks: the TV board's bands, "red
+// and green, everything in between would be yellow. Signed agreement and auto pay % is the only one where its just
+// red or green though cause its just 100%".
+// INSIDE SALES ONLY for now: Loyalty keeps its current scorecard until Isaac sends Loyalty's indicators.
+// ASSUMPTIONS (mine, flagged to Isaac, not his words — change the constants when he rules on them):
+//   · starts with JANUARY 2027, so no month already scored or in progress moves;
+//   · an indicator scores 100 at green, 75 at the red line, a straight line in between and below (red line value × 75);
+//     a 100%-only indicator therefore scores 100 at 100% and its percent × 0.75 short of it;
+//   · the Indicators score is the plain average of the indicators that have sales behind them;
+//   · inside Call Audits the call audit is 60% and the accuracy check 40% (the 30 / 20 they were worth apart).
+const SCORECARD_INDICATORS_FROM = '2027-01';
+const SCORECARD_INDICATOR_WEIGHTS = { close_pct: 0.35, audit: 0.30, indicators: 0.25, attendance: 0.10 };
+const SCORECARD_AUDIT_CALL_SHARE = 0.6;
+// Same lines as the TV board tiles (app/src/competitions/tv-board.js, band()): red under `red`, green at `green`
+// (strict: above it), yellow between.
+const SCORECARD_INDICATOR_BANDS = [
+  { key: 'avgInitial', label: 'Avg initial',      red: 80,  green: 100, unit: '$' },
+  { key: 'avgMonthly', label: 'Avg recurring',    red: 60,  green: 70,  unit: '$' },
+  { key: 'acv',        label: 'ACV',              red: 600, green: 700, unit: '$' },
+  { key: 'multiPct',   label: 'Multi-year %',     red: 50,  green: 60,  unit: '%' },
+  { key: 'recMix',     label: 'Rec mix',          red: 80,  green: 90,  unit: '%', strict: true },
+  { key: 'signedPct',  label: 'Signed agreement', red: 100, green: 100, unit: '%' },
+  { key: 'autoPayPct', label: 'Auto Pay %',       red: 100, green: 100, unit: '%' },
+];
+function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String(periodKey || '')) && String(periodKey) >= SCORECARD_INDICATORS_FROM; }
+// The template a given month is scored with. Before SCORECARD_INDICATORS_FROM, and for Loyalty, it is the template
+// as it stands. From then on, for Inside Sales (the template with Close %): Accuracy becomes Indicators and the
+// weights are the ones Isaac set. A template with no Accuracy line, or that already has Indicators, is left alone.
+function scorecardTplFor(tpl, periodKey) {
+  if (!tpl || !Array.isArray(tpl.metrics) || !scorecardUsesIndicators(periodKey)) return tpl;
+  const has = (id) => tpl.metrics.some(m => m && m.id === id);
+  if (!has('close_pct') || !has('accuracy') || has('indicators')) return tpl;
+  const W = SCORECARD_INDICATOR_WEIGHTS;
+  return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
+    : (W[m.id] != null ? { ...m, weight: W[m.id] } : m)) };
+}
+function scorecardAuditBlend(call, acc) {
+  const c = Number.isFinite(call) ? call : null, a = Number.isFinite(acc) ? acc : null;
+  if (c == null) return a; if (a == null) return c;
+  return c * SCORECARD_AUDIT_CALL_SHARE + a * (1 - SCORECARD_AUDIT_CALL_SHARE);
+}
+function scorecardIndicatorTone(b, v) {
+  if (v == null || !Number.isFinite(v)) return '';
+  if (b.strict ? v > b.green : v >= b.green) return 'green';
+  return v < b.red ? 'red' : 'yellow';
+}
+function scorecardIndicatorPoints(b, v) {
+  if (v == null || !Number.isFinite(v)) return null;
+  if (v >= b.green) return 100;
+  if (v >= b.red && b.green > b.red) return 75 + (v - b.red) / (b.green - b.red) * 25;
+  return b.red > 0 ? Math.max(0, v / b.red * 75) : 0;
+}
+// stats: { avgInitial, avgMonthly, acv, multiPct, recMix, signedPct, autoPayPct } (null = no sales behind it).
+function scorecardIndicatorScore(stats) {
+  const items = SCORECARD_INDICATOR_BANDS.map(b => { const raw = stats ? stats[b.key] : null, v = raw == null ? null : Number(raw);
+    const pts = scorecardIndicatorPoints(b, v);
+    return { ...b, value: Number.isFinite(v) ? v : null, tone: scorecardIndicatorTone(b, v), score: pts == null ? null : Math.round(pts * 10) / 10 }; });
+  const have = items.filter(x => x.score != null);
+  return { items, score: have.length ? Math.round(have.reduce((t, x) => t + x.score, 0) / have.length * 10) / 10 : null };
+}
+// A rep's indicator numbers for one month, by the TV board's own rules (tv-board.js compute()), kept to that rep:
+// sales with the initial pending or serviced, by the day they were created; cancelled / NSF / not payable /
+// reschedule / rejected out; add-on sales and 6 Brothers out of every rate; one-time services out of the plan
+// averages; renewals out of ACV, Multi-year % and Rec mix. Returns null while the FieldRoutes sales set has not
+// loaded, so a score is never worked out (or saved) from half the data.
+const _scIndCache = { pool: null, all: null, by: new Map() };
+function scorecardIndicatorStats(profileId, periodKey) {
+  if (!profileId || !/^\d{4}-\d{2}$/.test(String(periodKey || ''))) return null;
+  if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return null;
+  const pool = dashboardSales() || [];
+  if (!warRoomCrmSales().length) return null;
+  if (_scIndCache.pool !== pool || _scIndCache.all !== state.allSales) { _scIndCache.pool = pool; _scIndCache.all = state.allSales; _scIndCache.by = new Map(); }
+  const ck = profileId + '|' + periodKey;
+  if (_scIndCache.by.has(ck)) return _scIndCache.by.get(ck);
+  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+  const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null;
+    return d && !isNaN(d) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : String(s.sold_date || ''); };
+  const srcName = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return String((o && o.name) || s.source || s._crmSource || ''); };
+  const isRen = (s) => s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
+  const isOts = (s) => s._crm ? (!/sentricon/i.test(String(s._crmService || '')) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
+  const rows = pool.filter(s => s && s.rep_id === profileId && !EXCL.has(s.audit_status) && (typeof saleHasAppt !== 'function' || saleHasAppt(s)) && dayOf(s).slice(0, 7) === periodKey);
+  const agent = rows.filter(s => s.sale_kind !== 'upsell' && !/\b6\s*brothers\b|\bsix\s*brothers\b/i.test(srcName(s)));
+  const subs = agent.filter(s => !isOts(s)), subsNR = subs.filter(s => !isRen(s)), agentNR = agent.filter(s => !isRen(s));
+  const mean = (xs, f) => xs.length ? xs.reduce((t, s) => t + (Number(f(s)) || 0), 0) / xs.length : null;
+  const buckets = subsNR.map(s => (typeof myBucketOf === 'function') ? myBucketOf(s) : null).filter(Boolean);
+  // Signed: the row's own contract state, else the app's sales row for the same subscription / customer, else the snapshot.
+  const twin = (() => { const bySub = new Map(), byCust = new Map(); for (const x of (state.allSales || [])) { if (!x.crm_contract_state) continue;
+    if (x.crm_subscription_id != null) bySub.set(String(x.crm_subscription_id), x); if (x.customer_number != null) byCust.set(String(x.customer_number), x); } return { bySub, byCust }; })();
+  const snap = (() => { const m = new Map(); for (const r of (state.reportingSubscriptions || [])) if (r.customer_id != null) m.set(String(r.customer_id) + '|' + String(r.subscription || '').trim().toLowerCase(), r); return m; })();
+  const signedOf = (s) => {
+    if (s.crm_contract_state) return String(s.crm_contract_state) === 'signed';
+    const tw = (s.crm_subscription_id != null && twin.bySub.get(String(s.crm_subscription_id))) || (s.customer_number != null && twin.byCust.get(String(s.customer_number)));
+    if (tw) return String(tw.crm_contract_state) === 'signed';
+    if (state._crmSignedRecent && s.customer_number != null && state._crmSignedRecent.has(String(s.customer_number))) return true;
+    const sn = s.customer_number != null ? snap.get(String(s.customer_number) + '|' + String(s._crmService || s.service_name || '').trim().toLowerCase()) : null;
+    return sn ? String(sn.contract_state || 'none') === 'signed' : null;
+  };
+  const sg = agent.map(signedOf).filter(x => x != null), ap = agent.filter(s => s._crm);
+  const nInit = agent.filter(s => typeof avgInitialEligible === 'function' ? avgInitialEligible(s) : !isRen(s)).length;
+  const out = {
+    n: agent.length,
+    avgInitial: nInit ? (typeof meanInitial === 'function' ? meanInitial(agent) : mean(agentNR, s => s.initial_amount)) : null,
+    avgMonthly: mean(subs, s => s.monthly_amount),
+    acv: mean(subsNR, s => s.revenue_amount),
+    multiPct: buckets.length ? buckets.filter(b => b === 'multi').length / buckets.length * 100 : null,
+    recMix: agentNR.length ? subsNR.length / agentNR.length * 100 : null,
+    signedPct: sg.length ? sg.filter(Boolean).length / sg.length * 100 : null,
+    autoPayPct: ap.length ? ap.filter(s => s._crmAutoPay).length / ap.length * 100 : null,
+    counts: { sales: agent.length, subs: subs.length, newSubs: subsNR.length, signedKnown: sg.length, crm: ap.length },
+  };
+  _scIndCache.by.set(ck, out);
+  return out;
+}
+// The month's indicators for a rep, scored: { items, score, n, loaded }. null score = nothing to score yet.
+function scorecardIndicators(profileId, periodKey) {
+  if (!scorecardUsesIndicators(periodKey)) return null;
+  let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
+  const sc = scorecardIndicatorScore(st && st.n ? st : null);
+  return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null };
 }
 function computeScorecardScore(card, tpl, periodKey, profileId) {
   if (!card) return null;
+  tpl = scorecardTplFor(tpl, periodKey);   // Jan 2027 on (Inside Sales): Indicators in place of Accuracy, at the new weights
   const attendanceScore = computeAttendanceScore(card.attendance || {}, tpl.attendance, periodKey, profileId);
   let composite = 0;
   let totalWeight = 0;
@@ -13079,6 +13141,7 @@ function saveScorecardCardCloud(profileId, period, dept, tpl) {
   const card = (state._scorecardData || {})[profileId + '|' + period];
   if (!card) return;
   let final = null, secBreakdown = null, secRates = null;
+  tpl = scorecardTplFor(tpl, period);   // the weights saved with the card are the ones that month is scored with
   try {
     const sc = computeScorecardScore(card, tpl, period, profileId);
     if (sc && sc.coverage > 0) { final = Number(sc.final.toFixed(2)); secBreakdown = sc.breakdown; secRates = sc.rates; }

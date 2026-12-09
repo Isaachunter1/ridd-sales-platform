@@ -1,0 +1,62 @@
+// Scorecards: Indicators replace Accuracy for Inside Sales from January 2027 (per Isaac, Dec 9 2026).
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'indicators', 'indicators.js'), 'utf8');
+const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
+const make = (pool, extra) => new Function('POOL', 'X', 'const state = Object.assign({ allSales: [], sources: [] }, X.state || {});'
+  + 'function dashboardSales(){return POOL} function warRoomCrmSales(){return X.notLoaded ? [] : POOL.filter(s => s._crm)} function saleHasAppt(s){return s.appt !== false}'
+  + 'function metricIsRenewal(s){return !!s.ren} function avgInitialEligible(s){return !(s._crm ? s._crmRenewal : s.ren)}'
+  + 'function meanInitial(l){const x=l.filter(avgInitialEligible);return x.length?x.reduce((t,s)=>t+s.initial_amount,0)/x.length:0}'
+  + 'function myBucketOf(s){return s._crmRenewal?null:s.contract_months>=18?"multi":s.contract_months===12?"twelve":null}'
+  + between(src, 'const SCORECARD_INDICATORS_FROM', 'function computeScorecardScore')
+  + ';return { scorecardTplFor, scorecardIndicatorScore, scorecardIndicatorStats, scorecardIndicators, scorecardAuditBlend, scorecardUsesIndicators, SCORECARD_INDICATORS_FROM };')(pool || [], extra || {});
+const IS = { name: 'Inside Sales', metrics: [{ id: 'close_pct', label: 'Close %', weight: 0.35, source: 'manual' }, { id: 'audit', label: 'Call Audits', weight: 0.30, source: 'manual' },
+  { id: 'accuracy', label: 'Accuracy', weight: 0.20, source: 'manual' }, { id: 'attendance', label: 'Attendance Score', weight: 0.15, source: 'attendance' }] };
+const LOY = { name: 'Loyalty', metrics: IS.metrics.map(m => m.id === 'close_pct' ? { ...m, id: 'save_pct', label: 'Save %' } : m) };
+
+test('template: months before January 2027 and Loyalty are untouched; Inside Sales gets Indicators at 35 / 30 / 25 / 10', () => {
+  const M = make();
+  assert.equal(M.SCORECARD_INDICATORS_FROM, '2027-01');
+  assert.strictEqual(M.scorecardTplFor(IS, '2026-12'), IS); assert.strictEqual(M.scorecardTplFor(IS, '2026-11'), IS); assert.strictEqual(M.scorecardTplFor(LOY, '2027-03'), LOY);
+  const t = M.scorecardTplFor(IS, '2027-01');
+  assert.deepEqual(t.metrics.map(m => [m.id, m.weight]), [['close_pct', 0.35], ['audit', 0.30], ['indicators', 0.25], ['attendance', 0.10]]);
+  assert.equal(t.metrics[2].source, 'indicators'); assert.equal(Math.round(t.metrics.reduce((a, m) => a + m.weight, 0) * 100), 100);
+  assert.equal(IS.metrics[2].id, 'accuracy');   // the saved template itself is not changed
+  assert.strictEqual(M.scorecardTplFor(t, '2027-02'), t);
+});
+test('indicator scores: green 100, red line 75, straight line between and below; 100%-only ones are red short of 100', () => {
+  const M = make(), by = (st) => Object.fromEntries(M.scorecardIndicatorScore(st).items.map(x => [x.key, x]));
+  const g = by({ avgInitial: 100, avgMonthly: 75, acv: 700, multiPct: 60, recMix: 95, signedPct: 100, autoPayPct: 100 });
+  for (const k of Object.keys(g)) { assert.equal(g[k].tone, 'green', k); assert.equal(g[k].score, 100, k); }
+  const y = by({ avgInitial: 90, avgMonthly: 60, acv: 650, multiPct: 55, recMix: 90, signedPct: 98, autoPayPct: 80 });
+  assert.equal(y.avgInitial.tone, 'yellow'); assert.equal(y.avgInitial.score, 87.5); assert.equal(y.avgMonthly.tone, 'yellow'); assert.equal(y.avgMonthly.score, 75);
+  assert.equal(y.acv.score, 87.5); assert.equal(y.multiPct.score, 87.5);
+  assert.equal(y.recMix.tone, 'yellow');   // the board's Rec mix is green only ABOVE 90
+  assert.equal(y.signedPct.tone, 'red'); assert.equal(y.signedPct.score, 73.5); assert.equal(y.autoPayPct.tone, 'red'); assert.equal(y.autoPayPct.score, 60);
+  const r = by({ avgInitial: 40, acv: 599 });
+  assert.equal(r.avgInitial.tone, 'red'); assert.equal(r.avgInitial.score, 37.5); assert.equal(r.acv.tone, 'red');
+  assert.equal(r.multiPct.score, null); assert.equal(r.multiPct.tone, '');
+  // the Indicators score is the average of the ones with data; nothing to score is null, never 0
+  assert.equal(M.scorecardIndicatorScore({ avgInitial: 100, acv: 650 }).score, 93.8); assert.equal(M.scorecardIndicatorScore(null).score, null);
+});
+test('a rep month, by the TV board rules', () => {
+  const crm = (o) => Object.assign({ _crm: true, rep_id: 'a', audit_status: 'serviced', created_at: '2027-01-10T12:00:00', sold_date: '2027-01-10', contract_months: 12, initial_amount: 100, monthly_amount: 60, revenue_amount: 760, _crmAutoPay: true, _crmService: 'Pest', crm_contract_state: 'signed' }, o);
+  const pool = [crm({}), crm({ contract_months: 24, initial_amount: 60, monthly_amount: 80, revenue_amount: 940, _crmAutoPay: false }),
+    crm({ contract_months: 1, initial_amount: 200, monthly_amount: 0, revenue_amount: 200, crm_contract_state: 'none' }),   // one-time
+    crm({ _crmRenewal: true, initial_amount: 0, monthly_amount: 50, revenue_amount: 600 }),                              // renewal
+    crm({ sale_kind: 'upsell', revenue_amount: 5000 }), crm({ audit_status: 'cancelled' }), crm({ appt: false }), crm({ rep_id: 'b' }), crm({ created_at: '2026-12-31T12:00:00' })];
+  const M = make(pool), s = M.scorecardIndicatorStats('a', '2027-01');
+  assert.equal(s.n, 4);
+  assert.equal(s.avgInitial, 120);            // 100, 60, 200: new sales, one-time in, renewal out
+  assert.equal(Math.round(s.avgMonthly * 100) / 100, 63.33);   // the three plans, renewal in
+  assert.equal(s.acv, 850);                   // the two new plans
+  assert.equal(s.multiPct, 50); assert.equal(Math.round(s.recMix * 10) / 10, 66.7);
+  assert.equal(s.signedPct, 75); assert.equal(s.autoPayPct, 75);   // every agent sale, one-time and renewal in
+  const I = M.scorecardIndicators('a', '2027-01'); assert.ok(I.loaded && I.score > 0 && I.score < 100);
+  assert.equal(M.scorecardIndicators('a', '2026-12'), null);                       // not an Indicators month
+  assert.equal(M.scorecardIndicators('nobody', '2027-01').score, null);            // no sales: nothing to score
+  const N = make(pool, { notLoaded: true }).scorecardIndicators('a', '2027-01'); assert.equal(N.loaded, false); assert.equal(N.score, null);   // never scored from half the data
+});
+test('Call Audits in an Indicators month: the call audit and the accuracy check together, 60 / 40', () => {
+  const M = make();
+  assert.equal(M.scorecardAuditBlend(90, 100), 94); assert.equal(M.scorecardAuditBlend(90, null), 90); assert.equal(M.scorecardAuditBlend(null, 80), 80); assert.equal(M.scorecardAuditBlend(null, null), null);
+});

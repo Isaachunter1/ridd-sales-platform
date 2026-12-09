@@ -2289,3 +2289,277 @@ Isaac, Dec 9: "get rid of that row then it shouldn't be there. I'll add it back 
 Isaac, Dec 9.
 - **Header** ("under media calendar can you have that header scroll through to variable costs too so I can still see the months"). The header row of each Media Plan table (Seasonal curve, Media calendar, What the spend buys, Wages & incentives) now stays under the bar pinned at the top of the page while you scroll down its table, and lets go at the table's last row. The cards clip their contents, so a CSS sticky header only sticks inside the card; `_mkpHeadFollow` moves the header row on page scroll instead (one listener, set up once; it finds the pinned bar by looking at what is at the top of the screen). The tables no longer scroll inside their cards.
 - **Columns** ("can you clean these columns up"). The Seasonal curve card had two empty columns left over from the shared row builder. They are taken out (`dropCols`), leaving Line and the year, and their width goes to the names. The months still line up with the tables below.
+
+## Office Staff Revenue Pacer: a week total box, the year beside the big number, fewer words
+Isaac, Dec 10: "instead of having this week small above the cards, add a total card at the end for new revenue and renewal revenue. Get rid of the over today's $811 pace and the to today's $2,240 pace description and then move the year pacer to the right of the today."
+- The small "This week $… of $… needed · … days left" line above the day boxes is gone. The row of days ends with a **Week** box holding the week's total, filled sage once the week's goal is in; its hover text has the goal, what is left and the days left.
+- The words after the signed gap ("over today's $811 pace") are gone; the signed gap itself stays beside the big number.
+- The **Year** line moved from the foot of each stream up beside the big number.
+- Office Staff only (`office: true` on the department pacer card). The door-to-door, technician and team pacers draw exactly as before; no number or rule changed anywhere.
+
+## DECIDED, NOT BUILT YET: scorecards — Accuracy folds into Call Audits, Indicators takes its place
+Isaac, Dec 10: "we are going to make one last change to performance scores. We are going to move call audits and accuracy into the same thing. We are replacing accuracy with Indicators. I will provide the benchmarks for what reps SHOULD be doing but you can reference the tv display metrics and the conditional formatting there ... as a start for building it out for inside sales. I will do the same thing for loyalty too." Nothing in the app changed with this entry.
+- **Weights (Isaac's):** Close % 35, Call Audits 30, Indicators 25, Attendance 10. (Today: 35 / 30 / Accuracy 20 / 15, in `SCORECARD_DEFAULT_TEMPLATE` and `SCORECARD_LOYALTY_DEFAULT_TEMPLATE`, `app/src/indicators/indicators.js`. A template saved in the app overrides the defaults, so the build has to handle saved templates too.)
+- **Indicators to start from, Inside Sales** — the TV display's tiles and bands (`app/src/competitions/tv-board.js`, `band(value, redBelow, greenAt)`): Avg initial red under $80, green $100+; Avg recurring red under $60, green $70+ a month; ACV red under $600, green $700+; Multi-year % red under 50%, green 60%+; Rec mix red under 80%, green over 90%; Signed agreement green only at 100%; Auto Pay % green only at 100%. Isaac will send the real benchmarks; Loyalty's indicators are still to come from him.
+- **ASSUMPTIONS, not yet confirmed by Isaac** (he gave the weights and left these three unanswered):
+  1. *Scoring.* Each indicator slides like the close-rate zones: at or above its green line 100, at its red line 75, straight line between and below; the Indicators score is the plain average of the indicators that have data.
+  2. *Accuracy lines.* All four manual checks (subscription setup, autopay, doc signed, initial scheduled) become an Accuracy section of the call audit, even though autopay and signed are also measured on every sale by Indicators. The section's weight inside the audit is not set.
+  3. *Start month.* January 2027. December 2026 and earlier keep Call Audits and Accuracy exactly as reviewed; scorecards feed promotions, so no reviewed month moves.
+- **What the build touches:** `getScorecardTemplate` (needs to know the period), `callAuditRollup` and the audit form and rubric (`SCORECARD_CALL_RUBRICS`), the review screens and the scorecard board (`app/src/admin/scorecards.js`, `scorecard-board.js`), a per-rep, per-month version of the TV display's indicator math, and anything that reads the Accuracy score for promotions.
+
+## Live competitions show on the Office Staff dashboard
+Isaac, Dec 10: "I just really want competitions to be like top of mind ... Once a competition is LIVE, those competitions make their way on to the sales dashboard so they are visible to the reps. So RIDDMAS would be visible right now." Competitions keeps its own tab; nothing moved.
+- A competition is live from its start date through its end date on the Office Staff competition calendar (`OFFICE_COMPS`, `officeCompDates`). While it is, a card for it sits at the top of the Office Staff dashboard, above the Revenue Pacer: a LIVE tag in the competition's colour, its name, where it is (day, week or month of how many), when it ends, and for a day-by-day competition today's target and prize (10 Days of RIDDMAS: "Today: 1 new sale > $1,000 ACV · 25,000 RC"). On a weekend a day-by-day competition shows how many days are done and no target. Clicking the card opens that competition in the Competitions tab.
+- A rep sees their own department's; an admin sees Inside Sales and Loyalty side by side. When nothing is live, nothing shows.
+- Nothing is scored on the card: it reads the calendar only. Door-to-door and technician dashboards are unchanged.
+
+## "10 Days of RIDDMAS" is now "RIDDMAS"
+Isaac, Dec 10: "lets rename 10 days of riddmas to just RIDDMAS." The name changed on the competition calendar (`OFFICE_COMPS`), which is what the Competitions tab and the live card on the dashboard show, and on the Media Plan's competition list (`MKP_COMPS`). Its key, dates, daily targets, prizes and cost are unchanged; it still runs ten working days.
+
+## Office Staff competitions page: no heading, a year dropdown, a trailing week, and finished competitions lock
+Isaac, Dec 10: "get rid of the competitions and live progress on your active competitions section. Also the arrows, we should just change that to a dropdown that shows the year. Once a competition finalizes, we need to lock the information for that competition. I can set the rules for everything but everything is based on accounts that get serviced. We generally give a trailing week on everything from the competition ending to get accounts serviced to hit the metrics."
+- **Heading.** The "Competitions / Live progress on your active competitions." block is gone for Office Staff roles and admins. Door-to-door and technician roles still see it (their pages are not being changed).
+- **Year.** The two arrows are a dropdown: 2026, when the calendar began, through next year.
+- **After a competition ends:** TRAILING WEEK for 7 days (`OFFICE_COMP_TRAIL_DAYS`), with the date it goes final beside its dates, then FINAL. "Done" is no longer used.
+- **Lock.** When a competition goes final, its name, dates, rules and prizes for that year and department are saved as they stand (admin rule `officeCompFinal`), and its card is drawn from that copy from then on and reads "FINAL · LOCKED". A later rename, prize change or rule change never rewrites a finished year. The copy is written the first time an admin opens the page after it goes final. NOTE: the five 2026 competitions that ended before this was built are locked as they read on Dec 10 2026, not as they read while they ran.
+- **Not built:** scoring. Nothing here knows which accounts were serviced, so the lock covers the competition's information, not results. When results exist they should be frozen at the same moment.
+
+## Office Staff competitions page: a back button, and every card on one row
+Isaac, Dec 10.
+- **Back** ("i also need like a back button. so if they click on the competition they can click back to the sales dashboard"). Opening the page from a live competition card on the dashboard shows "← Dashboard" at the left of the page's header; it returns to the view they came from. It is not shown when the page is opened from the menu.
+- **One row** ("make those cards small enough so they all fit on one row too and then you can just make them vertically taller"). The seven cards (six competitions and the annual prize) sit on one row at about 185px each on a full-width screen and are as tall as their text needs; on a narrower screen they wrap. In each card's coloured header the name is on its own line, whole words only, with the status tag under it.
+
+## Office Staff competitions: a new colour palette and tighter wording
+Isaac, Dec 10.
+- **Colours** ("can you think of a better color palette for these competitions?"). The sheets' colours (Dec 1) included a grey-brown, two near-identical ambers and a pink too dark for the black lettering. Now one hue each, round the colour wheel in calendar order: RIDDTOPIA violet #A990E0, RIDD MADNESS blue #62A6EC, LAS RIDDAS teal #35BDB2, RIDDMANIA coral #F0705F (both departments), RIDDTOBER FEST orange #F2923C, RIDDMAS green #3DBA6C, Golden Phone gold #F2C230, Loyalty Royalty pink #E8679B. The black lettering has a contrast of at least 5.5 to 1 on every one. The LIVE tag on the dashboard card is black on the colour (it was white).
+- **Wording** ("can you clean up the description where you can?"). Blurbs are one short line. Removed from the cards because the page already says them: the trailing-week lines (every competition now shows TRAILING WEEK and its final date), RIDDMANIA's seed-round and bracket-size lines (both are printed on its card), and lines that only restated the blurb ("Work together to beat the other team(s).", "Harder bets carry bigger multipliers."). The sentence beside the page title is gone. No scoring rule, limit or prize was changed. Competitions already locked as final keep the wording they were locked with.
+- **RIDDTOPIA.** Isaac does not like the bingo cards and wants a different competition for January 2027; ideas were given in chat. Nothing about RIDDTOPIA's mechanics changed here.
+
+## The competition cards are Office Staff's Competitions page
+Isaac, Dec 10: "you still show the tabs at the top here with the competitions. I think the better way is to ACTUALLY take them to the competitions tab so don't show these. But this new view you just made should be the new competitions view for office staff and frankly for sales rep competitions too."
+- **The live card on the dashboard now opens the Competitions tab itself** (view `nrla`), where it used to open the older page that lives under the Sales tabs. "← Dashboard" still takes them back.
+- **For Office Staff, the Competitions tab IS the year of cards.** The poster landing with one button per competition is no longer in front of it. The page does not wait behind "Loading the competitions…" either, since the calendar needs none of the shared sales data.
+- **Inside Sales League** is not on the calendar; it keeps its own page, opened from an "Inside Sales League" button on the cards page, and its "← Competitions" returns to the cards.
+- **Sales Reps and Technicians are NOT changed.** Isaac's standing instruction is not to touch their pages while another developer works on them; he said the cards view should become the Sales Rep view too, and that is waiting on his go-ahead and on what the Sales Rep competitions and their calendar are.
+
+## 2026-12-09 — Office Staff pacer: the Week box is the same light box on both pacers
+Per Isaac ("i like how you have the renewal week in like a light green do the same thing for new revenue week card"): the Week / Total box no longer fills dark when the week's goal is in. It is the light box on New revenue and Renewal alike; a week that hit its goal keeps the sage outline.
+
+## 2026-12-09 — Office Staff pacer: no "% of goal"; what is left to go sits in its place
+Per Isaac ("just get rid of the % of goal and move the to go today numbers to the left of that"): the "27% of goal" text (it was the share of the selected range's goal, so today's goal on the Today view) is gone on the Office Staff pacers. The "$X to go today" / "$X / work day" text moved from the right end of the big-number row up to that spot, left of the verdict chip. Other pacers are unchanged.
+
+## 2026-12-09 — Scorecards: Indicators replace Accuracy for Inside Sales, from January 2027
+Per Isaac: "We are going to move call audits and accuracy into the same thing. We are replacing accuracy with Indicators." Weights he set: Close % 35, Call Audits 30, Indicators 25, Attendance 10. Benchmarks: the TV board's bands; "i see red and green, everything in between would be yellow. Signed agreement and auto pay % is the only one where its just red or green though cause its just 100%."
+
+BUILT
+- `scorecardTplFor(tpl, period)`: the template a month is scored with. Months before `SCORECARD_INDICATORS_FROM` ('2027-01') and Loyalty are returned untouched, so nothing already scored moves. From January 2027 the Inside Sales template (the one with Close %) has Indicators in place of Accuracy at 35 / 30 / 25 / 10. The saved template is not rewritten. Applied inside `computeScorecardScore`, the saved weights, the scorecard modal, the review steps, the per-meeting score boxes and the board's section rows.
+- `SCORECARD_INDICATOR_BANDS`: Avg initial red under $80 / green at $100; Avg recurring $60 / $70; ACV $600 / $700; Multi-year % 50 / 60; Rec mix 80 / above 90; Signed agreement 100; Auto Pay % 100.
+- `scorecardIndicatorStats(rep, month)`: the rep's numbers for the month by the TV board's rules (initial pending or serviced, by created day; cancelled / NSF / not payable / reschedule / rejected out; add-on sales and 6 Brothers out; one-time out of the plan averages; renewals out of ACV, Multi-year % and Rec mix; Signed and Auto Pay over every agent sale). It is a second copy of those rules kept beside the board's, not a shared function: a change to the board's rules has to be made here too. Returns nothing while the FieldRoutes sales set has not loaded, so a score is never saved from half the data.
+- Review: an Indicators step (each indicator, its target, the month's number in green / yellow / red, its score). From January 2027 the Call Audits step lists the accuracy checks under the calls.
+
+ASSUMED BY CLAUDE — NOT ISAAC'S WORDS, EACH ONE A CONSTANT, TO BE CONFIRMED BEFORE JANUARY IS REVIEWED
+1. Start month January 2027 (`SCORECARD_INDICATORS_FROM`). December 2026 and earlier keep Accuracy at 20 and Attendance at 15.
+2. Indicator score: 100 at green, 75 at the red line, a straight line between, and (value ÷ red line) × 75 below. A 100%-only indicator scores 100 at 100% and percent × 0.75 short of it (98% signed = 73.5).
+3. The Indicators score is the plain average of the indicators that have sales behind them; all seven weigh the same.
+4. Inside Call Audits the call audit is 60% and the accuracy check 40% (`SCORECARD_AUDIT_CALL_SHARE`), the 30 / 20 they were worth apart. With only one of the two logged, that one is the score.
+5. All four accuracy lines stay as they are, now under Call Audits.
+6. Loyalty is unchanged until Isaac sends Loyalty's indicators.
+
+## 2026-12-09 — Scorecards: next month is on the month list
+Per Isaac ("show the following month just incase a tl once to get ahead on performance scores cause they can technicially audit scores in january for december IN december"): the Scorecards month list now starts one month ahead of today. January's table scores December, so a team lead can open it in December and start on it. The page still opens on the current month; the next month's review and coaching read "upcoming", as a future month already did.
+
+## 2026-12-09 — Office Staff competitions: colours follow what each competition is a homage to
+Per Isaac ("i dont like that cdolor pallete it needs to be manly"), with what each one is: RIDDTOPIA = Travis Scott's Utopia; RIDD MADNESS = March Madness; LAS RIDDAS = Las Vegas / gambling; RIDDMANIA = WrestleMania; RIDDTOBER FEST = Oktoberfest; RIDDMAS = Christmas; Golden Phone is made up. The pastel set is replaced with deeper colours picked from those themes (the picks are Claude's): RIDDTOPIA Utopia brown #8B5E3C, RIDD MADNESS court blue #1D5FB8, LAS RIDDAS roulette red #B3202A, RIDDMANIA steel #566579, RIDDTOBER FEST amber #C47A14, RIDDMAS pine green #1E6B45, Golden Phone gold #B8922E, Loyalty Royalty royal purple #5B3F9E.
+
+## 2026-12-09 — Office Staff competitions: live hero on top, poster tiles under it
+Per Isaac, after three mockups ("i actually really like the poster tiles from A but then i like the live hero. Lets do that combination"). The competition that is live is one large card at the top: its colour, LIVE and where it is (day 3 of 10), the name, today's target, dates and prize, and for a day-by-day competition the list of daily targets with today marked. When nothing is live, the next one up this year takes that slot with "starts in N days". Every competition is a small poster in a row under it (status, name, dates, top prize, the most a rep can win); finished ones are faded, the live one is ringed. The rules, bingo cards, bracket size and prize table that filled each card open in a panel under the posters when a poster is clicked. Final / locked snapshots, the trailing week, the year dropdown, the department switch and the back button are unchanged. No standings yet: nothing is scored until Isaac sets the rules on serviced accounts.
+
+## 2026-12-09 — RIDDMAS (Inside Sales): day-by-day leaderboard; Day 5 is now the Pest or Rodent + Mosquito plan
+Per Isaac: "we need a way for RIDDMAS specifically to show what reps are actually hitting these metrics each day can you add a third table with the leaderboard for each day ... we need to change day 5 to be a sell a pest or rodent + Mosquito plan which would be a pest or rodent base with a mosquito ticket item add on. I think you should be able to capture everything else on riddmas."
+- Day 5 (Inside Sales) reads "Sell a Pest or Rodent + Mosquito plan · 25,000 RC" (was "3 outbound renewals"). Loyalty's Day 5 is unchanged.
+- A table under the big RIDDMAS card: one row per active Inside Sales rep, one column per day. ✓ = the day's target is met on accounts that have been serviced (his rule: "everything is based on accounts that get serviced"); ● = met on what was sold, waiting on service; a count (3/5) = not met; RC earned on the right, with pending RC under it.
+- Sales are the rep's own by created day, initial pending or serviced, cancelled / NSF / not payable / reschedule / rejected out. `warRoomCrmSales` rows now carry `_crmServiced` (serviced date present, or initial status Completed).
+HOW EACH DAY IS READ — CLAUDE'S READING OF THE CARD, TO BE CONFIRMED BY ISAAC (the list is the comment above `RIDDMAS_IS_TARGETS` in competitions.js): "sales" counts new, renewal and one-time sales but not add-on tickets; multi-year = 18 months or more; ACV = the sale's contract value; Day 4 only is restricted to new (non-renewal) sales; Day 5 needs a recurring plan named Pest or Rodent with a Mosquito add-on on the same customer dated the same day (a bundled "Pest Mosquito" service name does not count); "PCI initial" is read as a pest initial (a non-renewal sale outside the services left out of Avg Pest Initial); Day 10 revenue includes renewals and add-ons.
+NOT BUILT: Loyalty's table (its days run on saves); locking the results when RIDDMAS goes final (the rules lock, the table keeps reading live data).
+
+## 2026-12-09 — Office Staff competitions: a leaderboard on every Inside Sales competition, from the FieldRoutes sales
+Per Isaac ("each card i should be able to click on too ... try to wire up a leaderboard for each competition as best as you can and ill take a look at each. Leave riddtopia for us to change"; "the leaderboard should just be wired right up with field routes stats"). Clicking a poster opens its leaderboard above its rules. All of them read the same FieldRoutes sales set the dashboards use (`officeCompSales`): the rep's own sales by created day, initial pending or serviced, cancelled / NSF / not payable / reschedule / rejected out. "New revenue" is contract value of non-renewal sales with add-ons in; the figure shown is what has been serviced, with sold-but-not-serviced under it as pending. Nothing here pays anyone.
+WHAT EACH SHOWS (Claude's reading of each card, for Isaac to check):
+- RIDD MADNESS: new revenue by week and in all, by rep. Teams of two and close % are NOT in it (teams are picked by hand; close rate is only kept for this month and last).
+- LAS RIDDAS: each week's multiplier metrics, green when met on serviced accounts, amber when met on sold: ACV over $850 (mean contract value of new recurring plans), new revenue over $25,000, more than 10 outbound renewals (source "Renewal - Outbound"), more than 3 Sentricon + Pest bundles (customers sold both that week; "new customer" is not checked). Close % and the wagers are NOT in it.
+- RIDDMANIA: new revenue in the seed week with the seed it gives, each month, and in all. No bracket or matchups.
+- RIDDTOBER FEST: new revenue by week, 1st / 2nd / 3rd each week, and the RIDDCOIN that pays (200,000 / 100,000 / 50,000).
+- GOLDEN PHONE: new revenue for the year against the $750,000 minimum.
+- RIDDTOPIA: none (being replaced). Loyalty: none yet (its competitions run on saves).
+Results are not frozen when a competition goes final: a finished competition's board still reads today's data.
+
+## 2026-12-09 — Settings → Permissions: one row per tab, what is inside opens under it
+Per Isaac ("get rid of the descriptions here. Can we simplfy this down? I think we should have the initial permissions to each dropdown tab from the logo icon. Then from there, if they DO have the permissions, I can drill down by type from there on who can see what"). The sentence under the heading is gone. The page is one row per tab on the logo menu: Sales, Loyalty, Competitions, Indicators, Reporting, Pricing, TV Display, Settings, then Reach. A row with more inside (Sales, Indicators, Reporting, Settings, Reach) has an arrow that opens it. Inside a tab, a user type that does not have the tab is greyed out ("no tab") and cannot be ticked there, and the count is out of the types that have the tab.
+SCREEN ONLY: no permission id, default, saved override or access check changed. Sales has no switch of its own (there is no "Sales tab" permission); its row shows how many user types have any Sales tab. "Reporting · Retention only" sits under Reporting but is not tied to the Reporting tab, because it is a separate way in. Any permission not placed under a tab still lists at the bottom so none can go missing.
+
+## 2026-12-09 — RIDDMAS table: every cell opens its sales; drawn check and x; the hero lists only the daily targets
+Per Isaac: "make all of these drilldowns so we can see their contributions to each day. Instead of a dot do a checkmark and then the x looks a little janky"; and "on the riddmas daily targets you can get rid of the send accounts and dates description cause we are automating this. you can just get rid of that whole bottom section."
+- Clicking a rep's day opens the sales behind it under the table: customer #, customer, service, contract value, initial, term, serviced or pending, and whether it counts toward that day's target (sales that do not count are faded). Days that have not happened are not clickable.
+- A day met on sold accounts still waiting on service is an amber check (was a dot); met and serviced is a green check; the x and both checks are drawn shapes, not typed characters.
+- The big RIDDMAS card's right side is the ten daily targets only. The "Send the accounts and dates…" line and the Days 1–5 / 6–10 prize table under them are gone (the RC is on every day; "up to $375 a rep" is on the left). That line is off Inside Sales' rules; Loyalty keeps it, because Loyalty's days are not read automatically yet.
+- `RIDDMAS_IS_TARGETS` now carries a per-sale `hit` test (the same rules as before), so the table and the drilldown agree by construction.
+
+## 2026-12-09 — Competitions: Sales Reps and Technicians get the Office Staff page; the poster's type carries over
+Per Isaac: "lets get rid of the built to break records view. Lets follow the same template we have for office staff for sales reps. And then the top post can always either be the current competition or if there is none live, the next upcoming competition is displayed next"; "sames for technicians i just need to get the competitions from josh on these first"; then "i do like the font and the vibes of the built to break records though so lets try to incorporate that into all the departments". (This is his go-ahead to change the Sales Rep competitions LANDING page; the "dont touch anything for technicians and sales reps" rule still stands for everything else, and no sales-rep competition board, scoring or rule was touched.)
+- The "Built to break records" poster, its dropdown and Open button are gone. Sales Reps now land on: one big card for the live competition (else the next one scheduled, with "starts in N days"; no big card when nothing is live or scheduled ahead), then a poster per competition (status, name, dates). A poster opens that competition's own page, exactly as Open did. Dates and live / upcoming / final come from Settings → Competitions (`compOccurrences`).
+- Admins keep the ★ default (a star on each poster) and the off-calendar competitions (buttons under the posters).
+- Technicians: the same page, reading "No competitions yet." until their list comes in.
+- From the poster, on all three tabs: the display face set large and tight for names, numbered mono labels ("01 / Live now", "02 / All competitions"), mono dates and chips, square corners.
+- Sales-rep posters take their colours from a fixed list in calendar order (they have no colours of their own).
+
+## 2026-12-09 — Sales Rep competitions: the big card fast-forwards to next year; off-calendar ones are posters on their own row
+Per Isaac ("the big card for sales reps should still fast forward to the next competition in 2027 then. Also the off calendar competitions you can still have has cards just on its own row").
+- A competition whose dates have all passed, with nothing later set in Settings → Competitions, is shown at its last dates moved on 52 weeks (same weekday), marked "est." — so once the season is over the page shows next year's line-up and the big card is the first one coming (Genesis, May 3 2027 est.). The estimate goes away as soon as real dates are set. Nothing is written to the schedule.
+- Off-calendar competitions (admins only, as before) are posters on a row of their own.
+- The posters are in date order.
+NOT BUILT YET: the timeline with dates above the cards. Isaac asked for mockups first.
+
+## 2026-12-09 — Competitions: the posters sit on a timeline (dates on one rail)
+Per Isaac, after three mockups: "i like the dates on a rail but just have one rail across the top is all we need." On all three tabs the row of posters has one rail across its top: each poster's start date above it and a dot on the rail in its colour. The rail is dark up to today and faint after; a finished or live competition has a filled dot, one still to come a hollow one; the live one's date reads "· now". The off-calendar row has no rail. On a narrow screen the posters wrap and the rail continues on each line.
+
+## 2026-12-09 — Competitions: the annual prize sits on its own row, off the date rail
+Per Isaac ("golden phone should be on the next row down cause thats not on the date rail its just an annual competition"; "same would go for loyalty royalty"): Golden Phone (Inside Sales) and Loyalty Royalty (Loyalty) are no longer the last card on the timeline. Each is a card on a row of its own under it, labelled "All year".
+
+## 2026-12-09 — Competitions pages: one left edge, one corner style; the Office Staff title is gone
+Per Isaac ("can you make sure everything from a design perspective lines up? Like on the office staff, i think we can get rid of the inside sales competitions header since we can see that on the right hand side that inside sales is toggled").
+- The "Inside Sales competitions · 2026" title is removed. The first section's label ("01 / Live now") sits in its place on the row with the League button, the department switch and the year.
+- Everything shares one left and right edge: the big card, the RIDDMAS table, the rail, the posters, the all-year card and an opened poster's panel (measured the same on the page). The posters were set in 5px to make room for the live ring; the ring is now drawn inside the card instead.
+- Square corners throughout: the big card, the RIDDMAS table, the opened panel and the header buttons, to match the posters. The orange stripe across the top of the big card is gone (it came from the old card style).
+- Sales Rep posters are the same height as Office Staff's.
+
+## 2026-12-09 — RIDDMAS table: a rep's day opens in a pop-up box
+Per Isaac ("instead of doign a table dropdown do a pop up box instead"): clicking a rep's day opens its sales in a pop-up over the page, not in a panel under the table. Same contents. It closes on the x, a click outside it, or Esc.
+
+## 2026-12-09 — RIDDMAS: an upsell counts as a sale
+Per Isaac ("on day 1 you have jason borup at 0/5. He had ONE upsell, 158225. Upsells count too for a sale"). Add-on tickets (the app's upsell rows) were left out of every count; they now count as sales, on any day whose target they meet (so on "5 sales" every one counts; on the others only if the upsell itself fits, e.g. contract value over $850). An add-on goes on an account that is already a customer, so it is treated as serviced (Claude's reading, not Isaac's words). Day 5 (the Pest or Rodent + Mosquito plan) and Day 8 (pest initial) still need a base plan, not an add-on alone.
+NOT VERIFIED AGAINST LIVE DATA: that the upsell on #158225 now shows for Jason. It will only if that upsell is in the app's sales as his (credited to him by the add-ons sync or logged by him).
+
+## 2026-12-09 — Competition pages take the landing page's look; teams that sit out are left off sales rep boards
+Per Isaac ("can you look at all of these competitions now and follow the same vibe and display for what we just set up for the main competition screen?"; "the sales reps, office staff, and technician tabs at the top get a box when i click into one of these competitions which we need to fix"; and on King of the Hill: "spencer thompson was a termite tech. I think i just need to assign him to the termite tech team so we can exclude him. Termite techs dont belong in sales rep competitions although their rep type is sales rep still").
+LOOK (style only; no board, score or rule changed)
+- Every competition's own page (each Sales Rep competition, the off-calendar ones, the Inside Sales League) opens with the same band as the landing page's big card: the competition's colour, a status chip (Live · day N of M / Starts in N days / Final / Off-calendar), its name in the display face, its dates. `compPageHero`, styled by class in app.css so plain mode leaves it alone.
+- The boards under it are still the plain tables (plain mode stays, per Isaac Sep 2026), now with square corners, mono table heads and titles in the display face.
+- The Sales Reps / Office Staff / Technicians tabs no longer get boxes on a competition page (plain mode was styling them as buttons).
+- Poster colours and "where a competition stands today" are now one shared pair of functions (`compPosterColor`, `compWindowToday`) used by the landing page and the bands.
+TEAMS THAT SIT OUT
+- A rep whose team is switched to "Sit out of the competition" in Settings → Teams is left off King of the Hill and off the plain revenue boards (Genesis, The Greatest Day in D2D, PR Week, UNKNWN, Team Week). King of the Hill had no team exclusion before. This is applied to what is shown: the frozen 2026 King of the Hill copy is not rewritten, so switching the team back restores the board exactly.
+- The scored competitions (NRLA, Top Gun, Spring Cleaning, The Arena, Kobe Week) keep their own existing excluded-teams switch and were not changed.
+- For Spencer Thompson to drop off, Isaac still has to put him on the termite team and have that team's "Sit out of the competition" switched on. Nothing was assigned or switched by Claude.
+
+## 2026-12-09 — Competitions timeline: a star where today is
+Per Isaac ("on the date rail, put a star of 'Where we are at today' in the year"). An orange star sits on the rail where today falls: in the stretch that starts at the last competition already begun, as far along as today is between that start and the next competition's start (for the last one, its own end). The rail is dark up to the star and faint after it. No star before the first competition of the row (Sales Reps today, whose cards are next year's estimated dates), or when another year is picked on Office Staff.
+
+## 2026-12-09 — Sales Rep competitions: Genesis is renamed No Bad Days
+Per Isaac ("we are changing the sales rep competition to No Bad Days"; asked which one, he picked Genesis). Display name only: the id stays `genesis`, so its dates in Settings → Competitions, its place first in the season and anything saved against it carry over. No dates, rules or scoring changed.
+
+## 2026-12-09 — Kobe Week is automated: the rep's last full week of knocking (from 2027)
+Per Isaac: "for kobe week, we are going to automate this competition too. the definition is it is their last FULL week of knocking ... we have the data to catch when a rep's last full, sunday-saturday knocking week was. If a rep sells the following week on like a monday or tuesday or wednesday, etc, you would just point to their last FULL week of knocking where they sold at least 4 of the 6 days."
+- `kobeLastFullWeekCompute` (packages/engine/src/30-competitions.js): each rep's Kobe week is the latest Sunday–Saturday week of the year in which they sold on at least 4 (`KOBE_FULL_WEEK_DAYS`) of the six days Monday–Saturday. A later week with fewer selling days is ignored. The number to beat is their best week BEFORE that week, floored at $7K rookies / $10K vets as before. Earned when the Kobe week's revenue beats it. Same sales as before: D2D, Pending/Serviced, Last Resort out, Passed Audit (or the Serviced toggle).
+- The page under this rule: the Kobe Week column shows the week it picked and how many days were sold; the separate "Last Full Week" second-chance column is gone (it is the competition now); no fixed dates on the masthead.
+- WHEN: from the 2027 season (`KOBE_LAST_FULL_FROM`). 2026 keeps the fixed Aug 3–8 week it was run and frozen under; nothing about 2026 is recomputed or re-saved. Admins get a Rule switch on the 2026 page to SEE the new rule on this year's sales (a look only, nothing saved).
+CLAUDE'S READING, TO BE CONFIRMED: a "selling day" is a day with any Pending/Serviced D2D sale, whatever its audit result or initial price (it shows they were out knocking), while revenue follows the audit basis; Sunday is not one of the six days; a week counts as soon as it has four selling days, without waiting for its Saturday.
+NOT BUILT: freezing the final board under the new rule (the 2026 auto-freeze keys off the fixed week); the Best Weeks PDF still uses the fixed-week numbers.
+
+## 2026-12-09 — Competitions timeline: the star shows before the season too
+Per Isaac ("im not seeing the date rail star on sales reps tab"): when today is before the first card on the rail (Sales Reps out of season), the star sits at the very start of the rail and the first card's dot moves in beside it.
+
+## 2026-12-09 — Sales Rep competitions: a year dropdown
+Per Isaac ("on sales reps its not showing me the past year dropdown option to look at 2026"). The Sales Reps page (and Technicians, once it has competitions) has the same year dropdown as Office Staff, on the right of the first row. It opens on the season that is live or coming next (2027 now) and lists every year a competition has dates for. A past year shows the dates each competition really ran, as FINAL, with no big card; the posters still open each competition's page.
+
+## 2026-12-09 — Competitions: an add-on bought through the PestBooker portal is not the rep's upsell
+Per Isaac ("161462 was not sold by sean, this was an add on from the pest booker portal ... lets make sure we are only flagging upsells if they are assigned to the rep").
+WHAT WAS FOUND (read-only, FieldRoutes mirror + the app's own rows): customer #161462 bought Rodent through the portal on Dec 7 2026 at 5:58am — FieldRoutes subscription #198765, sold by "Pest Booker" (employee 19917), added by the FieldRoutes API user. Sean Hernandez sold that customer's Pest 6 in June (#173095). The add-ons sync logged the add-on that went onto #173095 as an upsell row credited to Sean ($240, "Rodent Initial", pending audit, not paid).
+THE FIX (Office Staff competition boards only — `officeCompSales`): an upsell row is left out when the same customer has a FieldRoutes sale by PestBooker or another system account (`FR_SYSTEM_NAME_RE`) within a day of it. Three upsell rows match today: #161462 (Sean Hernandez), #171433 and #148616 (Andrew Peterson). The other twelve portal add-ons were already credited to nobody.
+NOT CHANGED, FOR ISAAC: those three rows are still in the reps' Sales / Pay as their upsells (none paid yet). The competition filter does not touch them. Why the add-ons sync credited them to a rep is not confirmed — either FieldRoutes sets the line's Commission To to the account's sales rep when PestBooker adds it, or the line has no Commission To and the sync fell back to the item's employee. The sync lives in netlify/ (Isaac's review path).
+
+## 2026-12-09 — Sales Rep competitions: a poster opens its board under the posters, on the same page
+Per Isaac ("the sales reps competitions when i click on a card opens like another page whereas with the office staff, it just shows the tables on the bottom of the main page. Lets follow the office staff template instead"). Clicking a Sales Rep poster (or Open on the big card) keeps the landing page where it is, outlines that poster, and shows the competition's board under the posters, with its name and an x. Clicking the same poster again, or the x, closes it; another poster swaps the board. The "← Competitions" button and the coloured band that the separate page had are not drawn there (the page above already has both). The Inside Sales League keeps its own page.
+HOW: `viewNrlaPublic` now draws the old page twice (`_viewNrlaPublicPage`): once as the landing page, once as the board with `state._compsEmbed` set, and puts the board under the landing page. No board, score or rule changed.
+NOT BUILT: the restyled boards. Isaac asked for mockups first (six styles sent: NRLA, the revenue boards, Spring Cleaning, The Arena, Kobe Week, King of the Hill).
+
+## 2026-12-09 — Competition boards rebuilt on one board kit (Sales Reps and Office Staff)
+Per Isaac, after six mockups ("yeah sure build this out i like this better than what we have currently"; then "follow a similar trend for office staff too").
+THE KIT (`cb*` in nrla-and-comps.js): a podium for the top three, ranked rows on a grid, one stacked bar for passed / pending / failed revenue where there were three columns, numbered mono labels, square corners. It only draws: every board hands it the numbers it already had. It sits in a `.cb` box that the Competitions page's plain mode skips (each plain rule in app.css now ends `:not(.cb):not(.cb *)`).
+REBUILT
+- NRLA standings: podium for the top three seeds; Seed · Team · W–L · PRA · Revenue sold (bar) · Passed · ACV · Accts, and the RIDD total row. 13 columns became 8. Every drill-down is kept: the bar's segments open passed / pending / failed accounts, the line under it opens everything sold, Passed opens passed, the team name opens its reps. The Standings / By round switch and the round dropdown are in the section label row.
+- NRLA rep leaderboard: the same row, bar scaled against the top rep; the team filter, round filter, team-total row and click-through to the team's reps are kept.
+- The plain revenue boards (No Bad Days, The Greatest Day in D2D, PR Week, UNKNWN, Team Week): podium + ranked list. STILL RANKED ON EVERYTHING SOLD IN THE WINDOW, as before; the bar only shows how that revenue splits by audit.
+- King of the Hill: the king at the top of each hill (name, day's passed revenue, date, accounts, See the accounts); chasers as bars against the king's day with the dollar gap. Lock / prize line kept; the long passed-audit explanation is its hover text.
+- Kobe Week: one bar per rep with a notch at the number to beat; the week picked and days sold under it (new rule) or Kobe week and last full week (2026 rule). Sort, team scope and search kept. The To Beat and Pace/Day columns are folded into the row.
+- Office Staff boards (RIDD Madness, Las Riddas, RIDDMANIA, RIDDTOBER Fest, Golden Phone / Loyalty Royalty when it has a board): podium + the same ranked rows. Same numbers as before.
+NOT REBUILT YET: Spring Cleaning (the scorecard), The Arena (round by round), Top Gun, NRLA's By round view, prize table and bracket, Mystery Boxes, Avg Pest & Raffle, the Inside Sales League, and the RIDDMAS day table (already its own design). They still show as the plain tables.
+NO SCORE, RANK OR RULE CHANGED. Checked in the demo with made-up D2D sales, not against live data.
+
+## 2026-12-09 — Competitions remembers the tab across a refresh
+Per Isaac ("every time i refresh competitions it defaults to sales reps can you have it stay on the tab i was on"). For admins (the only ones with the tabs), the Sales Reps / Office Staff / Technicians tab last clicked is kept in this browser and reopened after a refresh; so is Inside Sales / Loyalty on Office Staff. Kept per browser (localStorage), not synced. Reps are still pinned to their own type.
+
+## 2026-12-09 — Sales Rep boards: Top Gun, Spring Cleaning, The Arena, NRLA order, Kobe sort, off-calendar card size
+
+Per Isaac: "the top gun table looks like it didnt update", "same with spring cleaning", "last man standing competition
+looks like it totally broke too", "kobe week should also be by closest to complete, not alphabetical by rep as the
+default sort", NRLA "bottom tables are actually the most important too and should be at the top under 01 final seeds",
+"the off calendar competitions should be the same size as the all competitions section".
+
+- Top Gun, Spring Cleaning scorecard and The Arena are drawn with the board kit. Only the drawing changed:
+  `topGunCompute`, `springCleaningCompute` and `lastManStandingCompute` are untouched, and every drill-down, the
+  survivors poster and the pending-revenue button are still there.
+- The Arena: one row per rep, one column per round (last six), figure = that round's qualified revenue (passed +
+  pending), struck through on the round that took the rep out. Reps eliminated before the latest round are folded
+  behind "Show all N eliminated"; search still finds them.
+- NRLA order is now: seeds, final standings and prize pool, matchups, standings, rep leaderboard. The prize strip only
+  shows before placements exist (the prize table says the same thing after).
+- Kobe Week chase opens sorted by closest to complete.
+- Off-calendar and all-year cards are the same width as the cards on the rail (`compRowCols`).
+- Not rebuilt yet: Spring Cleaning's round-by-round section under the scorecard, NRLA "By round" view, Mystery Boxes,
+  Avg Pest & Raffle, Inside Sales League.
+
+## 2026-12-09 — Avg Pest & Raffle board redrawn
+
+Per Isaac: "avg pest needs to be fixed too". The Avg Pest Initial and Raffle Tickets tables are drawn with the board
+kit (podium of the top three averages, then the two tables side by side). Same rows, ranking, exports and spin; the
+orange banner is gone. Nothing about who qualifies or how tickets are counted changed.
+
+## 2026-12-09 — Sales Rep boards: no Comp Window bar, no x
+
+Per Isaac: "we can get rid of the comp window and export and i bar on all the competitions. You can also get rid of
+that x you have in the top right of the table too" / "do that across any comps that still have that".
+The bar is hidden on every Sales Rep board opened from the Competitions page (`compHideWindowBars`), and the x is gone
+(click the same poster again to close). The bars are hidden, not deleted, so bringing one control back is a small job.
+What rode on those bars and is no longer on the page: the date window / round dates (still in Settings → Competitions),
+Export and the rules ⓘ on each board, the NRLA season picker, rosters and payout tools on its bar, The Arena's comp-day
+chips, pending-revenue and survivors-poster buttons, Spring Cleaning's transfer and export buttons, Kobe Week's year
+picker. The Inside Sales League page is not opened this way and keeps its bar.
+
+## 2026-12-09 — Avg Pest & Raffle, Mystery Boxes and KOTH: title-row controls
+
+Per Isaac: Avg Pest "get rid of the exports. Move the spin to the same row as avg pest & raffle on the right side
+justified and then we need a date range selector"; Mystery Boxes "we also need a selector ... We need a spin button too
+and need to bring that back"; KOTH "put the see the accounts in the top right and then you can get rid of the lock date
+august 22 description in the top boxes too".
+
+- A board can put controls on its title row: anything marked `data-comp-title-ctl` is lifted there, right side.
+- Avg Pest & Raffle: both Export buttons are off; Spin and a date range sit on the title row. The range is for looking
+  only (`state._apRange`, this session); it does not change the competition's dates in Settings. Both dates must be set
+  for it to apply; "All dates" clears it.
+- Mystery Boxes: its date range, Spin and the incentive list (which Spin needs) are back, on the title row. Same state
+  and actions as the old bar.
+- KOTH: "See the accounts" is top right of each hill; the lock date / rules line is removed. The lock date itself is
+  unchanged.
+
+## 2026-12-09 — Cards under the rail match the rail's cards in height too
+
+Per Isaac: "the bottom cards still need to match size of the top cards" / "on office staff, have the card sizes match
+too". The off-calendar row (Sales Reps) and the all-year row (Office Staff) take the height of the rail's cards
+(`compRowMatchHeight`), on top of the matching width from earlier today.
+
+## 2026-12-09 — Golden Phone: pacer bar
+
+Per Isaac: "on golden phone can you include a pacer bar?". Each rep's row shows a bar of serviced new revenue against
+the $750,000 minimum, with a tick where an even pace through the year puts them today (minimum x share of the year
+gone), and how far ahead or behind that tick they are. Even pace is Claude's reading, not a target Isaac set; a
+seasonal pace would need his monthly weights. The revenue figure and ranking are unchanged.

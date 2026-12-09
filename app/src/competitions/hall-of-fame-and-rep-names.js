@@ -2152,28 +2152,51 @@ function lastManStandingBoard(windowed, winLabel, compOverride, ctlHost) {
           pl ? el('span', { style: { color: pl.place === pl.advanceN + 1 ? ORANGE : MAG, marginRight: '8px', fontWeight: '900' } }, '#' + pl.place) : null,
           firstLast(r.rep),
           el('span', { style: { color: 'rgba(255,255,255,.55)', marginLeft: '8px' } }, money(_qual(r))))))));
-  const cleanView = el('div', { style: { background: '#000', borderTop: '1px solid rgba(255,255,255,.08)' } },
-    // Search — filters survivor cards AND eliminated chips in place
-    // (show/hide, no re-render, so typing never loses focus).
-    el('div', { style: { padding: '14px 16px 0' } },
-      el('input', {
-        type: 'text', placeholder: 'Search rep…',
-        class: 'rounded-lg px-2.5 py-1 text-[11px] w-full',
-        style: { maxWidth: '300px', background: '#323230', border: '1px solid rgba(255,255,255,.22)', color: '#fff' },
-        oninput: (e) => {
-          const q = e.target.value.trim().toLowerCase();
-          cleanView.querySelectorAll('[data-lms]').forEach(n => {
-            n.style.display = (!q || (n.getAttribute('data-lms') || '').includes(q)) ? '' : 'none';
-          });
-        },
-      })),
-    secHead(R.champion ? '👑 Champion' : 'Still Standing', GREEN, aliveRows.length + ' of ' + rows.length + ' reps'),
-    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))', gap: '10px', padding: '4px 16px 14px' } },
-      ...aliveRows.map((r, i) => cleanCard(r, i + 1))),
-    outRows.length ? secHead('Eliminated', MAG, outRows.length + ' reps') : null,
-    ...outSections,
-    el('div', { style: { padding: '12px 16px 16px', fontFamily: DISP, fontSize: '.62rem', letterSpacing: '.1em', color: 'rgba(255,255,255,.35)', textTransform: 'uppercase' } },
-      'Green = qualified revenue (passed + pending) · Competition = cumulative qualified'));
+  // The board: one row per rep, one column per round. A figure is that round's qualified revenue; struck through
+  // is the round that took them out. Same compute, same drill-down; only the drawing changed.
+  const _lmsShown = R.rounds.map((_, i) => i).slice(-6);
+  const _lmsQ = (r, i) => { const wb = (weekBreak[R.rounds[i].iso] && weekBreak[R.rounds[i].iso][r.rep]) || EMPTY_RB; return (wb.passed || 0) + (wb.pending || 0); };
+  const _lmsCell = (r, i) => {
+    const c = r.cells[i];
+    if (!c) return cbNum('·', { color: 'var(--text-muted)' });
+    if (c.advanced) return cbNum(money(_lmsQ(r, i)), { bold: true });
+    return el('div', { class: 'tabular-nums whitespace-nowrap text-right', title: 'Out this round', style: Object.assign({ fontSize: '12.5px', color: CB_AUD.failed, textDecoration: 'line-through' }, CB_MONO) }, money(_lmsQ(r, i)));
+  };
+  const _lmsLastOut = outRows.reduce((m, r) => Math.max(m, r.elimWeek == null ? -1 : r.elimWeek), -1);
+  const _lmsRow = (r, rank) => {
+    const champ = r.rep === R.champion;
+    const old = !r.alive && r.elimWeek !== _lmsLastOut;
+    return {
+      top: r.alive && rank <= 3, dim: !r.alive, onclick: () => openLmsRepModal(r), title: 'Week-by-week production for ' + firstLast(r.rep),
+      attrs: Object.assign({ 'data-lms': (r.rep + ' ' + firstLast(r.rep)).toLowerCase() }, old ? { 'data-lms-old': '1', style: { display: state._lmsAllOut ? '' : 'none' } } : {}),
+      cells: [
+        r.alive ? cbRank(rank, rank <= 3) : cbRank('–', false),
+        cbName(firstLast(r.rep), r.office || '—'),
+        ..._lmsShown.map(i => _lmsCell(r, i)),
+        cbNum(money(_qual(r)), { bold: true, big: true }),
+        cbNum(champ ? 'Champion' : (r.alive ? 'Standing' : 'Out · Wk ' + (R.rounds[r.elimWeek] ? R.rounds[r.elimWeek].week : r.elimWeek + 1)), { left: true, bold: r.alive, color: r.alive ? CB_AUD.passed : 'var(--text-muted)' }),
+      ],
+    };
+  };
+  const _lmsOldN = outRows.filter(r => r.elimWeek !== _lmsLastOut).length;
+  let _lmsQuery = '';
+  const _lmsApply = () => cleanView.querySelectorAll('[data-lms]').forEach(n => {
+    n.style.display = _lmsQuery ? ((n.getAttribute('data-lms') || '').includes(_lmsQuery) ? '' : 'none')
+      : ((n.getAttribute('data-lms-old') && !state._lmsAllOut) ? 'none' : '');
+  });
+  const _lmsMore = _lmsOldN ? el('button', { type: 'button', class: 'px-2 py-1 text-[10px] font-bold uppercase', style: Object.assign({ letterSpacing: '.08em', border: '1px solid var(--border-2)', alignSelf: 'flex-start' }, CB_MONO),
+    onclick: () => { state._lmsAllOut = !state._lmsAllOut; _lmsMore.textContent = state._lmsAllOut ? 'Hide earlier rounds' : 'Show all ' + outRows.length + ' eliminated'; _lmsApply(); } },
+    state._lmsAllOut ? 'Hide earlier rounds' : 'Show all ' + outRows.length + ' eliminated') : null;
+  const cleanView = cbWrap(compPosterColor('last_man_standing'),
+    cbEyebrow((R.champion ? 'Champion · ' + firstLast(R.champion) : aliveRows.length + ' of ' + rows.length + ' still standing') + ' · ' + R.rounds.length + ' round' + (R.rounds.length === 1 ? '' : 's') + ' played',
+      cbCtl(el('input', { type: 'text', placeholder: 'Search rep…', class: 'px-2.5 py-1 text-[11px]', style: { width: '200px' },
+        oninput: (e) => { _lmsQuery = e.target.value.trim().toLowerCase(); _lmsApply(); } }))),
+    cbPodium(aliveRows.slice(0, 3).map((r, i) => ({ rank: i + 1, name: firstLast(r.rep), sub: r.office || '', big: money(_qual(r)), label: r.rep === R.champion ? 'Champion' : 'Competition', onclick: () => openLmsRepModal(r) }))),
+    cbTable('40px minmax(150px, 1.4fr) ' + _lmsShown.map(() => '92px').join(' ') + ' 104px 96px',
+      ['#', 'Rep', ..._lmsShown.map(i => ({ t: 'Wk ' + R.rounds[i].week + ' · ' + _mmdd(R.rounds[i].iso), align: 'r' })), { t: 'Competition', align: 'r' }, 'Status'],
+      [...aliveRows.map((r, i) => _lmsRow(r, i + 1)), ...outRows.map(r => _lmsRow(r, 0))],
+      430 + _lmsShown.length * 104),
+    _lmsMore);
   // ⏳ + 📸 live in the Comp Window bar (per Isaac) — light styling to
   // match the other bar controls.
   if (ctlHost && isAdminRole(state.profile?.role) && R.rounds.length) {
@@ -2186,11 +2209,10 @@ function lastManStandingBoard(windowed, winLabel, compOverride, ctlHost) {
       barBtn('⏳', 'Pending revenue — split by whether each account is scheduled to be serviced before the round cutoff', () => openLmsPendingModal(R.rounds.length - 1)),
       barBtn('📸', 'Download the survivors poster for the latest decided round (PNG — drop it straight in the group chat)', () => _lmsPosterDl && _lmsPosterDl()));
   }
-  return el('div', { class: 'card', style: { padding: '0', border: '1px solid #000', background: '#000', overflow: 'hidden' } },
-    hero,
+  return el('div', { 'data-lms-board': '1' },
     R.rounds.length
-      ? el('div', { style: { padding: '12px 0 0' } }, cleanView)
-      : el('div', { style: { fontFamily: DISP, color: MAG, textAlign: 'center', padding: '26px', fontSize: '1rem', background: '#000', textTransform: 'uppercase', letterSpacing: '.05em' } },
+      ? cleanView
+      : el('div', { class: 'text-center uppercase', style: Object.assign({ padding: '26px', fontSize: '12px', letterSpacing: '.08em', color: 'var(--text-muted)', border: '1px solid var(--border)', background: 'var(--card)' }, CB_MONO) },
           (() => {
             const c = (typeof getActiveComp === 'function') ? (compOverride || getActiveComp()) : null;
             const days = c && Array.isArray(c.compDays) ? c.compDays : null;
