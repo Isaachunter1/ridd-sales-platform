@@ -12,7 +12,10 @@ function viewCompetitions() {
 
   const container = el('div', { class: 'flex flex-col gap-6 w-full' });
 
-  container.append(
+  // The "Competitions / Live progress on your active competitions." heading is gone for Office Staff and admins (per
+  // Isaac, Dec 10); the page already says where you are. Door-to-door and technician roles keep it.
+  const _ocRole = String((state.profile && state.profile.role) || ''), _ocHead = !((typeof isAdminRole === 'function' && isAdminRole(_ocRole)) || /^rep_(office|loyalty)/.test(_ocRole) || _ocRole === 'office_staff');
+  if (_ocHead) container.append(
     el('div', {},
       el('h1', { class: 'text-3xl font-bold' }, 'Competitions'),
       el('p', { class: 'text-muted- text-sm mt-1' }, 'Live progress on your active competitions.'),
@@ -654,6 +657,9 @@ const OFFICE_COMP_ANNUAL = {
   is: { n: 'GOLDEN PHONE', color: '#fbb03a', blurb: 'Top Inside Sales rep for the year, on new revenue sold.', rules: ['Minimum $750,000 in new revenue to qualify.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
   loy: { n: 'LOYALTY ROYALTY', color: '#ed1e79', blurb: 'Top Loyalty rep for the year, on annual recurring revenue saved.', rules: ['Minimum $1,000,000 in saved ARR to qualify.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
 };
+const OFFICE_COMP_TRAIL_DAYS = 7;   // the trailing week after a competition ends, for its accounts to be serviced
+const officeCompIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const officeCompDay = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(NaN); };
 function officeCompFirstMonday(year, mo) { const d = new Date(year, mo, 1); d.setDate(1 + ((8 - d.getDay()) % 7)); return d; }
 // Start, end and seed week for one competition in one department and year.
 function officeCompDates(c, dept, year) {
@@ -677,11 +683,24 @@ function officeCompsCalendar() {
   const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : muted, onclick: () => { if (cur !== k) { set(k); mountApp(); } } }, l)));
   const chip = (t, bg, fg) => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-black whitespace-nowrap', style: { background: bg, color: fg } }, t);
   const list = (items) => items.length ? el('ul', { class: 'text-[12px] flex flex-col gap-0.5', style: { paddingLeft: '16px', listStyle: 'disc' } }, ...items.map(t => el('li', {}, t))) : null;
-  const card = (c) => {
-    const D = officeCompDates(c, dept, year), color = dept === 'loy' && c.colorLoy ? c.colorLoy : c.color;
-    const live = today >= D.start && today <= D.end, done = today > D.end, seeding = D.seed && today >= D.seed && today < D.start;
-    const prizes = Array.isArray(c.prizes) ? c.prizes : c.prizes[dept], max = typeof c.max === 'object' ? c.max[dept] : c.max;
-    const rules = [...(c.rules.both || []), ...(c.rules[dept] || [])];
+  // After a competition ends (per Isaac, Dec 10): "we generally give a trailing week on everything from the competition
+  // ending to get accounts serviced to hit the metrics", then "once a competition finalizes, we need to lock the
+  // information for that competition." So: ended → TRAILING WEEK for OFFICE_COMP_TRAIL_DAYS days → FINAL. When one
+  // goes final its name, dates, rules and prizes are saved as they stood (admin rule "officeCompFinal", by year and
+  // department), and the card is drawn from that copy from then on, so a later change to the competition (a rename,
+  // new prizes, new rules for next year) never rewrites a year that is finished. The copy is written the first time
+  // an admin opens the page after it goes final.
+  const finalStore = ((typeof _adminRules === 'function' && _adminRules()) || {}).officeCompFinal || {}, toLock = [];
+  const card = (c0) => {
+    const D0 = officeCompDates(c0, dept, year), finalOn = new Date(D0.end.getFullYear(), D0.end.getMonth(), D0.end.getDate() + OFFICE_COMP_TRAIL_DAYS);
+    const isFinal = today > finalOn, lockKey = dept + ':' + c0.k, snap = isFinal ? ((finalStore[String(year)] || {})[lockKey] || null) : null;
+    const flat = { n: c0.n, blurb: c0.blurb, rules: [...(c0.rules.both || []), ...(c0.rules[dept] || [])], prizes: Array.isArray(c0.prizes) ? c0.prizes : c0.prizes[dept], prizeNote: c0.prizeNote || '', max: typeof c0.max === 'object' ? c0.max[dept] : c0.max, pool: c0.pool || 0, start: officeCompIso(D0.start), end: officeCompIso(D0.end) };
+    if (isFinal && !snap && admin) toLock.push([lockKey, Object.assign({ at: officeCompIso(today) }, flat)]);
+    const L = snap || flat, c = Object.assign({}, c0, { n: L.n, blurb: L.blurb, prizeNote: L.prizeNote, pool: L.pool });
+    const D = snap ? { start: officeCompDay(snap.start), end: officeCompDay(snap.end), seed: D0.seed } : D0, color = dept === 'loy' && c.colorLoy ? c.colorLoy : c.color;
+    const live = today >= D.start && today <= D.end, done = today > D.end, trailing = done && !isFinal, seeding = D.seed && today >= D.seed && today < D.start;
+    const prizes = L.prizes, max = L.max;
+    const rules = L.rules;
     // Bracket sized to the active reps: next power of two, byes to the top seeds.
     const br = c.bracket && repsN > 1 ? (() => { let size = 1; while (size < repsN) size *= 2; return { size, byes: size - repsN, rounds: Math.log2(size) }; })() : null;
     const grid = c.bingo && c.bingo[dept] ? el('details', { class: 'mt-1' }, el('summary', { class: 'text-[11px] font-bold cursor-pointer', style: { color: 'var(--accent)' } }, 'Bingo cards'),
@@ -691,9 +710,9 @@ function officeCompsCalendar() {
     return el('div', { class: 'card overflow-hidden flex flex-col', style: { minWidth: '0', opacity: done && focus !== c.k ? '.6' : '1', boxShadow: focus === c.k ? 'inset 0 0 0 3px var(--text)' : undefined } },
       el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: color, color: '#1d1d1d' } },
         el('div', { class: 'text-sm font-black tracking-wide flex-1' }, c.n),
-        live ? chip('LIVE', '#1d1d1d', '#fff') : seeding ? chip('SEED ROUND', '#1d1d1d', '#fff') : done ? chip('DONE', 'rgba(29,29,29,.2)', '#1d1d1d') : null),
+        live ? chip('LIVE', '#1d1d1d', '#fff') : seeding ? chip('SEED ROUND', '#1d1d1d', '#fff') : trailing ? el('span', { title: 'It has ended. Accounts sold in it can still be serviced through ' + fmtD(finalOn) + ' to count.' }, chip('TRAILING WEEK', '#1d1d1d', '#fff')) : done ? el('span', { 'data-oc-final': snap ? 'locked' : 'open', title: snap ? 'Final. Locked ' + fmtD(officeCompDay(snap.at)) + ': its name, dates, rules and prizes are kept as they stood.' : 'Final' }, chip(snap ? 'FINAL \u00b7 LOCKED' : 'FINAL', 'rgba(29,29,29,.2)', '#1d1d1d')) : null),
       el('div', { class: 'p-4 flex flex-col gap-2 flex-1' },
-        el('div', { class: 'text-[12px] font-bold tabular-nums' }, fmtD(D.start) + ' – ' + fmtD(D.end) + ', ' + D.start.getFullYear(), D.seed ? el('span', { class: 'font-normal', style: muted }, ' · seed round ' + fmtD(D.seed) + ' – ' + fmtD(dayBefore)) : null),
+        el('div', { class: 'text-[12px] font-bold tabular-nums' }, fmtD(D.start) + ' – ' + fmtD(D.end) + ', ' + D.start.getFullYear(), trailing ? el('span', { class: 'font-normal', style: muted }, ' · final ' + fmtD(new Date(finalOn.getFullYear(), finalOn.getMonth(), finalOn.getDate() + 1))) : null, D.seed ? el('span', { class: 'font-normal', style: muted }, ' · seed round ' + fmtD(D.seed) + ' – ' + fmtD(dayBefore)) : null),
         el('div', { class: 'text-[12px]', style: muted }, c.blurb),
         br ? el('div', { class: 'text-[12px]' }, el('b', {}, repsN + ' active reps'), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
         list(rules), grid,
@@ -706,17 +725,22 @@ function officeCompsCalendar() {
     el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: A.color, color: '#1d1d1d' } }, el('div', { class: 'text-sm font-black tracking-wide flex-1' }, A.n), chip('ALL YEAR', 'rgba(29,29,29,.2)', '#1d1d1d')),
     el('div', { class: 'p-4 flex flex-col gap-2 flex-1' }, el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
       el('div', { class: 'mt-auto pt-2 border-t flex items-baseline justify-between gap-3 text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months'))));
-  const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]);
+  const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]), cards = ordered.map(card);
+  // Save the copies for anything that went final since an admin last looked (once, after the cards are drawn).
+  const _lockOnce = state._ocLockTried || (state._ocLockTried = {}), _lockId = year + ':' + dept;   // one try a visit, so a copy that cannot be saved never loops the page
+  if (toLock.length && !_lockOnce[_lockId] && typeof _setAdminRule === 'function') { _lockOnce[_lockId] = true; const all = Object.assign({}, finalStore), Y = Object.assign({}, all[String(year)] || {}); toLock.forEach(([k, v]) => { Y[k] = v; }); all[String(year)] = Y;
+    setTimeout(() => { try { _setAdminRule('officeCompFinal', all); if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); mountApp(); } catch (e) { /* locks on the next visit */ } }, 0); }
+  const years = (() => { const cy = now.getFullYear(), ys = []; for (let y = Math.min(year, 2026); y <= Math.max(year, cy + 1); y++) ys.push(y); return ys; })();
   // No horizontal slider (per Isaac, Dec 1): the block never grows past its container, and long words break.
   return el('div', { class: 'flex flex-col gap-3', style: { minWidth: '0', maxWidth: '100%', overflowX: 'hidden', overflowWrap: 'anywhere' } },
     el('div', { class: 'flex items-center gap-3 flex-wrap' },
       el('h2', { class: 'text-lg font-bold' }, (dept === 'loy' ? 'Loyalty' : 'Inside Sales') + ' competitions · ' + year),
       el('span', { class: 'text-[11px] flex-1', style: muted }, 'Each one starts the first Monday of its month. 1,000 RC = $1.'),
       admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
-      el('div', { class: 'inline-flex items-center gap-1' },
-        el('button', { class: 'rounded-lg border px-2 py-0.5 text-[12px] font-bold', style: { borderColor: 'var(--border-2)' }, 'aria-label': 'Previous year', onclick: () => { state._ocYear = year - 1; mountApp(); } }, '‹'),
-        el('button', { class: 'rounded-lg border px-2 py-0.5 text-[12px] font-bold', style: { borderColor: 'var(--border-2)' }, 'aria-label': 'Next year', onclick: () => { state._ocYear = year + 1; mountApp(); } }, '›'))),
-    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '12px', minWidth: '0' } }, ...ordered.map(card), annual));
+      // A year dropdown in place of the two arrows (per Isaac, Dec 10): 2026, when the calendar began, through next year.
+      el('select', { 'data-oc-year': '1', class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
+        ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),
+    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '12px', minWidth: '0' } }, ...cards, annual));
 }
 
 // The calendar competitions as entries for the Competitions landing page (Office Staff tab): this year's, in calendar

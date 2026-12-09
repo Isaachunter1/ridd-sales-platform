@@ -2315,3 +2315,11 @@ Isaac, Dec 10: "I just really want competitions to be like top of mind ... Once 
 
 ## "10 Days of RIDDMAS" is now "RIDDMAS"
 Isaac, Dec 10: "lets rename 10 days of riddmas to just RIDDMAS." The name changed on the competition calendar (`OFFICE_COMPS`), which is what the Competitions tab and the live card on the dashboard show, and on the Media Plan's competition list (`MKP_COMPS`). Its key, dates, daily targets, prizes and cost are unchanged; it still runs ten working days.
+
+## Office Staff competitions page: no heading, a year dropdown, a trailing week, and finished competitions lock
+Isaac, Dec 10: "get rid of the competitions and live progress on your active competitions section. Also the arrows, we should just change that to a dropdown that shows the year. Once a competition finalizes, we need to lock the information for that competition. I can set the rules for everything but everything is based on accounts that get serviced. We generally give a trailing week on everything from the competition ending to get accounts serviced to hit the metrics."
+- **Heading.** The "Competitions / Live progress on your active competitions." block is gone for Office Staff roles and admins. Door-to-door and technician roles still see it (their pages are not being changed).
+- **Year.** The two arrows are a dropdown: 2026, when the calendar began, through next year.
+- **After a competition ends:** TRAILING WEEK for 7 days (`OFFICE_COMP_TRAIL_DAYS`), with the date it goes final beside its dates, then FINAL. "Done" is no longer used.
+- **Lock.** When a competition goes final, its name, dates, rules and prizes for that year and department are saved as they stand (admin rule `officeCompFinal`), and its card is drawn from that copy from then on and reads "FINAL · LOCKED". A later rename, prize change or rule change never rewrites a finished year. The copy is written the first time an admin opens the page after it goes final. NOTE: the five 2026 competitions that ended before this was built are locked as they read on Dec 10 2026, not as they read while they ran.
+- **Not built:** scoring. Nothing here knows which accounts were serviced, so the lock covers the competition's information, not results. When results exist they should be frozen at the same moment.
