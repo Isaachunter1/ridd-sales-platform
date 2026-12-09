@@ -659,7 +659,7 @@ const OFFICE_COMPS = [
   { k: 'riddmas', n: 'RIDDMAS', color: '#1E6B45', mo: { is: 11, loy: 11 }, days: 10,
     blurb: 'A new target every working day for ten days.',
     rules: { both: ['Send the accounts and dates for each day so it can be audited.'],
-      is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Sell a RIDD Package · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],
+      is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · Sell a Pest or Rodent + Mosquito plan · 25,000 RC', 'Day 6 · Sell a RIDD Package · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],
       loy: ['Day 1 · Save % > 60% · 25,000 RC', 'Day 2 · 6 in-contract saves · 25,000 RC', 'Day 3 · 1 loyalty renewal · 25,000 RC', 'Day 4 · 1 upsell / inside sale · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Out-of-contract save % > 40% · 50,000 RC', 'Day 7 · > $4,000 saved ARR · 50,000 RC', 'Day 8 · > $2,000 in outbound renewal revenue · 50,000 RC', 'Day 9 · 4 out-of-contract saves · 50,000 RC', 'Day 10 · 1 upsell / inside sale · 50,000 RC'] },
     prizes: [['Days 1–5', '25,000 RC a day'], ['Days 6–10', '50,000 RC a day']], max: 375 },
 ];
@@ -679,6 +679,82 @@ function officeCompDates(c, dept, year) {
   else end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + c.weeks * 7 - 1);
   const seed = c.bracket ? new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7) : null;
   return { start, end, seed };
+}
+// ── RIDDMAS, Inside Sales: who hit each day (per Isaac, Dec 9 2026) ──────────────────────────────────────────────
+// "we need a way for RIDDMAS specifically to show what reps are actually hitting these metrics each day ... add a
+// third table with the leaderboard for each day." Day 5 changed the same day: "sell a pest or rodent + Mosquito plan
+// which would be a pest or rodent base with a mosquito ticket item add on."
+// His standing rule: "everything is based on accounts that get serviced", with a trailing week to get them serviced.
+// So a day is HIT once the sales that meet its target have been serviced, and PENDING while they are sold but not
+// serviced yet. Sales are the rep's own, by the day they were created, initial pending or serviced, with cancelled /
+// NSF / not payable / reschedule / rejected out (the TV board's pool).
+// HOW EACH TARGET IS READ — Claude's reading of the card wording, flagged to Isaac, not confirmed by him:
+//   1, 9  "5 sales on the day"          every sale, new, renewal or one-time; add-on tickets are not sales
+//   2     "Sell a Sentricon"            a sale whose service name has "Sentricon"
+//   3     "2 multi-year agreements"     plans of 18 months or more
+//   4     "1 new sale > $1,000 ACV"     a non-renewal sale with contract value over $1,000
+//   5     pest or rodent + mosquito     a recurring plan named Pest or Rodent, with a Mosquito add-on (ticket item) on
+//                                       the same customer dated the same day
+//   6     "Sell a RIDD Package"         a sale whose service name has "RIDD Package"
+//   7     "2 sales > $850 ACV"          contract value over $850, any sale
+//   8     "PCI initial > $179"          read as a pest initial: a non-renewal sale that is not one of the high-ticket
+//                                       services left out of Avg Pest Initial, with an initial over $179
+//   10    "$4,000 in total revenue"     contract value of every sale that day, renewals and add-ons included
+// Loyalty's days run on saves, which this does not read yet, so Loyalty has no table.
+const RIDDMAS_IS_TARGETS = [
+  { need: 5, of: (xs) => xs.length },
+  { need: 1, of: (xs) => xs.filter(s => /sentricon/i.test(s.svc)).length },
+  { need: 2, of: (xs) => xs.filter(s => !s.ots && s.months >= 18).length },
+  { need: 1, of: (xs) => xs.filter(s => !s.ren && s.rev > 1000).length },
+  { need: 1, of: (xs) => xs.filter(s => s.combo).length },
+  { need: 1, of: (xs) => xs.filter(s => /ridd\s*package/i.test(s.svc)).length },
+  { need: 2, of: (xs) => xs.filter(s => s.rev > 850).length },
+  { need: 1, of: (xs) => xs.filter(s => s.pest && s.init > 179).length },
+  { need: 5, of: (xs) => xs.length },
+  { need: 4000, money: true, of: (xs, all) => all.reduce((t, s) => t + s.rev, 0) },
+];
+// The ten working days of the competition: Monday to Friday, two weeks, from its start.
+function riddmasDays(start) { const out = []; for (const k of [0, 1, 2, 3, 4, 7, 8, 9, 10, 11]) out.push(officeCompIso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + k))); return out; }
+// rows: [{ rep, day, svc, months, rev, init, ren, ots, pest, combo, serviced, addon }] → per rep, per day:
+// { v, vS, need, money, st } with st 'hit' (met on serviced accounts) | 'pending' (met on sold, waiting on service)
+// | 'open' (today, not met yet) | 'miss' | 'future'. rcOf(n) = that day's RIDDCOIN.
+function riddmasScore(rows, repIds, days, todayIso, rcOf) {
+  const by = new Map(); for (const r of rows) { const k = r.rep + '|' + r.day; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0;
+    const cells = days.map((day, i) => { const T = RIDDMAS_IS_TARGETS[i], all = by.get(rep + '|' + day) || [], sales = all.filter(s => !s.addon);
+      if (day > todayIso) return { need: T.need, money: !!T.money, v: 0, vS: 0, st: 'future' };
+      const v = T.of(sales, all), vS = T.of(sales.filter(s => s.serviced), all.filter(s => s.serviced));
+      const st = vS >= T.need ? 'hit' : v >= T.need ? 'pending' : day === todayIso ? 'open' : 'miss';
+      if (st === 'hit') { rc += rcOf(i + 1); hits++; } else if (st === 'pending') rcPending += rcOf(i + 1);
+      return { need: T.need, money: !!T.money, v, vS, st }; });
+    return { rep, cells, rc, rcPending, hits }; });
+}
+// The live numbers for the page. null when it is not Inside Sales; { loaded: false } until the FieldRoutes sales set is in.
+function riddmasBoard(dept, year, now) {
+  if (dept !== 'is') return null;
+  const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return null;
+  const D = officeCompDates(c, dept, year), days = riddmasDays(D.start), today = officeCompIso(now || new Date());
+  if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return { loaded: false, days };
+  const pool = dashboardSales() || []; if (!warRoomCrmSales().length) return { loaded: false, days };
+  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']), inDays = new Set(days);
+  const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null; return d && !isNaN(d) ? officeCompIso(d) : String(s.sold_date || '').slice(0, 10); };
+  const svcOf = (s) => String(s._crmService || s.crm_subscription || (s.service_type_id != null && typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, s.service_type_id) : '') || '');
+  const pestOut = typeof pestInitialExclRe === 'function' ? pestInitialExclRe() : /sentricon|german roach|interior flea/i;
+  // Mosquito add-ons by customer and day: the add_ons table, and the upsell sales rows the add-ons sync logs.
+  const mosq = new Set();
+  for (const a of ((Array.isArray(state.addOns) && state.addOns.length) ? state.addOns : (state._tvAddOns || []))) if (a && /mosquito/i.test(String(a.service_name || '')) && a.customer_id != null) mosq.add(String(a.customer_id) + '|' + String(a.added_at || '').slice(0, 10));
+  const kept = pool.filter(s => s && s.rep_id && !EXCL.has(s.audit_status) && (typeof saleHasAppt !== 'function' || saleHasAppt(s)) && inDays.has(dayOf(s)));
+  for (const s of kept) if (s.sale_kind === 'upsell' && /mosquito/i.test(svcOf(s)) && s.customer_number != null) mosq.add(String(s.customer_number) + '|' + dayOf(s));
+  const rows = kept.map(s => { const svc = svcOf(s), day = dayOf(s), addon = s.sale_kind === 'upsell', ren = s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
+    const ots = s._crm ? (!/sentricon/i.test(svc) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
+    return { rep: s.rep_id, day, svc, addon, ren, ots, months: Number(s.contract_months) || 0, rev: Number(s.revenue_amount) || 0, init: Number(s.initial_amount) || 0,
+      pest: !addon && !ren && !pestOut.test(svc), combo: !addon && !ots && /pest|rodent/i.test(svc) && s.customer_number != null && mosq.has(String(s.customer_number) + '|' + day),
+      serviced: s._crm ? !!s._crmServiced : !!(s.crm_serviced_at || /^completed$/i.test(String(s.crm_initial_status || '').trim())) }; });
+  const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && ['rep_office', 'rep_office_lead'].includes(String(p.role || '')));
+  const rcOf = (n) => n <= 5 ? 25000 : 50000;
+  const scored = riddmasScore(rows, reps.map(p => p.id), days, today, rcOf).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
+    .sort((a, b) => b.rc - a.rc || b.rcPending - a.rcPending || String(a.name).localeCompare(String(b.name)));
+  return { loaded: true, days, today, rows: scored, start: D.start, end: D.end };
 }
 function officeCompsCalendar() {
   const me = state.profile || {}, role = String(me.role || '');
@@ -774,6 +850,34 @@ function officeCompsCalendar() {
         x.c.days ? el('div', { class: 'flex mt-auto', style: { gap: '5px' }, 'aria-hidden': 'true' }, ...Array.from({ length: x.c.days }, (_, i) => el('i', { style: { flex: '1', height: '8px', borderRadius: '4px',
           background: !x.live ? 'rgba(255,255,255,.28)' : (isDayNow && i + 1 === dayN) ? '#F2C230' : i + 1 <= dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null),
       el('div', { class: 'flex flex-col gap-2', style: { padding: '16px 18px', minWidth: '0' } }, ...right)); })();
+  // RIDDMAS day-by-day (Inside Sales): shown while it is the big card, and when its poster is open.
+  const rmShow = dept === 'is' && ((heroIt && heroIt.k === 'riddmas' && heroIt.live) || focus === 'riddmas' || (items.find(x => x.k === 'riddmas') || {}).trailing);
+  const rmTable = (() => { if (!rmShow) return null; const B = riddmasBoard(dept, year, now); if (!B) return null;
+    const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45';
+    const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', 'RIDD Package', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
+    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS · day by day'),
+      ...[['✓', 'hit and serviced', '#1E6B45'], ['●', 'sold, waiting on service', '#B45309'], ['✗', 'missed', '#B91C1C']].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap', style: muted }, el('b', { style: { color: col } }, g + ' '), t)));
+    if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'card overflow-hidden' }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
+    const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
+    const cell = (x, isToday) => { const prog = x.money ? fmt.usd0(x.v) : x.v + '/' + x.need;
+      const inner = x.st === 'hit' ? el('b', { style: { color: '#1E6B45', fontSize: '14px' } }, '✓') : x.st === 'pending' ? el('b', { style: { color: '#B45309' } }, '●')
+        : x.st === 'open' ? el('span', { class: 'tabular-nums', style: { color: 'var(--text)' } }, prog) : x.st === 'miss' ? el('span', { class: 'tabular-nums', style: { color: '#B91C1C' } }, x.v > 0 ? prog : '✗') : el('span', { style: { color: 'var(--border-2)' } }, '·');
+      return el('div', { 'data-st': x.st, class: 'text-center text-[12px]', style: { padding: '7px 2px', background: isToday ? 'var(--card-2)' : 'transparent' },
+        title: x.st === 'future' ? '' : (x.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (x.money ? fmt.usd0(x.vS) : x.vS) + ' serviced' }, inner); };
+    return el('div', { 'data-oc-riddmas': '1', class: 'card overflow-hidden', style: { borderTop: '4px solid ' + RM } }, head,
+      el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
+        el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
+          el('div', { class: 'px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
+          ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
+            el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.06em' }, d === B.today ? {} : muted) }, d === B.today ? 'Today' : 'Day ' + (i + 1)),
+            el('div', { class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, short[i]))),
+          el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
+        ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
+          el('div', { class: 'px-4 text-[12px] font-bold truncate' }, r.name),
+          ...r.cells.map((x, i) => cell(x, B.days[i] === B.today)),
+          el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
+            r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
   const focusIt = focus ? items.find(x => x.k === focus) : null;
   const detail = focusIt && !(heroIt && heroIt.k === focusIt.k) ? el('div', { 'data-oc-detail': focusIt.k, class: 'card overflow-hidden', style: { borderLeft: '6px solid ' + focusIt.color } },
     el('div', { class: 'flex items-center gap-2 px-4 pt-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '20px', lineHeight: '1.05' }, HEADF) }, focusIt.n),
@@ -801,7 +905,7 @@ function officeCompsCalendar() {
         ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),
     // One row (per Isaac, Dec 10: "make those cards small enough so they all fit on one row ... you can just make them
     // vertically taller"): every card is narrow and as tall as it needs; on a screen too narrow for that they wrap.
-    hero,
+    hero, rmTable,
     el('div', { 'data-oc-grid': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '10px', minWidth: '0', padding: '5px' } }, ...items.map(tile)),
     detail);
 }

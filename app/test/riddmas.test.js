@@ -1,0 +1,36 @@
+// RIDDMAS, Inside Sales: who hit each day (per Isaac, Dec 9 2026).
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'competitions', 'competitions.js'), 'utf8');
+const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
+const R = new Function(between(src, 'const OFFICE_COMP_TRAIL_DAYS', 'function officeCompFirstMonday') + between(src, 'const RIDDMAS_IS_TARGETS', '// The live numbers for the page.')
+  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS };')();
+const DAYS = R.riddmasDays(new Date(2026, 11, 7)), rc = (n) => n <= 5 ? 25000 : 50000;
+const sale = (o) => Object.assign({ rep: 'a', day: DAYS[0], svc: 'Pest Control', months: 12, rev: 700, init: 99, ren: false, ots: false, pest: true, combo: false, serviced: true, addon: false }, o);
+const run = (rows, today) => R.riddmasScore(rows, ['a'], DAYS, today || '2026-12-31', rc)[0];
+
+test('the ten days are two Monday-to-Friday weeks; the card says Day 5 is the pest or rodent + mosquito plan', () => {
+  assert.deepEqual(DAYS, ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+  const is = R.OFFICE_COMPS.find(c => c.k === 'riddmas').rules.is;
+  assert.equal(is.length, 10); assert.equal(is[4], 'Day 5 · Sell a Pest or Rodent + Mosquito plan · 25,000 RC'); assert.equal(R.RIDDMAS_IS_TARGETS.length, 10);
+});
+test('a day is hit once its accounts are serviced, pending while they are only sold, and pays that day\'s RIDDCOIN', () => {
+  const five = (n, o) => Array.from({ length: n }, () => sale(o));
+  let r = run(five(5, {})); assert.equal(r.cells[0].st, 'hit'); assert.equal(r.rc, 25000); assert.equal(r.hits, 1);
+  r = run([...five(4, {}), sale({ serviced: false })]); assert.equal(r.cells[0].st, 'pending'); assert.equal(r.rc, 0); assert.equal(r.rcPending, 25000); assert.equal(r.cells[0].v, 5); assert.equal(r.cells[0].vS, 4);
+  r = run(five(4, {})); assert.equal(r.cells[0].st, 'miss');
+  r = run(five(4, {}), DAYS[0]); assert.equal(r.cells[0].st, 'open'); assert.equal(r.cells[1].st, 'future');   // today is still open; tomorrow has not happened
+  r = run([...five(4, {}), sale({ addon: true })]); assert.equal(r.cells[0].st, 'miss');                         // an add-on ticket is not a sale
+});
+test('each day reads its own target', () => {
+  const on = (i, rows) => run(rows.map(o => sale(Object.assign({ day: DAYS[i] }, o)))).cells[i].st;
+  assert.equal(on(1, [{ svc: 'Sentricon - Install' }]), 'hit'); assert.equal(on(1, [{ svc: 'Pest Control' }]), 'miss');
+  assert.equal(on(2, [{ months: 24 }, { months: 18 }]), 'hit'); assert.equal(on(2, [{ months: 24 }, { months: 12 }]), 'miss');
+  assert.equal(on(3, [{ rev: 1001 }]), 'hit'); assert.equal(on(3, [{ rev: 1000 }]), 'miss'); assert.equal(on(3, [{ rev: 1500, ren: true }]), 'miss');   // a NEW sale
+  assert.equal(on(4, [{ combo: true }]), 'hit'); assert.equal(on(4, [{ combo: false }]), 'miss');
+  assert.equal(on(5, [{ svc: 'RIDD Package 6' }]), 'hit'); assert.equal(on(5, [{ svc: 'Pest Mosquito 6' }]), 'miss');
+  assert.equal(on(6, [{ rev: 851 }, { rev: 900, ren: true }]), 'hit'); assert.equal(on(6, [{ rev: 851 }, { rev: 850 }]), 'miss');
+  assert.equal(on(7, [{ init: 180 }]), 'hit'); assert.equal(on(7, [{ init: 179 }]), 'miss'); assert.equal(on(7, [{ init: 400, pest: false }]), 'miss');
+  assert.equal(on(9, [{ rev: 3000 }, { rev: 600, ren: true }, { rev: 400, addon: true }]), 'hit'); assert.equal(on(9, [{ rev: 3999 }]), 'miss');           // total revenue: renewals and add-ons in
+  const all = run(DAYS.flatMap((d, i) => i === 0 || i === 8 ? Array.from({ length: 5 }, () => sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 1200, init: 200, combo: true })) : [sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 4000, init: 200, combo: true }), sale({ day: d, months: 24, rev: 900 })]));
+  assert.equal(all.hits, 10); assert.equal(all.rc, 375000);   // 5 × 25,000 + 5 × 50,000 = the $375 a rep on the card
+});

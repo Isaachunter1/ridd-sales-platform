@@ -98,6 +98,7 @@ function warRoomCrmSales() {
       _crmRenewal: (typeof _indicatorIsRenewal === 'function') && _indicatorIsRenewal(s),
       _crmService: String(s.subscription || '').trim(),
       _crmAutoPay: !!(s.autoPay && s.autoPay !== 'No'),
+      _crmServiced: !!String(s.servicedDate || '').trim() || /^completed$/i.test(String(s.initialStatus || '').trim()),   // the initial has been serviced (RIDDMAS counts a day once its accounts are)
       _crmOffice: String(s.office || ''),
       rep_id,
       logged_by: null,
