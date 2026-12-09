@@ -2709,3 +2709,10 @@ CLAUDE'S READINGS, TO BE CONFIRMED BY ISAAC
   sold; a new sale once it is serviced.
 - On raw numbers the save targets are easy: Dec 7–9, Loyalty reps logged 5 to 27 in-contract saves and $4,600 to
   $22,000 of saved ARR a day. Isaac will raise them in Settings if needed.
+
+## 2026-12-09 — Loyalty's RIDDMAS table is drawn like the Inside Sales one
+
+Isaac: "the loyalty table should look just like the inside sales table. Everything on inside sales and loyalty is
+essentially the same vibe just different metrics". Same header and legend, a column per day with its short name, a
+drawn check (green hit, amber waiting on service) or x, the progress while a day is open, RC earned on the right, and a
+day opens its numbers in a pop-up. Scoring is unchanged from the entry above.

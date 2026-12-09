@@ -1154,8 +1154,8 @@ function officeCompsCalendar() {
   // Loyalty's day-by-day table: the board kit, one column per day, a day cell opens the numbers behind it.
   const rmLoyTable = () => { const B = riddmasLoyBoard(year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45', G = '#1E6B45', A = '#B45309', X = '#B91C1C';
-    const wrap = (...kids) => el('div', { 'data-oc-riddmas': 'loy', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM, padding: '12px 14px 14px' } }, cbWrap(RM, ...kids));
-    if (!B.loaded) return wrap(cbEyebrow('RIDDMAS · day by day'), el('div', { class: 'text-[12px]', style: muted }, 'Sales and saves are still loading.'));
+    if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } },
+      el('div', { class: 'px-4 py-3', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS \u00b7 day by day'), el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales and saves are still loading.'));
     const isPct = (k) => k === 'save_pct' || k === 'save_pct_out', isUsd = (k) => k === 'saved_arr' || k === 'renewal_rev';
     const show = (k, v) => v == null ? '—' : isPct(k) ? Math.round(v) + '%' : isUsd(k) ? fmt.usd0(v) : String(v);
     const openDay = (r, i) => { const x = r.cells[i], d = B.cfg[i], rec = x.rec || { si: 0, so: 0, ai: 0, ao: 0, ci: 0, co: 0 }, sales = (B.salesBy.get(r.rep + '|' + B.days[i]) || []).slice().sort((a, b) => b.rev - a.rev);
@@ -1175,17 +1175,41 @@ function officeCompsCalendar() {
           : el('div', { class: 'text-[12px]', style: muted }, 'No sales by this rep that day.'),
         save ? el('div', { class: 'text-[11px] mt-3', style: muted }, 'Saves are RevHawk saves marked qualified; cancels are the FieldRoutes subscriptions this rep cancelled that day.') : null));
       document.body.append(overlay); };
-    const cell = (x, r, i) => { if (x.st === 'future') return cbNum('·', { color: 'var(--border-2)' }); if (x.st === 'nodata') return cbNum('—', { color: 'var(--text-muted)', title: 'Waiting on the save job' });
-      const col = x.st === 'hit' ? G : x.st === 'pending' ? A : x.st === 'open' ? 'var(--text)' : X;
-      return cbNum((x.st === 'hit' || x.st === 'pending' ? '✓ ' : '') + show(x.kind, x.v), { bold: x.st === 'hit' || x.st === 'pending', color: col, onclick: () => openDay(r, i), title: B.cfg[i].label + ' · click for the numbers' }); };
-    const heads = B.days.map((d, i) => ({ t: 'D' + (i + 1) + (d === B.today ? ' · now' : ''), align: 'r', title: B.cfg[i].label, on: d === B.today }));
-    return wrap(
-      cbEyebrow('RIDDMAS · day by day · Loyalty', B.hasSaves && B.pulledAt ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, 'Saves as of ' + new Date(B.pulledAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null),
-      B.hasSaves ? null : el('div', { 'data-oc-nosaves': '1', class: 'text-[12px]', style: { color: A } }, 'Save days are waiting on the save job: it has not written saves by day yet. Renewal and add-on days are live.'),
-      B.rows.length ? cbTable('minmax(130px, 1.4fr) repeat(10, minmax(64px, 1fr)) 110px', ['Rep', ...heads, { t: 'RIDDCOIN', align: 'r' }],
-        B.rows.map(r => ({ cells: [cbName(r.name, r.hits + ' day' + (r.hits === 1 ? '' : 's') + ' hit'), ...r.cells.map((x, i) => cell(x, r, i)),
-          el('div', {}, cbNum(Math.round(r.rc).toLocaleString('en-US'), { bold: true, big: true }), r.rcPending ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: A }, CB_MONO) }, '+' + Math.round(r.rcPending).toLocaleString('en-US') + ' pending') : null)] })), 940)
-        : el('div', { class: 'text-[12px]', style: muted }, 'No active Loyalty reps.')); };
+    // Drawn exactly as the Inside Sales table is (per Isaac, Dec 9: "the loyalty table should look just like the inside
+    // sales table. Everything on inside sales and loyalty is essentially the same vibe just different metrics"): the
+    // same header and legend, a column per day with its short name, a drawn check or x, the progress while a day is open.
+    const mark = (kind, col, size) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), z = size || 14; sv.setAttribute('viewBox', '0 0 16 16'); sv.setAttribute('width', z); sv.setAttribute('height', z); sv.setAttribute('aria-hidden', 'true'); sv.style.display = 'inline-block'; sv.style.verticalAlign = 'middle';
+      const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
+    const k$ = (n) => n >= 1000 ? '$' + (Math.round(n / 100) / 10) + 'k' : '$' + n;
+    const shortOf = (d) => { const n = Number(d.need) || 0, m = String(d.match || '').replace(/^renewal\s*-\s*/i, '').trim().toLowerCase();
+      return d.kind === 'save_pct' ? 'Save % > ' + n : d.kind === 'save_pct_out' ? 'OOC save % > ' + n : d.kind === 'saves_in' ? n + ' in-contract' : d.kind === 'saves_out' ? n + ' out-of-contract' : d.kind === 'saved_arr' ? k$(n) + ' saved ARR'
+        : d.kind === 'renewals' ? n + ' ' + (m || 'renewal') + (m && n !== 1 ? ' renewals' : m ? ' renewal' : '') : d.kind === 'renewal_rev' ? k$(n) + ' ' + (m || 'renewal') + ' rev' : 'Upsell / new sale'; };
+    const prog = (x) => isPct(x.kind) || isUsd(x.kind) ? show(x.kind, x.v) : (x.v == null ? 0 : x.v) + '/' + x.need;
+    const cell = (x, isToday, r, i) => {
+      const inner = x.st === 'hit' ? mark('check', G) : x.st === 'pending' ? mark('check', A)
+        : x.st === 'open' ? el('span', { class: 'tabular-nums', style: { color: 'var(--text)' } }, prog(x)) : x.st === 'miss' ? ((x.v || 0) > 0 ? el('span', { class: 'tabular-nums', style: { color: X } }, prog(x)) : mark('x', X, 12))
+        : x.st === 'nodata' ? el('span', { style: muted, title: 'Waiting on the save job' }, '—') : el('span', { style: { color: 'var(--border-2)' } }, '·');
+      if (x.st === 'future' || x.st === 'nodata') return el('div', { 'data-st': x.st, class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, inner);
+      return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-haspopup': 'dialog', class: 'text-center text-[12px]', title: B.cfg[i].label + ' · ' + show(x.kind, x.v) + ' · click for the numbers',
+        style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
+    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS · day by day'),
+      ...[['check', 'hit', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
+    const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
+    return el('div', { 'data-oc-riddmas': 'loy', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
+      B.hasSaves ? null : el('div', { 'data-oc-nosaves': '1', class: 'px-4 pb-2 text-[12px]', style: { color: A } }, 'Save days are waiting on the save job: it has not written saves by day yet. Renewal and add-on days are live.'),
+      el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
+        el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
+          el('div', { class: 'px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
+          ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', title: B.cfg[i].label, style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
+            el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.06em' }, d === B.today ? {} : muted) }, d === B.today ? 'Today' : 'Day ' + (i + 1)),
+            el('div', { class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, shortOf(B.cfg[i])))),
+          el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
+        ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
+          el('div', { class: 'px-4 text-[12px] font-bold truncate' }, r.name),
+          ...r.cells.map((x, i) => cell(x, B.days[i] === B.today, r, i)),
+          el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
+            r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')])))); };
   const rmTable = (() => { if (!rmShow) return null; if (dept === 'loy') return rmLoyTable(); const B = riddmasBoard(dept, year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45';
     const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', 'RIDD Package', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
