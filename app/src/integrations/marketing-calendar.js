@@ -534,7 +534,9 @@ function mktgCalendarView() {
     // Two chips side by side (per Isaac, Dec 8): Template = the focus the calendar has for this time of year;
     // Weather says = the focus the forecast points to (cold snap → Pest + Rodent, warm stretch → Pest + Mosquito,
     // neither → Pest).
-    const chip = (F, tip) => el('span', { class: 'rounded-md px-2 py-0.5 font-semibold whitespace-nowrap', title: tip || '', style: { fontSize: '10px', background: F ? F[2] : 'transparent', color: 'var(--text)' } }, F ? F[1] : '—');
+    // One box for both columns (per Isaac, Dec 8: "make sure these box sizes are the same too"): a fixed height and
+    // width, so a Template chip and a Weather says chip line up whatever they say and whatever sits beside them.
+    const chip = (F, tip) => el('span', { class: 'rounded-md font-semibold whitespace-nowrap', 'data-mcc-chip': '1', title: tip || '', style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', height: '22px', width: '104px', padding: '0 8px', fontSize: '10px', lineHeight: '1', background: F ? F[2] : 'transparent', color: 'var(--text)' } }, F ? F[1] : '—');
     const FOCUS_OF = { rodent: 'PR', mosquito: 'PM' };
     const rowOf = (m) => { const k = _mccWxKey(m.n), rec = W.by[k] || {}, w = rec.w || null, F = MCC_FOCUS.find(f => f[0] === m.f[nowIdx]), trig = mccWxTriggers(w)[0] || null;
       const names = [m.n].concat(m.sats || []), T = _leads ? mccLeadTrend(_leads, names, _today) : null, B = _books ? mccLeadTrend(_books, names, _today) : null;
