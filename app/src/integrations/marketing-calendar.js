@@ -333,12 +333,9 @@ function mktgCalendarView() {
     const deg = (v) => v == null ? '—' : Math.round(v) + '\u00b0';
     const bName = (code) => ({ rodent: 'Rodent', mosquito: 'Mosquito', termite: 'Termite', pest: 'Pest only' }[code] || '—');
     const stamps = named.map(m => (W.by[_mccWxKey(m.n)] || {}).at || 0).filter(Boolean), last = stamps.length ? new Date(Math.max(...stamps)) : null;
-    const getCopy = (m, code) => { const row = C.promo[m.warm ? 'warm' : 'std'], runs = mccRuns(row).filter(r => r.id === code), r = runs.find(x => x.to >= nowIdx) || runs[0];
-      state._mccDeal = r ? r.id + ':' + r.from + ':' + r.to : 'now:' + code + ':' + m.n; mountApp();
-      setTimeout(() => { const c = document.querySelector('[data-mcc-copy]'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0); };
     // Two chips side by side (per Isaac, Dec 8): Template = the focus the calendar has for this time of year;
     // Weather says = the focus the forecast points to (cold snap → Pest + Rodent, warm stretch → Pest + Mosquito,
-    // neither → Pest). When they differ and the weather is asking for something, Get copy opens that bundle's ad copy.
+    // neither → Pest).
     const chip = (F, tip) => el('span', { class: 'rounded-md px-2 py-0.5 font-semibold whitespace-nowrap', title: tip || '', style: { fontSize: '10px', background: F ? F[2] : 'transparent', color: 'var(--text)' } }, F ? F[1] : '—');
     const FOCUS_OF = { rodent: 'PR', mosquito: 'PM' };
     const rowOf = (m) => { const k = _mccWxKey(m.n), rec = W.by[k] || {}, w = rec.w || null, F = MCC_FOCUS.find(f => f[0] === m.f[nowIdx]), trig = mccWxTriggers(w)[0] || null;
@@ -347,7 +344,7 @@ function mktgCalendarView() {
         : !w ? el('span', { style: subtle }, W.busy[k] ? 'Loading\u2026' : rec.err ? 'Forecast unavailable' : 'Loading\u2026')
         : el('span', { class: 'inline-flex items-center gap-2 flex-wrap', 'data-mcc-trig': k + ':' + (trig ? trig.id : 'none') },
             chip(WF, trig ? trig.label + ': ' + trig.why : 'No cold snap and no warm stretch in the next 7 days'),
-            trig && wCode !== m.f[nowIdx] ? el('button', { class: 'rounded-md border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, title: 'Open the ' + bName(trig.bundle).toLowerCase() + ' ad copy for ' + m.n, onclick: () => getCopy(m, trig.bundle) }, 'Get copy') : null);
+            null);   // the Get copy button that sat here is gone (per Isaac, Dec 8): pick the deal in the Ad copy dropdown
       return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'py-2 text-xs font-bold whitespace-nowrap', style: { paddingLeft: '16px', paddingRight: '12px' } }, m.n),
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, w ? 'Low ' + deg(w.lo) + ' \u00b7 High ' + deg(w.hi) : '—'),

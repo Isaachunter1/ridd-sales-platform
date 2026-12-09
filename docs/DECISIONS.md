@@ -2087,3 +2087,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Weather triggers: Why column
 - Per Isaac. A fifth column says why the weather reads the way it does, in that market's own numbers for the week: "3 nights at or below 40°F this week. Rodents move indoors when nights turn cold.", "5 days at 70°F or warmer and no cold nights. Mosquitoes are active.", and for a market with no trigger, how close it is ("Only 1 night at or below 40°F. Not a cold snap yet.").
+
+## 2026-12-08 — Weather triggers: Get copy button removed
+- Per Isaac ("we don't need that on that column to show up"). The Weather says column is the focus chip alone. The matching ad copy is picked from the Ad copy dropdown below.
