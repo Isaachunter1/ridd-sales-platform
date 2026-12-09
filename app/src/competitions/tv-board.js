@@ -365,9 +365,14 @@ function openTvBoard() {
     const offAgg = new Map();
     rows.forEach(s => { const o = (state.offices || []).find(x => x.id === s.office_id); const n = o ? o.name : (s._crmOffice || tvSaleOfficeFallback(s) || 'Unassigned'); if (!offAgg.has(n)) offAgg.set(n, { name: n, revenue: 0, renewal: 0, total: 0 }); const g = offAgg.get(n); const v = Number(s.revenue_amount) || 0; g.total += v; if (isRenewal(s)) g.renewal += v; else g.revenue += v; });
     const offices = [...offAgg.values()].sort((a, b) => b.revenue - a.revenue);   // revenue = NEW (the headline); renewal + total ride along
+    // Revenue by source (per Isaac, Dec 9: "a third table that populates here on click that shows the revenue by
+    // source"): every sale in the window under its own source name, renewal sources marked. No source is merged or renamed here.
+    const srcAgg = new Map();
+    rows.forEach(s => { const n = String(sourceOf(s) || '').trim() || 'No source'; if (!srcAgg.has(n)) srcAgg.set(n, { name: n, revenue: 0, count: 0, ren: isRenewal(s) }); const g = srcAgg.get(n); g.revenue += Number(s.revenue_amount) || 0; g.count++; });
+    const sources = [...srcAgg.values()].sort((a, b) => b.revenue - a.revenue);
     const latest = [...rows].sort((a, b) => saleKey(b) - saleKey(a));   // newest sale first — by the CRM's clock, not sync order
     const goal = goalFor(range);
-    return { range, rows, revMode, revenue: rev(newRows), newCount: newRows.length, totalRevenue: rev(rows), renewalRevenue: rev(renewRows), renewalCount: renewRows.length, count: rows.length, prior, priorRevenue, priorCount: priorRows.length,
+    return { range, rows, revMode, sources, revenue: rev(newRows), newCount: newRows.length, totalRevenue: rev(rows), renewalRevenue: rev(renewRows), renewalCount: renewRows.length, count: rows.length, prior, priorRevenue, priorCount: priorRows.length,
       avgInitial: (typeof meanInitial === 'function') ? meanInitial(rowsAgent) : (subsMy.length ? subsMy.reduce((a, s) => a + (Number(s.initial_amount) || 0), 0) / subsMy.length : 0),   // same Avg Initial as every board (Oct 28): new sales, one-time in, renewals + house out
       ren, avgMonthly: subsMyNR.length ? subsMyNR.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMyNR.length : 0,   // house account and renewals out
       avgContract: subsAcv.length ? rev(subsAcv) / subsAcv.length : 0,   // recurring NEW subs — house account, one-time and renewals out
@@ -547,17 +552,17 @@ function openTvBoard() {
       state._tvHeroOffices ? panel([el('div', { style: { position: 'absolute', inset: '20px 24px', display: 'flex', flexDirection: 'column', minHeight: '0' } },
         // Tap-swapped view (per Isaac): the window's NEW revenue by branch,
         // in the SAME footprint as the number (the list scrolls inside).
-        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + ' · new revenue by office · bar = new'), eyebrow(money(d.revenue) + ' new · ' + money(d.totalRevenue) + ' total')),
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + (state._tvHeroOffices === 'source' ? ' · revenue by source' : ' · new revenue by office · bar = new')), eyebrow(money(d.revenue) + ' new · ' + money(d.totalRevenue) + ' total')),
         el('div', { class: 'tv-scroll', style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px', overflowY: 'auto', minHeight: '0', flex: '1', paddingRight: '4px' } },
-          ...(d.offices.length ? d.offices.map((o, i) => el('div', {},
+          ...((state._tvHeroOffices === 'source' ? d.sources : d.offices).length ? (state._tvHeroOffices === 'source' ? d.sources : d.offices).map((o, i, L) => el('div', { 'data-tv-row': state._tvHeroOffices === 'source' ? 'source' : 'office' },
             el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px', gap: '12px' } },
               el('div', { style: { fontFamily: HEAD, fontSize: 'clamp(16px, 1.3cqw, 22px)', letterSpacing: '.03em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, o.name),
               el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '18px', whiteSpace: 'nowrap' } },
-                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, 'RENEWAL ' + money(o.renewal)),
-                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, 'TOTAL ' + money(o.total)),
+                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, o.count != null ? (o.ren ? 'RENEWAL' : '') : 'RENEWAL ' + money(o.renewal)),
+                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, o.count != null ? o.count + (o.ren ? ' RENEWAL' : ' SALE') + (o.count === 1 ? '' : 'S') : 'TOTAL ' + money(o.total)),
                 figure(money(o.revenue), 'clamp(15px, 1.3cqw, 22px)', i === 0 ? T.ember : T.ink))),
-            el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (d.offices[0].revenue ? o.revenue / d.offices[0].revenue * 100 : 0) + '%', background: i === 0 ? T.ember : T.dim } }))))
-          : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'No sales in this window yet.')])))], { cursor: 'pointer', position: 'relative', padding: '0', onclick: () => { state._tvHeroOffices = false; render(); } })
+            el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (L[0].revenue ? o.revenue / L[0].revenue * 100 : 0) + '%', background: i === 0 ? T.ember : T.dim } }))))
+          : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'No sales in this window yet.')])))], { cursor: 'pointer', position: 'relative', padding: '0', title: state._tvHeroOffices === 'source' ? 'Click to go back to the revenue card' : 'Click for revenue by source', onclick: () => { state._tvHeroOffices = state._tvHeroOffices === 'source' ? false : 'source'; render(); } })
       : panel([
         el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + ' · ' + (d.revMode === 'total' ? 'total revenue' : d.revMode === 'renewal' ? 'renewal revenue' : 'new revenue')), eyebrow(d.newCount + ' sale' + (d.newCount === 1 ? '' : 's') + (d.renewalCount ? '  |  ' + d.renewalCount + ' renewal' + (d.renewalCount === 1 ? '' : 's') : ''))),
         el('div', { style: { display: 'flex', alignItems: 'center', gap: '22px', flexWrap: 'wrap', marginTop: '6px' } },   // Yesterday sits level with the big number (per Isaac, Oct 14)

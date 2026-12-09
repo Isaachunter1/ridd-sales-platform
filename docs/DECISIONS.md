@@ -2631,3 +2631,11 @@ tab it changes to total revenue or renewal revenue".
   (`state._tvRevMode`; back to new on every load). The two views not on show stay as small figures under the headline.
 - The card's old click (new revenue by office) is now a small "By office" button on it.
 - The goal bar always measures new revenue against the goal; the prior-period comparison shows on the new view only.
+
+## 2026-12-09 — TV board: revenue by source, a third view in the revenue card's slot
+
+Isaac: "Can we have a third table that populates here on click that shows the revenue by source?". In the card's slot:
+"By office" opens new revenue by office (as before); a click on that opens revenue by source; a click on that goes back
+to the revenue card. Each source row is every sale in the window under that source's own name (the app's source, else
+the FieldRoutes subscription source), with its sale count; renewal sources are marked. Nothing is merged or renamed,
+and no attribution rule changed.
