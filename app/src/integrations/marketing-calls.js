@@ -29,6 +29,53 @@ function _plaibookCallsStore() {
 }
 // Lines that are customers calling in, not leads (per the queue and source names in Five9): hidden by the switch.
 const MKC_CUSTOMER_LINES = /existing customer|^loyalty|loyalty in contract|service pro or sales rep/i;
+// ── call source → FieldRoutes source (per Isaac, Dec 9) ─────────────────────
+// "We need to map all the sources to sources in FieldRoutes. Do your best and leave the ones you don't know for me
+// to map." Plaibook names a call or lead by whatever Five9 or GoHighLevel called it ("FB | Atlanta | RPC", "Google
+// LSA – Rodents", "DoLeads"); a sale is named by its FieldRoutes source. A name is read in this order:
+//   1. Isaac's pick on the Source mapping card (admin rule "callSourceMap");
+//   2. the same name as a FieldRoutes source;
+//   3. the rules below (lines customers call in on, callback numbers and test lines are not lead sources);
+//   4. the lead-label rules the Marketing dashboard already uses (ghlSourceMap, then GHL_AUTO_RULES), kept only when
+//      the channel they give is a FieldRoutes source.
+// Anything else is left not mapped and listed on the card. Nothing is guessed past these.
+const MKC_NOT = '__notlead';
+// FieldRoutes' visible sources, read from FieldRoutes (via RevHawk) on Dec 9 2026; the live sources table is added to it.
+const MKC_FR_SOURCES = ['Angi', 'AppLovin', 'Baton', 'Bing', 'ChatGPT', 'Click Thesis', 'DoLead', 'Door to Door', 'ElectGen', 'Facebook', 'FlowBridge', 'Google Ads', 'Google Local Services', 'Marchex', 'Miscellaneous', 'Organic', 'Referral',
+  'Renewal - Inbound', 'Renewal - Loyalty', 'Renewal - Outbound', 'Renewal - Service Pro Upsell', 'Service Direct', 'Skeduled', 'Upsell - Service Pro', 'Upsell - Termite Pro', 'Win-Back', 'Yelp'];
+const MKC_RULES = [
+  [/existing customer|current customer|loyalty|service pro or sales rep|customer care/i, MKC_NOT],   // customers calling in
+  [/local presence|voice ai|^crm\b|crm workflow|crm ui|\btest(ing)?\b/i, MKC_NOT],                   // callback number, the AI line, system and test lines
+  [/^door\s*to\s*door$/i, 'Door to Door'],
+  [/service pro upsell renewal/i, 'Renewal - Service Pro Upsell'], [/service pro upsell/i, 'Upsell - Service Pro'], [/outbound renewal/i, 'Renewal - Outbound'],
+  [/referral/i, 'Referral'], [/^yelp\b/i, 'Yelp'], [/^bing\b/i, 'Bing'],
+];
+function mkcCallMap() { const R = (typeof _adminRules === 'function') ? _adminRules() : null; return (R && R.callSourceMap) || {}; }
+function setMkcCallMap(name, val) { const m = Object.assign({}, mkcCallMap()); if (!val) delete m[name]; else m[name] = val; _setAdminRule('callSourceMap', m);
+  try { if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); } catch (e) { /* syncs on the next save */ } }
+function mkcFrList() { const out = new Map(MKC_FR_SOURCES.map(n => [n.toLowerCase(), n]));
+  for (const x of ((typeof state !== 'undefined' && state.sources) || [])) { if (!x || !x.fr_source_id || x.is_active === false || x.fr_visible === false) continue; const n = String(x.name || '').trim(); if (n && !out.has(n.toLowerCase())) out.set(n.toLowerCase(), n); }
+  return out; }
+// → { fr: a FieldRoutes source | MKC_NOT | '' (not mapped), how: 'picked' | 'name' | 'rule' | '' }
+function mkcSourceOf(name, FR, picks) {
+  const s = String(name || '').trim(); FR = FR || mkcFrList(); picks = picks || mkcCallMap();
+  if (picks[s]) return { fr: picks[s], how: 'picked' };
+  if (!s) return { fr: '', how: '' };
+  if (FR.has(s.toLowerCase())) return { fr: FR.get(s.toLowerCase()), how: 'name' };
+  for (const [re, to] of MKC_RULES) if (re.test(s)) return { fr: to, how: 'rule' };
+  const gm = typeof ghlSourceMap === 'function' ? ghlSourceMap()[s] : '', g = gm && gm !== '__self' ? gm : (typeof ghlAutoProvider === 'function' ? ghlAutoProvider(s) : '');
+  if (g === '__notlead') return { fr: MKC_NOT, how: 'rule' };
+  if (g && FR.has(String(g).toLowerCase())) return { fr: FR.get(String(g).toLowerCase()), how: 'rule' };
+  return { fr: '', how: '' };
+}
+// Rows under one FieldRoutes source become one row; a name that is not mapped keeps its own row, marked.
+function mkcMerge(rows, keys, FR, picks) {
+  const by = new Map();
+  for (const r of rows || []) { const m = mkcSourceOf(r.name, FR, picks), label = m.fr === MKC_NOT ? 'Not a lead source' : m.fr || r.name || '';
+    let o = by.get(label); if (!o) { o = { name: label, _n: 0, _un: !m.fr, rate: r.rate }; keys.forEach(k => { o[k] = 0; }); by.set(label, o); }
+    o._n++; if (o._n > 1) o.rate = null; keys.forEach(k => { o[k] += Number(r[k]) || 0; }); }
+  return [...by.values()].sort((a, b) => b[keys[0]] - a[keys[0]]);
+}
 // Weekday × hour totals from the hourly rows: { cells: { 'w-h': { calls, answered, missed } }, hours: [h…], days }.
 function mkcHourGrid(hours) {
   const cells = {}, days = new Set(); let lo = 24, hi = -1;
@@ -52,10 +99,13 @@ function mktgCallsView() {
   const lbl = (k) => typeof reportingMonthLbl === 'function' ? reportingMonthLbl(k) : k;
   const selSt = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const by = state._mkcBy === 'queue' ? 'queue' : 'source', hideCust = state._mkcLeads !== false;
-  const keep = (r) => !hideCust || !MKC_CUSTOMER_LINES.test(r.name || '');
-  const rowsAll = (by === 'queue' ? M.queues : M.sources) || [], rows = rowsAll.filter(keep);
+  // Sources read as FieldRoutes sources unless "As named" is picked. Lead lines leaves out every name that is not a lead source.
+  const FR = mkcFrList(), picks = mkcCallMap(), asFr = state._mkcRaw !== true, srcOf = (n) => mkcSourceOf(n, FR, picks);
+  const keepQ = (r) => !hideCust || !MKC_CUSTOMER_LINES.test(r.name || ''), keep = (r) => !hideCust || srcOf(r.name).fr !== MKC_NOT;
+  const fold = (rs, keys) => asFr ? mkcMerge(rs, keys, FR, picks) : rs;
+  const rowsAll = (by === 'queue' ? M.queues : M.sources) || [], rows = by === 'queue' ? rowsAll.filter(keepQ) : fold(rowsAll.filter(keep), ['calls', 'answered', 'missed']);
   const tot = rows.reduce((t, r) => { t.calls += r.calls; t.answered += r.answered; t.missed += r.missed; return t; }, { calls: 0, answered: 0, missed: 0 });
-  const speed = (M.speed || []).filter(keep), funnel = (M.funnel || []).filter(keep);
+  const speed = fold((M.speed || []).filter(keep), ['leads', 'contacted', 'timed', 'within5', 'within60']), funnel = fold((M.funnel || []).filter(keep), ['leads', 'qualified', 'sold', 'revenue']);
   const sp = speed.reduce((t, r) => { t.leads += r.leads; t.contacted += r.contacted; t.timed += r.timed; t.w5 += r.within5; t.w60 += r.within60; return t; }, { leads: 0, contacted: 0, timed: 0, w5: 0, w60: 0 });
   const G = '#15803D', RD = '#DC2626', AM = '#B45309';
   const tone = (a, b, good, ok) => b > 0 ? (a / b >= good ? G : a / b >= ok ? AM : RD) : undefined;
@@ -66,6 +116,7 @@ function mktgCallsView() {
     el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Calls · ' + lbl(ym)),
       el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'From Plaibook, which brings in the Five9 and GoHighLevel calls' + (pulled && !isNaN(pulled) ? ' · updated ' + pulled.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''))),
     el('span', { class: 'ml-auto' }),
+    seg([[false, 'FieldRoutes sources', 'Each name read as the FieldRoutes source it maps to'], [true, 'As named', 'The names Five9 and GoHighLevel gave the calls and leads']], state._mkcRaw === true, (v) => { state._mkcRaw = v; }),
     seg([[true, 'Lead lines', 'Leaves out the lines customers call in on: Existing Customer, Loyalty, Service Pro or Sales Rep'], [false, 'Every line', 'Every inbound call, customers included']], hideCust, (v) => { state._mkcLeads = v; }),
     el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { state._mkcMonth = e.target.value; mountApp(); } }, ...yms.map(k => el('option', { value: k, selected: k === ym }, lbl(k)))));
   // ── Tiles ──
@@ -84,7 +135,8 @@ function mktgCallsView() {
   const tr = (cells, strong) => el('tr', { class: 'border-t', style: Object.assign({ borderColor: 'var(--border)' }, strong ? { background: 'var(--card-2)', fontWeight: '800', borderTop: '2px solid var(--border-2)' } : {}) }, ...cells);
   const tbl = (heads, body) => el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('thead', {}, el('tr', {}, ...heads)), el('tbody', {}, ...body)));
   const hdr = (title, sub, right) => el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null, right ? el('span', { class: 'ml-auto' }, right) : null);
-  const nm = (r) => r.name || (by === 'queue' ? 'No queue' : 'No source');
+  const tagUn = (r, t) => asFr && r._un && by !== 'queue' ? el('span', {}, t, el('span', { class: 'font-normal', style: subtle }, ' \u00b7 not mapped')) : t;
+  const nm = (r) => tagUn(r, r.name || (by === 'queue' ? 'No queue' : 'No source'));
   const sortK = state._mkcSort === 'missed' ? 'missed' : 'calls';
   const callRows = rows.slice().sort((a, b) => b[sortK] - a[sortK]);
   const callsCard = card(hdr('Inbound calls by ' + (by === 'queue' ? 'Five9 queue' : 'lead source'), 'Answered = someone picked up. Missed = nobody did',
@@ -95,13 +147,13 @@ function mktgCallsView() {
     !rows.length ? el('div', { class: 'px-5 py-4 text-sm', style: muted }, 'No inbound calls for ' + lbl(ym) + '.') : null);
   const speedCard = speed.length ? card(hdr('Leads by source: reached, and how fast', 'Leads that arrived in ' + lbl(ym) + '. The 5 minute and 1 hour shares are of the leads Plaibook could time'),
     tbl([th('Source'), th('Leads', true), th('Reached', true, 'Someone reached the customer'), th('Reached %', true), th('Timed', true, 'Leads with a measured time to the first response'), th('In 5 min', true), th('In 1 hour', true)],
-      [...speed.map(r => tr([td(r.name || 'No source', false, { fontWeight: '600' }), td(int(r.leads), true), td(int(r.contacted), true), td(pct(r.contacted, r.leads), true, { color: tone(r.contacted, r.leads, 0.8, 0.6), fontWeight: '700' }), td(int(r.timed), true, r.timed ? {} : subtle),
+      [...speed.map(r => tr([td(tagUn(r, r.name || 'No source'), false, { fontWeight: '600' }), td(int(r.leads), true), td(int(r.contacted), true), td(pct(r.contacted, r.leads), true, { color: tone(r.contacted, r.leads, 0.8, 0.6), fontWeight: '700' }), td(int(r.timed), true, r.timed ? {} : subtle),
           td(r.timed ? pct(r.within5, r.timed) : '—', true, r.timed ? { color: tone(r.within5, r.timed, 0.5, 0.25), fontWeight: '700' } : subtle), td(r.timed ? pct(r.within60, r.timed) : '—', true, r.timed ? {} : subtle)])),
         tr([td(hideCust ? 'Lead lines' : 'Every line'), td(int(sp.leads), true), td(int(sp.contacted), true), td(pct(sp.contacted, sp.leads), true), td(int(sp.timed), true), td(pct(sp.w5, sp.timed), true), td(pct(sp.w60, sp.timed), true)], true)])) : null;
   const ft = funnel.reduce((t, r) => { t.leads += r.leads; t.q += r.qualified; t.s += r.sold; t.rev += r.revenue; return t; }, { leads: 0, q: 0, s: 0, rev: 0 });
   const funnelCard = funnel.length ? card(hdr('Plaibook’s lead sources: qualified and sold', 'Plaibook’s own table and its own sale attribution, not the app’s last-touch rule. Revenue by channel on the Dashboard stays FieldRoutes'),
     tbl([th('Source'), th('Leads', true), th('Qualified', true), th('Qualified %', true), th('Sold', true), th('Close rate', true, 'Plaibook’s close rate for the source, as its card shows it'), th('Revenue', true)],
-      [...funnel.map(r => tr([td(r.name || 'No source', false, { fontWeight: '600' }), td(int(r.leads), true), td(int(r.qualified), true), td(pct(r.qualified, r.leads), true), td(int(r.sold), true), td(r.rate == null ? '—' : (r.rate * 100).toFixed(0) + '%', true, { fontWeight: '700' }), td(fmt.usd0(r.revenue), true)])),
+      [...funnel.map(r => tr([td(tagUn(r, r.name || 'No source'), false, { fontWeight: '600' }), td(int(r.leads), true), td(int(r.qualified), true), td(pct(r.qualified, r.leads), true), td(int(r.sold), true), td(r.rate == null ? '—' : (r.rate * 100).toFixed(0) + '%', true, { fontWeight: '700' }), td(fmt.usd0(r.revenue), true)])),
         tr([td(hideCust ? 'Lead lines' : 'Every line'), td(int(ft.leads), true), td(int(ft.q), true), td(pct(ft.q, ft.leads), true), td(int(ft.s), true), td('', true), td(fmt.usd0(ft.rev), true)], true)])) : null;
   // ── Missed calls by weekday and hour (last 28 days, every line: the hourly read is not split by source) ──
   const HG = mkcHourGrid(S.hours), DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -115,5 +167,22 @@ function mktgCallsView() {
           return el('td', { class: 'px-2 py-1.5 text-right tabular-nums', title: d + ' ' + hl(h) + ': ' + c.calls + ' calls, ' + c.answered + ' answered, ' + c.missed + ' missed', style: Object.assign({ borderLeft: '1px solid var(--border)' }, c.missed > 0 ? { background: 'rgba(220,38,38,' + (0.08 + 0.6 * r).toFixed(2) + ')', color: r > 0.55 ? '#fff' : 'var(--text)', fontWeight: '700' } : subtle) }, c.missed > 0 ? String(c.missed) : '·'); });
         return tr([td(d, false, { fontWeight: '700' }), ...cells, td(int(m0), true, { fontWeight: '800' }), td(pct(a0, a0 + m0), true, { color: tone(a0, a0 + m0, 0.9, 0.75), fontWeight: '700' })]); }))) : null;
   const errs = Array.isArray(S.errors) && S.errors.length ? el('div', { class: 'text-[11px] px-1', style: { color: AM } }, 'Some of the last pull did not come through, so parts of this page may be older: ' + S.errors.slice(0, 3).join(' · ') + (S.errors.length > 3 ? ' · + ' + (S.errors.length - 3) + ' more' : '')) : null;
-  return el('div', { class: 'flex flex-col gap-4' }, ...[head, tiles, callsCard, heatCard, speedCard, funnelCard, errs].filter(Boolean));
+  // ── Source mapping: every name this month, what it reads as, and a pick for the ones left over ──
+  const canMap = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
+  const seen = new Map(), note = (n, k, v) => { const o = seen.get(n) || { name: n, calls: 0, leads: 0 }; o[k] += v || 0; seen.set(n, o); };
+  (M.sources || []).forEach(r => note(r.name || '', 'calls', r.calls)); (M.speed || []).forEach(r => note(r.name || '', 'leads', r.leads)); (M.funnel || []).forEach(r => { if (!seen.has(r.name || '')) note(r.name || '', 'leads', 0); });
+  const mapRowsAll = [...seen.values()].filter(r => r.name).map(r => Object.assign(r, srcOf(r.name))).sort((a, b) => (b.calls + b.leads) - (a.calls + a.leads));
+  const need = mapRowsAll.filter(r => !r.fr), showAll = state._mkcMapAll === true, mapRows = showAll ? mapRowsAll : need;
+  const frNames = [...FR.values()].sort((a, b) => a.localeCompare(b)), HOW = { picked: 'Picked', name: 'Same name', rule: 'Rule' };
+  const pickSel = (r) => el('select', { class: 'rounded-md border px-1.5 text-[11px]', 'data-mkc-map': r.name, style: Object.assign({ maxWidth: '220px' }, selSt, r.fr ? {} : { borderColor: AM }),
+    onchange: (e) => { setMkcCallMap(r.name, e.target.value); mountApp(); } },
+    el('option', { value: '', selected: r.how !== 'picked' }, r.how === 'picked' ? 'Automatic' : r.fr === MKC_NOT ? 'Not a lead source' : r.fr || 'Not mapped'),
+    ...(r.how === 'picked' || r.fr !== MKC_NOT ? [el('option', { value: MKC_NOT, selected: r.how === 'picked' && r.fr === MKC_NOT }, 'Not a lead source')] : []),
+    ...frNames.filter(n => r.how === 'picked' || n !== r.fr).map(n => el('option', { value: n, selected: r.how === 'picked' && r.fr === n }, n)));
+  const mapCard = mapRowsAll.length ? card(hdr('Source mapping', '', seg([[false, 'Needs mapping ' + need.length], [true, 'All ' + mapRowsAll.length]], showAll, (v) => { state._mkcMapAll = v; })),
+    mapRows.length ? tbl([th('Name on the call or lead'), th('Calls', true), th('Leads', true), th('FieldRoutes source'), th('How')],
+      mapRows.map(r => tr([td(r.name, false, { fontWeight: '600' }), td(int(r.calls), true, r.calls ? {} : subtle), td(int(r.leads), true, r.leads ? {} : subtle),
+        td(canMap ? pickSel(r) : (r.fr === MKC_NOT ? 'Not a lead source' : r.fr || 'Not mapped'), false, r.fr ? {} : { color: AM }), td(HOW[r.how] || '\u2014', false, subtle)])))
+      : el('div', { class: 'px-5 py-4 text-sm', style: muted }, 'Every name in ' + lbl(ym) + ' is mapped.')) : null;
+  return el('div', { class: 'flex flex-col gap-4' }, ...[head, tiles, callsCard, heatCard, speedCard, funnelCard, mapCard, errs].filter(Boolean));
 }
