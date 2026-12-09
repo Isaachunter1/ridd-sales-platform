@@ -2170,3 +2170,6 @@ Five changes Isaac approved on Dec 9.
 ## Content Calendar: no "plan vs one-time" line; hand-made promotions get the same Save
 - Isaac, Dec 9: "get rid of the plan vs one time option I don't want to promote one times." The written copy for a calendar deal no longer has that line. A saved edit to it is ignored; a hand-made promotion that already holds the line keeps it until it is removed there.
 - A hand-made promotion's lines and labels are now held as typed until Save, the same one Save at the top of the card a calendar deal has (Enter also saves). Before, they saved when you clicked away and the card had no Save. Adding or removing a line keeps what was typed.
+
+## Weather and demand: bookings alone, change in its own column
+Isaac, Dec 9: "hide the leads portion under the bookings column but I do like the % change just add it as its own column." The Bookings column is now the booking count only (it still opens the drill-down, which keeps its Leads tab). A new "vs prior 14" column holds the change, coloured the same way as before, and is blank when the earlier 14 days are too few to compare.

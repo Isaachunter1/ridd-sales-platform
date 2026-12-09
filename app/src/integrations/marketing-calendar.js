@@ -576,13 +576,14 @@ function mktgCalendarView() {
       // smaller beside it. Each number opens the drill-down on its own tab.
       const open = (tab) => openMccDrill({ market: m.n, names, tab, leads: _leads, books: _books, today: _today });
       const link = { textDecoration: 'underline', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '3px' };
+      // Bookings alone, and their change in a column of its own (per Isaac, Dec 9: "hide the leads portion under the
+      // bookings column but I do like the % change just add it as its own column"). The number still opens the
+      // drill-down, which keeps its Leads tab.
       const demandCell = el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', 'data-mcc-demand': k, style: { paddingRight: '12px' } },
-        (!B || !B.any) && (!T || !T.any) ? el('span', { style: subtle }, _leads || _books ? 'None matched' : '—')
-          : el('span', { class: 'inline-flex items-baseline', style: { columnGap: '8px' } },
-              el('button', { class: 'inline-flex items-baseline', 'data-mcc-books': k, style: Object.assign({ columnGap: '5px' }, link), title: 'See where ' + m.n + '\u2019s bookings came from', onclick: () => open('books') },
-                el('span', { class: 'font-bold', style: { fontSize: '12px' } }, (B && B.any ? B.cur : 0).toLocaleString()),
-                B && B.pctPrev != null ? el('span', { style: { color: B.rel != null ? pctCol(B.rel) : 'var(--text-muted)' } }, pctTxt(B.pctPrev) + ' vs prior 14') : null),
-              T && T.any ? el('button', { 'data-mcc-leads': k, style: Object.assign({ color: 'var(--text-muted)' }, link), title: 'See where ' + m.n + '\u2019s leads came from', onclick: () => open('leads') }, T.cur.toLocaleString() + ' lead' + (T.cur === 1 ? '' : 's')) : null));
+        !B || !B.any ? el('span', { style: subtle }, _books ? 'None matched' : '—')
+          : el('button', { class: 'font-bold', 'data-mcc-books': k, style: Object.assign({ fontSize: '12px' }, link), title: 'See where ' + m.n + '\u2019s bookings came from', onclick: () => open('books') }, B.cur.toLocaleString()));
+      const changeCell = el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', 'data-mcc-change': k, style: { paddingRight: '12px' } },
+        B && B.any && B.pctPrev != null ? el('span', { class: 'font-semibold', style: { color: B.rel != null ? pctCol(B.rel) : 'var(--text-muted)' } }, pctTxt(B.pctPrev)) : el('span', { style: subtle }, '—'));
       const wCode = trig ? FOCUS_OF[trig.bundle] : 'P', WF = MCC_FOCUS.find(f => f[0] === wCode), ahead = !!(trig && mccBundle(trig.bundle) && wCode !== m.f[nowIdx]);
       const says = !MCC_COORDS[k] ? el('span', { style: subtle }, 'No forecast for this market')
         : !w ? el('span', { style: subtle }, W.busy[k] ? 'Loading\u2026' : rec.err ? 'Forecast unavailable' : 'Loading\u2026')
@@ -595,7 +596,7 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, ...(w ? ['Low ', el('span', { class: 'font-bold', 'data-mcc-temp': 'lo', style: { color: mccWxTempColor(w.lo) } }, deg(w.lo)), ' \u00b7 High ', el('span', { class: 'font-bold', 'data-mcc-temp': 'hi', style: { color: mccWxTempColor(w.hi) } }, deg(w.hi))] : ['—'])),
         el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, chip(F, PER[nowIdx][0] + ' on the calendar')),
         el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '12px' } }, says),
-        demandCell,
+        demandCell, changeCell,
         el('td', { class: 'py-2 text-[11px]', 'data-mcc-suggest': k, style: { paddingRight: '16px', minWidth: '240px' } }, B && B.any && B.rel != null ? mccSuggest(m.f[nowIdx], w, B, 'Bookings') : mccSuggest(m.f[nowIdx], w, T && T.any ? T : null, 'Leads'))); };
     return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather and demand'),
@@ -603,7 +604,7 @@ function mktgCalendarView() {
         last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
-        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Bookings \u00b7 ' + MCC_LEAD_DAYS + ' days', 'FieldRoutes new sales (Office Staff, initial booked or done) sold in this market over the last ' + MCC_LEAD_DAYS + ' days, with the change against the ' + MCC_LEAD_DAYS + ' days before, and the Pest AI lead total for the same days. Click either number for where it came from.'], ['Suggestion']].map((h, i) =>
+        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Bookings \u00b7 ' + MCC_LEAD_DAYS + ' days', 'FieldRoutes new sales (Office Staff, initial booked or done) sold in this market over the last ' + MCC_LEAD_DAYS + ' days, Click the number for where they came from.'], ['vs prior ' + MCC_LEAD_DAYS, 'Bookings in the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before. Blank when the earlier count is too small to compare.'], ['Suggestion']].map((h, i) =>
           el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
         el('tbody', {}, ...named.map(rowOf)))));
   })();
