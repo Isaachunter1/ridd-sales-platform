@@ -3230,90 +3230,29 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
   };
 
   // ── Card 1: Avg Pest Initial — ALL qualifying reps (6+ accounts), ranked. ──
-  const avgInitialCard = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex items-start justify-between gap-3 flex-wrap' },
-        el('div', {},
-          el('h3', { class: 'text-base font-black', style: { letterSpacing: '0.02em', textTransform: 'uppercase' } }, '🏆 Avg Pest Initial'),
-        ),
-        el('button', { class: 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition hover:brightness-95 shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, title: 'Export top-5 avg pest initial sales', onclick: exportAvgPestCsv }, '↓ Export'),
-      ),
-    ),
-    compPendingExcluded > 0 && el('div', {
-      class: 'px-5 py-1.5 text-[10px] italic',
-      style: { color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' },
-      title: 'Accounts must be serviced by the Friday after the window ends to qualify — re-upload the CSV after that Friday for the final standings.',
-    }, '⏳ ' + compPendingExcluded + ' pending account' + (compPendingExcluded === 1 ? '' : 's') + ' not yet serviced — excluded until serviced (deadline: Friday after window ends)'),
+  // Drawn with the competitions board kit (per Isaac, Dec 9: "avg pest needs to be fixed too"). Same rows, same
+  // exports, same spin; only the drawing changed.
+  const _apBtn = (t, title, onclick) => el('button', { type: 'button', title, onclick, class: 'px-2 py-1 text-[10px] font-bold uppercase cursor-pointer', style: Object.assign({ letterSpacing: '.08em', border: '1px solid var(--border-2)' }, CB_MONO) }, t);
+  const _apScroll = (n) => el('div', { style: { maxHeight: '460px', overflowY: 'auto' } }, n);
+  const _apEmpty = (t) => el('div', { class: 'text-center', style: Object.assign({ padding: '22px', fontSize: '12px', color: 'var(--text-muted)', border: '1px solid var(--border)', background: 'var(--card)' }, CB_MONO) }, t);
+  const avgInitialCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
+    cbEyebrow('02 / Avg pest initial · ' + rankedByPest.length + ' rep' + (rankedByPest.length === 1 ? '' : 's'), _apBtn('Export', 'Export top-5 avg pest initial sales', exportAvgPestCsv)),
     rankedByPest.length === 0
-      ? el('div', { class: 'p-6 text-center text-xs text-muted- italic' }, 'No reps with more than ' + AVG_PEST_MIN_ACCOUNTS + ' accounts in this window.')
-      : el('div', { class: 'scroll-x', style: { maxHeight: '320px', overflowY: 'auto' } },
-          el('table', { class: 'w-full text-xs' },
-            el('thead', {
-              class: 'text-[9px] uppercase tracking-wider text-muted-',
-              style: { position: 'sticky', top: '0', background: 'var(--card)', zIndex: 1 },
-            },
-              el('tr', {},
-                el('th', { class: 'text-left pl-5 pr-2 py-2 w-8' }, '#'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Rep'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Accounts'),
-                el('th', { class: 'text-left pl-2 pr-5 py-2 font-bold' }, 'Avg Initial'),
-              ),
-            ),
-            el('tbody', {},
-              ...rankedByPest.map((r, i) => el('tr', { class: 'border-t border-' },
-                el('td', { class: 'pl-5 pr-2 py-2 font-bold tabular-nums', style: i === 0 ? { color: '#DF643A' } : {} }, i + 1),
-                el('td', { class: 'px-2 py-2 font-semibold' }, r.name),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, fmt.int(r.count)),
-                el('td', { class: 'pl-2 pr-5 py-2 text-left tabular-nums font-black', style: i === 0 ? { color: '#DF643A' } : {} }, fmt.usd(r.avgPest)),
-              )),
-            ),
-          ),
-        ),
-  );
+      ? _apEmpty('No reps with more than ' + AVG_PEST_MIN_ACCOUNTS + ' accounts in this window.')
+      : _apScroll(cbTable('40px minmax(140px, 1fr) 80px 104px', ['#', 'Rep', { t: 'Accounts', align: 'r' }, { t: 'Avg initial', align: 'r' }],
+          rankedByPest.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.name), cbNum(fmt.int(r.count)), cbNum(fmt.usd(r.avgPest), { bold: true, big: i < 3 })] })), 380)),
+    compPendingExcluded > 0 ? el('div', { title: 'Accounts must be serviced by the Friday after the window ends to qualify.', style: Object.assign({ fontSize: '11px', color: CB_AUD.pending }, CB_MONO) },
+      compPendingExcluded + ' pending account' + (compPendingExcluded === 1 ? '' : 's') + ' not serviced yet · out until serviced') : null);
 
   // ── Card 2: Raffle Tickets — all reps with tickets, ranked by total. ──
-  const raffleCard = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 border-b flex items-start justify-between gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex items-baseline gap-2 flex-wrap' },
-        el('h3', { class: 'text-base font-black', style: { letterSpacing: '0.02em', textTransform: 'uppercase' } }, '🎟️ Raffle Tickets'),
-        el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Entries'),
-        el('span', { class: 'text-base font-black tabular-nums', style: { color: '#DF643A' } }, fmt.int(raffleTotalTickets)),
-      ),
-      el('div', { class: 'flex items-center gap-3' },
-        el('button', { class: 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition hover:brightness-95', style: { background: '#DF643A', color: '#323230' }, title: 'Spin a wheel to pick a winner (weighted by tickets)', onclick: () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel) }, '🎰 Spin'),
-        el('button', { class: 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition hover:brightness-95', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, title: 'Export raffle tickets', onclick: () => exportRaffleCsv() }, '↓ Export'),
-      ),
-    ),
+  const raffleCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
+    cbEyebrow('03 / Raffle tickets · ' + fmt.int(raffleTotalTickets) + ' entries',
+      _apBtn('Spin', 'Spin a wheel to pick a winner (weighted by tickets)', () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel)),
+      _apBtn('Export', 'Export raffle tickets', () => exportRaffleCsv())),
     raffleSorted.length === 0
-      ? el('div', { class: 'p-6 text-center text-xs text-muted- italic' }, 'No qualifying sales (initial ≥ $149) in this window.')
-      : el('div', { class: 'scroll-x', style: { maxHeight: '320px', overflowY: 'auto' } },
-          el('table', { class: 'w-full text-xs' },
-            el('thead', {
-              class: 'text-[9px] uppercase tracking-wider text-muted-',
-              style: { position: 'sticky', top: '0', background: 'var(--card)', zIndex: 1 },
-            },
-              el('tr', {},
-                el('th', { class: 'text-left pl-5 pr-2 py-2 w-8' }, '#'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Rep'),
-                el('th', { class: 'text-left px-2 py-2' }, '×1'),
-                el('th', { class: 'text-left px-2 py-2' }, '×2'),
-                el('th', { class: 'text-left px-2 py-2' }, '×3'),
-                el('th', { class: 'text-left pl-2 pr-5 py-2 font-bold' }, 'Tickets'),
-              ),
-            ),
-            el('tbody', {},
-              ...raffleSorted.map((r, i) => el('tr', { class: 'border-t border-' },
-                el('td', { class: 'pl-5 pr-2 py-2 font-bold tabular-nums', style: i === 0 ? { color: '#DF643A' } : {} }, i + 1),
-                el('td', { class: 'px-2 py-2 font-semibold' }, r.name),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier1 ? fmt.int(r.tier1) : '—'),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier2 ? fmt.int(r.tier2) : '—'),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier3 ? fmt.int(r.tier3) : '—'),
-                el('td', { class: 'pl-2 pr-5 py-2 text-left tabular-nums font-black', style: { color: '#DF643A' } }, fmt.int(r.total)),
-              )),
-            ),
-          ),
-        ),
-  );
+      ? _apEmpty('No qualifying sales (initial ≥ $149) in this window.')
+      : _apScroll(cbTable('40px minmax(140px, 1fr) 56px 56px 56px 80px', ['#', 'Rep', { t: '×1', align: 'r' }, { t: '×2', align: 'r' }, { t: '×3', align: 'r' }, { t: 'Tickets', align: 'r' }],
+          raffleSorted.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.name), cbNum(r.tier1 ? fmt.int(r.tier1) : '—'), cbNum(r.tier2 ? fmt.int(r.tier2) : '—'), cbNum(r.tier3 ? fmt.int(r.tier3) : '—'), cbNum(fmt.int(r.total), { bold: true, big: i < 3 })] })), 420)));
 
   const exportRaffleCsv = () => {
     if (raffleSorted.length === 0) return toast('No raffle entries to export', 'warn');
@@ -3411,30 +3350,11 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
     // can find and swap just this chunk on date changes — no full re-render.
     // The shaded outer card visually unifies the filter + the two scoped
     // tables so it's clear the filter only applies to those two.
-    return el('div', {
-      'data-section': 'd2d-comp',
-      class: 'rounded-xl border overflow-hidden',
-      style: { borderColor: '#DF643A', background: 'var(--card-2)' },
-    },
-      // Spanning banner that unifies both scoped tables under one competition
-      // heading while keeping the two cards visually separate below it.
-      el('div', { style: { background: '#DF643A', padding: '12px 16px', borderBottom: '3px solid #A9441F' } },
-        el('div', { class: 'flex items-center justify-between gap-3' },
-          el('div', { class: 'flex items-center gap-3' },
-            el('div', { style: { fontSize: '26px', lineHeight: '1' } }, '🏆'),
-            el('div', {},
-              el('div', { style: { fontWeight: '900', fontSize: '20px', letterSpacing: '-0.01em', color: '#323230', textTransform: 'uppercase', lineHeight: '1' } }, 'Avg Pest Initial Competitions'),
-              el('div', { style: { fontWeight: '800', fontSize: '10px', letterSpacing: '0.08em', color: '#323230', opacity: '0.8', marginTop: '3px', textTransform: 'uppercase' } }, 'Door-to-Door · by RIDDMADE™'),
-              indicatorCompWindowStr() !== 'All dates' && el('div', { style: { display: 'inline-block', marginTop: '6px', padding: '3px 10px', borderRadius: '0', background: '#323230', color: '#DF643A', fontWeight: '900', fontSize: '11px', letterSpacing: '0.03em' } }, '📅 ' + indicatorCompWindowStr()),
-              indicatorLastUpdatedStr() && el('div', { style: { fontSize: '10px', color: '#323230', opacity: '0.7', marginTop: '3px', fontWeight: '700' } }, indicatorLastUpdatedStr()),
-            ),
-          ),
-          // (ⓘ rules button rides the shared Comp Window bar now — per Isaac)
-        ),
-      ),
-      // Date window now lives in the shared Comp Window bar at the top.
-      el('div', { class: 'grid grid-cols-1 md:grid-cols-2 gap-3 p-3' }, avgInitialCard, raffleCard),
-    );
+    const _apWin = indicatorCompWindowStr(), _apSync = indicatorLastUpdatedStr();
+    return el('div', { 'data-section': 'd2d-comp' }, cbWrap('#2B2F38',
+      cbEyebrow('01 / Top avg pest initial' + (_apWin !== 'All dates' ? ' · ' + _apWin : ''), _apSync ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, _apSync) : null),
+      cbPodium(rankedByPest.slice(0, 3).map((r, i) => ({ rank: i + 1, name: r.name, sub: fmt.int(r.count) + ' accounts', big: fmt.usd(r.avgPest), label: 'Avg initial' }))),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: '16px', alignItems: 'start', minWidth: '0' } }, avgInitialCard, raffleCard)));
 }
 
 // ── Avg Pest / Raffle comp helpers — MODULE scope. The comp card was

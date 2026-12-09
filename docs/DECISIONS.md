@@ -2517,3 +2517,9 @@ default sort", NRLA "bottom tables are actually the most important too and shoul
 - Off-calendar and all-year cards are the same width as the cards on the rail (`compRowCols`).
 - Not rebuilt yet: Spring Cleaning's round-by-round section under the scorecard, NRLA "By round" view, Mystery Boxes,
   Avg Pest & Raffle, Inside Sales League.
+
+## 2026-12-09 — Avg Pest & Raffle board redrawn
+
+Per Isaac: "avg pest needs to be fixed too". The Avg Pest Initial and Raffle Tickets tables are drawn with the board
+kit (podium of the top three averages, then the two tables side by side). Same rows, ranking, exports and spin; the
+orange banner is gone. Nothing about who qualifies or how tickets are counted changed.
