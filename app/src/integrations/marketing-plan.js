@@ -394,12 +394,12 @@ function mktgPlanView() {
   const isDefault = !(((typeof _adminRules === 'function' && _adminRules()) || {}).mediaPlan || {})[String(year)];
   const levers = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-levers' },
     el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Media Plan · ' + year),
-      el('span', { class: 'text-[11px] flex-1', style: muted }, canEdit ? 'Change a lever and the tables below all follow.' : ''),
+      el('span', { class: 'flex-1' }),   // the line of text that sat here is gone (per Isaac, Dec 9)
       canEdit && !isDefault && year === 2027 ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts every lever, the curve, the LSA plan and the mix back to the spreadsheet’s values', onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Reset to the spreadsheet') : null),
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), 'Office Staff new sales, contract value'),
       lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Fixed + variable. Budget ' + usd(C.budget)),
-      lever(C.feeVaries ? 'Fixed costs / month, average' : 'Fixed costs / month', el('div', { class: 'text-sm font-black tabular-nums' }, usd(C.feeMonth)), usd(C.feeYear) + ' a year \u00b7 ' + C.fixed.length + ' line' + (C.fixed.length === 1 ? '' : 's') + ', set in the calendar'),
+      // (Fixed costs / month removed per Isaac, Dec 9 — the fixed lines and their total are in the Media calendar.)
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'For channels with no cost typed'),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
@@ -611,13 +611,18 @@ function mktgPlanView() {
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
   const revenueCard = actMode ? block('Revenue · ' + year + ' · actuals', 'Total spend and all new revenue, as booked', usd(actOf(allKeys, true).reduce((a, v) => a + (v || 0), 0) || null),
       tableOf(true, [th('Line'), th(''), th(''), th('')], totalRows))
-    : block('Revenue plan · ' + year, curveBad ? null : 'The goal, spread by the seasonal curve, then total spend and all new revenue against it',
+    : block('Revenue plan · ' + year, 'Total spend and all new revenue against the goal',
     fmt.usd0(sum(C.goal)),
-    tableOf(true, [el('th', { colspan: 3, class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Line'), th('')], [wide(curveRow),
-      curveBad ? el('tr', {}, el('td', { colspan: 17, class: 'px-3 pb-2 text-[11px] font-bold', style: { color: '#DC2626' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.')) : null,
+    tableOf(true, [el('th', { colspan: 3, class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Line'), th('')], [
       wide(line('New-revenue goal', C.goal, usd, { strong: true })),
       ...totalRows]));
 
+  // The seasonal curve has its own card straight under the Media Plan box (per Isaac, Dec 9: "put the seasonal curve
+  // underneath the media plan box cause that kind of dictates everything below it"), with the goal it spreads.
+  const curveCard = actMode ? null : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + year, '', pct(C.curveSum, 1),
+    tableOf(true, [el('th', { colspan: 3, class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Line'), th('')], [wide(curveRow),
+      curveBad ? el('tr', {}, el('td', { colspan: 17, class: 'px-3 pb-2 text-[11px] font-bold', style: { color: '#DC2626' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.')) : null,
+      wide(line('New-revenue goal', C.goal, usd, { strong: true }))])));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
@@ -912,6 +917,6 @@ function mktgPlanView() {
   } catch (e) { /* no switch */ }
   if (slider && !actMode) levers.appendChild(slider);
   const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
-  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, levers, calendar, budgets);
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, levers, curveCard, calendar, budgets);
 
 }

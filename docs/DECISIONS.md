@@ -2191,3 +2191,8 @@ Isaac, Dec 9: "we need to map all the sources to sources in FieldRoutes. Do your
 
 ## Media Plan: no CAC guardrails
 Isaac, Dec 9: "I don't think we need a CAC guardrail for either here." His targets on a $750 ACV (new sales, one-times in, renewals out): total acquisition 60% ($450 a job) = marketing 40% ($300) + wages 15% ($112.50) + incentives 1%, leaving 4% for overspend. The two guardrail boxes on the CAC tile are gone, and so are the "over the guardrail" lines under the pulse; a guardrail saved earlier is ignored. The tile still shows actual against plan.
+
+## Media Plan: the seasonal curve sits under the Media Plan box; the box loses two things
+Isaac, Dec 9.
+- "Put the seasonal curve underneath the media plan box cause that kind of dictates everything below it." The curve is now its own card, straight under the Media Plan box and above the Media calendar, with the monthly goal it produces. It came out of the Revenue plan card, which keeps the goal row and its totals. Projections only, as before.
+- "Get rid of the fixed costs/month spot on the media plan box and get rid of the little description to the right of the media plan header." Both are gone. Fixed costs and their total are still in the Media calendar.
