@@ -625,6 +625,12 @@ function mktgPlanView() {
         return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5', style: { paddingLeft: '14px' } }, el('span', { class: 'inline-flex items-center gap-2' },
           box,
           el('button', { class: 'rounded-md border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: () => add(box.value) }, '+ Add channel')))); })() : null,
+      // Total variable costs (per Isaac, Dec 9: "like you did with total fixed costs"): what Google Local Services and
+      // the channels take, i.e. total spend less fixed costs. The Media pool above is the money available; Left over
+      // below is the pool less this row.
+      ...(() => { const V = C.total.map((t, k) => t - (C.fee[k] || 0)), a = started ? actOf(paidKeys, false) : null;
+        return cgroup('Total variable costs', null, null, [{ label: actMode ? 'plan' : '', vals: V, both: true }, ...(a ? [{ label: 'Actual', vals: a, act: true }, { label: 'Difference', vals: a.map((v, k) => v == null ? null : v - V[k] * part[k]), act: true, diff: V }] : [])],
+          { strong: true, band: true, tip: 'Google Local Services plus every channel in the plan' }); })(),
       ...cgroup(over ? 'Over budget' : 'Left over', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the media pool after Google Local Services', style: { fontWeight: '800', color: over ? '#DC2626' : '#15803D' } }, Math.abs(leftShare).toFixed(0) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, tip: 'What the channels have not taken, month by month' }),   // one row (per Isaac, Dec 9); the Pool used row is gone
       started && otherKeys.length ? cgroup('Not in the plan', null, null, [{ label: 'actual', vals: actOf(otherKeys, false), act: true }, { label: 'Actual revenue', vals: actOf(otherKeys, true), act: true, rev: true }], { indent: true, tip: otherTip }) : [],
       ].flat();
