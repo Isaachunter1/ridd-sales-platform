@@ -90,6 +90,15 @@ function _pacerWeekStrip(W, o) {
       el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: d.today ? 'var(--text)' : 'var(--text-subtle)', fontWeight: d.today ? '700' : undefined } }, d.today ? 'Today' : d.label));
   };
   const toGo = Math.max(0, W.goal - W.actual);
+  // Office Staff pacer (per Isaac, Dec 10): no small "This week … of … needed" line above the days; the week is a
+  // total box at the end of the row instead, filled once the week's goal is in. Its hover text carries the rest.
+  if (o.office) { const hit = W.goal > 0 && W.actual >= W.goal;
+    const total = el('div', { class: 'flex flex-col min-w-0', 'data-pacer-total': '1', style: { gap: '3px' },
+      title: (W.full ? 'Total: ' : 'This week: ') + _pacerUsd(W.actual) + ' of ' + _pacerUsd(W.goal) + ' needed' + (toGo > 0 ? ' \u00b7 ' + _pacerUsd(toGo) + ' to go' : ' \u00b7 goal hit') + (W.left > 0 ? ' \u00b7 ' + W.left + ' day' + (W.left === 1 ? '' : 's') + ' left' : '') + (W.extra > 0 ? ' \u00b7 +' + _pacerUsd(W.extra) + ' on days off' : '') },
+      el('div', { class: 'tabular-nums text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', fontWeight: '800', boxSizing: 'border-box',
+        border: '1.5px solid ' + (hit ? PACER_SAGE : 'var(--text-muted)'), background: hit ? PACER_SAGE : 'var(--card-2)', color: hit ? '#fff' : 'var(--text)' } }, _pacerShort(W.actual)),
+      el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: 'var(--text)', fontWeight: '700' } }, W.full ? 'Total' : 'Week'));
+    return el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(' + (W.days.length + 1) + ', minmax(0, 1fr))', gap: '6px' } }, ...W.days.map(cell), total); }
   return el('div', { class: 'flex flex-col', style: { gap: '6px' } },
     el('div', { class: 'flex items-baseline justify-between gap-3 text-[11px] tabular-nums flex-wrap', style: { color: 'var(--text-muted)' } },
       el('div', { class: 'flex items-baseline gap-2 min-w-0' },
@@ -111,6 +120,7 @@ function _pacerStream(s, o) {
   else if (v.kind === 'missed') { gapEl = _pacerSigned(v.gap); gapNote = 'to the ' + _pacerUsd(s.target) + ' goal'; }
   else if (v.kind === 'start') { gapNote = _pacerUsd(s.target) + ' goal for ' + (o.rangeLabel || 'the range').toLowerCase(); }
   else if (v.kind !== 'none') { gapEl = _pacerSigned(v.gap); gapNote = (v.gap >= 0 ? 'over ' : 'to ') + (o.rangeLabel ? o.rangeLabel.toLowerCase() + '’s ' : '') + _pacerUsd(v.expected) + ' pace'; }
+  if (o.office) gapNote = '';   // Office Staff (per Isaac, Dec 10): the signed gap stays, the "over today's $811 pace" words go
   // Under the bar: % of goal. What it takes from here (rightTxt) is shown up by the big number.
   const leftTxt = v.kind === 'none' ? (s.hint || '') : v.kind === 'hit' ? (s.left > 0 ? 'Goal hit · anything from here is upside' : 'Goal hit') : v.kind === 'missed' ? 'Range over' : v.kind === 'start' ? '' : Math.round(pct * 100) + '% of goal';
   let rightTxt = '';
@@ -127,7 +137,8 @@ function _pacerStream(s, o) {
     const ap = A.actual / A.target;
     const proj = (o.projection && A.sp > 0.03 && A.actual > 0) ? Math.max(A.actual, A.actual / A.sp) : null;
     const projOk = proj != null && proj >= A.target;
-    annual = el('div', { class: 'flex items-center justify-between gap-3', style: { paddingTop: '10px', borderTop: '1px solid var(--border)', marginTop: '2px' },
+    // Office Staff (per Isaac, Dec 10): the year sits up beside the big number, not in a strip at the foot of the card.
+    annual = el('div', { class: 'flex items-center justify-between gap-3', 'data-pacer-year': '1', style: o.office ? {} : { paddingTop: '10px', borderTop: '1px solid var(--border)', marginTop: '2px' },
       title: _pacerUsd(A.actual) + ' of the ' + _pacerUsd(A.target) + ' annual goal so far this year' + (A.sp > 0 ? ' · ' + Math.round(A.sp * 100) + '% of it should be in by today' : '') + (proj != null ? ' · projection = year to date ÷ the share of the year that should be in' : '') },
       el('div', { class: 'flex items-baseline gap-2 text-[11px] tabular-nums min-w-0 flex-wrap', style: { color: 'var(--text-muted)' } },
         el('span', { class: 'uppercase font-bold', style: { fontSize: '9px', letterSpacing: '.08em', color: 'var(--text-subtle)' } }, 'Year'),
@@ -150,7 +161,8 @@ function _pacerStream(s, o) {
       el('div', { class: 'flex items-baseline gap-3 flex-wrap min-w-0' },
         el('span', { class: 'font-black tabular-nums', style: { fontSize: big, lineHeight: '1', letterSpacing: '-.01em' } }, _pacerUsd(s.actual)),
         gapEl ? el('span', { class: 'font-bold tabular-nums', style: { fontSize: '15px', color: v.color } }, gapEl) : null,
-        gapNote ? el('span', { class: 'text-[12px]', style: { color: 'var(--text-muted)' } }, gapNote) : null),
+        gapNote ? el('span', { class: 'text-[12px]', style: { color: 'var(--text-muted)' } }, gapNote) : null,
+        o.office ? annual : null),
       rightTxt ? el('span', { class: 'shrink-0 text-[11px] tabular-nums font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)' } }, rightTxt) : null),
     el('div', { class: 'flex flex-col', style: { gap: '5px' }, title: s.tip || '' },
       _pacerBar(pct, s.target > 0 && v.kind !== 'hit' && v.kind !== 'missed' ? s.sp : null, barColor, phone ? 14 : 12, s.target > 0 ? 'Where you should be by now: ' + _pacerUsd(v.expected) : '', s.parts && s.actual > 0 ? (Number(s.parts[0].value) || 0) / s.actual : null),
@@ -161,7 +173,7 @@ function _pacerStream(s, o) {
           el('span', {}, pt.label + ' '), el('strong', { style: { color: 'var(--text)' } }, _pacerUsd(pt.value)))),
         el('span', {}, '= ' + s.label.toLowerCase())) : null),
     _pacerWeekStrip(s.week, o),
-    annual);
+    o.office ? null : annual);
 }
 // Side panel (admin dept pacer: offices; team pacer: reps). rows = [{ label, pct, tick, gap, text }]
 function _pacerSide(side, o) {
@@ -190,7 +202,7 @@ function _pacerRangeToggle(pre) {
 function pacerCard(opts) {
   const phone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
   const wide = (() => { try { return window.matchMedia('(min-width: 900px)').matches; } catch (e) { return false; } })();
-  const o = { phone, rangeLabel: opts.rangeLabel, projection: !!opts.projection };
+  const o = { phone, rangeLabel: opts.rangeLabel, projection: !!opts.projection, office: !!opts.office };   // office = the Office Staff layout; door-to-door, technician and team pacers are unchanged
   const streams = (opts.streams || []).map(s => _pacerStream(s, o));
   const side = _pacerSide(opts.side, o);
   const two = streams.length === 2 && wide;

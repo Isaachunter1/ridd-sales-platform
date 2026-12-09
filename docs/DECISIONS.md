@@ -2289,3 +2289,10 @@ Isaac, Dec 9: "get rid of that row then it shouldn't be there. I'll add it back 
 Isaac, Dec 9.
 - **Header** ("under media calendar can you have that header scroll through to variable costs too so I can still see the months"). The header row of each Media Plan table (Seasonal curve, Media calendar, What the spend buys, Wages & incentives) now stays under the bar pinned at the top of the page while you scroll down its table, and lets go at the table's last row. The cards clip their contents, so a CSS sticky header only sticks inside the card; `_mkpHeadFollow` moves the header row on page scroll instead (one listener, set up once; it finds the pinned bar by looking at what is at the top of the screen). The tables no longer scroll inside their cards.
 - **Columns** ("can you clean these columns up"). The Seasonal curve card had two empty columns left over from the shared row builder. They are taken out (`dropCols`), leaving Line and the year, and their width goes to the names. The months still line up with the tables below.
+
+## Office Staff Revenue Pacer: a week total box, the year beside the big number, fewer words
+Isaac, Dec 10: "instead of having this week small above the cards, add a total card at the end for new revenue and renewal revenue. Get rid of the over today's $811 pace and the to today's $2,240 pace description and then move the year pacer to the right of the today."
+- The small "This week $… of $… needed · … days left" line above the day boxes is gone. The row of days ends with a **Week** box holding the week's total, filled sage once the week's goal is in; its hover text has the goal, what is left and the days left.
+- The words after the signed gap ("over today's $811 pace") are gone; the signed gap itself stays beside the big number.
+- The **Year** line moved from the foot of each stream up beside the big number.
+- Office Staff only (`office: true` on the department pacer card). The door-to-door, technician and team pacers draw exactly as before; no number or rule changed anywhere.

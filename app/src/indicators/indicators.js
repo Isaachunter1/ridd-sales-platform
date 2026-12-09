@@ -500,7 +500,7 @@ function deptRangePacer(dept) {
   try {
     return pacerCard({ title: 'Revenue Pacer', subtitle: (isOffice ? 'Office Staff' : dept === 'techs' ? 'Technicians' : 'Sales Reps') + ' · ' + R.label + ' · follows the date picker',
       note: _calUsed ? 'goal = the month’s goal × reps on the Calendar that day ÷ rep-days in the month · Settings → Goals' : 'goal = annual goal × the month’s share ÷ its work days · Settings → Goals', rangeLabel: R.label, streams, side,
-      projection: isAdminRole(state.profile?.role) });
+      projection: isAdminRole(state.profile?.role), office: isOffice });   // office: the Office Staff layout of the card (Dec 10); other departments are unchanged
   } finally { state.dashDateRange = _keep; }
 }
 function _mktgTCish(o) { return String(o || '').split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w).join(' '); }
