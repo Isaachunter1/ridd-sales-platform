@@ -2550,3 +2550,9 @@ august 22 description in the top boxes too".
   and actions as the old bar.
 - KOTH: "See the accounts" is top right of each hill; the lock date / rules line is removed. The lock date itself is
   unchanged.
+
+## 2026-12-09 — Cards under the rail match the rail's cards in height too
+
+Per Isaac: "the bottom cards still need to match size of the top cards" / "on office staff, have the card sizes match
+too". The off-calendar row (Sales Reps) and the all-year row (Office Staff) take the height of the rail's cards
+(`compRowMatchHeight`), on top of the matching width from earlier today.

@@ -3773,8 +3773,8 @@ function _viewNrlaPublicPage() {
         : el('div', { class: 'card p-6 text-sm', style: muted }, 'No competitions yet.'),
       // Off-calendar competitions: posters too, on a row of their own (per Isaac, Dec 9). Admins only, as before.
       oneOffs.length && isAdmin ? eyebrow((hero ? '03' : '02') + ' / Off-calendar') : null,
-      oneOffs.length && isAdmin ? el('div', { 'data-comp-offcal': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.length), gap: '10px', minWidth: '0' } },
-        ...oneOffs.map(c => tile({ c, off: true, live: false, done: false, color: '#2B2F38', dates: '', status: '' }))) : null));
+      oneOffs.length && isAdmin ? compRowMatchHeight(el('div', { 'data-comp-offcal': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.length), gap: '10px', minWidth: '0' } },
+        ...oneOffs.map(c => tile({ c, off: true, live: false, done: false, color: '#2B2F38', dates: '', status: '' }))), '[data-comp-tile]') : null));
     return wrap;
   }
   const backBtn = el('button', {

@@ -850,6 +850,17 @@ function riddmasBoard(dept, year, now) {
 // Columns for a row of cards that sits under the rail: each card as wide as the rail's (per Isaac, Dec 9: "the off
 // calendar competitions should be the same size as the all competitions section").
 function compRowCols(n, min) { n = Math.max(1, n || 1); return 'repeat(auto-fill, minmax(max(' + (min || 118) + 'px, calc((100% - ' + ((n - 1) * 10) + 'px) / ' + n + ')), 1fr))'; }
+// ...and as tall (per Isaac, Dec 9: "the bottom cards still need to match size of the top cards"). The rail's cards
+// stretch to the tallest one, so the row under it is given that height once the page is laid out, and again on resize.
+function compRowMatchHeight(row, sel) {
+  if (!row) return row;
+  const fit = () => { const root = row.parentElement, rail = root && root.querySelector('[data-comp-timeline]'); if (!rail) return;
+    let h = 0; rail.querySelectorAll(sel).forEach(n => { h = Math.max(h, n.getBoundingClientRect().height); });
+    if (h > 0) row.querySelectorAll(sel).forEach(n => { n.style.minHeight = Math.round(h) + 'px'; }); };
+  requestAnimationFrame(() => { fit(); setTimeout(fit, 400); });   // again once the display font has loaded
+  const onR = () => { if (!row.isConnected) { window.removeEventListener('resize', onR); return; } fit(); }; window.addEventListener('resize', onR);
+  return row;
+}
 function compTimelineRow(cells, min, attrs, now) {
   const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" }, GAP = 10;
   // Where today falls on the rail (per Isaac, Dec 9: "put a star of 'Where we are at today' in the year"): in the
@@ -1085,7 +1096,7 @@ function officeCompsCalendar() {
     compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', start: x.D ? x.D.start : null, end: x.D ? x.D.end : null, color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }, year === now.getFullYear() ? now : false),
     // The annual prize is not a date on the rail, so it sits on the next row down (per Isaac, Dec 9).
     eyebrow((hero ? '03' : '02') + ' / All year'),
-    el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.filter(x => x.k !== 'annual').length), gap: '10px', minWidth: '0' } }, tile(annual)),
+    compRowMatchHeight(el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.filter(x => x.k !== 'annual').length), gap: '10px', minWidth: '0' } }, tile(annual)), '[data-oc-tile]'),
     detail);
 }
 
