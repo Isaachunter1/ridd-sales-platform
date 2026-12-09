@@ -824,6 +824,21 @@ function riddmasBoard(dept, year, now) {
     .sort((a, b) => b.rc - a.rc || b.rcPending - a.rcPending || String(a.name).localeCompare(String(b.name)));
   return { loaded: true, days, today, rows: scored, sales: rows, start: D.start, end: D.end };
 }
+// One row of posters as a timeline (per Isaac, Dec 9: "since we can fit all the competitions in one row ... display
+// like a timeline with dates above the cards"; then, of three mockups, "i like the dates on a rail but just have one
+// rail across the top is all we need"). Over each poster: its start date, and a dot on one rail that runs the row.
+// The rail is dark up to today and faint after it. cells: [{ label, at: 'past' | 'now' | 'next', color, node }].
+function compTimelineRow(cells, min, attrs) {
+  const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" }, GAP = 10;
+  return el('div', Object.assign({ 'data-comp-timeline': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(' + (min || 118) + 'px, 100%), 1fr))', columnGap: GAP + 'px', rowGap: '18px', minWidth: '0', padding: '0 5px 5px' } }, attrs || {}),
+    ...cells.map((c, i) => el('div', { class: 'flex flex-col', 'data-at': c.at, style: { minWidth: '0' } },
+      el('div', { class: 'uppercase tabular-nums truncate', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: c.at === 'now' ? 'var(--text)' : 'var(--text-muted)', fontWeight: c.at === 'now' ? '700' : '400', marginBottom: '6px' }, MONOF) }, c.label || '\u00a0'),
+      el('div', { 'aria-hidden': 'true', style: { position: 'relative', height: '10px', marginBottom: '8px', marginRight: i === cells.length - 1 ? '0' : '-' + GAP + 'px' } },
+        el('div', { style: { position: 'absolute', left: '0', right: '0', top: '4px', height: '2px', background: 'var(--border-2)' } }),
+        c.at !== 'next' ? el('div', { style: { position: 'absolute', left: '0', width: c.at === 'now' ? '40%' : '100%', top: '4px', height: '2px', background: 'var(--text)' } }) : null,
+        el('div', { style: { position: 'absolute', left: '0', top: '0', width: '10px', height: '10px', borderRadius: '50%', boxSizing: 'border-box', border: '2px solid ' + c.color, background: c.at === 'next' ? 'var(--bg, #fff)' : c.color } })),
+      c.node)));
+}
 function officeCompsCalendar() {
   const me = state.profile || {}, role = String(me.role || '');
   const admin = typeof isAdminRole === 'function' && isAdminRole(role);
@@ -895,7 +910,7 @@ function officeCompsCalendar() {
   const heroIt = items.find(x => x.live) || (thisYear ? items.filter(x => x.D && today < x.D.start).sort((a, b) => a.D.start - b.D.start)[0] : null) || null;
   const tile = (x) => { const on = focus === x.k, isHero = heroIt && heroIt.k === x.k;
     return el('button', { type: 'button', 'data-oc-tile': x.k, 'aria-pressed': on ? 'true' : 'false', title: x.statusTip || '', class: 'text-left flex flex-col',
-      style: { minWidth: '0', minHeight: '138px', borderRadius: '0', padding: '12px', gap: '5px', background: x.color, color: '#FFFFFF', cursor: 'pointer', opacity: x.done && !on ? '.45' : '1',
+      style: { minWidth: '0', minHeight: '138px', borderRadius: '0', flex: '1 1 auto', padding: '12px', gap: '5px', background: x.color, color: '#FFFFFF', cursor: 'pointer', opacity: x.done && !on ? '.45' : '1',
         boxShadow: on ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px var(--text)' : x.live ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px ' + x.color : undefined },
       onclick: () => { state._ocFocus = on ? '' : x.k; mountApp(); } },
       x.status ? el('span', { 'data-oc-final': x.status === 'FINAL · LOCKED' ? 'locked' : x.status === 'FINAL' ? 'open' : null, class: 'self-start' }, onColor(x.status, x.live)) : el('span', { class: 'self-start' }, onColor(isHero ? 'UP NEXT' : 'UPCOMING')),
@@ -1024,7 +1039,7 @@ function officeCompsCalendar() {
     hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next')) : null,
     hero, rmTable,
     eyebrow((hero ? '02' : '01') + ' / All competitions'),
-    el('div', { 'data-oc-grid': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '10px', minWidth: '0', padding: '5px' } }, ...items.map(tile)),
+    compTimelineRow(items.map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }),
     detail);
 }
 
