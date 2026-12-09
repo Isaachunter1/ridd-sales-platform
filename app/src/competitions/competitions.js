@@ -884,18 +884,23 @@ function officeCompsCalendar() {
   // do that combination") ── the live competition is one big card on top (the next one up when nothing is live, this
   // year only); every competition is a small poster under it: status, name, dates, top prize. The rules, bingo cards
   // and prize table that used to fill each card open under the posters when one is clicked.
-  const HEADF = { fontFamily: "'Anton', 'Archivo', ui-sans-serif, system-ui, sans-serif", letterSpacing: '.02em', textTransform: 'uppercase', fontWeight: '400' };
-  const onColor = (t, strong) => el('span', { class: 'rounded px-1.5 py-0.5 font-black whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.08em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' } }, t);
+  const HEADF = { fontFamily: 'var(--font-display)', letterSpacing: '.01em', textTransform: 'uppercase', fontWeight: '400' };
+    // The look of the old "Built to break records" poster, kept (per Isaac, Dec 9: "i do like the font and the vibes
+    // ... lets try to incorporate that into all the departments"): the display face set huge and tight, numbered mono
+    // labels ("01 / Live now"), mono dates, square corners.
+    const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+    const eyebrow = (t) => el('div', { class: 'text-[11px] uppercase', 'data-comp-eyebrow': '1', style: Object.assign({ letterSpacing: '.22em', color: 'var(--text-muted)' }, MONOF) }, t);
+  const onColor = (t, strong) => el('span', { class: 'px-1.5 py-0.5 font-bold whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
   const thisYear = year === now.getFullYear();
   const heroIt = items.find(x => x.live) || (thisYear ? items.filter(x => x.D && today < x.D.start).sort((a, b) => a.D.start - b.D.start)[0] : null) || null;
   const tile = (x) => { const on = focus === x.k, isHero = heroIt && heroIt.k === x.k;
-    return el('button', { type: 'button', 'data-oc-tile': x.k, 'aria-pressed': on ? 'true' : 'false', title: x.statusTip || '', class: 'text-left flex flex-col rounded-xl',
-      style: { minWidth: '0', minHeight: '138px', padding: '12px', gap: '5px', background: x.color, color: '#FFFFFF', cursor: 'pointer', opacity: x.done && !on ? '.45' : '1',
+    return el('button', { type: 'button', 'data-oc-tile': x.k, 'aria-pressed': on ? 'true' : 'false', title: x.statusTip || '', class: 'text-left flex flex-col',
+      style: { minWidth: '0', minHeight: '138px', borderRadius: '0', padding: '12px', gap: '5px', background: x.color, color: '#FFFFFF', cursor: 'pointer', opacity: x.done && !on ? '.45' : '1',
         boxShadow: on ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px var(--text)' : x.live ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px ' + x.color : undefined },
       onclick: () => { state._ocFocus = on ? '' : x.k; mountApp(); } },
       x.status ? el('span', { 'data-oc-final': x.status === 'FINAL · LOCKED' ? 'locked' : x.status === 'FINAL' ? 'open' : null, class: 'self-start' }, onColor(x.status, x.live)) : el('span', { class: 'self-start' }, onColor(isHero ? 'UP NEXT' : 'UPCOMING')),
-      el('span', { style: Object.assign({ fontSize: '19px', lineHeight: '1.05', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.n),
-      el('span', { class: 'tabular-nums', style: { fontSize: '11px', opacity: '.85' } }, x.dates),
+      el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.n),
+      el('span', { class: 'tabular-nums', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates),
       el('span', { class: 'mt-auto font-bold', style: { fontSize: '12px', lineHeight: '1.2' } }, x.top),
       el('span', { style: { fontSize: '10px', opacity: '.85' } }, x.sub)); };
   const hero = (() => { const x = heroIt; if (!x) return null;
@@ -908,12 +913,12 @@ function officeCompsCalendar() {
           return el('div', { 'data-oc-day': String(n), 'aria-current': cur ? 'true' : null, class: 'flex items-baseline gap-2 text-[12px] rounded', style: { padding: '3px 6px', background: cur ? 'var(--card-2)' : 'transparent', fontWeight: cur ? '800' : '400', color: past ? 'var(--text-muted)' : 'var(--text)' } },
             el('span', { class: 'tabular-nums shrink-0', style: { width: '44px' } }, cur ? 'Today' : 'Day ' + n), el('span', { class: 'flex-1 min-w-0' }, m[2]), el('span', { class: 'tabular-nums shrink-0' }, m[3])); }))]   /* the rules line and prize table under the days are gone (per Isaac, Dec 9): the RC is on every day and the most a rep can win is on the left */
       : x.body().slice(1);
-    return el('div', { 'data-oc-hero': x.k, class: 'card overflow-hidden', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', minWidth: '0' } },
-      el('div', { class: 'flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '20px', gap: '10px', minHeight: '190px' } },
+    return el('div', { 'data-oc-hero': x.k, class: 'card overflow-hidden', style: { borderRadius: '0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', minWidth: '0' } },
+      el('div', { class: 'flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px' } },
         el('span', { class: 'self-start' }, onColor(x.live ? 'LIVE' + (L ? ' · ' + L.at.toUpperCase() : '') : startsIn === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + startsIn + ' DAYS', true)),
-        el('div', { style: Object.assign({ fontSize: 'clamp(32px, 4.4vw, 52px)', lineHeight: '.95' }, HEADF) }, x.n),
+        el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.n),
         L && L.line ? el('div', { class: 'font-bold', style: { fontSize: '16px' } }, 'Today: ' + L.line) : el('div', { class: 'font-bold', style: { fontSize: '15px' } }, x.c.blurb),
-        el('div', { class: 'tabular-nums', style: { fontSize: '12px', opacity: '.85' } }, x.dates + ', ' + x.D.start.getFullYear() + ' · ' + x.top + ' · ' + x.sub),
+        el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '12px', opacity: '.85' }, MONOF) }, x.dates + ', ' + x.D.start.getFullYear() + ' · ' + x.top + ' · ' + x.sub),
         x.c.days ? el('div', { class: 'flex mt-auto', style: { gap: '5px' }, 'aria-hidden': 'true' }, ...Array.from({ length: x.c.days }, (_, i) => el('i', { style: { flex: '1', height: '8px', borderRadius: '4px',
           background: !x.live ? 'rgba(255,255,255,.28)' : (isDayNow && i + 1 === dayN) ? '#F2C230' : i + 1 <= dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null),
       el('div', { class: 'flex flex-col gap-2', style: { padding: '16px 18px', minWidth: '0' } }, ...right)); })();
@@ -1016,7 +1021,9 @@ function officeCompsCalendar() {
         ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),
     // One row (per Isaac, Dec 10: "make those cards small enough so they all fit on one row ... you can just make them
     // vertically taller"): every card is narrow and as tall as it needs; on a screen too narrow for that they wrap.
+    hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next')) : null,
     hero, rmTable,
+    eyebrow((hero ? '02' : '01') + ' / All competitions'),
     el('div', { 'data-oc-grid': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '10px', minWidth: '0', padding: '5px' } }, ...items.map(tile)),
     detail);
 }

@@ -3760,110 +3760,56 @@ function viewNrlaPublic() {
       if (repTypeTab === 'Office Staff') state._compsOfficeSel = id;
       mountApp();
     };
-    const mono = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
-    const ink = 'var(--text)';   // paper page, orange only as the accent (per Isaac, Dec 3) — follows light / dark
-    const eyebrow = (t) => el('div', { class: 'text-[11px] tracking-[.22em] uppercase', style: { ...mono, color: 'var(--text-muted)' } }, t);
-    const compBtn = (c) => el('button', {
-      class: 'px-5 py-3 text-left transition hover:brightness-110',
-      style: { background: 'var(--accent)', color: '#111', border: '2px solid var(--accent)', fontFamily: 'var(--font-display)', fontSize: '22px', letterSpacing: '.03em', textTransform: 'uppercase', lineHeight: '1' },
-      title: 'Open ' + c.name,
-      onclick: () => open(c.id),
-    }, (c.favorite ? '\u2605 ' : '') + c.name);
-    // Poster fills the screen below the top bar + rep-type tabs (per Isaac):
-    // the headline block grows, the competition buttons sit at the bottom.
-    // Orange keeps going past the poster (per Isaac): the page background
-    // itself goes accent while the landing is up, so scrolling / iOS
-    // overscroll never shows the off-white behind it.
-    try { document.body.classList.add('comp-landing'); } catch (e) { /* noop */ }
-    // The competition pickers sit under the copy in the right column (per
-    // Isaac, Sep 2026) — no rule, no bottom band.
-    const pickers = (() => {
-          if (!landingComps.length) return el('div', {},
-            eyebrow('02 / No competitions yet'),
-            el('div', { class: 'mt-4 comp-landing-copy', style: { ...mono, color: 'var(--text-muted)' } }, 'Nothing is running for ' + repTypeTab.toLowerCase() + ' right now \u2014 check back when the next season opens.'));
-          const isFav = (c) => !!(c.favorite || (c.id === 'mystery_box' && state._compFavoriteMystery) || (_cXtra[c.id] && _cXtra[c.id].favorite));
-          const running = landingComps.filter(c => runNow(c));
-          const preselect = (running[0] || landingComps.find(isFav) || landingComps[0]).id;
-          if (!landingComps.some(c => c.id === state._compsLandingPick)) state._compsLandingPick = preselect;
-          const pickId = state._compsLandingPick;
-          const picked = landingComps.find(c => c.id === pickId) || landingComps[0];
-          const fmtD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-          const box = el('div', {});
-          if (running.length) {
-            box.append(eyebrow('02 / Running now' + (running.length > 1 ? ' \u00b7 ' + running.length + ' competitions' : '')),
-              el('div', { class: 'flex flex-wrap gap-3 mt-4' }, ...running.map(c => {
-                const occ = runNow(c);
-                const b = compBtn(c);
-                b.append(el('div', { class: 'text-[10px] tracking-[.18em] mt-1', style: { ...mono, fontFamily: undefined, textTransform: 'none', letterSpacing: '.12em', opacity: .8 } }, fmtD(occ.start) + ' \u2013 ' + fmtD(occ.end)));
-                return b;
-              })));
-          }
-          box.append(...[eyebrow((running.length ? '03 / ' : '02 / ') + 'All competitions'),
-            _ocTabs ? el('div', { class: 'flex items-center gap-5 mt-4 border-b', style: { borderColor: 'var(--border-2)' } },
-              ...[['is', 'Inside Sales'], ['loy', 'Loyalty']].filter(t => _ocDepts.includes(t[0])).map(([k, lab]) => { const on = state._compsOfficeDept === k;
-                return el('button', { class: 'pb-2 text-[12px] font-bold uppercase transition', 'aria-pressed': on ? 'true' : 'false',
-                  style: { ...mono, letterSpacing: '.12em', background: 'transparent', color: on ? 'var(--text)' : 'var(--text-muted)', boxShadow: on ? 'inset 0 -3px 0 var(--accent)' : 'none' },
-                  onclick: () => { state._compsOfficeDept = k; state._compsLandingPick = null; mountApp(); } }, lab); })) : null,
-            el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
-            el('select', {
-              class: 'px-4 text-[13px] font-bold cursor-pointer',
-              // Phones: the picker flexes so Open + ★ stay on the same row (per Isaac).
-              style: { ...mono, borderRadius: '0', background: 'var(--card)', color: 'var(--text)', border: '2px solid var(--text)', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
-              onchange: (e) => { state._compsLandingPick = e.target.value; mountApp(); },
-            }, ...landingComps.map(c => el('option', { value: c.id, selected: c.id === pickId }, (isFav(c) ? '\u2605 ' : '') + c.name + (runNow(c) ? ' \u00b7 live' : '')))),
-            el('button', {
-              class: 'px-5 text-[13px] font-bold transition hover:brightness-110',
-              style: { ...mono, background: 'var(--text)', color: 'var(--bg)', border: '2px solid var(--text)', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' },
-              onclick: () => open(picked.id),
-            }, 'Open \u2192'),
-            isAdmin && repTypeTab === 'Sales Reps' ? el('button', {
-              class: 'px-3 transition hover:brightness-110',
-              style: { fontSize: '18px', background: 'transparent', color: 'var(--text)', border: '2px dashed var(--border-2)', height: '46px' },
-              title: isFav(picked) ? '\u201c' + picked.name + '\u201d is the default everyone lands on. Click to unset.' : 'Make \u201c' + picked.name + '\u201d the default competition everyone lands on (a running comp still takes priority)',
-              onclick: () => setCompDefault(comps, picked, !isFav(picked)),
-            }, isFav(picked) ? '\u2605' : '\u2606') : null,
-          )].filter(Boolean));
-          // One-offs (per Isaac): Mystery Boxes / Avg Pest & Raffle aren't
-          // sanctioned season comps — their own dropdown, off to the side.
-          // Admin competitions (per Isaac): the unsanctioned one-offs are an
-          // admin-only dropdown now — reps never see them.
-          if (oneOffs.length && (isAdmin || repTypeTab === 'Office Staff')) {
-            const sel1 = el('select', {
-              class: 'px-4 text-[13px] font-bold cursor-pointer',
-              style: { ...mono, borderRadius: '0', background: 'var(--card)', color: 'var(--text)', border: '2px solid var(--text)', minWidth: '0', flex: '1 1 140px', maxWidth: '100%', height: '46px' },
-            }, ...oneOffs.map(c => el('option', { value: c.id }, c.name)));
-            box.append(el('div', { class: 'mt-6' }, eyebrow((running.length ? '04 / ' : '03 / ') + 'Off-calendar competitions')), el('div', { class: 'flex flex-wrap items-stretch gap-2 mt-4' },
-              sel1,
-              el('button', { class: 'px-5 text-[13px] font-bold transition hover:brightness-110', style: { ...mono, background: 'transparent', color: 'var(--text)', border: '2px solid var(--text)', height: '46px', textTransform: 'uppercase', letterSpacing: '.08em' }, onclick: () => open(sel1.value) }, 'Open \u2192')));
-          }
-          return box;
-        })();
-    wrap.append(el('div', { class: 'card overflow-hidden comp-landing-poster', style: { background: 'var(--card-2)', color: ink, border: 'none' } },
-      el('div', { class: 'comp-landing-pad comp-landing-top', style: { paddingBottom: '24px' } },
-        eyebrow('01 / Competitions \u00b7 ' + repTypeTab),
-        el('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-6 mt-3 items-start' },
-          el('div', { style: { fontFamily: 'var(--font-display)', fontSize: 'clamp(56px, 9vw, 128px)', lineHeight: '.9', letterSpacing: '.01em', textTransform: 'uppercase', color: ink, userSelect: 'none', WebkitUserSelect: 'none', paddingLeft: '.1em' } },
-            'Built to', el('br'), 'break', el('br'),
-            // "records." sits on an orange block (per Isaac, Dec 3). An inline-block the height of its own line, so it
-            // never runs up over "break"; the headline is not selectable, because the orange text-selection colour on
-            // these tight lines painted over the words above.
-            el('span', { style: { display: 'inline-block', background: 'var(--accent)', color: '#111', lineHeight: '.9', padding: '.05em .1em .01em', marginTop: '.07em', marginLeft: '-.1em' } }, 'records.')),
-          el('div', {},
-            // (The two-paragraph description was removed per Isaac, Dec 3 — the pickers sit at the top of the column.)
-            el('div', {}, pickers))))));
-    // Size the poster to the viewport EXACTLY (per Isaac: no scrolling on the
-    // landing). Measured live after mount — header, tabs and gutters all
-    // vary — and re-measured on resize. The negative bottom margin already
-    // eats the content wrapper's bottom padding, so top-of-poster → viewport
-    // bottom is the whole height.
-    const _fitPoster = () => {
-      const p = wrap.querySelector('.comp-landing-poster'); if (!p || !p.isConnected) return false;
-      const top = p.getBoundingClientRect().top + (window.scrollY || 0);
-      p.style.minHeight = Math.max(420, window.innerHeight - top) + 'px';
-      return true;
-    };
-    requestAnimationFrame(() => { _fitPoster(); setTimeout(_fitPoster, 250); });
-    if (!window._compPosterFitBound) { window._compPosterFitBound = true; window.addEventListener('resize', () => { try { _fitPoster(); } catch (e) { /* gone */ } }); }
+    // ── The same page Office Staff has (per Isaac, Dec 9 2026: "lets get rid of the built to break records view. Lets
+    // follow the same template we have for office staff for sales reps. And then the top post can always either be
+    // the current competition or if there is none live, the next upcoming competition"; Technicians the same, once
+    // their competitions come in). One big card for the live competition, else the next one coming; a poster for
+    // every competition under it. A poster opens that competition's own page, as the Open button did. Dates come
+    // from Settings → Competitions. The ★ default and the off-calendar competitions are still here, for admins.
+    try { document.body.classList.remove('comp-landing'); } catch (e) { /* noop */ }
+    const HEADF = { fontFamily: 'var(--font-display)', letterSpacing: '.01em', textTransform: 'uppercase', fontWeight: '400' };
+    // The look of the old "Built to break records" poster, kept (per Isaac, Dec 9: "i do like the font and the vibes
+    // ... lets try to incorporate that into all the departments"): the display face set huge and tight, numbered mono
+    // labels ("01 / Live now"), mono dates, square corners.
+    const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+    const eyebrow = (t) => el('div', { class: 'text-[11px] uppercase', 'data-comp-eyebrow': '1', style: Object.assign({ letterSpacing: '.22em', color: 'var(--text-muted)' }, MONOF) }, t);
+    const muted = { color: 'var(--text-muted)' }, PAL = ['#8B5E3C', '#1D5FB8', '#B3202A', '#566579', '#C47A14', '#1E6B45', '#5B3F9E', '#2F4858', '#7A3B2E', '#3F5B2A'];
+    const now0 = new Date(), today0 = new Date(now0.getFullYear(), now0.getMonth(), now0.getDate());
+    const fmtD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const isFav = (c) => !!(c.favorite || (c.id === 'mystery_box' && state._compFavoriteMystery) || (_cXtra[c.id] && _cXtra[c.id].favorite));
+    const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    // Where a competition stands: live now, else the next time it runs, else the last time it ran.
+    const windowOf = (c) => { if (c.oc && c.occ) return { start: day0(c.occ.start), end: day0(c.occ.end) };
+      const cfg = (typeof compScheduleStore === 'function' ? compScheduleStore() : {})[c.id]; if (!cfg || !cfg.start || typeof compOccurrences !== 'function') return null;
+      const occ = compOccurrences(cfg).map(o => ({ start: day0(o.start), end: day0(o.end) })); if (!occ.length) return null;
+      return occ.find(o => o.start <= today0 && today0 <= o.end) || occ.filter(o => o.start > today0)[0] || occ.filter(o => o.end < today0).slice(-1)[0] || null; };
+    const items = landingComps.map((c, i) => { const w = windowOf(c), live = !!(w && w.start <= today0 && today0 <= w.end), upcoming = !!(w && w.start > today0), done = !!(w && w.end < today0);
+      return { c, w, live, upcoming, done, color: PAL[i % PAL.length], dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() : 'Dates not set',
+        status: live ? 'LIVE' : upcoming ? 'UPCOMING' : done ? 'FINAL' : '' }; });
+    const heroIt = items.find(x => x.live) || items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] || null;
+    const onColor = (t, strong) => el('span', { class: 'px-1.5 py-0.5 font-bold whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
+    const hero = heroIt ? (() => { const x = heroIt, n = x.live ? 0 : Math.round((x.w.start - today0) / 864e5), total = Math.round((x.w.end - x.w.start) / 864e5) + 1, at = Math.round((today0 - x.w.start) / 864e5) + 1;
+      return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: '0' } },
+        el('span', { class: 'self-start' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
+        el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.c.name),
+        el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates),
+        el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
+    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', background: x.color, color: '#FFFFFF', opacity: x.done ? '.45' : '1', boxShadow: x.live ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px ' + x.color : undefined } },
+      el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '118px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
+        el('span', { class: 'self-start' }, onColor(x.status || (heroIt && heroIt.c.id === x.c.id ? 'UP NEXT' : 'NO DATES'), x.live)),
+        el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
+        el('span', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates)),
+      isAdmin && repTypeTab === 'Sales Reps' ? el('button', { type: 'button', 'aria-pressed': isFav(x.c) ? 'true' : 'false', class: 'absolute', style: { top: '8px', right: '8px', fontSize: '15px', lineHeight: '1', color: '#FFFFFF', opacity: isFav(x.c) ? '1' : '.6' },
+        title: isFav(x.c) ? '“' + x.c.name + '” is the default everyone lands on. Click to unset.' : 'Make “' + x.c.name + '” the default competition everyone lands on (a running competition still takes priority)',
+        onclick: (e) => { e.stopPropagation(); setCompDefault(comps, x.c, !isFav(x.c)); } }, isFav(x.c) ? '★' : '☆') : null);
+    wrap.append(el('div', { 'data-comp-landing': repTypeTab, class: 'flex flex-col gap-3', style: { minWidth: '0' } },
+      hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next') + ' \u00b7 ' + repTypeTab) : null,
+      hero,
+      eyebrow((hero ? '02' : '01') + ' / All competitions' + (hero ? '' : ' \u00b7 ' + repTypeTab)),
+      items.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '10px', minWidth: '0', padding: '5px' } }, ...items.map(tile))
+        : el('div', { class: 'card p-6 text-sm', style: muted }, 'No competitions yet.'),
+      oneOffs.length && isAdmin ? el('div', { class: 'flex items-center gap-3 flex-wrap mt-2' }, eyebrow((hero ? '03' : '02') + ' / Off-calendar'),
+        ...oneOffs.map(c => el('button', { type: 'button', class: 'px-3 py-1.5 text-[11px] font-bold uppercase', style: Object.assign({ border: '2px solid var(--text)', letterSpacing: '.08em' }, MONOF), onclick: () => open(c.id) }, c.name))) : null));
     return wrap;
   }
   const backBtn = el('button', {
