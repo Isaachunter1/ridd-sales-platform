@@ -708,23 +708,24 @@ function officeCompsCalendar() {
         el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '3px' } }, ...sq.map(t => el('div', { class: 'text-[9px] text-center rounded', style: { padding: '5px 3px', lineHeight: '1.15', background: t === 'FREE' ? color : 'var(--card-2)', color: t === 'FREE' ? '#1d1d1d' : 'var(--text)', fontWeight: t === 'FREE' ? '900' : '500', border: '1px solid var(--border)' } }, t)))))) : null;
     const dayBefore = new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() - 1);
     return el('div', { class: 'card overflow-hidden flex flex-col', style: { minWidth: '0', opacity: done && focus !== c.k ? '.6' : '1', boxShadow: focus === c.k ? 'inset 0 0 0 3px var(--text)' : undefined } },
-      el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: color, color: '#1d1d1d' } },
-        el('div', { class: 'text-sm font-black tracking-wide flex-1' }, c.n),
+      // name on its own line, whole words only; the status sits under it
+      el('div', { class: 'px-3 py-2 flex flex-col items-start gap-1', style: { background: color, color: '#1d1d1d' } },
+        el('div', { class: 'text-sm font-black tracking-wide', style: { overflowWrap: 'normal', wordBreak: 'keep-all' } }, c.n),
         live ? chip('LIVE', '#1d1d1d', '#fff') : seeding ? chip('SEED ROUND', '#1d1d1d', '#fff') : trailing ? el('span', { title: 'It has ended. Accounts sold in it can still be serviced through ' + fmtD(finalOn) + ' to count.' }, chip('TRAILING WEEK', '#1d1d1d', '#fff')) : done ? el('span', { 'data-oc-final': snap ? 'locked' : 'open', title: snap ? 'Final. Locked ' + fmtD(officeCompDay(snap.at)) + ': its name, dates, rules and prizes are kept as they stood.' : 'Final' }, chip(snap ? 'FINAL \u00b7 LOCKED' : 'FINAL', 'rgba(29,29,29,.2)', '#1d1d1d')) : null),
-      el('div', { class: 'p-4 flex flex-col gap-2 flex-1' },
+      el('div', { class: 'p-3 flex flex-col gap-2 flex-1' },
         el('div', { class: 'text-[12px] font-bold tabular-nums' }, fmtD(D.start) + ' – ' + fmtD(D.end) + ', ' + D.start.getFullYear(), trailing ? el('span', { class: 'font-normal', style: muted }, ' · final ' + fmtD(new Date(finalOn.getFullYear(), finalOn.getMonth(), finalOn.getDate() + 1))) : null, D.seed ? el('span', { class: 'font-normal', style: muted }, ' · seed round ' + fmtD(D.seed) + ' – ' + fmtD(dayBefore)) : null),
         el('div', { class: 'text-[12px]', style: muted }, c.blurb),
         br ? el('div', { class: 'text-[12px]' }, el('b', {}, repsN + ' active reps'), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
         list(rules), grid,
         el('div', { class: 'mt-auto pt-2 border-t flex flex-col gap-0.5', style: { borderColor: 'var(--border)' } },
-          ...prizes.map(([a, b]) => el('div', { class: 'flex items-baseline justify-between gap-3 text-[12px]' }, el('span', { style: muted }, a), el('b', { class: 'tabular-nums' }, b))),
+          ...prizes.map(([a, b]) => el('div', { class: 'flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]' }, el('span', { style: muted }, a), el('b', { class: 'tabular-nums' }, b))),
           el('div', { class: 'text-[10px]', style: muted }, (c.prizeNote ? c.prizeNote + ' · ' : '') + 'up to ' + fmt.usd0(max) + ' a rep' + (c.pool ? ' · ' + fmt.usd0(c.pool) + ' in all' : '')))));
   };
   const A = OFFICE_COMP_ANNUAL[dept];
   const annual = el('div', { class: 'card overflow-hidden flex flex-col', style: { minWidth: '0', boxShadow: focus === 'annual' ? 'inset 0 0 0 3px var(--text)' : undefined } },
-    el('div', { class: 'px-4 py-2 flex items-center gap-2', style: { background: A.color, color: '#1d1d1d' } }, el('div', { class: 'text-sm font-black tracking-wide flex-1' }, A.n), chip('ALL YEAR', 'rgba(29,29,29,.2)', '#1d1d1d')),
-    el('div', { class: 'p-4 flex flex-col gap-2 flex-1' }, el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
-      el('div', { class: 'mt-auto pt-2 border-t flex items-baseline justify-between gap-3 text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months'))));
+    el('div', { class: 'px-3 py-2 flex flex-col items-start gap-1', style: { background: A.color, color: '#1d1d1d' } }, el('div', { class: 'text-sm font-black tracking-wide', style: { overflowWrap: 'normal', wordBreak: 'keep-all' } }, A.n), chip('ALL YEAR', 'rgba(29,29,29,.2)', '#1d1d1d')),
+    el('div', { class: 'p-3 flex flex-col gap-2 flex-1' }, el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
+      el('div', { class: 'mt-auto pt-2 border-t flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months'))));
   const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]), cards = ordered.map(card);
   // Save the copies for anything that went final since an admin last looked (once, after the cards are drawn).
   const _lockOnce = state._ocLockTried || (state._ocLockTried = {}), _lockId = year + ':' + dept;   // one try a visit, so a copy that cannot be saved never loops the page
@@ -734,13 +735,19 @@ function officeCompsCalendar() {
   // No horizontal slider (per Isaac, Dec 1): the block never grows past its container, and long words break.
   return el('div', { class: 'flex flex-col gap-3', style: { minWidth: '0', maxWidth: '100%', overflowX: 'hidden', overflowWrap: 'anywhere' } },
     el('div', { class: 'flex items-center gap-3 flex-wrap' },
+      // Back to the dashboard (per Isaac, Dec 10: "if they click on the competition they can click back to the sales
+      // dashboard"): shown when the page was opened from a live competition card, and takes them back where they were.
+      state._ocBack && state._ocBack !== 'competitions' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' },
+        onclick: () => { const v = state._ocBack; state._ocBack = null; state._ocFocus = ''; state.view = v; mountApp(); } }, '\u2190 Dashboard') : null,
       el('h2', { class: 'text-lg font-bold' }, (dept === 'loy' ? 'Loyalty' : 'Inside Sales') + ' competitions · ' + year),
       el('span', { class: 'text-[11px] flex-1', style: muted }, 'Each one starts the first Monday of its month. 1,000 RC = $1.'),
       admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
       // A year dropdown in place of the two arrows (per Isaac, Dec 10): 2026, when the calendar began, through next year.
       el('select', { 'data-oc-year': '1', class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
         ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),
-    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '12px', minWidth: '0' } }, ...cards, annual));
+    // One row (per Isaac, Dec 10: "make those cards small enough so they all fit on one row ... you can just make them
+    // vertically taller"): every card is narrow and as tall as it needs; on a screen too narrow for that they wrap.
+    el('div', { 'data-oc-grid': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(168px, 100%), 1fr))', gap: '10px', minWidth: '0' } }, ...cards, annual));
 }
 
 // The calendar competitions as entries for the Competitions landing page (Office Staff tab): this year's, in calendar
@@ -769,7 +776,7 @@ function officeCompsLiveCard() {
   const one = (x) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
     return el('button', { type: 'button', class: 'card text-left flex items-center min-w-0', 'data-live-comp': x.dept + ':' + x.c.k, title: x.c.blurb + ' Open it in Competitions.',
       style: { flex: '1 1 320px', padding: '12px 16px', gap: '14px', borderLeft: '6px solid ' + color, cursor: 'pointer' },
-      onclick: () => { state.view = 'competitions'; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
+      onclick: () => { state._ocBack = state.view; state.view = 'competitions'; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
       el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px', flex: '1 1 auto' } },
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           el('span', { class: 'uppercase font-bold', style: { fontSize: '9px', letterSpacing: '.1em', padding: '2px 7px', background: color, color: '#fff' } }, 'Live'),
