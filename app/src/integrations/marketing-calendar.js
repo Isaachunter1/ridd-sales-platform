@@ -259,6 +259,14 @@ function mktgCalendarView() {
   const GTH = 'py-2 text-[9px] uppercase tracking-wider font-semibold text-center whitespace-nowrap', GTD = 'py-1';
   const GSEL = { padding: '4px 1px', width: '100%', minWidth: '0', fontSize: '9px', letterSpacing: '-0.1px', lineHeight: '1.2', textAlign: 'center', textAlignLast: 'center', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', borderColor: 'var(--border)', color: 'var(--text)' };
   const GPAD = { paddingLeft: '1.5px', paddingRight: '1.5px' };
+  // Market, satellite and climate boxes are the same box as the month cells (per Isaac, Dec 8: "have the office,
+  // satellite, and climate boxes match the monthly promo boxes. It will give us a bit more room and also just look
+  // cleaner"): same height, type size and weight. No text-[11px] class, which the stylesheet pins at 28px tall.
+  const GBOX = { height: '21px', minHeight: '21px', boxSizing: 'border-box', padding: '0 6px', fontSize: '9px', letterSpacing: '-0.1px', lineHeight: '1.2', fontWeight: '600', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' };
+  const gtxt = (id, val, onSet, w, ph, tip) => canEdit
+    ? el('input', { type: 'text', value: val, 'data-mcc': id, placeholder: ph || '', title: tip || '', class: 'rounded-md border', style: Object.assign({ width: typeof w === 'number' ? w + 'px' : w }, GBOX),
+        onchange: (e) => onSet(e.target.value.trim()), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })
+    : el('span', { class: 'font-semibold', style: { fontSize: '10px' } }, val || '—');
 
   // ── 1. header: the price every offer uses ──
   // One row (per Isaac, Dec 8): title on the left; the two prices sit at the right, just left of Reset. The
@@ -282,19 +290,19 @@ function mktgCalendarView() {
       ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '— none')), F ? F[2] : '')); };
   const marketRow = (m, j) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     el('td', { class: TD, style: Object.assign({ paddingLeft: '10px' }, PIN) }, canEdit ? el('span', { class: 'inline-flex items-center gap-1' },
-      txt('mn' + j, m.n, (v) => edit(n => { n.markets[j].n = v; }), 106, 'Market'),
-      el('button', { class: 'text-[11px] px-1', style: subtle, title: 'Remove ' + (m.n || 'this market') + ' from the calendar', onclick: () => { if (window.confirm('Remove ' + (m.n || 'this market') + ' from the ' + year + ' calendar?')) edit(n => { n.markets.splice(j, 1); }); } }, '✕'))
+      gtxt('mn' + j, m.n, (v) => edit(n => { n.markets[j].n = v; }), 92, 'Market'),
+      el('button', { class: 'px-1', style: Object.assign({ fontSize: '10px', lineHeight: '21px', height: '21px' }, subtle), title: 'Remove ' + (m.n || 'this market') + ' from the calendar', onclick: () => { if (window.confirm('Remove ' + (m.n || 'this market') + ' from the ' + year + ' calendar?')) edit(n => { n.markets.splice(j, 1); }); } }, '✕'))
       : el('span', { class: 'text-xs font-bold' }, m.n)),
     // Satellites: one box each; clear a box to remove it. The "+" beside the last one opens an empty box for another
     // (a market with none shows the empty box straight away), so rows stay one line tall until they need more.
     el('td', { class: TD }, canEdit ? el('div', { class: 'flex flex-col', style: { rowGap: '3px' } },
         ...m.sats.map((t, k) => el('span', { class: 'inline-flex items-center', style: { columnGap: '2px' } },
-          txt('ms' + j + '_' + k, t, (v) => edit(n => { if (v) n.markets[j].sats[k] = v; else n.markets[j].sats.splice(k, 1); }), 96, 'Satellite', 'A nearby area that follows this market. Clear it to remove it.'),
+          gtxt('ms' + j + '_' + k, t, (v) => edit(n => { if (v) n.markets[j].sats[k] = v; else n.markets[j].sats.splice(k, 1); }), 84, 'Satellite', 'A nearby area that follows this market. Clear it to remove it.'),
           k === m.sats.length - 1 && state._mccAddSat !== j ? el('button', { class: 'text-[12px] font-bold', 'data-mcc-addsat': String(j), style: Object.assign({ width: '14px' }, subtle), title: 'Add another satellite to ' + (m.n || 'this market'),
             onclick: () => { state._mccAddSat = j; mountApp(); setTimeout(() => { const t = document.querySelector('[data-mcc="msn' + j + '"]'); if (t) t.focus(); }, 0); } }, '+') : null)),
-        !m.sats.length || state._mccAddSat === j ? txt('msn' + j, '', (v) => { state._mccAddSat = null; if (v) edit(n => { n.markets[j].sats.push(v); }); else mountApp(); }, 96, '+ satellite', 'Add a nearby area that follows this market') : null)
+        !m.sats.length || state._mccAddSat === j ? gtxt('msn' + j, '', (v) => { state._mccAddSat = null; if (v) edit(n => { n.markets[j].sats.push(v); }); else mountApp(); }, 84, '+ satellite', 'Add a nearby area that follows this market') : null)
       : el('span', { class: 'text-[11px]' }, m.sats.join(', ') || '—')),
-    el('td', { class: TD }, canEdit ? el('select', { 'data-mcc': 'mw' + j, class: 'rounded-md border cursor-pointer', style: Object.assign({ padding: '0 6px', width: '100%', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }, BOX), title: 'Warm markets get the Warm promotions row. Switching also sets this market to that climate’s usual focus.',
+    el('td', { class: TD }, canEdit ? el('select', { 'data-mcc': 'mw' + j, class: 'rounded-md border cursor-pointer', style: Object.assign({ width: '100%', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }, GBOX), title: 'Warm markets get the Warm promotions row. Switching also sets this market to that climate’s usual focus.',
       onchange: (e) => edit(n => { const w = e.target.value === 'warm'; n.markets[j].warm = w; n.markets[j].f = (w ? MCC_WARM : MCC_STD).slice(); }) },
       el('option', { value: 'std', selected: !m.warm }, 'Standard'), el('option', { value: 'warm', selected: m.warm }, 'Warm')) : el('span', { class: 'text-[11px]' }, m.warm ? 'Warm' : 'Standard')),
     ...m.f.map((_, i) => focusCell(m, j, i)));
@@ -311,7 +319,7 @@ function mktgCalendarView() {
             return cells; })())); };
   const grid = el('div', { class: 'card p-0 overflow-hidden' },
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', 'data-mcc-grid': '1', style: { tableLayout: 'fixed', minWidth: '1180px' } },
-      el('colgroup', {}, el('col', { style: { width: canEdit ? '142px' : '120px' } }), el('col', { style: { width: '122px' } }), el('col', { style: { width: '78px' } }), ...PER.map(() => el('col', {}))),
+      el('colgroup', {}, el('col', { style: { width: canEdit ? '124px' : '110px' } }), el('col', { style: { width: '108px' } }), el('col', { style: { width: '66px' } }), ...PER.map(() => el('col', {}))),
       el('thead', {}, el('tr', {}, el('th', { class: TH, style: Object.assign({ paddingLeft: '10px' }, muted, PIN) }, 'Market'), el('th', { class: TH, style: muted }, 'Satellites'), el('th', { class: TH, style: muted }, 'Climate'),
         ...PER.map(p => el('th', { class: GTH, style: muted }, p[0])))),
       el('tbody', {},

@@ -2109,3 +2109,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Weather and demand: Why column removed
 - Per Isaac. The column is gone; the same sentence is the hover text on the Weather says chip.
+
+## 2026-12-08 — Content Calendar grid: market, satellite and climate boxes match the month cells
+- Per Isaac ("have the office, satellite, and climate boxes match the monthly promo boxes. It will give us a bit more room and also just look cleaner"). The three boxes are now the same box as the month cells: 21px tall, the same type size and weight. Their columns are narrower (124 / 108 / 66px), which gives the 13 month columns about 4px more each, and rows are shorter.
