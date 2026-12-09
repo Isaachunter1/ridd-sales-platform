@@ -22,7 +22,8 @@ function viewScorecards() {
   if (!state._scorecardData) state._scorecardData = {};
   if (!state._scorecardPeriod) {
     const opts = scorecardPeriodOptions();
-    state._scorecardPeriod = opts[0]?.key || new Date().toISOString().slice(0, 7);
+    const _n = new Date(), _cur = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0');
+    state._scorecardPeriod = (opts.find(o => o.key === _cur) || opts[0] || {}).key || _cur;   // opens on this month; next month is one up the list
   }
   const period = state._scorecardPeriod;
   loadScorecardCloud(period);   // hydrate cards + call audits from Supabase (no-op in demo)

@@ -12672,7 +12672,9 @@ function scorecardPeriodOptions() {
   Object.keys(state._scorecardData || {}).forEach(k => consider(k.split('|')[1]));
   (state._scorecardMeetings || []).forEach(m => consider(String(m.period || m.meeting_date || '').slice(0, 7)));
   const opts = [];
-  for (let d = new Date(today.getFullYear(), today.getMonth(), 1); ym(d) >= earliest; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {
+  // The month AFTER this one is on the list too (per Isaac, Dec 9 2026): next month's review scores this month, so a
+  // team lead can get ahead on it before the month turns. The page still opens on the current month.
+  for (let d = new Date(today.getFullYear(), today.getMonth() + 1, 1); ym(d) >= earliest; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {
     opts.push({ key: ym(d), label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) });
   }
   return opts;

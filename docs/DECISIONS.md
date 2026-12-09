@@ -2364,3 +2364,6 @@ ASSUMED BY CLAUDE — NOT ISAAC'S WORDS, EACH ONE A CONSTANT, TO BE CONFIRMED BE
 4. Inside Call Audits the call audit is 60% and the accuracy check 40% (`SCORECARD_AUDIT_CALL_SHARE`), the 30 / 20 they were worth apart. With only one of the two logged, that one is the score.
 5. All four accuracy lines stay as they are, now under Call Audits.
 6. Loyalty is unchanged until Isaac sends Loyalty's indicators.
+
+## 2026-12-09 — Scorecards: next month is on the month list
+Per Isaac ("show the following month just incase a tl once to get ahead on performance scores cause they can technicially audit scores in january for december IN december"): the Scorecards month list now starts one month ahead of today. January's table scores December, so a team lead can open it in December and start on it. The page still opens on the current month; the next month's review and coaching read "upcoming", as a future month already did.
