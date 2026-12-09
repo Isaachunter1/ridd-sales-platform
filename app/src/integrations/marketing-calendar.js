@@ -174,19 +174,23 @@ function mccWxWhy(w) {
 }
 // Demand beside the weather (per Isaac, Dec 8: "search interest is a good one ... keep it simple and comprehensive
 // ... just high level suggestions"). The demand RIDD can count today is its own leads: every Pest AI lead by day and
-// office is already in the app. A market's last 14 days are set against the 14 days before and against the same 14
-// days a year ago (364 days back, so weekdays line up). A percentage is only given on a base of 10 or more leads.
+// office is already in the app. A market's last 14 days are set against the 14 days before.
+// No year-over-year (per Isaac, the same day: "YoY will be difficult cause we are going to ramp our lead volume every
+// year"). The same ramp bends any raw trend, so the market is also read against the whole company over the same two
+// fortnights: if every market is up 25% because spend went up, a market up 25% has not moved; one up 50% has.
+// A percentage is only given on a base of 10 or more leads.
 const MCC_LEAD_DAYS = 14, MCC_LEAD_MIN_BASE = 10, MCC_LEAD_MOVE = 0.2;
 function mccLeadTrend(leads, names, today) {
   const want = new Set((names || []).map(_mccWxKey).filter(Boolean)); if (!Array.isArray(leads) || !want.size) return null;
   const day = (off) => { const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const win = (from, to) => [day(from), day(to)], W = { cur: win(MCC_LEAD_DAYS - 1, 0), prev: win(2 * MCC_LEAD_DAYS - 1, MCC_LEAD_DAYS), ly: win(364 + MCC_LEAD_DAYS - 1, 364) };
-  const n = { cur: 0, prev: 0, ly: 0 }; let any = false, oldest = '9999';
-  for (const l of leads) { if (!l || !l.d) continue; if (l.d < oldest) oldest = l.d; if (!want.has(_mccWxKey(l.office))) continue; any = true;
-    for (const k in W) if (l.d >= W[k][0] && l.d <= W[k][1]) n[k]++; }
+  const W = { cur: [day(MCC_LEAD_DAYS - 1), day(0)], prev: [day(2 * MCC_LEAD_DAYS - 1), day(MCC_LEAD_DAYS)] };
+  const n = { cur: 0, prev: 0 }, all = { cur: 0, prev: 0 }; let any = false;
+  for (const l of leads) { if (!l || !l.d) continue; const mine = want.has(_mccWxKey(l.office)); if (mine) any = true;
+    for (const k in W) if (l.d >= W[k][0] && l.d <= W[k][1]) { all[k]++; if (mine) n[k]++; } }
   const pct = (a, b) => b >= MCC_LEAD_MIN_BASE ? (a - b) / b : null;
-  // Last year only counts when the lead history reaches back that far.
-  return { cur: n.cur, prev: n.prev, ly: oldest <= W.ly[0] ? n.ly : null, pctPrev: pct(n.cur, n.prev), pctLy: oldest <= W.ly[0] ? pct(n.cur, n.ly) : null, any };
+  const pctPrev = pct(n.cur, n.prev), pctAll = pct(all.cur, all.prev);
+  // rel: how much more (or less) this market moved than the company did, in points of percent.
+  return { cur: n.cur, prev: n.prev, pctPrev, allCur: all.cur, allPrev: all.prev, pctAll, rel: pctPrev != null && pctAll != null ? pctPrev - pctAll : null, any };
 }
 // One high-level line per market from the three readings: the calendar's template, the weather, and lead demand.
 function mccSuggest(tplCode, w, trend) {
@@ -196,9 +200,9 @@ function mccSuggest(tplCode, w, trend) {
   else if (wCode && wCode !== tplCode) parts.push('Weather is ahead of the calendar: have ' + name(wCode) + ' ready to launch here.');
   else if (wCode) parts.push('Weather backs the calendar: run ' + name(tplCode) + ' now.');
   else parts.push('Stay on ' + name(tplCode) + '.');
-  const p = trend ? (trend.pctLy != null ? trend.pctLy : trend.pctPrev) : null, vs = trend && trend.pctLy != null ? 'on last year' : 'on the 2 weeks before';
-  if (p != null && p >= MCC_LEAD_MOVE) parts.push('Leads are up ' + Math.round(p * 100) + '% ' + vs + ': demand is building, so spend here works harder.');
-  else if (p != null && p <= -MCC_LEAD_MOVE) parts.push('Leads are down ' + Math.round(-p * 100) + '% ' + vs + ': lead with the deadline and the free add-on.');
+  const r = trend ? trend.rel : null, pc = (v) => (v >= 0 ? 'up ' : 'down ') + Math.round(Math.abs(v) * 100) + '%';
+  if (r != null && r >= MCC_LEAD_MOVE) parts.push('Leads here are ' + pc(trend.pctPrev) + ' while the company is ' + pc(trend.pctAll) + ': demand is building in this market.');
+  else if (r != null && r <= -MCC_LEAD_MOVE) parts.push('Leads here are ' + pc(trend.pctPrev) + ' while the company is ' + pc(trend.pctAll) + ': this market is lagging, so lead with the deadline and the free add-on.');
   return parts.join(' ');
 }
 // Which calendar period today falls in (February splits at the 15th).
@@ -399,10 +403,10 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '12px' } }, says),
         el('td', { class: 'py-2 text-[11px]', 'data-mcc-why': k, style: Object.assign({ paddingRight: '12px', minWidth: '200px' }, muted) }, mccWxWhy(w)),
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', 'data-mcc-leads': k, style: { paddingRight: '12px' },
-          title: T && T.any ? 'Last ' + MCC_LEAD_DAYS + ' days: ' + T.cur + ' \u00b7 the ' + MCC_LEAD_DAYS + ' days before: ' + T.prev + (T.ly != null ? ' \u00b7 same ' + MCC_LEAD_DAYS + ' days last year: ' + T.ly : ' \u00b7 no lead history that far back for last year') : '' },
+          title: T && T.any ? 'Last ' + MCC_LEAD_DAYS + ' days: ' + T.cur + ' \u00b7 the ' + MCC_LEAD_DAYS + ' days before: ' + T.prev + ' \u00b7 whole company: ' + T.allCur + ' against ' + T.allPrev : '' },
           ...(!T || !T.any ? [el('span', { style: subtle }, _leads ? 'No leads matched' : '—')] : [el('span', { class: 'font-bold' }, T.cur.toLocaleString()),
-            T.pctPrev != null ? el('span', { style: { color: pctCol(T.pctPrev), marginLeft: '6px' } }, pctTxt(T.pctPrev) + ' vs prior') : null,
-            T.pctLy != null ? el('span', { style: { color: pctCol(T.pctLy), marginLeft: '6px' } }, pctTxt(T.pctLy) + ' vs last yr') : null])),
+            T.pctPrev != null ? el('span', { style: { color: 'var(--text-muted)', marginLeft: '6px' } }, pctTxt(T.pctPrev) + ' vs prior 14') : null,
+            T.rel != null ? el('span', { style: { color: pctCol(T.rel), marginLeft: '6px' } }, '(company ' + pctTxt(T.pctAll) + ')') : null])),
         el('td', { class: 'py-2 text-[11px]', 'data-mcc-suggest': k, style: { paddingRight: '16px', minWidth: '240px' } }, mccSuggest(m.f[nowIdx], w, T && T.any ? T : null))); };
     return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather and demand'),
@@ -410,7 +414,7 @@ function mktgCalendarView() {
         last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
-        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Why'], ['Leads \u00b7 ' + MCC_LEAD_DAYS + ' days', 'Pest AI leads in this market over the last ' + MCC_LEAD_DAYS + ' days, against the ' + MCC_LEAD_DAYS + ' days before and the same days last year'], ['Suggestion']].map((h, i) =>
+        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Why'], ['Leads \u00b7 ' + MCC_LEAD_DAYS + ' days', 'Pest AI leads in this market over the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before, with the whole company\u2019s change over the same days beside it'], ['Suggestion']].map((h, i) =>
           el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
         el('tbody', {}, ...named.map(rowOf)))));
   })();

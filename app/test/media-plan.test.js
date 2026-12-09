@@ -239,18 +239,17 @@ test('content calendar: today lands in the right period (February splits at the 
   const at = (m, d) => CAL.mccPeriodNow(new Date(2027, m, d));
   assert.deepEqual([at(0, 31), at(1, 14), at(1, 15), at(2, 1), at(11, 25)], [0, 1, 2, 3, 12]);
 });
-test('content calendar: lead demand is the last 14 days against the 14 before and the same days last year', () => {
+test('content calendar: lead demand is the last 14 days against the 14 before, read against the whole company', () => {
   const today = new Date(2026, 11, 8), iso = (off) => { const d = new Date(2026, 11, 8 - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const mk = (office, offs) => offs.map(o => ({ d: iso(o), office }));
-  const leads = [...mk('Raleigh', Array.from({ length: 30 }, (_, i) => i % 14)), ...mk('Raleigh', Array.from({ length: 20 }, (_, i) => 14 + (i % 14))), ...mk('Raleigh', Array.from({ length: 12 }, (_, i) => 364 + (i % 14))),
-    ...mk('Savannah', [1, 2]), ...mk('Charleston', [3]), ...mk('Atlanta', [0, 40]), { d: iso(500), office: 'Detroit' }, { d: '', office: 'Raleigh' }, null];
+  const mk = (office, cur, prev) => [...Array.from({ length: cur }, (_, i) => ({ d: iso(i % 14), office })), ...Array.from({ length: prev }, (_, i) => ({ d: iso(14 + (i % 14)), office }))];
+  const leads = [...mk('Raleigh', 30, 20), ...mk('Atlanta', 100, 100), ...mk('Savannah', 2, 0), ...mk('Charleston', 1, 0), { d: iso(400), office: 'Raleigh' }, { d: '', office: 'Raleigh' }, null];
   const R = CAL.mccLeadTrend(leads, ['Raleigh'], today);
-  assert.deepEqual([R.cur, R.prev, R.ly], [30, 20, 12]); assert.equal(R.pctPrev, 0.5); assert.equal(R.pctLy, 1.5);
+  assert.deepEqual([R.cur, R.prev, R.allCur, R.allPrev], [30, 20, 133, 120]); assert.equal(R.pctPrev, 0.5);
+  assert.ok(Math.abs(R.pctAll - 13 / 120) < 1e-9); assert.ok(Math.abs(R.rel - (0.5 - 13 / 120)) < 1e-9);
+  assert.equal(R.ly, undefined);   // no year-over-year
   // satellites count with their market; a small base gives a count and no percentage
-  const C = CAL.mccLeadTrend(leads, ['Charleston', 'Savannah'], today); assert.equal(C.cur, 3); assert.equal(C.pctPrev, null);
+  const C = CAL.mccLeadTrend(leads, ['Charleston', 'Savannah'], today); assert.equal(C.cur, 3); assert.equal(C.pctPrev, null); assert.equal(C.rel, null);
   assert.equal(CAL.mccLeadTrend(leads, ['Joplin'], today).any, false);
-  // history that does not reach last year's window says so instead of reading as zero
-  const short = CAL.mccLeadTrend(mk('Raleigh', [0, 1, 20]), ['Raleigh'], today); assert.equal(short.ly, null); assert.equal(short.pctLy, null);
   assert.equal(CAL.mccLeadTrend(null, ['Raleigh'], today), null);
 });
 test('content calendar: the suggestion reads the template, the weather and the leads together', () => {
@@ -259,7 +258,9 @@ test('content calendar: the suggestion reads the template, the weather and the l
   assert.equal(CAL.mccSuggest('PT', P(76, 60), null), 'Weather is ahead of the calendar: have Pest + Mosquito ready to launch here.');
   assert.equal(CAL.mccSuggest('PR', P(60, 46), null), 'Stay on Pest + Rodent.');
   assert.equal(CAL.mccSuggest('P', null, null), 'Stay on Pest.');
-  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.5, pctLy: 0.34 }), 'Stay on Pest + Rodent. Leads are up 34% on last year: demand is building, so spend here works harder.');
-  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: -0.28, pctLy: null }), 'Stay on Pest + Rodent. Leads are down 28% on the 2 weeks before: lead with the deadline and the free add-on.');
-  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.1, pctLy: null }), 'Stay on Pest + Rodent.');   // inside 20% either way says nothing
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.5, pctAll: 0.1, rel: 0.4 }), 'Stay on Pest + Rodent. Leads here are up 50% while the company is up 10%: demand is building in this market.');
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: -0.05, pctAll: 0.25, rel: -0.3 }), 'Stay on Pest + Rodent. Leads here are down 5% while the company is up 25%: this market is lagging, so lead with the deadline and the free add-on.');
+  // up 25% when the whole company is up 25% is the ramp, not this market: nothing said
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.25, pctAll: 0.25, rel: 0 }), 'Stay on Pest + Rodent.');
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: null, pctAll: 0.25, rel: null }), 'Stay on Pest + Rodent.');
 });
