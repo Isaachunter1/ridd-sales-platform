@@ -3841,7 +3841,7 @@ function viewNrlaPublic() {
       hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next') + ' \u00b7 ' + repTypeTab) : null,
       hero,
       eyebrow((hero ? '02' : '01') + ' / All competitions' + (hero ? '' : ' \u00b7 ' + repTypeTab)),
-      items.length ? compTimelineRow(items.slice().sort((a, b) => (a.w ? +a.w.start : Infinity) - (b.w ? +b.w.start : Infinity)).map(x => ({ label: x.w ? fmtD(x.w.start) + (x.live ? ' \u00b7 now' : '') : '', at: x.live ? 'now' : x.done ? 'past' : 'next', color: x.color, node: tile(x) })), 118)
+      items.length ? compTimelineRow(items.slice().sort((a, b) => (a.w ? +a.w.start : Infinity) - (b.w ? +b.w.start : Infinity)).map(x => ({ label: x.w ? fmtD(x.w.start) + (x.live ? ' \u00b7 now' : '') : '', at: x.live ? 'now' : x.done ? 'past' : 'next', start: x.w ? x.w.start : null, end: x.w ? x.w.end : null, color: x.color, node: tile(x) })), 118, null, now0)
         : el('div', { class: 'card p-6 text-sm', style: muted }, 'No competitions yet.'),
       // Off-calendar competitions: posters too, on a row of their own (per Isaac, Dec 9). Admins only, as before.
       oneOffs.length && isAdmin ? eyebrow((hero ? '03' : '02') + ' / Off-calendar') : null,

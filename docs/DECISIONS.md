@@ -2450,3 +2450,6 @@ TEAMS THAT SIT OUT
 - A rep whose team is switched to "Sit out of the competition" in Settings → Teams is left off King of the Hill and off the plain revenue boards (Genesis, The Greatest Day in D2D, PR Week, UNKNWN, Team Week). King of the Hill had no team exclusion before. This is applied to what is shown: the frozen 2026 King of the Hill copy is not rewritten, so switching the team back restores the board exactly.
 - The scored competitions (NRLA, Top Gun, Spring Cleaning, The Arena, Kobe Week) keep their own existing excluded-teams switch and were not changed.
 - For Spencer Thompson to drop off, Isaac still has to put him on the termite team and have that team's "Sit out of the competition" switched on. Nothing was assigned or switched by Claude.
+
+## 2026-12-09 — Competitions timeline: a star where today is
+Per Isaac ("on the date rail, put a star of 'Where we are at today' in the year"). An orange star sits on the rail where today falls: in the stretch that starts at the last competition already begun, as far along as today is between that start and the next competition's start (for the last one, its own end). The rail is dark up to the star and faint after it. No star before the first competition of the row (Sales Reps today, whose cards are next year's estimated dates), or when another year is picked on Office Staff.
