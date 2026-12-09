@@ -2054,3 +2054,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Media calendar header: descriptions removed
 - Per Isaac. The line beside "Media calendar · <year>" (how projected revenue is worked out) and the "Actual lines are coloured by pace against the projected line" note are gone, in both the Projections and Actuals views. Two notices stay because they explain a blank table: "QuickBooks spend isn't loaded" and "<year> has not started".
+
+## 2026-12-08 — Content Calendar header: one row
+- Per Isaac. The description beside the title and the four focus colour chips (Pest + Rodent, Pest + Mosquito, Pest, Pest + Termite) are removed. Offer price and Regular price moved to the right of the header, just left of Reset. The focus colours themselves stay on the grid cells.

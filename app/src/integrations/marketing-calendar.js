@@ -110,17 +110,16 @@ function mktgCalendarView() {
   const offerOf = (id) => C.offers.find(o => o.id === id) || null;
 
   // ── 1. header: the price every offer uses ──
+  // One row (per Isaac, Dec 8): title on the left; the two prices sit at the right, just left of Reset. The
+  // description under the title is gone.
+  const priceBox = (label, node) => el('label', { class: 'inline-flex items-center gap-1.5' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, label), node);
   const head = el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Content Calendar · ' + year),
-      el('span', { class: 'text-[11px] flex-1', style: muted }, canEdit ? 'Pick a focus for each market, then drop an offer onto the months it runs. Offers are built at the bottom of the page.' : ''),
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Content Calendar · ' + year),
+      el('span', { class: 'flex-1' }),   // the focus colour key that sat here is gone too (per Isaac, Dec 8)
+      priceBox('Offer price', money('price', _mccUsd(C.price), (v) => edit(n => { n.price = v == null ? 0 : v; }), 'What the first service costs on every offer, unless an offer has its own price')),
+      priceBox('Regular price', money('regular', _mccUsd(C.regular), (v) => edit(n => { n.regular = v == null ? 0 : v; }), 'Shown as "regularly $…" beside the offer price. Set it to 0 to leave it out.')),
       canEdit && saved ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts ' + year + ' back to the built-in calendar, promotions and offers',
         onclick: () => { if (!window.confirm('Reset the ' + year + ' content calendar to the built-in one? Your markets, promotions and offers for ' + year + ' are replaced.')) return; mccSave(year, JSON.parse(JSON.stringify(_mccNorm(MCC_DEFAULT)))); mountApp(); } }, 'Reset') : null),
-    el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap items-end' },
-      el('div', { class: 'flex flex-col gap-1' }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Offer price'),
-        money('price', _mccUsd(C.price), (v) => edit(n => { n.price = v == null ? 0 : v; }), 'What the first service costs on every offer, unless an offer has its own price')),
-      el('div', { class: 'flex flex-col gap-1' }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Regular price'),
-        money('regular', _mccUsd(C.regular), (v) => edit(n => { n.regular = v == null ? 0 : v; }), 'Shown as "regularly $…" beside the offer price. Set it to 0 to leave it out.')),
-      el('div', { class: 'flex items-center gap-2 flex-wrap text-[10px]', style: muted }, ...MCC_FOCUS.map(f => el('span', { class: 'rounded-md px-2 py-1 font-semibold', style: { background: f[2], color: 'var(--text)' } }, f[1])))),
     saved ? null : el('div', { class: 'text-[11px]', style: subtle }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.' + (canEdit ? ' Change anything and ' + year + ' gets its own copy.' : '')));
 
   // ── 2. the calendar and the promotions on one grid ──
