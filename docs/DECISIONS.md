@@ -2022,3 +2022,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Built-in values are what he set on Dec 8: $1 offer price, $199 regular price, 11 markets with their satellites, Destin and Fort Myers warm (termite where the others run rodent). The app's below-minimum check ($39) is NOT changed by this; the calendar is content only.
 - Editing follows the Media Plan: admins edit, and Marketing is already admin-only.
 - Tests added to `app/test/media-plan.test.js` (offer wording, flipped wording, promotion runs and deadlines, saved-shape normalising).
+
+## **Dec 8, 2026 — `services/ticket-data`
+**A second pass-through to the DASHP API.** The DASHP API gained a second group of read-only routes under `/ticket-data/` (the copy of FieldRoutes: customers, employees, ticket items, who is credited, changes of credit). The app reads them through `/api/ticket-data/*`, a pass-through of the same shape as `services/dashp`, using the same `DASHP_API_URL` and `DASHP_API_TOKEN`, so no new env var. It is its own folder, not more routes in `services/dashp`, because its allowlist, parameter lengths and cache times differ (a search is kept one minute, the totals five). Like dashp it is an exception to "the server never proxies ordinary reads": the data sits behind an API key, not behind RLS. Admins and developers only.
