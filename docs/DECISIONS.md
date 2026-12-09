@@ -2534,3 +2534,19 @@ What rode on those bars and is no longer on the page: the date window / round da
 Export and the rules ⓘ on each board, the NRLA season picker, rosters and payout tools on its bar, The Arena's comp-day
 chips, pending-revenue and survivors-poster buttons, Spring Cleaning's transfer and export buttons, Kobe Week's year
 picker. The Inside Sales League page is not opened this way and keeps its bar.
+
+## 2026-12-09 — Avg Pest & Raffle, Mystery Boxes and KOTH: title-row controls
+
+Per Isaac: Avg Pest "get rid of the exports. Move the spin to the same row as avg pest & raffle on the right side
+justified and then we need a date range selector"; Mystery Boxes "we also need a selector ... We need a spin button too
+and need to bring that back"; KOTH "put the see the accounts in the top right and then you can get rid of the lock date
+august 22 description in the top boxes too".
+
+- A board can put controls on its title row: anything marked `data-comp-title-ctl` is lifted there, right side.
+- Avg Pest & Raffle: both Export buttons are off; Spin and a date range sit on the title row. The range is for looking
+  only (`state._apRange`, this session); it does not change the competition's dates in Settings. Both dates must be set
+  for it to apply; "All dates" clears it.
+- Mystery Boxes: its date range, Spin and the incentive list (which Spin needs) are back, on the title row. Same state
+  and actions as the old bar.
+- KOTH: "See the accounts" is top right of each hill; the lock date / rules line is removed. The lock date itself is
+  unchanged.

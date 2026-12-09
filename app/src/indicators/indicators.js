@@ -3235,8 +3235,18 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
   const _apBtn = (t, title, onclick) => el('button', { type: 'button', title, onclick, class: 'px-2 py-1 text-[10px] font-bold uppercase cursor-pointer', style: Object.assign({ letterSpacing: '.08em', border: '1px solid var(--border-2)' }, CB_MONO) }, t);
   const _apScroll = (n) => el('div', { style: { maxHeight: '460px', overflowY: 'auto' } }, n);
   const _apEmpty = (t) => el('div', { class: 'text-center', style: Object.assign({ padding: '22px', fontSize: '12px', color: 'var(--text-muted)', border: '1px solid var(--border)', background: 'var(--card)' }, CB_MONO) }, t);
+  // Spin and the date range carry data-comp-title-ctl: on the Competitions page they are lifted onto the title row,
+  // right side (per Isaac, Dec 9: "get rid of the exports. Move the spin to the same row as avg pest & raffle on the
+  // right side justified and then we need a date range selector"). The range is for looking only: it is kept for the
+  // session and does not change the competition's saved dates.
+  const _apSpin = _apBtn('Spin', 'Spin a wheel to pick a winner (weighted by tickets)', () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel));
+  _apSpin.setAttribute('data-comp-title-ctl', '2');
+  const _apDate = (key) => cbCtl(el('input', { type: 'date', value: cf[key] || '', 'aria-label': key === 'start' ? 'From' : 'To', class: 'px-2 py-1 text-[11px]',
+    onchange: (e) => { cf[key] = e.target.value; state._apRange = { start: cf.start || '', end: cf.end || '' }; rerender(); } }));
+  const _apRangeCtl = el('div', { 'data-comp-title-ctl': '1', class: 'inline-flex items-center', style: { gap: '6px' } }, _apDate('start'), el('span', { style: Object.assign({ fontSize: '11px', color: 'var(--text-muted)' }, CB_MONO) }, '–'), _apDate('end'),
+    (cf.start || cf.end) ? _apBtn('All dates', 'Clear the range', () => { cf.start = ''; cf.end = ''; state._apRange = { start: '', end: '' }; rerender(); }) : null);
   const avgInitialCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
-    cbEyebrow('02 / Avg pest initial · ' + rankedByPest.length + ' rep' + (rankedByPest.length === 1 ? '' : 's'), _apBtn('Export', 'Export top-5 avg pest initial sales', exportAvgPestCsv)),
+    cbEyebrow('02 / Avg pest initial · ' + rankedByPest.length + ' rep' + (rankedByPest.length === 1 ? '' : 's')),
     rankedByPest.length === 0
       ? _apEmpty('No reps with more than ' + AVG_PEST_MIN_ACCOUNTS + ' accounts in this window.')
       : _apScroll(cbTable('40px minmax(140px, 1fr) 80px 104px', ['#', 'Rep', { t: 'Accounts', align: 'r' }, { t: 'Avg initial', align: 'r' }],
@@ -3247,8 +3257,7 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
   // ── Card 2: Raffle Tickets — all reps with tickets, ranked by total. ──
   const raffleCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
     cbEyebrow('03 / Raffle tickets · ' + fmt.int(raffleTotalTickets) + ' entries',
-      _apBtn('Spin', 'Spin a wheel to pick a winner (weighted by tickets)', () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel)),
-      _apBtn('Export', 'Export raffle tickets', () => exportRaffleCsv())),
+      _apSpin),
     raffleSorted.length === 0
       ? _apEmpty('No qualifying sales (initial ≥ $149) in this window.')
       : _apScroll(cbTable('40px minmax(140px, 1fr) 56px 56px 56px 80px', ['#', 'Rep', { t: '×1', align: 'r' }, { t: '×2', align: 'r' }, { t: '×3', align: 'r' }, { t: 'Tickets', align: 'r' }],
@@ -3352,7 +3361,7 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
     // tables so it's clear the filter only applies to those two.
     const _apWin = indicatorCompWindowStr(), _apSync = indicatorLastUpdatedStr();
     return el('div', { 'data-section': 'd2d-comp' }, cbWrap('#2B2F38',
-      cbEyebrow('01 / Top avg pest initial' + (_apWin !== 'All dates' ? ' · ' + _apWin : ''), _apSync ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, _apSync) : null),
+      cbEyebrow('01 / Top avg pest initial', _apRangeCtl, _apSync ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, _apSync) : null),
       cbPodium(rankedByPest.slice(0, 3).map((r, i) => ({ rank: i + 1, name: r.name, sub: fmt.int(r.count) + ' accounts', big: fmt.usd(r.avgPest), label: 'Avg initial' }))),
       el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: '16px', alignItems: 'start', minWidth: '0' } }, avgInitialCard, raffleCard)));
 }

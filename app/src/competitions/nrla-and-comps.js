@@ -2770,17 +2770,16 @@ function kothSection(raw, cfg, isAdmin) {
     const dShort = (iso) => { const d = new Date(iso + 'T00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
     return el('div', { class: 'flex flex-col', 'data-koth-hill': tk, style: { minWidth: '0' } },
       el('div', { style: { background: '#1B1C1E', color: '#FFFFFF', padding: '20px 22px', borderTop: '6px solid var(--cbc)' } },
-        el('div', { class: 'uppercase', style: Object.assign({ fontSize: '10px', letterSpacing: '.2em', opacity: '.8' }, CB_MONO) }, (tk === 'rookie' ? 'Rookies' : 'Veterans') + ' · on the hill'),
+        // The accounts button sits top right, and the rules line is gone (per Isaac, Dec 9).
+        el('div', { class: 'flex items-center', style: { gap: '10px' } },
+          el('div', { class: 'uppercase flex-1', style: Object.assign({ fontSize: '10px', letterSpacing: '.2em', opacity: '.8' }, CB_MONO) }, (tk === 'rookie' ? 'Rookies' : 'Veterans') + ' · on the hill'),
+          king && drill(king) ? el('button', { type: 'button', class: 'uppercase font-bold', style: Object.assign({ padding: '6px 12px', fontSize: '10px', letterSpacing: '.12em', background: '#FFFFFF', color: '#1d1d1d' }, CB_MONO), onclick: drill(king) }, 'See the accounts') : null),
         king ? el('div', {},
             el('div', { style: Object.assign({ fontSize: '40px', marginTop: '6px' }, CB_DISP) }, king.name),
             el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '44px', marginTop: '6px' }, CB_DISP) }, fmt.usd0(king.rev)),
             el('div', { style: Object.assign({ fontSize: '11px', opacity: '.8', marginTop: '6px' }, CB_MONO) }, fmtDay(king.day) + ' · ' + king.n + ' account' + (king.n === 1 ? '' : 's')
-              + (king.total != null && king.total > king.rev ? ' · sold ' + fmt.usd0(king.total) + ', ' + fmt.usd0(king.total - king.rev) + ' did not count' : '')),
-            drill(king) ? el('button', { type: 'button', class: 'uppercase font-bold', style: Object.assign({ marginTop: '12px', padding: '6px 12px', fontSize: '10px', letterSpacing: '.12em', background: '#FFFFFF', color: '#1d1d1d' }, CB_MONO), onclick: drill(king) }, 'See the accounts') : null)
-          : el('div', { style: Object.assign({ fontSize: '26px', marginTop: '8px', opacity: '.85' }, CB_DISP) }, 'The hill is empty'),
-        el('div', { class: 'uppercase', title: 'Only PASSED-AUDIT accounts count toward King of the Hill. Some reps will show a higher best day on other boards, where every account counts. Here, a day is only worth what its passed-audit accounts are worth.',
-          style: Object.assign({ fontSize: '9px', letterSpacing: '.12em', opacity: '.65', marginTop: '14px', lineHeight: '1.5' }, CB_MONO) },
-          'Lock date: ' + fmtLock(lockIso) + ' · Passed audit accounts only · Last Resort (<$' + lastResortMin() + ') never counts · Prize: ' + KOTH_PRIZE_LABEL)),
+              + (king.total != null && king.total > king.rev ? ' · sold ' + fmt.usd0(king.total) + ', ' + fmt.usd0(king.total - king.rev) + ' did not count' : '')))
+          : el('div', { style: Object.assign({ fontSize: '26px', marginTop: '8px', opacity: '.85' }, CB_DISP) }, 'The hill is empty')),
       rest.length ? cbTable('32px minmax(110px, 1.1fr) 62px minmax(120px, 1.5fr) 60px 88px', ['#', 'Rep', 'Day', 'Against the crown', { t: 'Accts', align: 'r', title: 'Passed / total accounts sold that day' }, { t: 'To the crown', align: 'r' }],
         rest.map((d, i) => ({ onclick: drill(d), title: drill(d) ? 'See the accounts behind this day' : '', cells: [cbRank(i + 2), cbName(d.name), cbNum(dShort(d.day), { left: true, color: 'var(--text-muted)' }),
           el('div', {}, el('div', { style: { height: '8px', background: 'var(--card-2)' } }, el('div', { style: { height: '100%', width: (king && king.rev > 0 ? Math.min(100, d.rev / king.rev * 100) : 0) + '%', background: 'var(--cbc)' } })),
@@ -2938,6 +2937,23 @@ function mysteryBoxSection(isAdmin) {
           title: isAdmin ? 'Incentive list' : '',
           onclick: isAdmin ? (() => { state._mbPrizeOpen = !state._mbPrizeOpen; mountApp(); }) : undefined,
         }, '\ud835\udd7d')));
+  })());
+  // The date range and Spin, for the title row now that the Comp Window bar is off the page (per Isaac, Dec 9: "we
+  // also need a selector for mystery boxes too. We need a spin button too and need to bring that back"). Same state
+  // and same actions the bar used.
+  nodes.push((() => {
+    const dIn = (val, lab, onCommit) => cbCtl(el('input', { type: 'date', value: val, 'aria-label': lab, class: 'px-2 py-1 text-[11px]', onchange: (e) => { if (e.target.value) { onCommit(e.target.value); mountApp(); } } }));
+    const btn = (t, title, onclick) => el('button', { type: 'button', title, onclick, 'data-comp-title-ctl': '2', class: 'px-2 py-1 text-[10px] font-bold uppercase cursor-pointer', style: Object.assign({ letterSpacing: '.08em', border: '1px solid var(--border-2)' }, CB_MONO) }, t);
+    return el('div', { class: 'cb flex items-center flex-wrap justify-end', style: { gap: '8px' } },
+      el('div', { 'data-comp-title-ctl': '1', class: 'inline-flex items-center', style: { gap: '6px' } },
+        dIn(mbFrom, 'From', (v) => { state._mbDateFrom = v; if (!state._mbDateTo || state._mbDateTo < v) state._mbDateTo = v; }),
+        el('span', { style: Object.assign({ fontSize: '11px', color: 'var(--text-muted)' }, CB_MONO) }, '–'),
+        dIn(mbTo, 'To', (v) => { state._mbDateTo = v; if (state._mbDateFrom && state._mbDateFrom > v) state._mbDateFrom = v; })),
+      isAdmin ? btn('Spin', 'Run a spin: rolls a prize from the incentive list by its percentages', () => {
+        const rolled = _mbRollPrize();
+        if (!rolled) { toast('Add incentives first: click Incentives', 'warn'); return; }
+        openMysteryBoxOverlay({ id: '__spin__', prize: _mbEnc(rolled) }); }) : null,
+      isAdmin ? btn('Incentives', 'Incentive list', () => { state._mbPrizeOpen = !state._mbPrizeOpen; mountApp(); }) : null);
   })());
   nodes.push(el('div', { class: 'card overflow-hidden' },
     // Black requirement bar — the poster look, with the date picker in it.
@@ -3537,7 +3553,9 @@ function viewNrlaPublic() {
   // No x and no Comp Window bar on a board (per Isaac, Dec 9: "we can get rid of the comp window and export and i bar
   // on all the competitions. You can also get rid of that x"). Clicking the same poster again closes the board. The
   // bars are built in many places and some are redrawn when a date changes, so they are hidden wherever they turn up.
-  top.append(el('div', { class: 'min-w-0 truncate', style: { marginTop: '6px', fontFamily: 'var(--font-display)', fontSize: '26px', lineHeight: '1', textTransform: 'uppercase', letterSpacing: '.01em' } }, name), board);
+  const titleCtl = [...board.querySelectorAll('[data-comp-title-ctl]')].sort((a, b) => Number(a.getAttribute('data-comp-title-ctl')) - Number(b.getAttribute('data-comp-title-ctl')));
+  top.append(el('div', { class: 'flex items-center flex-wrap', style: { marginTop: '6px', gap: '8px' } },
+    el('div', { class: 'flex-1 min-w-0 truncate', style: { fontFamily: 'var(--font-display)', fontSize: '26px', lineHeight: '1', textTransform: 'uppercase', letterSpacing: '.01em' } }, name), el('div', { class: 'cb inline-flex items-center flex-wrap', style: { gap: '8px' } }, ...titleCtl)), board);
   compHideWindowBars(board);
   try { new MutationObserver(() => compHideWindowBars(board)).observe(board, { childList: true, subtree: true }); } catch (e) { /* no observer: the first pass still ran */ }
   if (state._compsJustOpened) { state._compsJustOpened = false; requestAnimationFrame(() => { try { board.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* older browsers */ } }); }
@@ -4253,8 +4271,10 @@ function _viewNrlaPublicPage() {
       title: 'Competition rules',
       onclick: () => openAvgPestRaffleHelpModal(),
     }, 'ⓘ'));
+    // A range picked on the board wins over the Settings window for this session (viewing only).
+    const _apPick = state._apRange, _apCf = _apPick ? { start: _apPick.start, end: _apPick.end } : cf;
     wrap.append(buildAvgPestCompCard({
-      cf, allRawSales: _apAll, rawSales: _apWin, windowLabel: winLabel,
+      cf: _apCf, allRawSales: _apAll, rawSales: (_apPick && !(_apPick.start && _apPick.end)) ? _apAll : _apWin, windowLabel: winLabel,
       applyExclusion: false, rerender: () => mountApp(),
     }));
   } else {
