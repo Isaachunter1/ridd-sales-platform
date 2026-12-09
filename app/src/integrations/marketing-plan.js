@@ -699,18 +699,19 @@ function mktgPlanView() {
   const spendCard = block('Media calendar · ' + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ cTable(heads, [...calRows, ...(totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])]));
 
   // 1 · Revenue plan
-  const curveRow = el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, first(['Seasonal curve']),
-    ...C.curve.map((v, i) => el('td', { class: 'px-1.5 py-1.5 text-left', style: RULE }, inp('curve' + i, (v * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[i] = x; }), 62, MON[i] + ' share of the year’s new revenue'))),
-    cell(pct(C.curveSum, 1), { fontWeight: '800', color: curveBad ? '#DC2626' : undefined }));
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
   const revenueCard = null;
 
   // The seasonal curve has its own card straight under the Media Plan box (per Isaac, Dec 9: "put the seasonal curve
   // underneath the media plan box cause that kind of dictates everything below it"), with the goal it spreads.
-  const curveCard = actMode ? null : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + year, '', pct(C.curveSum, 1),
-    tableOf(true, [el('th', { colspan: 3, class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Line'), th('')], [wide(curveRow),
-      curveBad ? el('tr', {}, el('td', { colspan: 17, class: 'px-3 pb-2 text-[11px] font-bold', style: { color: '#DC2626' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.')) : null,
-      wide(line('New-revenue goal', C.goal, usd, { strong: true }))])));
+  // Same table as the Media calendar (per Isaac, Dec 9: "fit the seasonal curve table so it doesn't have a horizontal
+  // slider"): the year sits on the left and there is no extra column at the far right, so it is the calendar's width
+  // and its months line up with the calendar's.
+  const curveCard = actMode ? null : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
+    cTable([th('Line'), th(''), th(String(year), true), th('')], [
+      ...cgroup('Seasonal curve', null, null, [{ label: '', vals: C.curve, f: (v) => pct(v, 1), total: C.curveSum, edit: { id: 'curve', fmt: (v) => (v * 100).toFixed(1) + '%', tip: 'share of the year\u2019s new revenue', fn: (i, x) => edit(n => { n.curve[i] = x; }) } }], { blank: true }),
+      curveBad ? el('tr', {}, el('td', { colspan: 16, class: 'px-3 pb-2 text-[11px] font-bold', style: { color: '#DC2626' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' \u2014 it should be 100%.')) : null,
+      ...cgroup('New-revenue goal', null, null, [{ label: '', vals: C.goal }], { strong: true, blank: true })])));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
