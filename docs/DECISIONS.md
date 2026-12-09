@@ -2619,3 +2619,15 @@ introduction, etc, and conditional color format red to yellow to green the steps
   yellow to green at 100%, hollow when nothing on that step was graded. A step's % is points earned over points graded
   on that step (N/A lines left out, as in the call score). It is at the top of the Call Audit sheet, moving as lines
   are graded, and in the scorecard's Call Audits detail across the month's audited calls.
+
+## 2026-12-09 — TV board: leaderboard on new revenue by default; the revenue card steps new → total → renewal
+
+Isaac: "on the tv display can we have the default to be new revenue only? and then if they click on that top revenue
+tab it changes to total revenue or renewal revenue".
+
+- The leaderboard used to rank on everything a rep sold (new + renewal). It now ranks on NEW revenue by default, with
+  the sale count and the rep's drill-down limited to the same sales. A rep with only renewals is not on the default list.
+- Clicking the revenue card steps the headline and the leaderboard together: new → total → renewal → new
+  (`state._tvRevMode`; back to new on every load). The two views not on show stay as small figures under the headline.
+- The card's old click (new revenue by office) is now a small "By office" button on it.
+- The goal bar always measures new revenue against the goal; the prior-period comparison shows on the new view only.
