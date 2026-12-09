@@ -696,7 +696,7 @@ function mktgPlanView() {
         // (The Spend ÷ goal row on Projections is gone per Isaac, Dec 9. Actuals keeps Spend ÷ revenue.)
         _spA && _rvA ? (() => { const S = _spA.reduce((a, v) => a + (v || 0), 0), Rv = _rvA.reduce((a, v) => a + (v || 0), 0);
           return { label: '', vals: _spA.map((v, k) => v != null && _rvA[k] > 0 ? v / _rvA[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })() : null], { strong: true, band: true, blank: true })].flat();
-  const spendCard = block('Media calendar · ' + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ cTable(heads, [...calRows, ...(totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])]));
+  const spendCard = block('Media calendar · ' + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ cTable(heads, [...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])]));   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
   // 1 · Revenue plan
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
@@ -711,7 +711,14 @@ function mktgPlanView() {
     cTable([th('Line'), th(''), th(String(year), true), th('')], [
       ...cgroup('Seasonal curve', null, null, [{ label: '', vals: C.curve, f: (v) => pct(v, 1), total: C.curveSum, edit: { id: 'curve', fmt: (v) => (v * 100).toFixed(1) + '%', tip: 'share of the year\u2019s new revenue', fn: (i, x) => edit(n => { n.curve[i] = x; }) } }], { blank: true }),
       curveBad ? el('tr', {}, el('td', { colspan: 16, class: 'px-3 pb-2 text-[11px] font-bold', style: { color: '#DC2626' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' \u2014 it should be 100%.')) : null,
-      ...cgroup('New-revenue goal', null, null, [{ label: '', vals: C.goal }], { strong: true, blank: true })])));
+      // The year's goals in one place (per Isaac, Dec 9: "move the totals rows ... under the seasonal curve table so we
+      // can see total new revenue goal, spend goal, wages goal, incentives goal there"). Wages and incentives are the
+      // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
+      ...cgroup('New-revenue goal', null, null, [{ label: '', vals: C.goal }], { strong: true, blank: true }),
+      ...cgroup('Marketing spend', null, null, [{ label: '', vals: C.total }], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
+      ...(canEdit ? [
+        ...cgroup('Wages', null, null, [{ label: '', vals: C.lab.wagesP }], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
+        ...cgroup('Incentives', null, null, [{ label: '', vals: C.lab.incP }], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' })] : [])])));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);

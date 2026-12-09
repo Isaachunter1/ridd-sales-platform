@@ -2263,3 +2263,6 @@ Isaac, Dec 9: "on the top of the media plan, we need a wages % box and an incent
 
 ## Seasonal curve card fits without a horizontal slider
 Isaac, Dec 9: "can you fit the seasonal curve table so it doesn't have a horizontal slider." The card now uses the Media calendar's table: the year total is on the left, beside the row name, and the extra column at the far right is gone. It is exactly the calendar's width, so there is nothing to scroll, and its month columns sit directly above the calendar's. Same two rows (the curve to type, the goal it produces), same warning when the curve does not add to 100%.
+
+## Media Plan: the goals sit under the seasonal curve
+Isaac, Dec 9: "move the totals rows under media plan table under the seasonal curve table so we can see total new revenue goal, spend goal, wages goal, incentives goal there." On Projections the Seasonal curve card now reads: the curve, New-revenue goal, Marketing spend (fixed + variable, as planned in the calendar), Wages and Incentives (the percents in the Media Plan box, of each month's goal; admins only, like the wages table). The Totals section at the foot of the Media calendar is gone on Projections; the calendar ends at Total variable costs and Left over. Actuals has no curve card, so its Totals (plan, Actual, Difference) stay at the foot of the calendar.
