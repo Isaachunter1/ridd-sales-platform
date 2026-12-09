@@ -173,27 +173,40 @@ function mccWxWhy(w) {
   return 'No cold nights and no ' + MCC_WX_WARM_F + '\u00b0F days this week. Nothing seasonal to lead with.';
 }
 // Demand beside the weather (per Isaac, Dec 8: "search interest is a good one ... keep it simple and comprehensive
-// ... just high level suggestions"). The demand RIDD can count today is its own leads: every Pest AI lead by day and
-// office is already in the app. A market's last 14 days are set against the 14 days before.
-// No year-over-year (per Isaac, the same day: "YoY will be difficult cause we are going to ramp our lead volume every
-// year"). The same ramp bends any raw trend, so the market is also read against the whole company over the same two
-// fortnights: if every market is up 25% because spend went up, a market up 25% has not moved; one up 50% has.
-// A percentage is only given on a base of 10 or more leads.
+// ... just high level suggestions"). Two counts RIDD already has, per market, last 14 days against the 14 before:
+//   · leads    = the Marketing dashboard's own lead list (mkpAllLeads: Pest AI opportunities, one per person per 30
+//                days, the market read from the "Channel | Office" source label, else the ZIP's office);
+//   · bookings = the dashboard's new sales (mklMonth: Office Staff, initial booked or done, renewals and upsells out).
+// No year-over-year (per Isaac: "YoY will be difficult cause we are going to ramp our lead volume every year"). The
+// same ramp bends any raw trend, so a market is also read against the whole company over the same two fortnights.
+// A percentage is only given on a base of 10 or more.
 const MCC_LEAD_DAYS = 14, MCC_LEAD_MIN_BASE = 10, MCC_LEAD_MOVE = 0.2;
-function mccLeadTrend(leads, names, today) {
-  const want = new Set((names || []).map(_mccWxKey).filter(Boolean)); if (!Array.isArray(leads) || !want.size) return null;
+function mccWindows(today) {
   const day = (off) => { const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const W = { cur: [day(MCC_LEAD_DAYS - 1), day(0)], prev: [day(2 * MCC_LEAD_DAYS - 1), day(MCC_LEAD_DAYS)] };
-  const n = { cur: 0, prev: 0 }, all = { cur: 0, prev: 0 }; let any = false;
-  // A lead's market: the office named in its Pest AI source ("Facebook | Raleigh") when there is one, else the office
-  // its ZIP belongs to. The source comes first because a ZIP with no customers yet belongs to no office, which hides
-  // leads in new markets (per Isaac, Dec 8: "channel | Office and you're looking at the offices?").
-  for (const l of leads) { if (!l || !l.d) continue; const mine = want.has(_mccWxKey(l.srcOffice || l.office)); if (mine) any = true;
-    for (const k in W) if (l.d >= W[k][0] && l.d <= W[k][1]) { all[k]++; if (mine) n[k]++; } }
+  return { cur: [day(MCC_LEAD_DAYS - 1), day(0)], prev: [day(2 * MCC_LEAD_DAYS - 1), day(MCC_LEAD_DAYS)] };
+}
+const _mccIn = (d, w) => d >= w[0] && d <= w[1];
+const _mccMarketOf = (l) => _mccWxKey(l.market != null ? l.market : l.office);
+// rows: [{ d: 'YYYY-MM-DD', market }] (leads, or bookings by sold date). names: the market and its satellites.
+function mccLeadTrend(rows, names, today) {
+  const want = new Set((names || []).map(_mccWxKey).filter(Boolean)); if (!Array.isArray(rows) || !want.size) return null;
+  const W = mccWindows(today), n = { cur: 0, prev: 0 }, all = { cur: 0, prev: 0 }; let any = false;
+  for (const l of rows) { if (!l || !l.d) continue; const mine = want.has(_mccMarketOf(l)); if (mine) any = true;
+    for (const k in W) if (_mccIn(l.d, W[k])) { all[k]++; if (mine) n[k]++; } }
   const pct = (a, b) => b >= MCC_LEAD_MIN_BASE ? (a - b) / b : null;
   const pctPrev = pct(n.cur, n.prev), pctAll = pct(all.cur, all.prev);
   // rel: how much more (or less) this market moved than the company did, in points of percent.
   return { cur: n.cur, prev: n.prev, pctPrev, allCur: all.cur, allPrev: all.prev, pctAll, rel: pctPrev != null && pctAll != null ? pctPrev - pctAll : null, any };
+}
+// The drill-down: one market's rows by source, this fortnight against the last. rows carry { d, market, src } and may
+// carry `hit` (a lead that booked; a booking that traces to a lead). Sorted by this fortnight, then the last.
+function mccBySource(rows, names, today) {
+  const want = new Set((names || []).map(_mccWxKey).filter(Boolean)), W = mccWindows(today), by = new Map(), list = [];
+  for (const l of rows || []) { if (!l || !l.d || !want.has(_mccMarketOf(l))) continue; const cur = _mccIn(l.d, W.cur), prev = !cur && _mccIn(l.d, W.prev); if (!cur && !prev) continue;
+    const k = String(l.src || 'Unknown'), o = by.get(k) || { src: k, cur: 0, prev: 0, hit: 0 }; if (cur) { o.cur++; if (l.hit) o.hit++; list.push(l); } else o.prev++; by.set(k, o); }
+  const src = [...by.values()].sort((a, b) => b.cur - a.cur || b.prev - a.prev || a.src.localeCompare(b.src));
+  list.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+  return { src, list, cur: src.reduce((t, o) => t + o.cur, 0), prev: src.reduce((t, o) => t + o.prev, 0), hit: src.reduce((t, o) => t + o.hit, 0), win: W };
 }
 // One high-level line per market from the three readings: the calendar's template, the weather, and lead demand.
 function mccSuggest(tplCode, w, trend) {
@@ -234,7 +247,59 @@ function mccWxLoad(names, force) {
       .then(() => { delete W.busy[k]; done(); });
   });
 }
-// ── view ─// ── view ─────────────────────────────────────────────────────────────────────
+// Leads / Bookings drill-down for one market (per Isaac, Dec 8: "make the leads a drilldown so I can see where the
+// leads are coming from in that market ... link those leads up ... add bookings ... make both columns a drilldown").
+// Two tabs on one sheet. Each: sources this fortnight against the last, then every record, newest first. A lead shows
+// whether it booked; a booking shows the lead it traces to. Phones and FieldRoutes customer numbers only, no names.
+function openMccDrill(o) {
+  const overlay = el('div', { class: 'modal-overlay' }), close = () => overlay.remove();
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  const modal = el('div', { class: 'card w-full p-0 my-8 overflow-hidden flex flex-col', 'data-mcc-drill': '1', style: { maxWidth: '860px', maxHeight: 'calc(100vh - 64px)' } });
+  overlay.append(modal);
+  const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
+  const TH = 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', TD = 'px-3 py-1.5 text-[11px]';
+  const pct = (a, b) => b >= MCC_LEAD_MIN_BASE ? ((a - b) / b >= 0 ? '+' : '\u2212') + Math.round(Math.abs((a - b) / b) * 100) + '%' : '—';
+  const md = (d) => { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+  const phone = (p) => { const s = String(p || '').replace(/\D/g, '').slice(-10); return s.length === 10 ? '(' + s.slice(0, 3) + ') ' + s.slice(3, 6) + '-' + s.slice(6) : (p || '—'); };
+  let tab = o.tab === 'books' ? 'books' : 'leads';
+  const render = () => {
+    modal.innerHTML = '';
+    const isL = tab === 'leads', rows = isL ? o.leads : o.books, D = mccBySource(rows || [], o.names, o.today), hitLbl = isL ? 'Booked' : 'From a lead';
+    const tabBtn = (k, label, n) => el('button', { class: 'px-3 py-1 text-[11px] font-semibold', 'data-mcc-drilltab': k, style: tab === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { tab = k; render(); } }, label + (n != null ? ' \u00b7 ' + n.toLocaleString() : ''));
+    const nL = o.leads ? mccBySource(o.leads, o.names, o.today).cur : null, nB = o.books ? mccBySource(o.books, o.names, o.today).cur : null;
+    modal.append(
+      el('div', { class: 'px-5 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h2', { class: 'text-lg font-bold' }, o.market),
+        el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, tabBtn('leads', 'Leads', nL), tabBtn('books', 'Bookings', nB)),
+        el('span', { class: 'text-[11px] tabular-nums', style: muted }, md(D.win.cur[0]) + ' \u2013 ' + md(D.win.cur[1]) + ', against ' + md(D.win.prev[0]) + ' \u2013 ' + md(D.win.prev[1])),
+        el('span', { class: 'flex-1' }), el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: close }, '\u00d7')),
+      el('div', { class: 'overflow-y-auto', style: { borderTop: '1px solid var(--border)' } },
+        !rows ? el('div', { class: 'p-5 text-[12px]', style: muted }, isL ? 'Leads have not loaded yet.' : 'FieldRoutes sales have not loaded yet.')
+        : !D.src.length ? el('div', { class: 'p-5 text-[12px]', style: muted }, 'Nothing in either fortnight.')
+        : el('div', {},
+          el('table', { class: 'w-full text-xs', 'data-mcc-drill-src': '1' },
+            el('thead', {}, el('tr', {}, el('th', { class: TH + ' text-left', style: muted }, 'Source'), ...['Last 14', 'Prior 14', 'Change', hitLbl].map(h => el('th', { class: TH + ' text-right', style: muted }, h)))),
+            el('tbody', {}, ...D.src.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+              el('td', { class: TD + ' font-semibold' }, r.src), el('td', { class: TD + ' text-right tabular-nums font-bold' }, r.cur.toLocaleString()), el('td', { class: TD + ' text-right tabular-nums', style: muted }, r.prev.toLocaleString()),
+              el('td', { class: TD + ' text-right tabular-nums', style: muted }, pct(r.cur, r.prev)), el('td', { class: TD + ' text-right tabular-nums' }, r.cur ? r.hit + ' of ' + r.cur : '—'))),
+              el('tr', { class: 'border-t', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)' } },
+                el('td', { class: TD + ' font-black' }, 'Total'), el('td', { class: TD + ' text-right tabular-nums font-black' }, D.cur.toLocaleString()), el('td', { class: TD + ' text-right tabular-nums' }, D.prev.toLocaleString()),
+                el('td', { class: TD + ' text-right tabular-nums' }, pct(D.cur, D.prev)), el('td', { class: TD + ' text-right tabular-nums' }, D.cur ? D.hit + ' of ' + D.cur : '—')))),
+          el('div', { class: 'px-3 pt-4 pb-1 text-[10px] uppercase tracking-wider font-semibold', style: muted }, (isL ? 'Leads' : 'Bookings') + ' in the last 14 days'),
+          el('table', { class: 'w-full text-xs', 'data-mcc-drill-list': '1' },
+            el('thead', {}, el('tr', {}, ...(isL ? ['Date', 'Source', 'Phone', 'Booked'] : ['Sold', 'Customer', 'Plan', 'Source', 'Rep', 'Lead it came from']).map(h => el('th', { class: TH + ' text-left', style: muted }, h)))),
+            el('tbody', {}, ...D.list.slice(0, 400).map(x => { if (isL) { const l = x.lead || {}, s = (o.books || []).find(b => b.sale && b.sale._mklLead === l);
+                return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD + ' tabular-nums whitespace-nowrap' }, md(x.d)), el('td', { class: TD }, x.src), el('td', { class: TD + ' tabular-nums whitespace-nowrap' }, phone(l.p)),
+                  el('td', { class: TD }, s ? el('span', { style: { color: 'var(--ok)', fontWeight: '700' } }, 'Booked ' + md(s.d) + ' \u00b7 #' + (s.sale.customer_id || '')) : el('span', { style: subtle }, 'Not yet'))); }
+              const r = x.sale || {}, L = r._mklLead;
+              return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD + ' tabular-nums whitespace-nowrap' }, md(x.d)), el('td', { class: TD + ' tabular-nums' }, '#' + (r.customer_id || '')), el('td', { class: TD }, r.subscription || '—'), el('td', { class: TD }, x.src),
+                el('td', { class: TD }, String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : r.sold_by) : '—'),
+                el('td', { class: TD }, L ? (L.prov || 'Lead') + ' \u00b7 ' + md(L.d) : el('span', { style: subtle }, 'No lead found'))); }))),
+          D.list.length > 400 ? el('div', { class: 'px-3 py-2 text-[11px]', style: muted }, 'Showing the newest 400 of ' + D.list.length.toLocaleString() + '.') : null)));
+  };
+  render();
+  document.body.append(overlay);
+}
+// ── view ─────────────────────────────────────────────────────────────────────
 function mktgCalendarView() {
   const year = Number(typeof _mktgYearSel === 'function' ? _mktgYearSel() : new Date().getFullYear());
   const canEdit = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
@@ -345,7 +410,7 @@ function mktgCalendarView() {
     if (b) deals.unshift({ id: m[0], code: b.code, from: null, to: null, who: m[2] || 'Launch now', name: ({ rodent: 'Rodent', mosquito: 'Mosquito', termite: 'Termite', pest: 'Pest' }[b.code]) + ' Deal', adhoc: true }); }
   const deal = deals.find(d => d.id === state._mccDeal) || deals.find(d => !d.adhoc) || deals[0] || null;
   const copyCard = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-copy': '1' }, ...(() => {
-    if (!deal) return [el('div', { class: 'p-4' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'), el('div', { class: 'text-[11px] mt-1', style: muted }, 'No promotions on the calendar yet.'))];
+    if (!deal) return [el('div', { class: 'p-4' }, el('h3', { class: 'text-sm font-bold' }, 'Promotions'), el('div', { class: 'text-[11px] mt-1', style: muted }, 'No promotions on the calendar yet.'))];
     const ends = deal.adhoc ? '' : PER[deal.to][2], when = deal.adhoc ? 'launch now' : PER[deal.from][1] + ' – ' + ends;
     // A launch-early deal keeps its edits by bundle, whichever market opened it.
     const cid = deal.adhoc ? 'now:' + deal.code : deal.id, mine = (C.copy && C.copy[cid]) || {};
@@ -367,7 +432,7 @@ function mktgCalendarView() {
       t.value = l.text; setTimeout(() => fit(t), 0); return t; };
     const all = deal.name + ' (' + when + ', ' + deal.who + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
     return [
-      el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'),
+      el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Promotions'),
         el('select', { 'data-mcc': 'deal', class: 'rounded-md border cursor-pointer', title: 'Pick a promotion from the calendar',
           style: Object.assign({ padding: '0 8px', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', fontWeight: '600', maxWidth: '100%' }, BOX),
           onchange: (e) => { state._mccDeal = e.target.value; mountApp(); } },
@@ -388,7 +453,15 @@ function mktgCalendarView() {
   const wxCard = (() => {
     const W = _mccWxStore(), _today = new Date(), nowIdx = mccPeriodNow(_today), named = C.markets.filter(m => m.n);
     if (typeof ghlLoadLeads === 'function' && state._ghl === undefined) ghlLoadLeads().then(() => { if (state.view === 'reporting' && state.reportingSubTab === 'marketing' && state._mktSub === 'calendar') mountApp(); }, () => {});
-    const _leads = (() => { try { const L = typeof ghlLeads === 'function' ? ghlLeads() : null; return L && L.leads ? L.leads : null; } catch (e) { return null; } })();
+    // Leads and bookings as the Marketing dashboard counts them, so a number here is the number there.
+    const AL = (() => { try { return typeof mkpAllLeads === 'function' ? mkpAllLeads() : null; } catch (e) { return null; } })();
+    const WIN = mccWindows(_today);
+    const _sales = (() => { try { if (typeof mklMonth !== 'function' || !(state.reportingSubscriptions || []).length) return null;
+      const yms = [...new Set([WIN.prev[0], WIN.prev[1], WIN.cur[0], WIN.cur[1]].map(d => d.slice(0, 7)))]; return yms.flatMap(ym => mklMonth(ym).sales || []); } catch (e) { return null; } })();
+    // A lead "booked" when a booking traces back to it (the dashboard's link: the person's latest lead on or before the sold date).
+    const _bookedLeads = new Set((_sales || []).map(r => r._mklLead).filter(Boolean));
+    const _leads = AL && AL.leads ? AL.leads.map(l => ({ d: l.d, market: l.market, src: l.prov === 'Unmapped' ? 'Unmapped source' : l.prov, hit: _bookedLeads.has(l), lead: l })) : null;
+    const _books = _sales ? _sales.map(r => ({ d: String(r.sold_date || '').slice(0, 10), market: r.office_name, src: typeof _mklSaleChannel === 'function' ? _mklSaleChannel(r) : String(r.subscription_source || ''), hit: !!r._mklLead, sale: r })) : null;
     const pctTxt = (p) => (p >= 0 ? '+' : '\u2212') + Math.round(Math.abs(p) * 100) + '%', pctCol = (p) => p >= MCC_LEAD_MOVE ? 'var(--ok)' : p <= -MCC_LEAD_MOVE ? '#DC2626' : 'var(--text-muted)';
     mccWxLoad(named.map(m => m.n));
     const deg = (v) => v == null ? '—' : Math.round(v) + '\u00b0';
@@ -400,7 +473,13 @@ function mktgCalendarView() {
     const chip = (F, tip) => el('span', { class: 'rounded-md px-2 py-0.5 font-semibold whitespace-nowrap', title: tip || '', style: { fontSize: '10px', background: F ? F[2] : 'transparent', color: 'var(--text)' } }, F ? F[1] : '—');
     const FOCUS_OF = { rodent: 'PR', mosquito: 'PM' };
     const rowOf = (m) => { const k = _mccWxKey(m.n), rec = W.by[k] || {}, w = rec.w || null, F = MCC_FOCUS.find(f => f[0] === m.f[nowIdx]), trig = mccWxTriggers(w)[0] || null;
-      const T = _leads ? mccLeadTrend(_leads, [m.n].concat(m.sats || []), _today) : null;
+      const names = [m.n].concat(m.sats || []), T = _leads ? mccLeadTrend(_leads, names, _today) : null, B = _books ? mccLeadTrend(_books, names, _today) : null;
+      const numCell = (key, X, loaded, what) => el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', ['data-mcc-' + key]: k, style: { paddingRight: '12px' } },
+        !X || !X.any ? el('span', { style: subtle }, loaded ? 'None matched' : '—')
+          : el('button', { class: 'inline-flex items-baseline underline', style: { columnGap: '6px', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '3px' }, title: 'See where ' + m.n + '\u2019s ' + what + ' came from',
+              onclick: () => openMccDrill({ market: m.n, names, tab: key, leads: _leads, books: _books, today: _today }) },
+              el('span', { class: 'font-bold' }, X.cur.toLocaleString()),
+              X.pctPrev != null ? el('span', { style: { color: X.rel != null ? pctCol(X.rel) : 'var(--text-muted)' } }, pctTxt(X.pctPrev) + ' vs prior 14') : null));
       const wCode = trig ? FOCUS_OF[trig.bundle] : 'P', WF = MCC_FOCUS.find(f => f[0] === wCode);
       const says = !MCC_COORDS[k] ? el('span', { style: subtle }, 'No forecast for this market')
         : !w ? el('span', { style: subtle }, W.busy[k] ? 'Loading\u2026' : rec.err ? 'Forecast unavailable' : 'Loading\u2026')
@@ -412,12 +491,7 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, ...(w ? ['Low ', el('span', { class: 'font-bold', 'data-mcc-temp': 'lo', style: { color: mccWxTempColor(w.lo) } }, deg(w.lo)), ' \u00b7 High ', el('span', { class: 'font-bold', 'data-mcc-temp': 'hi', style: { color: mccWxTempColor(w.hi) } }, deg(w.hi))] : ['—'])),
         el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, chip(F, PER[nowIdx][0] + ' on the calendar')),
         el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '12px' } }, says),
-        el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', 'data-mcc-leads': k, style: { paddingRight: '12px' },
-          title: T && T.any ? 'Last ' + MCC_LEAD_DAYS + ' days: ' + T.cur + ' \u00b7 the ' + MCC_LEAD_DAYS + ' days before: ' + T.prev + ' \u00b7 whole company: ' + T.allCur + ' against ' + T.allPrev : '' },
-          ...(!T || !T.any ? [el('span', { style: subtle }, _leads ? 'No leads matched' : '—')] : [el('span', { class: 'font-bold' }, T.cur.toLocaleString()),
-            // The "(company +8%)" beside it is gone (per Isaac, Dec 8). The change is still coloured by how the market
-            // moved against the company, and the company's numbers are in the hover text and the suggestion.
-            T.pctPrev != null ? el('span', { style: { color: T.rel != null ? pctCol(T.rel) : 'var(--text-muted)', marginLeft: '6px' } }, pctTxt(T.pctPrev) + ' vs prior 14') : null])),
+        numCell('leads', T, !!_leads, 'leads'), numCell('books', B, !!_books, 'bookings'),
         el('td', { class: 'py-2 text-[11px]', 'data-mcc-suggest': k, style: { paddingRight: '16px', minWidth: '240px' } }, mccSuggest(m.f[nowIdx], w, T && T.any ? T : null))); };
     return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather and demand'),
@@ -425,7 +499,7 @@ function mktgCalendarView() {
         last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
-        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Leads \u00b7 ' + MCC_LEAD_DAYS + ' days', 'Pest AI leads in this market over the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before, with the whole company\u2019s change over the same days beside it'], ['Suggestion']].map((h, i) =>
+        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Leads \u00b7 ' + MCC_LEAD_DAYS + ' days', 'Pest AI leads in this market over the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before. Click a number for where they came from.'], ['Bookings \u00b7 ' + MCC_LEAD_DAYS + ' days', 'FieldRoutes new sales (Office Staff, initial booked or done) sold in this market over the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before. Click a number for where they came from.'], ['Suggestion']].map((h, i) =>
           el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
         el('tbody', {}, ...named.map(rowOf)))));
   })();

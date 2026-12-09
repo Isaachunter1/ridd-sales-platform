@@ -162,7 +162,7 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
 
 // ── Content Calendar (Dec 8 2026): the bundle sentence, deadlines, deal names, ad copy and the weather triggers ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccPeriodNow, MCC_COORDS };')({});
+const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccBySource, mccWindows, mccPeriodNow, MCC_COORDS };')({});
 test('content calendar: a bundle reads the way it is advertised, at $39', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
   assert.equal(C.price, 39); assert.equal(C.regular, 199);
@@ -250,9 +250,9 @@ test('content calendar: lead demand is the last 14 days against the 14 before, r
   // satellites count with their market; a small base gives a count and no percentage
   const C = CAL.mccLeadTrend(leads, ['Charleston', 'Savannah'], today); assert.equal(C.cur, 3); assert.equal(C.pctPrev, null); assert.equal(C.rel, null);
   assert.equal(CAL.mccLeadTrend(leads, ['Joplin'], today).any, false);
-  // the office named in the lead's source wins over the office its ZIP belongs to; no source office falls back to the ZIP's
-  const src = [{ d: iso(1), office: 'RALEIGH', srcOffice: 'Fort Myers' }, { d: iso(2), office: null, srcOffice: 'Fort Myers' }, { d: iso(3), office: 'Fort Myers', srcOffice: null }];
-  assert.equal(CAL.mccLeadTrend(src, ['Fort Myers'], today).cur, 3); assert.equal(CAL.mccLeadTrend(src, ['Raleigh'], today).cur, 0);
+  // a row's own market (the dashboard's lead list, a booking's office) is what is matched; `office` is the older field
+  const mkt = [{ d: iso(1), market: 'Fort Myers' }, { d: iso(2), market: 'FORT MYERS' }, { d: iso(3), office: 'Fort Myers' }, { d: iso(3), market: 'Raleigh', office: 'Fort Myers' }];
+  assert.equal(CAL.mccLeadTrend(mkt, ['Fort Myers'], today).cur, 3);
   assert.equal(CAL.mccLeadTrend(null, ['Raleigh'], today), null);
 });
 test('content calendar: the suggestion reads the template, the weather and the leads together', () => {
@@ -266,4 +266,16 @@ test('content calendar: the suggestion reads the template, the weather and the l
   // up 25% when the whole company is up 25% is the ramp, not this market: nothing said
   assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.25, pctAll: 0.25, rel: 0 }), 'Stay on Pest + Rodent.');
   assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: null, pctAll: 0.25, rel: null }), 'Stay on Pest + Rodent.');
+});
+test('content calendar: the drill-down splits one market by source, this fortnight against the last', () => {
+  const today = new Date(2026, 11, 8), iso = (off) => { const d = new Date(2026, 11, 8 - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  assert.deepEqual(CAL.mccWindows(today), { cur: ['2026-11-25', '2026-12-08'], prev: ['2026-11-11', '2026-11-24'] });
+  const rows = [{ d: iso(0), market: 'Raleigh', src: 'Facebook', hit: true }, { d: iso(3), market: 'Raleigh', src: 'Facebook' }, { d: iso(13), market: 'Raleigh', src: 'Google Ads', hit: true },
+    { d: iso(14), market: 'Raleigh', src: 'Facebook', hit: true }, { d: iso(27), market: 'Raleigh', src: 'DoLead' }, { d: iso(28), market: 'Raleigh', src: 'Facebook' },   // 28 days back is outside both
+    { d: iso(1), market: 'Atlanta', src: 'Facebook' }, { d: iso(2), market: 'Raleigh' }, null];
+  const D = CAL.mccBySource(rows, ['Raleigh'], today);
+  assert.deepEqual(D.src.map(r => [r.src, r.cur, r.prev, r.hit]), [['Facebook', 2, 1, 1], ['Google Ads', 1, 0, 1], ['Unknown', 1, 0, 0], ['DoLead', 0, 1, 0]]);
+  assert.deepEqual([D.cur, D.prev, D.hit], [4, 2, 2]);
+  assert.deepEqual(D.list.map(r => r.d), [iso(0), iso(2), iso(3), iso(13)]);   // this fortnight only, newest first
+  assert.deepEqual(CAL.mccBySource(rows, ['Joplin'], today).src, []);
 });

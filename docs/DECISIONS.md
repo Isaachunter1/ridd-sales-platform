@@ -2120,3 +2120,11 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Content Calendar leads: "(company …)" removed from the column
 - Per Isaac. The Leads column shows the count and the change against the prior 14 days only. The change keeps its colour from how the market moved against the company (green 20 points ahead, red 20 behind, grey otherwise); the company's own numbers are in the hover text and in the suggestion when it speaks.
+
+## 2026-12-08 — Content Calendar: leads and bookings by market, each with a drill-down; "Ad copy" is "Promotions"
+- Per Isaac: "make the leads a drilldown so I can see where the leads are coming from in that market. And then if you can link those leads up. You could also add bookings which is in FieldRoutes. Make both columns a drilldown."
+- **Leads now use the Marketing dashboard's own lead list** (`mkpAllLeads`): Pest AI opportunities, one per person per 30 days, current customers and not-a-lead sources out, and the market read from the "Channel | Office" source label first, then the ZIP's office. That is the rule Isaac described, it already existed for the dashboard, and using it means a lead count here is the same count there. The `srcOffice` field added to the contact-level list earlier the same day is removed again.
+- **Bookings · 14 days** (new column): the dashboard's new sales (`mklMonth`: Office Staff, initial booked or done, renewals and upsells out) by sold date and office, last 14 days against the 14 before, coloured against the company's change like leads.
+- **Drill-down**: clicking either number opens one sheet for that market with Leads and Bookings tabs. Each tab: a by-source table (last 14, prior 14, change, and how many link) and every record from the last 14 days, newest first. A lead row says whether it booked (date and FieldRoutes customer number); a booking row shows its customer number, plan, source, rep and the lead it traces to, or "No lead found". The link is the dashboard's existing one: a sale's latest lead on its phone or email on or before the sold date, back 180 days. Phones and customer numbers only, no customer names.
+- The card that was "Ad copy" is titled "Promotions" (per Isaac).
+- Tested with stand-in leads and sales in the dashboard's shapes; not yet seen against production data.
