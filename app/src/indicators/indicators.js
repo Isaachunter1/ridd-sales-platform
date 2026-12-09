@@ -12717,7 +12717,9 @@ function scorecardAutoMetric(profileId, metricId, periodKey) {
 //     a 100%-only indicator therefore scores 100 at 100% and its percent × 0.75 short of it;
 //   · the Indicators score is the plain average of the indicators that have sales behind them;
 //   · inside Call Audits the call audit is 60% and the accuracy check 40% (the 30 / 20 they were worth apart).
-const SCORECARD_INDICATORS_FROM = '2027-01';
+// Starts with DECEMBER 2026's scorecard, the one reviewed in January 2027 (per Isaac, Dec 9 2026: "january 2027's review for
+// december works just so we can start the new year doing it the new way"). It was '2027-01' (Claude's assumption) until then.
+const SCORECARD_INDICATORS_FROM = '2026-12';
 const SCORECARD_INDICATOR_WEIGHTS = { close_pct: 0.35, audit: 0.30, indicators: 0.25, attendance: 0.10 };
 const SCORECARD_AUDIT_CALL_SHARE = 0.6;
 // Same lines as the TV board tiles (app/src/competitions/tv-board.js, band()): red under `red`, green at `green`

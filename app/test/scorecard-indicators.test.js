@@ -15,8 +15,8 @@ const LOY = { name: 'Loyalty', metrics: IS.metrics.map(m => m.id === 'close_pct'
 
 test('template: months before January 2027 and Loyalty are untouched; Inside Sales gets Indicators at 35 / 30 / 25 / 10', () => {
   const M = make();
-  assert.equal(M.SCORECARD_INDICATORS_FROM, '2027-01');
-  assert.strictEqual(M.scorecardTplFor(IS, '2026-12'), IS); assert.strictEqual(M.scorecardTplFor(IS, '2026-11'), IS); assert.strictEqual(M.scorecardTplFor(LOY, '2027-03'), LOY);
+  assert.equal(M.SCORECARD_INDICATORS_FROM, '2026-12');   // December 2026's scorecard, reviewed in January 2027, is the first on the new template
+  assert.strictEqual(M.scorecardTplFor(IS, '2026-11'), IS); assert.strictEqual(M.scorecardTplFor(IS, '2026-10'), IS); assert.notStrictEqual(M.scorecardTplFor(IS, '2026-12'), IS); assert.strictEqual(M.scorecardTplFor(LOY, '2027-03'), LOY);
   const t = M.scorecardTplFor(IS, '2027-01');
   assert.deepEqual(t.metrics.map(m => [m.id, m.weight]), [['close_pct', 0.35], ['audit', 0.30], ['indicators', 0.25], ['attendance', 0.10]]);
   assert.equal(t.metrics[2].source, 'indicators'); assert.equal(Math.round(t.metrics.reduce((a, m) => a + m.weight, 0) * 100), 100);
@@ -53,7 +53,7 @@ test('a rep month, by the TV board rules', () => {
   assert.equal(Math.round(s.signedPct * 10) / 10, 66.7); assert.equal(Math.round(s.autoPayPct * 10) / 10, 66.7);   // new sales, one-time in, renewal out
   assert.deepEqual([s.renewal.n, s.renewal.revenue, s.renewal.acv, s.renewal.avgMonthly, s.renewal.signedPct, s.renewal.autoPayPct], [1, 600, 600, 50, 100, 100]);   // renewals: their own numbers
   const I = M.scorecardIndicators('a', '2027-01'); assert.ok(I.loaded && I.score > 0 && I.score < 100);
-  assert.equal(M.scorecardIndicators('a', '2026-12'), null);                       // not an Indicators month
+  assert.equal(M.scorecardIndicators('a', '2026-11'), null);                       // not an Indicators month
   assert.equal(M.scorecardIndicators('nobody', '2027-01').score, null);            // no sales: nothing to score
   const N = make(pool, { notLoaded: true }).scorecardIndicators('a', '2027-01'); assert.equal(N.loaded, false); assert.equal(N.score, null);   // never scored from half the data
 });

@@ -2805,3 +2805,15 @@ How each actual is read (the plan's own definitions; from mklMonth, the year bef
 - Marketing spend ÷ new revenue → the inverse of the ROAS line
 - Wages / Incentives → the Spend tab's wages and incentives ÷ new revenue, over the months that have them
 A dash means that data is not loaded for last year. Nothing in the plan's math changed.
+
+## 2026-12-09 — The Indicators scorecard starts with December 2026 (reviewed in January 2027)
+
+Isaac: "january 2027's review for december works just so we can start the new year doing it the new way". So
+`SCORECARD_INDICATORS_FROM` is '2026-12' (it was '2027-01', Claude's assumption). Inside Sales' December 2026 scorecard
+is Close 35 / Call Audits 30 (call audit and accuracy check, 60 / 40) / Indicators 25 / Attendance 10. November 2026
+and earlier are untouched; Loyalty is unchanged.
+Effect now: a December scorecard already part-filled shows a different running number than it did this morning (the
+accuracy checks logged in December count inside Call Audits, and Indicators comes in from December's sales). A
+December scorecard that was already LOCKED keeps the score saved with it until it is re-opened.
+Still Claude's assumptions, not yet confirmed: the 60 / 40 blend, 100 at green and 75 at the red line, and scoring
+Signed agreement.
