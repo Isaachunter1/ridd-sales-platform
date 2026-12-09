@@ -2421,3 +2421,6 @@ NOT BUILT YET: the timeline with dates above the cards. Isaac asked for mockups 
 
 ## 2026-12-09 — Competitions: the posters sit on a timeline (dates on one rail)
 Per Isaac, after three mockups: "i like the dates on a rail but just have one rail across the top is all we need." On all three tabs the row of posters has one rail across its top: each poster's start date above it and a dot on the rail in its colour. The rail is dark up to today and faint after; a finished or live competition has a filled dot, one still to come a hollow one; the live one's date reads "· now". The off-calendar row has no rail. On a narrow screen the posters wrap and the rail continues on each line.
+
+## 2026-12-09 — Competitions: the annual prize sits on its own row, off the date rail
+Per Isaac ("golden phone should be on the next row down cause thats not on the date rail its just an annual competition"; "same would go for loyalty royalty"): Golden Phone (Inside Sales) and Loyalty Royalty (Loyalty) are no longer the last card on the timeline. Each is a card on a row of its own under it, labelled "All year".

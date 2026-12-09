@@ -1039,7 +1039,10 @@ function officeCompsCalendar() {
     hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next')) : null,
     hero, rmTable,
     eyebrow((hero ? '02' : '01') + ' / All competitions'),
-    compTimelineRow(items.map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }),
+    compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }),
+    // The annual prize is not a date on the rail, so it sits on the next row down (per Isaac, Dec 9).
+    eyebrow((hero ? '03' : '02') + ' / All year'),
+    el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 220px))', gap: '10px', minWidth: '0', padding: '0 5px 5px' } }, tile(annual)),
     detail);
 }
 
