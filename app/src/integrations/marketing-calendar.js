@@ -415,8 +415,9 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', 'data-mcc-leads': k, style: { paddingRight: '12px' },
           title: T && T.any ? 'Last ' + MCC_LEAD_DAYS + ' days: ' + T.cur + ' \u00b7 the ' + MCC_LEAD_DAYS + ' days before: ' + T.prev + ' \u00b7 whole company: ' + T.allCur + ' against ' + T.allPrev : '' },
           ...(!T || !T.any ? [el('span', { style: subtle }, _leads ? 'No leads matched' : '—')] : [el('span', { class: 'font-bold' }, T.cur.toLocaleString()),
-            T.pctPrev != null ? el('span', { style: { color: 'var(--text-muted)', marginLeft: '6px' } }, pctTxt(T.pctPrev) + ' vs prior 14') : null,
-            T.rel != null ? el('span', { style: { color: pctCol(T.rel), marginLeft: '6px' } }, '(company ' + pctTxt(T.pctAll) + ')') : null])),
+            // The "(company +8%)" beside it is gone (per Isaac, Dec 8). The change is still coloured by how the market
+            // moved against the company, and the company's numbers are in the hover text and the suggestion.
+            T.pctPrev != null ? el('span', { style: { color: T.rel != null ? pctCol(T.rel) : 'var(--text-muted)', marginLeft: '6px' } }, pctTxt(T.pctPrev) + ' vs prior 14') : null])),
         el('td', { class: 'py-2 text-[11px]', 'data-mcc-suggest': k, style: { paddingRight: '16px', minWidth: '240px' } }, mccSuggest(m.f[nowIdx], w, T && T.any ? T : null))); };
     return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather and demand'),

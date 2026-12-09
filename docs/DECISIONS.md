@@ -2117,3 +2117,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Isaac asked whether the lead count was matched on the GoHighLevel source ("channel | Office"). It was not: a lead's office came only from its ZIP (the office with the most FieldRoutes customers in that ZIP), so a lead in a ZIP with no customers yet, common in new markets, belonged to no market.
 - The Content Calendar's lead count now takes the office from the lead's source label when it names one (the text after the last "|", last attribution first, then the contact source), and falls back to the ZIP's office. Leads from before Pest AI's Nov 19 rename have no office in the label and still go by ZIP.
 - Only the calendar reads the new `srcOffice` field. The Marketing dashboard, CAC and every other lead-by-office number still use the ZIP office, unchanged.
+
+## 2026-12-08 — Content Calendar leads: "(company …)" removed from the column
+- Per Isaac. The Leads column shows the count and the change against the prior 14 days only. The change keeps its colour from how the market moved against the company (green 20 points ahead, red 20 behind, grey otherwise); the company's own numbers are in the hover text and in the suggestion when it speaks.
