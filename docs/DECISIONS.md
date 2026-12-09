@@ -2411,3 +2411,10 @@ Per Isaac: "lets get rid of the built to break records view. Lets follow the sam
 - Technicians: the same page, reading "No competitions yet." until their list comes in.
 - From the poster, on all three tabs: the display face set large and tight for names, numbered mono labels ("01 / Live now", "02 / All competitions"), mono dates and chips, square corners.
 - Sales-rep posters take their colours from a fixed list in calendar order (they have no colours of their own).
+
+## 2026-12-09 — Sales Rep competitions: the big card fast-forwards to next year; off-calendar ones are posters on their own row
+Per Isaac ("the big card for sales reps should still fast forward to the next competition in 2027 then. Also the off calendar competitions you can still have has cards just on its own row").
+- A competition whose dates have all passed, with nothing later set in Settings → Competitions, is shown at its last dates moved on 52 weeks (same weekday), marked "est." — so once the season is over the page shows next year's line-up and the big card is the first one coming (Genesis, May 3 2027 est.). The estimate goes away as soon as real dates are set. Nothing is written to the schedule.
+- Off-calendar competitions (admins only, as before) are posters on a row of their own.
+- The posters are in date order.
+NOT BUILT YET: the timeline with dates above the cards. Isaac asked for mockups first.

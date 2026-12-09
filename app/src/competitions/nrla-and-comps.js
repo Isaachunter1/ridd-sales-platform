@@ -3782,21 +3782,26 @@ function viewNrlaPublic() {
     const windowOf = (c) => { if (c.oc && c.occ) return { start: day0(c.occ.start), end: day0(c.occ.end) };
       const cfg = (typeof compScheduleStore === 'function' ? compScheduleStore() : {})[c.id]; if (!cfg || !cfg.start || typeof compOccurrences !== 'function') return null;
       const occ = compOccurrences(cfg).map(o => ({ start: day0(o.start), end: day0(o.end) })); if (!occ.length) return null;
-      return occ.find(o => o.start <= today0 && today0 <= o.end) || occ.filter(o => o.start > today0)[0] || occ.filter(o => o.end < today0).slice(-1)[0] || null; };
+      const hit = occ.find(o => o.start <= today0 && today0 <= o.end) || occ.filter(o => o.start > today0)[0]; if (hit) return hit;
+      // Its dates have all passed and nothing later is set (per Isaac, Dec 9: "the big card for sales reps should still
+      // fast forward to the next competition in 2027"): the last time it ran, moved on a whole number of years of 52
+      // weeks so it starts on the same weekday. Marked est: an estimate until next year's dates are set in Settings.
+      const last = occ[occ.length - 1], shift = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 364 * k); let k = 1; while (shift(last.start, k) <= today0 && k < 6) k++;
+      return { start: shift(last.start, k), end: shift(last.end, k), est: true }; };
     const items = landingComps.map((c, i) => { const w = windowOf(c), live = !!(w && w.start <= today0 && today0 <= w.end), upcoming = !!(w && w.start > today0), done = !!(w && w.end < today0);
-      return { c, w, live, upcoming, done, color: PAL[i % PAL.length], dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() : 'Dates not set',
+      return { c, w, live, upcoming, done, color: PAL[i % PAL.length], est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
         status: live ? 'LIVE' : upcoming ? 'UPCOMING' : done ? 'FINAL' : '' }; });
     const heroIt = items.find(x => x.live) || items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] || null;
     const onColor = (t, strong) => el('span', { class: 'px-1.5 py-0.5 font-bold whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
     const hero = heroIt ? (() => { const x = heroIt, n = x.live ? 0 : Math.round((x.w.start - today0) / 864e5), total = Math.round((x.w.end - x.w.start) / 864e5) + 1, at = Math.round((today0 - x.w.start) / 864e5) + 1;
       return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: '0' } },
-        el('span', { class: 'self-start' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
+        el('span', { class: 'self-start', title: x.est ? 'Next year’s dates are not set yet. These are this year’s, moved on a year. Set them in Settings → Competitions.' : '' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
         el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.c.name),
         el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates),
         el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
     const tile = (x) => el('div', { 'data-comp-tile': x.c.id, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', background: x.color, color: '#FFFFFF', opacity: x.done ? '.45' : '1', boxShadow: x.live ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px ' + x.color : undefined } },
       el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '118px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
-        el('span', { class: 'self-start' }, onColor(x.status || (heroIt && heroIt.c.id === x.c.id ? 'UP NEXT' : 'NO DATES'), x.live)),
+        el('span', { class: 'self-start' }, onColor(x.off ? 'OFF-CALENDAR' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
         el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
         el('span', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates)),
       isAdmin && repTypeTab === 'Sales Reps' ? el('button', { type: 'button', 'aria-pressed': isFav(x.c) ? 'true' : 'false', class: 'absolute', style: { top: '8px', right: '8px', fontSize: '15px', lineHeight: '1', color: '#FFFFFF', opacity: isFav(x.c) ? '1' : '.6' },
@@ -3806,10 +3811,12 @@ function viewNrlaPublic() {
       hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next') + ' \u00b7 ' + repTypeTab) : null,
       hero,
       eyebrow((hero ? '02' : '01') + ' / All competitions' + (hero ? '' : ' \u00b7 ' + repTypeTab)),
-      items.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '10px', minWidth: '0', padding: '5px' } }, ...items.map(tile))
+      items.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '10px', minWidth: '0', padding: '5px' } }, ...items.slice().sort((a, b) => (a.w ? +a.w.start : Infinity) - (b.w ? +b.w.start : Infinity)).map(tile))
         : el('div', { class: 'card p-6 text-sm', style: muted }, 'No competitions yet.'),
-      oneOffs.length && isAdmin ? el('div', { class: 'flex items-center gap-3 flex-wrap mt-2' }, eyebrow((hero ? '03' : '02') + ' / Off-calendar'),
-        ...oneOffs.map(c => el('button', { type: 'button', class: 'px-3 py-1.5 text-[11px] font-bold uppercase', style: Object.assign({ border: '2px solid var(--text)', letterSpacing: '.08em' }, MONOF), onclick: () => open(c.id) }, c.name))) : null));
+      // Off-calendar competitions: posters too, on a row of their own (per Isaac, Dec 9). Admins only, as before.
+      oneOffs.length && isAdmin ? eyebrow((hero ? '03' : '02') + ' / Off-calendar') : null,
+      oneOffs.length && isAdmin ? el('div', { 'data-comp-offcal': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 190px))', gap: '10px', minWidth: '0', padding: '5px' } },
+        ...oneOffs.map(c => tile({ c, off: true, live: false, done: false, color: '#2B2F38', dates: '', status: '' }))) : null));
     return wrap;
   }
   const backBtn = el('button', {
