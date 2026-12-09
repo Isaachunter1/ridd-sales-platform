@@ -729,27 +729,91 @@ function riddmasScore(rows, repIds, days, todayIso, rcOf) {
       return { need: T.need, money: !!T.money, v, vS, st }; });
     return { rep, cells, rc, rcPending, hits }; });
 }
+// Every board's sales: the Office Staff pool (FieldRoutes sales + add-on tickets), by created day inside the window,
+// initial pending or serviced, cancelled / NSF / not payable / reschedule / rejected out. One record per sale:
+// { rep, day, svc, src, cust, months, rev, init, ren, ots, addon, pest, combo, serviced }. loaded false until the
+// FieldRoutes sales set is in, so a board is never drawn from half the data.
+function officeCompSales(fromIso, toIso) {
+  if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return { loaded: false, rows: [] };
+  const pool = dashboardSales() || []; if (!warRoomCrmSales().length) return { loaded: false, rows: [] };
+  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+  const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null; return d && !isNaN(d) ? officeCompIso(d) : String(s.sold_date || '').slice(0, 10); };
+  const svcOf = (s) => String(s._crmService || s.crm_subscription || (s.service_type_id != null && typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, s.service_type_id) : '') || '');
+  const srcOf = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return String((o && o.name) || s._crmSource || s.source || ''); };
+  const pestOut = typeof pestInitialExclRe === 'function' ? pestInitialExclRe() : /sentricon|german roach|interior flea/i;
+  // Mosquito add-ons by customer and day: the add_ons table, and the upsell sales rows the add-ons sync logs.
+  const mosq = new Set();
+  for (const a of ((Array.isArray(state.addOns) && state.addOns.length) ? state.addOns : (state._tvAddOns || []))) if (a && /mosquito/i.test(String(a.service_name || '')) && a.customer_id != null) mosq.add(String(a.customer_id) + '|' + String(a.added_at || '').slice(0, 10));
+  const kept = pool.filter(s => { if (!s || !s.rep_id || EXCL.has(s.audit_status) || (typeof saleHasAppt === 'function' && !saleHasAppt(s))) return false; const d = dayOf(s); return d >= fromIso && d <= toIso; });
+  for (const s of kept) if (s.sale_kind === 'upsell' && /mosquito/i.test(svcOf(s)) && s.customer_number != null) mosq.add(String(s.customer_number) + '|' + dayOf(s));
+  const rows = kept.map(s => { const svc = svcOf(s), day = dayOf(s), addon = s.sale_kind === 'upsell', ren = s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
+    const ots = s._crm ? (!/sentricon/i.test(svc) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
+    return { rep: s.rep_id, day, svc, src: srcOf(s), cust: s.customer_number != null ? String(s.customer_number) : '', addon, ren, ots, months: Number(s.contract_months) || 0, rev: Number(s.revenue_amount) || 0, init: Number(s.initial_amount) || 0,
+      pest: !addon && !ren && !pestOut.test(svc), combo: !addon && !ots && /pest|rodent/i.test(svc) && s.customer_number != null && mosq.has(String(s.customer_number) + '|' + day),
+      serviced: s._crm ? !!s._crmServiced : !!(s.crm_serviced_at || /^completed$/i.test(String(s.crm_initial_status || '').trim())) }; });
+  return { loaded: true, rows };
+}
+// Inside Sales reps on a board: everyone active now, plus anyone with an office role who sold inside the window.
+function officeCompReps(rows) { const sold = new Set((rows || []).map(r => r.rep));
+  return (state.allProfiles || []).filter(p => p && ['rep_office', 'rep_office_lead'].includes(String(p.role || '')) && (p.is_active !== false || sold.has(p.id))); }
+// ── A leaderboard for each of the other competitions (per Isaac, Dec 9: "try to wire up a leaderboard for each
+// competition as best as you can and ill take a look at each"; RIDDTOPIA is left alone, it is being replaced) ──
+// Inside Sales only. Everything is read from the sales above; nothing here pays anyone. What each one shows is
+// Claude's reading of the card, for Isaac to check:
+//   RIDD MADNESS    new revenue by week and in all, rep by rep. Teams of two and close % are not in it.
+//   LAS RIDDAS      each week's multiplier metrics, met or not: ACV over $850 (new recurring plans), new revenue over
+//                   $25,000, more than 10 outbound renewals (source "Renewal - Outbound"), more than 3 Sentricon + Pest
+//                   bundles (customers sold both that week). Close % and the wagers themselves are not in it.
+//   RIDDMANIA       new revenue in the seed week (with the seed it gives), each month, and in all. No bracket.
+//   RIDDTOBER FEST  new revenue by week; 1st / 2nd / 3rd each week and the RIDDCOIN that pays.
+//   GOLDEN PHONE    new revenue for the year against the $750,000 minimum.
+// "New revenue" = contract value of non-renewal sales, add-ons in (his rule, Dec 9). The number is what has been
+// serviced; revenue sold and still waiting on service is shown under it as pending.
+// → { loaded, cols: [label], rows: [{ name, cells: [{ t, sub, tone }], total, totalSub }], totalLabel } | null
+function officeCompBoard(k, dept, year, now) {
+  if (dept !== 'is' || k === 'riddtopia' || k === 'riddmas') return null;
+  const c = OFFICE_COMPS.find(x => x.k === k); if (!c && k !== 'annual') return null;
+  const D = c ? officeCompDates(c, dept, year) : { start: new Date(year, 0, 1), end: new Date(year, 11, 31), seed: null };
+  const from = officeCompIso(D.seed || D.start), to = officeCompIso(D.end), S = officeCompSales(from, to);
+  if (!S.loaded) return { loaded: false };
+  const usd = (n) => '$' + Math.round(n || 0).toLocaleString('en-US'), reps = officeCompReps(S.rows), isNew = (r) => !r.ren;
+  const sum = (xs) => xs.reduce((t, r) => t + r.rev, 0), of = (rep, a, b) => S.rows.filter(r => r.rep === rep && r.day >= a && r.day <= b);
+  const money = (xs) => { const done = sum(xs.filter(r => r.serviced)), all = sum(xs); return { v: done, t: usd(done), sub: all - done > 0.5 ? '+' + usd(all - done) + ' pending' : '' }; };
+  const weeks = c && c.weeks ? Array.from({ length: c.weeks }, (_, i) => [officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + i * 7)), officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + i * 7 + 6))]) : [];
+  const named = (p, o) => Object.assign({ name: p.full_name || 'Rep' }, o), byTotal = (a, b) => b.sort - a.sort || String(a.name).localeCompare(String(b.name));
+  if (k === 'madness') { const rows = reps.map(p => { const all = money(of(p.id, from, to).filter(isNew)); return named(p, { cells: weeks.map(([a, b]) => money(of(p.id, a, b).filter(isNew))), total: all.t, totalSub: all.sub, sort: all.v }); }).sort(byTotal);
+    return { loaded: true, cols: weeks.map((_, i) => 'Week ' + (i + 1)), rows, totalLabel: 'New revenue' }; }
+  if (k === 'riddtober') { const PAY = [200000, 100000, 50000];
+    const per = reps.map(p => ({ p, w: weeks.map(([a, b]) => money(of(p.id, a, b).filter(isNew))) }));
+    weeks.forEach((_, i) => { per.filter(x => x.w[i].v > 0).sort((a, b) => b.w[i].v - a.w[i].v).slice(0, 3).forEach((x, n) => { x.w[i].tone = n === 0 ? 'good' : 'place'; x.w[i].sub = ['1st', '2nd', '3rd'][n] + (x.w[i].sub ? ' · ' + x.w[i].sub : ''); x.w[i].rc = PAY[n]; }); });
+    const rows = per.map(x => { const rc = x.w.reduce((t, w) => t + (w.rc || 0), 0); return named(x.p, { cells: x.w, total: rc.toLocaleString('en-US'), totalSub: '', sort: rc * 1e9 + x.w.reduce((t, w) => t + w.v, 0) }); }).sort(byTotal);
+    return { loaded: true, cols: weeks.map((_, i) => 'Week ' + (i + 1)), rows, totalLabel: 'RC won' }; }
+  if (k === 'lasriddas') { const cols = [], make = [];
+    weeks.forEach(([a, b], i) => { for (const [h, fn] of [['ACV', (xs) => { const s = xs.filter(r => isNew(r) && !r.ots && !r.addon); return { v: s.length ? sum(s) / s.length : 0, need: 850, f: usd }; }],
+        ['New rev', (xs) => ({ v: sum(xs.filter(isNew)), need: 25000, f: usd })], ['Outbound', (xs) => ({ v: xs.filter(r => /renewal\s*-\s*outbound/i.test(r.src)).length, need: 10, f: String })],
+        ['Sent. + Pest', (xs) => { const a2 = new Set(xs.filter(r => /sentricon/i.test(r.svc)).map(r => r.cust)), b2 = new Set(xs.filter(r => /pest/i.test(r.svc)).map(r => r.cust)); return { v: [...a2].filter(x => x && b2.has(x)).length, need: 3, f: String }; }]]) {
+      cols.push('Wk ' + (i + 1) + ' · ' + h); make.push((rep) => { const all = of(rep, a, b), m = fn(all), mS = fn(all.filter(r => r.serviced)); return { v: m.v, t: m.f(m.v), tone: mS.v > m.need ? 'good' : m.v > m.need ? 'wait' : '', hit: mS.v > m.need }; }); } });
+    const rows = reps.map(p => { const cells = make.map(f => f(p.id)), n = cells.filter(x => x.hit).length; return named(p, { cells, total: String(n), totalSub: '', sort: n * 1e9 + cells.reduce((t, x, i) => t + (i % 4 === 1 ? x.v : 0), 0) }); }).sort(byTotal);
+    return { loaded: true, cols, rows, totalLabel: 'Metrics hit' }; }
+  if (k === 'riddmania') { const seedTo = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() - 1)), s0 = officeCompIso(D.start);
+    const m1End = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 0)), m2Start = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1));
+    const mName = (d) => d.toLocaleDateString('en-US', { month: 'long' });
+    const per = reps.map(p => ({ p, seed: money(of(p.id, from, seedTo).filter(isNew)), a: money(of(p.id, s0, m1End).filter(isNew)), b: money(of(p.id, m2Start, to).filter(isNew)), all: money(of(p.id, s0, to).filter(isNew)) }));
+    if (per.some(x => x.seed.v > 0)) per.slice().sort((x, y) => y.seed.v - x.seed.v).forEach((x, i) => { x.seed.sub = 'seed ' + (i + 1) + (x.seed.sub ? ' · ' + x.seed.sub : ''); });
+    const rows = per.map(x => named(x.p, { cells: [x.seed, x.a, x.b], total: x.all.t, totalSub: x.all.sub, sort: x.all.v })).sort(byTotal);
+    return { loaded: true, cols: ['Seed round', mName(D.start), mName(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1))], rows, totalLabel: 'New revenue' }; }
+  if (k === 'annual') { const MIN = 750000;
+    const rows = reps.map(p => { const all = money(of(p.id, from, to).filter(isNew)); return named(p, { cells: [{ t: all.v >= MIN ? 'Qualified' : usd(MIN - all.v) + ' to go', tone: all.v >= MIN ? 'good' : '' }], total: all.t, totalSub: all.sub, sort: all.v }); }).sort(byTotal);
+    return { loaded: true, cols: ['$750,000 minimum'], rows, totalLabel: 'New revenue' }; }
+  return null;
+}
 // The live numbers for the page. null when it is not Inside Sales; { loaded: false } until the FieldRoutes sales set is in.
 function riddmasBoard(dept, year, now) {
   if (dept !== 'is') return null;
   const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return null;
   const D = officeCompDates(c, dept, year), days = riddmasDays(D.start), today = officeCompIso(now || new Date());
-  if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return { loaded: false, days };
-  const pool = dashboardSales() || []; if (!warRoomCrmSales().length) return { loaded: false, days };
-  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']), inDays = new Set(days);
-  const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null; return d && !isNaN(d) ? officeCompIso(d) : String(s.sold_date || '').slice(0, 10); };
-  const svcOf = (s) => String(s._crmService || s.crm_subscription || (s.service_type_id != null && typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, s.service_type_id) : '') || '');
-  const pestOut = typeof pestInitialExclRe === 'function' ? pestInitialExclRe() : /sentricon|german roach|interior flea/i;
-  // Mosquito add-ons by customer and day: the add_ons table, and the upsell sales rows the add-ons sync logs.
-  const mosq = new Set();
-  for (const a of ((Array.isArray(state.addOns) && state.addOns.length) ? state.addOns : (state._tvAddOns || []))) if (a && /mosquito/i.test(String(a.service_name || '')) && a.customer_id != null) mosq.add(String(a.customer_id) + '|' + String(a.added_at || '').slice(0, 10));
-  const kept = pool.filter(s => s && s.rep_id && !EXCL.has(s.audit_status) && (typeof saleHasAppt !== 'function' || saleHasAppt(s)) && inDays.has(dayOf(s)));
-  for (const s of kept) if (s.sale_kind === 'upsell' && /mosquito/i.test(svcOf(s)) && s.customer_number != null) mosq.add(String(s.customer_number) + '|' + dayOf(s));
-  const rows = kept.map(s => { const svc = svcOf(s), day = dayOf(s), addon = s.sale_kind === 'upsell', ren = s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
-    const ots = s._crm ? (!/sentricon/i.test(svc) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
-    return { rep: s.rep_id, day, svc, addon, ren, ots, months: Number(s.contract_months) || 0, rev: Number(s.revenue_amount) || 0, init: Number(s.initial_amount) || 0,
-      pest: !addon && !ren && !pestOut.test(svc), combo: !addon && !ots && /pest|rodent/i.test(svc) && s.customer_number != null && mosq.has(String(s.customer_number) + '|' + day),
-      serviced: s._crm ? !!s._crmServiced : !!(s.crm_serviced_at || /^completed$/i.test(String(s.crm_initial_status || '').trim())) }; });
+  const S = officeCompSales(days[0], days[days.length - 1]); if (!S.loaded) return { loaded: false, days };
+  const rows = S.rows;
   const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && ['rep_office', 'rep_office_lead'].includes(String(p.role || '')));
   const rcOf = (n) => n <= 5 ? 25000 : 50000;
   const scored = riddmasScore(rows, reps.map(p => p.id), days, today, rcOf).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
@@ -878,11 +942,25 @@ function officeCompsCalendar() {
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
           : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
+  const boardOf = (x) => { const B = officeCompBoard(x.k, dept, year, now); if (!B) return null;
+    if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, 'Sales are still loading.');
+    const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length;
+    const cols = '28px minmax(120px, 1.3fr) repeat(' + n + ', minmax(' + (n > 6 ? 64 : 84) + 'px, 1fr)) minmax(110px, 1fr)';
+    const hd = (t, cls) => el('div', { class: 'pb-2 text-[10px] uppercase font-bold ' + (cls || 'text-right'), style: Object.assign({ letterSpacing: '.06em', lineHeight: '1.15' }, muted) }, t);
+    return el('div', { 'data-oc-board': x.k, style: { overflowX: 'auto' } }, el('div', { style: { minWidth: (260 + n * (n > 6 ? 64 : 84)) + 'px' } },
+      el('div', { class: 'grid items-end gap-x-2', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } }, hd('#', 'text-left'), hd('Rep', 'text-left'), ...B.cols.map(t => hd(t)), hd(B.totalLabel)),
+      ...(B.rows.length ? B.rows.map((r, i) => el('div', { class: 'grid items-center gap-x-2', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)', padding: '6px 0' } },
+        el('div', { class: 'text-[12px] tabular-nums', style: muted }, String(i + 1)), el('div', { class: 'text-[12px] font-bold truncate' }, r.name),
+        ...r.cells.map(cl => el('div', { class: 'text-right tabular-nums', 'data-tone': cl.tone || null }, el('div', { class: 'text-[12px]', style: { color: TONE[cl.tone] || 'var(--text)', fontWeight: cl.tone ? '800' : '400' } }, cl.t),
+          cl.sub ? el('div', { class: 'text-[10px] whitespace-nowrap', style: muted }, cl.sub) : null)),
+        el('div', { class: 'text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.total), r.totalSub ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' } }, r.totalSub) : null)))
+        : [el('div', { class: 'py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')]))); };
   const focusIt = focus ? items.find(x => x.k === focus) : null;
   const detail = focusIt && !(heroIt && heroIt.k === focusIt.k) ? el('div', { 'data-oc-detail': focusIt.k, class: 'card overflow-hidden', style: { borderLeft: '6px solid ' + focusIt.color } },
     el('div', { class: 'flex items-center gap-2 px-4 pt-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '20px', lineHeight: '1.05' }, HEADF) }, focusIt.n),
       el('button', { type: 'button', class: 'rounded-lg border px-2 py-0.5 text-[11px] font-bold', 'aria-label': 'Close', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._ocFocus = ''; mountApp(); } }, '✕')),
-    el('div', { class: 'flex flex-col gap-2 px-4 pb-4 pt-2', style: { maxWidth: '760px' } }, ...focusIt.body())) : null;
+    (() => { const b = boardOf(focusIt); return b ? el('div', { class: 'px-4 pt-3' }, b) : null; })(),
+    el('div', { class: 'flex flex-col gap-2 px-4 pb-4 pt-3', style: { maxWidth: '760px' } }, ...focusIt.body())) : null;
   // Save the copies for anything that went final since an admin last looked (once, after the cards are drawn).
   const _lockOnce = state._ocLockTried || (state._ocLockTried = {}), _lockId = year + ':' + dept;   // one try a visit, so a copy that cannot be saved never loops the page
   if (toLock.length && !_lockOnce[_lockId] && typeof _setAdminRule === 'function') { _lockOnce[_lockId] = true; const all = Object.assign({}, finalStore), Y = Object.assign({}, all[String(year)] || {}); toLock.forEach(([k, v]) => { Y[k] = v; }); all[String(year)] = Y;
