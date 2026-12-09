@@ -160,16 +160,17 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
   assert.equal(Z.SCORECARD_AUDITS_PER_MONTH, 5);
 });
 
-// ── Content Calendar (Dec 8 2026): the bundle sentence, its flipped version, deadlines, deal names and ad copy ──
+// ── Content Calendar (Dec 8 2026): the bundle sentence, deadlines, deal names, ad copy and the weather triggers ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function(between(calSrc, 'const MCC_PERIODS', '// ── view') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy };')();
-test('content calendar: a bundle reads the way it is advertised', () => {
+const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccPeriodNow, MCC_COORDS };')({});
+test('content calendar: a bundle reads the way it is advertised, at $39', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
-  assert.equal(CAL.mccOfferText(C, o, 'Feb 14'), 'Get pest control for $1 (regularly $199) and get a rodent treatment added to your first service free. Offer ends Feb 14.');
-  assert.equal(CAL.mccOfferFlip(C, o, 'Feb 14'), 'Get rodent control for $1 and get a pest treatment added to your first service free. Offer ends Feb 14.');
-  assert.equal(CAL.mccOfferText(C, CAL.mccBundle('pest'), ''), 'Get pest control for $1 (regularly $199).');
+  assert.equal(C.price, 39); assert.equal(C.regular, 199);
+  assert.equal(CAL.mccOfferText(C, o, 'Feb 14'), 'Get pest control for $39 (regularly $199) and get a rodent treatment added to your first service free. Offer ends Feb 14.');
+  assert.equal(CAL.mccOfferFlip(C, o, 'Feb 14'), 'Get rodent control for $39 and get a pest treatment added to your first service free. Offer ends Feb 14.');
+  assert.equal(CAL.mccOfferText(C, CAL.mccBundle('pest'), ''), 'Get pest control for $39 (regularly $199).');
   assert.equal(CAL.mccOfferFlip(C, CAL.mccBundle('termite'), ''), '');   // an inspection is not a plan to lead with
-  assert.equal(CAL.mccOfferText(Object.assign({}, C, { price: 39, regular: 0 }), o, ''), 'Get pest control for $39 and get a rodent treatment added to your first service free.');
+  assert.equal(CAL.mccOfferText(Object.assign({}, C, { regular: 0 }), o, ''), 'Get pest control for $39 and get a rodent treatment added to your first service free.');
 });
 test('content calendar: months in a row on one bundle are one promotion ending on its last day, named by season', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), runs = CAL.mccRuns(C.promo.std);
@@ -179,24 +180,50 @@ test('content calendar: months in a row on one bundle are one promotion ending o
   assert.equal(CAL.mccPeriod(2, 2028)[2], 'Feb 29');
   assert.equal(CAL.mccDealName('termite', 9, 10), 'Fall Termite Deal');   // Sep–Oct
 });
-test('content calendar: ad copy is written from the bundle, the prices and the deadline', () => {
+test('content calendar: ad copy always says the price they pay; the saving only rides beside it', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), L = CAL.mccAdCopy(C, 'rodent', 'Feb 14', 'Winter Rodent Deal'), by = Object.fromEntries(L.map(l => [l.k, l.text]));
-  assert.deepEqual(L.map(l => l.k), ['head', 'offer', 'flip', 'deadline', 'guarantee', 'plan']);
-  assert.equal(by.head, 'Pest control for $1. Free rodent treatment.');
-  assert.equal(by.deadline, 'Don\u2019t lose $198 off your first service. Winter Rodent Deal ends Feb 14.');
-  assert.equal(by.guarantee, 'Start for $1. If pests come back between visits, so do we, free.');
-  assert.equal(by.plan, 'A one-time pest service is $199. Start a plan and your first service is $1.');
-  // Pest only: no free add-on, so no flipped line. No regular price: nothing claims a saving.
-  assert.deepEqual(CAL.mccAdCopy(Object.assign({}, C, { regular: 0 }), 'pest', 'Oct 31', 'Summer Pest Deal').map(l => l.k), ['head', 'offer', 'deadline', 'guarantee']);
-  assert.equal(CAL.mccAdCopy(Object.assign({}, C, { regular: 0 }), 'pest', 'Oct 31', 'Summer Pest Deal')[2].text, 'Summer Pest Deal ends Oct 31.');
+  assert.deepEqual(L.map(l => l.k), ['head', 'price', 'offer', 'flip', 'deadline', 'guarantee', 'proof', 'plan', 'cta']);
+  assert.equal(by.head, '$39 pest control + free rodent treatment.');
+  assert.equal(by.price, 'Your first service is $39, not $199. That\u2019s $160 off.');
+  assert.equal(by.deadline, '$39 ends Feb 14. After that, the first service is $199.');
+  assert.equal(by.guarantee, 'If pests come back between visits, so do we. Free.');
+  assert.equal(by.plan, 'A one-time pest service is $199. Start a plan and your first service is $39.');
+  // every line that names the saving also names the price paid
+  L.filter(l => /\$160/.test(l.text)).forEach(l => assert.ok(/\$39/.test(l.text), l.k));
+  // Pest only: no free add-on, so no flipped line. No regular price: nothing claims a saving or an "after" price.
+  const N = CAL.mccAdCopy(Object.assign({}, C, { regular: 0 }), 'pest', 'Oct 31', 'Summer Pest Deal');
+  assert.deepEqual(N.map(l => l.k), ['head', 'offer', 'deadline', 'guarantee', 'proof', 'cta']);
+  assert.equal(N[0].text, '$39 pest control.'); assert.equal(N[2].text, 'Summer Pest Deal ends Oct 31.');
+  // launched early from the weather card: no deadline line
+  assert.ok(!CAL.mccAdCopy(C, 'rodent', '', 'Rodent Deal').some(l => l.k === 'deadline'));
   assert.deepEqual(CAL.mccAdCopy(C, 'nope', 'x', 'y'), []);
 });
 test('content calendar: a saved year keeps its shape; a year saved against the old offers list maps to bundles', () => {
-  const C = CAL._mccNorm({ price: 39, markets: [{ n: 'Destin', warm: true }], promo: { std: ['rodent', 'gone'] } });
-  assert.equal(C.price, 39); assert.equal(C.regular, 199);
+  const C = CAL._mccNorm({ price: 1, markets: [{ n: 'Destin', warm: true }], promo: { std: ['rodent', 'gone'] } });
+  assert.equal(C.price, 1); assert.equal(C.regular, 199);
   assert.equal(C.markets[0].f[0], 'PT'); assert.equal(C.markets[0].f.length, CAL.MCC_PERIODS.length);
   assert.deepEqual(CAL._mccNorm({ markets: [{ n: 'A', sat: 'Savannah, Beaufort' }, { n: 'B', sats: ['X', ' ', 'Y'] }, { n: 'C' }] }).markets.map(m => m.sats), [['Savannah', 'Beaufort'], ['X', 'Y'], []]);
   assert.deepEqual(C.promo.std.slice(0, 3), ['rodent', '', '']); assert.equal(C.promo.warm.length, CAL.MCC_PERIODS.length);
   const O = CAL._mccNorm({ offers: [{ id: 'rodent-w', free: 'mouse treatment' }, { id: 'x1', free: 'termite inspection' }, { id: 'p', free: '' }], promo: { std: ['rodent-w', 'x1', 'p', 'unknown'] } });
   assert.deepEqual(O.promo.std.slice(0, 4), ['rodent', 'termite', 'pest', '']); assert.equal(O.offers, undefined);
+});
+test('content calendar: the forecast is read into a week and the two weather rules', () => {
+  const P = (temps) => temps.flatMap(([hi, lo]) => [{ isDaytime: true, temperature: hi, temperatureUnit: 'F' }, { isDaytime: false, temperature: lo, temperatureUnit: 'F' }]);
+  const cold = CAL.mccWxSummary(P([[52, 41], [48, 38], [45, 30], [50, 36], [55, 42], [58, 44], [60, 45]]));
+  assert.deepEqual([cold.hi, cold.lo, cold.coldNights, cold.warmDays], [60, 30, 3, 0]);
+  assert.deepEqual(CAL.mccWxTriggers(cold).map(r => [r.id, r.bundle]), [['cold', 'rodent']]);
+  const warm = CAL.mccWxSummary(P([[72, 55], [75, 58], [69, 52], [71, 54], [78, 60], [66, 50], [70, 53]]));
+  assert.equal(warm.warmDays, 5); assert.deepEqual(CAL.mccWxTriggers(warm).map(r => r.bundle), ['mosquito']);
+  // one cold night is not a snap; warm days with a cold night are not mosquito weather yet; a mild week triggers nothing
+  assert.deepEqual(CAL.mccWxTriggers(CAL.mccWxSummary(P([[72, 40], [75, 58], [71, 52], [71, 54], [78, 60], [66, 50], [70, 53]]))), []);
+  assert.deepEqual(CAL.mccWxTriggers(CAL.mccWxSummary(P([[60, 45], [62, 47], [58, 44], [61, 46], [63, 48], [59, 45], [60, 46]]))), []);
+  // junk in, nothing out: no numbers are invented
+  assert.equal(CAL.mccWxSummary([{ isDaytime: true, temperature: 20, temperatureUnit: 'C' }, { name: 'x' }]), null);
+  assert.equal(CAL.mccWxSummary(null), null); assert.deepEqual(CAL.mccWxTriggers(null), []);
+  // every built-in market has a place to ask the forecast for
+  CAL._mccNorm(CAL.MCC_DEFAULT).markets.forEach(m => assert.ok(CAL.MCC_COORDS[m.n.toLowerCase()], m.n));
+});
+test('content calendar: today lands in the right period (February splits at the 15th)', () => {
+  const at = (m, d) => CAL.mccPeriodNow(new Date(2027, m, d));
+  assert.deepEqual([at(0, 31), at(1, 14), at(1, 15), at(2, 1), at(11, 25)], [0, 1, 2, 3, 12]);
 });

@@ -21,7 +21,7 @@ const _mccMk = (n, sat, warm) => ({ n, sats: sat ? [sat] : [], warm: !!warm, f: 
 // The starting calendar: Isaac's windows (Dec 8) — rodent Jan to mid-Feb and Nov–Dec, mosquito mid-Feb to April,
 // general pest May–October; Destin and Fort Myers run termite where the others run rodent.
 const MCC_DEFAULT = {
-  price: 1, regular: 199,
+  price: 39, regular: 199,   // $39 is RIDD's lowest offer (per Isaac, Dec 8; $1 was floated and dropped the same day)
   markets: [_mccMk('Salt Lake'), _mccMk('Charleston', 'Savannah'), _mccMk('Myrtle Beach', 'Wilmington'), _mccMk('Virginia Beach', 'Richmond'), _mccMk('Raleigh'), _mccMk('Atlanta'), _mccMk('Detroit'),
     _mccMk('Little Rock'), _mccMk('Joplin', 'Springfield & Joplin'), _mccMk('Destin', 'Panama City', true), _mccMk('Fort Myers', '', true)],
   promo: {
@@ -97,21 +97,85 @@ function mccDealName(code, from, to) {
   const season = m >= 11 ? 'Holiday' : m <= 2 ? 'Winter' : m <= 5 ? 'Spring' : m <= 8 ? 'Summer' : 'Fall';
   return season + ' ' + ({ rodent: 'Rodent', mosquito: 'Mosquito', termite: 'Termite', pest: 'Pest' }[code] || 'Pest') + ' Deal';
 }
-// Ad copy for one promotion (per Isaac, Dec 8): a few ready lines, each one angle from the offer ideas, all written
-// from the bundle, the two prices and the deadline. [{ k, label, text }]; a line that does not apply is left out.
+// Ad copy for one promotion (per Isaac, Dec 8). [{ k, label, text }]; a line that does not apply is left out.
+// How the lines are written (his brief: "high conversion, scientifically backed verbiage"; "I like displaying $39
+// initial service versus Get $160 off ... $160 off on its own would be a nebulous thing and a customer still doesn't
+// know what they would be paying"):
+//   · every line that mentions money says the price they PAY; the saving only ever rides beside it (anchoring:
+//     the regular price is the reference point, the offer price is the answer);
+//   · the bonus is "free", never "discounted" (a free item pulls harder than the same value off);
+//   · the deadline says what the price becomes after it (a concrete loss, not "hurry");
+//   · the guarantee removes the risk of committing to a plan; the proof line is other people's verdict;
+//   · the last line tells them the one thing to do.
+// Sources are on the "Offer ideas" tab of the content calendar sheet (Dec 8).
+const MCC_PROOF = 'Rated 4.8 stars across 15,000+ reviews.';   // ridd.com homepage, read Dec 7 2026 — update when the count moves
 function mccAdCopy(C, code, ends, name) {
   const b = mccBundle(code); if (!b) return [];
-  const price = Number(C.price) || 0, reg = Number(C.regular) || 0, P = _mccUsd(price), save = reg > price ? _mccUsd(reg - price) : '';
+  const price = Number(C.price) || 0, reg = Number(C.regular) || 0, P = _mccUsd(price), R = _mccUsd(reg), anchored = reg > price, save = anchored ? _mccUsd(reg - price) : '';
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1), out = [];
-  out.push({ k: 'head', label: 'Headline', text: cap(b.lead) + ' for ' + P + '.' + (b.free ? ' Free ' + b.free + '.' : '') });
+  out.push({ k: 'head', label: 'Headline', text: P + ' ' + b.lead + (b.free ? ' + free ' + b.free + '.' : '.') });
+  if (anchored) out.push({ k: 'price', label: 'Price', text: 'Your first service is ' + P + ', not ' + R + '. That\u2019s ' + save + ' off.' });
   out.push({ k: 'offer', label: 'Offer', text: mccOfferText(C, b, ends) });
   const flip = mccOfferFlip(C, b, ends); if (flip) out.push({ k: 'flip', label: 'Flipped', text: flip });
-  if (ends) out.push({ k: 'deadline', label: 'Deadline', text: (save ? 'Don\u2019t lose ' + save + ' off your first service. ' : '') + (name ? name + ' ends ' : 'Offer ends ') + ends + '.' });
-  out.push({ k: 'guarantee', label: 'Guarantee', text: 'Start for ' + P + '. If pests come back between visits, so do we, free.' });
-  if (save) out.push({ k: 'plan', label: 'Plan vs one-time', text: 'A one-time pest service is ' + _mccUsd(reg) + '. Start a plan and your first service is ' + P + '.' });
+  if (ends) out.push({ k: 'deadline', label: 'Deadline', text: anchored ? P + ' ends ' + ends + '. After that, the first service is ' + R + '.' : (name || 'This offer') + ' ends ' + ends + '.' });
+  out.push({ k: 'guarantee', label: 'Guarantee', text: 'If pests come back between visits, so do we. Free.' });
+  out.push({ k: 'proof', label: 'Proof', text: MCC_PROOF });
+  if (anchored) out.push({ k: 'plan', label: 'Plan vs one-time', text: 'A one-time ' + b.lead.replace(/ control$/i, '') + ' service is ' + R + '. Start a plan and your first service is ' + P + '.' });
+  out.push({ k: 'cta', label: 'Call to action', text: 'Book online in minutes. See your price before you book.' });
   return out;
 }
-// ── view ─────────────────────────────────────────────────────────────────────
+// ── weather triggers ─────────────────────────────────────────────────────────
+// Per Isaac, Dec 8: "I do like the trigger on weather by market. Can you incorporate that with live weather data ...
+// keep it simple but we can at least have a template and if we need to launch in certain markets sooner, we can
+// cause we will have content ready to go." Each market's 7-day forecast comes from the U.S. National Weather
+// Service (api.weather.gov: public, no key, no account) straight from the browser; nothing is stored on the server.
+// Two rules to start. A rule names the bundle whose content should go out when the weather turns.
+const MCC_WX_COLD_F = 40, MCC_WX_WARM_F = 70;
+const MCC_WX_RULES = [
+  { id: 'cold', label: 'Cold snap', bundle: 'rodent', why: '2 or more nights at or below ' + MCC_WX_COLD_F + '\u00b0F in the next 7 days: rodents move indoors', test: (w) => w.coldNights >= 2 },
+  { id: 'warm', label: 'Warm stretch', bundle: 'mosquito', why: '4 or more days at ' + MCC_WX_WARM_F + '\u00b0F or warmer and no night at or below ' + MCC_WX_COLD_F + '\u00b0F: mosquitoes are active', test: (w) => w.warmDays >= 4 && w.coldNights === 0 },
+];
+// City centres for the built-in markets (a market added by hand has no forecast until it is listed here).
+const MCC_COORDS = { 'salt lake': [40.7608, -111.891], 'charleston': [32.7765, -79.9311], 'myrtle beach': [33.6891, -78.8867], 'virginia beach': [36.8529, -75.978], 'raleigh': [35.7796, -78.6382],
+  'atlanta': [33.749, -84.388], 'detroit': [42.3314, -83.0458], 'little rock': [34.7465, -92.2896], 'joplin': [37.0842, -94.5133], 'destin': [30.3935, -86.4958], 'fort myers': [26.6406, -81.8723] };
+const _mccWxKey = (n) => String(n || '').trim().toLowerCase();
+// NWS forecast periods (day and night halves, each with a temperature in °F) → the week in four numbers.
+function mccWxSummary(periods) {
+  const P = (Array.isArray(periods) ? periods : []).filter(p => p && isFinite(Number(p.temperature)) && String(p.temperatureUnit || 'F').toUpperCase() === 'F').slice(0, 14);
+  const days = P.filter(p => p.isDaytime), nights = P.filter(p => !p.isDaytime);
+  if (!days.length && !nights.length) return null;
+  const t = (a) => a.map(p => Number(p.temperature));
+  return { hi: days.length ? Math.max(...t(days)) : null, lo: nights.length ? Math.min(...t(nights)) : null,
+    warmDays: t(days).filter(v => v >= MCC_WX_WARM_F).length, coldNights: t(nights).filter(v => v <= MCC_WX_COLD_F).length, days: days.length, nights: nights.length };
+}
+function mccWxTriggers(w) { return w ? MCC_WX_RULES.filter(r => r.test(w)) : []; }
+// Which calendar period today falls in (February splits at the 15th).
+function mccPeriodNow(d) { const m = d.getMonth(), day = d.getDate(); return m === 0 ? 0 : m === 1 ? (day < 15 ? 1 : 2) : m + 1; }
+const MCC_WX_TTL = 3 * 3600 * 1000, MCC_WX_LS = 'ridd_mcc_wx';
+function _mccWxStore() {
+  if (!state._mccWx) { let c = {}; try { c = JSON.parse(localStorage.getItem(MCC_WX_LS) || '{}') || {}; } catch (e) { c = {}; } state._mccWx = { by: c, busy: {} }; }
+  return state._mccWx;
+}
+// Fetch any market whose forecast is missing or older than 3 hours. Two requests the first time (the point's
+// forecast address, then the forecast); the address is kept, so later refreshes are one request per market.
+function mccWxLoad(names, force) {
+  const W = _mccWxStore(), now = Date.now();
+  const onCal = () => state.view === 'reporting' && state.reportingSubTab === 'marketing' && state._mktSub === 'calendar';
+  const done = () => { try { localStorage.setItem(MCC_WX_LS, JSON.stringify(W.by)); } catch (e) { /* private window */ } window._riddMutRev = (window._riddMutRev || 0) + 1; if (onCal()) (typeof scheduleBackgroundRemount === 'function' ? scheduleBackgroundRemount : mountApp)(); };
+  const get = (u) => fetch(u, { headers: { Accept: 'application/geo+json' } }).then(r => { if (!r.ok) throw new Error('weather.gov ' + r.status); return r.json(); });
+  [...new Set((names || []).map(_mccWxKey))].forEach(k => {
+    const xy = MCC_COORDS[k]; if (!xy || W.busy[k]) return;
+    const cur = W.by[k] || {};
+    if (!force && cur.w && now - (cur.at || 0) < MCC_WX_TTL) return;
+    if (!force && cur.err && now - (cur.at || 0) < 10 * 60 * 1000) return;   // a failed try waits 10 minutes
+    W.busy[k] = true;
+    (cur.url ? Promise.resolve(cur.url) : get('https://api.weather.gov/points/' + xy[0] + ',' + xy[1]).then(j => { const u = j && j.properties && j.properties.forecast; if (!u) throw new Error('no forecast address'); return String(u).replace(/^http:/, 'https:'); }))
+      .then(url => get(url).then(j => { const w = mccWxSummary(j && j.properties && j.properties.periods); if (!w) throw new Error('empty forecast'); W.by[k] = { url, w, at: Date.now() }; }))
+      .catch(e => { W.by[k] = { url: cur.url || '', w: cur.w || null, at: Date.now(), err: String((e && e.message) || e).slice(0, 80) }; })
+      .then(() => { delete W.busy[k]; done(); });
+  });
+}
+// ── view ─// ── view ─────────────────────────────────────────────────────────────────────
 function mktgCalendarView() {
   const year = Number(typeof _mktgYearSel === 'function' ? _mktgYearSel() : new Date().getFullYear());
   const canEdit = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
@@ -209,17 +273,20 @@ function mktgCalendarView() {
     const id = r.id + ':' + r.from + ':' + r.to, hit = deals.find(d => d.id === id);
     if (hit) hit.who = 'All markets'; else deals.push({ id, code: r.id, from: r.from, to: r.to, who, name: mccDealName(r.id, r.from, r.to) }); }));
   deals.sort((a, b) => a.from - b.from || a.to - b.to);
-  const deal = deals.find(d => d.id === state._mccDeal) || deals[0] || null;
+  // A bundle launched early from the weather card, when nothing on the calendar carries it: same copy, no deadline.
+  { const m = /^now:([a-z]+):(.*)$/.exec(String(state._mccDeal || '')); const b = m && mccBundle(m[1]);
+    if (b) deals.unshift({ id: m[0], code: b.code, from: null, to: null, who: m[2] || 'Launch now', name: ({ rodent: 'Rodent', mosquito: 'Mosquito', termite: 'Termite', pest: 'Pest' }[b.code]) + ' Deal', adhoc: true }); }
+  const deal = deals.find(d => d.id === state._mccDeal) || deals.find(d => !d.adhoc) || deals[0] || null;
   const copyCard = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-copy': '1' }, ...(() => {
     if (!deal) return [el('div', { class: 'p-4' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'), el('div', { class: 'text-[11px] mt-1', style: muted }, 'No promotions on the calendar yet.'))];
-    const ends = PER[deal.to][2], when = PER[deal.from][1] + ' – ' + ends, lines = mccAdCopy(C, deal.code, ends, deal.name);
+    const ends = deal.adhoc ? '' : PER[deal.to][2], when = deal.adhoc ? 'launch now' : PER[deal.from][1] + ' – ' + ends, lines = mccAdCopy(C, deal.code, ends, deal.name);
     const all = deal.name + ' (' + when + ', ' + deal.who + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
     return [
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'),
         el('select', { 'data-mcc': 'deal', class: 'rounded-md border cursor-pointer', title: 'Pick a promotion from the calendar',
           style: Object.assign({ padding: '0 8px', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', fontWeight: '600', maxWidth: '100%' }, BOX),
           onchange: (e) => { state._mccDeal = e.target.value; mountApp(); } },
-          ...deals.map(d => el('option', { value: d.id, selected: d.id === deal.id }, d.name + ' · ' + PER[d.from][1] + ' – ' + PER[d.to][2] + ' · ' + d.who))),
+          ...deals.map(d => el('option', { value: d.id, selected: d.id === deal.id }, d.name + ' · ' + (d.adhoc ? 'launch now' : PER[d.from][1] + ' – ' + PER[d.to][2]) + ' · ' + d.who))),
         el('span', { class: 'flex-1' }),
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', 'data-mcc-copyall': '1', style: { borderColor: 'var(--border-2)' }, title: 'Copy every line for this deal',
           onclick: () => { try { navigator.clipboard.writeText(all).then(() => toast(deal.name + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy deal')),
@@ -227,5 +294,39 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap align-top', style: Object.assign({ paddingLeft: '16px', paddingRight: '16px', width: '150px' }, muted) }, l.label),
         el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '16px' } }, l.text)))))]; })());
 
-  return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, head, grid, copyCard);
+  // ── 4. weather triggers: each market's next 7 days, and whether the weather is ahead of the calendar ──
+  const wxCard = (() => {
+    const W = _mccWxStore(), nowIdx = mccPeriodNow(new Date()), named = C.markets.filter(m => m.n);
+    mccWxLoad(named.map(m => m.n));
+    const deg = (v) => v == null ? '—' : Math.round(v) + '\u00b0';
+    const bName = (code) => ({ rodent: 'Rodent', mosquito: 'Mosquito', termite: 'Termite', pest: 'Pest only' }[code] || '—');
+    const stamps = named.map(m => (W.by[_mccWxKey(m.n)] || {}).at || 0).filter(Boolean), last = stamps.length ? new Date(Math.max(...stamps)) : null;
+    const getCopy = (m, code) => { const row = C.promo[m.warm ? 'warm' : 'std'], runs = mccRuns(row).filter(r => r.id === code), r = runs.find(x => x.to >= nowIdx) || runs[0];
+      state._mccDeal = r ? r.id + ':' + r.from + ':' + r.to : 'now:' + code + ':' + m.n; mountApp();
+      setTimeout(() => { const c = document.querySelector('[data-mcc-copy]'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0); };
+    const rowOf = (m) => { const k = _mccWxKey(m.n), rec = W.by[k] || {}, w = rec.w || null, F = MCC_FOCUS.find(f => f[0] === m.f[nowIdx]), cur = C.promo[m.warm ? 'warm' : 'std'][nowIdx], trig = mccWxTriggers(w);
+      const says = !MCC_COORDS[k] ? el('span', { style: subtle }, 'No forecast for this market')
+        : !w ? el('span', { style: subtle }, W.busy[k] ? 'Loading\u2026' : rec.err ? 'Forecast unavailable' : 'Loading\u2026')
+        : !trig.length ? el('span', { style: subtle }, 'No trigger')
+        : el('span', { class: 'inline-flex items-center gap-2 flex-wrap' }, ...trig.map(r => { const ahead = r.bundle !== cur;
+            return el('span', { class: 'inline-flex items-center gap-1.5', 'data-mcc-trig': k + ':' + r.id }, el('span', { class: 'rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap', title: r.why, style: { background: ahead ? 'rgba(217,119,6,.18)' : 'var(--card-2)', color: 'var(--text)' } }, r.label + ' \u2192 ' + bName(r.bundle)),
+              ahead ? el('button', { class: 'rounded-md border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, title: 'Open the ' + bName(r.bundle).toLowerCase() + ' ad copy for ' + m.n, onclick: () => getCopy(m, r.bundle) }, 'Get copy')
+                : el('span', { class: 'text-[10px]', style: subtle }, 'on the calendar')); }));
+      return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+        el('td', { class: 'py-2 text-xs font-bold whitespace-nowrap', style: { paddingLeft: '16px', paddingRight: '12px' } }, m.n),
+        el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, w ? 'Low ' + deg(w.lo) + ' \u00b7 High ' + deg(w.hi) : '—'),
+        el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, el('span', { class: 'rounded-md px-2 py-0.5 font-semibold', style: { fontSize: '10px', background: F ? F[2] : 'transparent' } }, F ? F[1] : '—'), el('span', { style: Object.assign({ marginLeft: '6px' }, muted) }, cur ? (cur === 'pest' ? 'Pest only' : '+ free ' + bName(cur).toLowerCase()) : 'no offer')),
+        el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '16px' } }, says)); };
+    return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
+      el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather triggers'),
+        el('span', { class: 'flex-1' }),
+        last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
+        el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
+      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
+        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], [PER[nowIdx][0] + ' on the calendar'], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 ' + bName(r.bundle) + ': ' + r.why).join('\n')]].map((h, i) =>
+          el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
+        el('tbody', {}, ...named.map(rowOf)))));
+  })();
+
+  return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, head, grid, wxCard, copyCard);
 }
