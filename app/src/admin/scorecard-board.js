@@ -173,7 +173,9 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     th('Rep'), th(sm !== ym ? 'Review of ' + smName : 'Review', 'due the ' + MEETING_DUE_DAY.review + 'th'), th(meetingIsAnnualMonth(ym) ? 'Annual review' : 'Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th'), th('Focus areas'), th('Rep goals'), el('div', { class: 'text-right' }, th(sm !== ym ? smName + ' score' : 'Score')));
   const row = (profile, d) => {
     const s = meetingMonthStatus(profile.id, ym);
-    const sc = scoreOf(profile);
+    // No score on the board until that month's review has been written up (per Isaac, Dec 9: "dont post a score until the
+    // full performance score is reviewed"). Before that the number is half-filled (a rate with no audits, say) and reads as final.
+    const sc = s.review && s.review.m ? scoreOf(profile) : null;
     const open = s.openItems.length;
     const stale = s.last && s.daysSince > 31;   // only said when it has been more than a month
     return el('div', { class: 'grid items-center gap-3 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },

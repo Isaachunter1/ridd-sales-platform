@@ -2758,3 +2758,9 @@ BUILT: the card and prize lines (written from the tiers), a board (the team's nu
 each rep, who brought what), shown under the hero while it is live or in its trailing week and when the poster is
 clicked; both ladders editable in Settings. Loyalty needs the save job change deployed (see the RIDDMAS Loyalty entry).
 OPEN: who is paid (now: every active rep on the team, whatever they brought in); whether a rep who joins mid-way counts.
+
+## 2026-12-09 — Scorecards board: no score until the review is written up
+
+Isaac: "dont post a score until the full performance score is reviewed". The score column on the Meetings board stays
+blank for a rep until that month's review has been logged; before that the composite is part-filled and read as final.
+The scorecard itself, the Scores tab and the year table are unchanged (a month there is already marked "not finalized").
