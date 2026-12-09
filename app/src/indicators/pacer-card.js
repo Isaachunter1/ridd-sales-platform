@@ -75,7 +75,7 @@ function _pacerBar(pct, tick, color, h, tickTip, split) {
 // One stream block. s = { label, sub, actual, target, sp, over, elapsed, tickLabel, tip, need, left, avgSale, annual: { actual, target, sp }, hint }
 // This week, day by day (per Isaac, Dec 2). W = { days: [{ label, date, goal, actual, state: hit|miss|open|todo, today }],
 // goal, actual, extra, left, full }. A past day shows what came in (sage = at or over its goal, red = under); today is
-// outlined in the accent; a day to come shows its goal.
+// outlined in the accent; a day to come shows $0 (it showed its goal until Dec 9, which read as a number already in).
 function _pacerWeekStrip(W, o) {
   if (!W || !W.days || !W.days.length) return null;
   const RED = '#B91C1C';
@@ -86,7 +86,7 @@ function _pacerWeekStrip(W, o) {
       el('div', { class: 'tabular-nums font-semibold text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', boxSizing: 'border-box',
         border: '1.5px solid ' + (hit ? PACER_SAGE : miss ? RED : open ? 'var(--accent)' : 'var(--border)'),
         background: hit ? PACER_SAGE : miss ? 'rgba(185,28,28,.10)' : open ? 'rgba(223,100,58,.12)' : 'transparent',
-        color: hit ? '#fff' : todo ? 'var(--text-muted)' : 'var(--text)' } }, _pacerShort(todo ? d.goal : d.actual)),
+        color: hit ? '#fff' : todo ? 'var(--text-muted)' : 'var(--text)' } }, _pacerShort(todo ? 0 : d.actual)),   /* a day to come reads $0 (per Isaac, Dec 9: "just display those as zero"); its goal is on the hover */
       el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: d.today ? 'var(--text)' : 'var(--text-subtle)', fontWeight: d.today ? '700' : undefined } }, d.today ? 'Today' : d.label));
   };
   const toGo = Math.max(0, W.goal - W.actual);

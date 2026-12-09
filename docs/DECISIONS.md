@@ -2716,3 +2716,9 @@ Isaac: "the loyalty table should look just like the inside sales table. Everythi
 essentially the same vibe just different metrics". Same header and legend, a column per day with its short name, a
 drawn check (green hit, amber waiting on service) or x, the progress while a day is open, RC earned on the right, and a
 day opens its numbers in a pop-up. Scoring is unchanged from the entry above.
+
+## 2026-12-09 — Pacer: days that have not happened yet read $0
+
+Isaac: "im assuming the days that havent happened yet this week are showing last weeks numbers. just display those as
+zero". They were not last week's numbers: a day to come showed its own day GOAL, in grey. It now shows $0; the goal is
+still on the hover. Past days, today and the week total are unchanged.
