@@ -91,12 +91,12 @@ function _pacerWeekStrip(W, o) {
   };
   const toGo = Math.max(0, W.goal - W.actual);
   // Office Staff pacer (per Isaac, Dec 10): no small "This week … of … needed" line above the days; the week is a
-  // total box at the end of the row instead, filled once the week's goal is in. Its hover text carries the rest.
+  // total box at the end of the row instead (light on both pacers; sage outline once the goal is in). Its hover text carries the rest.
   if (o.office) { const hit = W.goal > 0 && W.actual >= W.goal;
     const total = el('div', { class: 'flex flex-col min-w-0', 'data-pacer-total': '1', style: { gap: '3px' },
       title: (W.full ? 'Total: ' : 'This week: ') + _pacerUsd(W.actual) + ' of ' + _pacerUsd(W.goal) + ' needed' + (toGo > 0 ? ' \u00b7 ' + _pacerUsd(toGo) + ' to go' : ' \u00b7 goal hit') + (W.left > 0 ? ' \u00b7 ' + W.left + ' day' + (W.left === 1 ? '' : 's') + ' left' : '') + (W.extra > 0 ? ' \u00b7 +' + _pacerUsd(W.extra) + ' on days off' : '') },
       el('div', { class: 'tabular-nums text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', fontWeight: '800', boxSizing: 'border-box',
-        border: '1.5px solid ' + (hit ? PACER_SAGE : 'var(--text-muted)'), background: hit ? PACER_SAGE : 'var(--card-2)', color: hit ? '#fff' : 'var(--text)' } }, _pacerShort(W.actual)),
+        border: '1.5px solid ' + (hit ? PACER_SAGE : 'var(--text-muted)'), background: 'var(--card-2)', color: 'var(--text)' } }, _pacerShort(W.actual)),   /* same light box on both pacers (per Isaac, Dec 9); a hit week keeps the sage outline */
       el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: 'var(--text)', fontWeight: '700' } }, W.full ? 'Total' : 'Week'));
     return el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(' + (W.days.length + 1) + ', minmax(0, 1fr))', gap: '6px' } }, ...W.days.map(cell), total); }
   return el('div', { class: 'flex flex-col', style: { gap: '6px' } },

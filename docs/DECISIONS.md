@@ -2341,3 +2341,6 @@ Isaac, Dec 10: "you still show the tabs at the top here with the competitions. I
 - **For Office Staff, the Competitions tab IS the year of cards.** The poster landing with one button per competition is no longer in front of it. The page does not wait behind "Loading the competitions…" either, since the calendar needs none of the shared sales data.
 - **Inside Sales League** is not on the calendar; it keeps its own page, opened from an "Inside Sales League" button on the cards page, and its "← Competitions" returns to the cards.
 - **Sales Reps and Technicians are NOT changed.** Isaac's standing instruction is not to touch their pages while another developer works on them; he said the cards view should become the Sales Rep view too, and that is waiting on his go-ahead and on what the Sales Rep competitions and their calendar are.
+
+## 2026-12-09 — Office Staff pacer: the Week box is the same light box on both pacers
+Per Isaac ("i like how you have the renewal week in like a light green do the same thing for new revenue week card"): the Week / Total box no longer fills dark when the week's goal is in. It is the light box on New revenue and Renewal alike; a week that hit its goal keeps the sage outline.
