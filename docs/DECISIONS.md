@@ -2497,3 +2497,23 @@ NO SCORE, RANK OR RULE CHANGED. Checked in the demo with made-up D2D sales, not 
 
 ## 2026-12-09 — Competitions remembers the tab across a refresh
 Per Isaac ("every time i refresh competitions it defaults to sales reps can you have it stay on the tab i was on"). For admins (the only ones with the tabs), the Sales Reps / Office Staff / Technicians tab last clicked is kept in this browser and reopened after a refresh; so is Inside Sales / Loyalty on Office Staff. Kept per browser (localStorage), not synced. Reps are still pinned to their own type.
+
+## 2026-12-09 — Sales Rep boards: Top Gun, Spring Cleaning, The Arena, NRLA order, Kobe sort, off-calendar card size
+
+Per Isaac: "the top gun table looks like it didnt update", "same with spring cleaning", "last man standing competition
+looks like it totally broke too", "kobe week should also be by closest to complete, not alphabetical by rep as the
+default sort", NRLA "bottom tables are actually the most important too and should be at the top under 01 final seeds",
+"the off calendar competitions should be the same size as the all competitions section".
+
+- Top Gun, Spring Cleaning scorecard and The Arena are drawn with the board kit. Only the drawing changed:
+  `topGunCompute`, `springCleaningCompute` and `lastManStandingCompute` are untouched, and every drill-down, the
+  survivors poster and the pending-revenue button are still there.
+- The Arena: one row per rep, one column per round (last six), figure = that round's qualified revenue (passed +
+  pending), struck through on the round that took the rep out. Reps eliminated before the latest round are folded
+  behind "Show all N eliminated"; search still finds them.
+- NRLA order is now: seeds, final standings and prize pool, matchups, standings, rep leaderboard. The prize strip only
+  shows before placements exist (the prize table says the same thing after).
+- Kobe Week chase opens sorted by closest to complete.
+- Off-calendar and all-year cards are the same width as the cards on the rail (`compRowCols`).
+- Not rebuilt yet: Spring Cleaning's round-by-round section under the scorecard, NRLA "By round" view, Mystery Boxes,
+  Avg Pest & Raffle, Inside Sales League.

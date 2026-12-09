@@ -1144,6 +1144,10 @@ function nrlaBoard(rawSales, opts) {
         }, nameOf(s.team)),
     cfg.teamNames[s.team] && el('span', { class: 'ml-1 text-[9px] uppercase', style: { color: 'var(--text-subtle)' } }, s.team));
   const _roundLabelShort = (rd) => rd.phase === 'seed' ? 'Round ' + rd.num : rd.phase === 'semi' ? 'Semifinals' : 'Championship';
+  // The seeds podium is its own block so the prize table and the matchups can sit right under it (per Isaac, Dec 9:
+  // "those bottom tables are actually the most important too and should be at the top under 01 final seeds").
+  let nrlaSeeds = null;
+  const _nrlaMidN = (R.placements.length ? 1 : 0) + (R.rounds.length ? 1 : 0);
   const standingsCard = (() => {
     // Default to the LIVE round while one is running (the fight happening
     // right now) — Season only when nothing is live or the user picked it.
@@ -1283,11 +1287,12 @@ function nrlaBoard(rawSales, opts) {
       el(RO ? 'div' : 'button', { type: RO ? null : 'button', class: 'text-left', title: RO ? '' : 'Everything sold in this scope · click for the accounts', onclick: open(team, 'total'), style: Object.assign({ fontSize: '11px', color: 'inherit', opacity: '.75', marginTop: '3px', cursor: RO ? 'default' : 'pointer' }, CB_MONO) },
         money(st.total) + ' sold · ' + (st.total > 0 ? (st.passed / st.total * 100).toFixed(0) + '% passed' : 'nothing yet') + (st.pending > 0 ? ' · ' + money(st.pending) + ' pending' : '')));
     const teamName = (s) => cbName(nameOf(s.team), (R.repsCompeting[s.team] || 0) + ' reps' + (cfg.teamNames[s.team] ? ' · ' + s.team : ''), RO ? null : () => openNrlaTeamRepsModal(s.team, R, nameOf), RO ? '' : 'See the individual reps contributing to ' + nameOf(s.team));
+    nrlaSeeds = playedAny ? el('div', { class: 'nrla-standings' }, cbWrap(compPosterColor('nrla'),
+      cbEyebrow('01 / ' + (R.seedingDone ? 'Final seeds' : 'Top seeds')),
+      cbPodium(R.standings.slice(0, 3).map((s, i) => ({ rank: i + 1, name: nameOf(s.team), sub: s.w + '–' + s.l + (s.t ? ' · ' + s.t + 'T' : '') + ' · ' + (R.repsCompeting[s.team] || 0) + ' reps', big: pra(statsFor(s.team), R.repsCompeting[s.team] || 0), label: 'PRA',
+        onclick: RO ? null : () => openNrlaTeamRepsModal(s.team, R, nameOf), title: RO ? '' : 'See the reps on ' + nameOf(s.team) }))))) : null;
     return el('div', { class: 'nrla-standings' }, cbWrap(compPosterColor('nrla'),
-      playedAny ? cbEyebrow('01 / ' + (R.seedingDone ? 'Final seeds' : 'Top seeds')) : null,
-      playedAny ? cbPodium(R.standings.slice(0, 3).map((s, i) => ({ rank: i + 1, name: nameOf(s.team), sub: s.w + '–' + s.l + (s.t ? ' · ' + s.t + 'T' : '') + ' · ' + (R.repsCompeting[s.team] || 0) + ' reps', big: pra(statsFor(s.team), R.repsCompeting[s.team] || 0), label: 'PRA',
-        onclick: RO ? null : () => openNrlaTeamRepsModal(s.team, R, nameOf), title: RO ? '' : 'See the reps on ' + nameOf(s.team) }))) : null,
-      cbEyebrow((playedAny ? '02' : '01') + ' / Standings' + (scope === 'season' ? '' : ' · ' + _roundLabelShort(R.rounds[Number(scope)])), cbToggle([['stand', 'Standings'], ['rounds', 'By round']], view, (v) => { state._nrlaStandView = v; rerender(); }), cbCtl(scopeSel)),
+      cbEyebrow('0' + ((playedAny ? 2 : 1) + _nrlaMidN) + ' / Standings' + (scope === 'season' ? '' : ' · ' + _roundLabelShort(R.rounds[Number(scope)])), cbToggle([['stand', 'Standings'], ['rounds', 'By round']], view, (v) => { state._nrlaStandView = v; rerender(); }), cbCtl(scopeSel)),
       cbTable('40px minmax(130px, 1.3fr) 70px 92px minmax(200px, 1.8fr) 96px 78px 56px',
         [{ t: 'Seed', title: 'Seed after the seeding rounds' }, 'Team', 'W–L', { t: 'PRA', align: 'r', title: 'Per-Rep Average on QUALIFYING revenue: (Passed + Pending) ÷ reps competing. Failed Rev never counts toward the comp.' },
           { t: 'Revenue sold', title: 'Everything sold in this scope (Contract Value, all audit statuses) — Pending/Serviced accounts only; Sold-Not-Started is excluded.' + (RO ? '' : ' Click for every contributing account (all teams).'), onclick: open(null, 'total') },
@@ -1382,14 +1387,11 @@ function nrlaBoard(rawSales, opts) {
       el('span', { style: { color: BLUE } }, p))));
 
   // ── Final standings + prize pool (fills in as championship matches settle) ──
-  const prizeCard = R.placements.length ? el('div', {},
-    el('div', { class: 'flex items-center justify-between gap-2 px-3 py-1.5', style: { background: BLUE } },
-      el('span', { style: { fontFamily: DISP, fontSize: '.82rem', letterSpacing: '.16em', color: '#fff', textTransform: 'uppercase' } }, 'Final Standings · Prize Pool'),
-      el('div', { class: 'flex items-center gap-2' },
-        el('span', { class: 'text-[10px] font-bold', style: { color: 'rgba(255,255,255,.9)' } }, 'per rep, by placement'),
+  const prizeCard = R.placements.length ? el('div', { class: 'nrla-standings' }, cbWrap(compPosterColor('nrla'),
+    cbEyebrow('0' + (nrlaSeeds ? 2 : 1) + ' / Final standings · prize pool per rep',
         RO ? null : el('button', {
-          class: 'rounded px-2.5 py-1 text-[11px] font-black cursor-pointer',
-          style: { background: 'rgba(255,255,255,.25)', color: '#fff' },
+          class: 'px-2 py-1 text-[10px] font-bold uppercase cursor-pointer',
+          style: Object.assign({ letterSpacing: '.08em', border: '1px solid var(--border-2)' }, CB_MONO),
           title: 'Payout sheet — every rostered rep listed; 4+ PASSED-audit accounts on the season qualifies for the prize (per Isaac)',
           onclick: () => {
             const esc = (v) => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -1415,15 +1417,9 @@ function nrlaBoard(rawSales, opts) {
             a3.click();
             URL.revokeObjectURL(a3.href);
           },
-        }, '⬇ Payout Sheet'))),
-    el('div', { class: 'overflow-x-auto' },
-      el('table', { class: 'w-full text-xs' },
-        el('tbody', {},
-          ...R.placements.map((p, i) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: p.place === 1 ? 'rgba(62,155,233,.08)' : 'transparent' } },
-            el('td', { class: 'px-3 py-2 font-black whitespace-nowrap', style: { width: '70px' } }, (p.place === 1 ? '🏆 ' : '') + nrlaOrdinal(p.place)),
-            el('td', { class: 'px-2 py-2 font-bold whitespace-nowrap' }, nameOf(p.team)),
-            el('td', { class: 'px-2 py-2 tabular-nums font-black whitespace-nowrap', style: { color: BLUE } }, p.prize + ' / rep'),
-          )))))) : null;
+        }, 'Payout sheet')),
+    cbTable('56px minmax(140px, 1fr) 220px', ['Place', 'Team', { t: 'Prize / rep', align: 'r' }],
+      R.placements.map(p => ({ cells: [cbRank(p.place, p.place <= 3), cbName(nameOf(p.team)), cbNum(p.prize, { bold: true, big: p.place === 1 })] })), 420))) : null;
 
   // ── Round cards: seeding → semifinals → championship ──
   // Seeding matchups are DRAG-AND-DROP editable: grab a team and drop it on
@@ -1549,7 +1545,7 @@ function nrlaBoard(rawSales, opts) {
     _selIdx = _li >= 0 ? _li : (_lastDone >= 0 ? _lastDone : 0);
   }
   const _keepScroll = (fn) => { const sx = window.scrollX, sy = window.scrollY; fn(); setTimeout(() => { mountApp(); requestAnimationFrame(() => window.scrollTo(sx, sy)); }, 0); };
-  const roundPicker = el('div', { class: 'px-3 pt-3 flex items-center gap-2 flex-wrap' },
+  const roundPicker = el('div', { class: 'flex items-center gap-2 flex-wrap' },
     el('select', {
       class: 'rounded-xl px-2.5 py-1 text-[11px] font-black uppercase tracking-wider cursor-pointer',
       style: { border: '1.5px solid ' + (R.rounds[_selIdx] && R.rounds[_selIdx].live ? GREEN : 'var(--border-2)'), background: 'var(--card)', color: 'var(--text)' },
@@ -1689,10 +1685,10 @@ function nrlaBoard(rawSales, opts) {
       'Synced ' + syncStr),
   );
   const roundsGrid = R.rounds.length
-    ? el('div', { style: { borderTop: '1px solid var(--border)' } },
+    ? el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
+        el('div', { class: 'cb' }, cbEyebrow('0' + ((nrlaSeeds ? 2 : 1) + (R.placements.length ? 1 : 0)) + ' / Matchups · ' + _roundTitle(R.rounds[_selIdx]))),
         roundPicker,
-        el('div', { class: 'p-3' },
-          roundCard(R.rounds[_selIdx], _selIdx)))
+        roundCard(R.rounds[_selIdx], _selIdx))
     : el('div', { class: 'p-4 text-center text-[11px] font-bold uppercase tracking-widest', style: { color: 'var(--text-subtle)', borderTop: '1px solid var(--border)' } },
         'No rounds scheduled yet.');
   const footer = el('div', { class: 'px-3 py-2 text-center text-[10px] font-bold uppercase tracking-widest', style: { color: 'var(--text-subtle)', borderTop: '1px solid var(--border)' } },
@@ -1700,7 +1696,7 @@ function nrlaBoard(rawSales, opts) {
 
   // (competing-branch chips moved into the 📋 roster modal — per Isaac)
   return _nrlaWrap(el('div', { class: 'card overflow-hidden' }, hero,
-    standingsCard, repBoard, prizeStrip, prizeCard, roundsGrid, footer));
+    nrlaSeeds, prizeCard, roundsGrid, standingsCard, repBoard, R.placements.length ? null : prizeStrip, footer));
 }
 
 // ── COMPETITIONS tab — every comp under one roof ────────────────────────────
@@ -2506,7 +2502,9 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS, MODE) {
   // One bar per rep (board kit, Dec 9 2026): the notch is the number to beat, the fill is the Kobe week. The same
   // sort keys, team scope and search as the old table.
   {
-    const _kSort = state._kobeSort || { key: 'name', dir: 'asc' };
+    // Opens closest to complete first (per Isaac, Dec 9: "by closest to complete, not alphabetical by rep as the default
+    // sort"): the share of the number to beat, biggest first, so the reps who earned it lead and the nearest follow.
+    const _kSort = state._kobeSort || { key: 'pct', dir: 'desc' };
     const _kValOf = (r) => { const tgt = r.target || r.bestRev || 0;
       switch (_kSort.key) {
         case 'team':   return _kTeamOf(r);
@@ -3735,7 +3733,7 @@ function _viewNrlaPublicPage() {
         el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
     const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
       el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
-        el('span', { class: 'self-start' }, onColor(x.off ? 'OFF-CALENDAR' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
+        el('span', { class: 'self-start' }, onColor(x.off ? 'ONE-OFF' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
         el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
         el('span', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates)),
       isAdmin && repTypeTab === 'Sales Reps' ? el('button', { type: 'button', 'aria-pressed': isFav(x.c) ? 'true' : 'false', class: 'absolute', style: { top: '8px', right: '8px', fontSize: '15px', lineHeight: '1', color: '#FFFFFF', opacity: isFav(x.c) ? '1' : '.6' },
@@ -3749,7 +3747,7 @@ function _viewNrlaPublicPage() {
         : el('div', { class: 'card p-6 text-sm', style: muted }, 'No competitions yet.'),
       // Off-calendar competitions: posters too, on a row of their own (per Isaac, Dec 9). Admins only, as before.
       oneOffs.length && isAdmin ? eyebrow((hero ? '03' : '02') + ' / Off-calendar') : null,
-      oneOffs.length && isAdmin ? el('div', { 'data-comp-offcal': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 220px))', gap: '10px', minWidth: '0' } },
+      oneOffs.length && isAdmin ? el('div', { 'data-comp-offcal': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.length), gap: '10px', minWidth: '0' } },
         ...oneOffs.map(c => tile({ c, off: true, live: false, done: false, color: '#2B2F38', dates: '', status: '' }))) : null));
     return wrap;
   }
@@ -5119,115 +5117,36 @@ function indicatorSpringCleaningBoard(sales, branchList, winLabel) {
     { bugs: 24, coin: '®300K', color: '#9C3F1E' },
   ];
 
-  return el('div', { class: 'card overflow-hidden' },
-    // ── Poster-style banner header ──
-    el('div', { style: { background: '#E7E7DF', padding: '14px 16px', borderBottom: '3px solid #9C3F1E' } },
-      el('div', { class: 'flex items-center justify-between gap-3' },
-        el('div', { class: 'shrink-0' },
-          el('div', { style: { fontWeight: '900', fontSize: '30px', letterSpacing: '-0.02em', color: '#323230', lineHeight: '0.95', textTransform: 'uppercase' } }, 'Spring Cleaning'),
-          el('div', { style: { fontWeight: '800', fontSize: '10.5px', letterSpacing: '0.06em', color: '#323230', marginTop: '3px', textTransform: 'uppercase' } },
-            'Team Quality Based Competition by RIDDMADE™'),
-          indicatorCompWindowStr() !== 'All dates' && el('div', { style: { display: 'inline-block', marginTop: '6px', padding: '3px 10px', borderRadius: '0', background: '#9C3F1E', color: '#fff', fontWeight: '900', fontSize: '11px', letterSpacing: '0.03em' } }, indicatorCompWindowStr()),
-          indicatorLastUpdatedStr() && el('div', { style: { fontSize: '10px', color: '#A9441F', marginTop: '4px', fontWeight: '700' } }, indicatorLastUpdatedStr()),
-        ),
-        el('div', { class: 'sc-sweep-track', title: 'Sweepin\' up' },
-          el('div', { class: 'sc-walker' },
-            el('img', { src: 'sweeper.png', class: 'sc-sweeper', alt: 'sweeping mascot', draggable: 'false' }),
-            el('div', { class: 'sc-dust' }, el('span', {}), el('span', {}), el('span', {})),
-          ),
-        ),
-        // Standings · Reps · 👥 · ⓘ moved to the Comp Window bar (per Isaac).
-      ),
-    ),
-    // (Competing-branches toggles live in the 🏢 modal on the Comp Window
-    // bar now — per Isaac.)
-    // ── MOBILE (per Isaac): the 13-column table is unusable on a phone —    // ── MOBILE (per Isaac): the 13-column table is unusable on a phone —
-    // each branch becomes a stacked card: rank + bugs + points up top, the
-    // six scored categories in a two-column grid, revenue strip below. ──
-    el('div', { class: 'sm:hidden' },
-      ...ranked.map((m, i) => el('div', { class: 'px-3 py-3', style: { borderTop: i ? '1px solid var(--border)' : 'none', background: i % 2 ? 'rgba(156,63,30,0.04)' : 'transparent' } },
-        el('div', { class: 'flex items-center justify-between gap-2 mb-2' },
-          el('div', { class: 'flex items-center gap-2 min-w-0' },
-            el('span', { class: 'font-black tabular-nums', style: { color: i < 3 ? '#9C3F1E' : 'var(--text-muted)' } }, '#' + m.place),
-            el('span', { class: 'font-bold truncate' }, m.office),
-            el('span', { class: 'text-[10px] text-muted- whitespace-nowrap' }, m.reps + ' reps')),
-          el('div', { class: 'flex items-center gap-2 shrink-0' },
-            el('span', { class: 'text-[10px] font-black tabular-nums', style: { color: 'var(--text-muted)' } }, m.totalPoints + ' pts'),
-            bugBadge(m.bugs))),
-        el('div', { class: 'grid grid-cols-3 gap-x-2 gap-y-1.5 mb-2' },
-          ...catDefs.map(d => el('div', { class: 'min-w-0' },
-            el('div', { class: 'text-[9px] uppercase tracking-wider font-bold', style: { color: 'var(--text-subtle)' } }, d.label),
-            el('div', { class: 'text-xs tabular-nums font-semibold whitespace-nowrap' }, d.fmt(m[d.key]), placeBadge(m.places[d.key]))))),
-        el('div', { class: 'flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] tabular-nums' },
-          el('span', { class: 'font-bold' }, 'Passed ' + usd(m.revenue), placeBadge(m.places.revenue)),
-          el('span', { style: { color: 'var(--text-muted)' } }, 'Total ' + usd(m.totalRevenue)),
-          el('span', { style: { color: '#c0392b' } }, 'Failed ' + usd(m.failedRevenue)),
-          el('span', { style: { color: '#b8860b' } }, 'Pending ' + usd(m.pendingRevenue)))))),
-    el('div', { class: 'overflow-x-auto hidden sm:block' },
-      el('table', { class: 'w-full text-xs' },
-        el('thead', { class: 'text-[10px] uppercase tracking-wider', style: { background: '#9C3F1E', color: '#fff' } },
-          el('tr', {},
-            // Branch column frozen — sticky through horizontal scroll (the
-            // green header bg carries over so rows never show through).
-            el('th', { class: 'text-left px-3 py-2.5 font-bold', style: { position: 'sticky', left: '0', zIndex: '3', background: '#9C3F1E' } }, 'Office'),
-            el('th', { class: 'text-left px-2 py-2.5 font-bold', title: 'Reps with a qualifying sale this round' }, 'Reps'),
-            ...catDefs.map(d => el('th', {
-              class: 'text-left px-2 py-2.5 font-bold',
-              title: d.key === 'auditPct' ? 'Passed Audit %: passed + no-audit + pending ÷ all accounts (incl. failed audit & last resort) — now a scored category AND the points tiebreaker' : '',
-            }, d.label)),
-            el('th', { class: 'text-left px-2 py-2.5 font-bold', title: 'Passed/counting revenue (passed + no-audit + pending) — this is the scored revenue.' }, 'Passed Rev'),
-            el('th', { class: 'text-left px-2 py-2.5 font-bold', style: { opacity: '0.85' }, title: 'Total revenue sold (matches the CRM Pending/Serviced view). Not scored.' }, 'Total Rev'),
-            el('th', { class: 'text-left px-2 py-2.5 font-bold', title: 'Revenue NOT counting: failed audit + Last Resort (<$' + lastResortMin() + ') + not serviced by deadline' }, 'Failed Rev'),
-            el('th', { class: 'text-left px-2 py-2.5 font-bold', title: 'Pending-audit revenue (the un-flagged subset of Passed) — watch it clear as audits land' }, 'Pending Rev'),
-            el('th', { class: 'text-left px-2 py-2.5 font-bold' }, 'Total'),
-            el('th', { class: 'text-left px-2 py-2.5 font-bold' }, 'Place'),
-            el('th', { class: 'text-left px-3 py-2.5 font-bold' }, 'Bugs'),
-          ),
-        ),
-        el('tbody', {},
-          ...ranked.map((m, i) => el('tr', {
-            class: 'border-t',
-            style: { borderColor: 'var(--border)', background: i % 2 ? 'rgba(156,63,30,0.04)' : 'transparent' },
-          },
-            // (accounts count dropped — the row is about the standings, and
-            // sticky cells need an OPAQUE bg; the zebra tint is baked in so
-            // scrolled columns never bleed through the frozen name.)
-            el('td', {
-              class: 'px-3 py-2 font-bold whitespace-nowrap',
-              style: { position: 'sticky', left: '0', zIndex: '1', backgroundColor: 'var(--card)',
-                       backgroundImage: i % 2 ? 'linear-gradient(rgba(156,63,30,0.04), rgba(156,63,30,0.04))' : 'none' },
-            },
-              el('span', { style: { color: 'var(--text)' } }, m.office)),
-            el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap font-bold' }, m.reps),
-            ...catDefs.map(d => catCell(m, d)),
-            catCell(m, passedRevDef),
-            el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap', style: { color: 'var(--text-muted)' } }, usd(m.totalRevenue)),
-            el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap', style: { color: '#c0392b' } }, usd(m.failedRevenue)),
-            el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap', style: { color: '#b8860b' } }, usd(m.pendingRevenue)),
-            el('td', { class: 'px-2 py-2 text-left tabular-nums font-black' }, m.totalPoints),
-            el('td', { class: 'px-2 py-2 text-left tabular-nums font-bold' }, m.place),
-            el('td', { class: 'px-3 py-2 text-left' }, bugBadge(m.bugs)),
-          )),
-        ),
-      ),
-    ),
-    // RIDDCOIN reward legend (left) + live exclusion / pending callouts (right).
-    el('div', { class: 'px-3 py-2.5 flex items-center justify-between gap-x-4 gap-y-1.5 flex-wrap text-[11px]', style: { borderTop: '1px solid var(--border)' } },
-      el('div', { class: 'flex items-center gap-x-3 gap-y-1.5 flex-wrap' },
-        el('span', { class: 'text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, '🐛 4-round reward'),
-        ...COIN_TIERS.map(t => el('span', { class: 'inline-flex items-center gap-1.5' },
-          el('span', { style: { display: 'inline-block', width: '26px', textAlign: 'center', padding: '1px 0', borderRadius: '0', background: t.color, color: '#fff', fontWeight: '900', fontSize: '10px' } }, String(t.bugs)),
-          el('span', { style: { color: 'var(--text-muted)', fontWeight: '700' } }, '= ' + t.coin + '/rep'),
-        )),
-      ),
-      el('div', { class: 'text-[11px] text-right flex flex-col gap-0.5' },
-        el('div', { style: { color: '#DC2626' } },
-          '⚠ ' + excludedSummary.count.toLocaleString() + ' not counting · ' + usd(excludedSummary.revenue) + ' excluded'),
-        el('div', { style: { color: '#A9441F' } },
-          '⏳ ' + pendingSummary.count.toLocaleString() + ' pending audit · ' + usd(pendingSummary.revenue) + ' included (assumed passing)'),
-      ),
-    ),
-  );
+  // Board kit (per Isaac, Dec 9 2026: "same with spring cleaning"): the board is the scorecard. One row per branch, one
+  // cell per scored category showing the branch's number and its place in that category, shaded darkest for 1st, then
+  // total points and bugs. Passed / Pending / Failed revenue is the bar under the branch name. Every figure is
+  // springCleaningCompute's, unchanged: same seven scored categories, same points, places and bugs.
+  const scored = [...catDefs, passedRevDef];
+  const shade = (p) => p === 1 ? { background: 'var(--cbc)', color: '#FFFFFF' } : p === 2 ? { background: 'color-mix(in srgb, var(--cbc) 55%, #FFFFFF)', color: '#FFFFFF' } : p === 3 ? { background: 'color-mix(in srgb, var(--cbc) 26%, #FFFFFF)', color: '#1d1d1d' } : { background: 'var(--card-2)', color: 'var(--text-muted)' };
+  const cell = (m, d) => el('div', { class: 'text-center', 'data-sc-place': String(m.places[d.key]) },
+    el('div', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '12.5px', fontWeight: '700' }, CB_MONO) }, d.fmt(m[d.key])),
+    el('span', { class: 'tabular-nums', title: 'Place in this category', style: Object.assign({ display: 'inline-block', minWidth: '26px', marginTop: '3px', padding: '1px 0', fontSize: '11px', fontWeight: '800' }, CB_MONO, shade(m.places[d.key])) }, String(m.places[d.key])));
+  const win = indicatorCompWindowStr(), upd = indicatorLastUpdatedStr();
+  const HELP = { auditPct: 'Passed Audit %: passed + no-audit + pending ÷ all accounts (incl. failed audit & last resort) — a scored category AND the points tiebreaker', revenue: 'Passed / counting revenue (passed + no-audit + pending) — this is the scored revenue.' };
+  return cbWrap(compPosterColor('spring_cleaning'),
+    cbEyebrow('01 / Scorecard · low total wins' + (win && win !== 'All dates' ? ' · ' + win : ''), upd ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, upd) : null),
+    ranked.length ? cbPodium(ranked.slice(0, 3).map(m => ({ rank: m.place, name: m.office, sub: m.reps + ' reps · ' + m.bugs + ' bugs', big: String(m.totalPoints), label: 'points' }))) : null,
+    cbTable('40px minmax(170px, 1.4fr) repeat(' + scored.length + ', minmax(84px, 1fr)) 60px 56px',
+      ['Place', 'Branch', ...scored.map(d => ({ t: d.label, align: 'c', title: HELP[d.key] || '' })), { t: 'Total', align: 'r', title: 'The seven places added up. Lowest wins.' }, { t: 'Bugs', align: 'r' }],
+      ranked.map((m, i) => ({ cells: [cbRank(m.place, i < 3),
+        el('div', { class: 'min-w-0' }, el('div', { class: 'font-bold truncate' }, m.office),
+          el('div', { style: { margin: '4px 0 3px' } }, cbAuditBar(Math.max(0, (m.revenue || 0) - (m.pendingRevenue || 0)), m.pendingRevenue, m.failedRevenue)),
+          el('div', { class: 'truncate', title: 'Total revenue sold (matches the CRM Pending/Serviced view; not scored) · Failed = failed audit + Last Resort (<$' + lastResortMin() + ') + not serviced by the deadline', style: Object.assign({ fontSize: '10.5px', color: 'var(--text-muted)' }, CB_MONO) },
+            m.reps + ' reps · ' + usd(m.totalRevenue) + ' sold' + (m.failedRevenue > 0 ? ' · ' + usd(m.failedRevenue) + ' failed' : '') + (m.pendingRevenue > 0 ? ' · ' + usd(m.pendingRevenue) + ' pending' : ''))),
+        ...scored.map(d => cell(m, d)), cbNum(String(m.totalPoints), { bold: true, big: true }),
+        el('div', { class: 'text-right' }, el('span', { class: 'tabular-nums', style: Object.assign({ display: 'inline-block', minWidth: '30px', textAlign: 'center', padding: '2px 0', fontWeight: '800', fontSize: '12px', background: 'var(--text)', color: 'var(--bg, #fff)' }, CB_MONO) }, String(m.bugs)))] })), 1040),
+    el('div', { class: 'flex items-start justify-between flex-wrap', style: { gap: '8px 18px' } },
+      el('div', { class: 'flex flex-col', style: { gap: '6px' } }, cbLegend(),
+        // 4-round cumulative RIDDCOIN reward tiers (the poster's bug-count bars).
+        el('div', { class: 'flex flex-wrap', style: Object.assign({ gap: '12px', fontSize: '11px', color: 'var(--text-muted)' }, CB_MONO) }, el('span', { class: 'uppercase', style: { letterSpacing: '.12em' } }, '4-round reward'), ...COIN_TIERS.map(t => el('span', {}, el('b', { style: { color: 'var(--text)' } }, t.bugs + ' bugs'), ' = ' + t.coin + '/rep')))),
+      el('div', { class: 'text-right', style: Object.assign({ fontSize: '11px' }, CB_MONO) },
+        el('div', { style: { color: CB_AUD.failed } }, excludedSummary.count.toLocaleString() + ' not counting · ' + usd(excludedSummary.revenue) + ' excluded'),
+        el('div', { style: { color: CB_AUD.pending } }, pendingSummary.count.toLocaleString() + ' pending audit · ' + usd(pendingSummary.revenue) + ' included (assumed passing)'))));
 }
 
 // ── Top Gun ─────────────────────────────────────────────────────────────────
@@ -5289,107 +5208,30 @@ function indicatorTopGunBoard(sales, proSet) {
   const classes = topGunCompute(sales, proSet);
   const PRIZES = ['®1,000,000', '®500,000', '®300,000'];
   const usd = (v) => '$' + Math.round(v).toLocaleString();
-  const CLASS_DEFS = [
-    { key: 'rookie', name: 'ROOKIES',  badge: 'R', color: RED },
-    { key: 'vet',    name: 'VETERANS', badge: 'V', color: BLUE },
-    { key: 'pro',    name: 'PROS',     badge: 'P', color: RED },
-  ];
-
-  const classCard = (def) => {
-    const reps = classes[def.key] || [];
-    return el('div', { style: { borderRadius: '0', overflow: 'hidden', border: '3px solid ' + def.color, background: def.color } },
-      el('div', { class: 'flex items-stretch' },
-        el('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '96px', padding: '12px', borderRight: '2px solid ' + CREAM } },
-          el('div', { style: { width: '54px', height: '54px', borderRadius: '50%', border: '3px solid ' + CREAM, display: 'flex', alignItems: 'center', justifyContent: 'center', color: CREAM, fontWeight: '900', fontSize: '26px', fontFamily: 'Georgia, serif' } }, def.badge),
-        ),
-        el('div', { style: { flex: '1', padding: '12px 16px', color: CREAM } },
-          el('div', { style: { fontWeight: '900', fontSize: '20px', letterSpacing: '0.02em', fontStyle: 'italic' } }, '"' + def.name + '"'),
-          ...PRIZES.map((p, i) => el('div', { class: 'flex items-center justify-between gap-3', style: { fontSize: '11px', fontWeight: '700', marginTop: '3px', maxWidth: '340px', textTransform: 'uppercase' } },
-            el('span', {}, (i === 0 ? 'Top producing rep' : ('#' + (i + 1) + ' rep in this class')) + ' receives'),
-            el('span', { style: { fontWeight: '900' } }, p))),
-        ),
-      ),
-      reps.length === 0
-        ? el('div', { style: { padding: '10px 16px', color: CREAM, fontSize: '11px', fontStyle: 'italic', opacity: '0.85' } },
-            def.key === 'pro' ? 'No audit-passed production in this window yet.'
-              : 'No reps tagged "' + (def.key === 'rookie' ? 'Rookie' : 'Vet') + '" in Manage Teams yet.')
-        : el('div', { style: { background: CREAM, margin: '0 8px 8px', borderRadius: '0', overflow: 'hidden' } },
-            // ~10 rows tall, then scroll through the rest of the class.
-            el('div', { style: { maxHeight: '300px', overflowY: 'auto' } },
-              el('table', { class: 'w-full', style: { fontSize: '11px' } },
-                el('thead', { style: { position: 'sticky', top: '0', background: CREAM, zIndex: 1 } },
-                  (() => {
-                    const th = (label, title) => el('th', { title: title || '', style: { padding: '6px 8px', textAlign: 'left', fontSize: '9px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.03em', color: '#555', borderBottom: '2px solid rgba(0,0,0,0.15)', whiteSpace: 'nowrap' } }, label);
-                    return el('tr', {},
-                      (() => { const t = th('#'); Object.assign(t.style, { position: 'sticky', left: '0', zIndex: 2, background: CREAM, width: '30px', minWidth: '30px', maxWidth: '30px', boxSizing: 'border-box' }); return t; })(),
-                      (() => { const t = th('Rep'); Object.assign(t.style, { position: 'sticky', left: '30px', zIndex: 2, background: CREAM }); return t; })(),
-                      th('Subs', 'All subscriptions sold (every account, all audit statuses)'),
-                      th('ACV', 'Avg contract value across all accounts'),
-                      th('Total Rev', 'Passed + Pending + Failed (all revenue)'),
-                      th('Failed', 'Failed Audit + Last Resort'),
-                      th('Pending', 'Awaiting audit'),
-                      th('Passed Rev', 'Passed Audit + No Audit revenue — reps are ranked on this'),
-                      th('Audit %', 'Passed + No-Audit + Pending ÷ all accounts (incl. failed audit & last resort)'),
-                      th('RIDDCOIN'),
-                    );
-                  })(),
-                ),
-                el('tbody', {},
-                  ...reps.map((r, i) => el('tr', { style: { borderTop: i ? '1px solid rgba(0,0,0,0.08)' : 'none', background: i < 3 ? 'rgba(190,58,43,0.06)' : 'transparent' } },
-                    // Rank + Rep frozen — opaque bg (cream base, podium tint
-                    // layered) so scrolled columns never bleed through.
-                    el('td', { style: { padding: '5px 8px', fontWeight: '900', width: '30px', minWidth: '30px', maxWidth: '30px', boxSizing: 'border-box', color: def.color, position: 'sticky', left: '0', zIndex: 1, backgroundColor: CREAM, backgroundImage: i < 3 ? 'linear-gradient(rgba(190,58,43,0.06),rgba(190,58,43,0.06))' : 'none' } }, i + 1),
-                    el('td', { style: { padding: '5px 8px', fontWeight: '700', color: '#222', whiteSpace: 'nowrap', position: 'sticky', left: '30px', zIndex: 1, backgroundColor: CREAM, backgroundImage: i < 3 ? 'linear-gradient(rgba(190,58,43,0.06),rgba(190,58,43,0.06))' : 'none' } }, r.rep),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontVariantNumeric: 'tabular-nums', color: '#222' } }, r.subs.toLocaleString()),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontVariantNumeric: 'tabular-nums', color: '#222' } }, usd(r.acv)),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontVariantNumeric: 'tabular-nums', color: '#111', fontWeight: '900' } }, usd(r.total)),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontVariantNumeric: 'tabular-nums', color: RED, fontWeight: '700' } }, r.failedRev ? usd(r.failedRev) : '—'),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontVariantNumeric: 'tabular-nums', color: '#a67c00' } }, r.pendingRev ? usd(r.pendingRev) : '—'),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontVariantNumeric: 'tabular-nums', color: '#222', fontWeight: '900' } }, usd(r.passedRev)),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontVariantNumeric: 'tabular-nums', color: '#222', fontWeight: '700' } }, (r.auditPct * 100).toFixed(1) + '%'),
-                    el('td', { style: { padding: '5px 8px', textAlign: 'left', fontWeight: '900', color: BLUE, width: '96px', whiteSpace: 'nowrap' } }, i < 3 ? PRIZES[i] : '—'),
-                  )),
-                ),
-              ),
-            ),
-          ),
-      el('div', { style: { padding: '8px 16px', color: CREAM, fontWeight: '800', fontSize: '11px', textAlign: 'center', letterSpacing: '0.02em', textTransform: 'uppercase' } }, 'Only accounts that pass audit count for competition'),
-    );
-  };
-
+  // Board kit (per Isaac, Dec 9 2026: "the top gun table looks like it didnt update with the new changes"): one class
+  // at a time behind a Pros / Veterans / Rookies switch; a podium for the three that get paid; Passed / Pending /
+  // Failed as one bar. Ranked on Passed Rev exactly as before (topGunCompute is untouched), same prizes, same columns
+  // of information: Subs, ACV, Total, Failed, Pending, Passed, Audit %, RIDDCOIN.
+  const CLASS_DEFS = [['pro', 'Pros'], ['vet', 'Veterans'], ['rookie', 'Rookies']];
+  const cls = CLASS_DEFS.some(d => d[0] === state._tgClass) ? state._tgClass : 'pro';
+  const reps = classes[cls] || [], lead = reps.length ? Math.max(...reps.map(r => r.total || 0)) : 0;
   const unclassified = classes.none || [];
-
-  return el('div', { class: 'card overflow-hidden', style: { background: CREAM } },
-    el('div', { style: { background: BLUE, padding: '16px 18px' } },
-      el('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', flexWrap: 'wrap' } },
-        el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-          el('div', { style: { fontWeight: '900', fontSize: '40px', lineHeight: '0.9', color: CREAM, letterSpacing: '0.04em', fontFamily: 'Georgia, serif' } }, 'TOP GUN'),
-          el('div', {},
-            el('div', { style: { fontWeight: '800', fontSize: '11px', color: CREAM, letterSpacing: '0.14em', whiteSpace: 'nowrap' } }, 'RIDDMADE   ★ ★ ★'),
-            indicatorLastUpdatedStr() && el('div', { style: { fontSize: '9.5px', color: CREAM, opacity: '0.7', whiteSpace: 'nowrap', marginTop: '2px', letterSpacing: '0.02em' } }, indicatorLastUpdatedStr()),
-          ),
-        ),
-        el('div', { class: 'tg-fly-track', title: 'On patrol' },
-          el('div', { class: 'tg-flyer' },
-            el('img', { src: 'plane.svg', class: 'tg-plane', alt: 'stealth bomber', draggable: 'false' }),
-          ),
-        ),
-        el('div', { class: 'shrink-0', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' } },
-          // Export · Reset · ⓘ moved to the Comp Window bar (per Isaac) —
-          // only the active-window pill stays on the poster header.
-          // (date pill removed — per Isaac; the Comp Window bar above already
-          // shows the active range)
-        ),
-      ),
-    ),
-    el('div', { style: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '14px' } },
-      ...CLASS_DEFS.map(classCard),
-      unclassified.length ? el('div', { style: { fontSize: '11px', color: '#a33', padding: '4px' } },
-        '⚠ ' + unclassified.length + ' rep' + (unclassified.length === 1 ? '' : 's') + ' with no Rookie/Vet tier (and not a Pro): '
-          + unclassified.slice(0, 20).map(r => r.rep).join(', ') + (unclassified.length > 20 ? '…' : '')
-          + ' — tag them in Manage Teams to include them.') : null,
-    ),
-  );
+  const updated = typeof indicatorLastUpdatedStr === 'function' ? indicatorLastUpdatedStr() : '';
+  return cbWrap(compPosterColor('top_gun'),
+    cbEyebrow('01 / ' + CLASS_DEFS.find(d => d[0] === cls)[1] + ' · top three paid ' + PRIZES.join(' / '), updated ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, updated) : null,
+      cbToggle(CLASS_DEFS.map(([k, l]) => [k, l + ' · ' + (classes[k] || []).length]), cls, (v) => { state._tgClass = v; mountApp(); })),
+    reps.length ? cbPodium(reps.slice(0, 3).filter(r => r.passedRev > 0).map((r, i) => ({ rank: i + 1, name: r.rep, sub: PRIZES[i] + ' · ' + r.subs + ' subs', big: usd(r.passedRev), label: 'passed rev' }))) : null,
+    reps.length ? cbTable('40px minmax(140px, 1.3fr) 104px minmax(190px, 1.9fr) 70px 78px 56px 104px',
+        ['#', 'Rep', { t: 'Passed rev', align: 'r', title: 'Passed Audit + No Audit revenue — reps are ranked on this' }, { t: 'Revenue sold', title: 'Passed + Pending + Failed (all revenue). Failed = Failed Audit + Last Resort; Pending = awaiting audit.' },
+          { t: 'Audit %', align: 'r', title: 'Passed + No-Audit + Pending ÷ all accounts (incl. failed audit & last resort)' }, { t: 'ACV', align: 'r', title: 'Avg contract value across all accounts' }, { t: 'Subs', align: 'r', title: 'All subscriptions sold (every account, all audit statuses)' }, { t: 'RIDDCOIN', align: 'r' }],
+        reps.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.rep), cbNum(usd(r.passedRev), { bold: true }),
+          el('div', {}, cbAuditBar(r.passedRev, r.pendingRev, r.failedRev, { scale: lead > 0 ? (r.total || 0) / lead : 0 }), cbSub(usd(r.total) + ' sold' + (r.pendingRev > 0 ? ' · ' + usd(r.pendingRev) + ' pending' : '') + (r.failedRev > 0 ? ' · ' + usd(r.failedRev) + ' failed' : ''))),
+          cbNum((r.auditPct * 100).toFixed(1) + '%'), cbNum(usd(r.acv)), cbNum(r.subs.toLocaleString()), cbNum(i < 3 ? PRIZES[i] : '—', { bold: i < 3, color: i < 3 ? 'var(--cbc)' : 'var(--text-muted)' })] })), 840)
+      : el('div', { class: 'p-5 text-xs', style: { background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text-muted)' } },
+          cls === 'pro' ? 'No audit-passed production in this window yet.' : 'No reps tagged "' + (cls === 'rookie' ? 'Rookie' : 'Vet') + '" in Manage Teams yet.'),
+    reps.length ? cbLegend() : null,
+    unclassified.length ? el('div', { style: { fontSize: '11px', color: '#B91C1C' } },
+      unclassified.length + ' rep' + (unclassified.length === 1 ? '' : 's') + ' with no Rookie/Vet tier (and not a Pro): ' + unclassified.slice(0, 20).map(r => r.rep).join(', ') + (unclassified.length > 20 ? '…' : '') + ' — tag them in Manage Teams to include them.') : null);
 }
 
 // Top Gun export — a Standings sheet (every rep's metrics per class) plus one

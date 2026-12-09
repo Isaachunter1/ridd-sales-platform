@@ -847,6 +847,9 @@ function riddmasBoard(dept, year, now) {
 // like a timeline with dates above the cards"; then, of three mockups, "i like the dates on a rail but just have one
 // rail across the top is all we need"). Over each poster: its start date, and a dot on one rail that runs the row.
 // The rail is dark up to today and faint after it. cells: [{ label, at: 'past' | 'now' | 'next', color, node }].
+// Columns for a row of cards that sits under the rail: each card as wide as the rail's (per Isaac, Dec 9: "the off
+// calendar competitions should be the same size as the all competitions section").
+function compRowCols(n, min) { n = Math.max(1, n || 1); return 'repeat(auto-fill, minmax(max(' + (min || 118) + 'px, calc((100% - ' + ((n - 1) * 10) + 'px) / ' + n + ')), 1fr))'; }
 function compTimelineRow(cells, min, attrs, now) {
   const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" }, GAP = 10;
   // Where today falls on the rail (per Isaac, Dec 9: "put a star of 'Where we are at today' in the year"): in the
@@ -1082,7 +1085,7 @@ function officeCompsCalendar() {
     compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', start: x.D ? x.D.start : null, end: x.D ? x.D.end : null, color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }, year === now.getFullYear() ? now : false),
     // The annual prize is not a date on the rail, so it sits on the next row down (per Isaac, Dec 9).
     eyebrow((hero ? '03' : '02') + ' / All year'),
-    el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 220px))', gap: '10px', minWidth: '0' } }, tile(annual)),
+    el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.filter(x => x.k !== 'annual').length), gap: '10px', minWidth: '0' } }, tile(annual)),
     detail);
 }
 
