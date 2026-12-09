@@ -2424,3 +2424,10 @@ Per Isaac, after three mockups: "i like the dates on a rail but just have one ra
 
 ## 2026-12-09 — Competitions: the annual prize sits on its own row, off the date rail
 Per Isaac ("golden phone should be on the next row down cause thats not on the date rail its just an annual competition"; "same would go for loyalty royalty"): Golden Phone (Inside Sales) and Loyalty Royalty (Loyalty) are no longer the last card on the timeline. Each is a card on a row of its own under it, labelled "All year".
+
+## 2026-12-09 — Competitions pages: one left edge, one corner style; the Office Staff title is gone
+Per Isaac ("can you make sure everything from a design perspective lines up? Like on the office staff, i think we can get rid of the inside sales competitions header since we can see that on the right hand side that inside sales is toggled").
+- The "Inside Sales competitions · 2026" title is removed. The first section's label ("01 / Live now") sits in its place on the row with the League button, the department switch and the year.
+- Everything shares one left and right edge: the big card, the RIDDMAS table, the rail, the posters, the all-year card and an opened poster's panel (measured the same on the page). The posters were set in 5px to make room for the live ring; the ring is now drawn inside the card instead.
+- Square corners throughout: the big card, the RIDDMAS table, the opened panel and the header buttons, to match the posters. The orange stripe across the top of the big card is gone (it came from the old card style).
+- Sales Rep posters are the same height as Office Staff's.

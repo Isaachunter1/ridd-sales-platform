@@ -830,7 +830,7 @@ function riddmasBoard(dept, year, now) {
 // The rail is dark up to today and faint after it. cells: [{ label, at: 'past' | 'now' | 'next', color, node }].
 function compTimelineRow(cells, min, attrs) {
   const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" }, GAP = 10;
-  return el('div', Object.assign({ 'data-comp-timeline': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(' + (min || 118) + 'px, 100%), 1fr))', columnGap: GAP + 'px', rowGap: '18px', minWidth: '0', padding: '0 5px 5px' } }, attrs || {}),
+  return el('div', Object.assign({ 'data-comp-timeline': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(' + (min || 118) + 'px, 100%), 1fr))', columnGap: GAP + 'px', rowGap: '18px', minWidth: '0' } }, attrs || {}),
     ...cells.map((c, i) => el('div', { class: 'flex flex-col', 'data-at': c.at, style: { minWidth: '0' } },
       el('div', { class: 'uppercase tabular-nums truncate', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: c.at === 'now' ? 'var(--text)' : 'var(--text-muted)', fontWeight: c.at === 'now' ? '700' : '400', marginBottom: '6px' }, MONOF) }, c.label || '\u00a0'),
       el('div', { 'aria-hidden': 'true', style: { position: 'relative', height: '10px', marginBottom: '8px', marginRight: i === cells.length - 1 ? '0' : '-' + GAP + 'px' } },
@@ -849,7 +849,7 @@ function officeCompsCalendar() {
   const muted = { color: 'var(--text-muted)' };
   const fmtD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const repsN = (state.allProfiles || []).filter(p => p && p.is_active !== false && (dept === 'loy' ? ['rep_loyalty', 'rep_loyalty_lead'] : ['rep_office', 'rep_office_lead']).includes(String(p.role || ''))).length;
-  const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : muted, onclick: () => { if (cur !== k) { set(k); mountApp(); } } }, l)));
+  const seg = (opts, cur, set) => el('div', { class: 'inline-flex border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : muted, onclick: () => { if (cur !== k) { set(k); mountApp(); } } }, l)));
   const chip = (t, bg, fg) => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-black whitespace-nowrap', style: { background: bg, color: fg } }, t);
   const list = (items) => items.length ? el('ul', { class: 'text-[12px] flex flex-col gap-0.5', style: { paddingLeft: '16px', listStyle: 'disc' } }, ...items.map(t => el('li', {}, t))) : null;
   // After a competition ends (per Isaac, Dec 10): "we generally give a trailing week on everything from the competition
@@ -911,7 +911,7 @@ function officeCompsCalendar() {
   const tile = (x) => { const on = focus === x.k, isHero = heroIt && heroIt.k === x.k;
     return el('button', { type: 'button', 'data-oc-tile': x.k, 'aria-pressed': on ? 'true' : 'false', title: x.statusTip || '', class: 'text-left flex flex-col',
       style: { minWidth: '0', minHeight: '138px', borderRadius: '0', flex: '1 1 auto', padding: '12px', gap: '5px', background: x.color, color: '#FFFFFF', cursor: 'pointer', opacity: x.done && !on ? '.45' : '1',
-        boxShadow: on ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px var(--text)' : x.live ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px ' + x.color : undefined },
+        boxShadow: on ? 'inset 0 0 0 3px var(--text), inset 0 0 0 5px #FFFFFF' : x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined },   /* rings drawn inside the card, so every card keeps the same left edge as the big card */
       onclick: () => { state._ocFocus = on ? '' : x.k; mountApp(); } },
       x.status ? el('span', { 'data-oc-final': x.status === 'FINAL · LOCKED' ? 'locked' : x.status === 'FINAL' ? 'open' : null, class: 'self-start' }, onColor(x.status, x.live)) : el('span', { class: 'self-start' }, onColor(isHero ? 'UP NEXT' : 'UPCOMING')),
       el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.n),
@@ -928,7 +928,7 @@ function officeCompsCalendar() {
           return el('div', { 'data-oc-day': String(n), 'aria-current': cur ? 'true' : null, class: 'flex items-baseline gap-2 text-[12px] rounded', style: { padding: '3px 6px', background: cur ? 'var(--card-2)' : 'transparent', fontWeight: cur ? '800' : '400', color: past ? 'var(--text-muted)' : 'var(--text)' } },
             el('span', { class: 'tabular-nums shrink-0', style: { width: '44px' } }, cur ? 'Today' : 'Day ' + n), el('span', { class: 'flex-1 min-w-0' }, m[2]), el('span', { class: 'tabular-nums shrink-0' }, m[3])); }))]   /* the rules line and prize table under the days are gone (per Isaac, Dec 9): the RC is on every day and the most a rep can win is on the left */
       : x.body().slice(1);
-    return el('div', { 'data-oc-hero': x.k, class: 'card overflow-hidden', style: { borderRadius: '0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', minWidth: '0' } },
+    return el('div', { 'data-oc-hero': x.k, class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', minWidth: '0' } },
       el('div', { class: 'flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px' } },
         el('span', { class: 'self-start' }, onColor(x.live ? 'LIVE' + (L ? ' · ' + L.at.toUpperCase() : '') : startsIn === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + startsIn + ' DAYS', true)),
         el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.n),
@@ -949,7 +949,7 @@ function officeCompsCalendar() {
     const drill = state._ocDrill && state._ocDrill.year === year ? state._ocDrill : null;
     const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS · day by day'),
       ...[['check', 'hit and serviced', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
-    if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'card overflow-hidden' }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
+    if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
     const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
     // Every day that has happened opens its sales (per Isaac, Dec 9: "make all of these drilldowns so we can see their
     // contributions to each day"). A day met on sold accounts that are still waiting on service is a check too, in amber.
@@ -981,7 +981,7 @@ function officeCompsCalendar() {
             el('div', { style: { color: v.serviced ? G : A, fontWeight: '700' } }, v.serviced ? 'Serviced' : 'Pending'),
             el('div', {}, counts(v) ? mark('check', v.serviced ? G : A, 13) : el('span', { style: muted }, '—'))))))
           : el('div', { class: 'px-4 pb-3 text-[12px]', style: muted }, 'No sales that day.')); })();
-    return el('div', { 'data-oc-riddmas': '1', class: 'card overflow-hidden', style: { borderTop: '4px solid ' + RM } }, head,
+    return el('div', { 'data-oc-riddmas': '1', class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
       el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
@@ -1009,7 +1009,7 @@ function officeCompsCalendar() {
         el('div', { class: 'text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.total), r.totalSub ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' } }, r.totalSub) : null)))
         : [el('div', { class: 'py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')]))); };
   const focusIt = focus ? items.find(x => x.k === focus) : null;
-  const detail = focusIt && !(heroIt && heroIt.k === focusIt.k) ? el('div', { 'data-oc-detail': focusIt.k, class: 'card overflow-hidden', style: { borderLeft: '6px solid ' + focusIt.color } },
+  const detail = focusIt && !(heroIt && heroIt.k === focusIt.k) ? el('div', { 'data-oc-detail': focusIt.k, class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderLeft: '6px solid ' + focusIt.color } },
     el('div', { class: 'flex items-center gap-2 px-4 pt-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '20px', lineHeight: '1.05' }, HEADF) }, focusIt.n),
       el('button', { type: 'button', class: 'rounded-lg border px-2 py-0.5 text-[11px] font-bold', 'aria-label': 'Close', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._ocFocus = ''; mountApp(); } }, '✕')),
     (() => { const b = boardOf(focusIt); return b ? el('div', { class: 'px-4 pt-3' }, b) : null; })(),
@@ -1024,25 +1024,26 @@ function officeCompsCalendar() {
     el('div', { class: 'flex items-center gap-3 flex-wrap' },
       // Back to the dashboard (per Isaac, Dec 10: "if they click on the competition they can click back to the sales
       // dashboard"): shown when the page was opened from a live competition card, and takes them back where they were.
-      state._ocBack && state._ocBack !== 'competitions' && state._ocBack !== 'nrla' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' },
+      state._ocBack && state._ocBack !== 'competitions' && state._ocBack !== 'nrla' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' },
         onclick: () => { const v = state._ocBack; state._ocBack = null; state._ocFocus = ''; state.view = v; mountApp(); } }, '\u2190 Dashboard') : null,
-      el('h2', { class: 'text-lg font-bold' }, (dept === 'loy' ? 'Loyalty' : 'Inside Sales') + ' competitions · ' + year),
+      // The "Inside Sales competitions · 2026" title is gone (per Isaac, Dec 9: the switch and the year on the right
+      // already say it). The first section's label takes its place, so the row lines up with everything under it.
+      eyebrow('01 / ' + (hero ? (heroIt.live ? 'Live now' : 'Up next') : 'All competitions')),
       el('span', { class: 'flex-1' }),   // the sentence that sat here is gone (per Isaac, Dec 10)
       // The Inside Sales League is off the calendar; its page is one click from here.
-      dept === 'is' && state.view === 'nrla' ? el('button', { type: 'button', 'data-oc-league': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compsOfficeSel = 'isl'; state._compsLanding = false; mountApp(); } }, 'Inside Sales League') : null,
+      dept === 'is' && state.view === 'nrla' ? el('button', { type: 'button', 'data-oc-league': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compsOfficeSel = 'isl'; state._compsLanding = false; mountApp(); } }, 'Inside Sales League') : null,
       admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
       // A year dropdown in place of the two arrows (per Isaac, Dec 10): 2026, when the calendar began, through next year.
-      el('select', { 'data-oc-year': '1', class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
+      el('select', { 'data-oc-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
         ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),
     // One row (per Isaac, Dec 10: "make those cards small enough so they all fit on one row ... you can just make them
     // vertically taller"): every card is narrow and as tall as it needs; on a screen too narrow for that they wrap.
-    hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next')) : null,
     hero, rmTable,
-    eyebrow((hero ? '02' : '01') + ' / All competitions'),
+    hero ? eyebrow('02 / All competitions') : null,
     compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }),
     // The annual prize is not a date on the rail, so it sits on the next row down (per Isaac, Dec 9).
     eyebrow((hero ? '03' : '02') + ' / All year'),
-    el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 220px))', gap: '10px', minWidth: '0', padding: '0 5px 5px' } }, tile(annual)),
+    el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 220px))', gap: '10px', minWidth: '0' } }, tile(annual)),
     detail);
 }
 

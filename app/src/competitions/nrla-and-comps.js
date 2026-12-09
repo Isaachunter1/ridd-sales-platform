@@ -3799,8 +3799,8 @@ function viewNrlaPublic() {
         el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.c.name),
         el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates),
         el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
-    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done ? '.45' : '1', boxShadow: x.live ? '0 0 0 2px var(--bg, #fff), 0 0 0 5px ' + x.color : undefined } },
-      el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '118px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
+    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done ? '.45' : '1', boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
+      el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
         el('span', { class: 'self-start' }, onColor(x.off ? 'OFF-CALENDAR' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
         el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
         el('span', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates)),
@@ -3815,7 +3815,7 @@ function viewNrlaPublic() {
         : el('div', { class: 'card p-6 text-sm', style: muted }, 'No competitions yet.'),
       // Off-calendar competitions: posters too, on a row of their own (per Isaac, Dec 9). Admins only, as before.
       oneOffs.length && isAdmin ? eyebrow((hero ? '03' : '02') + ' / Off-calendar') : null,
-      oneOffs.length && isAdmin ? el('div', { 'data-comp-offcal': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 190px))', gap: '10px', minWidth: '0', padding: '5px' } },
+      oneOffs.length && isAdmin ? el('div', { 'data-comp-offcal': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 220px))', gap: '10px', minWidth: '0' } },
         ...oneOffs.map(c => tile({ c, off: true, live: false, done: false, color: '#2B2F38', dates: '', status: '' }))) : null));
     return wrap;
   }
