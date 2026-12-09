@@ -162,7 +162,7 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
 
 // ── Content Calendar (Dec 8 2026): the bundle sentence, deadlines, deal names, ad copy and the weather triggers ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccBySource, mccWindows, mccCustomWhen, mccCustomText, MCC_CUSTOM_LINES, mccSaleAddons, mccPeriodNow, MCC_COORDS };')({});
+const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccBySource, mccWindows, mccCustomText, MCC_CUSTOM_LINES, mccSaleAddons, mccPeriodNow, MCC_COORDS };')({});
 test('content calendar: a bundle reads the way it is advertised, at $39', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
   assert.equal(C.price, 39); assert.equal(C.regular, 199);
@@ -280,16 +280,18 @@ test('content calendar: the drill-down splits one market by source, this fortnig
   assert.deepEqual(D.list.map(r => r.d), [iso(0), iso(2), iso(3), iso(13)]);   // this fortnight only, newest first
   assert.deepEqual(CAL.mccBySource(rows, ['Joplin'], today).src, []);
 });
-test('content calendar: a promotion added by hand keeps its name, dates, audience and lines', () => {
-  const C = CAL._mccNorm({ custom: [{ id: 'p1', name: ' Refer a neighbor ', start: '2027-03-01', end: '2027-03-31', who: 'Raleigh', lines: [{ label: 'Headline', text: 'Give $39, get a free month.' }, { label: 'Offer', text: '  ' }, null, { text: 'No label here.' }] },
-    { id: 'p2', start: 'March', end: '' }, { name: 'no id' }, null] });
+test('content calendar: a promotion made by hand is a name and lines, and can sit on the calendar like a bundle', () => {
+  const C = CAL._mccNorm({ custom: [{ id: 'p1', name: ' Refer a neighbor ', start: '2027-03-01', who: 'Raleigh', lines: [{ label: 'Headline', text: 'Give $39, get a free month.' }, { label: 'Offer', text: '  ' }, null, { text: 'No label here.' }] },
+    { id: 'p2' }, { name: 'no id' }, null], promo: { std: ['c:p1', 'c:p1', 'rodent', 'c:gone', 'nonsense'] }, names: { 'rodent:2:2': ' Winter Rodent, round 2 ', 'x': '', 'y': null } });
   assert.deepEqual(C.custom.map(x => x.id), ['p1', 'p2']);
   assert.equal(C.custom[0].name, 'Refer a neighbor'); assert.equal(C.custom[0].lines.length, 3);
-  assert.equal(CAL.mccCustomWhen(C.custom[0]), 'Mar 1 \u2013 Mar 31');
-  assert.equal(CAL.mccCustomText(C.custom[0]), 'Refer a neighbor (Mar 1 \u2013 Mar 31, Raleigh)\nHeadline: Give $39, get a free month.\nNo label here.');   // empty lines are left out
-  assert.deepEqual([C.custom[1].start, C.custom[1].who, C.custom[1].lines.length], ['', 'All markets', 0]);   // a date that is not a date is dropped, not guessed
-  assert.equal(CAL.mccCustomWhen(C.custom[1]), 'no dates'); assert.equal(CAL.mccCustomWhen({ start: '2027-06-15' }), 'from Jun 15'); assert.equal(CAL.mccCustomWhen({ end: '2027-06-15' }), 'until Jun 15');
-  assert.deepEqual(CAL._mccNorm(CAL.MCC_DEFAULT).custom, []); assert.ok(CAL.MCC_CUSTOM_LINES.includes('Headline'));
+  assert.deepEqual(Object.keys(C.custom[0]).sort(), ['id', 'lines', 'name']);   // no dates or audience of its own: the calendar slot gives those
+  assert.deepEqual(C.promo.std.slice(0, 5), ['c:p1', 'c:p1', 'rodent', '', '']);   // a slot pointing at a promotion that no longer exists is emptied
+  assert.deepEqual(CAL.mccRuns(C.promo.std).map(r => [r.id, r.from, r.to]), [['c:p1', 0, 1], ['rodent', 2, 2]]);
+  assert.deepEqual(C.names, { 'rodent:2:2': 'Winter Rodent, round 2' });
+  assert.equal(CAL.mccCustomText(C.custom[0], C.custom[0].name, 'Jan 1 \u2013 Feb 14', 'Standard markets'), 'Refer a neighbor (Jan 1 \u2013 Feb 14, Standard markets)\nHeadline: Give $39, get a free month.\nNo label here.');   // empty lines are left out
+  assert.equal(CAL.mccCustomText(C.custom[1], '', '', ''), 'Promotion\n');
+  assert.deepEqual(CAL._mccNorm(CAL.MCC_DEFAULT).custom, []); assert.deepEqual(CAL._mccNorm(CAL.MCC_DEFAULT).names, {}); assert.ok(CAL.MCC_CUSTOM_LINES.includes('Headline'));
 });
 test('content calendar: the add-ons on a booking are the ticket-item lines on its sale', () => {
   assert.deepEqual(CAL.mccSaleAddons({ commission_split: [{ kind: 'base', name: 'Pest 4' }, { kind: 'addon', name: 'Rodent' }, { kind: 'fee', name: 'Service fee' }, { kind: 'addon', name: ' Mosquito ' }, { kind: 'addon', name: 'Rodent' }, { kind: 'addon', name: '' }, null], addon_names: 'ignored' }), ['Rodent', 'Mosquito']);
