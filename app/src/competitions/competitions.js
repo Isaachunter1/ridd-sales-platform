@@ -738,6 +738,21 @@ function riddmasScore(rows, repIds, days, todayIso, rcOf) {
 // initial pending or serviced, cancelled / NSF / not payable / reschedule / rejected out. One record per sale:
 // { rep, day, svc, src, cust, months, rev, init, ren, ots, addon, pest, combo, serviced }. loaded false until the
 // FieldRoutes sales set is in, so a board is never drawn from half the data.
+// An upsell only counts for a rep when it is theirs (per Isaac, Dec 9 2026: #161462 on Sean Hernandez's RIDDMAS Day 1
+// "was not sold by sean, this was an add on from the pest booker portal ... lets make sure we are only flagging
+// upsells if they are assigned to the rep"). What was found on that account: the customer bought Rodent through the
+// PestBooker portal on Dec 7 (FieldRoutes subscription sold by "Pest Booker"), and the add-ons sync logged the add-on
+// that came with it on Sean's June plan as his upsell. So: an upsell on a customer who has a FieldRoutes sale by
+// PestBooker or another system account (FR_SYSTEM_NAME_RE) within a day of it is the portal's, not the rep's.
+// raw: the FieldRoutes sales feed rows ({ rep, customerId, dateSold }). → Set of "customer|day".
+function compPortalSaleKeys(raw, isSystem, toIso) {
+  const out = new Set(), pad = (n) => String(n).padStart(2, '0');
+  for (const r of (raw || [])) { if (!r || r.customerId == null) continue; const nm = String(r.rep || ''); if (!nm) continue;
+    const flipped = nm.includes(',') ? nm.split(',').map(x => x.trim()).reverse().join(' ') : nm; if (!isSystem(nm) && !isSystem(flipped)) continue;
+    const iso = toIso(r.dateSold); if (!iso) continue; const d = new Date(iso + 'T00:00'); if (isNaN(d)) continue;
+    for (const k of [-1, 0, 1]) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + k); out.add(String(r.customerId) + '|' + x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate())); } }
+  return out;
+}
 function officeCompSales(fromIso, toIso) {
   if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return { loaded: false, rows: [] };
   const pool = dashboardSales() || []; if (!warRoomCrmSales().length) return { loaded: false, rows: [] };
@@ -749,7 +764,9 @@ function officeCompSales(fromIso, toIso) {
   // Mosquito add-ons by customer and day: the add_ons table, and the upsell sales rows the add-ons sync logs.
   const mosq = new Set();
   for (const a of ((Array.isArray(state.addOns) && state.addOns.length) ? state.addOns : (state._tvAddOns || []))) if (a && /mosquito/i.test(String(a.service_name || '')) && a.customer_id != null) mosq.add(String(a.customer_id) + '|' + String(a.added_at || '').slice(0, 10));
-  const kept = pool.filter(s => { if (!s || !s.rep_id || EXCL.has(s.audit_status) || (typeof saleHasAppt === 'function' && !saleHasAppt(s))) return false; const d = dayOf(s); return d >= fromIso && d <= toIso; });
+  const portal = compPortalSaleKeys(state._indicatorRawSales, (n) => typeof FR_SYSTEM_NAME_RE !== 'undefined' && FR_SYSTEM_NAME_RE.test(n), (v) => (typeof dateSoldToIso === 'function' ? dateSoldToIso(v) : '') || '');
+  const kept = pool.filter(s => { if (!s || !s.rep_id || EXCL.has(s.audit_status) || (typeof saleHasAppt === 'function' && !saleHasAppt(s))) return false; const d = dayOf(s); if (d < fromIso || d > toIso) return false;
+    return !(s.sale_kind === 'upsell' && s.customer_number != null && portal.has(String(s.customer_number) + '|' + d)); });   // a portal add-on is not the rep's upsell
   for (const s of kept) if (s.sale_kind === 'upsell' && /mosquito/i.test(svcOf(s)) && s.customer_number != null) mosq.add(String(s.customer_number) + '|' + dayOf(s));
   const rows = kept.map(s => { const svc = svcOf(s), day = dayOf(s), addon = s.sale_kind === 'upsell', ren = s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
     const ots = s._crm ? (!/sentricon/i.test(svc) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));

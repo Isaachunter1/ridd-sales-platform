@@ -2,6 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'competitions', 'competitions.js'), 'utf8');
 const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
+const P = new Function(between(src, 'function compPortalSaleKeys', 'function officeCompSales(') + ';return compPortalSaleKeys;')();
 const R = new Function(between(src, 'const OFFICE_COMP_TRAIL_DAYS', 'function officeCompFirstMonday') + between(src, 'const RIDDMAS_IS_TARGETS', '// The live numbers for the page.')
   + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS };')();
 const DAYS = R.riddmasDays(new Date(2026, 11, 7)), rc = (n) => n <= 5 ? 25000 : 50000;
@@ -34,4 +35,10 @@ test('each day reads its own target', () => {
   assert.equal(on(9, [{ rev: 3000 }, { rev: 600, ren: true }, { rev: 400, addon: true }]), 'hit'); assert.equal(on(9, [{ rev: 3999 }]), 'miss');           // total revenue: renewals and add-ons in
   const all = run(DAYS.flatMap((d, i) => i === 0 || i === 8 ? Array.from({ length: 5 }, () => sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 1200, init: 200, combo: true })) : [sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 4000, init: 200, combo: true }), sale({ day: d, months: 24, rev: 900 })]));
   assert.equal(all.hits, 10); assert.equal(all.rc, 375000);   // 5 × 25,000 + 5 × 50,000 = the $375 a rep on the card
+});
+test('an add-on bought through the PestBooker portal is not the rep\'s upsell', () => {
+  const sys = (n) => /pest booker|fr-system/i.test(n), iso = (v) => { const m = /^(\d\d)\/(\d\d)\/(\d{4})/.exec(v); return m ? m[3] + '-' + m[1] + '-' + m[2] : ''; };
+  const keys = P([{ rep: 'Booker, Pest', customerId: 161462, dateSold: '12/07/2026 05:58:04' }, { rep: 'Hernandez, Sean', customerId: 161462, dateSold: '06/24/2026 09:41:23' }, { rep: 'Hernandez, Sean', customerId: 5, dateSold: '12/07/2026 10:00:00' }], sys, iso);
+  assert.ok(keys.has('161462|2026-12-07') && keys.has('161462|2026-12-08') && keys.has('161462|2026-12-06'));   // the portal sale, a day either side
+  assert.ok(!keys.has('161462|2026-06-24') && !keys.has('5|2026-12-07'));                                        // a rep's own sales mark nothing
 });
