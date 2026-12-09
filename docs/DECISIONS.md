@@ -2431,3 +2431,6 @@ Per Isaac ("can you make sure everything from a design perspective lines up? Lik
 - Everything shares one left and right edge: the big card, the RIDDMAS table, the rail, the posters, the all-year card and an opened poster's panel (measured the same on the page). The posters were set in 5px to make room for the live ring; the ring is now drawn inside the card instead.
 - Square corners throughout: the big card, the RIDDMAS table, the opened panel and the header buttons, to match the posters. The orange stripe across the top of the big card is gone (it came from the old card style).
 - Sales Rep posters are the same height as Office Staff's.
+
+## 2026-12-09 — RIDDMAS table: a rep's day opens in a pop-up box
+Per Isaac ("instead of doign a table dropdown do a pop up box instead"): clicking a rep's day opens its sales in a pop-up over the page, not in a panel under the table. Same contents. It closes on the x, a click outside it, or Esc.

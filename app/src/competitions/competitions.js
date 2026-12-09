@@ -946,32 +946,33 @@ function officeCompsCalendar() {
     const mark = (kind, col, size) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), z = size || 14; sv.setAttribute('viewBox', '0 0 16 16'); sv.setAttribute('width', z); sv.setAttribute('height', z); sv.setAttribute('aria-hidden', 'true'); sv.style.display = 'inline-block'; sv.style.verticalAlign = 'middle';
       const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
     const G = '#1E6B45', A = '#B45309', X = '#B91C1C';
-    const drill = state._ocDrill && state._ocDrill.year === year ? state._ocDrill : null;
     const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS · day by day'),
       ...[['check', 'hit and serviced', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
     if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
     const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
     // Every day that has happened opens its sales (per Isaac, Dec 9: "make all of these drilldowns so we can see their
     // contributions to each day"). A day met on sold accounts that are still waiting on service is a check too, in amber.
-    const cell = (x, isToday, r, i) => { const prog = x.money ? fmt.usd0(x.v) : x.v + '/' + x.need, on = !!(drill && drill.rep === r.rep && drill.i === i);
+    const cell = (x, isToday, r, i) => { const prog = x.money ? fmt.usd0(x.v) : x.v + '/' + x.need;
       const inner = x.st === 'hit' ? mark('check', G) : x.st === 'pending' ? mark('check', A)
         : x.st === 'open' ? el('span', { class: 'tabular-nums', style: { color: 'var(--text)' } }, prog) : x.st === 'miss' ? (x.v > 0 ? el('span', { class: 'tabular-nums', style: { color: X } }, prog) : mark('x', X, 12)) : el('span', { style: { color: 'var(--border-2)' } }, '·');
       const tip = x.st === 'future' ? '' : (x.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (x.money ? fmt.usd0(x.vS) : x.vS) + ' serviced · click for the sales';
       if (x.st === 'future') return el('div', { 'data-st': x.st, class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, inner);
-      return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-pressed': on ? 'true' : 'false', class: 'text-center text-[12px]', title: tip,
-        style: { padding: '7px 2px', cursor: 'pointer', background: on ? 'var(--card)' : isToday ? 'var(--card-2)' : 'transparent', boxShadow: on ? 'inset 0 0 0 2px var(--text)' : undefined },
-        onclick: () => { state._ocDrill = on ? null : { year, rep: r.rep, i }; mountApp(); } }, inner); };
+      return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-haspopup': 'dialog', class: 'text-center text-[12px]', title: tip,
+        style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
     // The sales behind one rep's day: which ones count toward the target, and which are serviced.
-    const drillPanel = (() => { if (!drill) return null; const r = B.rows.find(v => v.rep === drill.rep), T = RIDDMAS_IS_TARGETS[drill.i]; if (!r || !T) return null;
+    // A pop-up box, not a table under the table (per Isaac, Dec 9). Closes on the x, a click outside it, or Esc.
+    const openDay = (r, i) => { const drill = { rep: r.rep, i }, T = RIDDMAS_IS_TARGETS[i]; if (!T) return;
+      const overlay = el('div', { class: 'modal-overlay', 'data-oc-drill-overlay': '1' }), shut = () => { overlay.remove(); document.removeEventListener('keydown', onKey); }, onKey = (e) => { if (e.key === 'Escape' || !overlay.isConnected) shut(); };
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) shut(); }); document.addEventListener('keydown', onKey);
       const x = r.cells[drill.i], list = B.sales.filter(v => v.rep === drill.rep && v.day === B.days[drill.i]).sort((a, b) => b.rev - a.rev);
       const counts = (v) => T.money ? true : (!v.addon && T.hit(v));
       const dc = '84px minmax(120px, 1.2fr) minmax(140px, 1.6fr) 96px 80px 70px 110px 84px', hd = (t, rt) => el('div', { class: 'text-[10px] uppercase font-bold' + (rt ? ' text-right' : ''), style: Object.assign({ letterSpacing: '.06em' }, muted) }, t);
       const dName = officeCompDay(B.days[drill.i]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      return el('div', { 'data-oc-drill': drill.rep + ':' + drill.i, style: { borderTop: '1px solid var(--border)', background: 'var(--card-2)' } },
+      overlay.append(el('div', { 'data-oc-drill': drill.rep + ':' + drill.i, role: 'dialog', 'aria-modal': 'true', class: 'card w-full max-w-4xl my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)', padding: '6px 4px 8px' } },
         el('div', { class: 'flex items-center gap-2 flex-wrap px-4 pt-3 pb-2' },
           el('div', { class: 'flex-1 min-w-0 text-[13px] font-bold' }, r.name + ' · Day ' + (drill.i + 1) + ' · ' + short[drill.i] + ' · ' + dName),
           el('span', { class: 'text-[12px] tabular-nums', style: muted }, (T.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (T.money ? fmt.usd0(x.vS) : x.vS) + ' serviced'),
-          el('button', { type: 'button', class: 'rounded-lg border px-2 py-0.5 text-[11px] font-bold', 'aria-label': 'Close', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, onclick: () => { state._ocDrill = null; mountApp(); } }, '✕')),
+          el('button', { type: 'button', class: 'rounded-lg border px-2 py-0.5 text-[11px] font-bold', 'aria-label': 'Close', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, onclick: shut }, '✕')),
         list.length ? el('div', { style: { overflowX: 'auto' } }, el('div', { class: 'px-4 pb-3', style: { minWidth: '820px' } },
           el('div', { class: 'grid gap-x-3 pb-1', style: { gridTemplateColumns: dc, borderBottom: '1px solid var(--border)' } }, hd('Customer #'), hd('Customer'), hd('Service'), hd('Contract value', true), hd('Initial', true), hd('Term', true), hd('Serviced'), hd('Counts')),
           ...list.map(v => el('div', { class: 'grid gap-x-3 items-center text-[12px]', style: { gridTemplateColumns: dc, borderBottom: '1px solid var(--border)', padding: '5px 0', opacity: counts(v) ? '1' : '.6' } },
@@ -980,7 +981,8 @@ function officeCompsCalendar() {
             el('div', { class: 'tabular-nums text-right' }, fmt.usd0(v.rev)), el('div', { class: 'tabular-nums text-right' }, v.addon ? '—' : fmt.usd0(v.init)), el('div', { class: 'tabular-nums text-right' }, v.addon ? '—' : v.months > 1 ? v.months + ' mo' : 'one-time'),
             el('div', { style: { color: v.serviced ? G : A, fontWeight: '700' } }, v.serviced ? 'Serviced' : 'Pending'),
             el('div', {}, counts(v) ? mark('check', v.serviced ? G : A, 13) : el('span', { style: muted }, '—'))))))
-          : el('div', { class: 'px-4 pb-3 text-[12px]', style: muted }, 'No sales that day.')); })();
+          : el('div', { class: 'px-4 pb-3 text-[12px]', style: muted }, 'No sales that day.')));
+      document.body.append(overlay); };
     return el('div', { 'data-oc-riddmas': '1', class: 'overflow-hidden', style: { borderRadius: '0', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
       el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
@@ -994,7 +996,7 @@ function officeCompsCalendar() {
           ...r.cells.map((x, i) => cell(x, B.days[i] === B.today, r, i)),
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
-          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')]))), drillPanel); })();
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
   const boardOf = (x) => { const B = officeCompBoard(x.k, dept, year, now); if (!B) return null;
     if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, 'Sales are still loading.');
     const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length;
