@@ -2604,3 +2604,18 @@ Isaac: "did we fix the scorecards for january 2027 im still not seeing the optio
 earlier change only added next month to the picker; every meeting cell in a future month was still drawn as a dash.
 Next month's cells now read as due ("+ Log" and the meeting date box), never late. Months further out stay a dash.
 No score or stored scorecard changed.
+
+## 2026-12-09 — Scorecard: click a metric for what is behind it; the call process as a rail
+
+Isaac: "when we are on this screen allow us to click into the options and see the details for each metric", and "a view
+on call audits kind of like the date rail that shows the steps of the call process such as investigation,
+introduction, etc, and conditional color format red to yellow to green the steps they did well and did poor on".
+
+- On the scorecard pop-up every metric row opens in place: Close % / Save % (sold, qualified or saves, cancels, the
+  calculated rate, any typed-over rate, the zone, the score and the zone table), Call Audits and Accuracy (each audit:
+  date, call or account, score, notes; the name opens that audit read-only), Indicators (each indicator against its
+  target), Attendance (the counts that were already there). Read-only; no score changed.
+- The call process rail (`callAuditStepScores`, `callAuditRail`): one dot per step of the script, red at 0% through
+  yellow to green at 100%, hollow when nothing on that step was graded. A step's % is points earned over points graded
+  on that step (N/A lines left out, as in the call score). It is at the top of the Call Audit sheet, moving as lines
+  are graded, and in the scorecard's Call Audits detail across the month's audited calls.
