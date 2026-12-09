@@ -2344,3 +2344,6 @@ Isaac, Dec 10: "you still show the tabs at the top here with the competitions. I
 
 ## 2026-12-09 — Office Staff pacer: the Week box is the same light box on both pacers
 Per Isaac ("i like how you have the renewal week in like a light green do the same thing for new revenue week card"): the Week / Total box no longer fills dark when the week's goal is in. It is the light box on New revenue and Renewal alike; a week that hit its goal keeps the sage outline.
+
+## 2026-12-09 — Office Staff pacer: no "% of goal"; what is left to go sits in its place
+Per Isaac ("just get rid of the % of goal and move the to go today numbers to the left of that"): the "27% of goal" text (it was the share of the selected range's goal, so today's goal on the Today view) is gone on the Office Staff pacers. The "$X to go today" / "$X / work day" text moved from the right end of the big-number row up to that spot, left of the verdict chip. Other pacers are unchanged.

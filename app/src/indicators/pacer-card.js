@@ -122,7 +122,7 @@ function _pacerStream(s, o) {
   else if (v.kind !== 'none') { gapEl = _pacerSigned(v.gap); gapNote = (v.gap >= 0 ? 'over ' : 'to ') + (o.rangeLabel ? o.rangeLabel.toLowerCase() + '’s ' : '') + _pacerUsd(v.expected) + ' pace'; }
   if (o.office) gapNote = '';   // Office Staff (per Isaac, Dec 10): the signed gap stays, the "over today's $811 pace" words go
   // Under the bar: % of goal. What it takes from here (rightTxt) is shown up by the big number.
-  const leftTxt = v.kind === 'none' ? (s.hint || '') : v.kind === 'hit' ? (s.left > 0 ? 'Goal hit · anything from here is upside' : 'Goal hit') : v.kind === 'missed' ? 'Range over' : v.kind === 'start' ? '' : Math.round(pct * 100) + '% of goal';
+  const leftTxt = v.kind === 'none' ? (s.hint || '') : v.kind === 'hit' ? (s.left > 0 ? 'Goal hit · anything from here is upside' : 'Goal hit') : v.kind === 'missed' ? 'Range over' : v.kind === 'start' ? '' : o.office ? '' : Math.round(pct * 100) + '% of goal';   // Office Staff (per Isaac, Dec 9): no "% of goal"; what is left to go sits there instead
   let rightTxt = '';
   if (v.kind === 'behind' || v.kind === 'pace' || v.kind === 'ahead' || v.kind === 'start') {
     const toGo = Math.max(0, s.target - s.actual);
@@ -155,6 +155,7 @@ function _pacerStream(s, o) {
       // "% of goal" sits left of the verdict chip (per Isaac, Nov 18), not under the bar.
       el('div', { class: 'flex items-center gap-2 shrink-0' },
         leftTxt ? el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: { color: v.kind === 'none' ? 'var(--accent)' : 'var(--text-muted)', fontWeight: v.kind === 'none' ? '600' : undefined } }, leftTxt) : null,
+        o.office && rightTxt ? el('span', { class: 'text-[11px] tabular-nums font-semibold whitespace-nowrap', 'data-pacer-togo': '1', style: { color: 'var(--text-muted)' } }, rightTxt) : null,
         _pacerChip(v))),
     // "$X to go today" / "need $/day" sits up here beside the big number (per Isaac, Nov 16), not under the bar.
     el('div', { class: 'flex items-end justify-between gap-3 min-w-0' },
@@ -163,7 +164,7 @@ function _pacerStream(s, o) {
         gapEl ? el('span', { class: 'font-bold tabular-nums', style: { fontSize: '15px', color: v.color } }, gapEl) : null,
         gapNote ? el('span', { class: 'text-[12px]', style: { color: 'var(--text-muted)' } }, gapNote) : null,
         o.office ? annual : null),
-      rightTxt ? el('span', { class: 'shrink-0 text-[11px] tabular-nums font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)' } }, rightTxt) : null),
+      rightTxt && !o.office ? el('span', { class: 'shrink-0 text-[11px] tabular-nums font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)' } }, rightTxt) : null),
     el('div', { class: 'flex flex-col', style: { gap: '5px' }, title: s.tip || '' },
       _pacerBar(pct, s.target > 0 && v.kind !== 'hit' && v.kind !== 'missed' ? s.sp : null, barColor, phone ? 14 : 12, s.target > 0 ? 'Where you should be by now: ' + _pacerUsd(v.expected) : '', s.parts && s.actual > 0 ? (Number(s.parts[0].value) || 0) / s.actual : null),
       // Breakout (Loyalty — per Isaac, Nov 6): the Total bar is renewals + the overflow new sales they take.
