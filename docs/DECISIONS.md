@@ -2252,3 +2252,6 @@ Isaac, Dec 9, while reconciling the app's new revenue against FieldRoutes. Nothi
 
 ## Confirmed: Office Staff is the only rep type whose sales are inside-sales new revenue
 Isaac, Dec 9: "office staff is only rep type that contributes towards new revenue for inside sales." The Office Staff seller rule on Marketing new revenue stays as it is. In the reconciliation against FieldRoutes it is an expected difference, not something to fix. What is left to explain by channel is the "initial booked or done" rule, the sold-date against created-date difference, and anything that fits neither.
+
+## Confirmed: a sale counts when its initial is pending or serviced
+Isaac, Dec 9: "initial booked or completed is correct. Technically pending/serviced is the way FieldRoutes puts it but that's essentially the same thing." The rule on Marketing new revenue stays as it is; "booked or done" in the app's wording is FieldRoutes' pending or serviced. With the Office Staff rule also confirmed, both are expected differences in the reconciliation against FieldRoutes. What is left to explain by channel is sold date against created date, and anything that fits none of the three.
