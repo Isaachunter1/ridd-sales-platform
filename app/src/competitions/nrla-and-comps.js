@@ -12,6 +12,42 @@ const COMP_2026_WINDOWS = {
 };
 const COMP_ONE_OFFS = new Set(['mystery_box', 'avg_pest_initial', 'koth']);   // KOTH (biggest days of the summer) is a one-off too (per Isaac)
 
+// ── Shared by the Competitions landing page and each competition's own page (per Isaac, Dec 9 2026) ──
+// A competition's poster colour: by its place on the season calendar; off-calendar ones are charcoal.
+const COMP_POSTER_PAL = ['#8B5E3C', '#1D5FB8', '#B3202A', '#566579', '#C47A14', '#1E6B45', '#5B3F9E', '#2F4858', '#7A3B2E', '#3F5B2A'];
+function compPosterColor(id, i) { if (COMP_ONE_OFFS.has(id)) return '#2B2F38'; const k = COMP_2026_ORDER.indexOf(id); return COMP_POSTER_PAL[(k >= 0 ? k : (Number(i) || 0)) % COMP_POSTER_PAL.length]; }
+// Where a scheduled competition stands today: the run it is in, else the next one set, else (dates all passed and
+// nothing later set) its last run moved on whole years of 52 weeks, marked est. null when it has no dates.
+function compWindowToday(id, now) {
+  const n = now || new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate()), day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const cfg = (typeof compScheduleStore === 'function' ? compScheduleStore() : {})[id]; if (!cfg || !cfg.start || typeof compOccurrences !== 'function') return null;
+  const occ = compOccurrences(cfg).map(o => ({ start: day0(o.start), end: day0(o.end) })); if (!occ.length) return null;
+  const hit = occ.find(o => o.start <= today && today <= o.end) || occ.filter(o => o.start > today)[0]; if (hit) return hit;
+  const last = occ[occ.length - 1], shift = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 364 * k); let k = 1; while (shift(last.start, k) <= today && k < 6) k++;
+  return { start: shift(last.start, k), end: shift(last.end, k), est: true, last };
+}
+// The band at the top of a competition's own page: the same big card as the landing page, in the competition's colour.
+// Styled by class (.comp-hero in app.css), not inline, so the page's plain mode leaves it alone. On its own page a
+// competition shows the dates it last ran when its next dates are only an estimate (the board under it is that run).
+function compPageHero(id, name, i) {
+  const n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate()), w0 = compWindowToday(id, n), w = w0 && w0.est ? w0.last : w0;
+  const fmtD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const live = !!(w && w.start <= today && today <= w.end), next = !!(w && w.start > today);
+  const chip = COMP_ONE_OFFS.has(id) ? 'Off-calendar' : live ? 'Live · day ' + (Math.round((today - w.start) / 864e5) + 1) + ' of ' + (Math.round((w.end - w.start) / 864e5) + 1)
+    : next ? 'Starts in ' + Math.round((w.start - today) / 864e5) + ' days' : w ? 'Final' : '';
+  const h = el('div', { class: 'comp-hero', 'data-comp-page-hero': id },
+    chip ? el('span', { class: 'comp-hero-chip' }, chip) : null,
+    el('div', { class: 'comp-hero-name' }, name),
+    w ? el('div', { class: 'comp-hero-dates' }, (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear()) : null);
+  h.style.setProperty('--hero', compPosterColor(id, i));
+  return h;
+}
+// A team switched to "Sit out of the competition" in Settings → Teams (e.g. termite techs, who are still Sales Reps
+// by rep type but do not belong in sales rep competitions — per Isaac, Dec 9 2026).
+function compTeamSitsOut(repName) {
+  const teams = (state._indicatorRankExclude && state._indicatorRankExclude.teams) || []; if (!teams.length || typeof getRepTeam !== 'function') return false;
+  const t = getRepTeam(repName); return !!t && teams.includes(t);
+}
 // Rules popup for NRLA (the header ⓘ).
 function openNrlaHelpModal() {
   const NAVY = '#0E1C30', PINK = '#F2148C';
@@ -2834,7 +2870,7 @@ function kothSection(raw, cfg, isAdmin) {
   const fmtLock = (iso) => { const d = new Date(iso + 'T00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); };
   const RED1 = '#D3524F', RED2 = '#B03432';
   const classCard = (tk) => {
-    const list = days.filter(d => d.tier === tk).sort((a, b) => b.rev - a.rev);
+    const list = days.filter(d => d.tier === tk && !compTeamSitsOut(d.name)).sort((a, b) => b.rev - a.rev);   // a team that sits out is left off the board (the frozen copy is not rewritten)
     const king = list[0] || null;
     const rest = list.slice(1, 11);   // top 10 next-closest days — same rep can hold several
     return el('div', { class: 'card overflow-hidden' },
@@ -3714,10 +3750,11 @@ function viewNrlaPublic() {
   }
   const repTypeTab = COMP_REPTYPE_TABS.includes(state._compsRepTypeTab) ? state._compsRepTypeTab : 'Sales Reps';
   if (!_myCompType) {
-    wrap.append(el('div', { class: 'flex items-center gap-1 border-b flex-wrap', style: { borderColor: 'var(--border)' } },
+    wrap.append(el('div', { class: 'flex items-center gap-1 border-b flex-wrap', 'data-comp-tabs': '1', style: { borderColor: 'var(--border)' } },
       ...COMP_REPTYPE_TABS.map(t => {
         const on = repTypeTab === t;
         return el('button', {
+          'aria-pressed': on ? 'true' : 'false',
           class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
           style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
           onclick: () => { state._compsRepTypeTab = t; state._compsLanding = true; mountApp(); },
@@ -3773,23 +3810,16 @@ function viewNrlaPublic() {
     // labels ("01 / Live now"), mono dates, square corners.
     const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
     const eyebrow = (t) => el('div', { class: 'text-[11px] uppercase', 'data-comp-eyebrow': '1', style: Object.assign({ letterSpacing: '.22em', color: 'var(--text-muted)' }, MONOF) }, t);
-    const muted = { color: 'var(--text-muted)' }, PAL = ['#8B5E3C', '#1D5FB8', '#B3202A', '#566579', '#C47A14', '#1E6B45', '#5B3F9E', '#2F4858', '#7A3B2E', '#3F5B2A'];
+    const muted = { color: 'var(--text-muted)' };
     const now0 = new Date(), today0 = new Date(now0.getFullYear(), now0.getMonth(), now0.getDate());
     const fmtD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     const isFav = (c) => !!(c.favorite || (c.id === 'mystery_box' && state._compFavoriteMystery) || (_cXtra[c.id] && _cXtra[c.id].favorite));
     const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
     // Where a competition stands: live now, else the next time it runs, else the last time it ran.
     const windowOf = (c) => { if (c.oc && c.occ) return { start: day0(c.occ.start), end: day0(c.occ.end) };
-      const cfg = (typeof compScheduleStore === 'function' ? compScheduleStore() : {})[c.id]; if (!cfg || !cfg.start || typeof compOccurrences !== 'function') return null;
-      const occ = compOccurrences(cfg).map(o => ({ start: day0(o.start), end: day0(o.end) })); if (!occ.length) return null;
-      const hit = occ.find(o => o.start <= today0 && today0 <= o.end) || occ.filter(o => o.start > today0)[0]; if (hit) return hit;
-      // Its dates have all passed and nothing later is set (per Isaac, Dec 9: "the big card for sales reps should still
-      // fast forward to the next competition in 2027"): the last time it ran, moved on a whole number of years of 52
-      // weeks so it starts on the same weekday. Marked est: an estimate until next year's dates are set in Settings.
-      const last = occ[occ.length - 1], shift = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 364 * k); let k = 1; while (shift(last.start, k) <= today0 && k < 6) k++;
-      return { start: shift(last.start, k), end: shift(last.end, k), est: true }; };
+      return compWindowToday(c.id, now0); };   // live, else the next set, else last year's moved on a year (est.)
     const items = landingComps.map((c, i) => { const w = windowOf(c), live = !!(w && w.start <= today0 && today0 <= w.end), upcoming = !!(w && w.start > today0), done = !!(w && w.end < today0);
-      return { c, w, live, upcoming, done, color: PAL[i % PAL.length], est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
+      return { c, w, live, upcoming, done, color: compPosterColor(c.id, i), est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
         status: live ? 'LIVE' : upcoming ? 'UPCOMING' : done ? 'FINAL' : '' }; });
     const heroIt = items.find(x => x.live) || items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] || null;
     const onColor = (t, strong) => el('span', { class: 'px-1.5 py-0.5 font-bold whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
@@ -3842,12 +3872,7 @@ function viewNrlaPublic() {
   if (repTypeTab === 'Office Staff') {
     // 🏆 RIDD Inside Sales League — the first Office Staff competition
     // (per Isaac). Config rides the synced _compExtras map under 'isl'.
-    wrap.append(el('div', { class: 'card p-3 flex items-center gap-2 flex-wrap', style: { borderLeft: '3px solid var(--text)' } },
-      el('span', { class: 'text-[11px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, 'Competition'),
-      el('button', {
-        class: 'text-[11px] font-bold rounded-full px-2.5 py-1 border transition cursor-pointer whitespace-nowrap',
-        style: { background: 'var(--text)', color: 'var(--bg)', borderColor: 'var(--text)' },
-      }, 'Inside Sales League')));
+    wrap.append(compPageHero('isl', 'Inside Sales League', 1));
     const _islCfg = (_cXtra.isl && typeof _cXtra.isl === 'object') ? _cXtra.isl : (_cXtra.isl = { start: '2026-07-01' });
     wrap.append(islSection(raw, _islCfg, isAdmin));
     return wrap;
@@ -3862,6 +3887,7 @@ function viewNrlaPublic() {
   if (!comps.some(c => c.id === selId)) selId = comps[0].id;
   const sel = comps.find(c => c.id === selId);
   if (sel.id !== 'mystery_box' && getActiveCompId() !== sel.id) state._indicatorActiveCompId = sel.id;
+  wrap.append(compPageHero(sel.id, sel.name, comps.indexOf(sel)));   // the same band every competition page opens with (per Isaac, Dec 9)
   // (Comp switcher pill bar retired — per Isaac; the landing page's
   // dropdown is the one place to pick a competition. Admins star the
   // default there too.)
@@ -3881,7 +3907,7 @@ function viewNrlaPublic() {
   if (COMP_2026_NEW.some(([id]) => id === sel.id)) {
     const win = (typeof compScheduleStore === 'function' ? compScheduleStore()[sel.id] : null) || {};
     const from = win.start || (COMP_2026_WINDOWS[sel.id] || [])[0] || '', to = win.end || (COMP_2026_WINDOWS[sel.id] || [])[1] || '';
-    const inWin = (raw || []).filter(s => { const iso = (typeof dateSoldToIso === 'function') ? dateSoldToIso(s.dateSold) : ''; return iso && iso >= from && iso <= to && frPendingServiced(s) && _indicatorDeptOf(s) === 'd2d'; });
+    const inWin = (raw || []).filter(s => { const iso = (typeof dateSoldToIso === 'function') ? dateSoldToIso(s.dateSold) : ''; return iso && iso >= from && iso <= to && frPendingServiced(s) && _indicatorDeptOf(s) === 'd2d' && !compTeamSitsOut(getCanonicalRepName(s.rep)); });   // teams that sit out (termite techs) are left off
     const byRep = new Map();
     for (const s of inWin) { const n = getCanonicalRepName(s.rep); const r = byRep.get(n) || { name: n, office: s.office || '', n: 0, rev: 0 }; r.n++; r.rev += Number(s.contractValue) || 0; byRep.set(n, r); }
     const rows = [...byRep.values()].sort((a, b) => b.rev - a.rev);
