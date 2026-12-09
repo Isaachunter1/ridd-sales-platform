@@ -12747,15 +12747,140 @@ function scorecardRateOverride(card, metricId) { const v = card && card.metrics 
 function scorecardAutoMetric(profileId, metricId, periodKey) {
   if (profileId && metricId === 'close_pct' && scorecardIsRateMetric(metricId, periodKey)) { const pb = scorecardPlaibookRate(profileId, periodKey); return pb ? pb.pct : null; }
   if (profileId && metricId === 'save_pct' && scorecardIsRateMetric(metricId, periodKey)) { const sv = scorecardRevhawkSaveRate(profileId, periodKey); return sv ? sv.pct : null; }
+  if (profileId && metricId === 'indicators') { const I = scorecardIndicators(profileId, periodKey); return I ? I.score : null; }
   if (!profileId || typeof callAuditRollup !== 'function') return null;
   if (metricId !== 'audit' && metricId !== 'accuracy') return null;
   const r = callAuditRollup(profileId, periodKey);
   if (!r || !r.n) return null;
-  const v = metricId === 'audit' ? r.call : r.accuracy;
+  // From the Indicators months on, Call Audits is the call audit and the accuracy check together (see scorecardAuditBlend).
+  const v = metricId === 'audit' ? (scorecardUsesIndicators(periodKey) ? scorecardAuditBlend(r.call, r.accuracy) : r.call) : r.accuracy;
   return Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
+}
+// ── Indicators on the scorecard (per Isaac, Dec 9 2026) ─────────────────────────────────────────────────────────
+// "We are going to move call audits and accuracy into the same thing. We are replacing accuracy with Indicators."
+// Weights he set: Close % 35, Call Audits 30, Indicators 25, Attendance 10. Benchmarks: the TV board's bands, "red
+// and green, everything in between would be yellow. Signed agreement and auto pay % is the only one where its just
+// red or green though cause its just 100%".
+// INSIDE SALES ONLY for now: Loyalty keeps its current scorecard until Isaac sends Loyalty's indicators.
+// ASSUMPTIONS (mine, flagged to Isaac, not his words — change the constants when he rules on them):
+//   · starts with JANUARY 2027, so no month already scored or in progress moves;
+//   · an indicator scores 100 at green, 75 at the red line, a straight line in between and below (red line value × 75);
+//     a 100%-only indicator therefore scores 100 at 100% and its percent × 0.75 short of it;
+//   · the Indicators score is the plain average of the indicators that have sales behind them;
+//   · inside Call Audits the call audit is 60% and the accuracy check 40% (the 30 / 20 they were worth apart).
+const SCORECARD_INDICATORS_FROM = '2027-01';
+const SCORECARD_INDICATOR_WEIGHTS = { close_pct: 0.35, audit: 0.30, indicators: 0.25, attendance: 0.10 };
+const SCORECARD_AUDIT_CALL_SHARE = 0.6;
+// Same lines as the TV board tiles (app/src/competitions/tv-board.js, band()): red under `red`, green at `green`
+// (strict: above it), yellow between.
+const SCORECARD_INDICATOR_BANDS = [
+  { key: 'avgInitial', label: 'Avg initial',      red: 80,  green: 100, unit: '$' },
+  { key: 'avgMonthly', label: 'Avg recurring',    red: 60,  green: 70,  unit: '$' },
+  { key: 'acv',        label: 'ACV',              red: 600, green: 700, unit: '$' },
+  { key: 'multiPct',   label: 'Multi-year %',     red: 50,  green: 60,  unit: '%' },
+  { key: 'recMix',     label: 'Rec mix',          red: 80,  green: 90,  unit: '%', strict: true },
+  { key: 'signedPct',  label: 'Signed agreement', red: 100, green: 100, unit: '%' },
+  { key: 'autoPayPct', label: 'Auto Pay %',       red: 100, green: 100, unit: '%' },
+];
+function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String(periodKey || '')) && String(periodKey) >= SCORECARD_INDICATORS_FROM; }
+// The template a given month is scored with. Before SCORECARD_INDICATORS_FROM, and for Loyalty, it is the template
+// as it stands. From then on, for Inside Sales (the template with Close %): Accuracy becomes Indicators and the
+// weights are the ones Isaac set. A template with no Accuracy line, or that already has Indicators, is left alone.
+function scorecardTplFor(tpl, periodKey) {
+  if (!tpl || !Array.isArray(tpl.metrics) || !scorecardUsesIndicators(periodKey)) return tpl;
+  const has = (id) => tpl.metrics.some(m => m && m.id === id);
+  if (!has('close_pct') || !has('accuracy') || has('indicators')) return tpl;
+  const W = SCORECARD_INDICATOR_WEIGHTS;
+  return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
+    : (W[m.id] != null ? { ...m, weight: W[m.id] } : m)) };
+}
+function scorecardAuditBlend(call, acc) {
+  const c = Number.isFinite(call) ? call : null, a = Number.isFinite(acc) ? acc : null;
+  if (c == null) return a; if (a == null) return c;
+  return c * SCORECARD_AUDIT_CALL_SHARE + a * (1 - SCORECARD_AUDIT_CALL_SHARE);
+}
+function scorecardIndicatorTone(b, v) {
+  if (v == null || !Number.isFinite(v)) return '';
+  if (b.strict ? v > b.green : v >= b.green) return 'green';
+  return v < b.red ? 'red' : 'yellow';
+}
+function scorecardIndicatorPoints(b, v) {
+  if (v == null || !Number.isFinite(v)) return null;
+  if (v >= b.green) return 100;
+  if (v >= b.red && b.green > b.red) return 75 + (v - b.red) / (b.green - b.red) * 25;
+  return b.red > 0 ? Math.max(0, v / b.red * 75) : 0;
+}
+// stats: { avgInitial, avgMonthly, acv, multiPct, recMix, signedPct, autoPayPct } (null = no sales behind it).
+function scorecardIndicatorScore(stats) {
+  const items = SCORECARD_INDICATOR_BANDS.map(b => { const raw = stats ? stats[b.key] : null, v = raw == null ? null : Number(raw);
+    const pts = scorecardIndicatorPoints(b, v);
+    return { ...b, value: Number.isFinite(v) ? v : null, tone: scorecardIndicatorTone(b, v), score: pts == null ? null : Math.round(pts * 10) / 10 }; });
+  const have = items.filter(x => x.score != null);
+  return { items, score: have.length ? Math.round(have.reduce((t, x) => t + x.score, 0) / have.length * 10) / 10 : null };
+}
+// A rep's indicator numbers for one month, by the TV board's own rules (tv-board.js compute()), kept to that rep:
+// sales with the initial pending or serviced, by the day they were created; cancelled / NSF / not payable /
+// reschedule / rejected out; add-on sales and 6 Brothers out of every rate; one-time services out of the plan
+// averages; renewals out of ACV, Multi-year % and Rec mix. Returns null while the FieldRoutes sales set has not
+// loaded, so a score is never worked out (or saved) from half the data.
+const _scIndCache = { pool: null, all: null, by: new Map() };
+function scorecardIndicatorStats(profileId, periodKey) {
+  if (!profileId || !/^\d{4}-\d{2}$/.test(String(periodKey || ''))) return null;
+  if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return null;
+  const pool = dashboardSales() || [];
+  if (!warRoomCrmSales().length) return null;
+  if (_scIndCache.pool !== pool || _scIndCache.all !== state.allSales) { _scIndCache.pool = pool; _scIndCache.all = state.allSales; _scIndCache.by = new Map(); }
+  const ck = profileId + '|' + periodKey;
+  if (_scIndCache.by.has(ck)) return _scIndCache.by.get(ck);
+  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+  const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null;
+    return d && !isNaN(d) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : String(s.sold_date || ''); };
+  const srcName = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return String((o && o.name) || s.source || s._crmSource || ''); };
+  const isRen = (s) => s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
+  const isOts = (s) => s._crm ? (!/sentricon/i.test(String(s._crmService || '')) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
+  const rows = pool.filter(s => s && s.rep_id === profileId && !EXCL.has(s.audit_status) && (typeof saleHasAppt !== 'function' || saleHasAppt(s)) && dayOf(s).slice(0, 7) === periodKey);
+  const agent = rows.filter(s => s.sale_kind !== 'upsell' && !/\b6\s*brothers\b|\bsix\s*brothers\b/i.test(srcName(s)));
+  const subs = agent.filter(s => !isOts(s)), subsNR = subs.filter(s => !isRen(s)), agentNR = agent.filter(s => !isRen(s));
+  const mean = (xs, f) => xs.length ? xs.reduce((t, s) => t + (Number(f(s)) || 0), 0) / xs.length : null;
+  const buckets = subsNR.map(s => (typeof myBucketOf === 'function') ? myBucketOf(s) : null).filter(Boolean);
+  // Signed: the row's own contract state, else the app's sales row for the same subscription / customer, else the snapshot.
+  const twin = (() => { const bySub = new Map(), byCust = new Map(); for (const x of (state.allSales || [])) { if (!x.crm_contract_state) continue;
+    if (x.crm_subscription_id != null) bySub.set(String(x.crm_subscription_id), x); if (x.customer_number != null) byCust.set(String(x.customer_number), x); } return { bySub, byCust }; })();
+  const snap = (() => { const m = new Map(); for (const r of (state.reportingSubscriptions || [])) if (r.customer_id != null) m.set(String(r.customer_id) + '|' + String(r.subscription || '').trim().toLowerCase(), r); return m; })();
+  const signedOf = (s) => {
+    if (s.crm_contract_state) return String(s.crm_contract_state) === 'signed';
+    const tw = (s.crm_subscription_id != null && twin.bySub.get(String(s.crm_subscription_id))) || (s.customer_number != null && twin.byCust.get(String(s.customer_number)));
+    if (tw) return String(tw.crm_contract_state) === 'signed';
+    if (state._crmSignedRecent && s.customer_number != null && state._crmSignedRecent.has(String(s.customer_number))) return true;
+    const sn = s.customer_number != null ? snap.get(String(s.customer_number) + '|' + String(s._crmService || s.service_name || '').trim().toLowerCase()) : null;
+    return sn ? String(sn.contract_state || 'none') === 'signed' : null;
+  };
+  const sg = agent.map(signedOf).filter(x => x != null), ap = agent.filter(s => s._crm);
+  const nInit = agent.filter(s => typeof avgInitialEligible === 'function' ? avgInitialEligible(s) : !isRen(s)).length;
+  const out = {
+    n: agent.length,
+    avgInitial: nInit ? (typeof meanInitial === 'function' ? meanInitial(agent) : mean(agentNR, s => s.initial_amount)) : null,
+    avgMonthly: mean(subs, s => s.monthly_amount),
+    acv: mean(subsNR, s => s.revenue_amount),
+    multiPct: buckets.length ? buckets.filter(b => b === 'multi').length / buckets.length * 100 : null,
+    recMix: agentNR.length ? subsNR.length / agentNR.length * 100 : null,
+    signedPct: sg.length ? sg.filter(Boolean).length / sg.length * 100 : null,
+    autoPayPct: ap.length ? ap.filter(s => s._crmAutoPay).length / ap.length * 100 : null,
+    counts: { sales: agent.length, subs: subs.length, newSubs: subsNR.length, signedKnown: sg.length, crm: ap.length },
+  };
+  _scIndCache.by.set(ck, out);
+  return out;
+}
+// The month's indicators for a rep, scored: { items, score, n, loaded }. null score = nothing to score yet.
+function scorecardIndicators(profileId, periodKey) {
+  if (!scorecardUsesIndicators(periodKey)) return null;
+  let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
+  const sc = scorecardIndicatorScore(st && st.n ? st : null);
+  return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null };
 }
 function computeScorecardScore(card, tpl, periodKey, profileId) {
   if (!card) return null;
+  tpl = scorecardTplFor(tpl, periodKey);   // Jan 2027 on (Inside Sales): Indicators in place of Accuracy, at the new weights
   const attendanceScore = computeAttendanceScore(card.attendance || {}, tpl.attendance, periodKey, profileId);
   let composite = 0;
   let totalWeight = 0;
@@ -13085,6 +13210,7 @@ function saveScorecardCardCloud(profileId, period, dept, tpl) {
   const card = (state._scorecardData || {})[profileId + '|' + period];
   if (!card) return;
   let final = null, secBreakdown = null, secRates = null;
+  tpl = scorecardTplFor(tpl, period);   // the weights saved with the card are the ones that month is scored with
   try {
     const sc = computeScorecardScore(card, tpl, period, profileId);
     if (sc && sc.coverage > 0) { final = Number(sc.final.toFixed(2)); secBreakdown = sc.breakdown; secRates = sc.rates; }

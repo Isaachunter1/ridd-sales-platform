@@ -304,6 +304,7 @@ function scorecardAgentCard({ profile, card, score, tpl, trend, onOpen, onMeetin
 }
 
 function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = true) {
+  tpl = scorecardTplFor(tpl, period);   // the template that month is scored with (Indicators from Jan 2027)
   const overlay = el('div', { class: 'modal-overlay' });
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
   const modal = el('div', {
@@ -443,6 +444,12 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
         basis = (ov != null ? 'Typed over the calculated ' + auto + '%' + (draft.metrics[m.id + '_override_by'] ? ' by ' + draft.metrics[m.id + '_override_by'] : '')
           : pb ? 'Plaibook · ' + pb.sold + ' sold of ' + pb.qualified + ' qualified' : sv ? 'RevHawk · ' + sv.saves + ' saves, ' + sv.cancels + ' cancels' : 'No calculated rate — enter it in the review')
           + (Number.isFinite(v) ? ' · score ' + v : '');
+      } else if (m.source === 'indicators') {
+        const I = scorecardIndicators(profileId, period), f = (x) => x.unit === '$' ? '$' + Math.round(x.value).toLocaleString('en-US') : (Math.round(x.value * 10) / 10) + '%';
+        basis = !I || !I.loaded ? 'Sales are still loading' : !I.n ? 'No sales this month yet' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + f(x)).join(' \u00b7 ');
+      } else if (m.id === 'audit' && scorecardUsesIndicators(period)) {
+        basis = roll.nCall + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' calls audited \u00b7 ' + roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked'
+          + (Number.isFinite(manual) && auto != null ? ' \u00b7 typed over the ' + auto + ' average' : '') + (roll.flags ? ' \u00b7 ' + roll.flags + ' flagged for compliance' : '');
       } else if (fromCalls) {
         const n = m.id === 'audit' ? roll.nCall : roll.nAcc;
         basis = n + ' of ' + SCORECARD_AUDITS_PER_MONTH + (m.id === 'audit' ? ' calls audited' : ' accounts checked') + (Number.isFinite(manual) && auto != null ? ' · typed over the ' + auto + ' average' : auto != null ? ' · the average of those' : '')
@@ -741,7 +748,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const box = (label, v, solid) => el('span', { class: 'rounded px-1.5 py-0.5 text-[10px] whitespace-nowrap ' + (solid ? 'font-black' : 'font-semibold'),
         style: !Number.isFinite(v) ? { background: 'var(--card-2)', color: 'var(--text-muted)' } : solid ? { background: scorecardBand(v).color, color: '#FFFFFF' } : { background: scorecardBand(v).bg, color: scorecardBand(v).color } },
         label + ' · ' + (Number.isFinite(v) ? fmtScore(v, 1) : '—'));
-      const metricLabels = [...(tpl.metrics || []).filter(x => x.source === 'manual').map(x => x.label), 'Attendance'];
+      const metricLabels = [...(scorecardTplFor(tpl, ymR).metrics || []).filter(x => x.source === 'manual' || x.source === 'indicators').map(x => x.label), 'Attendance'];
       const N = _mtgNotesParse(rv.notes, [...metricLabels, 'Rep Goals']);
       const text = (t) => el('div', { class: 'text-xs whitespace-pre-wrap' }, t);
       const items = (rv.action_items || []).filter(a => a && String(a.text || '').trim());
@@ -749,7 +756,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       return el('div', { class: 'rounded-lg border p-3 flex flex-col gap-2.5', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } },
         el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' },
           el('div', { class: 'text-xs font-bold' }, 'From the performance review · ' + _mtgFmt(rv.meeting_date) + (rv.lead_name ? ' · ' + rv.lead_name : '')),
-          el('span', { class: 'flex items-center gap-1 flex-wrap justify-end', title: 'Scorecard for ' + ymR }, ...(tpl.metrics || []).map(x => box(String(x.label).replace(/ Score$/, ''), secScore(x.id))), box('Total', total, true))),
+          el('span', { class: 'flex items-center gap-1 flex-wrap justify-end', title: 'Scorecard for ' + ymR }, ...(scorecardTplFor(tpl, ymR).metrics || []).map(x => box(String(x.label).replace(/ Score$/, ''), secScore(x.id))), box('Total', total, true))),
         (rv.focus || []).length ? el('div', {}, lab('Focus areas'), el('div', { class: 'flex flex-wrap gap-1.5' }, ...rv.focus.map(f => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold', style: { background: 'rgba(223,100,58,.12)', color: '#A9441F' } }, f)))) : null,
         String(N._other || '').trim() ? el('div', {}, lab('Focus Area Specifics'), text(N._other)) : null,
         String(N['Rep Goals'] || '').trim() ? el('div', {}, lab('Rep Goals'), text(N['Rep Goals'])) : null,
@@ -784,7 +791,9 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
     // Score, Accuracy, Attendance — whatever the department's template has), then Plan. Click a bar or use Back /
     // Next. Each metric step holds its number and a note on what drove it; the notes are saved together in the
     // meeting's one notes field, a headed paragraph per metric, so nothing new is stored.
-    const reviewSteps = () => {
+    const reviewSteps = () => reviewStepsWith(scorecardTplFor(tpl, m.period));   // the month's own template (Indicators from Jan 2027)
+    const reviewStepsWith = (tpl) => {
+      const merged = scorecardUsesIndicators(m.period) && (tpl.metrics || []).some(x => x.source === 'indicators');
       const now = new Date();
       const opts = [];
       for (let i = -12; i <= 2; i++) {
@@ -799,7 +808,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
       const att = tpl.attendance || {}, hasAtt = (att.penalties || []).length > 0;
       const attScore = hasAtt ? computeAttendanceScore(card.attendance || {}, att, m.period, profile && profile.id) : null;
       const attW = ((tpl.metrics || []).find(x => x.source === 'attendance') || {}).weight;
-      const steps = [...(tpl.metrics || []).filter(x => x.source === 'manual').map(x => ({ key: x.id, label: x.label, w: x.weight, rate: scorecardIsRateMetric(x.id, m.period) })),
+      const steps = [...(tpl.metrics || []).filter(x => x.source === 'manual' || x.source === 'indicators').map(x => ({ key: x.id, label: x.label, w: x.weight, rate: scorecardIsRateMetric(x.id, m.period), ind: x.source === 'indicators' })),
         ...(hasAtt ? [{ key: 'attendance', label: 'Attendance', w: attW, att: true }] : []), { key: 'plan', label: 'Overview', plan: true }];   // was "Plan" (renamed per Isaac, Dec 3)
       const labels = [...steps.filter(s => !s.plan).map(s => s.label), 'Rep Goals'];   // 'Rep Goals' is the Overview step's goals box (per Isaac, Dec 4), saved under its own heading like the metric notes
       if (rvFor !== m) { rvFor = m; rvStep = 0; rvNotes = _mtgNotesParse(m.notes, labels); }
@@ -812,7 +821,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         mm[key + '_override_by'] = n == null ? null : ((state.profile && state.profile.full_name) || 'someone') + ' \u00b7 ' + new Date().toISOString().slice(0, 10);
         scorecardUpsertCard(profile.id, m.period, { metrics: mm }); };
       const setMetric = (key, n) => { const mm = { ...(card.metrics || {}) }; if (n == null) delete mm[key]; else mm[key] = n; scorecardUpsertCard(profile.id, m.period, { metrics: mm }); };
-      const shown = (s) => s.plan ? ((m.focus || []).length ? m.focus.length + ' focus' : '') : s.att ? (attScore != null ? fmtScore(attScore, 1) : '') : (s.rate ? (rateOf(s) != null ? rateOf(s) + '%' : '') : metricVal(s) != null ? String(metricVal(s)) : autoOf(s) != null ? String(autoOf(s)) : '');
+      const shown = (s) => s.plan ? ((m.focus || []).length ? m.focus.length + ' focus' : '') : s.att ? (attScore != null ? fmtScore(attScore, 1) : '') : s.ind ? (autoOf(s) != null ? fmtScore(autoOf(s), 1) : '') : (s.rate ? (rateOf(s) != null ? rateOf(s) + '%' : '') : metricVal(s) != null ? String(metricVal(s)) : autoOf(s) != null ? String(autoOf(s)) : '');
       const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-1' }, t);
       const noteBox = (key, ph, rows) => el('textarea', { rows: rows || 4, placeholder: ph, class: 'w-full rounded-lg border px-2.5 py-1.5 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)' },
         value: rvNotes[key] || '', oninput: (e) => { rvNotes[key] = e.target.value; m.notes = _mtgNotesCompose(rvNotes, labels); } }, rvNotes[key] || '');
@@ -895,6 +904,25 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         // Renamed from "Anything else" (per Isaac, Dec 4). Still the same saved note, so what was written there before shows here.
         el('div', {}, lab('Focus Area Specifics'), noteBox('_other', 'Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc.', 4)),
         el('div', {}, lab('Rep Goals'), noteBox('Rep Goals', 'Specific goals for the rep to hit before the next review\u2026', 3))];
+      else if (S.ind) { const I = scorecardIndicators(profile.id, m.period) || { items: [], score: null, n: 0, loaded: false };
+        const TONE = { green: '#3E5A3A', yellow: '#B45309', red: '#B91C1C' };
+        const fv = (x, v) => v == null ? '\u2014' : x.unit === '$' ? '$' + Math.round(v).toLocaleString('en-US') : (Math.round(v * 10) / 10) + '%';
+        const cols = 'minmax(0, 1.4fr) minmax(0, 1.6fr) 84px 56px';
+        const hd = (t, r) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' + (r ? ' text-right' : '') }, t);
+        body = [
+        el('div', { class: 'flex items-center gap-3', 'data-sc-indicators': '1' },
+          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard \u00b7 '
+            + (!I.loaded ? 'sales are still loading' : I.n + ' sale' + (I.n === 1 ? '' : 's') + ' this month'))),
+          I.score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums', style: { color: scorecardBand(I.score).color } }, fmtScore(I.score, 1))) : null),
+        el('div', { class: 'flex flex-col' },
+          el('div', { class: 'grid items-center gap-2 pb-1', style: { gridTemplateColumns: cols } }, hd('Indicator'), hd('Target'), hd('This month', true), hd('Score', true)),
+          ...I.items.map(x => el('div', { class: 'grid items-center gap-2 py-1.5 border-t', style: { gridTemplateColumns: cols, borderColor: 'var(--border)' } },
+            el('div', { class: 'text-xs font-semibold truncate' }, x.label),
+            el('div', { class: 'text-[11px] text-muted- truncate' }, x.red === x.green ? fv(x, x.green) : 'green ' + (x.strict ? 'above ' : 'at ') + fv(x, x.green) + ' \u00b7 red under ' + fv(x, x.red)),
+            el('div', { class: 'text-right' }, x.value == null ? el('span', { class: 'text-xs text-muted-' }, '\u2014')
+              : el('span', { class: 'rounded px-1.5 py-0.5 text-xs font-black tabular-nums', 'data-tone': x.tone, style: { background: TONE[x.tone], color: '#FFFFFF' } }, fv(x, x.value))),
+            el('div', { class: 'text-xs font-bold tabular-nums text-right' }, x.score != null ? fmtScore(x.score, 1) : '\u2014')))),
+        el('div', {}, lab('Overview'), noteBox(S.label, 'Where the indicators landed against the targets, what drove them, what we agreed to change\u2026'))]; }
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, 'Attendance Score'), el('div', { class: 'text-[11px] text-muted-' }, (attW != null ? Math.round(attW * 100) + '% of the scorecard · ' : '') + 'starts at 100, less the deductions below')),
@@ -964,7 +992,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         body = [
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px]', style: { color: fromCalls && nAud < SCORECARD_AUDITS_PER_MONTH ? '#B45309' : 'var(--text-muted)' } }, Math.round(S.w * 100) + '% of the scorecard · '
-            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
+            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (merged && S.key === 'audit' && _roll ? ' \u00b7 ' + _roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked' : '') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
           numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: auto != null ? String(auto) : '0–100',
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
         // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
@@ -972,6 +1000,9 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           ? oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }))
           : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })))) : null,
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
+        // Jan 2027 on: the accuracy check is part of Call Audits, so its lines and rows sit under the calls.
+        merged && S.key === 'audit' ? oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); }))) : null,
+        merged && S.key === 'audit' ? auditRows('accuracy') : null,
         el('div', {}, lab('Overview'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
       }
       return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },
@@ -1037,7 +1068,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           el('span', { class: 'text-sm font-bold' }, _mtgFmt(m.meeting_date)),
           el('span', { class: 'text-[11px] text-muted-' }, 'with ' + (m.lead_name || 'team lead')),
           el('span', { class: 'ml-auto flex items-center gap-1 flex-wrap justify-end', title: 'Scorecard for ' + ym0 },
-            ...(tpl.metrics || []).map(x => box(String(x.label).replace(/ Score$/, ''), secScore(x.id))),
+            ...(scorecardTplFor(tpl, ym0).metrics || []).map(x => box(String(x.label).replace(/ Score$/, ''), secScore(x.id))),
             el('span', { class: 'rounded px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap', style: Number.isFinite(total) ? { background: scorecardBand(total).color, color: '#FFFFFF' } : { background: 'var(--card-2)', color: 'var(--text-muted)' } },
               'Total \u00b7 ' + (Number.isFinite(total) ? fmtScore(total, 1) : '\u2014') + (delta != null ? ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ')' : '')))),
         m.notes ? el('div', { class: 'text-xs leading-relaxed whitespace-pre-wrap mb-2' }, m.notes) : null,

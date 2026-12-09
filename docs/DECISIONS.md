@@ -2347,3 +2347,20 @@ Per Isaac ("i like how you have the renewal week in like a light green do the sa
 
 ## 2026-12-09 — Office Staff pacer: no "% of goal"; what is left to go sits in its place
 Per Isaac ("just get rid of the % of goal and move the to go today numbers to the left of that"): the "27% of goal" text (it was the share of the selected range's goal, so today's goal on the Today view) is gone on the Office Staff pacers. The "$X to go today" / "$X / work day" text moved from the right end of the big-number row up to that spot, left of the verdict chip. Other pacers are unchanged.
+
+## 2026-12-09 — Scorecards: Indicators replace Accuracy for Inside Sales, from January 2027
+Per Isaac: "We are going to move call audits and accuracy into the same thing. We are replacing accuracy with Indicators." Weights he set: Close % 35, Call Audits 30, Indicators 25, Attendance 10. Benchmarks: the TV board's bands; "i see red and green, everything in between would be yellow. Signed agreement and auto pay % is the only one where its just red or green though cause its just 100%."
+
+BUILT
+- `scorecardTplFor(tpl, period)`: the template a month is scored with. Months before `SCORECARD_INDICATORS_FROM` ('2027-01') and Loyalty are returned untouched, so nothing already scored moves. From January 2027 the Inside Sales template (the one with Close %) has Indicators in place of Accuracy at 35 / 30 / 25 / 10. The saved template is not rewritten. Applied inside `computeScorecardScore`, the saved weights, the scorecard modal, the review steps, the per-meeting score boxes and the board's section rows.
+- `SCORECARD_INDICATOR_BANDS`: Avg initial red under $80 / green at $100; Avg recurring $60 / $70; ACV $600 / $700; Multi-year % 50 / 60; Rec mix 80 / above 90; Signed agreement 100; Auto Pay % 100.
+- `scorecardIndicatorStats(rep, month)`: the rep's numbers for the month by the TV board's rules (initial pending or serviced, by created day; cancelled / NSF / not payable / reschedule / rejected out; add-on sales and 6 Brothers out; one-time out of the plan averages; renewals out of ACV, Multi-year % and Rec mix; Signed and Auto Pay over every agent sale). It is a second copy of those rules kept beside the board's, not a shared function: a change to the board's rules has to be made here too. Returns nothing while the FieldRoutes sales set has not loaded, so a score is never saved from half the data.
+- Review: an Indicators step (each indicator, its target, the month's number in green / yellow / red, its score). From January 2027 the Call Audits step lists the accuracy checks under the calls.
+
+ASSUMED BY CLAUDE — NOT ISAAC'S WORDS, EACH ONE A CONSTANT, TO BE CONFIRMED BEFORE JANUARY IS REVIEWED
+1. Start month January 2027 (`SCORECARD_INDICATORS_FROM`). December 2026 and earlier keep Accuracy at 20 and Attendance at 15.
+2. Indicator score: 100 at green, 75 at the red line, a straight line between, and (value ÷ red line) × 75 below. A 100%-only indicator scores 100 at 100% and percent × 0.75 short of it (98% signed = 73.5).
+3. The Indicators score is the plain average of the indicators that have sales behind them; all seven weigh the same.
+4. Inside Call Audits the call audit is 60% and the accuracy check 40% (`SCORECARD_AUDIT_CALL_SHARE`), the 30 / 20 they were worth apart. With only one of the two logged, that one is the score.
+5. All four accuracy lines stay as they are, now under Call Audits.
+6. Loyalty is unchanged until Isaac sends Loyalty's indicators.
