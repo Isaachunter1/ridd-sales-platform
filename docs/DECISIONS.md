@@ -2731,3 +2731,30 @@ same number and name matching the TV board and scorecards use; sortable; hover s
 Limit, on purpose: Plaibook is pulled for fixed windows only (today, yesterday, this / last week, this / last month,
 this year). On any other date range the column shows a dash rather than a rate from a different window.
 Not on the Sales Reps or Technicians leaderboards (no Plaibook close rate for them).
+
+## 2026-12-09 — RIDDTOPIA becomes a team unlock from January 2027
+
+Isaac, of five formats offered: "i like team unlock lets keep the name RIDDTOPIA and the team is working towards
+utopia ... Can you look at historical trends to build some metrics in place for that? Saved % is what we should do for
+loyalty and then new revenue for inside sales to kick off the new year".
+
+THE FORMAT: one number for the whole department over the two weeks, a ladder of five tiers, and every tier the team
+reaches pays every active rep the same, on top of the tiers under it. Inside Sales = team new revenue on serviced
+accounts (sold and not yet serviced shows as pending). Loyalty = team save %: qualified RevHawk saves ÷ (saves + the
+subscriptions those reps cancelled), read from the save job's days. The bingo cards are retired; a year before 2027
+shows a note, it is not re-scored.
+
+THE STARTING TIERS (Claude's proposal from history, Isaac's to change in Settings → Competitions; not his numbers yet):
+- Inside Sales $100K / $115K / $130K / $145K / $165K. RevHawk, Office Staff sellers, non-renewal, initial pending or
+  completed, by week: Jan 5–18 2026 = $33.7K for the two weeks (7 sellers); Oct 5 – Nov 22 2026 averaged $73.6K a week
+  (7–13 sellers); Nov 30 = $45.9K; best two weeks back to back = $170K (Oct 12 + 19). The team is several times last
+  January's size, so last January is not the baseline. Tier 1 is about two weeks at the December pace; Utopia is just
+  under the best fortnight. That RevHawk figure leaves out add-on tickets, which the app's new revenue includes.
+- Loyalty 60 / 62 / 64 / 66 / 68%. Team save % by week ran 58.6% to 66.2% over the ten weeks to Dec 6 2026, about 62%
+  overall. January 2026 read about 44%, when fewer saves were logged in RevHawk; not used.
+- RIDDCOIN 40K / 50K / 60K / 70K / 80K a rep = 300,000 RC ($300) for all five, the old cap, so the budget line holds.
+
+BUILT: the card and prize lines (written from the tiers), a board (the team's number, the ladder, RIDDCOIN unlocked for
+each rep, who brought what), shown under the hero while it is live or in its trailing week and when the poster is
+clicked; both ladders editable in Settings. Loyalty needs the save job change deployed (see the RIDDMAS Loyalty entry).
+OPEN: who is paid (now: every active rep on the team, whatever they brought in); whether a rep who joins mid-way counts.

@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'competitions', 'c
 const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
 const P = new Function(between(src, 'function compPortalSaleKeys', 'function officeCompSales(') + ';return compPortalSaleKeys;')();
 const R = new Function(between(src, 'const OFFICE_COMP_TRAIL_DAYS', 'function officeCompFirstMonday') + between(src, 'const RIDDMAS_IS_TARGETS', '// The live numbers for the page.')
-  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue, riddmasLoyDefaults, riddmasLoyValue, riddmasLoyMet, riddmasLoyScore };')();
+  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue, riddmasLoyDefaults, riddmasLoyValue, riddmasLoyMet, riddmasLoyScore, riddtopiaTierDefaults, riddtopiaTiers, riddtopiaClimb, riddtopiaPrizeLines };')();
 const DAYS = R.riddmasDays(new Date(2026, 11, 7)), rc = (n) => n <= 5 ? 25000 : 50000;
 const sale = (o) => Object.assign({ rep: 'a', day: DAYS[0], svc: 'Pest Control', months: 12, rev: 700, init: 99, ren: false, ots: false, pest: true, combo: false, serviced: true, addon: false }, o);
 const run = (rows, today) => R.riddmasScore(rows, ['a'], DAYS, today || '2026-12-31', rc)[0];
@@ -68,5 +68,16 @@ test('Loyalty days: save % is saves over saves + cancels, out-of-contract on its
   const row = R.riddmasLoyScore(D, ['a'], DAYS, DAYS[3], by, sb)[0];
   assert.deepEqual(row.cells.slice(0, 5).map(c => c.st), ['miss', 'miss', 'hit', 'open', 'future']); assert.equal(row.rc, 25000);
   assert.deepEqual(R.riddmasLoyScore(D, ['a'], DAYS, DAYS[3], null, sb)[0].cells.slice(0, 3).map(c => c.st), ['nodata', 'nodata', 'hit']);   // no save job yet: save days wait, they are not misses
+});
+test('RIDDTOPIA team unlock: every tier reached pays, on top of the ones under it; all five add up to the old $300 cap', () => {
+  const D = R.riddtopiaTierDefaults();
+  for (const k of ['is', 'loy']) { assert.equal(D[k].length, 5); assert.equal(D[k].reduce((n, t) => n + t.rc, 0), 300000); assert.deepEqual(D[k].map(t => t.need), D[k].map(t => t.need).slice().sort((a, b) => a - b)); }
+  const T = R.riddtopiaTiers('is'), c = R.riddtopiaClimb(T, 131000);
+  assert.deepEqual(c.tiers.map(t => t.hit), [true, true, true, false, false]); assert.equal(c.rc, 150000); assert.equal(c.next.need, 145000);
+  assert.equal(R.riddtopiaClimb(T, 99999).rc, 0); assert.equal(R.riddtopiaClimb(T, 165000).next, null); assert.equal(R.riddtopiaClimb(T, 165000).rc, 300000);
+  assert.equal(R.riddtopiaClimb(R.riddtopiaTiers('loy'), null).rc, 0);                    // no save % yet is nothing unlocked, not an error
+  assert.equal(R.riddtopiaClimb(R.riddtopiaTiers('loy'), 62).rc, 90000);                  // reaching a tier is at or over it
+  assert.deepEqual(R.riddtopiaPrizeLines('loy')[4], ['Utopia \u00b7 68% saved', '80,000 RC each']); assert.deepEqual(R.riddtopiaPrizeLines('is')[0], ['Tier 1 \u00b7 $100,000', '40,000 RC each']);
+  const rt = R.OFFICE_COMPS.find(c2 => c2.k === 'riddtopia'); assert.equal(rt.max, 300); assert.equal(rt.bingo, undefined);
 });
 
