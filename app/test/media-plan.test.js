@@ -96,6 +96,21 @@ test('projected revenue comes from the cost typed, so ROAS is an output and fall
   near(up.rows[1].roasOut, 0.15 * 800 / 69, 0.0001);                   // twice last year's spend at +15%: $69 a lead
   assert.equal(C.lsaRev, null);
 });
+test('a channel with no cost typed is read at last year\u2019s actual cost per lead; a typed cost wins', () => {
+  const plan = JSON.parse(JSON.stringify(P.MKP_DEFAULT_2027)), L = { Facebook: 40, DoLead: 99, 'Google Local Services': 120, ElectGen: 10 };
+  const A = P.mkpCalc(plan), B = P.mkpCalc(plan, null, L), row = (C, n) => C.rows.find(r => r.n === n);
+  // nothing known: only the costs typed count, and the rest are named
+  assert.equal(row(A, 'Facebook').cpl, 0); assert.ok(A.noCpl.includes('Facebook')); assert.equal(A.lsaCplAuto, false);
+  // last year's cost fills the gaps
+  assert.equal(row(B, 'Facebook').cpl, 40); assert.equal(row(B, 'Facebook').cplAuto, true); assert.ok(!B.noCpl.includes('Facebook'));
+  assert.equal(B.lsaCpl, 120); assert.equal(B.lsaCplAuto, true);
+  // typed costs are untouched: DoLead stays $60 a lead, ElectGen stays $250 a job (a per-job channel never takes a per-lead cost)
+  assert.equal(row(B, 'DoLead').cpl, 60); assert.equal(row(B, 'DoLead').cplAuto, false); assert.equal(row(B, 'ElectGen').cpl, 250); assert.equal(row(B, 'ElectGen').per, 'job');
+  // leads bought rise by exactly the channels that gained a cost; spend does not move
+  const sum = (a) => a.reduce((x, y) => x + y, 0), fb = row(B, 'Facebook');
+  assert.ok(Math.abs(sum(B.buys) - sum(A.buys) - sum(fb.m) / 40 - sum(B.lsa) / 120) < 1e-6);
+  assert.deepEqual(B.total, A.total); assert.ok(B.noCpl.includes('Service Direct'));   // no typed cost and no last-year figure: still named
+});
 test('channel names are shown short', () => {
   assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads — P Max']);
 });
