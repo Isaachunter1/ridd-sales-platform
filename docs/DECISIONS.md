@@ -2090,3 +2090,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Weather triggers: Get copy button removed
 - Per Isaac ("we don't need that on that column to show up"). The Weather says column is the focus chip alone. The matching ad copy is picked from the Ad copy dropdown below.
+
+## 2026-12-08 — Weather triggers: temperatures coloured blue / yellow / orange / red
+- Per Isaac. In the Next 7 days column the low and the high are each coloured by their own temperature: blue at 40°F or below, yellow (a dark gold, so it reads on white) from 41 to 69, orange from 70 to 84, red at 85 or above. The blue and orange steps sit on the two trigger lines (cold snap at 40, warm stretch at 70).

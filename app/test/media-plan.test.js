@@ -162,7 +162,7 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
 
 // ── Content Calendar (Dec 8 2026): the bundle sentence, deadlines, deal names, ad copy and the weather triggers ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccPeriodNow, MCC_COORDS };')({});
+const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccPeriodNow, MCC_COORDS };')({});
 test('content calendar: a bundle reads the way it is advertised, at $39', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
   assert.equal(C.price, 39); assert.equal(C.regular, 199);
@@ -226,6 +226,9 @@ test('content calendar: the forecast is read into a week and the two weather rul
   assert.equal(CAL.mccWxWhy(CAL.mccWxSummary(P([[72, 40], [75, 58], [71, 52], [71, 54], [78, 60], [66, 50], [70, 53]]))), 'Only 1 night at or below 40\u00b0F. Not a cold snap yet.');
   assert.equal(CAL.mccWxWhy(CAL.mccWxSummary(P([[60, 45], [62, 47], [58, 44], [61, 46], [63, 48], [59, 45], [60, 46]]))), 'No cold nights and no 70\u00b0F days this week. Nothing seasonal to lead with.');
   assert.equal(CAL.mccWxWhy(null), '');
+  // temperature colours: blue at cold-snap cold, gold, orange from warm-stretch warm, red when hot
+  assert.deepEqual([28, 40, 41, 69, 70, 84, 85, 101].map(CAL.mccWxTempColor), ['#2563EB', '#2563EB', '#CA8A04', '#CA8A04', '#EA580C', '#EA580C', '#DC2626', '#DC2626']);
+  assert.equal(CAL.mccWxTempColor(null), '');
   // junk in, nothing out: no numbers are invented
   assert.equal(CAL.mccWxSummary([{ isDaytime: true, temperature: 20, temperatureUnit: 'C' }, { name: 'x' }]), null);
   assert.equal(CAL.mccWxSummary(null), null); assert.deepEqual(CAL.mccWxTriggers(null), []);

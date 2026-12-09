@@ -154,6 +154,12 @@ function mccWxSummary(periods) {
   return { hi: days.length ? Math.max(...t(days)) : null, lo: nights.length ? Math.min(...t(nights)) : null,
     warmDays: t(days).filter(v => v >= MCC_WX_WARM_F).length, coldNights: t(nights).filter(v => v <= MCC_WX_COLD_F).length, days: days.length, nights: nights.length };
 }
+// Font colour for a temperature (per Isaac, Dec 8: "blue yellow orange red"). The steps sit on the trigger lines:
+// blue = cold-snap cold, orange starts where a warm stretch does. The yellow is a dark gold so it reads on white.
+function mccWxTempColor(f) {
+  if (f == null || !isFinite(Number(f))) return '';
+  return f <= MCC_WX_COLD_F ? '#2563EB' : f < MCC_WX_WARM_F ? '#CA8A04' : f < 85 ? '#EA580C' : '#DC2626';
+}
 function mccWxTriggers(w) { return w ? MCC_WX_RULES.filter(r => r.test(w)) : []; }
 // Why the weather says what it says, in this week's own numbers (the Why column, per Isaac, Dec 8).
 function mccWxWhy(w) {
@@ -347,7 +353,7 @@ function mktgCalendarView() {
             null);   // the Get copy button that sat here is gone (per Isaac, Dec 8): pick the deal in the Ad copy dropdown
       return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'py-2 text-xs font-bold whitespace-nowrap', style: { paddingLeft: '16px', paddingRight: '12px' } }, m.n),
-        el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, w ? 'Low ' + deg(w.lo) + ' \u00b7 High ' + deg(w.hi) : '—'),
+        el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, ...(w ? ['Low ', el('span', { class: 'font-bold', 'data-mcc-temp': 'lo', style: { color: mccWxTempColor(w.lo) } }, deg(w.lo)), ' \u00b7 High ', el('span', { class: 'font-bold', 'data-mcc-temp': 'hi', style: { color: mccWxTempColor(w.hi) } }, deg(w.hi))] : ['—'])),
         el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, chip(F, PER[nowIdx][0] + ' on the calendar')),
         el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '12px' } }, says),
         el('td', { class: 'py-2 text-[11px]', 'data-mcc-why': k, style: Object.assign({ paddingRight: '16px', minWidth: '220px' }, muted) }, mccWxWhy(w))); };
