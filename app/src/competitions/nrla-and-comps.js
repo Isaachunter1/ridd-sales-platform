@@ -2473,14 +2473,15 @@ async function downloadKobeBestWeeksPdf(reps, from, to, audit) {
     toast('Failed to generate PDF: ' + (err.message || 'unknown'), 'error');
   } finally { reportEl.remove(); }
 }
-function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS) {
+function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS, MODE) {
+  const LF = MODE === 'last_full';   // the rep's last full week of knocking is the Kobe week (no fixed comp week)
   // Audit toggle (per Isaac, Oct 13 — like Records): 'passed' (default, the
   // comp rule) or 'all' serviced revenue. The frozen final is the passed board,
   // so 'all' always computes live.
   const _kAudit = state._kobeAudit === 'all' ? 'all' : 'passed';
-  const reps = (Array.isArray(FINAL_REPS) && _kAudit === 'passed') ? FINAL_REPS : kobeWeekCompute(raw, KOBE_FROM, KOBE_TO, undefined, _kAudit);
+  const reps = (Array.isArray(FINAL_REPS) && _kAudit === 'passed' && !LF) ? FINAL_REPS : kobeWeekCompute(raw, KOBE_FROM, KOBE_TO, undefined, _kAudit, MODE);
   // What changes if you flip it: who earned on one basis but not the other.
-  const _kOther = kobeWeekCompute(raw, KOBE_FROM, KOBE_TO, undefined, _kAudit === 'all' ? 'passed' : 'all');
+  const _kOther = kobeWeekCompute(raw, KOBE_FROM, KOBE_TO, undefined, _kAudit === 'all' ? 'passed' : 'all', MODE);
   const _kOtherEarned = new Set(_kOther.filter(r => r.earned).map(r => r.name));
   const BLACK = '#111111', MAMBA = '#E0402A';
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -2489,8 +2490,8 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS) {
     const start = todayIso > KOBE_FROM ? todayIso : KOBE_FROM;
     return Math.max(1, Math.round((Date.parse(KOBE_TO) - Date.parse(start)) / 86400000) + 1);
   })();
-  const live = todayIso >= KOBE_FROM && todayIso <= KOBE_TO;
-  const over = todayIso > KOBE_TO;
+  const live = !LF && todayIso >= KOBE_FROM && todayIso <= KOBE_TO;
+  const over = !LF && todayIso > KOBE_TO;
   const wkLbl = (wk) => { const d = new Date(wk + 'T00:00'); return isNaN(d) ? wk : 'wk of ' + (d.getMonth() + 1) + '/' + d.getDate(); };
   const _sigK = (n) => String(n || '').toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
   const meSig = _sigK(state.profile && state.profile.full_name);
@@ -2507,14 +2508,15 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS) {
       el('div', { class: 'flex items-start justify-between gap-4 flex-wrap' },
         el('div', {},
           el('div', { class: 'font-display leading-none', style: { fontSize: '40px', letterSpacing: '.01em' } }, 'KOBE WEEK'),
-          el('div', { class: 'text-xs font-bold mt-1', style: { color: MAMBA, letterSpacing: '.14em' } }, 'AUGUST 3\u20138'),
+          el('div', { class: 'text-xs font-bold mt-1', style: { color: MAMBA, letterSpacing: '.14em' } }, LF ? 'YOUR LAST FULL WEEK OF KNOCKING' : 'AUGUST 3\u20138'),
           el('div', { style: { width: '64px', height: '3px', background: MAMBA, marginTop: '6px' } })),
         el('div', { class: 'text-right' },
           el('div', { class: 'font-display text-2xl leading-none', style: { color: MAMBA } }, earnedN || '0'),
           el('div', { class: 'text-[9px] font-black uppercase', style: { letterSpacing: '.18em', opacity: '.7' } }, 'earned kobe week'),
           (() => { const flip = board.filter(r => r.earned !== _kOtherEarned.has(r.name)).length; return el('div', { class: 'text-[10px] font-bold mt-1', style: { opacity: '.75' } }, flip ? flip + ' rep' + (flip === 1 ? '' : 's') + ' change on the other basis' : 'Same winners on both bases'); })())),
       el('div', { class: 'text-[11px] font-bold mt-3', style: { opacity: '.85' } },
-        'Beat your best week of the summer (passed-audit revenue) \u00b7 Second chance: your last full Sun\u2013Sat week of the season counts too \u00b7 Minimum target: Rookies $7K / Vets $10K \u00b7 Reward: a custom framed \u201c24\u201d jersey with your name, signed live at the gala'))));
+        LF ? 'Your Kobe week is your last full Sunday\u2013Saturday week of knocking: the latest week you sold on at least 4 of the 6 days \u00b7 Beat your best week before it (passed-audit revenue) \u00b7 Minimum target: Rookies $7K / Vets $10K \u00b7 Reward: a custom framed \u201c24\u201d jersey with your name, signed live at the gala'
+        : 'Beat your best week of the summer (passed-audit revenue) \u00b7 Second chance: your last full Sun\u2013Sat week of the season counts too \u00b7 Minimum target: Rookies $7K / Vets $10K \u00b7 Reward: a custom framed \u201c24\u201d jersey with your name, signed live at the gala'))));
   // ── Personal pacer hero (signed-in rep) ──
   if (mine) {
     const _tgt = mine.target || mine.bestRev;
@@ -2528,7 +2530,7 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS) {
           el('div', { class: 'font-display text-2xl leading-none mt-1' },
             mine.earned ? 'YOU DID SOMETHING MEMORABLE.' : over ? 'The week is done.' : live ? 'BEAT ' + fmt.usd0(_tgt) : 'Your target: ' + fmt.usd0(_tgt)),
           el('div', { class: 'text-xs text-muted- mt-1' },
-            'Best week of your summer: ' + fmt.usd0(mine.bestRev) + ' (' + wkLbl(mine.bestWk) + ')' + (_tgt > mine.bestRev ? ' \u00b7 minimum target ' + fmt.usd0(_tgt) : '') + ' \u00b7 this week so far: ' + fmt.usd0(mine.cur))),
+            'Best week of your summer: ' + fmt.usd0(mine.bestRev) + ' (' + wkLbl(mine.bestWk) + ')' + (_tgt > mine.bestRev ? ' \u00b7 minimum target ' + fmt.usd0(_tgt) : '') + (LF ? ' \u00b7 your Kobe week' + (mine.kobeWk ? ' (' + wkLbl(mine.kobeWk) + ', ' + mine.kobeDays + ' days sold)' : ': no full week yet') + ': ' : ' \u00b7 this week so far: ') + fmt.usd0(mine.cur))),
         el('div', { class: 'text-right' },
           mine.earned
             ? el('div', { class: 'text-sm font-black px-3 py-1.5 rounded-lg', style: { background: MAMBA, color: '#fff' } }, '\ud83d\udc0d KOBE WEEK EARNED')
@@ -2537,7 +2539,7 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS) {
                   el('div', { class: 'font-display text-3xl leading-none tabular-nums', style: { color: MAMBA } }, fmt.usd0(perDay) + '/day'),
                   el('div', { class: 'text-[10px] font-bold uppercase mt-0.5', style: { letterSpacing: '.12em', color: 'var(--text-muted)' } },
                     'for the next ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(remaining) + ' to go'))
-              : el('div', { class: 'text-xs text-muted- font-bold' }, live ? '' : 'Starts ' + new Date(KOBE_FROM + 'T00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })))),
+              : el('div', { class: 'text-xs text-muted- font-bold' }, live || LF ? '' : 'Starts ' + new Date(KOBE_FROM + 'T00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })))),
       el('div', { class: 'mt-3', style: { height: '7px', borderRadius: '0', background: 'var(--card-2)', overflow: 'hidden' } },
         el('div', { style: { width: pct.toFixed(0) + '%', height: '100%', borderRadius: '0', background: mine.earned ? '#DF643A' : MAMBA } }))));
   }
@@ -2597,11 +2599,11 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS) {
             _kTh('team', 'Team', ''),
             _kTh('best', 'Best Week', ' text-right'),
             _kTh('cur', 'Kobe Week', ' text-right'),
-            _kTh('last', 'Last Full Week', ' text-right', 'Second chance: the rep\u2019s last full Sun\u2013Sat week after the comp window, against the same target'),
+            LF ? null : _kTh('last', 'Last Full Week', ' text-right', 'Second chance: the rep\u2019s last full Sun\u2013Sat week after the comp window, against the same target'),
             _kTh('tobeat', 'To Beat', ' text-right hidden sm:table-cell'),
             _kTh('pace', 'Pace/Day', ' text-right hidden sm:table-cell', 'What\u2019s left \u00f7 remaining comp days'),
             _kTh('pct', 'Progress', '', null),
-          ];
+          ].filter(Boolean);
         })())),
       el('tbody', {}, ...(() => {
         const _kSort = state._kobeSort || { key: 'name', dir: 'asc' };
@@ -2640,8 +2642,9 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS) {
           el('td', { class: 'px-3 py-2 whitespace-nowrap text-muted-' }, _kTeamOf(r)),
           el('td', { class: 'px-3 py-2 text-right tabular-nums' }, fmt.usd0(r.bestRev),
             el('div', { class: 'text-[10px] font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, wkLbl(r.bestWk))),
-          el('td', { class: 'px-3 py-2 text-right tabular-nums font-bold', style: r.earnedVia === 'kobe' ? { color: '#DF643A' } : {} }, fmt.usd0(r.cur)),
-          el('td', { class: 'px-3 py-2 text-right tabular-nums', style: r.earnedVia === 'last' ? { color: '#DF643A', fontWeight: '700' } : {} }, r.lastWk ? fmt.usd0(r.lastRev || 0) : '\u2014',
+          el('td', { class: 'px-3 py-2 text-right tabular-nums font-bold', 'data-kobe-wk': r.kobeWk || null, style: r.earnedVia === 'kobe' ? { color: '#DF643A' } : {} }, LF && !r.kobeWk ? '\u2014' : fmt.usd0(r.cur),
+            LF ? el('div', { class: 'text-[10px] font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, r.kobeWk ? wkLbl(r.kobeWk) + ' \u00b7 ' + r.kobeDays + ' days' : 'no full week') : null),
+          LF ? null : el('td', { class: 'px-3 py-2 text-right tabular-nums', style: r.earnedVia === 'last' ? { color: '#DF643A', fontWeight: '700' } : {} }, r.lastWk ? fmt.usd0(r.lastRev || 0) : '\u2014',
             r.lastWk ? el('div', { class: 'text-[10px] font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, wkLbl(r.lastWk)) : null),
           el('td', { class: 'px-3 py-2 text-right tabular-nums hidden sm:table-cell', style: remaining ? {} : { color: '#DF643A', fontWeight: '700' } }, remaining ? fmt.usd0(remaining) : '\u2713'),
           el('td', { class: 'px-3 py-2 text-right tabular-nums hidden sm:table-cell', style: { color: perDay ? MAMBA : 'var(--text-subtle)', fontWeight: perDay ? '700' : '400' } }, perDay ? fmt.usd0(perDay) : '\u2014'),
@@ -4022,6 +4025,18 @@ function viewNrlaPublic() {
       // Oct 13) and somebody actually had Kobe-week revenue — the Sep 1 2026
       // freeze had $0 for every rep. Anything else is ignored and the board
       // computes live.
+      // Which rule: from KOBE_LAST_FULL_FROM the Kobe week is each rep's last full week of knocking. Before that (2026)
+      // it is the fixed week it was run under; an admin can switch the page to the new rule to SEE it on this year's
+      // sales. That is a look only: nothing is saved and the frozen 2026 board is not touched.
+      const _kLF = Number(String(sel.kobeFrom).slice(0, 4)) >= KOBE_LAST_FULL_FROM || (isAdmin && state._kobeRule === 'last_full');
+      if (isAdmin && Number(String(sel.kobeFrom).slice(0, 4)) < KOBE_LAST_FULL_FROM) wrap.append(el('div', { class: 'flex items-center gap-2 flex-wrap', 'data-kobe-rule': _kLF ? 'last_full' : 'window' },
+        el('span', { class: 'text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, 'Rule'),
+        el('div', { class: 'inline-flex border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
+          ...[['window', String(sel.kobeFrom).slice(0, 4) + ' \u00b7 fixed week', 'The fixed week this year\u2019s Kobe Week was run and frozen under'], ['last_full', KOBE_LAST_FULL_FROM + ' rule \u00b7 last full week', 'Preview: each rep\u2019s last full week of knocking (sold at least 4 of the 6 days). Nothing is saved.']].map(([id, label, tip]) => el('button', {
+            class: 'px-2.5 text-[11px] font-bold', title: tip, 'aria-pressed': (_kLF ? 'last_full' : 'window') === id ? 'true' : 'false',
+            style: Object.assign({ height: '26px', lineHeight: '26px' }, (_kLF ? 'last_full' : 'window') === id ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { background: 'transparent', color: 'var(--text)' }),
+            onclick: () => { state._kobeRule = id; mountApp(); } }, label)))));
+      if (_kLF) { wrap.append(kobeWeekSection(raw, sel.kobeFrom, sel.kobeTo, null, 'last_full')); return wrap; }   // no freeze under the new rule yet
       let _kFinal = (sel.final && Array.isArray(sel.final.reps) && sel.final.reps.length && sel.final.reps.some(r => r && r.v === 2) && sel.final.reps.some(r => (r.cur || 0) > 0)) ? sel.final.reps : null;
       // Freeze only once the SEASON is over (no D2D sales in the last 14 days):
       // the last-full-week second chance keeps moving while reps are selling.

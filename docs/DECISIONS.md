@@ -2456,3 +2456,14 @@ Per Isaac ("on the date rail, put a star of 'Where we are at today' in the year"
 
 ## 2026-12-09 — Sales Rep competitions: Genesis is renamed No Bad Days
 Per Isaac ("we are changing the sales rep competition to No Bad Days"; asked which one, he picked Genesis). Display name only: the id stays `genesis`, so its dates in Settings → Competitions, its place first in the season and anything saved against it carry over. No dates, rules or scoring changed.
+
+## 2026-12-09 — Kobe Week is automated: the rep's last full week of knocking (from 2027)
+Per Isaac: "for kobe week, we are going to automate this competition too. the definition is it is their last FULL week of knocking ... we have the data to catch when a rep's last full, sunday-saturday knocking week was. If a rep sells the following week on like a monday or tuesday or wednesday, etc, you would just point to their last FULL week of knocking where they sold at least 4 of the 6 days."
+- `kobeLastFullWeekCompute` (packages/engine/src/30-competitions.js): each rep's Kobe week is the latest Sunday–Saturday week of the year in which they sold on at least 4 (`KOBE_FULL_WEEK_DAYS`) of the six days Monday–Saturday. A later week with fewer selling days is ignored. The number to beat is their best week BEFORE that week, floored at $7K rookies / $10K vets as before. Earned when the Kobe week's revenue beats it. Same sales as before: D2D, Pending/Serviced, Last Resort out, Passed Audit (or the Serviced toggle).
+- The page under this rule: the Kobe Week column shows the week it picked and how many days were sold; the separate "Last Full Week" second-chance column is gone (it is the competition now); no fixed dates on the masthead.
+- WHEN: from the 2027 season (`KOBE_LAST_FULL_FROM`). 2026 keeps the fixed Aug 3–8 week it was run and frozen under; nothing about 2026 is recomputed or re-saved. Admins get a Rule switch on the 2026 page to SEE the new rule on this year's sales (a look only, nothing saved).
+CLAUDE'S READING, TO BE CONFIRMED: a "selling day" is a day with any Pending/Serviced D2D sale, whatever its audit result or initial price (it shows they were out knocking), while revenue follows the audit basis; Sunday is not one of the six days; a week counts as soon as it has four selling days, without waiting for its Saturday.
+NOT BUILT: freezing the final board under the new rule (the 2026 auto-freeze keys off the fixed week); the Best Weeks PDF still uses the fixed-week numbers.
+
+## 2026-12-09 — Competitions timeline: the star shows before the season too
+Per Isaac ("im not seeing the date rail star on sales reps tab"): when today is before the first card on the rail (Sales Reps out of season), the star sits at the very start of the rail and the first card's dot moves in beside it.

@@ -834,12 +834,15 @@ function compTimelineRow(cells, min, attrs, now) {
   const MONOF = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" }, GAP = 10;
   // Where today falls on the rail (per Isaac, Dec 9: "put a star of 'Where we are at today' in the year"): in the
   // stretch that starts at the last card already begun, as far along it as today is between that card's start and the
-  // next card's start (for the last card, its own end). The rail is dark up to the star. No star before the first card.
+  // next card's start (for the last card, its own end). The rail is dark up to the star. Before the first card it sits at the start of the rail.
   const off = now === false;   // another year is on screen: no star; finished cards are dark, the rest faint
   const n0 = now || new Date(), today = new Date(n0.getFullYear(), n0.getMonth(), n0.getDate()).getTime();
   let at = -1; if (!off) cells.forEach((c, i) => { if (c.start != null && +c.start <= today) at = i; });
   const frac = at < 0 ? 0 : (() => { const a = +cells[at].start, nx = cells.slice(at + 1).find(c => c.start != null), b = nx ? +nx.start : (cells[at].end != null ? +cells[at].end + 864e5 : a + 864e5);
     return Math.max(0, Math.min(1, b > a ? (today - a) / (b - a) : 1)); })();
+  // Today is before the first card (Sales Reps out of season): the star sits at the very start of the rail, and the
+  // first card's dot moves in beside it, so the star is always on the rail (per Isaac, Dec 9).
+  const before = !off && at < 0 && cells.some(c => c.start != null);
   const star = () => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('viewBox', '0 0 20 20'); sv.setAttribute('width', 24); sv.setAttribute('height', 24); sv.setAttribute('aria-hidden', 'true');
     const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', 'M10 1.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L10 14.6 4.9 17.4 6 11.6 1.7 7.6l5.8-.7z'); pa.setAttribute('fill', 'var(--accent)'); pa.setAttribute('stroke', 'var(--bg, #fff)'); pa.setAttribute('stroke-width', '1.5'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
   return el('div', Object.assign({ 'data-comp-timeline': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(' + (min || 118) + 'px, 100%), 1fr))', columnGap: GAP + 'px', rowGap: '18px', minWidth: '0' } }, attrs || {}),
@@ -849,9 +852,9 @@ function compTimelineRow(cells, min, attrs, now) {
         el('div', { style: { position: 'relative', height: '10px', marginBottom: '8px', marginRight: i === cells.length - 1 ? '0' : '-' + GAP + 'px' } },
           el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: '0', right: '0', top: '4px', height: '2px', background: 'var(--border-2)' } }),
           fill > 0 ? el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: '0', width: (fill * 100) + '%', top: '4px', height: '2px', background: 'var(--text)' } }) : null,
-          el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: '0', top: '0', width: '10px', height: '10px', borderRadius: '50%', boxSizing: 'border-box', border: '2px solid ' + c.color, background: c.at === 'next' ? 'var(--bg, #fff)' : c.color } }),
-          i === at ? el('div', { 'data-comp-today': '1', role: 'img', 'aria-label': 'Today', title: 'Today · ' + new Date(today).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            style: { position: 'absolute', top: '-7px', left: 'max(14px, calc(' + (frac * 100) + '% - 12px))', width: '24px', height: '24px', zIndex: '1' } }, star()) : null),
+          el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: before && i === 0 ? '30px' : '0', top: '0', width: '10px', height: '10px', borderRadius: '50%', boxSizing: 'border-box', border: '2px solid ' + c.color, background: c.at === 'next' ? 'var(--bg, #fff)' : c.color } }),
+          i === at || (before && i === 0) ? el('div', { 'data-comp-today': '1', role: 'img', 'aria-label': 'Today', title: 'Today · ' + new Date(today).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            style: { position: 'absolute', top: '-7px', left: before ? '0' : 'max(14px, calc(' + (frac * 100) + '% - 12px))', width: '24px', height: '24px', zIndex: '1' } }, star()) : null),
         c.node); }));
 }
 function officeCompsCalendar() {
