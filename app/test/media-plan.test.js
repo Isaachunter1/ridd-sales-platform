@@ -162,7 +162,7 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
 
 // ── Content Calendar (Dec 8 2026): the bundle sentence, deadlines, deal names, ad copy and the weather triggers ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccPeriodNow, MCC_COORDS };')({});
+const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccPeriodNow, MCC_COORDS };')({});
 test('content calendar: a bundle reads the way it is advertised, at $39', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
   assert.equal(C.price, 39); assert.equal(C.regular, 199);
@@ -238,4 +238,28 @@ test('content calendar: the forecast is read into a week and the two weather rul
 test('content calendar: today lands in the right period (February splits at the 15th)', () => {
   const at = (m, d) => CAL.mccPeriodNow(new Date(2027, m, d));
   assert.deepEqual([at(0, 31), at(1, 14), at(1, 15), at(2, 1), at(11, 25)], [0, 1, 2, 3, 12]);
+});
+test('content calendar: lead demand is the last 14 days against the 14 before and the same days last year', () => {
+  const today = new Date(2026, 11, 8), iso = (off) => { const d = new Date(2026, 11, 8 - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const mk = (office, offs) => offs.map(o => ({ d: iso(o), office }));
+  const leads = [...mk('Raleigh', Array.from({ length: 30 }, (_, i) => i % 14)), ...mk('Raleigh', Array.from({ length: 20 }, (_, i) => 14 + (i % 14))), ...mk('Raleigh', Array.from({ length: 12 }, (_, i) => 364 + (i % 14))),
+    ...mk('Savannah', [1, 2]), ...mk('Charleston', [3]), ...mk('Atlanta', [0, 40]), { d: iso(500), office: 'Detroit' }, { d: '', office: 'Raleigh' }, null];
+  const R = CAL.mccLeadTrend(leads, ['Raleigh'], today);
+  assert.deepEqual([R.cur, R.prev, R.ly], [30, 20, 12]); assert.equal(R.pctPrev, 0.5); assert.equal(R.pctLy, 1.5);
+  // satellites count with their market; a small base gives a count and no percentage
+  const C = CAL.mccLeadTrend(leads, ['Charleston', 'Savannah'], today); assert.equal(C.cur, 3); assert.equal(C.pctPrev, null);
+  assert.equal(CAL.mccLeadTrend(leads, ['Joplin'], today).any, false);
+  // history that does not reach last year's window says so instead of reading as zero
+  const short = CAL.mccLeadTrend(mk('Raleigh', [0, 1, 20]), ['Raleigh'], today); assert.equal(short.ly, null); assert.equal(short.pctLy, null);
+  assert.equal(CAL.mccLeadTrend(null, ['Raleigh'], today), null);
+});
+test('content calendar: the suggestion reads the template, the weather and the leads together', () => {
+  const P = (hi, lo) => CAL.mccWxSummary(Array.from({ length: 7 }).flatMap(() => [{ isDaytime: true, temperature: hi, temperatureUnit: 'F' }, { isDaytime: false, temperature: lo, temperatureUnit: 'F' }]));
+  assert.equal(CAL.mccSuggest('PR', P(45, 30), null), 'Weather backs the calendar: run Pest + Rodent now.');
+  assert.equal(CAL.mccSuggest('PT', P(76, 60), null), 'Weather is ahead of the calendar: have Pest + Mosquito ready to launch here.');
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), null), 'Stay on Pest + Rodent.');
+  assert.equal(CAL.mccSuggest('P', null, null), 'Stay on Pest.');
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.5, pctLy: 0.34 }), 'Stay on Pest + Rodent. Leads are up 34% on last year: demand is building, so spend here works harder.');
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: -0.28, pctLy: null }), 'Stay on Pest + Rodent. Leads are down 28% on the 2 weeks before: lead with the deadline and the free add-on.');
+  assert.equal(CAL.mccSuggest('PR', P(60, 46), { pctPrev: 0.1, pctLy: null }), 'Stay on Pest + Rodent.');   // inside 20% either way says nothing
 });
