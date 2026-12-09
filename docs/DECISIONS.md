@@ -2639,3 +2639,9 @@ Isaac: "Can we have a third table that populates here on click that shows the re
 to the revenue card. Each source row is every sale in the window under that source's own name (the app's source, else
 the FieldRoutes subscription source), with its sale count; renewal sources are marked. Nothing is merged or renamed,
 and no attribution rule changed.
+
+## 2026-12-09 — TV board: By office and By source buttons, top right of the revenue card
+
+Isaac: "move the by office in the top right underneath the sales breakdown and then add a second by source button there
+too". Both buttons sit under the sales count; each opens its own table, and a click on either table goes back to the
+revenue card (the office table no longer leads on to the source table).
