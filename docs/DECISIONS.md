@@ -2106,3 +2106,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - Per Isaac ("YoY will be difficult cause we are going to ramp our lead volume every year"). The same-14-days-last-year comparison is removed.
 - A ramp in spend bends any raw trend, not only the yearly one, so the 14-days-against-the-prior-14 change is now shown with the whole company's change over the same days beside it, and the suggestion only speaks when the market moved 20 points more or less than the company did. A market up 25% while the company is up 25% says nothing.
 - Still open: the lead count itself has not been audited for this use (duplicates, fake and out-of-area leads, and leads with no ZIP that match no office are known issues from the Dec 8 PestBooker match).
+
+## 2026-12-08 — Weather and demand: Why column removed
+- Per Isaac. The column is gone; the same sentence is the hover text on the Weather says chip.

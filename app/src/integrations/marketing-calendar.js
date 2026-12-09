@@ -394,14 +394,13 @@ function mktgCalendarView() {
       const says = !MCC_COORDS[k] ? el('span', { style: subtle }, 'No forecast for this market')
         : !w ? el('span', { style: subtle }, W.busy[k] ? 'Loading\u2026' : rec.err ? 'Forecast unavailable' : 'Loading\u2026')
         : el('span', { class: 'inline-flex items-center gap-2 flex-wrap', 'data-mcc-trig': k + ':' + (trig ? trig.id : 'none') },
-            chip(WF, trig ? trig.label + ': ' + trig.why : 'No cold snap and no warm stretch in the next 7 days'),
+            chip(WF, mccWxWhy(w)),   // the Why column is gone (per Isaac, Dec 8); the reason is the chip's hover text
             null);   // the Get copy button that sat here is gone (per Isaac, Dec 8): pick the deal in the Ad copy dropdown
       return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'py-2 text-xs font-bold whitespace-nowrap', style: { paddingLeft: '16px', paddingRight: '12px' } }, m.n),
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, ...(w ? ['Low ', el('span', { class: 'font-bold', 'data-mcc-temp': 'lo', style: { color: mccWxTempColor(w.lo) } }, deg(w.lo)), ' \u00b7 High ', el('span', { class: 'font-bold', 'data-mcc-temp': 'hi', style: { color: mccWxTempColor(w.hi) } }, deg(w.hi))] : ['—'])),
         el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, chip(F, PER[nowIdx][0] + ' on the calendar')),
         el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '12px' } }, says),
-        el('td', { class: 'py-2 text-[11px]', 'data-mcc-why': k, style: Object.assign({ paddingRight: '12px', minWidth: '200px' }, muted) }, mccWxWhy(w)),
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', 'data-mcc-leads': k, style: { paddingRight: '12px' },
           title: T && T.any ? 'Last ' + MCC_LEAD_DAYS + ' days: ' + T.cur + ' \u00b7 the ' + MCC_LEAD_DAYS + ' days before: ' + T.prev + ' \u00b7 whole company: ' + T.allCur + ' against ' + T.allPrev : '' },
           ...(!T || !T.any ? [el('span', { style: subtle }, _leads ? 'No leads matched' : '—')] : [el('span', { class: 'font-bold' }, T.cur.toLocaleString()),
@@ -414,7 +413,7 @@ function mktgCalendarView() {
         last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
-        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Why'], ['Leads \u00b7 ' + MCC_LEAD_DAYS + ' days', 'Pest AI leads in this market over the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before, with the whole company\u2019s change over the same days beside it'], ['Suggestion']].map((h, i) =>
+        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Leads \u00b7 ' + MCC_LEAD_DAYS + ' days', 'Pest AI leads in this market over the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before, with the whole company\u2019s change over the same days beside it'], ['Suggestion']].map((h, i) =>
           el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
         el('tbody', {}, ...named.map(rowOf)))));
   })();
