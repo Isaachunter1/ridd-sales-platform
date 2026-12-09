@@ -2066,3 +2066,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 - A year saved against the earlier offers list is read into bundles from each old offer's free item, so nothing saved is lost.
 - **Grid is tighter** ("shrink the calendar itself so the font fits"): 9px labels, no dropdown arrows, fixed columns, so all 13 periods fit on a 1400px screen with no sideways scroll and "Pest + Mosquito" is not clipped.
 - **Several satellites per market**: one box each, a "+" beside the last opens another, clearing a box removes it. A year saved with the single satellite field keeps it.
+
+## 2026-12-08 — Content Calendar: climate box matches the boxes beside it
+- Per Isaac ("fix box sizes for standard/warm they seem a bit bigger"). The Standard / Warm dropdown was a plain browser select and came out taller and bolder than the market and satellite boxes. It is now the same 28px box with the same 11px type.

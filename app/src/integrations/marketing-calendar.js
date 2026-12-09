@@ -174,7 +174,7 @@ function mktgCalendarView() {
             onclick: () => { state._mccAddSat = j; mountApp(); setTimeout(() => { const t = document.querySelector('[data-mcc="msn' + j + '"]'); if (t) t.focus(); }, 0); } }, '+') : null)),
         !m.sats.length || state._mccAddSat === j ? txt('msn' + j, '', (v) => { state._mccAddSat = null; if (v) edit(n => { n.markets[j].sats.push(v); }); else mountApp(); }, 96, '+ satellite', 'Add a nearby area that follows this market') : null)
       : el('span', { class: 'text-[11px]' }, m.sats.join(', ') || '—')),
-    el('td', { class: TD }, canEdit ? el('select', { 'data-mcc': 'mw' + j, class: 'rounded-md border text-[10px] font-semibold cursor-pointer', style: Object.assign({ padding: '4px 2px', width: '100%' }, BOX), title: 'Warm markets get the Warm promotions row. Switching also sets this market to that climate’s usual focus.',
+    el('td', { class: TD }, canEdit ? el('select', { 'data-mcc': 'mw' + j, class: 'rounded-md border cursor-pointer', style: Object.assign({ padding: '0 6px', width: '100%', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }, BOX), title: 'Warm markets get the Warm promotions row. Switching also sets this market to that climate’s usual focus.',
       onchange: (e) => edit(n => { const w = e.target.value === 'warm'; n.markets[j].warm = w; n.markets[j].f = (w ? MCC_WARM : MCC_STD).slice(); }) },
       el('option', { value: 'std', selected: !m.warm }, 'Standard'), el('option', { value: 'warm', selected: m.warm }, 'Warm')) : el('span', { class: 'text-[11px]' }, m.warm ? 'Warm' : 'Standard')),
     ...m.f.map((_, i) => focusCell(m, j, i)));
