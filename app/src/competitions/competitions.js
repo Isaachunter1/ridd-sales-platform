@@ -633,9 +633,13 @@ const OFFICE_BINGO = {
 //   · Golden Phone gold · Loyalty Royalty pink.
 const OFFICE_COMPS = [
   { k: 'riddtopia', n: 'RIDDTOPIA', color: '#8B5E3C', mo: { is: 0, loy: 0 }, weeks: 2,
-    blurb: 'Two weeks of bingo, a new card each week.',
-    rules: { both: ['All sales and communication must be auditable.'], is: ['Total revenue counts.'], loy: [] },
-    prizes: [['Blackout', '150,000 RC'], ['7 bingos', '125,000 RC'], ['5 bingos', '100,000 RC'], ['3 bingos', '75,000 RC'], ['1 bingo', '50,000 RC']], prizeNote: 'per week', max: 300, bingo: OFFICE_BINGO },
+    // A team unlock from January 2027 (per Isaac, Dec 9 2026: "i like team unlock lets keep the name RIDDTOPIA and the team is
+    // working towards utopia ... Saved % is what we should do for loyalty and then new revenue for inside sales to kick
+    // off the new year"). The bingo cards are retired (OFFICE_BINGO is kept for the record, no longer drawn). The tiers
+    // and what each pays are riddtopiaTiers(); the prize lines on the card are written from them.
+    blurb: 'The whole team works toward Utopia. Every tier the team unlocks pays everyone on it.',
+    rules: { both: ['Everyone active on the team is paid the same for each tier the team unlocks.'], is: ['Inside Sales: the team\u2019s new revenue over the two weeks, on serviced accounts.'], loy: ['Loyalty: the team\u2019s save % over the two weeks: saves \u00f7 (saves + cancels).'] },
+    prizes: [], max: 300 },
   { k: 'madness', n: 'RIDD MADNESS', color: '#1D5FB8', mo: { is: 2, loy: 2 }, weeks: 5,
     blurb: 'Five weeks, in teams of two picked on year-to-date performance.',
     rules: { both: ['Teams may change with hire timing.'], is: ['Scored on new revenue and close %.'], loy: ['Scored on saved ARR, save % and renewal revenue.'] },
@@ -868,6 +872,99 @@ function officeCompBoard(k, dept, year, now) {
     return { loaded: true, cols: ['Pace to the $750,000 minimum'], wide: true, rows, totalLabel: 'New revenue' }; }
   return null;
 }
+// ── RIDDTOPIA: the team unlock (per Isaac, Dec 9 2026) ───────────────────────────────────────────────────────────
+// One number for the whole department, a ladder of tiers, and every tier reached pays every active rep the same.
+// Inside Sales climbs on new revenue (serviced accounts; sold and not yet serviced shows as pending). Loyalty climbs
+// on save %: every qualified RevHawk save ÷ (saves + the subscriptions those reps cancelled), over the two weeks.
+// THE DEFAULT TIERS come from history pulled Dec 9 2026 (RevHawk), and are Isaac's to change in Settings → Competitions:
+//   Inside Sales, new revenue by week: Jan 5–18 2026 was $33.7K for the two weeks, but the team has grown since
+//     (Oct 5 – Nov 22 2026 averaged $73.6K a week; Nov 30 $45.9K; the best two weeks back to back were $170K). The
+//     ladder starts near two weeks at the December pace and ends just under that best fortnight.
+//   Loyalty, team save % by week: 58.6% to 66.2% over the ten weeks to Dec 6 2026, about 62% overall. (January 2026
+//     read about 44%, when fewer saves were being logged in RevHawk; it is not used as the baseline.)
+// Each tier's RIDDCOIN is paid on top of the ones under it; all five add up to 300,000 RC ($300) a rep, the old cap.
+function riddtopiaTierDefaults() { return {
+  is:  [{ need: 100000, rc: 40000 }, { need: 115000, rc: 50000 }, { need: 130000, rc: 60000 }, { need: 145000, rc: 70000 }, { need: 165000, rc: 80000 }],
+  loy: [{ need: 60, rc: 40000 }, { need: 62, rc: 50000 }, { need: 64, rc: 60000 }, { need: 66, rc: 70000 }, { need: 68, rc: 80000 }],
+}; }
+// EXPECTED REVENUE FROM THE MEDIA PLAN (per Isaac, Dec 9 2026: "this should really just be based off of our ROAS. at a
+// 2.5x roas, we can just multiply our spend by the roas to get our expected amount of revenue. 2.5x should be the 100%
+// of the goal, anything above that is great ... from the rep perspective and for the competition, they dont need to see
+// any of that, just the expected revenue is all they need to see").
+// For a window of days: the Media Plan's planned media spend for each month, spread evenly over that month's days,
+// times the plan's ROAS benchmark (2.5 unless changed on the plan). → { expected, spend, roas } or null when there is
+// no Media Plan for that year. CLAUDE'S READINGS, to confirm: "spend" is the plan's media dollars (Local Services in,
+// the agency fee out, as the plan's own ROAS is read), and it is PLANNED spend, so the goal is known on day one and
+// does not move with what was actually spent. Only `expected` is ever shown to a rep; spend and ROAS stay on the plan.
+function officeCompExpectedRevenue(fromIso, toIso) {
+  if (typeof mkpPlan !== 'function' || typeof mkpCalc !== 'function') return null;
+  const a = officeCompDay(fromIso), b = officeCompDay(toIso); if (!a || !b || isNaN(a) || isNaN(b) || b < a) return null;
+  let spend = 0, roas = null;
+  for (let d = new Date(a.getFullYear(), a.getMonth(), a.getDate()); d <= b; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    let P = null, C = null; try { P = mkpPlan(d.getFullYear()); C = P ? mkpCalc(P) : null; } catch (e) { C = null; }
+    if (!P || !C || !Array.isArray(C.mediaM)) return null;
+    spend += (Number(C.mediaM[d.getMonth()]) || 0) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    if (roas == null) roas = Number(P.roas) > 0 ? Number(P.roas) : 2.5; }
+  return spend > 0 ? { expected: spend * roas, spend, roas } : null;
+}
+// Inside Sales climbs toward the expected revenue: the tiers are shares of it, 100% being the goal. Dollar tiers are
+// rounded to the nearest $1,000 so the card reads cleanly. The shares are Claude's starting ladder (80 / 90 / 100 /
+// 110 / 120%), Isaac's to change in Settings.
+function riddtopiaPctDefaults() { return [{ pct: 80, rc: 40000 }, { pct: 90, rc: 50000 }, { pct: 100, rc: 60000 }, { pct: 110, rc: 70000 }, { pct: 120, rc: 80000 }]; }
+function riddtopiaPctTiers() { const x = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.riddtopia_tiers && state._compExtras.riddtopia_tiers.isPct) || null;
+  const t = Array.isArray(x) && x.length ? x.map(r => ({ pct: Number(r.pct) || 0, rc: Number(r.rc) || 0 })).filter(r => r.pct > 0) : riddtopiaPctDefaults();
+  return t.slice().sort((p, q) => p.pct - q.pct); }
+function riddtopiaGoalTiers(expected, pctTiers) { return (pctTiers || []).map(t => ({ need: Math.round(expected * t.pct / 100 / 1000) * 1000, rc: t.rc, pct: t.pct, goal: t.pct === 100 })); }
+// win (optional, Inside Sales): { from, to } — with a Media Plan for those days the ladder is the expected revenue's;
+// without one it falls back to the dollar ladder from history above.
+function riddtopiaTiers(dept, win) { const def = riddtopiaTierDefaults()[dept === 'loy' ? 'loy' : 'is'];
+  if (dept !== 'loy' && win) { const E = officeCompExpectedRevenue(win.from, win.to); if (E) return riddtopiaGoalTiers(E.expected, riddtopiaPctTiers()); }
+  const x = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.riddtopia_tiers && state._compExtras.riddtopia_tiers[dept === 'loy' ? 'loy' : 'is']) || null;
+  const t = Array.isArray(x) && x.length ? x.map(r => ({ need: Number(r.need) || 0, rc: Number(r.rc) || 0 })).filter(r => r.need > 0) : def;
+  return t.slice().sort((a, b) => a.need - b.need); }
+// value against the ladder → { tiers: [{ need, rc, hit }], rc (earned per rep so far), next (the next tier or null) }
+function riddtopiaClimb(tiers, value) { const v = Number(value); const out = tiers.map(t => ({ need: t.need, rc: t.rc, goal: !!t.goal, hit: value != null && Number.isFinite(v) && v >= t.need }));
+  return { tiers: out, rc: out.filter(t => t.hit).reduce((n, t) => n + t.rc, 0), next: out.find(t => !t.hit) || null }; }
+function riddtopiaPrizeLines(dept, win) { const pct = dept === 'loy'; return riddtopiaTiers(dept, win).map((t, i, a) => [(i === a.length - 1 ? 'Utopia · ' : t.goal ? 'The goal · ' : 'Tier ' + (i + 1) + ' · ') + (pct ? t.need + '% saved' : '$' + Math.round(t.need).toLocaleString('en-US')), Math.round(t.rc).toLocaleString('en-US') + ' RC each']); }
+// The live numbers. { loaded: false } until the sales set (and, for Loyalty, the save job's days) are in.
+function riddtopiaBoard(dept, year, now) {
+  const c = OFFICE_COMPS.find(x => x.k === 'riddtopia'); if (!c) return null;
+  const D = officeCompDates(c, dept, year), from = officeCompIso(D.start), to = officeCompIso(D.end), tiers = riddtopiaTiers(dept, { from, to });
+  if (dept === 'loy') { const store = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null; if (store == null) return { loaded: false };
+    const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && typeof scorecardDeptOf === 'function' && scorecardDeptOf(p) === 'loyalty' && (typeof scorecardEligible !== 'function' || scorecardEligible(p) || p.rep_type === 'loyalty_rep'));
+    const days = store.days || null, per = new Map(reps.map(p => [p.id, { name: p.full_name || 'Rep', saves: 0, cancels: 0 }])); let any = false;
+    if (days) for (const d of Object.keys(days)) { if (d < from || d > to) continue; const M = days[d];
+      for (const p of reps) { const k = typeof _crMatchKey === 'function' ? _crMatchKey(M, {}, p.full_name) : null, r = k ? M[k] : null; if (!r) continue; const o = per.get(p.id); o.saves += (r.si || 0) + (r.so || 0); o.cancels += (r.ci || 0) + (r.co || 0); any = true; } }
+    const rows = [...per.values()].map(o => Object.assign(o, { v: o.saves + o.cancels > 0 ? o.saves / (o.saves + o.cancels) * 100 : null })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) || b.saves - a.saves);
+    const S = rows.reduce((n, o) => n + o.saves, 0), C = rows.reduce((n, o) => n + o.cancels, 0), value = S + C > 0 ? S / (S + C) * 100 : null;
+    return Object.assign({ loaded: true, unit: 'pct', from, to, value, saves: S, cancels: C, rows, hasData: any, noJob: !days, pulledAt: store.pulled_at || null }, riddtopiaClimb(tiers, value)); }
+  const S = officeCompSales(from, to); if (!S.loaded) return { loaded: false };
+  const reps = officeCompReps(S.rows), nw = S.rows.filter(r => !r.ren);
+  const rows = reps.map(p => { const xs = nw.filter(r => r.rep === p.id), done = xs.filter(r => r.serviced).reduce((n, r) => n + r.rev, 0), all = xs.reduce((n, r) => n + r.rev, 0); return { name: p.full_name || 'Rep', v: done, pending: all - done, n: xs.length }; }).sort((a, b) => b.v - a.v || b.pending - a.pending);
+  const value = rows.reduce((n, o) => n + o.v, 0), pending = rows.reduce((n, o) => n + o.pending, 0);
+  const goalT = tiers.find(t => t.goal) || null;
+  return Object.assign({ loaded: true, unit: 'usd', from, to, value, pending, rows, hasData: nw.length > 0, expected: goalT ? goalT.need : null }, riddtopiaClimb(tiers, value)); }
+// Settings → Competitions: both ladders, editable.
+function riddtopiaTiersEditor() {
+  const cur = { is: riddtopiaPctTiers().map(t => ({ need: t.pct, rc: t.rc })), loy: riddtopiaTiers('loy').map(t => Object.assign({}, t)) }, edited = !!(state._compExtras && state._compExtras.riddtopia_tiers);
+  // Next RIDDTOPIA's expected revenue, for the admin setting the shares (never shown to reps with the spend or ROAS behind it).
+  const _rtC = OFFICE_COMPS.find(x => x.k === 'riddtopia'), _rtNow = new Date(), _rtY = (() => { const D0 = officeCompDates(_rtC, 'is', _rtNow.getFullYear()); return _rtNow > D0.end ? _rtNow.getFullYear() + 1 : _rtNow.getFullYear(); })();
+  const _rtD = officeCompDates(_rtC, 'is', _rtY), _rtE = officeCompExpectedRevenue(officeCompIso(_rtD.start), officeCompIso(_rtD.end));
+  const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDTOPIA tiers: ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
+  const save = (why) => { state._compExtras = state._compExtras || {}; state._compExtras.riddtopia_tiers = { isPct: cur.is.map(t => ({ pct: Number(t.need) || 0, rc: Number(t.rc) || 0 })), loy: cur.loy.map(t => ({ need: Number(t.need) || 0, rc: Number(t.rc) || 0 })) }; push(why); };
+  const inS = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  const num = (t, k, d) => el('input', { type: 'number', min: '0', step: k === 'need' && d === 'loy' ? '0.5' : '1', value: String(t[k]), class: 'rounded border px-2 py-1 text-[12px] tabular-nums', style: Object.assign({ width: '120px' }, inS), onchange: (e) => { t[k] = Number(e.target.value) || 0; save((d === 'loy' ? 'Loyalty' : 'Inside Sales') + ' ' + k); } });
+  const hd = (t) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, t), cols = '70px minmax(130px, 1fr) 130px';
+  const block = (d, title, unit) => el('div', { class: 'flex flex-col gap-1' }, el('div', { class: 'text-xs font-bold' }, title),
+    el('div', { class: 'grid items-center gap-2', style: { gridTemplateColumns: cols } }, hd('Tier'), hd(unit), hd('RIDDCOIN each')),
+    ...cur[d].map((t, i, a) => el('div', { class: 'grid items-center gap-2', style: { gridTemplateColumns: cols } }, el('div', { class: 'text-xs font-bold' }, i === a.length - 1 ? 'Utopia' : 'Tier ' + (i + 1)), el('div', { class: 'flex items-center gap-2' }, num(t, 'need', d), d === 'is' && _rtE ? el('span', { class: 'text-[11px] text-muted- tabular-nums whitespace-nowrap' }, '$' + (Math.round(_rtE.expected * (Number(t.need) || 0) / 100 / 1000) * 1000).toLocaleString('en-US')) : null), num(t, 'rc', d))),
+    d === 'is' ? el('div', { class: 'text-[11px] text-muted- tabular-nums' }, _rtE ? 'Expected revenue, ' + _rtD.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' – ' + _rtD.end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ': $' + Math.round(_rtE.expected).toLocaleString('en-US') + ' = $' + Math.round(_rtE.spend).toLocaleString('en-US') + ' planned media spend × ' + _rtE.roas + ' (Media Plan)' : 'No Media Plan for ' + _rtY + ': the dollar ladder from history is used until there is one.') : null,
+    el('div', { class: 'text-[11px] text-muted- tabular-nums' }, 'All tiers: ' + cur[d].reduce((n, t) => n + (Number(t.rc) || 0), 0).toLocaleString('en-US') + ' RC a rep'));
+  return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-riddtopia-editor': '1' },
+    el('div', { class: 'flex items-center gap-2 flex-wrap' }, el('div', { class: 'text-sm font-bold flex-1' }, 'RIDDTOPIA · team tiers'),
+      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put both ladders back to the starting tiers?')) return; delete state._compExtras.riddtopia_tiers; push('reset'); } }, 'Reset to the starting tiers') : null),
+    el('div', { class: 'grid gap-6', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' } }, block('is', 'Inside Sales · team new revenue', '% of expected revenue'), block('loy', 'Loyalty · team save %', 'Save %')));
+}
 // ── RIDDMAS, Loyalty: who hit each day (per Isaac, Dec 9 2026) ───────────────────────────────────────────────────
 // "lets take a look at the riddmas competition for loyalty and lets build the table out for that. We should be able
 // to pull in the metrics from either rev hawk or or field routes."
@@ -1075,7 +1172,7 @@ function officeCompsCalendar() {
   const card = (c0) => {
     const D0 = officeCompDates(c0, dept, year), finalOn = new Date(D0.end.getFullYear(), D0.end.getMonth(), D0.end.getDate() + OFFICE_COMP_TRAIL_DAYS);
     const isFinal = today > finalOn, lockKey = dept + ':' + c0.k, snap = isFinal ? ((finalStore[String(year)] || {})[lockKey] || null) : null;
-    const flat = { n: c0.n, blurb: c0.blurb, rules: [...(c0.rules.both || []), ...((c0.k === 'riddmas' && dept === 'is') ? riddmasRuleLines() : (c0.k === 'riddmas' && dept === 'loy') ? riddmasLoyRuleLines() : (c0.rules[dept] || []))], prizes: Array.isArray(c0.prizes) ? c0.prizes : c0.prizes[dept], prizeNote: c0.prizeNote || '', max: (c0.k === 'riddmas' && dept === 'is') ? Math.round(riddmasTargets().reduce((t, T) => t + T.rc, 0) / 1000) : (c0.k === 'riddmas' && dept === 'loy') ? Math.round(riddmasLoyConfig().reduce((t, d) => t + (Number(d.rc) || 0), 0) / 1000) : typeof c0.max === 'object' ? c0.max[dept] : c0.max, pool: c0.pool || 0, start: officeCompIso(D0.start), end: officeCompIso(D0.end) };
+    const flat = { n: c0.n, blurb: c0.blurb, rules: [...(c0.rules.both || []), ...((c0.k === 'riddmas' && dept === 'is') ? riddmasRuleLines() : (c0.k === 'riddmas' && dept === 'loy') ? riddmasLoyRuleLines() : (c0.rules[dept] || []))], prizes: c0.k === 'riddtopia' ? riddtopiaPrizeLines(dept, { from: officeCompIso(D0.start), to: officeCompIso(D0.end) }) : Array.isArray(c0.prizes) ? c0.prizes : c0.prizes[dept], prizeNote: c0.prizeNote || '', max: (c0.k === 'riddmas' && dept === 'is') ? Math.round(riddmasTargets().reduce((t, T) => t + T.rc, 0) / 1000) : (c0.k === 'riddmas' && dept === 'loy') ? Math.round(riddmasLoyConfig().reduce((t, d) => t + (Number(d.rc) || 0), 0) / 1000) : typeof c0.max === 'object' ? c0.max[dept] : c0.max, pool: c0.pool || 0, start: officeCompIso(D0.start), end: officeCompIso(D0.end) };
     if (isFinal && !snap && admin) toLock.push([lockKey, Object.assign({ at: officeCompIso(today) }, flat)]);
     const L = snap || flat, c = Object.assign({}, c0, { n: L.n, blurb: L.blurb, prizeNote: L.prizeNote, pool: L.pool });
     const D = snap ? { start: officeCompDay(snap.start), end: officeCompDay(snap.end), seed: D0.seed } : D0, color = dept === 'loy' && c.colorLoy ? c.colorLoy : c.color;
@@ -1100,7 +1197,7 @@ function officeCompsCalendar() {
       el('div', { class: 'text-[12px]', style: muted }, c.blurb),
       br ? el('div', { class: 'text-[12px]' }, el('b', {}, repsN + ' active reps'), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
       list(noDays ? rules.filter(t => !/^Day \d+ · /.test(t)) : rules), grid, prizeBlock()];
-    return { k: c.k, n: c.n, c, color, D, dates, live, done, trailing, seeding, status, statusTip, top: prizes && prizes[0] ? prizes[0][1] : '', sub: 'up to ' + fmt.usd0(max) + ' a rep', rules, body };
+    return { k: c.k, n: c.n, c, color, D, dates, live, done, trailing, seeding, status, statusTip, top: c.k === 'riddtopia' ? 'Team unlock' : prizes && prizes[0] ? prizes[0][1] : '', sub: 'up to ' + fmt.usd0(max) + ' a rep', rules, body };
   };
   const A = OFFICE_COMP_ANNUAL[dept];
   const annual = { k: 'annual', n: A.n, color: A.color, dates: 'January – December', live: false, done: false, status: 'ALL YEAR', statusTip: '', top: '$300 a month', sub: 'for 12 months', rules: A.rules,
@@ -1270,7 +1367,36 @@ function officeCompsCalendar() {
           : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
   // Drawn with the board kit the Sales Rep boards use (per Isaac, Dec 9: "follow a similar trend for office staff too"):
   // a podium for the top three, then the ranked list. The numbers are officeCompBoard's, unchanged.
-  const boardOf = (x) => { const B = officeCompBoard(x.k, dept, year, now); if (!B) return null;
+  // RIDDTOPIA's board: the team's number, the ladder with a tick at each tier, what every rep has earned, and who brought what.
+  const riddtopiaView = (x) => { if (year < 2027) return el('div', { 'data-oc-board': 'riddtopia-old', class: 'text-[12px]', style: muted }, 'RIDDTOPIA ran as bingo cards through ' + year + ', checked off by hand. The team unlock starts January 2027.');   // the format changed for 2027 (per Isaac, Dec 9); an earlier year is not re-scored on it
+    const B = riddtopiaBoard(dept, year, now); if (!B) return null;
+    if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, dept === 'loy' ? 'Saves are still loading.' : 'Sales are still loading.');
+    const pct = B.unit === 'pct', G = '#1E6B45', A = '#B45309', show = (v) => v == null ? '—' : pct ? (Math.round(v * 10) / 10) + '%' : fmt.usd0(v);
+    const top = B.tiers[B.tiers.length - 1], lo = pct ? Math.max(0, B.tiers[0].need - (top.need - B.tiers[0].need)) : 0, span = Math.max(1e-9, top.need - lo), at = (v) => Math.max(0, Math.min(1, ((Number(v) || 0) - lo) / span));
+    const rail = el('div', { 'data-rt-rail': '1', style: { position: 'relative', height: '56px', marginTop: '6px' } },
+      el('div', { style: { position: 'absolute', left: '0', right: '0', top: '8px', height: '14px', background: 'var(--card-2)', borderRadius: '999px', overflow: 'hidden' } }, el('div', { style: { height: '100%', width: (at(B.value) * 100) + '%', background: 'var(--cbc)' } })),
+      ...B.tiers.map((t, i) => el('div', { title: (i === B.tiers.length - 1 ? 'Utopia' : 'Tier ' + (i + 1)) + ' · ' + show(t.need) + ' · ' + Math.round(t.rc).toLocaleString('en-US') + ' RC each', style: { position: 'absolute', left: (at(t.need) * 100) + '%', top: '0', transform: 'translateX(' + (i === B.tiers.length - 1 ? '-100%' : '-50%') + ')', display: 'flex', flexDirection: 'column', alignItems: i === B.tiers.length - 1 ? 'flex-end' : 'center' } },
+        el('div', { style: { width: '3px', height: '30px', background: t.hit ? G : 'var(--text-muted)' } }),
+        el('div', { class: 'whitespace-nowrap tabular-nums', style: Object.assign({ fontSize: '10px', marginTop: '3px', fontWeight: t.hit ? '700' : '400', color: t.hit ? G : 'var(--text-muted)' }, CB_MONO) }, (t.hit ? '✓ ' : '') + show(t.need) + (t.goal ? ' · goal' : '')))));
+    const need = B.next ? (pct ? (B.value == null ? null : Math.round((B.next.need - B.value) * 10) / 10 + ' pts') : fmt.usd0(B.next.need - B.value)) : null;
+    return el('div', { 'data-oc-board': 'riddtopia' }, cbWrap(x.color,
+      cbEyebrow('The team · ' + (pct ? 'save %' : 'new revenue') + (B.pulledAt && pct ? ' · saves as of ' + new Date(B.pulledAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')),
+      el('div', { class: 'flex items-end flex-wrap', style: { gap: '18px' } },
+        el('div', { style: Object.assign({ fontSize: '56px', color: 'var(--cbc)' }, CB_DISP) }, show(B.value)),
+        el('div', { style: Object.assign({ fontSize: '12px', color: 'var(--text-muted)', paddingBottom: '8px' }, CB_MONO) },
+          pct ? B.saves + ' saves · ' + B.cancels + ' cancels' : (B.expected ? 'of ' + fmt.usd0(B.expected) + ' expected · ' + Math.round((B.value || 0) / B.expected * 100) + '%' + (B.pending > 0.5 ? ' · ' : '') : '') + (B.pending > 0.5 ? '+' + fmt.usd0(B.pending) + ' sold, waiting on service' : B.expected ? '' : 'serviced')),
+        el('span', { class: 'flex-1' }),
+        el('div', { class: 'text-right', style: CB_MONO }, el('div', { style: { fontSize: '20px', fontWeight: '700', color: B.rc ? G : 'var(--text)' } }, Math.round(B.rc).toLocaleString('en-US') + ' RC'),
+          el('div', { class: 'uppercase', style: { fontSize: '10px', letterSpacing: '.12em', color: 'var(--text-muted)' } }, 'unlocked for each rep' + (B.next && need ? ' · ' + need + ' to the next' : B.next ? '' : ' · Utopia reached')))),
+      rail,
+      B.noJob ? el('div', { class: 'text-[12px]', style: { color: A } }, 'Waiting on the save job: it has not written saves by day yet.') : null,
+      B.rows.length ? cbTable(pct ? '40px minmax(140px, 1.4fr) 90px 90px 100px' : '40px minmax(140px, 1.4fr) 80px minmax(140px, 1fr) 120px',
+        pct ? ['#', 'Rep', { t: 'Saves', align: 'r' }, { t: 'Cancels', align: 'r' }, { t: 'Save %', align: 'r' }] : ['#', 'Rep', { t: 'Sales', align: 'r' }, { t: 'Share of the team', align: 'l' }, { t: 'New revenue', align: 'r' }],
+        B.rows.map((r, i) => ({ cells: pct ? [cbRank(i + 1, false), cbName(r.name), cbNum(String(r.saves)), cbNum(String(r.cancels)), cbNum(show(r.v), { bold: true })]
+          : [cbRank(i + 1, false), cbName(r.name), cbNum(String(r.n)), el('div', { title: B.value > 0 ? Math.round(r.v / B.value * 100) + '% of the team' : '' }, el('div', { style: { height: '8px', background: 'var(--card-2)', borderRadius: '999px', overflow: 'hidden' } }, el('div', { style: { height: '100%', width: (B.value > 0 ? r.v / B.value * 100 : 0) + '%', background: 'var(--cbc)' } }))),
+            el('div', {}, cbNum(fmt.usd0(r.v), { bold: true }), r.pending > 0.5 ? el('div', { class: 'text-right whitespace-nowrap', style: Object.assign({ fontSize: '10px', color: A }, CB_MONO) }, '+' + fmt.usd0(r.pending) + ' pending') : null)] })), 520)
+        : el('div', { class: 'text-[12px]', style: muted }, dept === 'loy' ? 'No active Loyalty reps.' : 'No active Inside Sales reps.'))); };
+  const boardOf = (x) => { if (x.k === 'riddtopia') return riddtopiaView(x); const B = officeCompBoard(x.k, dept, year, now); if (!B) return null;
     if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, 'Sales are still loading.');
     const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length, w = n > 6 ? 70 : 96;
     const cols = '40px minmax(130px, 1.3fr) repeat(' + n + ', minmax(' + (B.wide ? 240 : w) + 'px, ' + (B.wide ? '2.4fr' : '1fr') + ')) minmax(120px, 1fr)';
@@ -1317,6 +1443,7 @@ function officeCompsCalendar() {
     // One row (per Isaac, Dec 10: "make those cards small enough so they all fit on one row ... you can just make them
     // vertically taller"): every card is narrow and as tall as it needs; on a screen too narrow for that they wrap.
     hero, rmTable,
+    (heroIt && heroIt.k === 'riddtopia' && (heroIt.live || heroIt.trailing) && focus !== 'riddtopia') ? el('div', { 'data-oc-riddtopia': '1', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + heroIt.color, padding: '12px 14px 14px' } }, riddtopiaView(heroIt)) : null,
     hero ? eyebrow('02 / All competitions') : null,
     compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', start: x.D ? x.D.start : null, end: x.D ? x.D.end : null, color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }, year === now.getFullYear() ? now : false),
     // The annual prize is not a date on the rail, so it sits on the next row down (per Isaac, Dec 9).

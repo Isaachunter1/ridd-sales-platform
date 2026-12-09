@@ -2716,3 +2716,104 @@ Isaac: "the loyalty table should look just like the inside sales table. Everythi
 essentially the same vibe just different metrics". Same header and legend, a column per day with its short name, a
 drawn check (green hit, amber waiting on service) or x, the progress while a day is open, RC earned on the right, and a
 day opens its numbers in a pop-up. Scoring is unchanged from the entry above.
+
+## 2026-12-09 — Pacer: days that have not happened yet read $0
+
+Isaac: "im assuming the days that havent happened yet this week are showing last weeks numbers. just display those as
+zero". They were not last week's numbers: a day to come showed its own day GOAL, in grey. It now shows $0; the goal is
+still on the hover. Past days, today and the week total are unchanged.
+
+## 2026-12-09 — Dashboard leaderboard, Office Staff: Close % column
+
+Isaac: "on the leaderboard on the dashboard, for office staff, we should be able to include close rate as a metric
+there". Added a Close % column (after Auto Pay %) on the Office Staff rep leaderboard: Plaibook's sold ÷ qualified, the
+same number and name matching the TV board and scorecards use; sortable; hover shows sold of qualified.
+Limit, on purpose: Plaibook is pulled for fixed windows only (today, yesterday, this / last week, this / last month,
+this year). On any other date range the column shows a dash rather than a rate from a different window.
+Not on the Sales Reps or Technicians leaderboards (no Plaibook close rate for them).
+
+## 2026-12-09 — RIDDTOPIA becomes a team unlock from January 2027
+
+Isaac, of five formats offered: "i like team unlock lets keep the name RIDDTOPIA and the team is working towards
+utopia ... Can you look at historical trends to build some metrics in place for that? Saved % is what we should do for
+loyalty and then new revenue for inside sales to kick off the new year".
+
+THE FORMAT: one number for the whole department over the two weeks, a ladder of five tiers, and every tier the team
+reaches pays every active rep the same, on top of the tiers under it. Inside Sales = team new revenue on serviced
+accounts (sold and not yet serviced shows as pending). Loyalty = team save %: qualified RevHawk saves ÷ (saves + the
+subscriptions those reps cancelled), read from the save job's days. The bingo cards are retired; a year before 2027
+shows a note, it is not re-scored.
+
+THE STARTING TIERS (Claude's proposal from history, Isaac's to change in Settings → Competitions; not his numbers yet):
+- Inside Sales $100K / $115K / $130K / $145K / $165K. RevHawk, Office Staff sellers, non-renewal, initial pending or
+  completed, by week: Jan 5–18 2026 = $33.7K for the two weeks (7 sellers); Oct 5 – Nov 22 2026 averaged $73.6K a week
+  (7–13 sellers); Nov 30 = $45.9K; best two weeks back to back = $170K (Oct 12 + 19). The team is several times last
+  January's size, so last January is not the baseline. Tier 1 is about two weeks at the December pace; Utopia is just
+  under the best fortnight. That RevHawk figure leaves out add-on tickets, which the app's new revenue includes.
+- Loyalty 60 / 62 / 64 / 66 / 68%. Team save % by week ran 58.6% to 66.2% over the ten weeks to Dec 6 2026, about 62%
+  overall. January 2026 read about 44%, when fewer saves were logged in RevHawk; not used.
+- RIDDCOIN 40K / 50K / 60K / 70K / 80K a rep = 300,000 RC ($300) for all five, the old cap, so the budget line holds.
+
+BUILT: the card and prize lines (written from the tiers), a board (the team's number, the ladder, RIDDCOIN unlocked for
+each rep, who brought what), shown under the hero while it is live or in its trailing week and when the poster is
+clicked; both ladders editable in Settings. Loyalty needs the save job change deployed (see the RIDDMAS Loyalty entry).
+OPEN: who is paid (now: every active rep on the team, whatever they brought in); whether a rep who joins mid-way counts.
+
+## 2026-12-09 — Scorecards board: no score until the review is written up
+
+Isaac: "dont post a score until the full performance score is reviewed". The score column on the Meetings board stays
+blank for a rep until that month's review has been logged; before that the composite is part-filled and read as final.
+The scorecard itself, the Scores tab and the year table are unchanged (a month there is already marked "not finalized").
+
+## 2026-12-09 — RIDDTOPIA, Inside Sales: the goal is the expected revenue from the Media Plan (spend × ROAS)
+
+Isaac: "for riddtopia, and for all other competitions that are like this where we can for office staff, this should
+really just be based off of our ROAS. at a 2.5x roas, we can just multiply our spend by the roas to get our expected
+amount of revenue. 2.5x should be the 100% of the goal, anything above that is great ... from the rep perspective and
+for the competition, they dont need to see any of that, just the expected revenue is all they need to see".
+
+- `officeCompExpectedRevenue(from, to)`: the Media Plan's planned media spend for each month, spread evenly over the
+  month's days, × the plan's ROAS benchmark (2.5). Reusable by any Office Staff competition.
+- RIDDTOPIA Inside Sales now climbs toward that number: tiers are shares of it (80 / 90 / 100 / 110 / 120%, rounded to
+  the nearest $1,000), 100% marked as the goal. Reps see "$X of $Y expected" and the dollar tiers; spend and ROAS are
+  shown only to an admin in Settings → Competitions, where the shares are edited. No Media Plan for the year = the
+  dollar ladder from history (previous entry) is used.
+- Loyalty is unchanged (team save %).
+
+CLAUDE'S READINGS, TO CONFIRM
+- "Spend" = the plan's media dollars (Local Services in, agency fee out), and PLANNED, not actual, so the goal is fixed
+  on day one. The 80 / 90 / 110 / 120% tiers around the goal are mine.
+- FLAGGED: on the built-in 2027 plan (January media $47.9K) the two-week goal comes to about $54K, while Inside Sales
+  has been bringing in about $46K–$58K of new revenue a WEEK. Spend × ROAS only predicts revenue that ads drive, and
+  the team's new revenue also has organic, referral and add-on sales in it. On those numbers the goal is reached in
+  about a week. Isaac's saved plan may differ from the built-in one; the Settings card shows the live figure.
+- NOT changed: the per-rep thresholds on other cards (Las Riddas $25,000 a week, Golden Phone $750,000 a year, RIDDMAS
+  $4,000 day). Those are one rep's number, not the team's; turning them into a share of expected revenue needs a rule
+  for splitting it across reps.
+
+## 2026-12-09 — Media Plan: last year's actuals under each assumption box
+
+Isaac: "on the projection assumptions, can you show the prior year actuals. so where all those small little
+descriptions are, show the actuals from the prior year in small descriptions instead". Under each box the line now
+reads "<last year> actual: …" (`mkpPriorActuals`); the old wording ("9,334 new subscriptions needed", "Budget …") moved
+to the hover. Lead → service rate was also moved in front of Marketing spend ÷ new revenue (his ask, same day).
+How each actual is read (the plan's own definitions; from mklMonth, the year before the plan's):
+- New-revenue target → Office Staff new revenue (says "through <month>" when the year is not complete)
+- ROAS benchmark → new revenue ÷ QuickBooks spend, over the months that have spend loaded
+- Average contract value → new revenue ÷ new sales
+- Lead → service rate → new sales ÷ Pest AI leads, over the months that have leads loaded
+- Marketing spend ÷ new revenue → the inverse of the ROAS line
+- Wages / Incentives → the Spend tab's wages and incentives ÷ new revenue, over the months that have them
+A dash means that data is not loaded for last year. Nothing in the plan's math changed.
+
+## 2026-12-09 — The Indicators scorecard starts with December 2026 (reviewed in January 2027)
+
+Isaac: "january 2027's review for december works just so we can start the new year doing it the new way". So
+`SCORECARD_INDICATORS_FROM` is '2026-12' (it was '2027-01', Claude's assumption). Inside Sales' December 2026 scorecard
+is Close 35 / Call Audits 30 (call audit and accuracy check, 60 / 40) / Indicators 25 / Attendance 10. November 2026
+and earlier are untouched; Loyalty is unchanged.
+Effect now: a December scorecard already part-filled shows a different running number than it did this morning (the
+accuracy checks logged in December count inside Call Audits, and Indicators comes in from December's sales). A
+December scorecard that was already LOCKED keeps the score saved with it until it is re-opened.
+Still Claude's assumptions, not yet confirmed: the 60 / 40 blend, 100 at green and 75 at the red line, and scoring
+Signed agreement.

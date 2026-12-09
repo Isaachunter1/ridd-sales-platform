@@ -5155,6 +5155,23 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
   // isn't meaningful for inside/office sales. D2D + Techs keep the single
   // Revenue column (renewals are ~zero there) and Audit %.
   // Audit % shows for EVERY Type now (per Isaac, Sep 30) — Office Staff used to drop it.
+  // Close rate on the Office Staff leaderboard (per Isaac, Dec 9: "for office staff, we should be able to include close
+  // rate as a metric there"). It is Plaibook's sold ÷ qualified, the same number the TV board and the scorecard show,
+  // matched to the rep by name the same way. Plaibook is pulled for fixed windows only (today, yesterday, this / last
+  // week, this / last month, this year), so the column has a number when the dashboard is on one of those and a dash on
+  // any other range: a rate for one window is never shown against another's sales.
+  const _lbCloseRange = new Set(['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year']).has(state.indicatorsRangePreset) ? state.indicatorsRangePreset : null;
+  const _lbCloseOf = (r) => { if (r._close !== undefined) return r._close; let x = null;
+    if (_lbCloseRange && typeof repCloseRate === 'function') { const nm = String(r.name || ''), full = nm.includes(',') ? nm.split(',').map(t => t.trim()).reverse().join(' ') : nm;
+      try { x = repCloseRate({ full_name: full }, _lbCloseRange); } catch (e) { x = null; }
+      if (x && (!x.window || x.window.id !== _lbCloseRange)) x = null; }   // the pay-window fallback is a different window: not shown here
+    r._close = x; r.closeRate = x && x.rate != null ? x.rate : 0; return x; };
+  if (state.indicatorDept === 'office') { const at = repCols.findIndex(c => c.key === 'autoPayPct');
+    repCols.splice(at >= 0 ? at + 1 : repCols.length, 0, { key: 'closeRate', label: 'Close %', align: 'left', defaultDir: 'desc',
+      title: 'Plaibook close rate: sold \u00f7 qualified opportunities' + (_lbCloseRange ? '' : '. Pick Today, Yesterday, This / Last week, This / Last month or This year to see it'),
+      cell: r => { const x = _lbCloseOf(r), has = x && x.rate != null && x.qualified > 0;
+        return el('td', { class: 'px-2 py-2 text-left tabular-nums', title: !_lbCloseRange ? 'Close rate is pulled for fixed windows only; this date range is not one of them' : !x ? 'Not in Plaibook' : has ? x.sold + ' sold of ' + x.qualified + ' qualified' : 'Nothing qualified in this window' },
+          has ? (Math.round(x.rate * 1000) / 10) + '%' : '\u2014'); } }); }
   // Revenue split (per Isaac, Sep 30) — same idea as the ACV split. Revenue
   // (labelled Total Revenue) stays the ranked column; these four are off by default in Columns:
   //   New Revenue       = everything but renewals (one-time included)
@@ -5456,6 +5473,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     bestWeekTime:  { time: 'bestWeekTime',  amount: 'bestWeek'  },
     bestMonthTime: { time: 'bestMonthTime', amount: 'bestMonth' },
   };
+  if (sortKey === 'closeRate') boardReps.forEach(r => _lbCloseOf(r));   // the rate is looked up per rep; make sure every row has it before sorting on it
   boardReps.sort((a, b) => {
     const recFields = RECORD_SORT_FIELDS[sortKey];
     if (recFields) {
@@ -12699,7 +12717,9 @@ function scorecardAutoMetric(profileId, metricId, periodKey) {
 //     a 100%-only indicator therefore scores 100 at 100% and its percent × 0.75 short of it;
 //   · the Indicators score is the plain average of the indicators that have sales behind them;
 //   · inside Call Audits the call audit is 60% and the accuracy check 40% (the 30 / 20 they were worth apart).
-const SCORECARD_INDICATORS_FROM = '2027-01';
+// Starts with DECEMBER 2026's scorecard, the one reviewed in January 2027 (per Isaac, Dec 9 2026: "january 2027's review for
+// december works just so we can start the new year doing it the new way"). It was '2027-01' (Claude's assumption) until then.
+const SCORECARD_INDICATORS_FROM = '2026-12';
 const SCORECARD_INDICATOR_WEIGHTS = { close_pct: 0.35, audit: 0.30, indicators: 0.25, attendance: 0.10 };
 const SCORECARD_AUDIT_CALL_SHARE = 0.6;
 // Same lines as the TV board tiles (app/src/competitions/tv-board.js, band()): red under `red`, green at `green`
