@@ -2196,3 +2196,6 @@ Isaac, Dec 9: "I don't think we need a CAC guardrail for either here." His targe
 Isaac, Dec 9.
 - "Put the seasonal curve underneath the media plan box cause that kind of dictates everything below it." The curve is now its own card, straight under the Media Plan box and above the Media calendar, with the monthly goal it produces. It came out of the Revenue plan card, which keeps the goal row and its totals. Projections only, as before.
 - "Get rid of the fixed costs/month spot on the media plan box and get rid of the little description to the right of the media plan header." Both are gone. Fixed costs and their total are still in the Media calendar.
+
+## Media Plan: the empty Offices prompt is hidden for now
+Isaac, Dec 9: "you can get rid of this offices table for now. I'll come back to this in a bit." A plan with no offices no longer shows the Offices card ("No offices in this plan yet…", Start from the agency's office plan, Add office). Nothing about the math changed: with no offices the media pool follows the seasonal curve, as it did. A plan that already has offices still shows its office table, since those offices drive its numbers. To bring the prompt back, restore `officeCard` in the `calendar` list in `mktgPlanView`.
