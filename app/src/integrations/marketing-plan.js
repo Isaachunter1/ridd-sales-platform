@@ -263,6 +263,25 @@ function mkpHist(year, now) {
   const v = { from: yms[0], to: yms[11], cpl: Object.keys(cpl).length ? cpl : null, close: Object.keys(close).length ? close : null, org: nSpend ? { rev, sales, names: names.sort() } : null };
   mkpHist._m = { key, v }; return v;
 }
+// Last year's actuals for the Media Plan's assumption boxes (per Isaac, Dec 9: "on the projection assumptions, can you show
+// the prior year actuals ... where all those small little descriptions are"). From mklMonth, month by month for the
+// year before the plan's: new revenue and sales (Office Staff, as the dashboard counts them), Pest AI leads,
+// QuickBooks spend, and the wages and incentives typed on the Spend tab. Each rate only uses the months that have both
+// of its sides loaded, so a month with revenue and no spend yet cannot flatter a ratio.
+// → { year, months, through, rev, roas, acv, close, ratio, wages, inc } (a field is null when its data is not in), or null.
+function mkpPriorActuals(year, now) {
+  if (typeof mklMonth !== 'function') return null;
+  const py = Number(year) - 1; now = now || new Date(); const curYm = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  let rev = 0, sales = 0, months = 0, through = '', revS = 0, spend = 0, lead = 0, saleL = 0, revW = 0, wages = 0, inc = 0;
+  for (let m = 1; m <= 12; m++) { const ym = py + '-' + String(m).padStart(2, '0'); if (ym > curYm) break; let D = null; try { D = mklMonth(ym); } catch (e) { D = null; }
+    if (!D || !(D.s > 0 || D.cv > 0)) continue; months++; through = ym; rev += D.cv || 0; sales += D.s || 0;
+    if (D.hasSpend && D.spend > 0) { revS += D.cv || 0; spend += D.spend; }
+    if (D.hasLeads && D.leads > 0) { lead += D.leads; saleL += D.s || 0; }
+    if (D.hasLabor) { revW += D.cv || 0; wages += D.wages || 0; inc += D.incentives || 0; } }
+  if (!months) return null;
+  return { year: py, months, through, rev, roas: spend > 0 ? revS / spend : null, acv: sales > 0 ? rev / sales : null, close: lead > 0 ? saleL / lead : null, ratio: revS > 0 && spend > 0 ? spend / revS : null,
+    wages: revW > 0 && wages > 0 ? wages / revW : null, inc: revW > 0 && inc > 0 ? inc / revW : null };
+}
 function mkpPlanChannels(year) { const P = mkpPlan(year); if (!P) return []; return [...new Set([MKP_LSA_CH, _mkpAgencyCh(), ...(P.mix || []).map(r => r.ch).filter(Boolean)])]; }
 
 // Plan against actuals for the year so far, by channel — shown on the Dashboard as Channel metrics → Year to date
@@ -456,25 +475,29 @@ function mktgPlanView() {
   // Return benchmark (per Isaac, Nov 25): new revenue expected per dollar of planned spend; 2.5x unless the plan says otherwise.
   const roas = Number(P.roas) > 0 ? Number(P.roas) : 2.5;
   // ── 1. Levers ──
-  const lever = (label, node, note) => el('div', { class: 'flex flex-col gap-1', style: { minWidth: '150px' } },
-    el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), node, note ? el('div', { class: 'text-[10px]', style: subtle }, note) : null);
+  // Under each box: last year's actual for that assumption. What used to be written there is on the hover.
+  const PA = mkpPriorActuals(year), paYr = PA ? PA.year : year - 1, paPart = PA && PA.months < 12 ? ' \u00b7 through ' + new Date(Number(PA.through.slice(0, 4)), Number(PA.through.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'short' }) : '';
+  const pa = (v, f) => paYr + ' actual: ' + (PA && v != null && isFinite(v) ? f(v) : '\u2014');
+  const pct1 = (v) => (v * 100).toFixed(1) + '%';
+  const lever = (label, node, note, was) => el('div', { class: 'flex flex-col gap-1', style: { minWidth: '150px' }, title: was || '' },
+    el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), node, note ? el('div', { class: 'text-[10px] tabular-nums', 'data-mkp-prior': '1', style: subtle }, note) : null);
   const isDefault = !(((typeof _adminRules === 'function' && _adminRules()) || {}).mediaPlan || {})[String(year)];
   const levers = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-levers' },
     el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Media Plan · ' + year),
       el('span', { class: 'flex-1' }),   // the line of text that sat here is gone (per Isaac, Dec 9)
       canEdit && !isDefault && year === 2027 ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts every lever, the curve, the LSA plan and the mix back to the spreadsheet’s values', onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Reset to the spreadsheet') : null),
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
-      lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), 'Office Staff new sales, contract value'),
+      lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), pa(PA && PA.rev, fmt.usd0) + paPart, 'Office Staff new sales, contract value'),
       // (Fixed costs / month removed per Isaac, Dec 9 — the fixed lines and their total are in the Media calendar.)
-      lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'For channels with no cost typed'),
-      lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
-      lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
-      lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Fixed + variable. Budget ' + usd(C.budget)),
+      lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), pa(PA && PA.roas, (v) => v.toFixed(2) + 'x'), 'For channels with no cost typed'),
+      lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), pa(PA && PA.acv, fmt.usd0), int(sum(C.subs)) + ' new subscriptions needed'),
+      lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), pa(PA && PA.close, pct1), int(sum(C.leads)) + ' leads needed'),
+      lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), pa(PA && PA.ratio, pct1), 'Fixed + variable. Budget ' + usd(C.budget)),
       // Wages and incentives as a percent of new revenue (per Isaac, Dec 9: "on the top of the media plan, we need a
       // wages % box and an incentives % box"). His targets: 15% and 1%. Wages is the same setting as the box on the
       // Wages row below. The Cost of scaling lever that sat here is gone with the feature (MKP_SCALE_RISE).
-      lever('Wages', inp('lvComm', (Math.round(C.lab.comm * 10) / 10) + '%', (v) => edit(n => { n.labor = Object.assign({}, n.labor || {}, { comm: v }); }), 70, 'Wages as a percent of each month\u2019s new-revenue goal'), usd(sum(C.lab.wagesP)) + ' a year'),
-      lever('Incentives', inp('lvInc', (Math.round(C.lab.incPct * 10) / 10) + '%', (v) => edit(n => { n.labor = Object.assign({}, n.labor || {}, { incPct: v }); }), 70, 'Incentives as a percent of each month\u2019s new-revenue goal: the incentives budget in the plan\u2019s CAC'), usd(sum(C.goal) * C.lab.incPct / 100) + ' a year')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
+      lever('Wages', inp('lvComm', (Math.round(C.lab.comm * 10) / 10) + '%', (v) => edit(n => { n.labor = Object.assign({}, n.labor || {}, { comm: v }); }), 70, 'Wages as a percent of each month\u2019s new-revenue goal'), pa(PA && PA.wages, pct1), usd(sum(C.lab.wagesP)) + ' a year'),
+      lever('Incentives', inp('lvInc', (Math.round(C.lab.incPct * 10) / 10) + '%', (v) => edit(n => { n.labor = Object.assign({}, n.labor || {}, { incPct: v }); }), 70, 'Incentives as a percent of each month\u2019s new-revenue goal: the incentives budget in the plan\u2019s CAC'), pa(PA && PA.inc, pct1), usd(sum(C.goal) * C.lab.incPct / 100) + ' a year')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
 
   // ── 2. The calendar ──
   const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-left' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);

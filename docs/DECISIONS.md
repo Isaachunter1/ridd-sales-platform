@@ -2790,3 +2790,18 @@ CLAUDE'S READINGS, TO CONFIRM
 - NOT changed: the per-rep thresholds on other cards (Las Riddas $25,000 a week, Golden Phone $750,000 a year, RIDDMAS
   $4,000 day). Those are one rep's number, not the team's; turning them into a share of expected revenue needs a rule
   for splitting it across reps.
+
+## 2026-12-09 — Media Plan: last year's actuals under each assumption box
+
+Isaac: "on the projection assumptions, can you show the prior year actuals. so where all those small little
+descriptions are, show the actuals from the prior year in small descriptions instead". Under each box the line now
+reads "<last year> actual: …" (`mkpPriorActuals`); the old wording ("9,334 new subscriptions needed", "Budget …") moved
+to the hover. Lead → service rate was also moved in front of Marketing spend ÷ new revenue (his ask, same day).
+How each actual is read (the plan's own definitions; from mklMonth, the year before the plan's):
+- New-revenue target → Office Staff new revenue (says "through <month>" when the year is not complete)
+- ROAS benchmark → new revenue ÷ QuickBooks spend, over the months that have spend loaded
+- Average contract value → new revenue ÷ new sales
+- Lead → service rate → new sales ÷ Pest AI leads, over the months that have leads loaded
+- Marketing spend ÷ new revenue → the inverse of the ROAS line
+- Wages / Incentives → the Spend tab's wages and incentives ÷ new revenue, over the months that have them
+A dash means that data is not loaded for last year. Nothing in the plan's math changed.
