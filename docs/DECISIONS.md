@@ -2199,3 +2199,6 @@ Isaac, Dec 9.
 
 ## Media Plan: the empty Offices prompt is hidden for now
 Isaac, Dec 9: "you can get rid of this offices table for now. I'll come back to this in a bit." A plan with no offices no longer shows the Offices card ("No offices in this plan yet…", Start from the agency's office plan, Add office). Nothing about the math changed: with no offices the media pool follows the seasonal curve, as it did. A plan that already has offices still shows its office table, since those offices drive its numbers. To bring the prompt back, restore `officeCard` in the `calendar` list in `mktgPlanView`.
+
+## Media Plan: the Revenue plan card is folded into the Media calendar
+Isaac, Dec 9: "get rid of the revenue plan table, we should have that in the media calendar table above. Add a total at the bottom of the media calendar table." The Media calendar now ends with a Totals section: Total spend (fixed plus variable), All new revenue against the goal, and spend ÷ goal, by month with the year at the right. These are the same rows the Revenue plan card held, so no number changed. The Revenue plan card is gone in both Projections and Actuals; the monthly goal is also on the Seasonal curve card.
