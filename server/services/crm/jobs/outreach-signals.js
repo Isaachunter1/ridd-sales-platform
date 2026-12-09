@@ -3,7 +3,7 @@
 // │ 2026) need data the reporting snapshot does not carry: who had a
 // │ rescheduled or missed visit, who had failed payments in more than one
 // │ month, and who had a reservice. RIDD does not log reservices in
-// │ FieldRoutes, so one is inferred: a visit 15 or more days sooner than the
+// │ FieldRoutes, so one is inferred: a visit 20 or more days sooner than the
 // │ plan's frequency (functions/fetchInferredReservices.sql). All of it is
 // │ read from the RevHawk mirror in BigQuery for the last 12 months and the
 // │ customer ids are written to app_settings.outreach_signals (functions/

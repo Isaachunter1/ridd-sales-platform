@@ -461,7 +461,7 @@ const _healthKey = (id) => 'h:' + id;
 // Early reservice (server job early-reservice → app_settings.early_reservice, ids only): a reservice inside the
 // first 2 months is the clearest early sign of a problem, so it outranks everything else (per Isaac, Oct 28).
 // RIDD does not log reservices in FieldRoutes (per Isaac, Dec 8): one is inferred by the outreach-signals job as a
-// visit 15 or more days sooner than the plan's frequency. Either list counts.
+// visit 20 or more days sooner than the plan's frequency. Either list counts.
 function _healthEarlyReservice(c) { const id = String(c.id); return !!((state._earlyReservice && state._earlyReservice.has(id)) || (state._outreachSignals && state._outreachSignals.earlyReservice && state._outreachSignals.earlyReservice.has(id))); }
 function _healthLoadReservice() {
   if (state._earlyResLoaded) return; state._earlyResLoaded = true;
@@ -480,7 +480,7 @@ const HEALTH_HARD_AT = 2;
 // rules; the order is shared by everyone and saved in the worklog under 'b:_health_order' (the same kind of row as
 // the branch assignments, so the same people can change it).
 const HEALTH_ORDER_RULES = [
-  { id: 'reservice', label: 'Reservice in the first 2 months', why: 'The clearest early sign of a problem. A reservice is a visit 15 or more days sooner than the plan\u2019s frequency', has: (c) => _healthEarlyReservice(c) },
+  { id: 'reservice', label: 'Reservice in the first 2 months', why: 'The clearest early sign of a problem. A reservice is a visit 20 or more days sooner than the plan\u2019s frequency', has: (c) => _healthEarlyReservice(c) },
   { id: 'noautopay', label: 'No autopay', why: 'A missed bill is the most common way a new customer drops', has: (c) => !c.autopay },
   { id: 'single',    label: 'Single service', why: 'Customers with one service leave more often', has: (c) => !!(c.flags && c.flags.single) },
   { id: 'zip',       label: 'High-churn ZIP', why: 'Lives where cancels run high', has: (c) => !!(c.flags && c.flags.zip) },
@@ -519,7 +519,7 @@ const HEALTH_GROUPS = [
   { id: 'lowinit',   label: 'Last resort pricing', why: 'Any tenure, started on an initial service under $' + HEALTH_LOW_INITIAL + ' (renewal and upsell plans are not counted)', on: false, has: (c) => !!(c.flags && c.flags.lowinit) },
   { id: 'appts',     label: 'Rescheduled or missed visit', why: 'Any tenure, an appointment rescheduled or a no-show in the last 12 months (includes visits the office moved)', on: false, sig: true, has: (c) => _healthSig('appts', c) },
   { id: 'failpay',   label: 'Failed payments', why: 'Any tenure, a card or bank payment failed in 2 or more separate months of the last 12, and nothing past due now', on: false, sig: true, has: (c) => _healthSig('failPay', c) },
-  { id: 'reservice', label: 'Reservice', why: 'Any tenure, a visit in the last 12 months that came 15 or more days sooner than the plan\u2019s normal frequency', on: false, sig: true, has: (c) => _healthSig('reservice', c) },
+  { id: 'reservice', label: 'Reservice', why: 'Any tenure, a visit in the last 12 months that came 20 or more days sooner than the plan\u2019s normal frequency', on: false, sig: true, has: (c) => _healthSig('reservice', c) },
 ];
 const HEALTH_GROUPS_KEY = 'b:_health_groups';
 function healthGroupsOn() {

@@ -26,7 +26,7 @@ test('failed payments need two separate months', () => {
 test('shape: ids as strings, no blanks, the window and the rules travel with it', () => {
   const v = shapeOutreachSignals(rows, '2026-12-08T00:00:00.000Z', '2025-12-08');
   assert.equal(v.source, 'revhawk'); assert.equal(v.pulled_at, '2026-12-08T00:00:00.000Z'); assert.equal(v.window_start, '2025-12-08');
-  assert.deepEqual(v.rules, { appts_min: 1, fail_months_min: 2, reservice_early_days: 15, reservice_first_days: 60 });
+  assert.deepEqual(v.rules, { appts_min: 1, fail_months_min: 2, reservice_early_days: 20, reservice_first_days: 60 });
   assert.ok(v.appts.concat(v.fail_pay).every(x => typeof x === 'string' && x));
   assert.deepEqual(shapeOutreachSignals(null, 'x', 'y').appts, []);
 });

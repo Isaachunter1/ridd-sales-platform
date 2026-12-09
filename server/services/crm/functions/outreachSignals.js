@@ -10,7 +10,7 @@
 export const APPTS_MIN = 1;         // one rescheduled or missed visit is enough
 export const FAIL_MONTHS_MIN = 2;   // "more than 1": two separate months (a retried card is one missed bill, not several)
 // RIDD does not log reservices in FieldRoutes; a visit this many days sooner than the plan's frequency is taken as one.
-export const RESERVICE_EARLY_DAYS = 15;
+export const RESERVICE_EARLY_DAYS = 20;   // 15 at first; raised to 20 per Isaac, Dec 8
 export const RESERVICE_FIRST_DAYS = 60;   // "in the first 2 months"
 
 export function shapeOutreachSignals(rows, pulledAt, windowStart, reserviceRows) {

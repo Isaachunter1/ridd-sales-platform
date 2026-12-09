@@ -1,11 +1,11 @@
 -- Inferred reservices — outreach-signals (per Isaac, Dec 8 2026).
--- Params: @start ('YYYY-MM-DD') first day of the window; @early_days (15) how many days sooner than normal counts;
+-- Params: @start ('YYYY-MM-DD') first day of the window; @early_days (20) how many days sooner than normal counts;
 --         @first_days (60) how long after a plan's first service counts as "the first 2 months".
 --
 -- RIDD does not use FieldRoutes reservices (no appointment carries a reservice reason): a customer who needs
 -- someone back out gets a full visit scheduled on their plan. Isaac's rule for spotting one: "look at the
 -- scheduled appointment frequency and if there are appointments closer than 15 days or more in advance of their
--- normal frequency, it's probably a reservice."
+-- normal frequency, it's probably a reservice." Raised to 20 days the same day ("lets raise it to 20 days, not 15").
 --
 -- So: completed appointments on a recurring plan (frequency of 30 days or more), in date order. A visit is an
 -- inferred reservice when it came at least @early_days sooner after the visit before it than the plan expects.
