@@ -3672,7 +3672,10 @@ function viewNrlaPublic() {
     state._nrlaStaleRepull = true;
     refreshIndicatorsFromCloud(true).catch(() => {});
   }
-  if (!raw.length || !comps.length) {
+  // Office Staff's page is the competition calendar, which needs none of the shared sales dataset, so it does not
+  // wait behind "Loading the competitions…" (Dec 10). Sales Reps and Technicians wait for it as before.
+  const _osTab = typeof officeCompsCalendar === 'function' && (state._compsRepTypeTab === 'Office Staff' || (!isAdminRole(state.profile?.role) && typeof isOfficeStaffRole === 'function' && isOfficeStaffRole(state.profile?.role)));
+  if ((!raw.length || !comps.length) && !_osTab) {
     // Pull the shared dataset once; the refresh mounts the app when it lands.
     if (!state._nrlaPublicPulled && typeof refreshIndicatorsFromCloud === 'function') {
       state._nrlaPublicPulled = true;
@@ -3720,6 +3723,15 @@ function viewNrlaPublic() {
           onclick: () => { state._compsRepTypeTab = t; state._compsLanding = true; mountApp(); },
         }, t);
       })));
+  }
+  // Office Staff (per Isaac, Dec 10: "this new view you just made should be the new competitions view for office
+  // staff"): the year of competition cards IS their Competitions page. There is no poster landing in front of it;
+  // picking a competition elsewhere (the live card on the dashboard) opens this same page with that card outlined. The
+  // Inside Sales League is not on the calendar, so it keeps its own page, opened from a button on the cards page.
+  if (repTypeTab === 'Office Staff' && typeof officeCompsCalendar === 'function' && !(state._compsLanding === false && state._compsOfficeSel === 'isl')) {
+    const _sel = String(state._compsOfficeSel || ''); if (/^oc:/.test(_sel)) { const [, d, k] = _sel.split(':'); state._ocDept = d === 'loy' ? 'loy' : 'is'; state._ocFocus = k || ''; }
+    wrap.append(officeCompsCalendar());
+    return wrap;
   }
   // ── Landing page (per Isaac) — poster-style front door: eyebrow, big
   // headline, one button per competition for the selected rep type. Picking

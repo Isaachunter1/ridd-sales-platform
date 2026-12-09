@@ -747,10 +747,12 @@ function officeCompsCalendar() {
     el('div', { class: 'flex items-center gap-3 flex-wrap' },
       // Back to the dashboard (per Isaac, Dec 10: "if they click on the competition they can click back to the sales
       // dashboard"): shown when the page was opened from a live competition card, and takes them back where they were.
-      state._ocBack && state._ocBack !== 'competitions' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' },
+      state._ocBack && state._ocBack !== 'competitions' && state._ocBack !== 'nrla' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' },
         onclick: () => { const v = state._ocBack; state._ocBack = null; state._ocFocus = ''; state.view = v; mountApp(); } }, '\u2190 Dashboard') : null,
       el('h2', { class: 'text-lg font-bold' }, (dept === 'loy' ? 'Loyalty' : 'Inside Sales') + ' competitions · ' + year),
       el('span', { class: 'flex-1' }),   // the sentence that sat here is gone (per Isaac, Dec 10)
+      // The Inside Sales League is off the calendar; its page is one click from here.
+      dept === 'is' && state.view === 'nrla' ? el('button', { type: 'button', 'data-oc-league': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compsOfficeSel = 'isl'; state._compsLanding = false; mountApp(); } }, 'Inside Sales League') : null,
       admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
       // A year dropdown in place of the two arrows (per Isaac, Dec 10): 2026, when the calendar began, through next year.
       el('select', { 'data-oc-year': '1', class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
@@ -784,9 +786,10 @@ function officeCompsLiveCard() {
   const live = officeCompsLive(admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is']); if (!live.length) return null;
   const md = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const one = (x) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
+    // The click goes to 'nrla', the Competitions tab itself, so the Sales tabs are not carried along (per Isaac, Dec 10).
     return el('button', { type: 'button', class: 'card text-left flex items-center min-w-0', 'data-live-comp': x.dept + ':' + x.c.k, title: x.c.blurb + ' Open it in Competitions.',
       style: { flex: '1 1 320px', padding: '12px 16px', gap: '14px', borderLeft: '6px solid ' + color, cursor: 'pointer' },
-      onclick: () => { state._ocBack = state.view; state.view = 'competitions'; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
+      onclick: () => { state._ocBack = state.view; state.view = 'nrla'; state._compsLanding = true; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
       el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px', flex: '1 1 auto' } },
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           el('span', { class: 'uppercase font-bold', style: { fontSize: '9px', letterSpacing: '.1em', padding: '2px 7px', background: color, color: '#1d1d1d' } }, 'Live'),
