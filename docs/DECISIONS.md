@@ -2651,3 +2651,16 @@ revenue card (the office table no longer leads on to the source table).
 Isaac: "flag no source as red here cause we shouldnt have any as no source". The No source row's name, figure and bar
 are red. What is in it today (Dec 9, the app's own sales rows): mostly add-on tickets (upsell rows), which are logged
 without a source, plus a couple of sales not yet given one. Nothing was re-sourced.
+
+## 2026-12-09 — TV board: click a source or office for its sales; Back button; NO SOURCE in Latest sales
+
+Isaac: "if we have the source pulled up, i need to be able to click in to these. Which means we cant click on the table
+to toggle ... we need a back button instead", and "under latest sales we also need to flag no source here in red just
+like we do when add ons arent assigned".
+
+- A row on the by-source or by-office table opens the sales behind it (the same sales pop-up a rep's row opens),
+  largest first. The table itself no longer goes back on a click; a "← Back" button, top right, does.
+- Latest sales: a sale with no source reads NO SOURCE in red where the source goes (add-on tickets included, since
+  they carry no source today).
+- A rep's name in a drill-down now falls back to their profile when they are not on the leaderboard for the revenue
+  view on show (it read "Rep").

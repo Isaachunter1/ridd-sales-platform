@@ -363,13 +363,13 @@ function openTvBoard() {
     }).sort((x, y) => y.revenue - x.revenue);
     // Offices
     const offAgg = new Map();
-    rows.forEach(s => { const o = (state.offices || []).find(x => x.id === s.office_id); const n = o ? o.name : (s._crmOffice || tvSaleOfficeFallback(s) || 'Unassigned'); if (!offAgg.has(n)) offAgg.set(n, { name: n, revenue: 0, renewal: 0, total: 0 }); const g = offAgg.get(n); const v = Number(s.revenue_amount) || 0; g.total += v; if (isRenewal(s)) g.renewal += v; else g.revenue += v; });
+    rows.forEach(s => { const o = (state.offices || []).find(x => x.id === s.office_id); const n = o ? o.name : (s._crmOffice || tvSaleOfficeFallback(s) || 'Unassigned'); if (!offAgg.has(n)) offAgg.set(n, { name: n, revenue: 0, renewal: 0, total: 0, sales: [] }); const g = offAgg.get(n); g.sales.push(s); const v = Number(s.revenue_amount) || 0; g.total += v; if (isRenewal(s)) g.renewal += v; else g.revenue += v; });
     const offices = [...offAgg.values()].sort((a, b) => b.revenue - a.revenue);   // revenue = NEW (the headline); renewal + total ride along
     // Revenue by source (per Isaac, Dec 9: "a third table that populates here on click that shows the revenue by
     // source"): every sale in the window under its own source name, renewal sources marked. No source is merged or renamed here.
     // A sale with no source is flagged red (per Isaac, Dec 9: "we shouldnt have any as no source").
     const srcAgg = new Map();
-    rows.forEach(s => { const n = String(sourceOf(s) || '').trim() || 'No source'; if (!srcAgg.has(n)) srcAgg.set(n, { name: n, revenue: 0, count: 0, ren: isRenewal(s), bad: n === 'No source' }); const g = srcAgg.get(n); g.revenue += Number(s.revenue_amount) || 0; g.count++; });
+    rows.forEach(s => { const n = String(sourceOf(s) || '').trim() || 'No source'; if (!srcAgg.has(n)) srcAgg.set(n, { name: n, revenue: 0, count: 0, ren: isRenewal(s), bad: n === 'No source', sales: [] }); const g = srcAgg.get(n); g.revenue += Number(s.revenue_amount) || 0; g.count++; g.sales.push(s); });
     const sources = [...srcAgg.values()].sort((a, b) => b.revenue - a.revenue);
     const latest = [...rows].sort((a, b) => saleKey(b) - saleKey(a));   // newest sale first — by the CRM's clock, not sync order
     const goal = goalFor(range);
@@ -517,7 +517,8 @@ function openTvBoard() {
     lastKeys = keys;
     const inFs = !!document.fullscreenElement;
     const leader = d.reps[0];
-    const repNameOf = (s) => { const r = d.reps.find(x => x.key === (s.rep_id || ('crm:' + s._crmRep))); return r ? r.name : (s._crmRep || 'Rep'); };
+    const repNameOf = (s) => { const r = d.reps.find(x => x.key === (s.rep_id || ('crm:' + s._crmRep))); if (r) return r.name; const p = s.rep_id ? (state.allProfiles || []).find(x => x.id === s.rep_id) : null;   // the leaderboard list follows the revenue view, so a rep may not be on it
+      return (p && (p.full_name || p.email)) || (s._crmRep ? (typeof flipLastFirst === 'function' ? flipLastFirst(s._crmRep) : s._crmRep) : 'Rep'); };
     const maxRev = leader ? leader.revenue : 0;
     const goalPct = d.goal > 0 ? Math.min(1, d.revenue / d.goal) : null;
 
@@ -553,9 +554,12 @@ function openTvBoard() {
       state._tvHeroOffices ? panel([el('div', { style: { position: 'absolute', inset: '20px 24px', display: 'flex', flexDirection: 'column', minHeight: '0' } },
         // Tap-swapped view (per Isaac): the window's NEW revenue by branch,
         // in the SAME footprint as the number (the list scrolls inside).
-        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + (state._tvHeroOffices === 'source' ? ' · revenue by source' : ' · new revenue by office · bar = new')), eyebrow(money(d.revenue) + ' new · ' + money(d.totalRevenue) + ' total')),
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + (state._tvHeroOffices === 'source' ? ' · revenue by source' : ' · new revenue by office · bar = new')), el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, eyebrow(money(d.revenue) + ' new · ' + money(d.totalRevenue) + ' total'),
+          // A row opens its sales now, so going back is its own button (per Isaac, Dec 9: "i need to be able to click in to these ... we need a back button instead").
+          el('button', { type: 'button', 'data-tv-back': '1', style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.ink, background: 'transparent', border: '1px solid ' + T.hair, padding: '4px 10px', cursor: 'pointer' }, onclick: () => { state._tvHeroOffices = false; render(); } }, '← Back'))),
         el('div', { class: 'tv-scroll', style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px', overflowY: 'auto', minHeight: '0', flex: '1', paddingRight: '4px' } },
-          ...((state._tvHeroOffices === 'source' ? d.sources : d.offices).length ? (state._tvHeroOffices === 'source' ? d.sources : d.offices).map((o, i, L) => el('div', { 'data-tv-row': state._tvHeroOffices === 'source' ? 'source' : 'office' },
+          ...((state._tvHeroOffices === 'source' ? d.sources : d.offices).length ? (state._tvHeroOffices === 'source' ? d.sources : d.offices).map((o, i, L) => el('div', { 'data-tv-row': state._tvHeroOffices === 'source' ? 'source' : 'office', title: 'Click for the sales behind ' + o.name, style: { cursor: 'pointer' },
+            onclick: () => openDrill(o.name + ' · ' + d.range.label, 'Sales · ' + d.range.label, [...(o.sales || [])].sort((a, b) => (Number(b.revenue_amount) || 0) - (Number(a.revenue_amount) || 0)), null, null, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false }) },
             el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px', gap: '12px' } },
               el('div', { style: { fontFamily: HEAD, fontSize: 'clamp(16px, 1.3cqw, 22px)', letterSpacing: '.03em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: o.bad ? BAND.red : 'inherit' } }, o.name),
               el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '18px', whiteSpace: 'nowrap' } },
@@ -563,7 +567,7 @@ function openTvBoard() {
                 el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, o.count != null ? o.count + (o.ren ? ' RENEWAL' : ' SALE') + (o.count === 1 ? '' : 'S') : 'TOTAL ' + money(o.total)),
                 figure(money(o.revenue), 'clamp(15px, 1.3cqw, 22px)', o.bad ? BAND.red : i === 0 ? T.ember : T.ink))),
             el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (L[0].revenue ? o.revenue / L[0].revenue * 100 : 0) + '%', background: o.bad ? BAND.red : i === 0 ? T.ember : T.dim } }))))
-          : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'No sales in this window yet.')])))], { cursor: 'pointer', position: 'relative', padding: '0', title: 'Click to go back to the revenue card', onclick: () => { state._tvHeroOffices = false; render(); } })
+          : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'No sales in this window yet.')])))], { position: 'relative', padding: '0' })
       : panel([
         el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' } }, eyebrow(d.range.label + ' · ' + (d.revMode === 'total' ? 'total revenue' : d.revMode === 'renewal' ? 'renewal revenue' : 'new revenue')), el('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' } }, eyebrow(d.newCount + ' sale' + (d.newCount === 1 ? '' : 's') + (d.renewalCount ? '  |  ' + d.renewalCount + ' renewal' + (d.renewalCount === 1 ? '' : 's') : '')),
           // The two breakdowns, under the sales count (per Isaac, Dec 9).
@@ -712,8 +716,10 @@ function openTvBoard() {
                   : (s._crmService || s.service_name || '\u2014'))),   // the service never truncates
                 cell('6', 1, sep()),
                 cell('7', 1, el('span', { style: big }, term), { minWidth: 'max-content' }),
-                cell('8', 1, src ? sep() : null),
-                cell('9', 1, src ? el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.04em' } }, src) : null),
+                cell('8', 1, sep()),
+                // No source reads NO SOURCE in red, like an unassigned add-on (per Isaac, Dec 9).
+                cell('9', 1, src ? el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.04em' } }, src)
+                  : el('span', { 'data-tv-nosource': '1', title: 'This sale has no source on it', style: { fontFamily: MONO, fontSize: '11px', fontWeight: '700', color: BAND.red, letterSpacing: '.08em' } }, 'NO SOURCE')),
                 cell('1 / 4', 2, at ? when(at) : '—', small),
                 null);   // (add-ons moved inline with the service, per Isaac, Oct 15)
             })(),
