@@ -2664,3 +2664,13 @@ like we do when add ons arent assigned".
   they carry no source today).
 - A rep's name in a drill-down now falls back to their profile when they are not on the leaderboard for the revenue
   view on show (it read "Rep").
+
+## 2026-12-09 — Competitions are rounded like the rest of the app
+
+Isaac: "on these competitions we still have some sharp edges instead of rounded off edges can you make sure we fix
+those across the app? I think we should probably do that for the competition cards/posters too ... everything should
+be rounded". The competitions pages were drawn square on purpose (the poster look, Dec 9 earlier). That is reversed:
+posters, heroes and panels take the app's 12px, tables and podium cards 10px, buttons / inputs / toggles 8px, chips are
+pills. Done by removing the square-corner rule for the plain boards, swapping the inline square corners in
+competitions.js and nrla-and-comps.js for the app's radius variables, and a short block at the end of app.css.
+The TV board keeps its own look (it was not asked about).

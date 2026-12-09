@@ -433,7 +433,7 @@
      the coloured band each competition page opens with. The boards under it stay plain tables. */
   .comp-plain [data-comp-tabs] button { background: transparent !important; border: 0 !important; color: var(--text-muted) !important; }
   .comp-plain [data-comp-tabs] button[aria-pressed="true"] { color: var(--text) !important; box-shadow: inset 0 -2px 0 var(--accent) !important; }
-  .comp-plain .card:not(.cb):not(.cb *), .comp-plain button:not(.cb):not(.cb *), .comp-plain input:not(.cb):not(.cb *), .comp-plain select:not(.cb):not(.cb *), .comp-plain [class*="rounded"]:not(.cb):not(.cb *) { border-radius: 0 !important; }
+  /* (the square-corner rule that sat here is gone: competitions are rounded like the rest of the app, per Isaac, Dec 9 — see the end of the file) */
   .comp-plain th:not(.cb):not(.cb *) { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: .14em !important; }
   .comp-plain .font-display:not(.cb):not(.cb *), .comp-plain h2:not(.cb):not(.cb *), .comp-plain h3:not(.cb):not(.cb *) { font-family: var(--font-display) !important; font-weight: 400 !important; text-transform: uppercase !important; letter-spacing: .01em !important; font-size: 26px !important; line-height: 1 !important; }
   .comp-plain .comp-hero { background: var(--hero, #2B2F38) !important; color: #FFFFFF !important; border: 0 !important; padding: 28px; display: flex; flex-direction: column; gap: 12px; min-height: 200px !important; }
@@ -1338,3 +1338,24 @@ input[type=checkbox] { border-radius: 4px; }
   a[href^="tel:"] { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; margin: -8px -6px; }
 }
 @media (max-width: 640px) { .office-pipe { grid-template-columns: 1fr 1fr !important; } }
+
+/* ═══════════ COMPETITIONS, ROUNDED (per Isaac, Dec 9 2026: "we still have some sharp edges instead of rounded off edges ... I think we
+   should probably do that for the competition cards/posters too ... everything should be rounded") ═══════════
+   The competitions pages were drawn square on purpose (the poster look). They now follow the app's rounded pass:
+   posters, heroes and panels 12px, tables and podium cards 10px, buttons / inputs / toggles 8px. */
+[data-comp-tile], [data-comp-tile] > button, [data-oc-tile], [data-oc-hero], [data-comp-hero], .comp-hero, [data-oc-detail], [data-oc-riddmas], .comp-landing-poster { border-radius: var(--r-card) !important; }
+[data-oc-hero], [data-comp-hero], [data-oc-detail], [data-oc-riddmas] { overflow: hidden; }
+.cb [data-cb-podium] > *, .cb [data-cb-table] { border-radius: var(--r-panel); }
+.cb [data-cb-table] { overflow-y: hidden; }
+.cb button, .cb input, .cb select, .cb .inline-flex[style*="border"] { border-radius: var(--r-ctl) !important; }
+.cb .inline-flex[style*="border"] { overflow: hidden; }
+.cb .inline-flex[style*="border"] > button { border-radius: 0 !important; }
+.comp-plain .card:not(.cb):not(.cb *) { border-radius: var(--r-card) !important; }
+.comp-plain button:not(.cb):not(.cb *), .comp-plain input:not(.cb):not(.cb *), .comp-plain select:not(.cb):not(.cb *) { border-radius: var(--r-ctl) !important; }
+.comp-plain [data-comp-tabs] button { border-radius: 0 !important; }
+[data-comp-seg] { border-radius: var(--r-ctl) !important; overflow: hidden; }
+[data-comp-seg] > button { border-radius: 0 !important; }
+.comp-hero-chip { border-radius: 999px !important; padding: 2px 8px !important; }
+[data-oc-league], [data-comp-landing] button, [data-oc-detail] button, [data-comp-board] button { border-radius: var(--r-ctl); }
+[data-comp-seg] > button, [data-comp-tabs] button { border-radius: 0; }
+
