@@ -2367,3 +2367,6 @@ ASSUMED BY CLAUDE — NOT ISAAC'S WORDS, EACH ONE A CONSTANT, TO BE CONFIRMED BE
 
 ## 2026-12-09 — Scorecards: next month is on the month list
 Per Isaac ("show the following month just incase a tl once to get ahead on performance scores cause they can technicially audit scores in january for december IN december"): the Scorecards month list now starts one month ahead of today. January's table scores December, so a team lead can open it in December and start on it. The page still opens on the current month; the next month's review and coaching read "upcoming", as a future month already did.
+
+## 2026-12-09 — Office Staff competitions: colours follow what each competition is a homage to
+Per Isaac ("i dont like that cdolor pallete it needs to be manly"), with what each one is: RIDDTOPIA = Travis Scott's Utopia; RIDD MADNESS = March Madness; LAS RIDDAS = Las Vegas / gambling; RIDDMANIA = WrestleMania; RIDDTOBER FEST = Oktoberfest; RIDDMAS = Christmas; Golden Phone is made up. The pastel set is replaced with deeper colours picked from those themes (the picks are Claude's): RIDDTOPIA Utopia brown #8B5E3C, RIDD MADNESS court blue #1D5FB8, LAS RIDDAS roulette red #B3202A, RIDDMANIA steel #566579, RIDDTOBER FEST amber #C47A14, RIDDMAS pine green #1E6B45, Golden Phone gold #B8922E, Loyalty Royalty royal purple #5B3F9E.
