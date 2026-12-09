@@ -2136,3 +2136,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Bookings drill-down: Add-ons column
 - Per Isaac. Each booking row lists its add-ons by name, between Plan and Source. They come from the app's own sales row for that FieldRoutes subscription: every add-on ticket-item line the add-ons sync has written on it (`commission_split`, kind `addon`), whoever is credited; a row not split yet falls back to `addon_names`. A dash means the app has no add-on line for that subscription. It does not mean a service bundled into the plan name ("Pest Mole 4", "RIDD Package 4") is missing: those are still service types, not add-ons, until RIDD finishes moving to ticket items.
+
+## 2026-12-08 — Bookings drill-down: Rep moved beside Sold
+- Per Isaac. Column order is now Sold, Rep, Customer, Plan, Add-ons, Source, Lead it came from.
