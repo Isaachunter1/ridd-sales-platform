@@ -329,6 +329,9 @@ function mktgCalendarView() {
   const saved = mccCal(year), C = saved || _mccNorm(MCC_DEFAULT);
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
   const N = MCC_PERIODS.length, PER = Array.from({ length: N }, (_, i) => mccPeriod(i, year));
+  // The period that is running today, on this year's calendar only: its column is marked on the grid and the
+  // Promotions card opens on the deal that is live (per Isaac, Dec 9).
+  const _nowD = new Date(), nowP = year === _nowD.getFullYear() ? mccPeriodNow(_nowD) : -1;
   // A change saves the whole year and redraws; focus goes back to the field Tab or the click landed on.
   const edit = (fn) => { const next = JSON.parse(JSON.stringify(C)); fn(next); mccSave(year, next);
     setTimeout(() => { const a = document.activeElement, id = a && a.dataset ? a.dataset.mcc : ''; mountApp(); if (id) { const t = document.querySelector('[data-mcc="' + id + '"]'); if (t) { t.focus(); try { t.select(); } catch (e) { /* not a text field */ } } } }, 0); };
@@ -350,6 +353,7 @@ function mktgCalendarView() {
   const GTH = 'py-2 text-[9px] uppercase tracking-wider font-semibold text-center whitespace-nowrap', GTD = 'py-1';
   const GSEL = { padding: '4px 1px', width: '100%', minWidth: '0', fontSize: '9px', letterSpacing: '-0.1px', lineHeight: '1.2', textAlign: 'center', textAlignLast: 'center', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', borderColor: 'var(--border)', color: 'var(--text)' };
   const GPAD = { paddingLeft: '1.5px', paddingRight: '1.5px' };
+  const NOWPAD = Object.assign({}, GPAD, { background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }), padOf = (i) => i === nowP ? NOWPAD : GPAD;
   // Market, satellite and climate boxes are the same box as the month cells (per Isaac, Dec 8: "have the office,
   // satellite, and climate boxes match the monthly promo boxes. It will give us a bit more room and also just look
   // cleaner"): same height, type size and weight. No text-[11px] class, which the stylesheet pins at 28px tall.
@@ -377,8 +381,8 @@ function mktgCalendarView() {
   const dealNameOf = (r) => { const x = customOf(r.id); return x ? (x.name || 'New promotion') : ((C.names || {})[r.id + ':' + r.from + ':' + r.to] || mccDealName(r.id, r.from, r.to)); };
   // ── 2. the calendar and the promotions on one grid ──
   const focusCell = (m, j, i) => { const code = m.f[i], F = MCC_FOCUS.find(f => f[0] === code);
-    if (!canEdit) return el('td', { class: GTD, style: GPAD }, el('div', { class: 'rounded-md py-1 font-semibold text-center whitespace-nowrap', style: { fontSize: '9.5px', background: F ? F[2] : 'transparent' } }, F ? F[1] : '—'));
-    return el('td', { class: GTD, style: GPAD }, tint(el('select', { 'data-mcc': 'f' + j + '_' + i, title: m.n + ' · ' + PER[i][0] + (F ? ' · ' + F[1] : ''), class: 'rounded-md border font-semibold cursor-pointer',
+    if (!canEdit) return el('td', { class: GTD, style: padOf(i) }, el('div', { class: 'rounded-md py-1 font-semibold text-center whitespace-nowrap', style: { fontSize: '9.5px', background: F ? F[2] : 'transparent' } }, F ? F[1] : '—'));
+    return el('td', { class: GTD, style: padOf(i) }, tint(el('select', { 'data-mcc': 'f' + j + '_' + i, title: m.n + ' · ' + PER[i][0] + (F ? ' · ' + F[1] : ''), class: 'rounded-md border font-semibold cursor-pointer',
       style: Object.assign({}, GSEL),
       onchange: (e) => edit(n => { n.markets[j].f[i] = e.target.value; }) },
       ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '— none')), F ? F[2] : '')); };
@@ -403,7 +407,7 @@ function mktgCalendarView() {
   const promoRow = (key, label, tip) => { const row = C.promo[key];
     return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
       el('td', { class: TD + ' text-xs font-bold whitespace-nowrap', style: Object.assign({ paddingLeft: '10px' }, PIN), title: tip }, label), el('td', { colspan: 2 }),
-      ...(canEdit ? row.map((id, i) => el('td', { class: GTD, style: GPAD }, el('select', { 'data-mcc': 'p' + key + i, title: label + ' · ' + PER[i][0], class: 'rounded-md border font-semibold cursor-pointer',
+      ...(canEdit ? row.map((id, i) => el('td', { class: GTD, style: padOf(i) }, el('select', { 'data-mcc': 'p' + key + i, title: label + ' · ' + PER[i][0], class: 'rounded-md border font-semibold cursor-pointer',
           style: Object.assign({}, GSEL, { background: id ? 'var(--card-2)' : 'var(--card)', color: id ? 'var(--text)' : 'var(--text-subtle)' }),
           onchange: (e) => edit(n => { n.promo[key][i] = e.target.value; }) },
           el('option', { value: '', selected: !id }, '— no offer'), ...MCC_BUNDLES.map(b => el('option', { value: b[0], selected: b[0] === id }, b[0] === 'pest' ? 'Pest only' : '+ Free ' + b[1].toLowerCase())),
@@ -416,7 +420,7 @@ function mktgCalendarView() {
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', 'data-mcc-grid': '1', style: { tableLayout: 'fixed', minWidth: '1180px' } },
       el('colgroup', {}, el('col', { style: { width: canEdit ? '124px' : '110px' } }), el('col', { style: { width: '108px' } }), el('col', { style: { width: '66px' } }), ...PER.map(() => el('col', {}))),
       el('thead', {}, el('tr', {}, el('th', { class: TH, style: Object.assign({ paddingLeft: '10px' }, muted, PIN) }, 'Market'), el('th', { class: TH, style: muted }, 'Satellites'), el('th', { class: TH, style: muted }, 'Climate'),
-        ...PER.map(p => el('th', { class: GTH, style: muted }, p[0])))),
+        ...PER.map((p, i) => i === nowP ? el('th', { class: GTH, 'data-mcc-now': '1', title: 'Running now', style: { color: 'var(--accent)', background: NOWPAD.background, boxShadow: 'inset 0 2px 0 var(--accent)' } }, p[0]) : el('th', { class: GTH, style: muted }, p[0])))),
       el('tbody', {},
         ...C.markets.map(marketRow),
         canEdit ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2', colspan: 3 + N },
@@ -444,35 +448,47 @@ function mktgCalendarView() {
   const optLabel = (d) => deals.filter(o => o.name === d.name).length > 1 ? [d.name, runsOf(d)].filter(Boolean).join(' \u00b7 ') : d.name;
   // A hand-made promotion stays selected when it is placed on the calendar (its entry changes from loose to a run).
   const _selCustom = (/^custom:(.+)$/.exec(String(state._mccDeal || '')) || [])[1];
-  const deal = deals.find(d => d.id === state._mccDeal) || (_selCustom && deals.find(d => d.custom && d.custom.id === _selCustom)) || deals.find(d => !d.adhoc && !d.loose) || deals[0] || null;
+  const deal = deals.find(d => d.id === state._mccDeal) || (_selCustom && deals.find(d => d.custom && d.custom.id === _selCustom)) || deals.find(d => !d.adhoc && !d.loose && d.from <= nowP && d.to >= nowP) || deals.find(d => !d.adhoc && !d.loose) || deals[0] || null;
   const copyCard = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-copy': '1' }, ...(() => {
-    const addPromo = () => { const id = 'p' + Date.now().toString(36); state._mccDeal = 'custom:' + id;
+    const addPromo = () => { const id = 'p' + Date.now().toString(36); state._mccDeal = state._mccRename = 'custom:' + id;
       edit(n => { n.custom = n.custom || []; n.custom.push({ id, name: 'New promotion', lines: MCC_CUSTOM_LINES.map(label => ({ label, text: '' })) }); }); };
     const addBtn = canEdit ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', 'data-mcc-addpromo': '1', style: { borderColor: 'var(--border-2)' }, title: 'Make a promotion with its own name and words. It is added to the Promotions dropdowns on the calendar, where you pick the months it runs.', onclick: addPromo }, '+ Add promotion') : null;
     if (!deal) return [el('div', { class: 'p-4 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Promotions'), el('span', { class: 'text-[11px] flex-1', style: muted }, 'No promotions on the calendar yet.'), addBtn)];
-    const headRow = (all) => el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Promotions'),
-      el('select', { 'data-mcc': 'deal', class: 'rounded-md border cursor-pointer', title: 'Pick a promotion',
-        style: Object.assign({ padding: '0 8px', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', fontWeight: '600', maxWidth: '100%' }, BOX),
-        onchange: (e) => { state._mccDeal = e.target.value; mountApp(); } },
+    // The name is changed in place (per Isaac, Dec 9): the pencil turns the dropdown into a box; Enter or clicking away
+    // keeps the name, Esc leaves it. The separate name row under the dropdown is gone.
+    const canRename = canEdit && !deal.adhoc, renaming = canRename && state._mccRename === deal.id;
+    const setName = (v) => { if (deal.custom) { const k = (C.custom || []).indexOf(deal.custom); edit(n => { n.custom[k].name = v; }); }
+      else edit(n => { n.names = n.names || {}; if (!v || v === deal.auto) delete n.names[deal.id]; else n.names[deal.id] = v; }); };
+    const PICK = Object.assign({ padding: '0 8px', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', fontWeight: '600', maxWidth: '100%' }, BOX);
+    const renameBox = () => { let done = false; const close = (v) => { if (done) return; done = true; state._mccRename = null; if (v != null && v !== deal.name) setName(v); else mountApp(); };
+      const t = el('input', { type: 'text', value: deal.name, 'data-mcc': 'rename', placeholder: deal.auto || 'New promotion', title: deal.auto ? 'Clear the box to go back to ' + deal.auto : 'The name of this promotion', class: 'rounded-md border', style: Object.assign({}, PICK, { width: '260px' }),
+        onblur: (e) => close(e.target.value.trim()), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') close(null); } });
+      setTimeout(() => { try { t.focus(); t.select(); } catch (e) { /* gone already */ } }, 0); return t; };
+    // Duplicate makes a hand-made copy of the promotion on screen, words as they read now, ready to rename.
+    const dup = (ls) => { const id = 'p' + Date.now().toString(36); state._mccDeal = state._mccRename = 'custom:' + id;
+      edit(n => { n.custom = n.custom || []; n.custom.push({ id, name: deal.name + ' copy', lines: ls.filter(l => l.label || l.text).map(l => ({ label: l.label, text: l.text })) }); }); };
+    const HB = 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold';
+    const headRow = (all, ls, extra) => el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Promotions'),
+      renaming ? renameBox() : el('select', { 'data-mcc': 'deal', class: 'rounded-md border cursor-pointer', title: 'Pick a promotion', style: PICK,
+        onchange: (e) => { state._mccDeal = e.target.value; state._mccRename = null; mountApp(); } },
         ...deals.map(d => el('option', { value: d.id, selected: d.id === deal.id }, optLabel(d)))),
+      canRename && !renaming ? el('button', { 'data-mcc-rename': '1', title: 'Rename this promotion', style: Object.assign({ fontSize: '13px', lineHeight: '1', marginLeft: '-6px' }, muted), onclick: () => { state._mccRename = deal.id; mountApp(); } }, '\u270E') : null,
+      canRename && !renaming && !deal.custom && (C.names || {})[deal.id] ? el('button', { class: 'text-[10px] underline', 'data-mcc-namereset': '1', style: muted, title: 'Back to ' + deal.auto, onclick: () => edit(n => { if (n.names) delete n.names[deal.id]; }) }, 'Reset name') : null,
       el('span', { class: 'flex-1 whitespace-nowrap', 'data-mcc-runs': '1', style: Object.assign({ fontSize: '11px' }, muted) }, runsOf(deal)), addBtn,
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', 'data-mcc-copyall': '1', style: { borderColor: 'var(--border-2)' }, title: 'Copy every line for this deal',
+      canEdit ? el('button', { class: HB, 'data-mcc-dup': '1', style: { borderColor: 'var(--border-2)' }, title: 'Make a copy of this promotion that you can rename and reword', onclick: () => dup(ls) }, 'Duplicate') : null,
+      extra || null,
+      el('button', { class: HB, 'data-mcc-copyall': '1', style: { borderColor: 'var(--border-2)' }, title: 'Copy every line for this deal',
         onclick: () => { try { navigator.clipboard.writeText(all).then(() => toast(deal.name + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy deal'));
-    const lab = (t) => el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, t);
     // ── a promotion made by hand: its name and its lines are typed here; where and when it runs is set on the calendar ──
     if (deal.custom) { const x = deal.custom, k = (C.custom || []).indexOf(x), set = (fn) => edit(n => { fn(n.custom[k]); });
       const ta = (id, v, onSet, ph) => { if (!canEdit) return el('div', { class: 'text-[12px]' }, v || '—');
         const t = el('textarea', { rows: 1, 'data-mcc': id, placeholder: ph || '', class: 'rounded-md text-[12px]', style: { display: 'block', width: '100%', resize: 'none', overflow: 'hidden', padding: '2px 6px', margin: '-2px -6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12px', lineHeight: '1.45' },
           oninput: (e) => { e.target.style.height = 'auto'; e.target.style.height = Math.max(22, e.target.scrollHeight) + 'px'; }, onchange: (e) => onSet(e.target.value.trim()), onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); } } });
         t.value = v; setTimeout(() => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; }, 0); return t; };
-      return [headRow(mccCustomText(x, deal.name, whenOf(deal), deal.loose ? '' : deal.who)),
-        el('div', { class: 'px-4 pb-3 flex items-center gap-x-4 gap-y-2 flex-wrap', 'data-mcc-custom': x.id },
-          el('label', { class: 'inline-flex items-center gap-1.5' }, lab('Rename'), txt('cn', x.name, (v) => set(c => { c.name = v; }), 260, 'New promotion', 'This is the name in the Promotions dropdowns on the calendar')),
-          deal.loose && canEdit ? el('span', { class: 'text-[11px]', style: subtle }, 'Pick it on the Promotions rows of the calendar for the months it runs.') : null,
-          el('span', { class: 'flex-1' }),
-          canEdit ? el('button', { class: 'text-[11px] underline', 'data-mcc-delpromo': '1', style: muted, title: 'Delete this promotion', onclick: () => { const used = C.promo.std.concat(C.promo.warm).filter(v => v === 'c:' + x.id).length;
-            if (!window.confirm('Delete "' + (x.name || 'this promotion') + '"? Its lines go with it' + (used ? ', and it comes off the ' + used + ' calendar slot' + (used === 1 ? '' : 's') + ' it is on.' : '.'))) return; state._mccDeal = null;
-            edit(n => { n.custom.splice(k, 1); ['std', 'warm'].forEach(g => { n.promo[g] = n.promo[g].map(v => v === 'c:' + x.id ? '' : v); }); }); } }, 'Delete promotion') : null),
+      const delBtn = el('button', { class: 'text-[11px] underline', 'data-mcc-delpromo': '1', style: muted, title: 'Delete this promotion', onclick: () => { const used = C.promo.std.concat(C.promo.warm).filter(v => v === 'c:' + x.id).length;
+        if (!window.confirm('Delete "' + (x.name || 'this promotion') + '"? Its lines go with it' + (used ? ', and it comes off the ' + used + ' calendar slot' + (used === 1 ? '' : 's') + ' it is on.' : '.'))) return; state._mccDeal = null;
+        edit(n => { n.custom.splice(k, 1); ['std', 'warm'].forEach(g => { n.promo[g] = n.promo[g].map(v => v === 'c:' + x.id ? '' : v); }); }); } }, 'Delete promotion');
+      return [headRow(mccCustomText(x, deal.name, whenOf(deal), deal.loose ? '' : deal.who), x.lines),
         el('table', { class: 'w-full text-xs' }, el('tbody', {},
           ...x.lines.map((l, i) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
             el('td', { class: 'py-2 align-top', style: { paddingLeft: '16px', paddingRight: '10px', width: '170px' } }, canEdit
@@ -480,12 +496,13 @@ function mktgCalendarView() {
               : el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, l.label)),
             el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, ta('ct' + i, l.text, (v) => set(c => { c.lines[i].text = v; }), 'Type this line')),
             el('td', { class: 'py-2 align-top text-right', style: { width: '50px', paddingRight: '16px' } }, canEdit ? el('button', { class: 'px-1', style: Object.assign({ fontSize: '11px' }, subtle), title: 'Remove this line', onclick: () => set(c => { c.lines.splice(i, 1); }) }, '\u2715') : null))),
-          canEdit ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-4 py-2', colspan: 3 }, el('button', { class: 'text-[11px] font-semibold underline', 'data-mcc-addline': '1', style: { color: 'var(--accent)' }, onclick: () => set(c => { c.lines.push({ label: '', text: '' }); }) }, '+ Add a line'))) : null))]; }
+          canEdit ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-4 py-2', colspan: 3, 'data-mcc-custom': x.id }, el('span', { class: 'flex items-center' }, el('button', { class: 'text-[11px] font-semibold underline', 'data-mcc-addline': '1', style: { color: 'var(--accent)' }, onclick: () => set(c => { c.lines.push({ label: '', text: '' }); }) }, '+ Add a line'), el('span', { class: 'flex-1' }), delBtn))) : null))]; }
     const ends = deal.adhoc ? '' : PER[deal.to][2], when = whenOf(deal);
     // A launch-early deal keeps its edits by bundle, whichever market opened it.
     const cid = deal.adhoc ? 'now:' + deal.code : deal.id, mine = (C.copy && C.copy[cid]) || {};
     // Typing a line does not save it (per Isaac, Dec 8: "add a save feature here too and not just a reset"): the
-    // words are held as a draft, the row shows Save, and Save (or Enter) keeps them. Reset puts back the written line.
+    // words are held as a draft until Save (or Enter). One Save at the top keeps every line typed (per Isaac, Dec 9);
+    // Reset on a line puts back the written one.
     const D = state._mccDraft = state._mccDraft || {}, drafts = D[cid] = D[cid] || {};
     const lines = mccAdCopy(C, deal.code, ends, deal.name).map(l => { const saved = mine[l.k] || '', draft = drafts[l.k];
       const shown = draft != null ? draft : (saved || l.text);
@@ -493,26 +510,23 @@ function mktgCalendarView() {
     const setLine = (k, v, auto) => { delete drafts[k]; edit(n => { n.copy = n.copy || {}; const L = n.copy[cid] = n.copy[cid] || {}; const t = String(v || '').trim();
       if (!t || t === auto) delete L[k]; else L[k] = t; if (!Object.keys(L).length) delete n.copy[cid]; }); };
     const fit = (t) => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; };
-    const saveBtn = {}, resetBtn = {};   // line → its Save / Reset buttons, shown the moment the words differ from what is kept
+    const resetBtn = {};   // line → its Reset, shown the moment the words differ from the written line
+    const saveAll = () => { const ks = Object.keys(drafts); if (!ks.length) return; const typed = Object.assign({}, drafts); ks.forEach(k => { delete drafts[k]; });
+      edit(n => { n.copy = n.copy || {}; const L = n.copy[cid] = n.copy[cid] || {}; ks.forEach(k => { const a = (lines.find(l => l.k === k) || {}).auto, t = String(typed[k] || '').trim(); if (!t || t === a) delete L[k]; else L[k] = t; }); if (!Object.keys(L).length) delete n.copy[cid]; }); };
+    const saveBtn = canEdit ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-saveall': '1', title: 'Keep every line as typed', style: { background: 'var(--accent)', color: 'var(--accent-text)', display: lines.some(l => l.dirty) ? '' : 'none' }, onclick: saveAll }, 'Save') : null;
     const cell = (l) => { if (!canEdit) return el('div', { class: 'text-[12px]' }, l.text);
       const t = el('textarea', { rows: 1, 'data-mcc': 'cp_' + l.k, title: 'Click to edit, then Save (or press Enter)', class: 'rounded-md text-[12px]',
         style: { display: 'block', width: '100%', resize: 'none', overflow: 'hidden', padding: '2px 6px', margin: '-2px -6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12px', lineHeight: '1.45' },
-        oninput: (e) => { fit(e.target); const v = e.target.value, same = v.trim() === (l.saved || l.auto); if (same) delete drafts[l.k]; else drafts[l.k] = v; const b = saveBtn[l.k]; if (b) b.style.display = same ? 'none' : ''; const r = resetBtn[l.k]; if (r) r.style.display = same && !l.edited ? 'none' : ''; },
-        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (drafts[l.k] != null) setLine(l.k, e.target.value, l.auto); else e.target.blur(); } } });
+        oninput: (e) => { fit(e.target); const v = e.target.value, same = v.trim() === (l.saved || l.auto); if (same) delete drafts[l.k]; else drafts[l.k] = v; if (saveBtn) saveBtn.style.display = Object.keys(drafts).length ? '' : 'none'; const r = resetBtn[l.k]; if (r) r.style.display = same && !l.edited ? 'none' : ''; },
+        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (Object.keys(drafts).length) saveAll(); else e.target.blur(); } } });
       t.value = l.text; setTimeout(() => fit(t), 0); return t; };
     const all = deal.name + ' (' + when + ', ' + deal.who + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
-    // Rename a calendar deal ("renditions of winter pest + rodent offers"). Clearing the box puts its own name back.
-    const nameRow = deal.adhoc ? null : el('div', { class: 'px-4 pb-3 flex items-center gap-x-3 gap-y-2 flex-wrap', 'data-mcc-namerow': '1' },
-      el('label', { class: 'inline-flex items-center gap-1.5' }, lab('Rename'), txt('dn', deal.name, (v) => edit(n => { n.names = n.names || {}; if (!v || v === deal.auto) delete n.names[deal.id]; else n.names[deal.id] = v; }), 260, deal.auto, 'Rename this promotion. Clear the box to go back to ' + deal.auto)),
-      (C.names || {})[deal.id] && canEdit ? el('button', { class: 'text-[10px] underline', 'data-mcc-namereset': '1', style: muted, title: 'Back to ' + deal.auto, onclick: () => edit(n => { if (n.names) delete n.names[deal.id]; }) }, 'Reset name') : null);
-    return [headRow(all), nameRow,
+    return [headRow(all, lines, saveBtn),
       el('table', { class: 'w-full text-xs' }, el('tbody', {}, ...lines.map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap align-top', style: Object.assign({ paddingLeft: '16px', paddingRight: '16px', width: '150px' }, muted) }, l.label),
         el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, cell(l)),
         // An edited line says so and can be put back to the written one.
-        el('td', { class: 'py-2 align-top whitespace-nowrap text-right', style: { width: '120px', paddingRight: '16px' } }, canEdit ? el('span', { class: 'inline-flex items-center gap-2' },
-          (saveBtn[l.k] = el('button', { class: 'rounded-md px-2 py-0.5 text-[10px] font-bold', 'data-mcc-save': l.k, style: { background: 'var(--accent)', color: 'var(--accent-text)', display: l.dirty ? '' : 'none' }, title: 'Keep this line as typed',
-            onclick: () => setLine(l.k, drafts[l.k] != null ? drafts[l.k] : l.text, l.auto) }, 'Save')),
+        el('td', { class: 'py-2 align-top whitespace-nowrap text-right', style: { width: '64px', paddingRight: '16px' } }, canEdit ? el('span', { class: 'inline-flex items-center gap-2' },
           (resetBtn[l.k] = el('button', { class: 'text-[10px] underline', 'data-mcc-reset': l.k, style: Object.assign({ display: l.edited || l.dirty ? '' : 'none' }, muted), title: 'Back to: ' + l.auto, onclick: () => setLine(l.k, '', l.auto) }, 'Reset'))) : null)))))]; })());
 
   // ── 4. weather triggers: each market's next 7 days, and whether the weather is ahead of the calendar ──
@@ -539,7 +553,12 @@ function mktgCalendarView() {
     // neither → Pest).
     // One box for both columns (per Isaac, Dec 8: "make sure these box sizes are the same too"): a fixed height and
     // width, so a Template chip and a Weather says chip line up whatever they say and whatever sits beside them.
-    const chip = (F, tip) => el('span', { class: 'rounded-md font-semibold whitespace-nowrap', 'data-mcc-chip': '1', title: tip || '', style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', height: '22px', width: '104px', padding: '0 8px', fontSize: '10px', lineHeight: '1', background: F ? F[2] : 'transparent', color: 'var(--text)' } }, F ? F[1] : '—');
+    // A chip with somewhere to go is a button with an accent ring (per Isaac, Dec 9): when the weather is ahead of the
+    // calendar, clicking Weather says opens that bundle's words in the Promotions card, ready to copy.
+    const chip = (F, tip, go) => { const st = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', height: '22px', minHeight: '22px', width: '104px', padding: '0 8px', fontSize: '10px', lineHeight: '1', background: F ? F[2] : 'transparent', color: 'var(--text)' };
+      const at = { class: 'rounded-md font-semibold whitespace-nowrap', 'data-mcc-chip': '1', title: tip || '', style: st };
+      if (go) { st.cursor = 'pointer'; st.boxShadow = 'inset 0 0 0 1.5px var(--accent)'; at.onclick = go; at['data-mcc-go'] = '1'; }
+      return el(go ? 'button' : 'span', at, F ? F[1] : '—'); };
     const FOCUS_OF = { rodent: 'PR', mosquito: 'PM' };
     const rowOf = (m) => { const k = _mccWxKey(m.n), rec = W.by[k] || {}, w = rec.w || null, F = MCC_FOCUS.find(f => f[0] === m.f[nowIdx]), trig = mccWxTriggers(w)[0] || null;
       const names = [m.n].concat(m.sats || []), T = _leads ? mccLeadTrend(_leads, names, _today) : null, B = _books ? mccLeadTrend(_books, names, _today) : null;
@@ -555,11 +574,12 @@ function mktgCalendarView() {
                 el('span', { class: 'font-bold', style: { fontSize: '12px' } }, (B && B.any ? B.cur : 0).toLocaleString()),
                 B && B.pctPrev != null ? el('span', { style: { color: B.rel != null ? pctCol(B.rel) : 'var(--text-muted)' } }, pctTxt(B.pctPrev) + ' vs prior 14') : null),
               T && T.any ? el('button', { 'data-mcc-leads': k, style: Object.assign({ color: 'var(--text-muted)' }, link), title: 'See where ' + m.n + '\u2019s leads came from', onclick: () => open('leads') }, T.cur.toLocaleString() + ' lead' + (T.cur === 1 ? '' : 's')) : null));
-      const wCode = trig ? FOCUS_OF[trig.bundle] : 'P', WF = MCC_FOCUS.find(f => f[0] === wCode);
+      const wCode = trig ? FOCUS_OF[trig.bundle] : 'P', WF = MCC_FOCUS.find(f => f[0] === wCode), ahead = !!(trig && mccBundle(trig.bundle) && wCode !== m.f[nowIdx]);
       const says = !MCC_COORDS[k] ? el('span', { style: subtle }, 'No forecast for this market')
         : !w ? el('span', { style: subtle }, W.busy[k] ? 'Loading\u2026' : rec.err ? 'Forecast unavailable' : 'Loading\u2026')
         : el('span', { class: 'inline-flex items-center gap-2 flex-wrap', 'data-mcc-trig': k + ':' + (trig ? trig.id : 'none') },
-            chip(WF, mccWxWhy(w)),   // the Why column is gone (per Isaac, Dec 8); the reason is the chip's hover text
+            chip(WF, mccWxWhy(w) + (ahead ? '\nClick for the words to launch it in ' + m.n : ''), ahead ? () => { state._mccDeal = 'now:' + trig.bundle + ':' + m.n; state._mccRename = null; mountApp();
+              setTimeout(() => { const c = document.querySelector('[data-mcc-copy]'); if (c) try { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* old browser */ } }, 60); } : null),   // the Why column is gone (per Isaac, Dec 8); the reason is the chip's hover text
             null);   // the Get copy button that sat here is gone (per Isaac, Dec 8): pick the deal in the Ad copy dropdown
       return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'py-2 text-xs font-bold whitespace-nowrap', style: { paddingLeft: '16px', paddingRight: '12px' } }, m.n),

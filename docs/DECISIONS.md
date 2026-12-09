@@ -2158,3 +2158,11 @@ The Promotions card has a dropdown that picks which promotion you are looking at
 
 ## Content Calendar: the Promotions dropdown lists names only
 Isaac found the dates in the Promotions dropdown confusing (Dec 9). Each entry is now the promotion's name alone. The dates and markets of the one that is picked show once, beside the dropdown. If two promotions share a name, those two keep their dates in the list so they can be told apart.
+
+## Content Calendar: rename in place, today's column, one Save, weather chip opens the copy, Duplicate
+Five changes Isaac approved on Dec 9.
+- **Rename in place.** The name row under the Promotions dropdown is gone. A pencil beside the dropdown turns it into a box; Enter or clicking away keeps the name, Esc leaves it. A renamed calendar deal shows "Reset name" beside the pencil.
+- **Today.** On this year's calendar the period running today has its column marked, and the Promotions card opens on the deal that is live now instead of the first of the year. Other years are unchanged.
+- **One Save.** A calendar deal's lines no longer each have a Save. Typing any line shows one Save at the top of the card, which keeps every line typed (Enter does the same). A line that was changed still has its own Reset.
+- **Weather chip.** When Weather says a bundle the calendar does not have for this period, that chip has an accent ring and is a button: it opens that bundle's words in the Promotions card as a "launch now" deal for that market, with no deadline line. Chips are still 104 by 22.
+- **Duplicate.** Copies the promotion on screen, words as they read now, into a hand-made promotion named "<name> copy" with the name box open. Add promotion opens the name box too. Delete promotion moved to the foot of a hand-made promotion's lines.
