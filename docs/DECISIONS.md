@@ -2057,3 +2057,12 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Content Calendar header: one row
 - Per Isaac. The description beside the title and the four focus colour chips (Pest + Rodent, Pest + Mosquito, Pest, Pest + Termite) are removed. Offer price and Regular price moved to the right of the header, just left of Reset. The focus colours themselves stay on the grid cells.
+
+## 2026-12-08 — Content Calendar: ad copy replaces the two tables; tighter grid; several satellites per market
+- Per Isaac: "get rid of the promotions as they read table and the offers table ... I essentially just want promotional ad copy for the ideas that we have in a simple way based on the bundled offer we are running."
+- **Promotions are bundles now, not entries from an offers list.** Each period on the Standard and Warm rows picks one of four: + free rodent, + free mosquito, + free termite (inspection), or Pest only. The lead is always pest control at the offer price in the header. The Offers table and its per-offer names and prices are gone.
+- **Ad copy card** replaces "Promotions as they read". For each promotion (months in a row on one bundle) it writes up to six lines, each with Copy: Headline, Offer (his wording), Flipped, Deadline (loss-framed when there is a regular price), Guarantee, Plan vs one-time. The lines come from the offer ideas agreed that day and use only the header's two prices, the bundle and the deadline. The guarantee line rests on the "Free re-services between scheduled treatments" promise on ridd.com's plan cards.
+- A promotion's name writes itself: season of the run's middle month (Holiday for Nov–Dec) + the bundle, e.g. "Winter Rodent Deal".
+- A year saved against the earlier offers list is read into bundles from each old offer's free item, so nothing saved is lost.
+- **Grid is tighter** ("shrink the calendar itself so the font fits"): 9px labels, no dropdown arrows, fixed columns, so all 13 periods fit on a 1400px screen with no sideways scroll and "Pest + Mosquito" is not clipped.
+- **Several satellites per market**: one box each, a "+" beside the last opens another, clearing a box removes it. A year saved with the single satellite field keeps it.

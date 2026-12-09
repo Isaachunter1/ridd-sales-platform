@@ -160,27 +160,43 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
   assert.equal(Z.SCORECARD_AUDITS_PER_MONTH, 5);
 });
 
-// ── Content Calendar (Dec 8 2026): the offer sentence, its flipped version and the deadlines ──
+// ── Content Calendar (Dec 8 2026): the bundle sentence, its flipped version, deadlines, deal names and ad copy ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function(between(calSrc, 'const MCC_PERIODS', '// ── view') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccOfferText, mccOfferFlip, mccRuns, mccPeriod };')();
-test('content calendar: an offer reads the way it is advertised', () => {
-  const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = C.offers.find(x => x.id === 'rodent-w');
+const CAL = new Function(between(calSrc, 'const MCC_PERIODS', '// ── view') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy };')();
+test('content calendar: a bundle reads the way it is advertised', () => {
+  const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
   assert.equal(CAL.mccOfferText(C, o, 'Feb 14'), 'Get pest control for $1 (regularly $199) and get a rodent treatment added to your first service free. Offer ends Feb 14.');
   assert.equal(CAL.mccOfferFlip(C, o, 'Feb 14'), 'Get rodent control for $1 and get a pest treatment added to your first service free. Offer ends Feb 14.');
-  assert.equal(CAL.mccOfferText(C, C.offers.find(x => x.id === 'pest'), ''), 'Get pest control for $1 (regularly $199).');
-  assert.equal(CAL.mccOfferFlip(C, C.offers.find(x => x.id === 'termite-w'), ''), '');   // an inspection is not a plan to lead with
-  assert.equal(CAL.mccOfferText(Object.assign({}, C, { regular: 0 }), Object.assign({}, o, { price: 39 }), ''), 'Get pest control for $39 and get a rodent treatment added to your first service free.');
+  assert.equal(CAL.mccOfferText(C, CAL.mccBundle('pest'), ''), 'Get pest control for $1 (regularly $199).');
+  assert.equal(CAL.mccOfferFlip(C, CAL.mccBundle('termite'), ''), '');   // an inspection is not a plan to lead with
+  assert.equal(CAL.mccOfferText(Object.assign({}, C, { price: 39, regular: 0 }), o, ''), 'Get pest control for $39 and get a rodent treatment added to your first service free.');
 });
-test('content calendar: months in a row on one offer are one promotion ending on its last day', () => {
+test('content calendar: months in a row on one bundle are one promotion ending on its last day, named by season', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), runs = CAL.mccRuns(C.promo.std);
-  assert.deepEqual(runs.map(r => [r.id, CAL.mccPeriod(r.from, 2027)[1], CAL.mccPeriod(r.to, 2027)[2]]),
-    [['rodent-w', 'Jan 1', 'Feb 14'], ['mosquito', 'Feb 15', 'Apr 30'], ['pest', 'May 1', 'Oct 31'], ['rodent-h', 'Nov 1', 'Dec 31']]);
+  assert.deepEqual(runs.map(r => [CAL.mccDealName(r.id, r.from, r.to), CAL.mccPeriod(r.from, 2027)[1], CAL.mccPeriod(r.to, 2027)[2]]),
+    [['Winter Rodent Deal', 'Jan 1', 'Feb 14'], ['Spring Mosquito Deal', 'Feb 15', 'Apr 30'], ['Summer Pest Deal', 'May 1', 'Oct 31'], ['Holiday Rodent Deal', 'Nov 1', 'Dec 31']]);
   assert.deepEqual(CAL.mccRuns(['a', '', 'a', 'a', 'b']).map(r => [r.id, r.from, r.to]), [['a', 0, 0], ['a', 2, 3], ['b', 4, 4]]);
   assert.equal(CAL.mccPeriod(2, 2028)[2], 'Feb 29');
+  assert.equal(CAL.mccDealName('termite', 9, 10), 'Fall Termite Deal');   // Sep–Oct
 });
-test('content calendar: a saved year keeps its shape and drops offers that no longer exist', () => {
-  const C = CAL._mccNorm({ price: 39, markets: [{ n: 'Destin', warm: true }], offers: [{ id: 'x', name: 'X', lead: 'pest control' }], promo: { std: ['x', 'gone'] } });
+test('content calendar: ad copy is written from the bundle, the prices and the deadline', () => {
+  const C = CAL._mccNorm(CAL.MCC_DEFAULT), L = CAL.mccAdCopy(C, 'rodent', 'Feb 14', 'Winter Rodent Deal'), by = Object.fromEntries(L.map(l => [l.k, l.text]));
+  assert.deepEqual(L.map(l => l.k), ['head', 'offer', 'flip', 'deadline', 'guarantee', 'plan']);
+  assert.equal(by.head, 'Pest control for $1. Free rodent treatment.');
+  assert.equal(by.deadline, 'Don\u2019t lose $198 off your first service. Winter Rodent Deal ends Feb 14.');
+  assert.equal(by.guarantee, 'Start for $1. If pests come back between visits, so do we, free.');
+  assert.equal(by.plan, 'A one-time pest service is $199. Start a plan and your first service is $1.');
+  // Pest only: no free add-on, so no flipped line. No regular price: nothing claims a saving.
+  assert.deepEqual(CAL.mccAdCopy(Object.assign({}, C, { regular: 0 }), 'pest', 'Oct 31', 'Summer Pest Deal').map(l => l.k), ['head', 'offer', 'deadline', 'guarantee']);
+  assert.equal(CAL.mccAdCopy(Object.assign({}, C, { regular: 0 }), 'pest', 'Oct 31', 'Summer Pest Deal')[2].text, 'Summer Pest Deal ends Oct 31.');
+  assert.deepEqual(CAL.mccAdCopy(C, 'nope', 'x', 'y'), []);
+});
+test('content calendar: a saved year keeps its shape; a year saved against the old offers list maps to bundles', () => {
+  const C = CAL._mccNorm({ price: 39, markets: [{ n: 'Destin', warm: true }], promo: { std: ['rodent', 'gone'] } });
   assert.equal(C.price, 39); assert.equal(C.regular, 199);
   assert.equal(C.markets[0].f[0], 'PT'); assert.equal(C.markets[0].f.length, CAL.MCC_PERIODS.length);
-  assert.deepEqual(C.promo.std.slice(0, 3), ['x', '', '']); assert.equal(C.promo.warm.length, CAL.MCC_PERIODS.length);
+  assert.deepEqual(CAL._mccNorm({ markets: [{ n: 'A', sat: 'Savannah, Beaufort' }, { n: 'B', sats: ['X', ' ', 'Y'] }, { n: 'C' }] }).markets.map(m => m.sats), [['Savannah', 'Beaufort'], ['X', 'Y'], []]);
+  assert.deepEqual(C.promo.std.slice(0, 3), ['rodent', '', '']); assert.equal(C.promo.warm.length, CAL.MCC_PERIODS.length);
+  const O = CAL._mccNorm({ offers: [{ id: 'rodent-w', free: 'mouse treatment' }, { id: 'x1', free: 'termite inspection' }, { id: 'p', free: '' }], promo: { std: ['rodent-w', 'x1', 'p', 'unknown'] } });
+  assert.deepEqual(O.promo.std.slice(0, 4), ['rodent', 'termite', 'pest', '']); assert.equal(O.offers, undefined);
 });
