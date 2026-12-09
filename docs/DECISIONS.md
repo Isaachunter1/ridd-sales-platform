@@ -2645,3 +2645,9 @@ and no attribution rule changed.
 Isaac: "move the by office in the top right underneath the sales breakdown and then add a second by source button there
 too". Both buttons sit under the sales count; each opens its own table, and a click on either table goes back to the
 revenue card (the office table no longer leads on to the source table).
+
+## 2026-12-09 — TV board, by source: "No source" in red
+
+Isaac: "flag no source as red here cause we shouldnt have any as no source". The No source row's name, figure and bar
+are red. What is in it today (Dec 9, the app's own sales rows): mostly add-on tickets (upsell rows), which are logged
+without a source, plus a couple of sales not yet given one. Nothing was re-sourced.
