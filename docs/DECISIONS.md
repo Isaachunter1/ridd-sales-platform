@@ -2051,3 +2051,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-08 — Inferred reservice: 20 days sooner, not 15
 - Per Isaac ("lets raise it to 20 days, not 15"). `RESERVICE_EARLY_DAYS = 20` in `server/services/crm/functions/outreachSignals.js`; the wording on the Reservice group and the call-order rule follows.
 - Measured Dec 8, last 12 months, active customers: 3,061 with an inferred reservice (3,832 at 15 days), 908 of them in the first 60 days of the plan (1,006 at 15).
+
+## 2026-12-08 — Media calendar header: descriptions removed
+- Per Isaac. The line beside "Media calendar · <year>" (how projected revenue is worked out) and the "Actual lines are coloured by pace against the projected line" note are gone, in both the Projections and Actuals views. Two notices stay because they explain a blank table: "QuickBooks spend isn't loaded" and "<year> has not started".
