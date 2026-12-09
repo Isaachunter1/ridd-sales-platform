@@ -111,6 +111,33 @@ test('a channel with no cost typed is read at last year\u2019s actual cost per l
   assert.ok(Math.abs(sum(B.buys) - sum(A.buys) - sum(fb.m) / 40 - sum(B.lsa) / 120) < 1e-6);
   assert.deepEqual(B.total, A.total); assert.ok(B.noCpl.includes('Service Direct'));   // no typed cost and no last-year figure: still named
 });
+test('a channel reads at its own lead-to-service rate where there is one; the plan\u2019s rate otherwise', () => {
+  const plan = JSON.parse(JSON.stringify(P.MKP_DEFAULT_2027)), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const A = P.mkpCalc(plan), B = P.mkpCalc(plan, null, null, { DoLead: 0.05 }), row = (C, n) => C.rows.find(r => r.n === n);
+  assert.equal(row(A, 'DoLead').close, 0.15); assert.equal(row(A, 'DoLead').closeAuto, false);
+  assert.equal(row(B, 'DoLead').close, 0.05); assert.equal(row(B, 'DoLead').closeAuto, true);
+  // a third of the rate: a third of the revenue and ROAS from the same leads; leads bought do not move
+  assert.ok(Math.abs(row(B, 'DoLead').roasOut - row(A, 'DoLead').roasOut / 3) < 1e-9); assert.deepEqual(B.buys, A.buys);
+  assert.ok(Math.abs(sum(A.buysSales) - sum(B.buysSales) - sum(row(A, 'DoLead').m) / 60 * 0.10) < 1e-6);
+  assert.equal(row(B, 'ElectGen').roasOut, row(A, 'ElectGen').roasOut);   // paid per job: a job is a sale
+});
+test('history is the 12 closed months before the plan year (or before this month), read once for cost, close rate and unpaid revenue', () => {
+  const months = {}, mk = (ym, ch, hasSpend) => { months[ym] = { ch, hasSpend: hasSpend !== false, hasLeads: true }; };
+  for (let m = 1; m <= 11; m++) mk('2026-' + String(m).padStart(2, '0'), { Facebook: { spend: 1000, leads: 25, s: 5, cv: 4000 }, Organic: { spend: 0, leads: 10, s: 4, cv: 3000 }, Tiny: { spend: 0, leads: 1, s: 1, cv: 500 } });
+  mk('2025-12', { Facebook: { spend: 1000, leads: 25, s: 5, cv: 4000 }, Organic: { spend: 0, leads: 10, s: 4, cv: 3000 } });
+  mk('2026-12', { Facebook: { spend: 9e9, leads: 1, s: 0, cv: 0 } });   // the open month: never read
+  const H = new Function('mklMonth', between(planSrc, 'const MKP_HIST_MIN_LEADS', 'function mkpPlanChannels') + ';return mkpHist;')((ym) => months[ym] || null);
+  const h = H(2027, new Date(2026, 11, 9));
+  assert.equal(h.from, '2025-12'); assert.equal(h.to, '2026-11');
+  assert.equal(h.cpl.Facebook, 40); assert.equal(h.close.Facebook, 0.2); assert.equal(h.cpl.Organic, undefined);
+  assert.ok(Math.abs(h.close.Organic - 0.4) < 1e-9); assert.equal(h.close.Tiny, undefined);   // 11 leads in the window: too few to trust a rate
+  // unpaid = had new revenue and no spend
+  assert.deepEqual(h.org, { rev: 12 * 3000 + 11 * 500, sales: 12 * 4 + 11, names: ['Organic', 'Tiny'] });
+  assert.equal(H(2027, new Date(2026, 11, 9)), h);   // same figures, same object
+  // a plan for a year already under way reads the calendar year before it
+  assert.equal(H(2026, new Date(2026, 11, 9)).from, '2025-01');
+  assert.equal(new Function('mklMonth', between(planSrc, 'const MKP_HIST_MIN_LEADS', 'function mkpPlanChannels') + ';return mkpHist;')(() => null)(2027, new Date(2026, 11, 9)), null);
+});
 test('channel names are shown short', () => {
   assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads — P Max']);
 });
