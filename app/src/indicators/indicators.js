@@ -889,6 +889,12 @@ function viewWorldDashboard() {
       }
     } catch (e) { console.warn('[ridd] goal card skipped', e); }
   }
+  // Live Office Staff competitions sit at the very top of the dashboard, above the pacer (per Isaac, Dec 10).
+  if (dept === 'office' && typeof officeCompsLiveCard === 'function') {
+    try { const live = officeCompsLiveCard();
+      if (live) { live.setAttribute('data-section', 'live-comps'); const g = node.querySelector('[data-section="goal-pacer"]'), barHost = [...node.children].find(c => c.querySelector && c.querySelector('#indFixedBar'));
+        if (g) g.before(live); else if (barHost) barHost.after(live); else node.prepend(live); } } catch (e) { console.warn('[ridd] live competitions skipped', e); }
+  }
   return node;
 }
 function viewIndicators() {

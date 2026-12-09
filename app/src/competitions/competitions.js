@@ -721,6 +721,42 @@ function officeCompsCalendar() {
 
 // The calendar competitions as entries for the Competitions landing page (Office Staff tab): this year's, in calendar
 // order, for the viewer's department — both departments for an admin. occ = { start, end } while one is live.
+// ── Live competitions on the Office Staff dashboard (per Isaac, Dec 10 2026) ──
+// "Once a competition is LIVE, those competitions make their way on to the sales dashboard so they are visible to the
+// reps. So RIDDMAS would be visible right now." A competition is live from its start date through its end date on
+// the calendar above. A rep sees their own department's; an admin sees both. Each one says where it is (day, week or
+// month of how many), when it ends, and for a day-by-day competition today's target. Nothing is scored here.
+function officeCompsLive(depts, now) {
+  now = now || new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), year = today.getFullYear(), out = [];
+  for (const d of depts) for (const c of OFFICE_COMPS) { const D = officeCompDates(c, d, year); if (today < D.start || today > D.end) continue;
+    const gone = Math.round((today - D.start) / 864e5); let at = '', line = '';
+    if (c.days) { let n = 0; for (let k = 0; k <= gone; k++) { const w = new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + k).getDay(); if (w >= 1 && w <= 5) n++; }
+      const wd = today.getDay() >= 1 && today.getDay() <= 5; at = wd ? 'Day ' + Math.min(n, c.days) + ' of ' + c.days : n + ' of ' + c.days + ' days done';
+      line = wd ? String(((c.rules && c.rules[d]) || [])[n - 1] || '').replace(/^Day \d+ \u00b7 /, '') : ''; }
+    else if (c.months) at = 'Month ' + Math.min(c.months, (today.getFullYear() - D.start.getFullYear()) * 12 + today.getMonth() - D.start.getMonth() + 1) + ' of ' + c.months;
+    else at = 'Week ' + Math.min(c.weeks, Math.floor(gone / 7) + 1) + ' of ' + c.weeks;
+    out.push({ c, dept: d, start: D.start, end: D.end, at, line }); }
+  return out;
+}
+function officeCompsLiveCard() {
+  const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
+  const live = officeCompsLive(admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is']); if (!live.length) return null;
+  const md = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const one = (x) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
+    return el('button', { type: 'button', class: 'card text-left flex items-center min-w-0', 'data-live-comp': x.dept + ':' + x.c.k, title: x.c.blurb + ' Open it in Competitions.',
+      style: { flex: '1 1 320px', padding: '12px 16px', gap: '14px', borderLeft: '6px solid ' + color, cursor: 'pointer' },
+      onclick: () => { state.view = 'competitions'; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
+      el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px', flex: '1 1 auto' } },
+        el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('span', { class: 'uppercase font-bold', style: { fontSize: '9px', letterSpacing: '.1em', padding: '2px 7px', background: color, color: '#fff' } }, 'Live'),
+          el('span', { class: 'font-black whitespace-nowrap', style: { fontSize: '15px', letterSpacing: '.01em' } }, x.c.n),
+          admin ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, x.dept === 'loy' ? 'Loyalty' : 'Inside Sales') : null),
+        x.line ? el('div', { class: 'text-[13px] font-semibold', style: { color: 'var(--text)' } }, 'Today: ' + x.line) : null),
+      el('div', { class: 'flex flex-col items-end shrink-0 tabular-nums', style: { gap: '2px' } },
+        el('span', { class: 'font-bold', style: { fontSize: '13px' } }, x.at),
+        el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'ends ' + md(x.end)))); };
+  return el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...live.map(one));
+}
 function officeCompsLanding() {
   const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
   const depts = admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is'];
