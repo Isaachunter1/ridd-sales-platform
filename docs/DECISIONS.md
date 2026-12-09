@@ -2563,3 +2563,20 @@ Per Isaac: "on golden phone can you include a pacer bar?". Each rep's row shows 
 the $750,000 minimum, with a tick where an even pace through the year puts them today (minimum x share of the year
 gone), and how far ahead or behind that tick they are. Even pace is Claude's reading, not a target Isaac set; a
 seasonal pace would need his monthly weights. The revenue figure and ranking are unchanged.
+
+## 2026-12-09 — Renewals out of every new-sales number; renewals get their own set
+
+Isaac: "one thing with renewals is we want to strip that out from all metrics related to new revenue. They should have
+their own metrics like acv, my %, etc". Asked which of the four numbers that still mixed them in should split, he
+picked all four.
+
+- TV board and scorecard indicators (Inside Sales): sales count, Avg recurring, Signed agreement and Auto Pay % are now
+  new sales only, joining ACV, Multi-year %, Rec mix and Avg initial which already were. This REPLACES the Sep 24
+  reading of Signed agreement as "every agent sale, renewals in". Renewals sit in each drill's Excluded column.
+- Renewals' own numbers: count, revenue, Renewal ACV, Renewal multi-year % (`myBucketOfRenewal`), avg recurring,
+  signed %, auto pay %. TV board: one small line beside the Renewal revenue figure. Scorecard review, Indicators step:
+  a "Renewals · not scored" block. They are never scored.
+- Scorecard effect: the Avg recurring, Signed and Auto Pay bands are scored on new sales only from the first Indicators
+  month (Jan 2027). No saved scorecard changes; no commission math touched.
+- NOT changed: the main Indicators table (all rep types share it; its Auto Pay % and sales count still read every
+  sale), and RIDDMAS, where Isaac said renewals count on some days and not others ("its day specific").

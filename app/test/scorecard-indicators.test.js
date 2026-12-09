@@ -45,12 +45,13 @@ test('a rep month, by the TV board rules', () => {
     crm({ _crmRenewal: true, initial_amount: 0, monthly_amount: 50, revenue_amount: 600 }),                              // renewal
     crm({ sale_kind: 'upsell', revenue_amount: 5000 }), crm({ audit_status: 'cancelled' }), crm({ appt: false }), crm({ rep_id: 'b' }), crm({ created_at: '2026-12-31T12:00:00' })];
   const M = make(pool), s = M.scorecardIndicatorStats('a', '2027-01');
-  assert.equal(s.n, 4);
+  assert.equal(s.n, 3);                       // new sales only: the renewal is counted on its own
   assert.equal(s.avgInitial, 120);            // 100, 60, 200: new sales, one-time in, renewal out
-  assert.equal(Math.round(s.avgMonthly * 100) / 100, 63.33);   // the three plans, renewal in
+  assert.equal(s.avgMonthly, 70);             // the two new plans, renewal out
   assert.equal(s.acv, 850);                   // the two new plans
   assert.equal(s.multiPct, 50); assert.equal(Math.round(s.recMix * 10) / 10, 66.7);
-  assert.equal(s.signedPct, 75); assert.equal(s.autoPayPct, 75);   // every agent sale, one-time and renewal in
+  assert.equal(Math.round(s.signedPct * 10) / 10, 66.7); assert.equal(Math.round(s.autoPayPct * 10) / 10, 66.7);   // new sales, one-time in, renewal out
+  assert.deepEqual([s.renewal.n, s.renewal.revenue, s.renewal.acv, s.renewal.avgMonthly, s.renewal.signedPct, s.renewal.autoPayPct], [1, 600, 600, 50, 100, 100]);   // renewals: their own numbers
   const I = M.scorecardIndicators('a', '2027-01'); assert.ok(I.loaded && I.score > 0 && I.score < 100);
   assert.equal(M.scorecardIndicators('a', '2026-12'), null);                       // not an Indicators month
   assert.equal(M.scorecardIndicators('nobody', '2027-01').score, null);            // no sales: nothing to score

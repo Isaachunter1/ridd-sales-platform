@@ -324,13 +324,21 @@ function openTvBoard() {
     // (tile shows 0%) — house account / 6 Brothers still sit in Excluded.
     // All the lookup logic above stays; flip TV_SIGNED_PAUSED to false to use it.
     const signedOf = (s) => TV_SIGNED_PAUSED ? false : _signedFromData(s);
-    const sgKnown = rowsAgent.filter(s => signedOf(s) != null);
+    // Renewals are out of Signed, Auto Pay and Avg recurring too, and have their own line (per Isaac, Dec 9: renewals
+    // stripped "from all metrics related to new revenue. They should have their own metrics like acv, my %, etc").
+    // This replaces the Sep 24 reading of Signed as every agent sale.
+    const rowsAgentNR = rowsAgent.filter(s => !isRenewal(s)), rowsAgentR = rowsAgent.filter(isRenewal), subsMyR = subsMy.filter(isRenewal);
+    const sgKnown = rowsAgentNR.filter(s => signedOf(s) != null);
     const sgYes = sgKnown.filter(s => signedOf(s) === true), sgNo = sgKnown.filter(s => signedOf(s) === false);
-    const sgExcl = rows.filter(s => isHouse(s) || signedOf(s) == null);
+    const sgExcl = rows.filter(s => isHouse(s) || isRenewal(s) || signedOf(s) == null);
     // No data yet = no number and no color (per Isaac, Oct 16): while the feed is paused the tile reads — in white;
     // the red / green bands come back on their own once real signed data flows.
     const signedPct = TV_SIGNED_PAUSED ? null : sgKnown.length ? sgYes.length / sgKnown.length * 100 : null;
-    const apPool = rowsAgent.filter(s => s._crm);
+    const apPool = rowsAgentNR.filter(s => s._crm);
+    const ren = (() => { const myR = subsMyR.map(s => (typeof myBucketOfRenewal === 'function') ? myBucketOfRenewal(s) : null).filter(Boolean), kn = rowsAgentR.filter(s => signedOf(s) != null), apR = rowsAgentR.filter(s => s._crm);
+      return { n: rowsAgentR.length, acv: subsMyR.length ? rev(subsMyR) / subsMyR.length : null, avgMonthly: subsMyR.length ? subsMyR.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMyR.length : null,
+        multiPct: myR.length ? myR.filter(b => b === 'multi').length / myR.length * 100 : null, signedPct: TV_SIGNED_PAUSED || !kn.length ? null : kn.filter(s => signedOf(s) === true).length / kn.length * 100,
+        autoPay: apR.length ? apR.filter(s => s._crmAutoPay).length / apR.length * 100 : null }; })();
     const ap = apPool.length ? apPool.filter(s => s._crmAutoPay).length / apPool.length : null;   // agent sales only
     // Reps — CRM sellers without an app account rank under their CRM name.
     const agg = new Map();
@@ -356,17 +364,17 @@ function openTvBoard() {
     const goal = goalFor(range);
     return { range, rows, revenue: rev(newRows), newCount: newRows.length, totalRevenue: rev(rows), renewalRevenue: rev(renewRows), renewalCount: renewRows.length, count: rows.length, prior, priorRevenue, priorCount: priorRows.length,
       avgInitial: (typeof meanInitial === 'function') ? meanInitial(rowsAgent) : (subsMy.length ? subsMy.reduce((a, s) => a + (Number(s.initial_amount) || 0), 0) / subsMy.length : 0),   // same Avg Initial as every board (Oct 28): new sales, one-time in, renewals + house out
-      avgMonthly: subsMy.length ? subsMy.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMy.length : 0,   // house account out
+      ren, avgMonthly: subsMyNR.length ? subsMyNR.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMyNR.length : 0,   // house account and renewals out
       avgContract: subsAcv.length ? rev(subsAcv) / subsAcv.length : 0,   // recurring NEW subs — house account, one-time and renewals out
       multiPct: my.length ? multi / my.length * 100 : 0, autoPay: ap, signedPct, recMix: (() => { const nr = rowsAgent.filter(s => !isRenewal(s)); return nr.length ? subsMyNR.length / nr.length * 100 : 0; })(),   /* renewals out (per Isaac, Oct 14) */ reps, offices, latest, goal,
       splits: {
         multi: { yes: subsMyNR.filter(s => (typeof myBucketOf === 'function' ? myBucketOf(s) : null) === 'multi'), no: subsMyNR.filter(s => (typeof myBucketOf === 'function' ? myBucketOf(s) : null) === 'twelve'), excluded: subs.filter(s => isHouse(s) || isRenewal(s)) },
         signed: { yes: sgYes, no: sgNo, excluded: sgExcl },
-        autopay: { yes: apPool.filter(s => s._crmAutoPay), no: apPool.filter(s => !s._crmAutoPay), excluded: rows.filter(s => s._crm && isHouse(s)) },
+        autopay: { yes: apPool.filter(s => s._crmAutoPay), no: apPool.filter(s => !s._crmAutoPay), excluded: rows.filter(s => s._crm && (isHouse(s) || isRenewal(s))) },
         recmix: { yes: subsMyNR, no: rowsAgent.filter(s => isOts(s) && !isRenewal(s)), excluded: rows.filter(s => isHouse(s) || isRenewal(s)) },   // renewals sit in Excluded (per Isaac, Oct 14)
         // Price-point drills (per Isaac): initial ≥ $99 / under, recurring ≥ $59 / under, ACV ≥ $700 / under.
         initial: { yes: subsMy.filter(s => (Number(s.initial_amount) || 0) >= lastResortMin()), no: subsMy.filter(s => (Number(s.initial_amount) || 0) < lastResortMin()), excluded: subs.filter(isHouse) },
-        recurring: { yes: subsMy.filter(s => (Number(s.monthly_amount) || 0) >= 59), no: subsMy.filter(s => (Number(s.monthly_amount) || 0) < 59), excluded: subs.filter(isHouse) },
+        recurring: { yes: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) >= 59), no: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) < 59), excluded: subs.filter(s => isHouse(s) || isRenewal(s)) },
         // ACV (per Isaac): RIDD Account sales and one-time services sit out of the average, in their own column.
         acv: { yes: subsAcv.filter(s => (Number(s.revenue_amount) || 0) >= 700), no: subsAcv.filter(s => (Number(s.revenue_amount) || 0) < 700), excluded: rows.filter(s => isHouse(s) || isOts(s) || isRenewal(s)) },
       } };
@@ -558,7 +566,11 @@ function openTvBoard() {
         // Total and renewal, minimally (per Isaac) — the headline stays NEW.
         el('div', { style: { display: 'flex', gap: '28px', marginTop: '10px', flexWrap: 'wrap' } },
           el('div', {}, eyebrow('Total'), figure(money(d.totalRevenue), 'clamp(16px, 1.4cqw, 22px)', T.ink)),
-          el('div', {}, eyebrow('Renewal'), figure(money(d.renewalRevenue), 'clamp(16px, 1.4cqw, 22px)', T.dim))),
+          el('div', {}, eyebrow('Renewal'), figure(money(d.renewalRevenue), 'clamp(16px, 1.4cqw, 22px)', T.dim)),
+          // The renewals' own numbers, small, beside their revenue.
+          d.ren && d.ren.n ? el('div', { 'data-tv-renewals': '1', style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.06em', color: T.dim, alignSelf: 'flex-end', lineHeight: '1.6' } },
+            [d.ren.n + ' renewal' + (d.ren.n === 1 ? '' : 's'), d.ren.acv != null ? 'ACV ' + money(d.ren.acv) : null, d.ren.multiPct != null ? 'MY ' + pct(d.ren.multiPct) : null, d.ren.avgMonthly != null ? money(d.ren.avgMonthly) + '/mo' : null,
+              d.ren.signedPct != null ? 'signed ' + pct(d.ren.signedPct) : null, d.ren.autoPay != null ? 'auto pay ' + pct(d.ren.autoPay) : null].filter(Boolean).join(' \u00b7 ')) : null),
         el('div', { style: { marginTop: 'auto', paddingTop: '12px' } },
           el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' } },
             eyebrow(d.goal > 0 ? d.range.label + ' goal ' + money(d.goal) : 'No goal set'),
@@ -570,12 +582,12 @@ function openTvBoard() {
         // Multi-year · Rec mix / Signed agreement · Auto pay.
         el('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', minWidth: '0', minHeight: '0', height: '100%', alignItems: 'stretch' } },   // two square cards, full row height
           tile('Avg initial', money(d.avgInitial), 'subscriptions', () => openDrill('Avg initial · ' + money(d.avgInitial), 'Initial $' + lastResortMin() + ' and up', d.splits.initial.yes, 'Initial under $' + lastResortMin() + '', d.splits.initial.no, repNameOf, null, { of: (x) => Number(x.initial_amount) || 0, fmt: money, third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.initial.excluded }, bands: bandCols([...d.splits.initial.yes, ...d.splits.initial.no], (x) => Number(x.initial_amount) || 0, 80, 100, false, money) }), band(d.avgInitial, 80, 100)),
-          tile('Avg recurring', money(d.avgMonthly), 'per month', () => openDrill('Avg recurring · ' + money(d.avgMonthly), 'Recurring $59 and up', d.splits.recurring.yes, 'Recurring under $59', d.splits.recurring.no, repNameOf, null, { of: (x) => Number(x.monthly_amount) || 0, fmt: (n) => money(n) + '/mo', third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.recurring.excluded }, bands: bandCols([...d.splits.recurring.yes, ...d.splits.recurring.no], (x) => Number(x.monthly_amount) || 0, 60, 70, false, (n) => money(n) + '/mo') }), band(d.avgMonthly, 60, 70))),
+          tile('Avg recurring', money(d.avgMonthly), 'per month', () => openDrill('Avg recurring · ' + money(d.avgMonthly), 'Recurring $59 and up', d.splits.recurring.yes, 'Recurring under $59', d.splits.recurring.no, repNameOf, null, { of: (x) => Number(x.monthly_amount) || 0, fmt: (n) => money(n) + '/mo', third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals', rows: d.splits.recurring.excluded }, bands: bandCols([...d.splits.recurring.yes, ...d.splits.recurring.no], (x) => Number(x.monthly_amount) || 0, 60, 70, false, (n) => money(n) + '/mo') }), band(d.avgMonthly, 60, 70))),
         tile('ACV', money(d.avgContract), 'contract value per sale · target $700+', () => openDrill('ACV · ' + money(d.avgContract), 'ACV $700 and up', d.splits.acv.yes, 'ACV under $700', d.splits.acv.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, third: { label: 'Excluded · RIDD Account, 6 Brothers, one-time, renewals', rows: d.splits.acv.excluded }, bands: bandCols([...d.splits.acv.yes, ...d.splits.acv.no], (x) => Number(x.revenue_amount) || 0, 600, 700, false, money) }), band(d.avgContract, 600, 700, false)),   /* green at $700 (per Isaac, Nov 18: "we are fine with a lower ACV"); was green only over $800 */
         tile('Multi-Year %', pct(d.multiPct), '18 mo and up · target 60%+', () => openDrill('Multi-year · ' + pct(d.multiPct), 'Multi-year (18 mo+)', d.splits.multi.yes, '12-month', d.splits.multi.no, repNameOf, null, { of: (x) => Number(x.contract_months) || 0, fmt: (n) => n > 1 ? Math.round(n) + ' MO' : 'ONE-TIME', avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals', rows: d.splits.multi.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.multiPct, 50, 60, false)),   /* green at 60% (per Isaac, Nov 18) */
         tile('Rec mix', pct(d.recMix), 'recurring subs of all sales', () => openDrill('Rec mix · ' + pct(d.recMix), 'Recurring subscriptions', d.splits.recmix.yes, 'One-time services', d.splits.recmix.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.recmix.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.recMix, 80, 90, true)),
-        tile('Signed agreement', d.signedPct == null ? '—' : pct(d.signedPct), 'every agent sale', () => openDrill('Signed agreement · ' + (d.signedPct == null ? '—' : pct(d.signedPct)), 'Signed', d.splits.signed.yes, 'Not signed', d.splits.signed.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, not in FieldRoutes yet', rows: d.splits.signed.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.signedPct, 100, 100)),   // per Isaac: under 100% red, 100% green
-        tile('Auto Pay %', d.autoPay == null ? '—' : pct(d.autoPay * 100), 'of CRM sales', () => openDrill('Auto pay · ' + (d.autoPay == null ? '—' : pct(d.autoPay * 100)), 'On auto pay', d.splits.autopay.yes, 'Not on auto pay', d.splits.autopay.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.autopay.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.autoPay == null ? null : d.autoPay * 100, 100, 100))));   // per Isaac: under 100% red, 100% green
+        tile('Signed agreement', d.signedPct == null ? '—' : pct(d.signedPct), 'new sales', () => openDrill('Signed agreement · ' + (d.signedPct == null ? '—' : pct(d.signedPct)), 'Signed', d.splits.signed.yes, 'Not signed', d.splits.signed.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals, not in FieldRoutes yet', rows: d.splits.signed.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.signedPct, 100, 100)),   // per Isaac: under 100% red, 100% green
+        tile('Auto Pay %', d.autoPay == null ? '—' : pct(d.autoPay * 100), 'of new CRM sales', () => openDrill('Auto pay · ' + (d.autoPay == null ? '—' : pct(d.autoPay * 100)), 'On auto pay', d.splits.autopay.yes, 'Not on auto pay', d.splits.autopay.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals', rows: d.splits.autopay.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.autoPay == null ? null : d.autoPay * 100, 100, 100))));   // per Isaac: under 100% red, 100% green
 
     // Rep drill hero (per Isaac): the picture blown up, the day's numbers big.
     const repHero = (r, rank) => {

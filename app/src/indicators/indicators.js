@@ -12752,7 +12752,7 @@ function scorecardIndicatorScore(stats) {
 // A rep's indicator numbers for one month, by the TV board's own rules (tv-board.js compute()), kept to that rep:
 // sales with the initial pending or serviced, by the day they were created; cancelled / NSF / not payable /
 // reschedule / rejected out; add-on sales and 6 Brothers out of every rate; one-time services out of the plan
-// averages; renewals out of ACV, Multi-year % and Rec mix. Returns null while the FieldRoutes sales set has not
+// averages; renewals out of every number here and listed on their own (`renewal`). Returns null while the FieldRoutes sales set has not
 // loaded, so a score is never worked out (or saved) from half the data.
 const _scIndCache = { pool: null, all: null, by: new Map() };
 function scorecardIndicatorStats(profileId, periodKey) {
@@ -12786,18 +12786,27 @@ function scorecardIndicatorStats(profileId, periodKey) {
     const sn = s.customer_number != null ? snap.get(String(s.customer_number) + '|' + String(s._crmService || s.service_name || '').trim().toLowerCase()) : null;
     return sn ? String(sn.contract_state || 'none') === 'signed' : null;
   };
-  const sg = agent.map(signedOf).filter(x => x != null), ap = agent.filter(s => s._crm);
+  // Renewals are out of every new-sales number and get their own set (per Isaac, Dec 9: "we want to strip that out from
+  // all metrics related to new revenue. They should have their own metrics like acv, my %, etc"; and "All four" to
+  // sales count, Avg recurring, Signed and Auto Pay joining ACV, Multi-year, Rec mix and Avg initial).
+  const sg = agentNR.map(signedOf).filter(x => x != null), ap = agentNR.filter(s => s._crm);
+  const agentR = agent.filter(isRen), subsR = subs.filter(isRen), bucketsR = subsR.map(s => (typeof myBucketOfRenewal === 'function') ? myBucketOfRenewal(s) : null).filter(Boolean);
+  const sgR = agentR.map(signedOf).filter(x => x != null), apR = agentR.filter(s => s._crm);
   const nInit = agent.filter(s => typeof avgInitialEligible === 'function' ? avgInitialEligible(s) : !isRen(s)).length;
   const out = {
-    n: agent.length,
+    n: agentNR.length,
     avgInitial: nInit ? (typeof meanInitial === 'function' ? meanInitial(agent) : mean(agentNR, s => s.initial_amount)) : null,
-    avgMonthly: mean(subs, s => s.monthly_amount),
+    avgMonthly: mean(subsNR, s => s.monthly_amount),
     acv: mean(subsNR, s => s.revenue_amount),
     multiPct: buckets.length ? buckets.filter(b => b === 'multi').length / buckets.length * 100 : null,
     recMix: agentNR.length ? subsNR.length / agentNR.length * 100 : null,
     signedPct: sg.length ? sg.filter(Boolean).length / sg.length * 100 : null,
     autoPayPct: ap.length ? ap.filter(s => s._crmAutoPay).length / ap.length * 100 : null,
-    counts: { sales: agent.length, subs: subs.length, newSubs: subsNR.length, signedKnown: sg.length, crm: ap.length },
+    counts: { sales: agentNR.length, subs: subsNR.length, newSubs: subsNR.length, signedKnown: sg.length, crm: ap.length },
+    // Shown beside the scored set; never scored.
+    renewal: { n: agentR.length, revenue: agentR.reduce((t, s) => t + (Number(s.revenue_amount) || 0), 0), acv: mean(subsR, s => s.revenue_amount), avgMonthly: mean(subsR, s => s.monthly_amount),
+      multiPct: bucketsR.length ? bucketsR.filter(b => b === 'multi').length / bucketsR.length * 100 : null,
+      signedPct: sgR.length ? sgR.filter(Boolean).length / sgR.length * 100 : null, autoPayPct: apR.length ? apR.filter(s => s._crmAutoPay).length / apR.length * 100 : null },
   };
   _scIndCache.by.set(ck, out);
   return out;
@@ -12807,7 +12816,7 @@ function scorecardIndicators(profileId, periodKey) {
   if (!scorecardUsesIndicators(periodKey)) return null;
   let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
   const sc = scorecardIndicatorScore(st && st.n ? st : null);
-  return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null };
+  return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null, renewal: st ? st.renewal : null };
 }
 function computeScorecardScore(card, tpl, periodKey, profileId) {
   if (!card) return null;

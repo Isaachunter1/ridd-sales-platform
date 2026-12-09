@@ -913,7 +913,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         body = [
         el('div', { class: 'flex items-center gap-3', 'data-sc-indicators': '1' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard \u00b7 '
-            + (!I.loaded ? 'sales are still loading' : I.n + ' sale' + (I.n === 1 ? '' : 's') + ' this month'))),
+            + (!I.loaded ? 'sales are still loading' : I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month'))),
           I.score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums', style: { color: scorecardBand(I.score).color } }, fmtScore(I.score, 1))) : null),
         el('div', { class: 'flex flex-col' },
           el('div', { class: 'grid items-center gap-2 pb-1', style: { gridTemplateColumns: cols } }, hd('Indicator'), hd('Target'), hd('This month', true), hd('Score', true)),
@@ -923,6 +923,12 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             el('div', { class: 'text-right' }, x.value == null ? el('span', { class: 'text-xs text-muted-' }, '\u2014')
               : el('span', { class: 'rounded px-1.5 py-0.5 text-xs font-black tabular-nums', 'data-tone': x.tone, style: { background: TONE[x.tone], color: '#FFFFFF' } }, fv(x, x.value))),
             el('div', { class: 'text-xs font-bold tabular-nums text-right' }, x.score != null ? fmtScore(x.score, 1) : '\u2014')))),
+        // Renewals: their own numbers, not part of the score.
+        (I.renewal && I.renewal.n) ? (() => { const R = I.renewal, usd = (v) => v == null ? '\u2014' : '$' + Math.round(v).toLocaleString('en-US'), pc = (v) => v == null ? '\u2014' : (Math.round(v * 10) / 10) + '%';
+          return el('div', { 'data-sc-renewals': '1' }, lab('Renewals \u00b7 not scored'),
+            el('div', { class: 'grid gap-x-4 gap-y-1 text-xs', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' } },
+              ...[['Renewals', String(R.n)], ['Renewal revenue', usd(R.revenue)], ['Renewal ACV', usd(R.acv)], ['Renewal multi-year %', pc(R.multiPct)], ['Avg recurring', usd(R.avgMonthly)], ['Signed agreement', pc(R.signedPct)], ['Auto Pay %', pc(R.autoPayPct)]]
+                .map(([l, v]) => el('div', {}, el('div', { class: 'text-[10px] text-muted-' }, l), el('div', { class: 'font-bold tabular-nums' }, v))))); })() : null,
         el('div', {}, lab('Overview'), noteBox(S.label, 'Where the indicators landed against the targets, what drove them, what we agreed to change\u2026'))]; }
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },
