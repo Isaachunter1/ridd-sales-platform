@@ -206,6 +206,9 @@ test('content calendar: a saved year keeps its shape; a year saved against the o
   assert.deepEqual(C.promo.std.slice(0, 3), ['rodent', '', '']); assert.equal(C.promo.warm.length, CAL.MCC_PERIODS.length);
   const O = CAL._mccNorm({ offers: [{ id: 'rodent-w', free: 'mouse treatment' }, { id: 'x1', free: 'termite inspection' }, { id: 'p', free: '' }], promo: { std: ['rodent-w', 'x1', 'p', 'unknown'] } });
   assert.deepEqual(O.promo.std.slice(0, 4), ['rodent', 'termite', 'pest', '']); assert.equal(O.offers, undefined);
+  // hand-edited ad copy lines are kept as typed; blanks and junk are dropped
+  assert.deepEqual(CAL._mccNorm({ copy: { 'rodent:0:1': { head: '  Mice? $39.  ', price: '' }, 'x': null, 'y': {} } }).copy, { 'rodent:0:1': { head: 'Mice? $39.' } });
+  assert.deepEqual(C.copy, {});
 });
 test('content calendar: the forecast is read into a week and the two weather rules', () => {
   const P = (temps) => temps.flatMap(([hi, lo]) => [{ isDaytime: true, temperature: hi, temperatureUnit: 'F' }, { isDaytime: false, temperature: lo, temperatureUnit: 'F' }]);

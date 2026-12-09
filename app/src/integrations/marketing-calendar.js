@@ -48,6 +48,12 @@ function _mccNorm(C) {
       sats: (Array.isArray(m.sats) ? m.sats : String(m.sat || '').split(',')).map(x => String(x || '').trim()).filter(Boolean), warm: !!m.warm,
       f: row(m.f, m.warm ? MCC_WARM : MCC_STD).map(v => v === '' || codes.includes(v) ? v : '') })),
     promo: { std: pr(C.promo && C.promo.std), warm: pr(C.promo && C.promo.warm) },
+    // Ad copy lines typed over by hand (per Isaac, Dec 8): { '<deal id>': { '<line>': 'text' } }. A deal id is its
+    // bundle and the periods it runs, so an edit belongs to that promotion and no other.
+    copy: (() => { const out = {}, src = C.copy && typeof C.copy === 'object' ? C.copy : {};
+      for (const d in src) { const L = src[d]; if (!L || typeof L !== 'object') continue; const o = {};
+        for (const k in L) { const t = String(L[k] == null ? '' : L[k]).trim(); if (t) o[k] = t; } if (Object.keys(o).length) out[d] = o; }
+      return out; })(),
   };
 }
 function mccCal(year) {
@@ -279,7 +285,19 @@ function mktgCalendarView() {
   const deal = deals.find(d => d.id === state._mccDeal) || deals.find(d => !d.adhoc) || deals[0] || null;
   const copyCard = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-copy': '1' }, ...(() => {
     if (!deal) return [el('div', { class: 'p-4' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'), el('div', { class: 'text-[11px] mt-1', style: muted }, 'No promotions on the calendar yet.'))];
-    const ends = deal.adhoc ? '' : PER[deal.to][2], when = deal.adhoc ? 'launch now' : PER[deal.from][1] + ' – ' + ends, lines = mccAdCopy(C, deal.code, ends, deal.name);
+    const ends = deal.adhoc ? '' : PER[deal.to][2], when = deal.adhoc ? 'launch now' : PER[deal.from][1] + ' – ' + ends;
+    // A launch-early deal keeps its edits by bundle, whichever market opened it.
+    const cid = deal.adhoc ? 'now:' + deal.code : deal.id, mine = (C.copy && C.copy[cid]) || {};
+    const lines = mccAdCopy(C, deal.code, ends, deal.name).map(l => mine[l.k] ? Object.assign({}, l, { auto: l.text, text: mine[l.k], edited: true }) : l);
+    const setLine = (k, v, auto) => edit(n => { n.copy = n.copy || {}; const L = n.copy[cid] = n.copy[cid] || {}; const t = String(v || '').trim();
+      if (!t || t === auto) delete L[k]; else L[k] = t; if (!Object.keys(L).length) delete n.copy[cid]; });
+    const fit = (t) => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; };
+    const cell = (l) => { if (!canEdit) return el('div', { class: 'text-[12px]' }, l.text);
+      const t = el('textarea', { rows: 1, 'data-mcc': 'cp_' + l.k, title: 'Click to edit. Clear it to go back to the written line.', class: 'rounded-md text-[12px]',
+        style: { display: 'block', width: '100%', resize: 'none', overflow: 'hidden', padding: '2px 6px', margin: '-2px -6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12px', lineHeight: '1.45' },
+        oninput: (e) => fit(e.target), onchange: (e) => setLine(l.k, e.target.value, l.edited ? l.auto : l.text),
+        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); } } });
+      t.value = l.text; setTimeout(() => fit(t), 0); return t; };
     const all = deal.name + ' (' + when + ', ' + deal.who + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
     return [
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'),
@@ -292,7 +310,10 @@ function mktgCalendarView() {
           onclick: () => { try { navigator.clipboard.writeText(all).then(() => toast(deal.name + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy deal')),
       el('table', { class: 'w-full text-xs' }, el('tbody', {}, ...lines.map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap align-top', style: Object.assign({ paddingLeft: '16px', paddingRight: '16px', width: '150px' }, muted) }, l.label),
-        el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '16px' } }, l.text)))))]; })());
+        el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, cell(l)),
+        // An edited line says so and can be put back to the written one.
+        el('td', { class: 'py-2 align-top whitespace-nowrap text-right', style: { width: '70px', paddingRight: '16px' } }, l.edited && canEdit
+          ? el('button', { class: 'text-[10px] underline', 'data-mcc-reset': l.k, style: muted, title: 'Back to: ' + l.auto, onclick: () => setLine(l.k, '', l.auto) }, 'Reset') : null)))))]; })());
 
   // ── 4. weather triggers: each market's next 7 days, and whether the weather is ahead of the calendar ──
   const wxCard = (() => {
@@ -304,18 +325,22 @@ function mktgCalendarView() {
     const getCopy = (m, code) => { const row = C.promo[m.warm ? 'warm' : 'std'], runs = mccRuns(row).filter(r => r.id === code), r = runs.find(x => x.to >= nowIdx) || runs[0];
       state._mccDeal = r ? r.id + ':' + r.from + ':' + r.to : 'now:' + code + ':' + m.n; mountApp();
       setTimeout(() => { const c = document.querySelector('[data-mcc-copy]'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0); };
-    const rowOf = (m) => { const k = _mccWxKey(m.n), rec = W.by[k] || {}, w = rec.w || null, F = MCC_FOCUS.find(f => f[0] === m.f[nowIdx]), cur = C.promo[m.warm ? 'warm' : 'std'][nowIdx], trig = mccWxTriggers(w);
+    // Two chips side by side (per Isaac, Dec 8): Template = the focus the calendar has for this time of year;
+    // Weather says = the focus the forecast points to (cold snap → Pest + Rodent, warm stretch → Pest + Mosquito,
+    // neither → Pest). When they differ and the weather is asking for something, Get copy opens that bundle's ad copy.
+    const chip = (F, tip) => el('span', { class: 'rounded-md px-2 py-0.5 font-semibold whitespace-nowrap', title: tip || '', style: { fontSize: '10px', background: F ? F[2] : 'transparent', color: 'var(--text)' } }, F ? F[1] : '—');
+    const FOCUS_OF = { rodent: 'PR', mosquito: 'PM' };
+    const rowOf = (m) => { const k = _mccWxKey(m.n), rec = W.by[k] || {}, w = rec.w || null, F = MCC_FOCUS.find(f => f[0] === m.f[nowIdx]), trig = mccWxTriggers(w)[0] || null;
+      const wCode = trig ? FOCUS_OF[trig.bundle] : 'P', WF = MCC_FOCUS.find(f => f[0] === wCode);
       const says = !MCC_COORDS[k] ? el('span', { style: subtle }, 'No forecast for this market')
         : !w ? el('span', { style: subtle }, W.busy[k] ? 'Loading\u2026' : rec.err ? 'Forecast unavailable' : 'Loading\u2026')
-        : !trig.length ? el('span', { style: subtle }, 'No trigger')
-        : el('span', { class: 'inline-flex items-center gap-2 flex-wrap' }, ...trig.map(r => { const ahead = r.bundle !== cur;
-            return el('span', { class: 'inline-flex items-center gap-1.5', 'data-mcc-trig': k + ':' + r.id }, el('span', { class: 'rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap', title: r.why, style: { background: ahead ? 'rgba(217,119,6,.18)' : 'var(--card-2)', color: 'var(--text)' } }, r.label + ' \u2192 ' + bName(r.bundle)),
-              ahead ? el('button', { class: 'rounded-md border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, title: 'Open the ' + bName(r.bundle).toLowerCase() + ' ad copy for ' + m.n, onclick: () => getCopy(m, r.bundle) }, 'Get copy')
-                : el('span', { class: 'text-[10px]', style: subtle }, 'on the calendar')); }));
+        : el('span', { class: 'inline-flex items-center gap-2 flex-wrap', 'data-mcc-trig': k + ':' + (trig ? trig.id : 'none') },
+            chip(WF, trig ? trig.label + ': ' + trig.why : 'No cold snap and no warm stretch in the next 7 days'),
+            trig && wCode !== m.f[nowIdx] ? el('button', { class: 'rounded-md border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, title: 'Open the ' + bName(trig.bundle).toLowerCase() + ' ad copy for ' + m.n, onclick: () => getCopy(m, trig.bundle) }, 'Get copy') : null);
       return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'py-2 text-xs font-bold whitespace-nowrap', style: { paddingLeft: '16px', paddingRight: '12px' } }, m.n),
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, w ? 'Low ' + deg(w.lo) + ' \u00b7 High ' + deg(w.hi) : '—'),
-        el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, el('span', { class: 'rounded-md px-2 py-0.5 font-semibold', style: { fontSize: '10px', background: F ? F[2] : 'transparent' } }, F ? F[1] : '—'), el('span', { style: Object.assign({ marginLeft: '6px' }, muted) }, cur ? (cur === 'pest' ? 'Pest only' : '+ free ' + bName(cur).toLowerCase()) : 'no offer')),
+        el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, chip(F, PER[nowIdx][0] + ' on the calendar')),
         el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '16px' } }, says)); };
     return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather triggers'),
@@ -323,7 +348,7 @@ function mktgCalendarView() {
         last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
-        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], [PER[nowIdx][0] + ' on the calendar'], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 ' + bName(r.bundle) + ': ' + r.why).join('\n')]].map((h, i) =>
+        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest']].map((h, i) =>
           el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
         el('tbody', {}, ...named.map(rowOf)))));
   })();
