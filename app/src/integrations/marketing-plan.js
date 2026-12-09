@@ -648,7 +648,7 @@ function mktgPlanView() {
       // The whole goal, paid or not: every Office Staff new sale, including channels with no spend (Organic, referrals).
       ...cgroup('New-revenue goal', null, null, [{ label: actMode ? 'goal' : '', vals: C.goal, both: true }, _rvA ? { label: 'Actual \u00b7 all channels', vals: _rvA, act: true, rev: true, cmp: C.goal } : null], { strong: true, band: true, blank: true, tip: 'Every Office Staff new sale, including channels with no spend, against the new-revenue goal' }),
       ...cgroup(actMode ? 'Spend \u00f7 revenue' : 'Spend \u00f7 goal', null, null, [
-        { label: '', vals: C.total.map((t, k) => C.goal[k] > 0 ? t / C.goal[k] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(C.total) / sum(C.goal) : null },
+        // (The Spend ÷ goal row on Projections is gone per Isaac, Dec 9. Actuals keeps Spend ÷ revenue.)
         _spA && _rvA ? (() => { const S = _spA.reduce((a, v) => a + (v || 0), 0), Rv = _rvA.reduce((a, v) => a + (v || 0), 0);
           return { label: '', vals: _spA.map((v, k) => v != null && _rvA[k] > 0 ? v / _rvA[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })() : null], { strong: true, band: true, blank: true })].flat();
   const spendCard = block('Media calendar · ' + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ cTable(heads, [...calRows, ...(totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])]));

@@ -2216,3 +2216,6 @@ Isaac, Dec 9 ("this is the chunk and meat of my entire job right here and I want
 
 ## Media calendar: a Total variable costs row
 Isaac, Dec 9: "can you add a total variable costs row too like you did with total fixed costs." The row sits under the channels and above Left over: Google Local Services plus every channel in the plan, which is total spend less fixed costs. On the built-in 2027 plan it is $2,121,084, so Total fixed costs ($336,000) + Total variable costs = Total spend ($2,457,084), and Total variable costs + Left over ($272,916) = the Media pool ($2,394,000). On Actuals it shows plan, Actual and Difference like the other lines.
+
+## Media calendar: no Spend ÷ goal row
+Isaac, Dec 9: "you can get rid of the spend / goal row." Totals on Projections is now Total spend and New-revenue goal. The marketing spend ÷ new revenue percent is still the lever at the top of the Media Plan box. Actuals keeps its Spend ÷ revenue row.
