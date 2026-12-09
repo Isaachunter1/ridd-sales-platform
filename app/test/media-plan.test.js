@@ -149,6 +149,11 @@ test('competition cost: pools per department, per-rep prizes by headcount, hit r
   assert.equal(K.mkpCompCost(7, 5, { lasriddas: 50, madness: 0 }, 0).m[4], 3840);
   assert.equal(K.mkpCompCost(7, 5, { madness: 0 }, 0).m[2], 0);
   assert.equal(K.mkpCompCost(0, 0, {}, 2).m[1], 2 * K.MKP_STIPEND_MONTH);
+  // a prize typed on the plan replaces the sheet's for that plan only; everything else is as it was
+  const base = K.mkpCompCost(7, 5, {}, 0), ed = K.mkpCompCost(7, 5, { madness: 50 }, 0, { riddtopia: 200, madness: 1200, bogus: 9 });
+  assert.equal(ed.m[0], 200 * 12); assert.equal(base.m[0], 300 * 12); assert.equal(ed.m[2], 1200 * 2 * 0.5); assert.equal(ed.m[4], base.m[4]);
+  assert.deepEqual(ed.list.find(c => c.k === 'madness'), Object.assign({}, base.list.find(c => c.k === 'madness'), { amt: 1200, typed: true, hit: 50, cost: 1200 }));
+  assert.equal(base.list.reduce((t, c) => t + c.cost, 0), base.m.reduce((a, b) => a + b, 0)); assert.equal(base.list.every(c => !c.typed), true);
 });
 
 test('every competition starts the first Monday of its month (2027)', () => {

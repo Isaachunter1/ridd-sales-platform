@@ -377,16 +377,21 @@ const MKP_STIPEND_MONTH = 300;
 // but others we only pay out 50% or so"; 100 when not set, and it applies to prize pools as well as per-rep prizes);
 // stipends = how many annual winners are being paid this year (0–2). booked[i] = the competition whose cost lands in
 // month i (one a month at most).
-function mkpCompCost(isN, loyN, hits, stipends) {
-  const m = Array(12).fill(0), names = Array.from({ length: 12 }, () => []), booked = Array(12).fill(null), H = hits && typeof hits === 'object' ? hits : {};
+// amts = { competition key: its prize for THIS plan } (per Isaac, Dec 9: "click on the competitions here and make edits
+// to the competition budgets from this view"): a per-rep prize or a department pool typed on the plan replaces the
+// sheet's figure for that plan year only; the competition calendar and its rules are not touched. list = every
+// competition as it is costed: the prize, what it is multiplied by, the hit rate and the cost.
+function mkpCompCost(isN, loyN, hits, stipends, amts) {
+  const m = Array(12).fill(0), names = Array.from({ length: 12 }, () => []), booked = Array(12).fill(null), H = hits && typeof hits === 'object' ? hits : {}, A = amts && typeof amts === 'object' ? amts : {}, list = [];
   const hitOf = (k) => H[k] != null && H[k] !== '' ? Math.max(0, Number(H[k]) || 0) : 100;
   for (const c of MKP_COMPS) {
     const depts = c.team === 'both' ? 2 : 1, reps = c.team === 'is' ? isN : c.team === 'loy' ? loyN : isN + loyN, last = c.mo[c.mo.length - 1];
-    m[last] += (c.pool != null ? c.pool * depts : c.per * reps) * hitOf(c.k) / 100; booked[last] = c.k;
+    const pool = c.pool != null, base = pool ? c.pool : c.per, typed = A[c.k] != null && A[c.k] !== '' && isFinite(Number(A[c.k])), amt = typed ? Math.max(0, Number(A[c.k])) : base, mult = pool ? depts : reps, cost = amt * mult * hitOf(c.k) / 100;
+    m[last] += cost; booked[last] = c.k; list.push({ k: c.k, n: c.n, short: c.short, mo: c.mo, pool, base, amt, typed, mult, hit: hitOf(c.k), cost });
     for (const i of c.mo) if (!names[i].includes(c.short)) names[i].push(c.short);
   }
   const st = Math.max(0, Number(stipends) || 0) * MKP_STIPEND_MONTH;
-  return { m: m.map(v => v + st), names, booked, hitOf, stipendMonth: st };
+  return { m: m.map(v => v + st), names, booked, hitOf, stipendMonth: st, list };
 }
 function mktgPlanView() {
   if (typeof mklMonth !== 'function') return el('div', { class: 'card p-6 text-sm' }, 'The Media Plan needs the Marketing metrics.');
@@ -723,7 +728,13 @@ function mktgPlanView() {
       ...cgroup('Marketing spend', null, null, [{ label: '', vals: C.total }], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
       ...(canEdit ? [
         ...cgroup('Wages', null, null, [{ label: '', vals: C.lab.wagesP }], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
-        ...cgroup('Incentives', null, null, [{ label: '', vals: C.lab.incP }], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' })] : [])])));
+        ...cgroup('Incentives', null, null, [{ label: '', vals: C.lab.incP }], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' }),
+        // The two totals that sat at the foot of Wages & incentives (per Isaac, Dec 9: "if these are relevant under the
+        // seasonal curve, move them there"). Here they add the rows above: marketing spend + wages + incentives, the
+        // same basis as the plan CAC on the Pulse tile.
+        ...(() => { const all = MON.map((_, k) => C.total[k] + C.lab.wagesP[k] + C.lab.incP[k]);
+          return [...cgroup('Total acquisition cost', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
+            ...cgroup('Acquisition cost \u00f7 goal', null, null, [{ label: '', vals: all.map((t, k) => C.goal[k] > 0 ? t / C.goal[k] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(all) / sum(C.goal) : null }], { strong: true, band: true, blank: true })]; })()] : [])])));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
@@ -796,7 +807,7 @@ function mktgPlanView() {
     const _roleN = (roles) => (state.allProfiles || []).filter(p2 => p2 && p2.is_active !== false && roles.includes(String(p2.role || ''))).length;
     const isN = _roleN(['rep_office', 'rep_office_lead']), loyN = _roleN(['rep_loyalty', 'rep_loyalty_lead']);
     const _lb = P.labor || {};
-    const CC = mkpCompCost(isN, loyN, _lb.hits, 0);
+    const CC = mkpCompCost(isN, loyN, _lb.hits, 0, _lb.comps);
     const incProj = MON.map((_, i) => LB.incTyped[i] != null ? LB.incTyped[i] : CC.m[i]);
     // Annual competitions are their own section (per Isaac, Dec 1 — in place of a "stipends paid" count): Golden Phone
     // and Loyalty Royalty each pay last year's winner a monthly stipend this year. $300 a month each unless changed;
@@ -850,20 +861,55 @@ function mktgPlanView() {
       started ? cgroup('Reps selling', null, null, [{ label: '10+ sales', vals: repsAct, act: true, f: plain, total: Math.max(0, ...repsAct.map(v => v || 0)) }], { indent: true }) : [],
       ...cgroup('Incentives', null, null, [
         ...pad(actMode ? incAll : incProj, actI, { id: 'labI', tip: 'type to set this month on its own', fn: (i, x) => setLab(L => { L.inc[i] = x; }) }),
-        { label: 'Competitions', vals: CC.names.map(a2 => a2.join(' + ')), total: '', f: (v) => v ? el('span', { class: 'text-[10px]', style: { whiteSpace: 'normal', lineHeight: '1.15', display: 'inline-block' } }, v) : '' },
+        // Each name opens the competition budgets (per Isaac, Dec 9).
+        { label: 'Competitions', vals: MON.map((_, i) => CC.list.filter(c => c.mo.includes(i))), total: '', f: (v) => !Array.isArray(v) || !v.length ? '' : el('span', { class: 'inline-flex flex-col', style: { gap: '1px' } },
+            ...v.map(c => el('button', { class: 'text-[10px] underline text-left', 'data-mkp-comp': c.k, title: c.n + ': ' + usd(c.cost) + '. Click to change its budget.', style: { textDecorationColor: 'var(--border-2)', textUnderlineOffset: '2px', color: c.typed ? 'var(--accent)' : 'var(--text)' }, onclick: () => { state._mkpComps = c.k; mountApp(); } }, c.short))) },
         // Hit rate by competition (per Isaac, Dec 1): a box in the month each competition's cost is booked.
         { label: 'Hit rate', vals: CC.booked.map(k => k ? CC.hitOf(k) : null), total: '', f: (v) => v == null || v === '' ? '' : plain(v) + '%',
           edit: { id: 'labH', fmt: (v) => plain(v) + '%', only: (i) => !!CC.booked[i], tip: 'share of this competition\u2019s full payout you expect to pay (100% = all of it)', fn: (i, x) => setLab(L => { const h = Object.assign({}, L.hits || {}); h[CC.booked[i]] = x; L.hits = h; }) } }],
         { strong: true, band: true, blank: true, tip: 'The set competitions: prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 each competition\u2019s hit rate. A month typed by hand wins. Actual = Spend \u2192 Incentives, read against these plus the annual stipends.' }),
       ...cgroup('Golden Phone', setBox(inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 44, 'Monthly stipend paid this year to LAST year\u2019s Golden Phone winner (Inside Sales). $0 if nobody earned it.'), '/ mo'), null, [{ label: '', vals: MON.map(() => gpAmt) }], { indent: true, blank: true }),
       ...cgroup('Loyalty Royalty', setBox(inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 44, 'Monthly stipend paid this year to LAST year\u2019s Loyalty Royalty winner. $0 if nobody earned it.'), '/ mo'), null, [{ label: '', vals: MON.map(() => lrAmt) }], { indent: true, blank: true }),
+      // On Projections the totals are under the seasonal curve; the card's header already carries the wages and
+      // incentives total. Actuals has no curve card, so its totals stay here.
+      ...(!actMode ? [] : [
       ...cgroup('Total wages & incentives', null, null, pad(laborP, actLab), { strong: true, band: true, blank: true }),
       ...cgroup('Total acquisition cost', null, null, pad(allP, actAll), { strong: true, band: true, blank: true, tip: 'Marketing spend (fixed + variable) plus wages and incentives \u2014 the same basis as CAC $ and CAC % on the Dashboard tiles' }),
       ...cgroup(actMode ? 'Acquisition cost \u00f7 revenue' : 'Acquisition cost \u00f7 goal', null, null, [
         { label: '', vals: allP.map((t, i) => C.goal[i] > 0 ? t / C.goal[i] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(allP) / sum(C.goal) : null },
         started ? (() => { const rv = actOf(allKeys, true), S = actAll.reduce((a, v) => a + (v || 0), 0), R = rv.reduce((a, v) => a + (v || 0), 0);
           return { label: '', vals: actAll.map((v, i) => v != null && rv[i] > 0 ? v / rv[i] : null), act: true, f: (v) => pct(v, 1), total: R > 0 && S > 0 ? S / R : null }; })() : null],
-        { strong: true, band: true, blank: true })].flat();
+        { strong: true, band: true, blank: true })])].flat();
+    // ── Competition budgets (per Isaac, Dec 9: "this is where we will know how much we have available to spend when we
+    // can see the numbers behind it too"). A window over the plan: each competition's prize, what it is multiplied by,
+    // its hit rate and its cost, against the incentives budget (the Incentives percent of the goal). Rebuilt with the
+    // page while it is open, so a change shows at once.
+    { const old = document.querySelector('[data-mkp-comps]'); if (old) old.remove(); }
+    if (state._mkpComps && !actMode) { const overlay = el('div', { class: 'modal-overlay', 'data-mkp-comps': '1' }), close = () => { state._mkpComps = null; overlay.remove(); };
+      overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+      const budget = sum(C.goal) * LB.incPct / 100, planned = sum(incProj) + sum(annualP), left = budget - planned, typedMonths = LB.incTyped.some(v => v != null);
+      const stat = (label, val, color) => el('div', { class: 'flex flex-col', style: { gap: '1px' } }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('span', { class: 'text-base font-black tabular-nums', style: { color: color || 'var(--text)' } }, val));
+      const TH2 = 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', TD2 = 'px-3 py-1.5 text-[12px] tabular-nums whitespace-nowrap';
+      const monthsOf = (c) => c.mo.map(i => MON[i]).join(' \u2013 ');
+      const row = (c) => el('tr', { class: 'border-t', style: Object.assign({ borderColor: 'var(--border)' }, c.k === state._mkpComps ? { background: 'var(--card-2)' } : {}) },
+        el('td', { class: TD2, style: { fontWeight: '700' } }, c.n), el('td', { class: TD2, style: muted }, monthsOf(c)),
+        el('td', { class: TD2 }, el('span', { class: 'inline-flex items-center gap-1.5' }, inp('cmpA_' + c.k, fmt.usd0(c.amt), (x) => setLab(L => { const o = Object.assign({}, L.comps || {}); if (x === c.base) delete o[c.k]; else o[c.k] = x; L.comps = o; }), 70, 'Sheet: ' + fmt.usd0(c.base) + (c.pool ? ' a department' : ' a rep')),
+          el('span', { class: 'text-[10px]', style: muted }, c.pool ? '/ dept' : '/ rep'),
+          c.typed ? el('button', { class: 'text-[10px] underline', style: muted, title: 'Back to ' + fmt.usd0(c.base), onclick: () => setLab(L => { const o = Object.assign({}, L.comps || {}); delete o[c.k]; L.comps = o; }) }, 'reset') : null)),
+        el('td', { class: TD2 }, '\u00d7 ' + c.mult + (c.pool ? ' dept' + (c.mult === 1 ? '' : 's') : ' rep' + (c.mult === 1 ? '' : 's'))),
+        el('td', { class: TD2 }, inp('cmpH_' + c.k, plain(c.hit) + '%', (x) => setLab(L => { const h = Object.assign({}, L.hits || {}); h[c.k] = x; L.hits = h; }), 56, 'Share of the full payout you expect to pay')),
+        el('td', { class: TD2, style: { fontWeight: '800' } }, usd(c.cost)));
+      const modal = el('div', { class: 'card w-full p-0 my-8 overflow-hidden flex flex-col', style: { maxWidth: '860px', maxHeight: 'calc(100vh - 64px)' } },
+        el('div', { class: 'px-5 py-4 flex items-center gap-6 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Competition budgets \u00b7 ' + year), el('span', { class: 'flex-1' }),
+          stat('Incentives budget \u00b7 ' + plain(LB.incPct) + '% of goal', usd(budget)), stat('Planned', usd(planned)), stat(left < 0 ? 'Over' : 'Left to spend', usd(Math.abs(left)), left < 0 ? '#DC2626' : '#15803D'),
+          el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: close }, 'Done')),
+        el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+          el('thead', {}, el('tr', {}, ...['Competition', 'Runs', 'Prize', 'Paid to', 'Hit rate', 'Cost'].map(h => el('th', { class: TH2, style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, h)))),
+          el('tbody', {}, ...CC.list.map(row),
+            el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD2, style: { fontWeight: '700' } }, 'Golden Phone + Loyalty Royalty'), el('td', { class: TD2, style: muted }, 'Jan \u2013 Dec'), el('td', { class: TD2 }, usd(gpAmt + lrAmt) + ' / mo'), el('td', { class: TD2 }, '\u00d7 12 months'), el('td', { class: TD2 }, ''), el('td', { class: TD2, style: { fontWeight: '800' } }, usd(sum(annualP)))),
+            el('tr', { style: { borderTop: '2px solid var(--border-2)', background: 'var(--card-2)' } }, el('td', { class: TD2, colspan: 5, style: { fontWeight: '800' } }, 'Planned'), el('td', { class: TD2, style: { fontWeight: '800' } }, usd(planned)))))),
+        typedMonths ? el('div', { class: 'px-5 py-2 text-[11px]', style: { color: '#B45309', borderTop: '1px solid var(--border)' } }, 'A month of Incentives typed by hand in the table overrides these for that month.') : null);
+      overlay.append(modal); document.body.appendChild(overlay); }
     return block('Wages & incentives \u00b7 ' + year + (actMode ? ' \u00b7 actuals' : ''), '', actMode ? usd(Ds.reduce((a, D) => a + (D ? (D.labor || 0) : 0), 0) || null) : usd(sum(laborP)),
       cTable([th('Cost'), th(''), th(String(year), true)], noCost(rows.filter(Boolean)), [190, 136, 106]));
   })() : null;
@@ -975,8 +1021,8 @@ function mktgPlanView() {
     const roasE = eSpend > 0 && eRev > 0 ? eRev / eSpend : null, acqE = eRev > 0 && eSpend + eLab > 0 ? (eSpend + eLab) / eRev : null, cpjE = eSales > 0 && eSpend + eLab > 0 ? (eSpend + eLab) / eSales : null;
     const roasA = hasS && S > 0 && R > 0 ? R / S : null, xf = (v) => v.toFixed(2) + 'x';
     const tile = (label, big, sub, tone, extra) => el('div', { class: 'rounded-xl border px-3 py-2 flex flex-col', style: { gap: '2px', flex: '1 1 190px', minWidth: '190px', borderColor: 'var(--border)', background: 'var(--card)' } },
-      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-lg font-black tabular-nums', style: { color: tone || 'var(--text)' } }, big),
-      el('div', { class: 'text-[11px] tabular-nums', style: muted }, sub), extra || null);
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-lg font-black tabular-nums', title: typeof sub === 'string' ? sub : '', style: { color: tone || 'var(--text)' } }, big),
+      extra || null);   // the line under each figure is gone (per Isaac, Dec 9); it is the figure's hover text
     const PA = started && hasS && year === today.getFullYear() && typeof spqPlatformAhead === 'function' ? spqPlatformAhead(openYm) : null, aheadNote = PA && PA.ahead >= 1 ? ' \u00b7 + ' + usd(PA.ahead) + ' on Google / Facebook not in QuickBooks yet' : '';
     const labNote = L > 0 ? 'incl. ' + usd(L) + ' wages & incentives' : 'marketing only: no wages entered yet';
     const tiles = el('div', { class: 'flex gap-3 flex-wrap' },
@@ -1015,7 +1061,7 @@ function mktgPlanView() {
           ...items.slice(0, SHOW).map(it => el('div', { class: 'text-[12px] flex items-baseline gap-2' }, el('span', { style: { color: it.tone, fontWeight: '900' } }, '●'), el('span', {}, ...it.text))),
           items.length > SHOW ? el('div', { class: 'text-[11px]', style: muted }, '+ ' + (items.length - SHOW) + ' more, on the Actuals view') : null);
     return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-pulse' },
-      el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Pulse · ' + year), el('span', { class: 'text-[11px]', style: muted }, started ? 'Year to date, against the plan' : 'The plan at a glance')),
+      el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Pulse · ' + year)),
       // The "Off pace, biggest first" list under the tiles is gone (per Isaac, Dec 8); the Actuals view still shows pace line by line.
       tiles, started ? null : list);
   })();
