@@ -202,24 +202,30 @@ function mktgCalendarView() {
         promoRow('std', 'Standard markets', 'The bundle running in every market whose climate is Standard'),
         promoRow('warm', 'Warm markets', 'The bundle running in every market whose climate is Warm')))));
 
-  // ── 3. ad copy: a few ready lines for each promotion on the calendar ──
-  const copyBtn = (text) => el('button', { class: 'rounded-md border px-2 py-0.5 text-[10px] font-semibold shrink-0', style: { borderColor: 'var(--border-2)' }, title: 'Copy this line',
-    onclick: () => { try { navigator.clipboard.writeText(text).then(() => toast('Copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy');
-  const names = (warm) => C.markets.filter(m => !!m.warm === warm && m.n).map(m => m.n);
-  const copyCol = (key, label, warm) => { const runs = mccRuns(C.promo[key]), who = names(warm);
-    return el('div', { class: 'flex flex-col gap-2', style: { flex: '1 1 380px', minWidth: 0 } },
-      el('div', {}, el('div', { class: 'text-xs font-bold' }, label), el('div', { class: 'text-[10px]', style: subtle }, who.length ? who.join(', ') : 'No markets with this climate')),
-      runs.length ? null : el('div', { class: 'text-[11px]', style: muted }, 'No promotions on the calendar yet.'),
-      ...runs.map(r => { const ends = PER[r.to][2], name = mccDealName(r.id, r.from, r.to), lines = mccAdCopy(C, r.id, ends, name);
-        return el('div', { class: 'rounded-lg border p-2.5 flex flex-col', style: { borderColor: 'var(--border)', rowGap: '6px' }, 'data-mcc-copy': key + r.from },
-          el('div', { class: 'flex items-baseline gap-2 flex-wrap' }, el('span', { class: 'text-[11px] font-bold' }, name),
-            el('span', { class: 'text-[10px] tabular-nums', style: muted }, PER[r.from][1] + ' – ' + ends)),
-          ...lines.map(l => el('div', { class: 'flex items-start gap-2' },
-            el('span', { class: 'text-[9px] uppercase tracking-wider font-semibold shrink-0', style: Object.assign({ width: '86px', paddingTop: '3px' }, muted) }, l.label),
-            el('div', { class: 'text-[12px] flex-1', style: { minWidth: 0 } }, l.text), copyBtn(l.text)))); })); };
-  const copyCard = el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('h3', { class: 'text-sm font-bold' }, 'Ad copy'),
-    el('div', { class: 'flex gap-x-6 flex-wrap', style: { rowGap: '16px' } }, copyCol('std', 'Standard markets', false), copyCol('warm', 'Warm markets', true)));
+  // ── 3. ad copy: one deal at a time, picked from a dropdown, as a small table with one Copy for the whole deal ──
+  // (per Isaac, Dec 8: "condense ad copy down to a table with a dropdown of each offer we are doing ... just one
+  // [copy button] for the entire deal"). A deal running on the same dates in Standard and Warm markets is listed once.
+  const deals = []; [['std', 'Standard markets'], ['warm', 'Warm markets']].forEach(([key, who]) => mccRuns(C.promo[key]).forEach(r => {
+    const id = r.id + ':' + r.from + ':' + r.to, hit = deals.find(d => d.id === id);
+    if (hit) hit.who = 'All markets'; else deals.push({ id, code: r.id, from: r.from, to: r.to, who, name: mccDealName(r.id, r.from, r.to) }); }));
+  deals.sort((a, b) => a.from - b.from || a.to - b.to);
+  const deal = deals.find(d => d.id === state._mccDeal) || deals[0] || null;
+  const copyCard = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-copy': '1' }, ...(() => {
+    if (!deal) return [el('div', { class: 'p-4' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'), el('div', { class: 'text-[11px] mt-1', style: muted }, 'No promotions on the calendar yet.'))];
+    const ends = PER[deal.to][2], when = PER[deal.from][1] + ' – ' + ends, lines = mccAdCopy(C, deal.code, ends, deal.name);
+    const all = deal.name + ' (' + when + ', ' + deal.who + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
+    return [
+      el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Ad copy'),
+        el('select', { 'data-mcc': 'deal', class: 'rounded-md border cursor-pointer', title: 'Pick a promotion from the calendar',
+          style: Object.assign({ padding: '0 8px', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', fontWeight: '600', maxWidth: '100%' }, BOX),
+          onchange: (e) => { state._mccDeal = e.target.value; mountApp(); } },
+          ...deals.map(d => el('option', { value: d.id, selected: d.id === deal.id }, d.name + ' · ' + PER[d.from][1] + ' – ' + PER[d.to][2] + ' · ' + d.who))),
+        el('span', { class: 'flex-1' }),
+        el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', 'data-mcc-copyall': '1', style: { borderColor: 'var(--border-2)' }, title: 'Copy every line for this deal',
+          onclick: () => { try { navigator.clipboard.writeText(all).then(() => toast(deal.name + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy deal')),
+      el('table', { class: 'w-full text-xs' }, el('tbody', {}, ...lines.map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+        el('td', { class: 'py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap align-top', style: Object.assign({ paddingLeft: '16px', paddingRight: '16px', width: '150px' }, muted) }, l.label),
+        el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '16px' } }, l.text)))))]; })());
 
   return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, head, grid, copyCard);
 }

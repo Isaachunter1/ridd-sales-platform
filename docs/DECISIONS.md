@@ -2069,3 +2069,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Content Calendar: climate box matches the boxes beside it
 - Per Isaac ("fix box sizes for standard/warm they seem a bit bigger"). The Standard / Warm dropdown was a plain browser select and came out taller and bolder than the market and satellite boxes. It is now the same 28px box with the same 11px type.
+
+## 2026-12-08 — Content Calendar: ad copy is one table with a deal dropdown and one Copy
+- Per Isaac ("condense ad copy down to a table with a dropdown of each offer we are doing. I don't need a copy button for each line item just one for the entire deal"). The two columns of cards are replaced by one small table: a dropdown lists every promotion on the calendar (name, dates, and Standard / Warm / All markets; a deal on the same dates in both climates is listed once), the table shows that deal's lines, and "Copy deal" copies the deal's name, dates and every line.
