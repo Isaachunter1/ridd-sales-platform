@@ -155,6 +155,17 @@ function mccWxSummary(periods) {
     warmDays: t(days).filter(v => v >= MCC_WX_WARM_F).length, coldNights: t(nights).filter(v => v <= MCC_WX_COLD_F).length, days: days.length, nights: nights.length };
 }
 function mccWxTriggers(w) { return w ? MCC_WX_RULES.filter(r => r.test(w)) : []; }
+// Why the weather says what it says, in this week's own numbers (the Why column, per Isaac, Dec 8).
+function mccWxWhy(w) {
+  if (!w) return '';
+  const n = (c, one, many) => c + ' ' + (c === 1 ? one : many), t = mccWxTriggers(w)[0];
+  if (t && t.id === 'cold') return n(w.coldNights, 'night', 'nights') + ' at or below ' + MCC_WX_COLD_F + '\u00b0F this week. Rodents move indoors when nights turn cold.';
+  if (t && t.id === 'warm') return n(w.warmDays, 'day', 'days') + ' at ' + MCC_WX_WARM_F + '\u00b0F or warmer and no cold nights. Mosquitoes are active.';
+  if (w.coldNights === 1) return 'Only 1 night at or below ' + MCC_WX_COLD_F + '\u00b0F. Not a cold snap yet.';
+  if (w.warmDays >= 4) return n(w.warmDays, 'day', 'days') + ' at ' + MCC_WX_WARM_F + '\u00b0F or warmer, but ' + n(w.coldNights, 'night is', 'nights are') + ' still cold. Too early for mosquitoes.';
+  if (w.warmDays > 0) return 'Only ' + n(w.warmDays, 'day', 'days') + ' at ' + MCC_WX_WARM_F + '\u00b0F or warmer. Not a warm stretch yet.';
+  return 'No cold nights and no ' + MCC_WX_WARM_F + '\u00b0F days this week. Nothing seasonal to lead with.';
+}
 // Which calendar period today falls in (February splits at the 15th).
 function mccPeriodNow(d) { const m = d.getMonth(), day = d.getDate(); return m === 0 ? 0 : m === 1 ? (day < 15 ? 1 : 2) : m + 1; }
 const MCC_WX_TTL = 3 * 3600 * 1000, MCC_WX_LS = 'ridd_mcc_wx';
@@ -341,14 +352,15 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-xs font-bold whitespace-nowrap', style: { paddingLeft: '16px', paddingRight: '12px' } }, m.n),
         el('td', { class: 'py-2 text-[11px] tabular-nums whitespace-nowrap', style: { paddingRight: '12px' }, title: w ? w.coldNights + ' night' + (w.coldNights === 1 ? '' : 's') + ' at or below ' + MCC_WX_COLD_F + '\u00b0 \u00b7 ' + w.warmDays + ' day' + (w.warmDays === 1 ? '' : 's') + ' at ' + MCC_WX_WARM_F + '\u00b0 or warmer' : '' }, w ? 'Low ' + deg(w.lo) + ' \u00b7 High ' + deg(w.hi) : '—'),
         el('td', { class: 'py-2 text-[11px] whitespace-nowrap', style: { paddingRight: '12px' } }, chip(F, PER[nowIdx][0] + ' on the calendar')),
-        el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '16px' } }, says)); };
+        el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '12px' } }, says),
+        el('td', { class: 'py-2 text-[11px]', 'data-mcc-why': k, style: Object.assign({ paddingRight: '16px', minWidth: '220px' }, muted) }, mccWxWhy(w))); };
     return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather triggers'),
         el('span', { class: 'flex-1' }),
         last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
-        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest']].map((h, i) =>
+        el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Why']].map((h, i) =>
           el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
         el('tbody', {}, ...named.map(rowOf)))));
   })();
