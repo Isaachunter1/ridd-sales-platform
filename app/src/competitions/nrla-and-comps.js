@@ -3820,12 +3820,29 @@ function viewNrlaPublic() {
     const isFav = (c) => !!(c.favorite || (c.id === 'mystery_box' && state._compFavoriteMystery) || (_cXtra[c.id] && _cXtra[c.id].favorite));
     const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
     // Where a competition stands: live now, else the next time it runs, else the last time it ran.
+    // A year to look at (per Isaac, Dec 9: "its not showing me the past year dropdown option to look at 2026"). The
+    // page opens on the season that is live or coming next; the dropdown goes back to every year a competition has
+    // dates for. A past year shows the dates it really ran; a year with no dates set shows the last ones moved on
+    // 52 weeks a year, marked est.
+    const occOf = (c) => { const cfg = (typeof compScheduleStore === 'function' ? compScheduleStore() : {})[c.id]; if (!cfg || !cfg.start || typeof compOccurrences !== 'function') return [];
+      return compOccurrences(cfg).map(o => ({ start: day0(o.start), end: day0(o.end) })); };
+    const occAll = new Map(landingComps.map(c => [c.id, occOf(c)]));
+    const seasonNow = (() => { const ws = landingComps.map(c => compWindowToday(c.id, now0)).filter(Boolean), live = ws.find(w => w.start <= today0 && today0 <= w.end), next = ws.filter(w => w.start > today0).sort((a, b) => a.start - b.start)[0];
+      return (live || next || { start: today0 }).start.getFullYear(); })();
+    const yearSet = new Set([seasonNow]); occAll.forEach(os => os.forEach(o => yearSet.add(o.start.getFullYear())));
+    const years = [...yearSet].sort((a, b) => b - a);
+    const selYear = years.includes(Number(state._compsYear)) ? Number(state._compsYear) : seasonNow;
     const windowOf = (c) => { if (c.oc && c.occ) return { start: day0(c.occ.start), end: day0(c.occ.end) };
-      return compWindowToday(c.id, now0); };   // live, else the next set, else last year's moved on a year (est.)
+      const os = occAll.get(c.id) || []; if (!os.length) return null;
+      const inYear = os.filter(o => o.start.getFullYear() === selYear); if (inYear.length) return inYear.find(o => o.start <= today0 && today0 <= o.end) || inYear[0];
+      const last = os[os.length - 1], k = selYear - last.start.getFullYear(); if (k <= 0) return null;   // before it ever ran
+      const shift = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 364 * k); return { start: shift(last.start), end: shift(last.end), est: true }; };
     const items = landingComps.map((c, i) => { const w = windowOf(c), live = !!(w && w.start <= today0 && today0 <= w.end), upcoming = !!(w && w.start > today0), done = !!(w && w.end < today0);
       return { c, w, live, upcoming, done, color: compPosterColor(c.id, i), est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
         status: live ? 'LIVE' : upcoming ? 'UPCOMING' : done ? 'FINAL' : '' }; });
-    const heroIt = items.find(x => x.live) || items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] || null;
+    const heroIt = items.find(x => x.live) || (selYear >= seasonNow ? items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] : null) || null;
+    const yearPick = years.length > 1 ? el('select', { 'data-comp-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._compsYear = Number(e.target.value); mountApp(); } },
+      ...years.map(y => el('option', { value: String(y), selected: y === selYear }, String(y)))) : null;
     const onColor = (t, strong) => el('span', { class: 'px-1.5 py-0.5 font-bold whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
     const hero = heroIt ? (() => { const x = heroIt, n = x.live ? 0 : Math.round((x.w.start - today0) / 864e5), total = Math.round((x.w.end - x.w.start) / 864e5) + 1, at = Math.round((today0 - x.w.start) / 864e5) + 1;
       return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: '0' } },
@@ -3842,10 +3859,10 @@ function viewNrlaPublic() {
         title: isFav(x.c) ? '“' + x.c.name + '” is the default everyone lands on. Click to unset.' : 'Make “' + x.c.name + '” the default competition everyone lands on (a running competition still takes priority)',
         onclick: (e) => { e.stopPropagation(); setCompDefault(comps, x.c, !isFav(x.c)); } }, isFav(x.c) ? '★' : '☆') : null);
     wrap.append(el('div', { 'data-comp-landing': repTypeTab, class: 'flex flex-col gap-3', style: { minWidth: '0' } },
-      hero ? eyebrow('01 / ' + (heroIt.live ? 'Live now' : 'Up next') + ' \u00b7 ' + repTypeTab) : null,
+      el('div', { class: 'flex items-center gap-3 flex-wrap' }, eyebrow('01 / ' + (hero ? (heroIt.live ? 'Live now' : 'Up next') : 'All competitions') + ' \u00b7 ' + repTypeTab), el('span', { class: 'flex-1' }), yearPick),
       hero,
-      eyebrow((hero ? '02' : '01') + ' / All competitions' + (hero ? '' : ' \u00b7 ' + repTypeTab)),
-      items.length ? compTimelineRow(items.slice().sort((a, b) => (a.w ? +a.w.start : Infinity) - (b.w ? +b.w.start : Infinity)).map(x => ({ label: x.w ? fmtD(x.w.start) + (x.live ? ' \u00b7 now' : '') : '', at: x.live ? 'now' : x.done ? 'past' : 'next', start: x.w ? x.w.start : null, end: x.w ? x.w.end : null, color: x.color, node: tile(x) })), 118, null, now0)
+      hero ? eyebrow('02 / All competitions') : null,
+      items.length ? compTimelineRow(items.slice().sort((a, b) => (a.w ? +a.w.start : Infinity) - (b.w ? +b.w.start : Infinity)).map(x => ({ label: x.w ? fmtD(x.w.start) + (x.live ? ' \u00b7 now' : '') : '', at: x.live ? 'now' : x.done ? 'past' : 'next', start: x.w ? x.w.start : null, end: x.w ? x.w.end : null, color: x.color, node: tile(x) })), 118, null, selYear >= now0.getFullYear() ? now0 : false)
         : el('div', { class: 'card p-6 text-sm', style: muted }, 'No competitions yet.'),
       // Off-calendar competitions: posters too, on a row of their own (per Isaac, Dec 9). Admins only, as before.
       oneOffs.length && isAdmin ? eyebrow((hero ? '03' : '02') + ' / Off-calendar') : null,

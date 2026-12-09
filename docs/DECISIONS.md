@@ -2467,3 +2467,6 @@ NOT BUILT: freezing the final board under the new rule (the 2026 auto-freeze key
 
 ## 2026-12-09 — Competitions timeline: the star shows before the season too
 Per Isaac ("im not seeing the date rail star on sales reps tab"): when today is before the first card on the rail (Sales Reps out of season), the star sits at the very start of the rail and the first card's dot moves in beside it.
+
+## 2026-12-09 — Sales Rep competitions: a year dropdown
+Per Isaac ("on sales reps its not showing me the past year dropdown option to look at 2026"). The Sales Reps page (and Technicians, once it has competitions) has the same year dropdown as Office Staff, on the right of the first row. It opens on the season that is live or coming next (2027 now) and lists every year a competition has dates for. A past year shows the dates each competition really ran, as FINAL, with no big card; the posters still open each competition's page.
