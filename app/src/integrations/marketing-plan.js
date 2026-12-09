@@ -393,6 +393,25 @@ function mkpCompCost(isN, loyN, hits, stipends, amts) {
   const st = Math.max(0, Number(stipends) || 0) * MKP_STIPEND_MONTH;
   return { m: m.map(v => v + st), names, booked, hitOf, stipendMonth: st, list };
 }
+// The month header of each Media Plan table follows the page down its table (per Isaac, Dec 9: "can you have that
+// header scroll through to variable costs too so I can still see the months"). The tables sit in cards that clip
+// their contents, so a CSS sticky header would only stick inside the card; instead the header row is moved down by
+// however far its table has gone under the bar pinned at the top of the page, and let go at the table's last row.
+// One listener for the page, set up once.
+function _mkpHeadFollow() {
+  if (typeof window === 'undefined' || window._mkpHeadFollowOn) return; window._mkpHeadFollowOn = true;
+  let off = 0, at = 0;
+  const pinned = () => { const now = Date.now(); if (now - at < 1500) return off; at = now; let b = 0;
+    // Walk down from the top of the screen: whatever sits there and is pinned (sticky or fixed) pushes the line down.
+    for (let k = 0; k < 5; k++) { let n = document.elementFromPoint(window.innerWidth / 2, b + 3), hit = null;
+      for (; n && n !== document.body; n = n.parentElement) { if (n.hasAttribute('data-mkp-cal')) { hit = null; break; } const p = getComputedStyle(n).position; if (p === 'sticky' || p === 'fixed') hit = n; }
+      if (!hit || hit.closest('.modal-overlay')) break; const r = hit.getBoundingClientRect(); if (r.bottom <= b + 1 || r.bottom > window.innerHeight * 0.5) break; b = r.bottom; }
+    off = b; return off; };
+  const run = () => { const top = pinned();
+    document.querySelectorAll('[data-mkp-cal] table').forEach(t => { const h = t.tHead; if (!h) return; const r = t.getBoundingClientRect(), d = top - r.top, room = r.height - h.offsetHeight - 30;
+      h.style.transform = d > 0 && room > 0 ? 'translateY(' + Math.round(Math.min(d, room)) + 'px)' : ''; }); };
+  window.addEventListener('scroll', run, { passive: true }); window.addEventListener('resize', () => { at = 0; run(); });
+}
 function mktgPlanView() {
   if (typeof mklMonth !== 'function') return el('div', { class: 'card p-6 text-sm' }, 'The Media Plan needs the Marketing metrics.');
   if (typeof reportingLoadQboSpend === 'function') reportingLoadQboSpend();
@@ -446,10 +465,10 @@ function mktgPlanView() {
       canEdit && !isDefault && year === 2027 ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts every lever, the curve, the LSA plan and the mix back to the spreadsheet’s values', onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Reset to the spreadsheet') : null),
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), 'Office Staff new sales, contract value'),
-      lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Fixed + variable. Budget ' + usd(C.budget)),
       // (Fixed costs / month removed per Isaac, Dec 9 — the fixed lines and their total are in the Media calendar.)
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'For channels with no cost typed'),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
+      lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), 'Fixed + variable. Budget ' + usd(C.budget)),
       lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
       // Wages and incentives as a percent of new revenue (per Isaac, Dec 9: "on the top of the media plan, we need a
       // wages % box and an incentives % box"). His targets: 15% and 1%. Wages is the same setting as the box on the
@@ -574,15 +593,16 @@ function mktgPlanView() {
         : el('td', { class: 'px-3 py-1 text-[11px] whitespace-nowrap', style: Object.assign({ paddingLeft: '28px', fontWeight: '500', color: isAct ? 'var(--text)' : 'var(--text-muted)' }, STK) }, L.label);
       return el('tr', { style: Object.assign({ background: o.band ? bg : undefined }, k === 0 ? { borderTop: (o.band ? '2px' : '1px') + ' solid ' + (o.band || n > 1 ? 'var(--border-2)' : 'var(--border)') } : { borderTop: '1px dotted var(--border)' }) },
         nameTd, k === 0 ? (share || blank(o.blank ? '' : '\u2014')) : blank(''), ycell(), k === 0 ? (cost || blank(o.blank ? '' : '\u2014')) : blank(''), ...L.vals.map(mcell)); }); };
-  // Its table: the year column is on the left, and the month header and the channel column stay put while the rest
-  // scrolls (the card scrolls inside itself once it is taller than most of the screen).
+  // Its table: the year column is on the left; the channel column stays put when the table scrolls sideways, and the
+  // month header follows the page down the table (_mkpHeadFollow).
   const C_W = [146, 106, 90, 90];
   const cTable = (headCells, rows, widths) => { const hs = [...headCells, ...MON.map(m => th(m, true))];
     hs.forEach((h, k) => { h.style.position = 'sticky'; h.style.top = '0'; h.style.zIndex = k === 0 ? '4' : '3'; if (k === 0) h.style.left = '0'; });
-    return el('div', { class: 'scroll-x', 'data-mkp-cal': '1', style: { borderTop: '1px solid var(--border)', maxHeight: '78vh', overflowY: 'auto' } },
+    _mkpHeadFollow();
+    return el('div', { class: 'scroll-x', 'data-mkp-cal': '1', style: { borderTop: '1px solid var(--border)' } },
       el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', tableLayout: 'fixed', width: (W_FIRST + 12 * W_MON) + 'px', minWidth: '100%' } },
         el('colgroup', {}, ...(widths || C_W).map(w => el('col', { style: { width: w + 'px' } })), ...MON.map(() => el('col', { style: { width: W_MON + 'px' } }))),
-        el('thead', {}, el('tr', {}, ...hs)), el('tbody', {}, ...rows.filter(Boolean)))); };
+        el('thead', { style: { position: 'relative', zIndex: 5 } }, el('tr', {}, ...hs)), el('tbody', {}, ...rows.filter(Boolean)))); };
   // Which actuals belong to which plan row.
   const agencyCh = _mkpAgencyCh();
   const firstOf = new Map(); C.rows.forEach((r, j) => { if (r.ch && !firstOf.has(r.ch)) firstOf.set(r.ch, j); });
@@ -705,7 +725,8 @@ function mktgPlanView() {
   // spend buys table so it cleans up the media plan table a bit but then we can still use it"). Its rows are built
   // four columns wide like the other tables, then the fourth is taken out; the three left share the same total width,
   // so the months still line up with the tables above and below.
-  const noCost = (rows) => { rows.forEach(tr => { if (!tr || !tr.cells) return; if (tr.cells.length === 16) tr.deleteCell(3); else if (tr.cells.length === 1 && tr.cells[0].colSpan === 16) tr.cells[0].colSpan = 15; }); return rows; };
+  const dropCols = (rows, idx) => { rows.forEach(tr => { if (!tr || !tr.cells) return; if (tr.cells.length === 16) idx.forEach(k => tr.deleteCell(k)); else if (tr.cells.length === 1 && tr.cells[0].colSpan === 16) tr.cells[0].colSpan = 16 - idx.length; }); return rows; };
+  const noCost = (rows) => dropCols(rows, [3]);
   const spendCard = block('Media calendar · ' + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ cTable(heads.slice(0, 3), noCost([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean)), [190, 136, 106]));   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
   // 1 · Revenue plan
@@ -718,7 +739,9 @@ function mktgPlanView() {
   // slider"): the year sits on the left and there is no extra column at the far right, so it is the calendar's width
   // and its months line up with the calendar's.
   const curveCard = actMode ? null : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
-    cTable([th('Line'), th(''), th(String(year), true), th('')], [
+    // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
+    // ones are taken out and their width goes to the names.
+    cTable([th('Line'), th(String(year), true)], dropCols([
       ...cgroup('Seasonal curve', null, null, [{ label: '', vals: C.curve, f: (v) => pct(v, 1), total: C.curveSum, edit: { id: 'curve', fmt: (v) => (v * 100).toFixed(1) + '%', tip: 'share of the year\u2019s new revenue', fn: (i, x) => edit(n => { n.curve[i] = x; }) } }], { blank: true }),
       curveBad ? el('tr', {}, el('td', { colspan: 16, class: 'px-3 pb-2 text-[11px] font-bold', style: { color: '#DC2626' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' \u2014 it should be 100%.')) : null,
       // The year's goals in one place (per Isaac, Dec 9: "move the totals rows ... under the seasonal curve table so we
@@ -733,8 +756,10 @@ function mktgPlanView() {
         // seasonal curve, move them there"). Here they add the rows above: marketing spend + wages + incentives, the
         // same basis as the plan CAC on the Pulse tile.
         ...(() => { const all = MON.map((_, k) => C.total[k] + C.lab.wagesP[k] + C.lab.incP[k]);
-          return [...cgroup('Total acquisition cost', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
-            ...cgroup('Acquisition cost \u00f7 goal', null, null, [{ label: '', vals: all.map((t, k) => C.goal[k] > 0 ? t / C.goal[k] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(all) / sum(C.goal) : null }], { strong: true, band: true, blank: true })]; })()] : [])])));
+          // (The Acquisition cost ÷ goal row is off for now, per Isaac, Dec 9: "get rid of that row ... I'll add it back
+          // later". It read 52% where the three percents in the box add to 56%, because marketing spend here is what
+          // the channels are given, not the whole budget; the difference is the calendar's Left over.)
+          return cgroup('Total acquisition cost', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + wages + incentives' }); })()] : [])].filter(Boolean), [3, 1]), [300, 132])));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
