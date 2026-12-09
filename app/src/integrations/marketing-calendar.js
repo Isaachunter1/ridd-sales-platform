@@ -140,6 +140,15 @@ const _mccDayLbl = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(
 function mccCustomWhen(x) { const a = _mccDayLbl(x && x.start), b = _mccDayLbl(x && x.end); return a && b ? a + ' \u2013 ' + b : a ? 'from ' + a : b ? 'until ' + b : 'no dates'; }
 // What "Copy deal" puts on the clipboard for one: name, dates, who, then every line that has words.
 function mccCustomText(x) { return (x.name || 'Promotion') + ' (' + mccCustomWhen(x) + ', ' + (x.who || 'All markets') + ')\n' + (x.lines || []).filter(l => String(l.text || '').trim()).map(l => (l.label ? l.label + ': ' : '') + String(l.text).trim()).join('\n'); }
+// The add-ons on a booking, by name (per Isaac, Dec 8: "include an add on column here too"). They come from the app's
+// own sales row for that FieldRoutes subscription: the add-ons sync writes every ticket-item line on it
+// (commission_split, kind 'addon'), whoever is credited; a row the sync has not split yet may still carry addon_names.
+function mccSaleAddons(sale) {
+  if (!sale) return [];
+  const lines = Array.isArray(sale.commission_split) ? sale.commission_split.filter(l => l && l.kind === 'addon' && String(l.name || '').trim()).map(l => String(l.name).trim()) : [];
+  const names = lines.length ? lines : String(sale.addon_names || '').split(' + ').map(x => x.trim()).filter(Boolean);
+  return [...new Set(names)];
+}
 // ── weather triggers ─────────────────────────────────────────────────────────
 // Per Isaac, Dec 8: "I do like the trigger on weather by market. Can you incorporate that with live weather data ...
 // keep it simple but we can at least have a template and if we need to launch in certain markets sooner, we can
@@ -264,7 +273,7 @@ function mccWxLoad(names, force) {
 function openMccDrill(o) {
   const overlay = el('div', { class: 'modal-overlay' }), close = () => overlay.remove();
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-  const modal = el('div', { class: 'card w-full p-0 my-8 overflow-hidden flex flex-col', 'data-mcc-drill': '1', style: { maxWidth: '860px', maxHeight: 'calc(100vh - 64px)' } });
+  const modal = el('div', { class: 'card w-full p-0 my-8 overflow-hidden flex flex-col', 'data-mcc-drill': '1', style: { maxWidth: '980px', maxHeight: 'calc(100vh - 64px)' } });
   overlay.append(modal);
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
   const TH = 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', TD = 'px-3 py-1.5 text-[11px]';
@@ -296,12 +305,12 @@ function openMccDrill(o) {
                 el('td', { class: TD + ' text-right tabular-nums' }, pct(D.cur, D.prev)), el('td', { class: TD + ' text-right tabular-nums' }, D.cur ? D.hit + ' of ' + D.cur : '—')))),
           el('div', { class: 'px-3 pt-4 pb-1 text-[10px] uppercase tracking-wider font-semibold', style: muted }, (isL ? 'Leads' : 'Bookings') + ' in the last 14 days'),
           el('table', { class: 'w-full text-xs', 'data-mcc-drill-list': '1' },
-            el('thead', {}, el('tr', {}, ...(isL ? ['Date', 'Source', 'Phone', 'Booked'] : ['Sold', 'Customer', 'Plan', 'Source', 'Rep', 'Lead it came from']).map(h => el('th', { class: TH + ' text-left', style: muted }, h)))),
+            el('thead', {}, el('tr', {}, ...(isL ? ['Date', 'Source', 'Phone', 'Booked'] : ['Sold', 'Customer', 'Plan', 'Add-ons', 'Source', 'Rep', 'Lead it came from']).map(h => el('th', { class: TH + ' text-left', style: muted }, h)))),
             el('tbody', {}, ...D.list.slice(0, 400).map(x => { if (isL) { const l = x.lead || {}, s = (o.books || []).find(b => b.sale && b.sale._mklLead === l);
                 return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD + ' tabular-nums whitespace-nowrap' }, md(x.d)), el('td', { class: TD }, x.src), el('td', { class: TD + ' tabular-nums whitespace-nowrap' }, phone(l.p)),
                   el('td', { class: TD }, s ? el('span', { style: { color: 'var(--ok)', fontWeight: '700' } }, 'Booked ' + md(s.d) + ' \u00b7 #' + (s.sale.customer_id || '')) : el('span', { style: subtle }, 'Not yet'))); }
               const r = x.sale || {}, L = r._mklLead;
-              return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD + ' tabular-nums whitespace-nowrap' }, md(x.d)), el('td', { class: TD + ' tabular-nums' }, '#' + (r.customer_id || '')), el('td', { class: TD }, r.subscription || '—'), el('td', { class: TD }, x.src),
+              return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD + ' tabular-nums whitespace-nowrap' }, md(x.d)), el('td', { class: TD + ' tabular-nums' }, '#' + (r.customer_id || '')), el('td', { class: TD }, r.subscription || '—'), el('td', { class: TD, 'data-mcc-addons': '1' }, (x.addons || []).length ? x.addons.join(', ') : el('span', { style: subtle }, '—')), el('td', { class: TD }, x.src),
                 el('td', { class: TD }, String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : r.sold_by) : '—'),
                 el('td', { class: TD }, L ? (L.prov || 'Lead') + ' \u00b7 ' + md(L.d) : el('span', { style: subtle }, 'No lead found'))); }))),
           D.list.length > 400 ? el('div', { class: 'px-3 py-2 text-[11px]', style: muted }, 'Showing the newest 400 of ' + D.list.length.toLocaleString() + '.') : null)));
@@ -502,7 +511,8 @@ function mktgCalendarView() {
     // A lead "booked" when a booking traces back to it (the dashboard's link: the person's latest lead on or before the sold date).
     const _bookedLeads = new Set((_sales || []).map(r => r._mklLead).filter(Boolean));
     const _leads = AL && AL.leads ? AL.leads.map(l => ({ d: l.d, market: l.market, src: l.prov === 'Unmapped' ? 'Unmapped source' : l.prov, hit: _bookedLeads.has(l), lead: l })) : null;
-    const _books = _sales ? _sales.map(r => ({ d: String(r.sold_date || '').slice(0, 10), market: r.office_name, src: typeof _mklSaleChannel === 'function' ? _mklSaleChannel(r) : String(r.subscription_source || ''), hit: !!r._mklLead, sale: r })) : null;
+    const _addonBySub = new Map(); for (const x of (state.allSales || [])) { if (!x || x.crm_subscription_id == null || x.sale_kind === 'upsell') continue; const a = mccSaleAddons(x); if (a.length) _addonBySub.set(String(x.crm_subscription_id), a); }
+    const _books = _sales ? _sales.map(r => ({ addons: (r.subscription_id != null && _addonBySub.get(String(r.subscription_id))) || [], d: String(r.sold_date || '').slice(0, 10), market: r.office_name, src: typeof _mklSaleChannel === 'function' ? _mklSaleChannel(r) : String(r.subscription_source || ''), hit: !!r._mklLead, sale: r })) : null;
     const pctTxt = (p) => (p >= 0 ? '+' : '\u2212') + Math.round(Math.abs(p) * 100) + '%', pctCol = (p) => p >= MCC_LEAD_MOVE ? 'var(--ok)' : p <= -MCC_LEAD_MOVE ? '#DC2626' : 'var(--text-muted)';
     mccWxLoad(named.map(m => m.n));
     const deg = (v) => v == null ? '—' : Math.round(v) + '\u00b0';

@@ -162,7 +162,7 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
 
 // ── Content Calendar (Dec 8 2026): the bundle sentence, deadlines, deal names, ad copy and the weather triggers ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccBySource, mccWindows, mccCustomWhen, mccCustomText, MCC_CUSTOM_LINES, mccPeriodNow, MCC_COORDS };')({});
+const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccBySource, mccWindows, mccCustomWhen, mccCustomText, MCC_CUSTOM_LINES, mccSaleAddons, mccPeriodNow, MCC_COORDS };')({});
 test('content calendar: a bundle reads the way it is advertised, at $39', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
   assert.equal(C.price, 39); assert.equal(C.regular, 199);
@@ -289,4 +289,10 @@ test('content calendar: a promotion added by hand keeps its name, dates, audienc
   assert.deepEqual([C.custom[1].start, C.custom[1].who, C.custom[1].lines.length], ['', 'All markets', 0]);   // a date that is not a date is dropped, not guessed
   assert.equal(CAL.mccCustomWhen(C.custom[1]), 'no dates'); assert.equal(CAL.mccCustomWhen({ start: '2027-06-15' }), 'from Jun 15'); assert.equal(CAL.mccCustomWhen({ end: '2027-06-15' }), 'until Jun 15');
   assert.deepEqual(CAL._mccNorm(CAL.MCC_DEFAULT).custom, []); assert.ok(CAL.MCC_CUSTOM_LINES.includes('Headline'));
+});
+test('content calendar: a booking's add-ons are the ticket-item lines on its sale', () => {
+  assert.deepEqual(CAL.mccSaleAddons({ commission_split: [{ kind: 'base', name: 'Pest 4' }, { kind: 'addon', name: 'Rodent' }, { kind: 'fee', name: 'Service fee' }, { kind: 'addon', name: ' Mosquito ' }, { kind: 'addon', name: 'Rodent' }, { kind: 'addon', name: '' }, null], addon_names: 'ignored' }), ['Rodent', 'Mosquito']);
+  assert.deepEqual(CAL.mccSaleAddons({ addon_names: 'Rodent + Carpenter Bee' }), ['Rodent', 'Carpenter Bee']);   // not split yet
+  assert.deepEqual(CAL.mccSaleAddons({ commission_split: [{ kind: 'base', name: 'Pest 4' }] }), []);
+  assert.deepEqual(CAL.mccSaleAddons(null), []);
 });
