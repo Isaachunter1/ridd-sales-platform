@@ -464,7 +464,7 @@ function mktgCalendarView() {
         t.value = v; setTimeout(() => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; }, 0); return t; };
       return [headRow(mccCustomText(x, deal.name, whenOf(deal), deal.loose ? '' : deal.who)),
         el('div', { class: 'px-4 pb-3 flex items-center gap-x-4 gap-y-2 flex-wrap', 'data-mcc-custom': x.id },
-          el('label', { class: 'inline-flex items-center gap-1.5' }, lab('Name'), txt('cn', x.name, (v) => set(c => { c.name = v; }), 260, 'New promotion', 'This is the name in the Promotions dropdowns on the calendar')),
+          el('label', { class: 'inline-flex items-center gap-1.5' }, lab('Rename'), txt('cn', x.name, (v) => set(c => { c.name = v; }), 260, 'New promotion', 'This is the name in the Promotions dropdowns on the calendar')),
           deal.loose && canEdit ? el('span', { class: 'text-[11px]', style: subtle }, 'Pick it on the Promotions rows of the calendar for the months it runs.') : null,
           el('span', { class: 'flex-1' }),
           canEdit ? el('button', { class: 'text-[11px] underline', 'data-mcc-delpromo': '1', style: muted, title: 'Delete this promotion', onclick: () => { const used = C.promo.std.concat(C.promo.warm).filter(v => v === 'c:' + x.id).length;
@@ -500,7 +500,7 @@ function mktgCalendarView() {
     const all = deal.name + ' (' + when + ', ' + deal.who + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
     // Rename a calendar deal ("renditions of winter pest + rodent offers"). Clearing the box puts its own name back.
     const nameRow = deal.adhoc ? null : el('div', { class: 'px-4 pb-3 flex items-center gap-x-3 gap-y-2 flex-wrap', 'data-mcc-namerow': '1' },
-      el('label', { class: 'inline-flex items-center gap-1.5' }, lab('Name'), txt('dn', deal.name, (v) => edit(n => { n.names = n.names || {}; if (!v || v === deal.auto) delete n.names[deal.id]; else n.names[deal.id] = v; }), 260, deal.auto, 'Rename this promotion. Clear the box to go back to ' + deal.auto)),
+      el('label', { class: 'inline-flex items-center gap-1.5' }, lab('Rename'), txt('dn', deal.name, (v) => edit(n => { n.names = n.names || {}; if (!v || v === deal.auto) delete n.names[deal.id]; else n.names[deal.id] = v; }), 260, deal.auto, 'Rename this promotion. Clear the box to go back to ' + deal.auto)),
       (C.names || {})[deal.id] && canEdit ? el('button', { class: 'text-[10px] underline', 'data-mcc-namereset': '1', style: muted, title: 'Back to ' + deal.auto, onclick: () => edit(n => { if (n.names) delete n.names[deal.id]; }) }, 'Reset name') : null);
     return [headRow(all), nameRow,
       el('table', { class: 'w-full text-xs' }, el('tbody', {}, ...lines.map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },

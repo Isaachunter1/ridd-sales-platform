@@ -2152,3 +2152,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Weather and demand: Template and Weather says chips are one size
 - Per Isaac ("make sure these box sizes are the same too"). The Weather says chip sat inside a flex row and came out taller than the Template chip beside it. Both are now a fixed 104 x 22px box with the text centred, whatever they say.
+
+## Content Calendar: the name box under Promotions is labelled "Rename"
+The Promotions card has a dropdown that picks which promotion you are looking at and, under it, a box that changes that promotion's name. Both showed the same words, so the box read as a duplicate. The box is now labelled "Rename" instead of "Name". Nothing else changed.
