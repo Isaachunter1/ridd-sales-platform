@@ -2013,3 +2013,12 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 ## 2026-12-08 — Loyalty card: long status chip no longer squeezes the customer name
 - On a renewal board card, the name and its chips shared one line with no wrapping, so a long chip ("Awaiting FieldRoutes") left the name about one character wide.
 - The name now keeps at least 96px and a chip that does not fit beside it drops to its own line. Layout only; no data or stage logic changed.
+
+## 2026-12-08 — Marketing → Content Calendar (new sub-tab)
+- Per Isaac: the content calendar from his Google Sheet lives in the sales app, under Marketing, with offers he can "plug and play" as the promotions over the months.
+- New file `app/src/integrations/marketing-calendar.js`. Three parts on one page: the calendar (a focus per market per period, February split at the 15th), a Promotions row for Standard markets and one for Warm markets (pick an offer per period), and an Offers library (deal name, lead service, what is free on the first service, optional own price).
+- The offer sentence writes itself in his wording: "Get pest control for $1 (regularly $199) and get a rodent treatment added to your first service free. Offer ends Feb 14." Months in a row on the same offer are one promotion and its deadline is the last day of its last period. The flipped version shows when both halves are a service.
+- Saved with the shared config as admin rule `contentCalendar`, one entry per year, the same way the Media Plan is. No migration. A year with nothing saved shows the built-in calendar and stores nothing until something is changed.
+- Built-in values are what he set on Dec 8: $1 offer price, $199 regular price, 11 markets with their satellites, Destin and Fort Myers warm (termite where the others run rodent). The app's below-minimum check ($39) is NOT changed by this; the calendar is content only.
+- Editing follows the Media Plan: admins edit, and Marketing is already admin-only.
+- Tests added to `app/test/media-plan.test.js` (offer wording, flipped wording, promotion runs and deadlines, saved-shape normalising).
