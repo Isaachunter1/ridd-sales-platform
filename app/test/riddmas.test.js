@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'competitions', 'c
 const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
 const P = new Function(between(src, 'function compPortalSaleKeys', 'function officeCompSales(') + ';return compPortalSaleKeys;')();
 const R = new Function(between(src, 'const OFFICE_COMP_TRAIL_DAYS', 'function officeCompFirstMonday') + between(src, 'const RIDDMAS_IS_TARGETS', '// The live numbers for the page.')
-  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS };')();
+  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue };')();
 const DAYS = R.riddmasDays(new Date(2026, 11, 7)), rc = (n) => n <= 5 ? 25000 : 50000;
 const sale = (o) => Object.assign({ rep: 'a', day: DAYS[0], svc: 'Pest Control', months: 12, rev: 700, init: 99, ren: false, ots: false, pest: true, combo: false, serviced: true, addon: false }, o);
 const run = (rows, today) => R.riddmasScore(rows, ['a'], DAYS, today || '2026-12-31', rc)[0];
@@ -41,4 +41,14 @@ test('an add-on bought through the PestBooker portal is not the rep\'s upsell', 
   const keys = P([{ rep: 'Booker, Pest', customerId: 161462, dateSold: '12/07/2026 05:58:04' }, { rep: 'Hernandez, Sean', customerId: 161462, dateSold: '06/24/2026 09:41:23' }, { rep: 'Hernandez, Sean', customerId: 5, dateSold: '12/07/2026 10:00:00' }], sys, iso);
   assert.ok(keys.has('161462|2026-12-07') && keys.has('161462|2026-12-08') && keys.has('161462|2026-12-06'));   // the portal sale, a day either side
   assert.ok(!keys.has('161462|2026-06-24') && !keys.has('5|2026-12-07'));                                        // a rep's own sales mark nothing
+});
+
+test('a day edited in Settings: renewals in or out is per day, and the defaults read as the card always did', () => {
+  const ren = sale({ ren: true, rev: 1200 }), nw = sale({ rev: 1200 }), all = [ren, nw];
+  const B = R.riddmasBuildTarget, V = R.riddmasValue;
+  assert.equal(V(B({ kind: 'sales', need: 2, renewals: true }), all), 2); assert.equal(V(B({ kind: 'sales', need: 2, renewals: false }), all), 1);
+  assert.equal(V(B({ kind: 'sales', need: 1, over: 1500 }), all), 0); assert.equal(V(B({ kind: 'revenue', need: 2000, renewals: false }), all), 1200); assert.equal(V(B({ kind: 'revenue', need: 2000 }), all), 2400);
+  assert.equal(V(B({ kind: 'service', match: 'ridd package', need: 1 }), [sale({ svc: 'RIDD  Package 4' }), sale({})]), 1); assert.equal(V(B({ kind: 'multiyear', months: 24, need: 1 }), [sale({ months: 18 }), sale({ months: 24 })]), 1);
+  const D = R.riddmasDayDefaults(); assert.equal(D.length, 10); assert.deepEqual(D.map(d => d.rc), [25000, 25000, 25000, 25000, 25000, 50000, 50000, 50000, 50000, 50000]);
+  assert.equal(D[3].renewals, false); assert.equal(R.RIDDMAS_IS_TARGETS[9].money, true); assert.equal(R.RIDDMAS_IS_TARGETS[0].need, 5);
 });

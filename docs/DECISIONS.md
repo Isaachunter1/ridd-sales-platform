@@ -2580,3 +2580,20 @@ picked all four.
   month (Jan 2027). No saved scorecard changes; no commission math touched.
 - NOT changed: the main Indicators table (all rep types share it; its Auto Pay % and sales count still read every
   sale), and RIDDMAS, where Isaac said renewals count on some days and not others ("its day specific").
+
+## 2026-12-09 — RIDDMAS day targets are editable in Settings → Competitions (Inside Sales)
+
+Isaac: "under competition settings can i edit the day metrics? i need a way to change these if we need to update them";
+on renewals in RIDDMAS: "its day specific. some we include renewals, others we dont".
+
+- The ten Inside Sales days are data now (`riddmasDayDefaults`), with an editor under Settings → Competitions: what the
+  day is shown as, what it counts (sales / service sold / multi-year plans / pest or rodent + mosquito / pest initial
+  over / revenue for the day), how many are needed, the detail (dollar floor, service name, months), whether renewals
+  count that day, and the RIDDCOIN. Saved in the shared competition config (`_compExtras.riddmas_days`); "Reset to the
+  original" removes the saved copy.
+- The defaults score exactly as the card did before (tests unchanged and passing). Renewals default to counting on
+  every day except Day 4 ("new sale") and Day 8 (pest initial), which is how they were read already.
+- The card, the daily-target list, the day drill-down and the RIDDCOIN totals all read the saved days.
+- The wording and the rule are separate fields: changing "Shown as" does not change what is counted.
+- NOT done: results are still not frozen, so editing a day that has already passed re-scores it for everyone. Loyalty's
+  days are still text only.

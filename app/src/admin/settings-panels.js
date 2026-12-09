@@ -231,7 +231,7 @@ function adminCompetitionSchedule() {
   return el('div', { class: 'flex flex-col gap-4' },
     el('h2', { class: 'text-lg font-bold' }, 'Competitions'),
     el('div', { class: 'text-[12px] -mt-2', style: { color: 'var(--text-muted)' } }, 'Set each competition\u2019s start and end here once a year \u2014 the boards (Kobe Week, NRLA, Top Gun and the other date-window comps) run on these dates. Spring Cleaning rounds and Last Man Standing comp days are still set on their own boards.'),
-    table, calendar);
+    table, calendar, (typeof riddmasDaysEditor === 'function') ? riddmasDaysEditor() : null);
 }
 
 function adminSlack() {
