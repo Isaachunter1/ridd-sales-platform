@@ -689,7 +689,7 @@ function officeCompDates(c, dept, year) {
 // serviced yet. Sales are the rep's own, by the day they were created, initial pending or serviced, with cancelled /
 // NSF / not payable / reschedule / rejected out (the TV board's pool).
 // HOW EACH TARGET IS READ — Claude's reading of the card wording, flagged to Isaac, not confirmed by him:
-//   1, 9  "5 sales on the day"          every sale, new, renewal or one-time; add-on tickets are not sales
+//   1, 9  "5 sales on the day"          every sale: new, renewal, one-time, and upsells (add-on tickets) — Isaac, Dec 9
 //   2     "Sell a Sentricon"            a sale whose service name has "Sentricon"
 //   3     "2 multi-year agreements"     plans of 18 months or more
 //   4     "1 new sale > $1,000 ACV"     a non-renewal sale with contract value over $1,000
@@ -714,9 +714,10 @@ const RIDDMAS_IS_TARGETS = [
   { need: 5, hit: () => true },
   { need: 4000, money: true, hit: () => true },
 ];
-// What a day's sales add up to: sales that count (add-on tickets are not sales), or on a money day the contract value
-// of everything, add-ons included.
-function riddmasValue(T, all) { return T.money ? all.reduce((t, s) => t + s.rev, 0) : all.filter(s => !s.addon && T.hit(s)).length; }
+// What a day's sales add up to: the sales that count, or on a money day their contract value. An upsell (an add-on
+// ticket) IS a sale (per Isaac, Dec 9: "Upsells count too for a sale" — Jason Borup's upsell on #158225 read 0/5), so
+// it counts on any day whose target it meets.
+function riddmasValue(T, all) { return T.money ? all.reduce((t, s) => t + s.rev, 0) : all.filter(s => T.hit(s)).length; }
 // The ten working days of the competition: Monday to Friday, two weeks, from its start.
 function riddmasDays(start) { const out = []; for (const k of [0, 1, 2, 3, 4, 7, 8, 9, 10, 11]) out.push(officeCompIso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + k))); return out; }
 // rows: [{ rep, day, svc, months, rev, init, ren, ots, pest, combo, serviced, addon }] → per rep, per day:
@@ -754,7 +755,8 @@ function officeCompSales(fromIso, toIso) {
     const ots = s._crm ? (!/sentricon/i.test(svc) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
     return { rep: s.rep_id, day, svc, src: srcOf(s), cust: s.customer_number != null ? String(s.customer_number) : '', custName: String(s.customer_name || ''), addon, ren, ots, months: Number(s.contract_months) || 0, rev: Number(s.revenue_amount) || 0, init: Number(s.initial_amount) || 0,
       pest: !addon && !ren && !pestOut.test(svc), combo: !addon && !ots && /pest|rodent/i.test(svc) && s.customer_number != null && mosq.has(String(s.customer_number) + '|' + day),
-      serviced: s._crm ? !!s._crmServiced : !!(s.crm_serviced_at || /^completed$/i.test(String(s.crm_initial_status || '').trim())) }; });
+      // An add-on ticket goes on an account that is already a customer, so it is not waiting on a first service.
+      serviced: s._crm ? !!s._crmServiced : !!(addon || s.crm_serviced_at || /^completed$/i.test(String(s.crm_initial_status || '').trim())) }; });
   return { loaded: true, rows };
 }
 // Inside Sales reps on a board: everyone active now, plus anyone with an office role who sold inside the window.
@@ -965,7 +967,7 @@ function officeCompsCalendar() {
       const overlay = el('div', { class: 'modal-overlay', 'data-oc-drill-overlay': '1' }), shut = () => { overlay.remove(); document.removeEventListener('keydown', onKey); }, onKey = (e) => { if (e.key === 'Escape' || !overlay.isConnected) shut(); };
       overlay.addEventListener('click', (e) => { if (e.target === overlay) shut(); }); document.addEventListener('keydown', onKey);
       const x = r.cells[drill.i], list = B.sales.filter(v => v.rep === drill.rep && v.day === B.days[drill.i]).sort((a, b) => b.rev - a.rev);
-      const counts = (v) => T.money ? true : (!v.addon && T.hit(v));
+      const counts = (v) => T.money ? true : T.hit(v);
       const dc = '84px minmax(120px, 1.2fr) minmax(140px, 1.6fr) 96px 80px 70px 110px 84px', hd = (t, rt) => el('div', { class: 'text-[10px] uppercase font-bold' + (rt ? ' text-right' : ''), style: Object.assign({ letterSpacing: '.06em' }, muted) }, t);
       const dName = officeCompDay(B.days[drill.i]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
       overlay.append(el('div', { 'data-oc-drill': drill.rep + ':' + drill.i, role: 'dialog', 'aria-modal': 'true', class: 'card w-full max-w-4xl my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)', padding: '6px 4px 8px' } },

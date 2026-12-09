@@ -19,7 +19,8 @@ test('a day is hit once its accounts are serviced, pending while they are only s
   r = run([...five(4, {}), sale({ serviced: false })]); assert.equal(r.cells[0].st, 'pending'); assert.equal(r.rc, 0); assert.equal(r.rcPending, 25000); assert.equal(r.cells[0].v, 5); assert.equal(r.cells[0].vS, 4);
   r = run(five(4, {})); assert.equal(r.cells[0].st, 'miss');
   r = run(five(4, {}), DAYS[0]); assert.equal(r.cells[0].st, 'open'); assert.equal(r.cells[1].st, 'future');   // today is still open; tomorrow has not happened
-  r = run([...five(4, {}), sale({ addon: true })]); assert.equal(r.cells[0].st, 'miss');                         // an add-on ticket is not a sale
+  r = run([...five(4, {}), sale({ addon: true })]); assert.equal(r.cells[0].st, 'hit');                          // an upsell (add-on ticket) is a sale (per Isaac, Dec 9)
+  r = run([sale({ addon: true, svc: 'Mosquito' })], DAYS[0]); assert.equal(r.cells[0].v, 1);
 });
 test('each day reads its own target', () => {
   const on = (i, rows) => run(rows.map(o => sale(Object.assign({ day: DAYS[i] }, o)))).cells[i].st;

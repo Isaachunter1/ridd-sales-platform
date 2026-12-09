@@ -2434,3 +2434,7 @@ Per Isaac ("can you make sure everything from a design perspective lines up? Lik
 
 ## 2026-12-09 — RIDDMAS table: a rep's day opens in a pop-up box
 Per Isaac ("instead of doign a table dropdown do a pop up box instead"): clicking a rep's day opens its sales in a pop-up over the page, not in a panel under the table. Same contents. It closes on the x, a click outside it, or Esc.
+
+## 2026-12-09 — RIDDMAS: an upsell counts as a sale
+Per Isaac ("on day 1 you have jason borup at 0/5. He had ONE upsell, 158225. Upsells count too for a sale"). Add-on tickets (the app's upsell rows) were left out of every count; they now count as sales, on any day whose target they meet (so on "5 sales" every one counts; on the others only if the upsell itself fits, e.g. contract value over $850). An add-on goes on an account that is already a customer, so it is treated as serviced (Claude's reading, not Isaac's words). Day 5 (the Pest or Rodent + Mosquito plan) and Day 8 (pest initial) still need a base plan, not an add-on alone.
+NOT VERIFIED AGAINST LIVE DATA: that the upsell on #158225 now shows for Jason. It will only if that upsell is in the app's sales as his (credited to him by the add-ons sync or logged by him).
