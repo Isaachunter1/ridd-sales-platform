@@ -438,7 +438,10 @@ function mktgCalendarView() {
   // A hand-made promotion that is not on the calendar yet is still listed, so it can be written before it is placed.
   (C.custom || []).forEach(x => { if (!deals.some(d => d.custom === x)) deals.push({ id: 'custom:' + x.id, custom: x, name: x.name || 'New promotion', who: 'not on the calendar yet', loose: true }); });
   const whenOf = (d) => d.loose ? '' : d.adhoc ? 'launch now' : PER[d.from][1] + ' \u2013 ' + PER[d.to][2];
-  const optLabel = (d) => [d.name, whenOf(d), d.who].filter(Boolean).join(' \u00b7 ');
+  // The dropdown shows the name alone (per Isaac, Dec 9: the dates in it were confusing). When and where the picked
+  // promotion runs sits beside the dropdown. Two promotions with the same name keep their dates so they can be told apart.
+  const runsOf = (d) => [whenOf(d), d.who].filter(Boolean).join(' \u00b7 ');
+  const optLabel = (d) => deals.filter(o => o.name === d.name).length > 1 ? [d.name, runsOf(d)].filter(Boolean).join(' \u00b7 ') : d.name;
   // A hand-made promotion stays selected when it is placed on the calendar (its entry changes from loose to a run).
   const _selCustom = (/^custom:(.+)$/.exec(String(state._mccDeal || '')) || [])[1];
   const deal = deals.find(d => d.id === state._mccDeal) || (_selCustom && deals.find(d => d.custom && d.custom.id === _selCustom)) || deals.find(d => !d.adhoc && !d.loose) || deals[0] || null;
@@ -452,7 +455,7 @@ function mktgCalendarView() {
         style: Object.assign({ padding: '0 8px', height: '28px', minHeight: '28px', boxSizing: 'border-box', fontSize: '11px', lineHeight: '16.5px', fontWeight: '600', maxWidth: '100%' }, BOX),
         onchange: (e) => { state._mccDeal = e.target.value; mountApp(); } },
         ...deals.map(d => el('option', { value: d.id, selected: d.id === deal.id }, optLabel(d)))),
-      el('span', { class: 'flex-1' }), addBtn,
+      el('span', { class: 'flex-1 whitespace-nowrap', 'data-mcc-runs': '1', style: Object.assign({ fontSize: '11px' }, muted) }, runsOf(deal)), addBtn,
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', 'data-mcc-copyall': '1', style: { borderColor: 'var(--border-2)' }, title: 'Copy every line for this deal',
         onclick: () => { try { navigator.clipboard.writeText(all).then(() => toast(deal.name + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy deal'));
     const lab = (t) => el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, t);

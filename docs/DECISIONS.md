@@ -2155,3 +2155,6 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## Content Calendar: the name box under Promotions is labelled "Rename"
 The Promotions card has a dropdown that picks which promotion you are looking at and, under it, a box that changes that promotion's name. Both showed the same words, so the box read as a duplicate. The box is now labelled "Rename" instead of "Name". Nothing else changed.
+
+## Content Calendar: the Promotions dropdown lists names only
+Isaac found the dates in the Promotions dropdown confusing (Dec 9). Each entry is now the promotion's name alone. The dates and markets of the one that is picked show once, beside the dropdown. If two promotions share a name, those two keep their dates in the list so they can be told apart.
