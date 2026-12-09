@@ -182,12 +182,12 @@ test('content calendar: months in a row on one bundle are one promotion ending o
 });
 test('content calendar: ad copy always says the price they pay; the saving only rides beside it', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), L = CAL.mccAdCopy(C, 'rodent', 'Feb 14', 'Winter Rodent Deal'), by = Object.fromEntries(L.map(l => [l.k, l.text]));
-  assert.deepEqual(L.map(l => l.k), ['head', 'price', 'offer', 'flip', 'deadline', 'guarantee', 'proof', 'plan', 'cta']);
+  assert.deepEqual(L.map(l => l.k), ['head', 'price', 'offer', 'flip', 'deadline', 'guarantee', 'proof', 'cta']);
   assert.equal(by.head, '$39 pest control + free rodent treatment.');
   assert.equal(by.price, 'Your first service is $39, not $199. That\u2019s $160 off.');
   assert.equal(by.deadline, '$39 ends Feb 14. After that, the first service is $199.');
   assert.equal(by.guarantee, 'If pests come back between visits, so do we. Free.');
-  assert.equal(by.plan, 'A one-time pest service is $199. Start a plan and your first service is $39.');
+  assert.equal(by.plan, undefined);   // no plan vs one-time line: one-times are not promoted
   // every line that names the saving also names the price paid
   L.filter(l => /\$160/.test(l.text)).forEach(l => assert.ok(/\$39/.test(l.text), l.k));
   // Pest only: no free add-on, so no flipped line. No regular price: nothing claims a saving or an "after" price.

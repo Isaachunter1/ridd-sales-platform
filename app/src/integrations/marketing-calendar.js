@@ -136,7 +136,7 @@ function mccAdCopy(C, code, ends, name) {
   if (ends) out.push({ k: 'deadline', label: 'Deadline', text: anchored ? P + ' ends ' + ends + '. After that, the first service is ' + R + '.' : (name || 'This offer') + ' ends ' + ends + '.' });
   out.push({ k: 'guarantee', label: 'Guarantee', text: 'If pests come back between visits, so do we. Free.' });
   out.push({ k: 'proof', label: 'Proof', text: MCC_PROOF });
-  if (anchored) out.push({ k: 'plan', label: 'Plan vs one-time', text: 'A one-time ' + b.lead.replace(/ control$/i, '') + ' service is ' + R + '. Start a plan and your first service is ' + P + '.' });
+  // No "plan vs one-time" line (per Isaac, Dec 9: "I don't want to promote one times").
   out.push({ k: 'cta', label: 'Call to action', text: 'Book online in minutes. See your price before you book.' });
   return out;
 }
@@ -481,22 +481,31 @@ function mktgCalendarView() {
         onclick: () => { try { navigator.clipboard.writeText(all).then(() => toast(deal.name + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy deal'));
     // ── a promotion made by hand: its name and its lines are typed here; where and when it runs is set on the calendar ──
     if (deal.custom) { const x = deal.custom, k = (C.custom || []).indexOf(x), set = (fn) => edit(n => { fn(n.custom[k]); });
-      const ta = (id, v, onSet, ph) => { if (!canEdit) return el('div', { class: 'text-[12px]' }, v || '—');
-        const t = el('textarea', { rows: 1, 'data-mcc': id, placeholder: ph || '', class: 'rounded-md text-[12px]', style: { display: 'block', width: '100%', resize: 'none', overflow: 'hidden', padding: '2px 6px', margin: '-2px -6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12px', lineHeight: '1.45' },
-          oninput: (e) => { e.target.style.height = 'auto'; e.target.style.height = Math.max(22, e.target.scrollHeight) + 'px'; }, onchange: (e) => onSet(e.target.value.trim()), onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); } } });
-        t.value = v; setTimeout(() => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; }, 0); return t; };
+      // Typed words are held until Save (per Isaac, Dec 9), the same as a calendar deal: one Save at the top keeps every
+      // line and label; Enter does the same. Adding or removing a line keeps what was typed first.
+      const CD = state._mccDraft = state._mccDraft || {}, dr = CD['custom:' + x.id] = CD['custom:' + x.id] || {};
+      const shown = x.lines.map((l, i) => ({ label: dr['l' + i] != null ? dr['l' + i] : l.label, text: dr['t' + i] != null ? dr['t' + i] : l.text }));
+      const keep = (c) => { Object.keys(dr).forEach(key => { const i = Number(key.slice(1)); if (c.lines[i]) c.lines[i][key[0] === 't' ? 'text' : 'label'] = String(dr[key]).trim(); delete dr[key]; }); };
+      const saveC = () => { if (Object.keys(dr).length) set(keep); };
+      const saveBtnC = canEdit ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-saveall': '1', title: 'Keep every line as typed', style: { background: 'var(--accent)', color: 'var(--accent-text)', display: Object.keys(dr).length ? '' : 'none' }, onclick: saveC }, 'Save') : null;
+      const typed = (key, was) => (e) => { const v = e.target.value; if (v.trim() === String(was || '')) delete dr[key]; else dr[key] = v; if (saveBtnC) saveBtnC.style.display = Object.keys(dr).length ? '' : 'none'; };
+      const onEnter = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (Object.keys(dr).length) saveC(); else e.target.blur(); } };
+      const ta = (i, ph) => { if (!canEdit) return el('div', { class: 'text-[12px]' }, shown[i].text || '—'); const note = typed('t' + i, x.lines[i].text);
+        const t = el('textarea', { rows: 1, 'data-mcc': 'ct' + i, placeholder: ph || '', class: 'rounded-md text-[12px]', style: { display: 'block', width: '100%', resize: 'none', overflow: 'hidden', padding: '2px 6px', margin: '-2px -6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12px', lineHeight: '1.45' },
+          oninput: (e) => { e.target.style.height = 'auto'; e.target.style.height = Math.max(22, e.target.scrollHeight) + 'px'; note(e); }, onkeydown: onEnter });
+        t.value = shown[i].text; setTimeout(() => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; }, 0); return t; };
       const delBtn = el('button', { class: 'text-[11px] underline', 'data-mcc-delpromo': '1', style: muted, title: 'Delete this promotion', onclick: () => { const used = C.promo.std.concat(C.promo.warm).filter(v => v === 'c:' + x.id).length;
         if (!window.confirm('Delete "' + (x.name || 'this promotion') + '"? Its lines go with it' + (used ? ', and it comes off the ' + used + ' calendar slot' + (used === 1 ? '' : 's') + ' it is on.' : '.'))) return; state._mccDeal = null;
         edit(n => { n.custom.splice(k, 1); ['std', 'warm'].forEach(g => { n.promo[g] = n.promo[g].map(v => v === 'c:' + x.id ? '' : v); }); }); } }, 'Delete promotion');
-      return [headRow(mccCustomText(x, deal.name, whenOf(deal), deal.loose ? '' : deal.who), x.lines),
+      return [headRow(mccCustomText(Object.assign({}, x, { lines: shown }), deal.name, whenOf(deal), deal.loose ? '' : deal.who), shown, saveBtnC),
         el('table', { class: 'w-full text-xs' }, el('tbody', {},
           ...x.lines.map((l, i) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
             el('td', { class: 'py-2 align-top', style: { paddingLeft: '16px', paddingRight: '10px', width: '170px' } }, canEdit
-              ? el('input', { type: 'text', value: l.label, 'data-mcc': 'cl' + i, placeholder: 'Line', class: 'rounded-md', style: { width: '100%', border: '1px solid transparent', background: 'transparent', color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600', letterSpacing: '.08em', textTransform: 'uppercase', padding: '2px 4px', margin: '-2px -4px' }, onchange: (e) => set(c => { c.lines[i].label = e.target.value.trim(); }) })
+              ? el('input', { type: 'text', value: shown[i].label, 'data-mcc': 'cl' + i, placeholder: 'Line', class: 'rounded-md', style: { width: '100%', border: '1px solid transparent', background: 'transparent', color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600', letterSpacing: '.08em', textTransform: 'uppercase', padding: '2px 4px', margin: '-2px -4px' }, oninput: typed('l' + i, l.label), onkeydown: onEnter })
               : el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, l.label)),
-            el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, ta('ct' + i, l.text, (v) => set(c => { c.lines[i].text = v; }), 'Type this line')),
-            el('td', { class: 'py-2 align-top text-right', style: { width: '50px', paddingRight: '16px' } }, canEdit ? el('button', { class: 'px-1', style: Object.assign({ fontSize: '11px' }, subtle), title: 'Remove this line', onclick: () => set(c => { c.lines.splice(i, 1); }) }, '\u2715') : null))),
-          canEdit ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-4 py-2', colspan: 3, 'data-mcc-custom': x.id }, el('span', { class: 'flex items-center' }, el('button', { class: 'text-[11px] font-semibold underline', 'data-mcc-addline': '1', style: { color: 'var(--accent)' }, onclick: () => set(c => { c.lines.push({ label: '', text: '' }); }) }, '+ Add a line'), el('span', { class: 'flex-1' }), delBtn))) : null))]; }
+            el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, ta(i, 'Type this line')),
+            el('td', { class: 'py-2 align-top text-right', style: { width: '50px', paddingRight: '16px' } }, canEdit ? el('button', { class: 'px-1', style: Object.assign({ fontSize: '11px' }, subtle), title: 'Remove this line', onclick: () => set(c => { keep(c); c.lines.splice(i, 1); }) }, '\u2715') : null))),
+          canEdit ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-4 py-2', colspan: 3, 'data-mcc-custom': x.id }, el('span', { class: 'flex items-center' }, el('button', { class: 'text-[11px] font-semibold underline', 'data-mcc-addline': '1', style: { color: 'var(--accent)' }, onclick: () => set(c => { keep(c); c.lines.push({ label: '', text: '' }); }) }, '+ Add a line'), el('span', { class: 'flex-1' }), delBtn))) : null))]; }
     const ends = deal.adhoc ? '' : PER[deal.to][2], when = whenOf(deal);
     // A launch-early deal keeps its edits by bundle, whichever market opened it.
     const cid = deal.adhoc ? 'now:' + deal.code : deal.id, mine = (C.copy && C.copy[cid]) || {};
