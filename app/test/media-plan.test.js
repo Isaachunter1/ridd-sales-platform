@@ -250,6 +250,9 @@ test('content calendar: lead demand is the last 14 days against the 14 before, r
   // satellites count with their market; a small base gives a count and no percentage
   const C = CAL.mccLeadTrend(leads, ['Charleston', 'Savannah'], today); assert.equal(C.cur, 3); assert.equal(C.pctPrev, null); assert.equal(C.rel, null);
   assert.equal(CAL.mccLeadTrend(leads, ['Joplin'], today).any, false);
+  // the office named in the lead's source wins over the office its ZIP belongs to; no source office falls back to the ZIP's
+  const src = [{ d: iso(1), office: 'RALEIGH', srcOffice: 'Fort Myers' }, { d: iso(2), office: null, srcOffice: 'Fort Myers' }, { d: iso(3), office: 'Fort Myers', srcOffice: null }];
+  assert.equal(CAL.mccLeadTrend(src, ['Fort Myers'], today).cur, 3); assert.equal(CAL.mccLeadTrend(src, ['Raleigh'], today).cur, 0);
   assert.equal(CAL.mccLeadTrend(null, ['Raleigh'], today), null);
 });
 test('content calendar: the suggestion reads the template, the weather and the leads together', () => {

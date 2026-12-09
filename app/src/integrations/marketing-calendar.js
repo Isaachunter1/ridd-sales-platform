@@ -185,7 +185,10 @@ function mccLeadTrend(leads, names, today) {
   const day = (off) => { const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const W = { cur: [day(MCC_LEAD_DAYS - 1), day(0)], prev: [day(2 * MCC_LEAD_DAYS - 1), day(MCC_LEAD_DAYS)] };
   const n = { cur: 0, prev: 0 }, all = { cur: 0, prev: 0 }; let any = false;
-  for (const l of leads) { if (!l || !l.d) continue; const mine = want.has(_mccWxKey(l.office)); if (mine) any = true;
+  // A lead's market: the office named in its Pest AI source ("Facebook | Raleigh") when there is one, else the office
+  // its ZIP belongs to. The source comes first because a ZIP with no customers yet belongs to no office, which hides
+  // leads in new markets (per Isaac, Dec 8: "channel | Office and you're looking at the offices?").
+  for (const l of leads) { if (!l || !l.d) continue; const mine = want.has(_mccWxKey(l.srcOffice || l.office)); if (mine) any = true;
     for (const k in W) if (l.d >= W[k][0] && l.d <= W[k][1]) { all[k]++; if (mine) n[k]++; } }
   const pct = (a, b) => b >= MCC_LEAD_MIN_BASE ? (a - b) / b : null;
   const pctPrev = pct(n.cur, n.prev), pctAll = pct(all.cur, all.prev);

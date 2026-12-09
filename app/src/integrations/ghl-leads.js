@@ -245,7 +245,10 @@ function ghlLeads() {
     // lead we bought from the vendor — our ad spend didn't produce it.
     else if (la && la !== GHL_NOT_LEAD && !(own && own !== GHL_NOT_LEAD && paid.has(own) && !AD_PROVIDERS.includes(own) && AD_PROVIDERS.includes(la))) { credit = la; how = 'last touch'; }
     if (!credit) credit = own || 'Unknown';
-    leads.push({ d: r[0], mi: Number(r[0].slice(5, 7)) - 1, y: r[0].slice(0, 4), prov: credit, own: own || 'Unknown', how, office: zipOff.get(r[6]) || null, p: r[4], e: r[5], t: r[7] || '' });
+    // srcOffice: the office named in the source label itself ("Facebook | Raleigh", Pest AI's Nov 19 naming), when it
+    // has one. Carried for the Content Calendar's lead count only (Dec 8); `office` (by ZIP) is unchanged everywhere else.
+    const _so = (i) => { const t = i >= 0 ? String(lab[i] || '') : '', k = t.lastIndexOf('|'); return k >= 0 ? t.slice(k + 1).trim() : ''; };
+    leads.push({ d: r[0], mi: Number(r[0].slice(5, 7)) - 1, y: r[0].slice(0, 4), prov: credit, own: own || 'Unknown', how, office: zipOff.get(r[6]) || null, srcOffice: _so(r[3]) || _so(r[1]) || null, p: r[4], e: r[5], t: r[7] || '' });
   });
   const out = { leads, notLead, people: nextId, phones: byPhone, emails: byEmail };
   state._ghlMemo = { rows: G.rows, opps: G.opps, sig, zipOff, subs, out };

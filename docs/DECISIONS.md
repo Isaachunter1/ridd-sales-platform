@@ -2112,3 +2112,8 @@ Per Isaac. The address line is the underlined address alone, on Renewals and Pro
 
 ## 2026-12-08 — Content Calendar grid: market, satellite and climate boxes match the month cells
 - Per Isaac ("have the office, satellite, and climate boxes match the monthly promo boxes. It will give us a bit more room and also just look cleaner"). The three boxes are now the same box as the month cells: 21px tall, the same type size and weight. Their columns are narrower (124 / 108 / 66px), which gives the 13 month columns about 4px more each, and rows are shorter.
+
+## 2026-12-08 — Content Calendar leads: the office named in the Pest AI source comes first
+- Isaac asked whether the lead count was matched on the GoHighLevel source ("channel | Office"). It was not: a lead's office came only from its ZIP (the office with the most FieldRoutes customers in that ZIP), so a lead in a ZIP with no customers yet, common in new markets, belonged to no market.
+- The Content Calendar's lead count now takes the office from the lead's source label when it names one (the text after the last "|", last attribution first, then the contact source), and falls back to the ZIP's office. Leads from before Pest AI's Nov 19 rename have no office in the label and still go by ZIP.
+- Only the calendar reads the new `srcOffice` field. The Marketing dashboard, CAC and every other lead-by-office number still use the ZIP office, unchanged.
