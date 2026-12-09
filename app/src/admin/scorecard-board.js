@@ -78,7 +78,10 @@ function meetingMonthStatus(profileId, ym) {
     let st;
     if (hit && (ym < MEETING_MET_FROM || met)) st = 'done';
     else if (ym < curYm) st = 'missed';
-    else if (ym > curYm) st = 'upcoming';
+    // Next month can be logged early: its review scores the month we are in (per Isaac, Dec 9: "they can technically
+    // audit scores in january for december IN december"; then "im still not seeing the option to log like the prior
+    // months"). It reads as due, never late. Anything further out is still a dash.
+    else if (ym > curYm) st = ym === _scbShift(curYm, 1) ? 'due' : 'upcoming';
     else st = dom > due ? 'late' : 'due';
     out[kind] = { st, m: hit, met, due, daysLate: st === 'late' ? dom - due : 0 };
   }

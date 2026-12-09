@@ -2563,3 +2563,156 @@ Per Isaac: "on golden phone can you include a pacer bar?". Each rep's row shows 
 the $750,000 minimum, with a tick where an even pace through the year puts them today (minimum x share of the year
 gone), and how far ahead or behind that tick they are. Even pace is Claude's reading, not a target Isaac set; a
 seasonal pace would need his monthly weights. The revenue figure and ranking are unchanged.
+
+## 2026-12-09 — Renewals out of every new-sales number; renewals get their own set
+
+Isaac: "one thing with renewals is we want to strip that out from all metrics related to new revenue. They should have
+their own metrics like acv, my %, etc". Asked which of the four numbers that still mixed them in should split, he
+picked all four.
+
+- TV board and scorecard indicators (Inside Sales): sales count, Avg recurring, Signed agreement and Auto Pay % are now
+  new sales only, joining ACV, Multi-year %, Rec mix and Avg initial which already were. This REPLACES the Sep 24
+  reading of Signed agreement as "every agent sale, renewals in". Renewals sit in each drill's Excluded column.
+- Renewals' own numbers: count, revenue, Renewal ACV, Renewal multi-year % (`myBucketOfRenewal`), avg recurring,
+  signed %, auto pay %. TV board: one small line beside the Renewal revenue figure. Scorecard review, Indicators step:
+  a "Renewals · not scored" block. They are never scored.
+- Scorecard effect: the Avg recurring, Signed and Auto Pay bands are scored on new sales only from the first Indicators
+  month (Jan 2027). No saved scorecard changes; no commission math touched.
+- NOT changed: the main Indicators table (all rep types share it; its Auto Pay % and sales count still read every
+  sale), and RIDDMAS, where Isaac said renewals count on some days and not others ("its day specific").
+
+## 2026-12-09 — RIDDMAS day targets are editable in Settings → Competitions (Inside Sales)
+
+Isaac: "under competition settings can i edit the day metrics? i need a way to change these if we need to update them";
+on renewals in RIDDMAS: "its day specific. some we include renewals, others we dont".
+
+- The ten Inside Sales days are data now (`riddmasDayDefaults`), with an editor under Settings → Competitions: what the
+  day is shown as, what it counts (sales / service sold / multi-year plans / pest or rodent + mosquito / pest initial
+  over / revenue for the day), how many are needed, the detail (dollar floor, service name, months), whether renewals
+  count that day, and the RIDDCOIN. Saved in the shared competition config (`_compExtras.riddmas_days`); "Reset to the
+  original" removes the saved copy.
+- The defaults score exactly as the card did before (tests unchanged and passing). Renewals default to counting on
+  every day except Day 4 ("new sale") and Day 8 (pest initial), which is how they were read already.
+- The card, the daily-target list, the day drill-down and the RIDDCOIN totals all read the saved days.
+- The wording and the rule are separate fields: changing "Shown as" does not change what is counted.
+- NOT done: results are still not frozen, so editing a day that has already passed re-scores it for everyone. Loyalty's
+  days are still text only.
+
+## 2026-12-09 — Scorecards: next month can be logged, not just looked at
+
+Isaac: "did we fix the scorecards for january 2027 im still not seeing the option to log like the prior months". The
+earlier change only added next month to the picker; every meeting cell in a future month was still drawn as a dash.
+Next month's cells now read as due ("+ Log" and the meeting date box), never late. Months further out stay a dash.
+No score or stored scorecard changed.
+
+## 2026-12-09 — Scorecard: click a metric for what is behind it; the call process as a rail
+
+Isaac: "when we are on this screen allow us to click into the options and see the details for each metric", and "a view
+on call audits kind of like the date rail that shows the steps of the call process such as investigation,
+introduction, etc, and conditional color format red to yellow to green the steps they did well and did poor on".
+
+- On the scorecard pop-up every metric row opens in place: Close % / Save % (sold, qualified or saves, cancels, the
+  calculated rate, any typed-over rate, the zone, the score and the zone table), Call Audits and Accuracy (each audit:
+  date, call or account, score, notes; the name opens that audit read-only), Indicators (each indicator against its
+  target), Attendance (the counts that were already there). Read-only; no score changed.
+- The call process rail (`callAuditStepScores`, `callAuditRail`): one dot per step of the script, red at 0% through
+  yellow to green at 100%, hollow when nothing on that step was graded. A step's % is points earned over points graded
+  on that step (N/A lines left out, as in the call score). It is at the top of the Call Audit sheet, moving as lines
+  are graded, and in the scorecard's Call Audits detail across the month's audited calls.
+
+## 2026-12-09 — TV board: leaderboard on new revenue by default; the revenue card steps new → total → renewal
+
+Isaac: "on the tv display can we have the default to be new revenue only? and then if they click on that top revenue
+tab it changes to total revenue or renewal revenue".
+
+- The leaderboard used to rank on everything a rep sold (new + renewal). It now ranks on NEW revenue by default, with
+  the sale count and the rep's drill-down limited to the same sales. A rep with only renewals is not on the default list.
+- Clicking the revenue card steps the headline and the leaderboard together: new → total → renewal → new
+  (`state._tvRevMode`; back to new on every load). The two views not on show stay as small figures under the headline.
+- The card's old click (new revenue by office) is now a small "By office" button on it.
+- The goal bar always measures new revenue against the goal; the prior-period comparison shows on the new view only.
+
+## 2026-12-09 — TV board: revenue by source, a third view in the revenue card's slot
+
+Isaac: "Can we have a third table that populates here on click that shows the revenue by source?". In the card's slot:
+"By office" opens new revenue by office (as before); a click on that opens revenue by source; a click on that goes back
+to the revenue card. Each source row is every sale in the window under that source's own name (the app's source, else
+the FieldRoutes subscription source), with its sale count; renewal sources are marked. Nothing is merged or renamed,
+and no attribution rule changed.
+
+## 2026-12-09 — TV board: By office and By source buttons, top right of the revenue card
+
+Isaac: "move the by office in the top right underneath the sales breakdown and then add a second by source button there
+too". Both buttons sit under the sales count; each opens its own table, and a click on either table goes back to the
+revenue card (the office table no longer leads on to the source table).
+
+## 2026-12-09 — TV board, by source: "No source" in red
+
+Isaac: "flag no source as red here cause we shouldnt have any as no source". The No source row's name, figure and bar
+are red. What is in it today (Dec 9, the app's own sales rows): mostly add-on tickets (upsell rows), which are logged
+without a source, plus a couple of sales not yet given one. Nothing was re-sourced.
+
+## 2026-12-09 — TV board: click a source or office for its sales; Back button; NO SOURCE in Latest sales
+
+Isaac: "if we have the source pulled up, i need to be able to click in to these. Which means we cant click on the table
+to toggle ... we need a back button instead", and "under latest sales we also need to flag no source here in red just
+like we do when add ons arent assigned".
+
+- A row on the by-source or by-office table opens the sales behind it (the same sales pop-up a rep's row opens),
+  largest first. The table itself no longer goes back on a click; a "← Back" button, top right, does.
+- Latest sales: a sale with no source reads NO SOURCE in red where the source goes (add-on tickets included, since
+  they carry no source today).
+- A rep's name in a drill-down now falls back to their profile when they are not on the leaderboard for the revenue
+  view on show (it read "Rep").
+
+## 2026-12-09 — Competitions are rounded like the rest of the app
+
+Isaac: "on these competitions we still have some sharp edges instead of rounded off edges can you make sure we fix
+those across the app? I think we should probably do that for the competition cards/posters too ... everything should
+be rounded". The competitions pages were drawn square on purpose (the poster look, Dec 9 earlier). That is reversed:
+posters, heroes and panels take the app's 12px, tables and podium cards 10px, buttons / inputs / toggles 8px, chips are
+pills. Done by removing the square-corner rule for the plain boards, swapping the inline square corners in
+competitions.js and nrla-and-comps.js for the app's radius variables, and a short block at the end of app.css.
+The TV board keeps its own look (it was not asked about).
+
+## 2026-12-09 — RIDDMAS, Loyalty: the day-by-day table, from RevHawk saves and FieldRoutes
+
+Isaac: "lets take a look at the riddmas competition for loyalty and lets build the table out for that. We should be
+able to pull in the metrics from either rev hawk or or field routes."
+
+HIS RULINGS (asked the same day):
+- A save is every RevHawk save marked qualified, on the day of the call ("every qualified save. I can raise the metrics
+  if needed which i should be able to edit in settings for competitions").
+- Save % is the scorecard's math for the one day: saves ÷ (saves + subscriptions that rep cancelled that day).
+  Out-of-contract save % uses out-of-contract saves and out-of-contract cancels only.
+- "1 upsell / inside sale" is renamed "1 upsell / new sale": an add-on or a new sale.
+- Extend the existing save-rate server job rather than add a new one.
+
+WHAT WAS BUILT
+- SERVER (his review path, he deploys): `loyalty-save-rates` also runs `fetchSaveDays.sql` and writes
+  `app_settings.save_rates.days` = per day, per rep: saves, saved ARR and cancels, in and out of contract, for the last
+  21 days (62 kept). Same user-to-employee match and weak-match rule as the monthly rates. The query was run by hand
+  against RevHawk for Dec 7–9 before it was written down.
+- APP: Loyalty's RIDDMAS card shows a table, one row per Loyalty rep, one column per day, RIDDCOIN earned; a day opens
+  the numbers behind it (saves / cancels in and out of contract, save %, saved ARR; or the day's sales). Until the job
+  has written days, save days read "—" and a line says so; renewal and add-on days work from sales now.
+- The ten Loyalty days are editable under Settings → Competitions (what is shown, what counts, the number needed, the
+  renewal source to match, the RIDDCOIN), saved as `_compExtras.riddmas_days_loy`.
+- "Send the accounts and dates for each day" came off the Loyalty card: the days are read automatically.
+
+CLAUDE'S READINGS, TO BE CONFIRMED BY ISAAC
+- "> 60%", "> 40%", "> $4,000", "> $2,000" are more than; the counts are at least.
+- A cancel is in contract when the plan's term (date added + agreement length) had not ended on the cancel date; a plan
+  with no term is out of contract. RevHawk's own flag decides it for a save.
+- Saved ARR is the saved plan's annual recurring value in FieldRoutes, in and out of contract together.
+- A renewal is found by its source name ("Renewal - Loyalty", "Renewal - Outbound"). A renewal or add-on counts when
+  sold; a new sale once it is serviced.
+- On raw numbers the save targets are easy: Dec 7–9, Loyalty reps logged 5 to 27 in-contract saves and $4,600 to
+  $22,000 of saved ARR a day. Isaac will raise them in Settings if needed.
+
+## 2026-12-09 — Loyalty's RIDDMAS table is drawn like the Inside Sales one
+
+Isaac: "the loyalty table should look just like the inside sales table. Everything on inside sales and loyalty is
+essentially the same vibe just different metrics". Same header and legend, a column per day with its short name, a
+drawn check (green hit, amber waiting on service) or x, the progress while a day is open, RC earned on the right, and a
+day opens its numbers in a pop-up. Scoring is unchanged from the entry above.

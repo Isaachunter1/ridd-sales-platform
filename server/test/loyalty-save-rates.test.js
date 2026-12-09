@@ -2,7 +2,7 @@
 // Run: npm test --workspace server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shapeSaveRates, MIN_MATCH, repKey } from '../services/pay/functions/saveRates.js';
+import { shapeSaveRates, shapeSaveDays, MIN_MATCH, repKey } from '../services/pay/functions/saveRates.js';
 
 const rows = [
   { ym: '2026-11', user_id: 'u1', rep: 'Liam  Buckley', saves: 263, cancels: 142, matched: 536, all_saves: 607 },
@@ -33,3 +33,17 @@ test('bad rows are ignored; no saves and no cancels gives no rate', () => {
   assert.equal(v.months['2026-12'].reps['a b'].rate, null);
   assert.equal(repKey('  Liam   Buckley '), 'liam buckley');
 });
+test('saves and cancels by day: keyed by day and name, weak matches lose their saves, old days are dropped', () => {
+  const rows2 = [
+    { d: '2026-12-07', rep: 'Jackson  Brooks', user_id: 'u2', saves_in: 27, saves_out: 1, arr_in: 22157.92, arr_out: 646.44, cancels_in: 10, cancels_out: 9, matched: 488, all_saves: 686 },
+    { d: '2026-12-07', rep: 'Dan Farah', user_id: null, saves_in: 0, saves_out: 0, arr_in: 0, arr_out: 0, cancels_in: 15, cancels_out: 7, matched: null, all_saves: null },
+    { d: '2026-12-07', rep: 'Someone Else', user_id: 'u9', saves_in: 3, saves_out: 0, arr_in: 900, arr_out: 0, cancels_in: 0, cancels_out: 0, matched: 1, all_saves: 10 },
+    { d: 'bad', rep: 'X', saves_in: 1 },
+  ];
+  const v = shapeSaveDays(rows2, { '2026-09-01': { old: {} }, '2026-12-01': { 'liam buckley': { name: 'Liam Buckley', si: 1, so: 0, ai: 0, ao: 0, ci: 0, co: 0 } } }, '2026-10-08');
+  assert.deepEqual(v.days['2026-12-07']['jackson brooks'], { name: 'Jackson Brooks', si: 27, so: 1, ai: 22157.92, ao: 646.44, ci: 10, co: 9 });
+  assert.deepEqual(v.days['2026-12-07']['dan farah'], { name: 'Dan Farah', si: 0, so: 0, ai: 0, ao: 0, ci: 15, co: 7 });   // cancels only: kept
+  assert.equal(v.days['2026-12-07']['someone else'], undefined); assert.equal(v.skipped.length, 1);                        // weak match, nothing else: left out
+  assert.ok(v.days['2026-12-01']); assert.equal(v.days['2026-09-01'], undefined);                                         // kept / dropped by age
+});
+

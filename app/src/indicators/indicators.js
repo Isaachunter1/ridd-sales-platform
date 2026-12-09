@@ -12752,7 +12752,7 @@ function scorecardIndicatorScore(stats) {
 // A rep's indicator numbers for one month, by the TV board's own rules (tv-board.js compute()), kept to that rep:
 // sales with the initial pending or serviced, by the day they were created; cancelled / NSF / not payable /
 // reschedule / rejected out; add-on sales and 6 Brothers out of every rate; one-time services out of the plan
-// averages; renewals out of ACV, Multi-year % and Rec mix. Returns null while the FieldRoutes sales set has not
+// averages; renewals out of every number here and listed on their own (`renewal`). Returns null while the FieldRoutes sales set has not
 // loaded, so a score is never worked out (or saved) from half the data.
 const _scIndCache = { pool: null, all: null, by: new Map() };
 function scorecardIndicatorStats(profileId, periodKey) {
@@ -12786,18 +12786,27 @@ function scorecardIndicatorStats(profileId, periodKey) {
     const sn = s.customer_number != null ? snap.get(String(s.customer_number) + '|' + String(s._crmService || s.service_name || '').trim().toLowerCase()) : null;
     return sn ? String(sn.contract_state || 'none') === 'signed' : null;
   };
-  const sg = agent.map(signedOf).filter(x => x != null), ap = agent.filter(s => s._crm);
+  // Renewals are out of every new-sales number and get their own set (per Isaac, Dec 9: "we want to strip that out from
+  // all metrics related to new revenue. They should have their own metrics like acv, my %, etc"; and "All four" to
+  // sales count, Avg recurring, Signed and Auto Pay joining ACV, Multi-year, Rec mix and Avg initial).
+  const sg = agentNR.map(signedOf).filter(x => x != null), ap = agentNR.filter(s => s._crm);
+  const agentR = agent.filter(isRen), subsR = subs.filter(isRen), bucketsR = subsR.map(s => (typeof myBucketOfRenewal === 'function') ? myBucketOfRenewal(s) : null).filter(Boolean);
+  const sgR = agentR.map(signedOf).filter(x => x != null), apR = agentR.filter(s => s._crm);
   const nInit = agent.filter(s => typeof avgInitialEligible === 'function' ? avgInitialEligible(s) : !isRen(s)).length;
   const out = {
-    n: agent.length,
+    n: agentNR.length,
     avgInitial: nInit ? (typeof meanInitial === 'function' ? meanInitial(agent) : mean(agentNR, s => s.initial_amount)) : null,
-    avgMonthly: mean(subs, s => s.monthly_amount),
+    avgMonthly: mean(subsNR, s => s.monthly_amount),
     acv: mean(subsNR, s => s.revenue_amount),
     multiPct: buckets.length ? buckets.filter(b => b === 'multi').length / buckets.length * 100 : null,
     recMix: agentNR.length ? subsNR.length / agentNR.length * 100 : null,
     signedPct: sg.length ? sg.filter(Boolean).length / sg.length * 100 : null,
     autoPayPct: ap.length ? ap.filter(s => s._crmAutoPay).length / ap.length * 100 : null,
-    counts: { sales: agent.length, subs: subs.length, newSubs: subsNR.length, signedKnown: sg.length, crm: ap.length },
+    counts: { sales: agentNR.length, subs: subsNR.length, newSubs: subsNR.length, signedKnown: sg.length, crm: ap.length },
+    // Shown beside the scored set; never scored.
+    renewal: { n: agentR.length, revenue: agentR.reduce((t, s) => t + (Number(s.revenue_amount) || 0), 0), acv: mean(subsR, s => s.revenue_amount), avgMonthly: mean(subsR, s => s.monthly_amount),
+      multiPct: bucketsR.length ? bucketsR.filter(b => b === 'multi').length / bucketsR.length * 100 : null,
+      signedPct: sgR.length ? sgR.filter(Boolean).length / sgR.length * 100 : null, autoPayPct: apR.length ? apR.filter(s => s._crmAutoPay).length / apR.length * 100 : null },
   };
   _scIndCache.by.set(ck, out);
   return out;
@@ -12807,7 +12816,7 @@ function scorecardIndicators(profileId, periodKey) {
   if (!scorecardUsesIndicators(periodKey)) return null;
   let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
   const sc = scorecardIndicatorScore(st && st.n ? st : null);
-  return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null };
+  return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null, renewal: st ? st.renewal : null };
 }
 function computeScorecardScore(card, tpl, periodKey, profileId) {
   if (!card) return null;
@@ -13047,6 +13056,36 @@ function callAuditScore(grades, dept, kind, callType) {
   return { score: wPossible > 0 ? wEarned / wPossible * 100 : null, flagged, graded };
 }
 
+// The call process as a rail (per Isaac, Dec 9: "a view on call audits kind of like the date rail that shows the steps
+// of the call process such as investigation, introduction, etc, and conditional color format red to yellow to green
+// the steps they did well and did poor on").
+// audits: [{ grades, call_type }]. Each step's % is what was earned over what was graded on that step, across every
+// audit given (a line marked N/A is left out, as in the call score). → [{ id, label, weight, pct|null, n, flag }]
+function callAuditStepScores(audits, dept) {
+  const by = new Map(), order = [];
+  for (const a of (audits || [])) { if (!a || !a.grades || typeof a.grades !== 'object') continue;
+    for (const sec of callAuditSections(dept, 'call', a.call_type)) {
+      if (!by.has(sec.id)) { by.set(sec.id, { id: sec.id, label: sec.label, weight: sec.weight, flag: !!sec.flag, e: 0, p: 0, n: 0 }); order.push(sec.id); }
+      const o = by.get(sec.id); let any = false;
+      for (const c of sec.criteria) { const g = a.grades[callAuditKey(sec, c)]; if (g == null) continue; o.p += 2; o.e += Number(g) || 0; any = true; }
+      if (any) o.n++; } }
+  if (!order.length) for (const sec of callAuditSections(dept, 'call')) { by.set(sec.id, { id: sec.id, label: sec.label, weight: sec.weight, flag: !!sec.flag, e: 0, p: 0, n: 0 }); order.push(sec.id); }
+  return order.map(id => { const o = by.get(id); return { id: o.id, label: o.label, weight: o.weight, flag: o.flag, n: o.n, pct: o.p > 0 ? o.e / o.p * 100 : null }; });
+}
+// Red at 0, yellow in the middle, green at 100.
+function callAuditStepColor(pct) { if (pct == null || !Number.isFinite(Number(pct))) return null; const t = Math.max(0, Math.min(100, Number(pct))) / 100; return 'hsl(' + Math.round(4 + t * 136) + ', ' + Math.round(72 - t * 18) + '%, ' + Math.round(42 - t * 12) + '%)'; }
+function callAuditRail(steps) {
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+  return el('div', { 'data-call-rail': '1', class: 'overflow-x-auto' }, el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(' + steps.length + ', minmax(84px, 1fr))', minWidth: (steps.length * 84) + 'px' } },
+    ...steps.map((st, i) => { const col = callAuditStepColor(st.pct);
+      return el('div', { 'data-step': st.id, title: st.label + (st.pct == null ? ' \u00b7 not graded' : ' \u00b7 ' + Math.round(st.pct) + '%' + (st.n > 1 ? ' across ' + st.n + ' calls' : '')) + ' \u00b7 ' + st.weight + '% of the call score', class: 'flex flex-col', style: { minWidth: '0', gap: '6px' } },
+        el('div', { class: 'uppercase', style: Object.assign({ fontSize: '9px', letterSpacing: '.1em', lineHeight: '1.25', color: 'var(--text-muted)', minHeight: '23px', paddingRight: '6px' }, MONO) }, st.label.replace(/\s*\(.*\)\s*$/, '') + (st.flag ? ' \u2691' : '')),
+        el('div', { style: { position: 'relative', height: '14px' } },
+          el('div', { style: { position: 'absolute', left: i === 0 ? '7px' : '0', right: '0', top: '6px', height: '2px', background: 'var(--border-2)' } }),
+          el('div', { style: { position: 'absolute', left: '0', top: '0', width: '14px', height: '14px', borderRadius: '50%', background: col || 'var(--card)', border: '2px solid ' + (col || 'var(--border-2)') } })),
+        el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', fontWeight: '700', color: col || 'var(--text-muted)' }, MONO) }, st.pct == null ? '\u2014' : Math.round(st.pct) + '%')); })));
+}
+
 function callAuditRollup(profileId, period) {
   const list = ((state._scorecardAudits || {})[profileId + '|' + period]) || [];
   // Call audits and accuracy checks are separate sets now (per Isaac, Dec 3 — an account that was never created has
@@ -13267,6 +13306,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
         el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))));
     if (callSc.flagged && !onlyAcc) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
       '⚑ Flagged — a line in the ⚑ section is graded No. The call still scores; the flag rides with it.'));
+    if (!onlyAcc) modal.append(el('div', { class: 'mb-4' }, callAuditRail(callAuditStepScores([{ grades, call_type: meta.call_type }], dept))));
     const inp = (key, ph, type) => el('input', {
       type: type || 'text', placeholder: ph, value: meta[key] || '', disabled: ro ? true : null,
       class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full',

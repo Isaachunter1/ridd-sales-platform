@@ -63,8 +63,8 @@ function cbWrap(color, ...kids) { const d = el('div', { class: 'cb flex flex-col
 function cbEyebrow(t, ...right) { return el('div', { class: 'flex items-center gap-2 flex-wrap', style: { marginTop: '4px' } },
   el('div', { class: 'text-[11px] uppercase flex-1', style: Object.assign({ letterSpacing: '.22em', color: 'var(--text-muted)', minWidth: '0' }, CB_MONO) }, t), ...right.filter(Boolean)); }
 // A dropdown / input drawn for the old coloured headers, restyled for the plain page.
-function cbCtl(n) { if (n && n.style) Object.assign(n.style, { background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border-2)', borderRadius: '0' }); return n; }
-function cbToggle(opts, cur, set) { return el('div', { class: 'inline-flex', style: { border: '1px solid var(--border-2)' } }, ...opts.map(([v, l]) => el('button', { type: 'button', 'aria-pressed': cur === v ? 'true' : 'false', class: 'px-2 py-1 text-[10px] font-bold uppercase',
+function cbCtl(n) { if (n && n.style) Object.assign(n.style, { background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border-2)', borderRadius: 'var(--r-ctl)' }); return n; }
+function cbToggle(opts, cur, set) { return el('div', { 'data-comp-seg': '1', class: 'inline-flex', style: { border: '1px solid var(--border-2)' } }, ...opts.map(([v, l]) => el('button', { type: 'button', 'aria-pressed': cur === v ? 'true' : 'false', class: 'px-2 py-1 text-[10px] font-bold uppercase',
   style: Object.assign({ letterSpacing: '.08em', background: cur === v ? 'var(--text)' : 'transparent', color: cur === v ? 'var(--bg, #fff)' : 'var(--text)' }, CB_MONO), onclick: () => set(v) }, l))); }
 // items: [{ rank, name, sub, big, label, onclick, title }] (up to three)
 function cbPodium(items) { const xs = (items || []).filter(Boolean).slice(0, 3); if (!xs.length) return null;
@@ -862,7 +862,7 @@ function nrlaBoard(rawSales, opts) {
     'radial-gradient(ellipse 55% 42% at 68% 60%, rgba(255,255,255,.075), rgba(255,255,255,0) 70%),' +
     'radial-gradient(ellipse 65% 50% at 25% 95%, rgba(255,255,255,.05), rgba(255,255,255,0) 70%),' +
     'linear-gradient(180deg, #03070D 0%, #081221 55%, #0E1C30 100%)';
-  const chip = (bg, fg, txt, extra) => el('span', { style: Object.assign({ display: 'inline-block', padding: '3px 10px', borderRadius: '0', background: bg, color: fg, fontWeight: '900', fontSize: '11px', letterSpacing: '.03em' }, extra || {}) }, txt);
+  const chip = (bg, fg, txt, extra) => el('span', { style: Object.assign({ display: 'inline-block', padding: '3px 10px', borderRadius: 'var(--r-ctl)', background: bg, color: fg, fontWeight: '900', fontSize: '11px', letterSpacing: '.03em' }, extra || {}) }, txt);
   // When the comp data was last synced/derived — shown BIG on the banner.
   // Pinned to Eastern time (most reps viewing the board are ET).
   const syncStr = (() => {
@@ -886,7 +886,7 @@ function nrlaBoard(rawSales, opts) {
             const lr = R.rounds.find(r => r.live);
             if (!lr) return null;
             const t = lr.phase === 'seed' ? 'Round ' + lr.num : lr.phase === 'semi' ? 'Semifinals' : 'Championship';
-            return el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 12px', borderRadius: '0', background: GREEN, color: '#04310A', fontWeight: '900', fontSize: '12px', letterSpacing: '.03em', marginBottom: '6px' } },
+            return el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 12px', borderRadius: 'var(--r-ctl)', background: GREEN, color: '#04310A', fontWeight: '900', fontSize: '12px', letterSpacing: '.03em', marginBottom: '6px' } },
               el('span', { style: { animation: 'nrlaPulse 1.2s ease-in-out infinite' } }, '●'), 'LIVE · ' + t);
           })(),
         ),
@@ -1127,7 +1127,7 @@ function nrlaBoard(rawSales, opts) {
   // round via the picker (same as the rep leaderboard). Seeds / W / L always
   // reflect the full seeding race; the money columns re-scope. ──
   const resDot = (r, i) => el('span', {
-    style: { display: 'inline-grid', placeItems: 'center', width: '16px', height: '16px', borderRadius: '0', fontSize: '9px', fontWeight: '900', marginRight: '2px',
+    style: { display: 'inline-grid', placeItems: 'center', width: '16px', height: '16px', borderRadius: 'var(--r-ctl)', fontSize: '9px', fontWeight: '900', marginRight: '2px',
       background: r === 'W' ? GREEN : r === 'L' ? REDD : '#9e9e9e', color: '#fff' },
     title: 'Seeding round ' + (i + 1) + ': ' + (r === 'W' ? 'Win' : r === 'L' ? 'Loss' : 'Tie'),
   }, r);
@@ -1503,7 +1503,7 @@ function nrlaBoard(rawSales, opts) {
         m.tag ? el('div', { class: 'px-3 py-0.5 text-[9px] font-black uppercase tracking-widest', style: { color: PINK, background: 'rgba(242,20,140,.06)', borderBottom: '1px solid var(--text)' } }, m.tag) : null,
         sideRow(m.a, m, m.aLabel, editable ? { ri, mi: i, side: 'a' } : null, rd.live),
         el('div', { style: { position: 'relative', borderTop: '1px dashed var(--text)' } },
-          el('span', { style: { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', fontSize: '8px', fontWeight: '900', letterSpacing: '.12em', background: 'var(--card)', color: 'var(--text)', padding: '1px 7px', borderRadius: '0', border: '1px solid var(--text)', lineHeight: '1.2' } }, 'VS')),
+          el('span', { style: { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', fontSize: '8px', fontWeight: '900', letterSpacing: '.12em', background: 'var(--card)', color: 'var(--text)', padding: '1px 7px', borderRadius: 'var(--r-ctl)', border: '1px solid var(--text)', lineHeight: '1.2' } }, 'VS')),
         sideRow(m.b, m, m.bLabel, editable ? { ri, mi: i, side: 'b' } : null, rd.live)));
     });
     if (!rd.matchups.length) kids.push(el('div', { class: 'px-3 py-3 text-[11px] text-center', style: { color: 'var(--text-subtle)' } }, 'Matchups set after seeding.'));
@@ -1613,10 +1613,10 @@ function nrlaBoard(rawSales, opts) {
           });
         const rev = rows.reduce((a, x) => a + (Number(x.contractValue) || 0), 0);
         return el('div', { class: 'mb-3' },
-          el('div', { class: 'px-3 py-1.5 text-[10px] font-black uppercase tracking-widest flex items-center justify-between', style: { background: 'var(--card-2)', borderRadius: '0', border: '1px solid var(--border)', borderBottom: 'none' } },
+          el('div', { class: 'px-3 py-1.5 text-[10px] font-black uppercase tracking-widest flex items-center justify-between', style: { background: 'var(--card-2)', borderRadius: 'var(--r-ctl)', border: '1px solid var(--border)', borderBottom: 'none' } },
             el('span', {}, label + ' · ' + day.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' })),
             el('span', { class: 'tabular-nums' }, rows.length + ' accts · ' + money(rev))),
-          el('div', { class: 'scroll-x', style: { border: '1px solid var(--border)', borderRadius: '0' } },
+          el('div', { class: 'scroll-x', style: { border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)' } },
             rows.length === 0
               ? el('div', { class: 'p-4 text-center text-xs italic', style: { color: 'var(--text-muted)' } }, 'No qualifying D2D accounts this day.')
               : el('table', { class: 'w-full text-[11px]' },
@@ -1997,7 +1997,7 @@ function _mbBoxArt(w, opts) {
     lidEl = el('div', { style: { position: 'absolute', left: '3%', bottom: (B + Math.round(L * 0.72)) + 'px', width: '94%', height: Math.round(L * 2.5) + 'px', transformOrigin: '50% 100%', zIndex: 0 } },
       el('div', { style: { position: 'absolute', inset: '0', clipPath: 'polygon(7% 0, 93% 0, 100% 100%, 0 100%)', background: suedeLid, backgroundSize: '4px 4px, 100% 100%' } }),
       el('div', { style: { position: 'absolute', inset: '7% 10% 6% 10%', clipPath: 'polygon(3% 0, 97% 0, 100% 100%, 0 100%)', background: 'linear-gradient(180deg, #0d3a24 0%, #124528 55%, #0a2718 100%)', boxShadow: 'inset 0 0 18px rgba(0,0,0,.7)' } },
-        el('div', { style: { position: 'absolute', inset: '9%', border: '1px solid rgba(232,198,106,.35)', borderRadius: '0' } })));
+        el('div', { style: { position: 'absolute', inset: '9%', border: '1px solid rgba(232,198,106,.35)', borderRadius: 'var(--r-ctl)' } })));
     box.style.zIndex = '2';
   }
   root.append(box);
@@ -2359,7 +2359,7 @@ async function downloadKobeBestWeeksPdf(reps, from, to, audit) {
     const bg = (typeof getTeamColor === 'function' && getTeamColor(tm.t)) || '#323230';
     const fg = (typeof groupHeaderTextColor === 'function') ? groupHeaderTextColor(bg) : '#fff';
     return el('div', {},
-    el('div', { style: { padding: '6px 8px', fontSize: '10px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '.06em', background: bg, color: fg, whiteSpace: 'nowrap', borderRadius: '0' } },
+    el('div', { style: { padding: '6px 8px', fontSize: '10px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '.06em', background: bg, color: fg, whiteSpace: 'nowrap', borderRadius: 'var(--r-ctl)' } },
       tm.t + ' \u00b7 ' + tm.list.length + ' rep' + (tm.list.length === 1 ? '' : 's')),
     el('table', { style: { width: '100%', borderCollapse: 'collapse', border: '1px solid #333', background: 'rgba(10,10,10,.72)' } },
       el('thead', { style: { background: '#161616' } }, el('tr', {},
@@ -2388,7 +2388,7 @@ async function downloadKobeBestWeeksPdf(reps, from, to, audit) {
           el('div', { style: { fontSize: '20px' } }, '\ud83d\udc0d'),
           el('div', { style: { fontSize: '8.5px', color: '#8a8a8a', fontWeight: '700', marginTop: '2px' } },
             new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + (pages.length ? ' \u00b7 p.' + (pages.length + 1) : ' \u00b7 RIDDMADE')))),
-      i === 0 ? el('div', { style: { border: '2px solid #E0402A', borderRadius: '0', padding: '9px 14px', margin: '0 0 14px', background: 'rgba(10,10,10,.85)' } },
+      i === 0 ? el('div', { style: { border: '2px solid #E0402A', borderRadius: 'var(--r-ctl)', padding: '9px 14px', margin: '0 0 14px', background: 'rgba(10,10,10,.85)' } },
         el('div', { style: { fontSize: '10px', fontWeight: '900', color: '#A9441F', textTransform: 'uppercase', letterSpacing: '.03em' } },
           'Target = your best Sun\u2013Sat week of the season \u00b7 MINIMUM: Rookies $7,000 \u00b7 Vets $10,000 \u00b7 Pending/Serviced only \u00b7 failed audits + last resorts don\u2019t count')) : null,
       el('div', { style: { display: 'flex', gap: '22px', alignItems: 'flex-start' } },
@@ -2490,8 +2490,8 @@ function kobeWeekSection(raw, KOBE_FROM, KOBE_TO, FINAL_REPS, MODE) {
                   el('div', { class: 'text-[10px] font-bold uppercase mt-0.5', style: { letterSpacing: '.12em', color: 'var(--text-muted)' } },
                     'for the next ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(remaining) + ' to go'))
               : el('div', { class: 'text-xs text-muted- font-bold' }, live || LF ? '' : 'Starts ' + new Date(KOBE_FROM + 'T00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })))),
-      el('div', { class: 'mt-3', style: { height: '7px', borderRadius: '0', background: 'var(--card-2)', overflow: 'hidden' } },
-        el('div', { style: { width: pct.toFixed(0) + '%', height: '100%', borderRadius: '0', background: mine.earned ? '#DF643A' : MAMBA } }))));
+      el('div', { class: 'mt-3', style: { height: '7px', borderRadius: 'var(--r-ctl)', background: 'var(--card-2)', overflow: 'hidden' } },
+        el('div', { style: { width: pct.toFixed(0) + '%', height: '100%', borderRadius: 'var(--r-ctl)', background: mine.earned ? '#DF643A' : MAMBA } }))));
   }
   // ── Everyone: chase board ── Company view by default; the dropdown
   // scopes to a single team, and every row carries the rep's team (per Isaac).
@@ -3037,8 +3037,8 @@ function mysteryBoxSection(isAdmin) {
           ? el('td', { class: 'px-3 py-2' })
           : el('td', { class: 'px-3 py-2 whitespace-nowrap', style: { minWidth: '160px' } },
               el('div', { class: 'flex items-center gap-1.5' },
-                el('div', { style: { flex: '1', minWidth: '34px', height: '5px', borderRadius: '0', background: 'var(--card-2)', overflow: 'hidden' } },
-                  el('div', { style: { width: pctTo.toFixed(0) + '%', height: '100%', borderRadius: '0', background: pctTo >= 75 ? '#DF643A' : pctTo >= 40 ? '#A9441F' : 'var(--border-2)' } })),
+                el('div', { style: { flex: '1', minWidth: '34px', height: '5px', borderRadius: 'var(--r-ctl)', background: 'var(--card-2)', overflow: 'hidden' } },
+                  el('div', { style: { width: pctTo.toFixed(0) + '%', height: '100%', borderRadius: 'var(--r-ctl)', background: pctTo >= 75 ? '#DF643A' : pctTo >= 40 ? '#A9441F' : 'var(--border-2)' } })),
                 el('span', { class: 'text-[11px] tabular-nums font-bold whitespace-nowrap', style: { color: pctTo >= 75 ? '#DF643A' : 'var(--text-muted)' } },
                   fmt.usd0(Math.max(0, r.goal - r.rev)) + ' to go'))));
     };
@@ -3429,7 +3429,7 @@ function islSection(raw, cfg, isAdmin) {
   wrap.append(el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-5 flex items-center justify-between gap-3 flex-wrap', style: { background: '#F6C915', color: '#1F3B8B' } },
       el('div', {},
-        el('div', { style: { display: 'inline-block', background: '#fff', border: '3px solid #1F3B8B', borderRadius: '0', padding: '4px 14px', fontWeight: '900', fontSize: '22px', letterSpacing: '.35em', color: '#1F3B8B', boxShadow: '0 2px 6px rgba(0,0,0,.18)' } }, 'BELIEVE'),
+        el('div', { style: { display: 'inline-block', background: '#fff', border: '3px solid #1F3B8B', borderRadius: 'var(--r-ctl)', padding: '4px 14px', fontWeight: '900', fontSize: '22px', letterSpacing: '.35em', color: '#1F3B8B', boxShadow: '0 2px 6px rgba(0,0,0,.18)' } }, 'BELIEVE'),
         el('div', { class: 'font-display text-3xl leading-none mt-2', style: { color: '#1F3B8B' } }, 'RIDD INSIDE SALES LEAGUE'),
         el('div', { class: 'text-[11px] font-bold uppercase tracking-wide mt-1', style: { color: '#1F3B8B', opacity: '.8' } },
           'Round ' + (selIdx + 1) + ' \u00b7 ' + mmdd(rS) + '/' + rS.getFullYear() + ' \u2013 ' + mmdd(rE) + '/' + rE.getFullYear() + ' \u00b7 Pending/Serviced \u00b7 AutoPay + agreement required')),
@@ -3480,7 +3480,7 @@ function islSection(raw, cfg, isAdmin) {
     };
     const _szBtn = (glyph, title, onclick, disabled) => el('button', {
       class: 'cursor-pointer font-black',
-      style: { width: '20px', height: '20px', borderRadius: '0', border: '1px solid rgba(255,255,255,.4)', background: 'rgba(255,255,255,.12)', color: 'inherit', fontSize: '13px', lineHeight: '1', padding: '0', opacity: disabled ? '.35' : '1' },
+      style: { width: '20px', height: '20px', borderRadius: 'var(--r-ctl)', border: '1px solid rgba(255,255,255,.4)', background: 'rgba(255,255,255,.12)', color: 'inherit', fontSize: '13px', lineHeight: '1', padding: '0', opacity: disabled ? '.35' : '1' },
       title, onclick: disabled ? undefined : onclick,
     }, glyph);
     wrap.append(el('div', { class: 'card overflow-hidden' },
@@ -3750,14 +3750,14 @@ function _viewNrlaPublicPage() {
     const heroIt = items.find(x => x.live) || (selYear >= seasonNow ? items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] : null) || null;
     const yearPick = years.length > 1 ? el('select', { 'data-comp-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._compsYear = Number(e.target.value); mountApp(); } },
       ...years.map(y => el('option', { value: String(y), selected: y === selYear }, String(y)))) : null;
-    const onColor = (t, strong) => el('span', { class: 'px-1.5 py-0.5 font-bold whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
+    const onColor = (t, strong) => el('span', { class: 'py-0.5 font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 8px', fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
     const hero = heroIt ? (() => { const x = heroIt, n = x.live ? 0 : Math.round((x.w.start - today0) / 864e5), total = Math.round((x.w.end - x.w.start) / 864e5) + 1, at = Math.round((today0 - x.w.start) / 864e5) + 1;
-      return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: '0' } },
+      return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: 'var(--r-card)' } },
         el('span', { class: 'self-start', title: x.est ? 'Next year’s dates are not set yet. These are this year’s, moved on a year. Set them in Settings → Competitions.' : '' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
         el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.c.name),
         el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates),
         el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
-    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: '0', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
+    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: 'var(--r-card)', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
       el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
         el('span', { class: 'self-start' }, onColor(x.off ? 'ONE-OFF' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
         el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
@@ -4658,14 +4658,14 @@ function springStandingsCard() {
         return el('div', { style: { fontSize: '11px', fontWeight: '800', lineHeight: '1.7', whiteSpace: 'nowrap' } }, (m ? m.bugs : 0) + ' Bugs');
       };
       const status = r.official
-        ? el('span', { style: { fontSize: '9px', fontWeight: '900', color: '#fff', background: '#DF643A', padding: '2px 8px', borderRadius: '0', textTransform: 'uppercase' } }, '🔒 Official — audits settled')
+        ? el('span', { style: { fontSize: '9px', fontWeight: '900', color: '#fff', background: '#DF643A', padding: '2px 8px', borderRadius: 'var(--r-ctl)', textTransform: 'uppercase' } }, '🔒 Official — audits settled')
         : r.hasData && r.finished
-          ? el('span', { style: { fontSize: '9px', fontWeight: '900', color: '#fff', background: '#ED1C24', padding: '2px 8px', borderRadius: '0', textTransform: 'uppercase', cursor: r.pendingN ? 'pointer' : 'default' },
+          ? el('span', { style: { fontSize: '9px', fontWeight: '900', color: '#fff', background: '#ED1C24', padding: '2px 8px', borderRadius: 'var(--r-ctl)', textTransform: 'uppercase', cursor: r.pendingN ? 'pointer' : 'default' },
               title: r.pendingN ? 'Click to see the pending accounts' : '',
               onclick: r.pendingN ? () => openSpringPendingModal(idx + 1, roundLabel(r), r.sc ? r.sc.pending : []) : null },
               r.pendingN + ' audit' + (r.pendingN === 1 ? '' : 's') + ' pending')
           : r.hasData
-            ? el('span', { style: { fontSize: '9px', fontWeight: '900', color: '#323230', background: '#FFB899', padding: '2px 8px', borderRadius: '0', textTransform: 'uppercase' } }, 'Live')
+            ? el('span', { style: { fontSize: '9px', fontWeight: '900', color: '#323230', background: '#FFB899', padding: '2px 8px', borderRadius: 'var(--r-ctl)', textTransform: 'uppercase' } }, 'Live')
             : null;
       return el('div', { style: { padding: '6px 30px 14px' } },
         el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
@@ -4702,7 +4702,7 @@ function springStandingsCard() {
       ...rounds.map((r, i) => el('button', {
         class: 'cursor-pointer transition hover:brightness-95',
         style: {
-          fontSize: '10px', fontWeight: '900', textTransform: 'uppercase', padding: '4px 12px', borderRadius: '0',
+          fontSize: '10px', fontWeight: '900', textTransform: 'uppercase', padding: '4px 12px', borderRadius: 'var(--r-ctl)',
           background: i === state._scRoundSel ? '#323230' : 'transparent',
           color: i === state._scRoundSel ? '#fff' : '#323230',
           border: '1px solid #323230', whiteSpace: 'nowrap',
@@ -5134,7 +5134,7 @@ function indicatorSpringCleaningBoard(sales, branchList, winLabel) {
   // Green gradient for the bug count (0 → 6), echoing the Spring Cleaning poster.
   const BUG_COLORS = ['#b8bdc2', '#FFB899', '#FF8A5C', '#FF6B3D', '#DF643A', '#C8552E', '#9C3F1E'];
   const bugBadge = (bugs) => el('span', {
-    style: { display: 'inline-block', minWidth: '30px', textAlign: 'center', padding: '2px 9px', borderRadius: '0',
+    style: { display: 'inline-block', minWidth: '30px', textAlign: 'center', padding: '2px 9px', borderRadius: 'var(--r-ctl)',
       background: BUG_COLORS[Math.max(0, Math.min(6, bugs))], color: '#fff', fontWeight: '900', fontSize: '12px' },
   }, String(bugs));
   // 4-round cumulative RIDDCOIN reward tiers (matches the poster's bug-count bars).

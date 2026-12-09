@@ -10,12 +10,17 @@
 // │ (functions/saveRates.js has the shape). The app turns the rate into a
 // │ score with the same zones as close rate. A lead can still override the
 // │ rate on a scorecard; this job never touches scorecards.
+// │
+// │ Also writes save_rates.days: saves, saved ARR and cancels per rep per day,
+// │ in and out of contract (functions/fetchSaveDays.sql), which Loyalty's
+// │ 10 Days of RIDDMAS board reads (per Isaac, Dec 9 2026).
 // └─────────────────────────────────────────────────────────────────────────
 import { job } from '../../../runtime/job.js';
 import { sql, getAccessToken, queryObjects } from '../../../config/bigquery.js';
-import { shapeSaveRates } from '../functions/saveRates.js';
+import { shapeSaveRates, shapeSaveDays } from '../functions/saveRates.js';
 
 const SAVE_SQL = sql(import.meta.url, '../functions/fetchSaveRates');
+const DAYS_SQL = sql(import.meta.url, '../functions/fetchSaveDays');   // saves and cancels by day (Loyalty's RIDDMAS, Dec 9 2026)
 
 export default job('loyalty-save-rates', {
   schedule: '41 */3 * * *',   // every 3 hours — saves and cancels land with the RevHawk sync; a scorecard does not need it faster
@@ -30,14 +35,23 @@ export default job('loyalty-save-rates', {
   const token = await getAccessToken();
   const rows = await queryObjects(token, SAVE_SQL, { start });
   const value = shapeSaveRates(rows, now.toISOString());
+  // Saves and cancels by day, for the last 21 days (a two-week competition and its trailing week); 62 days are kept.
+  await ctx.stage('reading saves and cancels by day');
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const daysFrom = iso(new Date(now.getTime() - 21 * 864e5)), keepFrom = iso(new Date(now.getTime() - 62 * 864e5));
+  const dayRows = await queryObjects(token, DAYS_SQL, { start, days_from: daysFrom });
   const counts = { months: Object.keys(value.months).length, reps: Object.values(value.months).reduce((n, m) => n + Object.keys(m.reps).length, 0), skipped: value.skipped.length, start };
   if (value.skipped.length) ctx.log.warn('save rates: ' + value.skipped.length + ' rep-month row(s) left out — the RevHawk user could not be matched to a FieldRoutes employee with confidence');
-  if (ctx.dryRun) { await ctx.publish('pay/loyalty-save-rates.json', Buffer.from(JSON.stringify(value, null, 1))); return counts; }
+  if (ctx.dryRun) { value.days = shapeSaveDays(dayRows, {}, keepFrom).days;
+ await ctx.publish('pay/loyalty-save-rates.json', Buffer.from(JSON.stringify(value, null, 1))); return counts; }
   // Months older than the three pulled stay as they were last written.
   await ctx.stage('writing');
   const { data: cur } = await supabase.from('app_settings').select('value').eq('key', 'save_rates').maybeSingle();
   const prev = (cur && cur.value && cur.value.months) || {};
   value.months = Object.assign({}, prev, value.months);
+  const DY = shapeSaveDays(dayRows, (cur && cur.value && cur.value.days) || {}, keepFrom);
+  value.days = DY.days; counts.days = Object.keys(DY.days).length;
+  if (DY.skipped.length) ctx.log.warn('save days: ' + DY.skipped.length + ' rep-day row(s) had their saves left out (weak RevHawk user match)');
   const { error } = await supabase.from('app_settings').upsert({ key: 'save_rates', value }, { onConflict: 'key' });
   if (error) throw new Error('app_settings.save_rates write failed: ' + error.message);
   return counts;

@@ -391,7 +391,7 @@ test('a competition is live from its start to its end, and a day-by-day one name
   assert.deepEqual(names(new Date(2026, 11, 7)), ['is:riddmas Day 1 of 10', 'loy:riddmas Day 1 of 10']);
   const thu = live(['is'], new Date(2026, 11, 10, 15, 30))[0];
   assert.equal(thu.at, 'Day 4 of 10'); assert.equal(thu.line, '1 new sale > $1,000 ACV · 25,000 RC'); assert.equal(thu.end.getDate(), 18);
-  assert.equal(live(['loy'], new Date(2026, 11, 10))[0].line, '1 upsell / inside sale · 25,000 RC');
+  assert.equal(live(['loy'], new Date(2026, 11, 10))[0].line, '1 upsell / new sale · 25,000 RC');
   const sat = live(['is'], new Date(2026, 11, 12))[0]; assert.equal(sat.at, '5 of 10 days done'); assert.equal(sat.line, '');   // a weekend has no target
   assert.equal(live(['is'], new Date(2026, 11, 18))[0].at, 'Day 10 of 10'); assert.deepEqual(names(new Date(2026, 11, 19)), []);
   // weeks and months: RIDDTOPIA is two weeks from the first Monday of January; RIDDMANIA runs a month apart by department

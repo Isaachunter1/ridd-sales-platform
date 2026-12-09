@@ -324,17 +324,30 @@ function openTvBoard() {
     // (tile shows 0%) — house account / 6 Brothers still sit in Excluded.
     // All the lookup logic above stays; flip TV_SIGNED_PAUSED to false to use it.
     const signedOf = (s) => TV_SIGNED_PAUSED ? false : _signedFromData(s);
-    const sgKnown = rowsAgent.filter(s => signedOf(s) != null);
+    // Renewals are out of Signed, Auto Pay and Avg recurring too, and have their own line (per Isaac, Dec 9: renewals
+    // stripped "from all metrics related to new revenue. They should have their own metrics like acv, my %, etc").
+    // This replaces the Sep 24 reading of Signed as every agent sale.
+    const rowsAgentNR = rowsAgent.filter(s => !isRenewal(s)), rowsAgentR = rowsAgent.filter(isRenewal), subsMyR = subsMy.filter(isRenewal);
+    const sgKnown = rowsAgentNR.filter(s => signedOf(s) != null);
     const sgYes = sgKnown.filter(s => signedOf(s) === true), sgNo = sgKnown.filter(s => signedOf(s) === false);
-    const sgExcl = rows.filter(s => isHouse(s) || signedOf(s) == null);
+    const sgExcl = rows.filter(s => isHouse(s) || isRenewal(s) || signedOf(s) == null);
     // No data yet = no number and no color (per Isaac, Oct 16): while the feed is paused the tile reads — in white;
     // the red / green bands come back on their own once real signed data flows.
     const signedPct = TV_SIGNED_PAUSED ? null : sgKnown.length ? sgYes.length / sgKnown.length * 100 : null;
-    const apPool = rowsAgent.filter(s => s._crm);
+    const apPool = rowsAgentNR.filter(s => s._crm);
+    const ren = (() => { const myR = subsMyR.map(s => (typeof myBucketOfRenewal === 'function') ? myBucketOfRenewal(s) : null).filter(Boolean), kn = rowsAgentR.filter(s => signedOf(s) != null), apR = rowsAgentR.filter(s => s._crm);
+      return { n: rowsAgentR.length, acv: subsMyR.length ? rev(subsMyR) / subsMyR.length : null, avgMonthly: subsMyR.length ? subsMyR.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMyR.length : null,
+        multiPct: myR.length ? myR.filter(b => b === 'multi').length / myR.length * 100 : null, signedPct: TV_SIGNED_PAUSED || !kn.length ? null : kn.filter(s => signedOf(s) === true).length / kn.length * 100,
+        autoPay: apR.length ? apR.filter(s => s._crmAutoPay).length / apR.length * 100 : null }; })();
     const ap = apPool.length ? apPool.filter(s => s._crmAutoPay).length / apPool.length : null;   // agent sales only
     // Reps — CRM sellers without an app account rank under their CRM name.
+    // Which revenue the leaderboard and the headline read (per Isaac, Dec 9: "can we have the default to be new revenue
+    // only? and then if they click on that top revenue tab it changes to total revenue or renewal revenue"). New is
+    // the default on every load; a click on the revenue card steps new → total → renewal.
+    const revMode = state._tvRevMode === 'total' || state._tvRevMode === 'renewal' ? state._tvRevMode : 'new';
+    const inMode = (s) => revMode === 'total' || (revMode === 'renewal') === isRenewal(s);
     const agg = new Map();
-    rows.forEach(s => {
+    rows.filter(inMode).forEach(s => {
       const key = s.rep_id || (s._crm && s._crmRep && !(typeof FR_SYSTEM_NAME_RE !== 'undefined' && FR_SYSTEM_NAME_RE.test(s._crmRep)) ? 'crm:' + s._crmRep : null);
       if (!key) return;
       if (!agg.has(key)) agg.set(key, { key, id: s.rep_id, crm: s._crmRep, revenue: 0, count: 0, last: null, sales: [] });
@@ -350,23 +363,29 @@ function openTvBoard() {
     }).sort((x, y) => y.revenue - x.revenue);
     // Offices
     const offAgg = new Map();
-    rows.forEach(s => { const o = (state.offices || []).find(x => x.id === s.office_id); const n = o ? o.name : (s._crmOffice || tvSaleOfficeFallback(s) || 'Unassigned'); if (!offAgg.has(n)) offAgg.set(n, { name: n, revenue: 0, renewal: 0, total: 0 }); const g = offAgg.get(n); const v = Number(s.revenue_amount) || 0; g.total += v; if (isRenewal(s)) g.renewal += v; else g.revenue += v; });
+    rows.forEach(s => { const o = (state.offices || []).find(x => x.id === s.office_id); const n = o ? o.name : (s._crmOffice || tvSaleOfficeFallback(s) || 'Unassigned'); if (!offAgg.has(n)) offAgg.set(n, { name: n, revenue: 0, renewal: 0, total: 0, sales: [] }); const g = offAgg.get(n); g.sales.push(s); const v = Number(s.revenue_amount) || 0; g.total += v; if (isRenewal(s)) g.renewal += v; else g.revenue += v; });
     const offices = [...offAgg.values()].sort((a, b) => b.revenue - a.revenue);   // revenue = NEW (the headline); renewal + total ride along
+    // Revenue by source (per Isaac, Dec 9: "a third table that populates here on click that shows the revenue by
+    // source"): every sale in the window under its own source name, renewal sources marked. No source is merged or renamed here.
+    // A sale with no source is flagged red (per Isaac, Dec 9: "we shouldnt have any as no source").
+    const srcAgg = new Map();
+    rows.forEach(s => { const n = String(sourceOf(s) || '').trim() || 'No source'; if (!srcAgg.has(n)) srcAgg.set(n, { name: n, revenue: 0, count: 0, ren: isRenewal(s), bad: n === 'No source', sales: [] }); const g = srcAgg.get(n); g.revenue += Number(s.revenue_amount) || 0; g.count++; g.sales.push(s); });
+    const sources = [...srcAgg.values()].sort((a, b) => b.revenue - a.revenue);
     const latest = [...rows].sort((a, b) => saleKey(b) - saleKey(a));   // newest sale first — by the CRM's clock, not sync order
     const goal = goalFor(range);
-    return { range, rows, revenue: rev(newRows), newCount: newRows.length, totalRevenue: rev(rows), renewalRevenue: rev(renewRows), renewalCount: renewRows.length, count: rows.length, prior, priorRevenue, priorCount: priorRows.length,
+    return { range, rows, revMode, sources, revenue: rev(newRows), newCount: newRows.length, totalRevenue: rev(rows), renewalRevenue: rev(renewRows), renewalCount: renewRows.length, count: rows.length, prior, priorRevenue, priorCount: priorRows.length,
       avgInitial: (typeof meanInitial === 'function') ? meanInitial(rowsAgent) : (subsMy.length ? subsMy.reduce((a, s) => a + (Number(s.initial_amount) || 0), 0) / subsMy.length : 0),   // same Avg Initial as every board (Oct 28): new sales, one-time in, renewals + house out
-      avgMonthly: subsMy.length ? subsMy.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMy.length : 0,   // house account out
+      ren, avgMonthly: subsMyNR.length ? subsMyNR.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMyNR.length : 0,   // house account and renewals out
       avgContract: subsAcv.length ? rev(subsAcv) / subsAcv.length : 0,   // recurring NEW subs — house account, one-time and renewals out
       multiPct: my.length ? multi / my.length * 100 : 0, autoPay: ap, signedPct, recMix: (() => { const nr = rowsAgent.filter(s => !isRenewal(s)); return nr.length ? subsMyNR.length / nr.length * 100 : 0; })(),   /* renewals out (per Isaac, Oct 14) */ reps, offices, latest, goal,
       splits: {
         multi: { yes: subsMyNR.filter(s => (typeof myBucketOf === 'function' ? myBucketOf(s) : null) === 'multi'), no: subsMyNR.filter(s => (typeof myBucketOf === 'function' ? myBucketOf(s) : null) === 'twelve'), excluded: subs.filter(s => isHouse(s) || isRenewal(s)) },
         signed: { yes: sgYes, no: sgNo, excluded: sgExcl },
-        autopay: { yes: apPool.filter(s => s._crmAutoPay), no: apPool.filter(s => !s._crmAutoPay), excluded: rows.filter(s => s._crm && isHouse(s)) },
+        autopay: { yes: apPool.filter(s => s._crmAutoPay), no: apPool.filter(s => !s._crmAutoPay), excluded: rows.filter(s => s._crm && (isHouse(s) || isRenewal(s))) },
         recmix: { yes: subsMyNR, no: rowsAgent.filter(s => isOts(s) && !isRenewal(s)), excluded: rows.filter(s => isHouse(s) || isRenewal(s)) },   // renewals sit in Excluded (per Isaac, Oct 14)
         // Price-point drills (per Isaac): initial ≥ $99 / under, recurring ≥ $59 / under, ACV ≥ $700 / under.
         initial: { yes: subsMy.filter(s => (Number(s.initial_amount) || 0) >= lastResortMin()), no: subsMy.filter(s => (Number(s.initial_amount) || 0) < lastResortMin()), excluded: subs.filter(isHouse) },
-        recurring: { yes: subsMy.filter(s => (Number(s.monthly_amount) || 0) >= 59), no: subsMy.filter(s => (Number(s.monthly_amount) || 0) < 59), excluded: subs.filter(isHouse) },
+        recurring: { yes: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) >= 59), no: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) < 59), excluded: subs.filter(s => isHouse(s) || isRenewal(s)) },
         // ACV (per Isaac): RIDD Account sales and one-time services sit out of the average, in their own column.
         acv: { yes: subsAcv.filter(s => (Number(s.revenue_amount) || 0) >= 700), no: subsAcv.filter(s => (Number(s.revenue_amount) || 0) < 700), excluded: rows.filter(s => isHouse(s) || isOts(s) || isRenewal(s)) },
       } };
@@ -498,7 +517,8 @@ function openTvBoard() {
     lastKeys = keys;
     const inFs = !!document.fullscreenElement;
     const leader = d.reps[0];
-    const repNameOf = (s) => { const r = d.reps.find(x => x.key === (s.rep_id || ('crm:' + s._crmRep))); return r ? r.name : (s._crmRep || 'Rep'); };
+    const repNameOf = (s) => { const r = d.reps.find(x => x.key === (s.rep_id || ('crm:' + s._crmRep))); if (r) return r.name; const p = s.rep_id ? (state.allProfiles || []).find(x => x.id === s.rep_id) : null;   // the leaderboard list follows the revenue view, so a rep may not be on it
+      return (p && (p.full_name || p.email)) || (s._crmRep ? (typeof flipLastFirst === 'function' ? flipLastFirst(s._crmRep) : s._crmRep) : 'Rep'); };
     const maxRev = leader ? leader.revenue : 0;
     const goalPct = d.goal > 0 ? Math.min(1, d.revenue / d.goal) : null;
 
@@ -534,48 +554,57 @@ function openTvBoard() {
       state._tvHeroOffices ? panel([el('div', { style: { position: 'absolute', inset: '20px 24px', display: 'flex', flexDirection: 'column', minHeight: '0' } },
         // Tap-swapped view (per Isaac): the window's NEW revenue by branch,
         // in the SAME footprint as the number (the list scrolls inside).
-        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + ' · new revenue by office · bar = new'), eyebrow(money(d.revenue) + ' new · ' + money(d.totalRevenue) + ' total')),
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + (state._tvHeroOffices === 'source' ? ' · revenue by source' : ' · new revenue by office · bar = new')), el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, eyebrow(money(d.revenue) + ' new · ' + money(d.totalRevenue) + ' total'),
+          // A row opens its sales now, so going back is its own button (per Isaac, Dec 9: "i need to be able to click in to these ... we need a back button instead").
+          el('button', { type: 'button', 'data-tv-back': '1', style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.ink, background: 'transparent', border: '1px solid ' + T.hair, padding: '4px 10px', cursor: 'pointer' }, onclick: () => { state._tvHeroOffices = false; render(); } }, '← Back'))),
         el('div', { class: 'tv-scroll', style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px', overflowY: 'auto', minHeight: '0', flex: '1', paddingRight: '4px' } },
-          ...(d.offices.length ? d.offices.map((o, i) => el('div', {},
+          ...((state._tvHeroOffices === 'source' ? d.sources : d.offices).length ? (state._tvHeroOffices === 'source' ? d.sources : d.offices).map((o, i, L) => el('div', { 'data-tv-row': state._tvHeroOffices === 'source' ? 'source' : 'office', title: 'Click for the sales behind ' + o.name, style: { cursor: 'pointer' },
+            onclick: () => openDrill(o.name + ' · ' + d.range.label, 'Sales · ' + d.range.label, [...(o.sales || [])].sort((a, b) => (Number(b.revenue_amount) || 0) - (Number(a.revenue_amount) || 0)), null, null, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false }) },
             el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px', gap: '12px' } },
-              el('div', { style: { fontFamily: HEAD, fontSize: 'clamp(16px, 1.3cqw, 22px)', letterSpacing: '.03em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, o.name),
+              el('div', { style: { fontFamily: HEAD, fontSize: 'clamp(16px, 1.3cqw, 22px)', letterSpacing: '.03em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: o.bad ? BAND.red : 'inherit' } }, o.name),
               el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '18px', whiteSpace: 'nowrap' } },
-                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, 'RENEWAL ' + money(o.renewal)),
-                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, 'TOTAL ' + money(o.total)),
-                figure(money(o.revenue), 'clamp(15px, 1.3cqw, 22px)', i === 0 ? T.ember : T.ink))),
-            el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (d.offices[0].revenue ? o.revenue / d.offices[0].revenue * 100 : 0) + '%', background: i === 0 ? T.ember : T.dim } }))))
-          : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'No sales in this window yet.')])))], { cursor: 'pointer', position: 'relative', padding: '0', onclick: () => { state._tvHeroOffices = false; render(); } })
+                o.count != null ? null : el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, 'RENEWAL ' + money(o.renewal)),   // by source: no separate RENEWAL tag, the count says it (per Isaac, Dec 9)
+                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, o.count != null ? o.count + (o.ren ? ' RENEWAL' : ' SALE') + (o.count === 1 ? '' : 'S') : 'TOTAL ' + money(o.total)),
+                figure(money(o.revenue), 'clamp(15px, 1.3cqw, 22px)', o.bad ? BAND.red : i === 0 ? T.ember : T.ink))),
+            el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (L[0].revenue ? o.revenue / L[0].revenue * 100 : 0) + '%', background: o.bad ? BAND.red : i === 0 ? T.ember : T.dim } }))))
+          : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'No sales in this window yet.')])))], { position: 'relative', padding: '0' })
       : panel([
-        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + ' · new revenue'), eyebrow(d.newCount + ' sale' + (d.newCount === 1 ? '' : 's') + (d.renewalCount ? '  |  ' + d.renewalCount + ' renewal' + (d.renewalCount === 1 ? '' : 's') : ''))),
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' } }, eyebrow(d.range.label + ' · ' + (d.revMode === 'total' ? 'total revenue' : d.revMode === 'renewal' ? 'renewal revenue' : 'new revenue')), el('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' } }, eyebrow(d.newCount + ' sale' + (d.newCount === 1 ? '' : 's') + (d.renewalCount ? '  |  ' + d.renewalCount + ' renewal' + (d.renewalCount === 1 ? '' : 's') : '')),
+          // The two breakdowns, under the sales count (per Isaac, Dec 9).
+          (() => { const b = (k, l, tip) => el('button', { type: 'button', 'data-tv-view': k, title: tip, style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.dim, background: 'transparent', border: '1px solid ' + T.hair, padding: '4px 8px', cursor: 'pointer' }, onclick: (e) => { e.stopPropagation(); state._tvHeroOffices = k; render(); } }, l); return el('div', { style: { display: 'flex', gap: '6px' } }, b('office', 'By office', 'New revenue by office'), b('source', 'By source', 'Revenue by source')); })())),
         el('div', { style: { display: 'flex', alignItems: 'center', gap: '22px', flexWrap: 'wrap', marginTop: '6px' } },   // Yesterday sits level with the big number (per Isaac, Oct 14)
-          el('div', { class: fresh ? 'tv-pulse' : '', style: { fontFamily: HEAD, fontSize: 'clamp(64px, 6.8cqw, 124px)', lineHeight: '.95', letterSpacing: '.01em', color: T.ember, fontVariantNumeric: 'tabular-nums' } }, money(d.revenue)),
+          el('div', { class: fresh ? 'tv-pulse' : '', style: { fontFamily: HEAD, fontSize: 'clamp(64px, 6.8cqw, 124px)', lineHeight: '.95', letterSpacing: '.01em', color: T.ember, fontVariantNumeric: 'tabular-nums' } }, money(d.revMode === 'total' ? d.totalRevenue : d.revMode === 'renewal' ? d.renewalRevenue : d.revenue)),
           // Prior period at a quarter of the size (per Isaac): yesterday / last week / last month / last year, to date.
-          el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+          d.revMode !== 'new' ? null : el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             eyebrow(d.prior.label),
             el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '10px' } },
               figure(money(d.priorRevenue), 'clamp(16px, 1.7cqw, 31px)', T.dim),
               d.priorRevenue > 0 ? el('span', { style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.06em', color: d.revenue >= d.priorRevenue ? T.ember : T.dim } }, (d.revenue >= d.priorRevenue ? '+' : '−') + Math.round(Math.abs(d.revenue - d.priorRevenue) / d.priorRevenue * 100) + '%') : null))),
         // Total and renewal, minimally (per Isaac) — the headline stays NEW.
         el('div', { style: { display: 'flex', gap: '28px', marginTop: '10px', flexWrap: 'wrap' } },
-          el('div', {}, eyebrow('Total'), figure(money(d.totalRevenue), 'clamp(16px, 1.4cqw, 22px)', T.ink)),
-          el('div', {}, eyebrow('Renewal'), figure(money(d.renewalRevenue), 'clamp(16px, 1.4cqw, 22px)', T.dim))),
+          ...[['new', 'New', d.revenue], ['total', 'Total', d.totalRevenue], ['renewal', 'Renewal', d.renewalRevenue]].filter(x => x[0] !== d.revMode).map(([k, l, v], i) => el('div', { 'data-tv-rev': k }, eyebrow(l), figure(money(v), 'clamp(16px, 1.4cqw, 22px)', i === 0 ? T.ink : T.dim))),
+
+          // The renewals' own numbers, small, beside their revenue.
+          d.ren && d.ren.n ? el('div', { 'data-tv-renewals': '1', style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.06em', color: T.dim, alignSelf: 'flex-end', lineHeight: '1.6' } },
+            [d.ren.n + ' renewal' + (d.ren.n === 1 ? '' : 's'), d.ren.acv != null ? 'ACV ' + money(d.ren.acv) : null, d.ren.multiPct != null ? 'MY ' + pct(d.ren.multiPct) : null, d.ren.avgMonthly != null ? money(d.ren.avgMonthly) + '/mo' : null,
+              d.ren.signedPct != null ? 'signed ' + pct(d.ren.signedPct) : null, d.ren.autoPay != null ? 'auto pay ' + pct(d.ren.autoPay) : null].filter(Boolean).join(' \u00b7 ')) : null),
         el('div', { style: { marginTop: 'auto', paddingTop: '12px' } },
           el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' } },
             eyebrow(d.goal > 0 ? d.range.label + ' goal ' + money(d.goal) : 'No goal set'),
             d.goal > 0 ? el('div', { style: { fontFamily: MONO, fontSize: '13px', color: goalPct >= 1 ? T.ember : T.ink, letterSpacing: '.06em' } }, Math.round(goalPct * 100) + '%' + (d.revenue >= d.goal ? '  ·  GOAL HIT' : '  ·  ' + money(d.goal - d.revenue) + ' to go')) : null),
           el('div', { style: { height: '6px', background: T.surface2, position: 'relative' } },
-            el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: ((goalPct || 0) * 100) + '%', background: T.ember, transition: 'width .6s ease' } })))], { cursor: 'pointer', onclick: () => { state._tvHeroOffices = true; render(); } }),
+            el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: ((goalPct || 0) * 100) + '%', background: T.ember, transition: 'width .6s ease' } })))], { cursor: 'pointer', title: 'Click for ' + (d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new') + ' revenue', onclick: () => { state._tvRevMode = d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new'; render(); } }),
       el('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: '1fr', gap: '10px', minWidth: '0' } },
         // Layout (per Isaac, Sep 24): [Avg initial | Avg recurring] · Avg ACV /
         // Multi-year · Rec mix / Signed agreement · Auto pay.
         el('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', minWidth: '0', minHeight: '0', height: '100%', alignItems: 'stretch' } },   // two square cards, full row height
           tile('Avg initial', money(d.avgInitial), 'subscriptions', () => openDrill('Avg initial · ' + money(d.avgInitial), 'Initial $' + lastResortMin() + ' and up', d.splits.initial.yes, 'Initial under $' + lastResortMin() + '', d.splits.initial.no, repNameOf, null, { of: (x) => Number(x.initial_amount) || 0, fmt: money, third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.initial.excluded }, bands: bandCols([...d.splits.initial.yes, ...d.splits.initial.no], (x) => Number(x.initial_amount) || 0, 80, 100, false, money) }), band(d.avgInitial, 80, 100)),
-          tile('Avg recurring', money(d.avgMonthly), 'per month', () => openDrill('Avg recurring · ' + money(d.avgMonthly), 'Recurring $59 and up', d.splits.recurring.yes, 'Recurring under $59', d.splits.recurring.no, repNameOf, null, { of: (x) => Number(x.monthly_amount) || 0, fmt: (n) => money(n) + '/mo', third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.recurring.excluded }, bands: bandCols([...d.splits.recurring.yes, ...d.splits.recurring.no], (x) => Number(x.monthly_amount) || 0, 60, 70, false, (n) => money(n) + '/mo') }), band(d.avgMonthly, 60, 70))),
+          tile('Avg recurring', money(d.avgMonthly), 'per month', () => openDrill('Avg recurring · ' + money(d.avgMonthly), 'Recurring $59 and up', d.splits.recurring.yes, 'Recurring under $59', d.splits.recurring.no, repNameOf, null, { of: (x) => Number(x.monthly_amount) || 0, fmt: (n) => money(n) + '/mo', third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals', rows: d.splits.recurring.excluded }, bands: bandCols([...d.splits.recurring.yes, ...d.splits.recurring.no], (x) => Number(x.monthly_amount) || 0, 60, 70, false, (n) => money(n) + '/mo') }), band(d.avgMonthly, 60, 70))),
         tile('ACV', money(d.avgContract), 'contract value per sale · target $700+', () => openDrill('ACV · ' + money(d.avgContract), 'ACV $700 and up', d.splits.acv.yes, 'ACV under $700', d.splits.acv.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, third: { label: 'Excluded · RIDD Account, 6 Brothers, one-time, renewals', rows: d.splits.acv.excluded }, bands: bandCols([...d.splits.acv.yes, ...d.splits.acv.no], (x) => Number(x.revenue_amount) || 0, 600, 700, false, money) }), band(d.avgContract, 600, 700, false)),   /* green at $700 (per Isaac, Nov 18: "we are fine with a lower ACV"); was green only over $800 */
         tile('Multi-Year %', pct(d.multiPct), '18 mo and up · target 60%+', () => openDrill('Multi-year · ' + pct(d.multiPct), 'Multi-year (18 mo+)', d.splits.multi.yes, '12-month', d.splits.multi.no, repNameOf, null, { of: (x) => Number(x.contract_months) || 0, fmt: (n) => n > 1 ? Math.round(n) + ' MO' : 'ONE-TIME', avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals', rows: d.splits.multi.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.multiPct, 50, 60, false)),   /* green at 60% (per Isaac, Nov 18) */
         tile('Rec mix', pct(d.recMix), 'recurring subs of all sales', () => openDrill('Rec mix · ' + pct(d.recMix), 'Recurring subscriptions', d.splits.recmix.yes, 'One-time services', d.splits.recmix.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.recmix.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.recMix, 80, 90, true)),
-        tile('Signed agreement', d.signedPct == null ? '—' : pct(d.signedPct), 'every agent sale', () => openDrill('Signed agreement · ' + (d.signedPct == null ? '—' : pct(d.signedPct)), 'Signed', d.splits.signed.yes, 'Not signed', d.splits.signed.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, not in FieldRoutes yet', rows: d.splits.signed.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.signedPct, 100, 100)),   // per Isaac: under 100% red, 100% green
-        tile('Auto Pay %', d.autoPay == null ? '—' : pct(d.autoPay * 100), 'of CRM sales', () => openDrill('Auto pay · ' + (d.autoPay == null ? '—' : pct(d.autoPay * 100)), 'On auto pay', d.splits.autopay.yes, 'Not on auto pay', d.splits.autopay.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers', rows: d.splits.autopay.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.autoPay == null ? null : d.autoPay * 100, 100, 100))));   // per Isaac: under 100% red, 100% green
+        tile('Signed agreement', d.signedPct == null ? '—' : pct(d.signedPct), 'new sales', () => openDrill('Signed agreement · ' + (d.signedPct == null ? '—' : pct(d.signedPct)), 'Signed', d.splits.signed.yes, 'Not signed', d.splits.signed.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals, not in FieldRoutes yet', rows: d.splits.signed.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.signedPct, 100, 100)),   // per Isaac: under 100% red, 100% green
+        tile('Auto Pay %', d.autoPay == null ? '—' : pct(d.autoPay * 100), 'of new CRM sales', () => openDrill('Auto pay · ' + (d.autoPay == null ? '—' : pct(d.autoPay * 100)), 'On auto pay', d.splits.autopay.yes, 'Not on auto pay', d.splits.autopay.no, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false, third: { label: 'Excluded · RIDD Account, 6 Brothers, renewals', rows: d.splits.autopay.excluded }, yesColor: BAND.green, noColor: BAND.red }), band(d.autoPay == null ? null : d.autoPay * 100, 100, 100))));   // per Isaac: under 100% red, 100% green
 
     // Rep drill hero (per Isaac): the picture blown up, the day's numbers big.
     const repHero = (r, rank) => {
@@ -602,7 +631,7 @@ function openTvBoard() {
     };
     // Body: leaderboard | offices + latest
     const board = panel([
-      el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '14px' } }, eyebrow('Leaderboard'), eyebrow('close rate · revenue · sales')),
+      el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '14px' } }, eyebrow('Leaderboard'), eyebrow('close rate · ' + (d.revMode === 'total' ? 'total revenue' : d.revMode === 'renewal' ? 'renewal revenue' : 'new revenue') + ' · ' + (d.revMode === 'renewal' ? 'renewals' : 'sales'))),
       d.reps.length ? el('div', { class: 'tv-scroll', style: { display: 'flex', flexDirection: 'column', gap: '6px', overflowY: 'auto', flex: '1', minHeight: '0', paddingRight: '4px' } },
         ...d.reps.map((r, i) => el('div', { title: 'Tap for ' + r.name + '’s sales', onclick: () => openDrill(r.name + ' · ' + d.range.label, 'Sales · ' + d.range.label, r.sales, null, null, (x) => (x.customer_name || (x.customer_number ? 'Customer #' + x.customer_number : '—')), repHero(r, i)), style: { cursor: 'pointer', display: 'grid', gridTemplateColumns: '44px 56px minmax(0, 1fr) 150px auto', alignItems: 'center', gap: '16px', padding: '8px 10px', background: i === 0 ? T.surface2 : 'transparent', borderLeft: i === 0 ? '3px solid ' + T.ember : '3px solid transparent' } },
           el('div', { style: { fontFamily: MONO, fontSize: '14px', color: i === 0 ? T.ember : T.dim, letterSpacing: '.08em' } }, String(i + 1).padStart(2, '0')),
@@ -687,8 +716,10 @@ function openTvBoard() {
                   : (s._crmService || s.service_name || '\u2014'))),   // the service never truncates
                 cell('6', 1, sep()),
                 cell('7', 1, el('span', { style: big }, term), { minWidth: 'max-content' }),
-                cell('8', 1, src ? sep() : null),
-                cell('9', 1, src ? el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.04em' } }, src) : null),
+                cell('8', 1, sep()),
+                // No source reads NO SOURCE in red, like an unassigned add-on (per Isaac, Dec 9).
+                cell('9', 1, src ? el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.04em' } }, src)
+                  : el('span', { 'data-tv-nosource': '1', title: 'This sale has no source on it', style: { fontFamily: MONO, fontSize: '11px', fontWeight: '700', color: BAND.red, letterSpacing: '.08em' } }, 'NO SOURCE')),
                 cell('1 / 4', 2, at ? when(at) : '—', small),
                 null);   // (add-ons moved inline with the service, per Isaac, Oct 15)
             })(),

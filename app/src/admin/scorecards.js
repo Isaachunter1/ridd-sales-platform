@@ -346,6 +346,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
   })();
 
   let attOpen = false;   // attendance counts shown under the Attendance row
+  const openM = {};      // metric rows opened to show what is behind them (per Isaac, Dec 9: "allow us to click into the options and see the details for each metric")
   const render = () => {
     modal.innerHTML = '';
     const score = computeScorecardScore(draft, tpl, period, profileId);
@@ -405,19 +406,39 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     const num = (attrs) => el('input', Object.assign({ type: 'number', min: '0', disabled: canEditNow ? null : true,
       class: 'rounded-lg border px-2 py-1 text-[12px] tabular-nums text-right w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } }, attrs));
     const tag = (b) => !canEdit && b.label === 'Intervene' ? null : el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: b.bg, color: b.color } }, b.label);
-    const line = (label, basis, control, weight, v, b) => el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)' } },
-      el('div', { class: 'min-w-0' }, el('div', { class: 'text-xs font-bold' }, label), b ? el('div', { class: 'mt-0.5' }, tag(b)) : null),
+    const line = (label, basis, control, weight, v, b, key) => el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t' + (key ? ' cursor-pointer' : ''), 'data-sc-metric': key || null, 'aria-expanded': key ? (openM[key] ? 'true' : 'false') : null, title: key ? 'Click for what is behind this number' : '',
+      onclick: key ? (e) => { if (e.target.closest('button, input, select, a')) return; openM[key] = !openM[key]; if (key === 'attendance') attOpen = !!openM[key]; render(); } : null, style: { gridTemplateColumns: COLS, borderColor: 'var(--border)' } },
+      el('div', { class: 'min-w-0' }, el('div', { class: 'text-xs font-bold' }, key ? el('span', { style: { display: 'inline-block', width: '12px', color: 'var(--text-muted)' } }, openM[key] ? '\u25be' : '\u25b8') : null, label), b ? el('div', { class: 'mt-0.5', style: { marginLeft: key ? '12px' : '0' } }, tag(b)) : null),
       el('div', { class: 'text-[11px] min-w-0', style: quiet }, basis),
       control,
       el('div', { class: 'text-[11px] tabular-nums text-right', style: quiet }, Math.round(weight * 100) + '%'),
       el('div', { class: 'text-xs font-bold tabular-nums text-right' }, Number.isFinite(v) ? (v * weight).toFixed(1) : '—'));
     const me1 = (state.profile && state.profile.full_name) || 'someone';
+    // What is behind a metric, drawn under its row when the row is clicked. Read-only: it shows the same numbers the score was worked out from.
+    const dBox = (...kids) => el('div', { 'data-sc-detail': '1', class: 'px-3 py-2.5 flex flex-col gap-1.5', style: { background: 'var(--card-2)', borderTop: '1px solid var(--border)' } }, ...kids.filter(Boolean));
+    const dKV = (pairs) => el('div', { class: 'grid gap-x-4 gap-y-1.5', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' } }, ...pairs.filter(Boolean).map(([l, v, c]) => el('div', {}, el('div', { class: 'text-[10px]', style: quiet }, l), el('div', { class: 'text-xs font-bold tabular-nums', style: c ? { color: c } : {} }, v))));
+    const dNote = (t) => el('div', { class: 'text-[11px]', style: quiet }, t);
+    const dTable = (cols, heads, rows) => el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '420px' } },
+      el('div', { class: 'grid gap-3 pb-1', style: { gridTemplateColumns: cols } }, ...heads.map((h, i) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold' + (h.r ? ' text-right' : ''), style: quiet }, h.t || h))),
+      ...rows.map(r => el('div', { class: 'grid gap-3 py-1 items-baseline', style: { gridTemplateColumns: cols, borderTop: '1px solid var(--border)' } }, ...r.map((c, i) => el('div', { class: 'text-[11px] min-w-0' + (heads[i] && heads[i].r ? ' text-right tabular-nums font-bold' : ''), style: { overflowWrap: 'anywhere' } }, c))))));
+    const audits = ((state._scorecardAudits || {})[profileId + '|' + period]) || [];
+    const dDay = (a) => { const v = String(a.call_date || a.date || a.created_at || '').slice(0, 10), d = v ? new Date(v + 'T00:00') : null; return d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '\u2014'; };
+    const dSc = (v) => v == null || !Number.isFinite(Number(v)) ? '\u2014' : fmtScore(Number(v), 1);
+    const auditDetail = (kind) => { const both = kind === 'both', rows = audits.filter(a => both ? (a.call_score != null || a.accuracy_score != null) : kind === 'audit' ? a.call_score != null : a.accuracy_score != null);
+      if (!rows.length) return dBox(dNote(kind === 'accuracy' ? 'No accounts checked this month yet.' : 'No calls audited this month yet.'));
+      const withCall = audits.filter(a => a.call_score != null && a.grades), dept0 = (typeof scorecardDeptOf === 'function' && profile) ? scorecardDeptOf(profile) : 'inside_sales';
+      const rail = kind !== 'accuracy' && withCall.length && typeof callAuditRail === 'function' ? el('div', { class: 'mb-1' }, dNote('The call process, across the ' + withCall.length + ' call' + (withCall.length === 1 ? '' : 's') + ' audited'), el('div', { class: 'mt-1.5' }, callAuditRail(callAuditStepScores(withCall, dept0)))) : null;
+      const heads = ['Date', kind === 'accuracy' ? 'Account' : 'Call', ...(both ? [{ t: 'Call', r: true }, { t: 'Accuracy', r: true }] : [{ t: 'Score', r: true }]), 'Notes'];
+      return dBox(rail, dTable('64px minmax(90px, 1fr) ' + (both ? '56px 64px ' : '56px ') + 'minmax(120px, 2fr)', heads,
+        rows.map(a => [dDay(a), el('button', { type: 'button', class: 'text-left font-semibold', style: { color: 'var(--accent)', background: 'transparent' }, title: 'Open this audit', onclick: (e) => { e.stopPropagation(); if (typeof openCallAuditModal === 'function') openCallAuditModal(profile, period, dept0, null, a, true, kind === 'accuracy' ? 'accuracy' : 'call'); } },
+          String((kind === 'accuracy' ? (a.customer_ref || a.call_ref) : (a.call_ref || a.customer_ref)) || a.label || 'Open') + (a.flagged ? ' \u00b7 flagged' : '')), ...(both ? [dSc(a.call_score), dSc(a.accuracy_score)] : [dSc(kind === 'audit' ? a.call_score : a.accuracy_score)]), String(a.notes || '')]))); };
     const metricRows = tpl.metrics.flatMap(m => {
       if (m.source === 'attendance') {
         const counts = (attTpl.penalties || []).map(p => { const n = Number(draft.attendance[p.id] || 0); return n ? n + ' ' + String(p.label).toLowerCase() : null; }).filter(Boolean);
         const out = [line(m.label, el('span', {}, (counts.length ? counts.join(' · ') : 'Nothing counted against attendance') + ' · ',
             el('button', { class: 'font-semibold', style: { color: 'var(--accent)', background: 'transparent' }, onclick: () => { attOpen = !attOpen; render(); } }, attOpen ? 'Hide counts' : 'Show counts')),
-          el('div', { class: 'text-sm font-black tabular-nums text-right', style: { color: scorecardBand(attScore).color } }, fmtScore(attScore, 1)), m.weight, attScore, scorecardBand(attScore))];
+          el('div', { class: 'text-sm font-black tabular-nums text-right', style: { color: scorecardBand(attScore).color } }, fmtScore(attScore, 1)), m.weight, attScore, scorecardBand(attScore), 'attendance')];
+        openM.attendance = attOpen;
         if (attOpen) {
           const sub = (label, hintTxt, control) => el('div', { class: 'grid items-center gap-3 px-3 py-1.5', style: { gridTemplateColumns: COLS, background: 'var(--card-2)' } },
             el('div', {}), el('div', { class: 'min-w-0' }, el('div', { class: 'text-[11px] font-semibold' }, label), el('div', { class: 'text-[10px]', style: quiet }, hintTxt)), control, el('div', {}), el('div', {}));
@@ -458,7 +479,24 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
       } else basis = 'Score 0 to 100';
       // The scorecard is the result, not the form (per Isaac, Dec 3): numbers are entered in the review's steps.
       const control = el('div', { class: 'text-sm font-black tabular-nums text-right' }, isRate ? (Number.isFinite(raw) ? raw + '%' : '\u2014') : (Number.isFinite(v) ? fmtScore(v, 1) : '\u2014'));
-      return [line(m.label, basis, control, m.weight, v, b)];
+      const out = [line(m.label, basis, control, m.weight, v, b, m.id)];
+      if (openM[m.id]) {
+        if (isRate) { const pb = m.id === 'close_pct' ? scorecardPlaibookRate(profileId, period) : null, sv = m.id === 'save_pct' ? scorecardRevhawkSaveRate(profileId, period) : null, z = Number.isFinite(raw) ? scorecardRateZone(raw) : null;
+          out.push(dBox(dKV([pb ? ['Sold', String(pb.sold)] : null, pb ? ['Qualified opportunities', String(pb.qualified)] : null, sv ? ['Saves', String(sv.saves)] : null, sv ? ['Cancels', String(sv.cancels)] : null,
+              ['Calculated rate', auto != null ? auto + '%' : '\u2014'], ov != null ? ['Typed over', ov + '%' + (draft.metrics[m.id + '_override_by'] ? ' \u00b7 ' + draft.metrics[m.id + '_override_by'] : '')] : null,
+              ['Zone', z ? z.label : '\u2014', z ? z.color : null], ['Score', Number.isFinite(v) ? String(v) : '\u2014']]),
+            dNote('Zones: Platinum 60% and up = 100 \u00b7 Green 50 to 59.9% = 90 to 99.9 \u00b7 Yellow 40 to 49.9% = 75 to 89.9 \u00b7 Red under 40% = rate \u00d7 1.875'),
+            dNote(pb ? 'Source: Plaibook, sold \u00f7 qualified opportunities for the month.' : sv ? 'Source: RevHawk, saves \u00f7 (saves + cancels) for the month.' : 'No calculated rate for this month; the number was entered in the review.'))); }
+        else if (m.source === 'indicators') { const I = scorecardIndicators(profileId, period), fv = (x, val) => val == null ? '\u2014' : x.unit === '$' ? '$' + Math.round(val).toLocaleString('en-US') : (Math.round(val * 10) / 10) + '%';
+          out.push(!I || !I.loaded ? dBox(dNote('Sales are still loading.')) : dBox(dNote(I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month \u00b7 the score is the average of the indicators with data'),
+            dTable('minmax(110px, 1.2fr) minmax(130px, 1.6fr) 80px 56px', ['Indicator', 'Target', { t: 'This month', r: true }, { t: 'Score', r: true }],
+              I.items.map(x => [x.label, x.red === x.green ? fv(x, x.green) : 'green ' + (x.strict ? 'above ' : 'at ') + fv(x, x.green) + ' \u00b7 red under ' + fv(x, x.red), fv(x, x.value), x.score != null ? fmtScore(x.score, 1) : '\u2014'])),
+            (I.renewal && I.renewal.n) ? dNote('Renewals, not scored: ' + I.renewal.n + ' \u00b7 ACV ' + fv({ unit: '$' }, I.renewal.acv) + ' \u00b7 multi-year ' + fv({}, I.renewal.multiPct)) : null)); }
+        else if (m.id === 'audit' && scorecardUsesIndicators(period)) out.push(auditDetail('both'));
+        else if (fromCalls) out.push(auditDetail(m.id));
+        else out.push(dBox(dNote(Number.isFinite(manual) ? 'A score typed in the review. There is nothing else behind it.' : 'Nothing entered yet.')));
+      }
+      return out;
     });
     modal.append(el('div', { class: 'mb-5 rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
       el('div', { class: 'grid items-center gap-3 px-3 py-1.5', style: { gridTemplateColumns: COLS, background: 'var(--card-2)' } },
@@ -913,7 +951,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         body = [
         el('div', { class: 'flex items-center gap-3', 'data-sc-indicators': '1' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard \u00b7 '
-            + (!I.loaded ? 'sales are still loading' : I.n + ' sale' + (I.n === 1 ? '' : 's') + ' this month'))),
+            + (!I.loaded ? 'sales are still loading' : I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month'))),
           I.score != null ? el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-bold' }, 'Score'), el('div', { class: 'text-lg font-black tabular-nums', style: { color: scorecardBand(I.score).color } }, fmtScore(I.score, 1))) : null),
         el('div', { class: 'flex flex-col' },
           el('div', { class: 'grid items-center gap-2 pb-1', style: { gridTemplateColumns: cols } }, hd('Indicator'), hd('Target'), hd('This month', true), hd('Score', true)),
@@ -923,6 +961,12 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             el('div', { class: 'text-right' }, x.value == null ? el('span', { class: 'text-xs text-muted-' }, '\u2014')
               : el('span', { class: 'rounded px-1.5 py-0.5 text-xs font-black tabular-nums', 'data-tone': x.tone, style: { background: TONE[x.tone], color: '#FFFFFF' } }, fv(x, x.value))),
             el('div', { class: 'text-xs font-bold tabular-nums text-right' }, x.score != null ? fmtScore(x.score, 1) : '\u2014')))),
+        // Renewals: their own numbers, not part of the score.
+        (I.renewal && I.renewal.n) ? (() => { const R = I.renewal, usd = (v) => v == null ? '\u2014' : '$' + Math.round(v).toLocaleString('en-US'), pc = (v) => v == null ? '\u2014' : (Math.round(v * 10) / 10) + '%';
+          return el('div', { 'data-sc-renewals': '1' }, lab('Renewals \u00b7 not scored'),
+            el('div', { class: 'grid gap-x-4 gap-y-1 text-xs', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' } },
+              ...[['Renewals', String(R.n)], ['Renewal revenue', usd(R.revenue)], ['Renewal ACV', usd(R.acv)], ['Renewal multi-year %', pc(R.multiPct)], ['Avg recurring', usd(R.avgMonthly)], ['Signed agreement', pc(R.signedPct)], ['Auto Pay %', pc(R.autoPayPct)]]
+                .map(([l, v]) => el('div', {}, el('div', { class: 'text-[10px] text-muted-' }, l), el('div', { class: 'font-bold tabular-nums' }, v))))); })() : null,
         el('div', {}, lab('Overview'), noteBox(S.label, 'Where the indicators landed against the targets, what drove them, what we agreed to change\u2026'))]; }
       else if (S.att) body = [
         el('div', { class: 'flex items-center gap-3' },

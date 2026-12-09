@@ -22,3 +22,30 @@ export function shapeSaveRates(rows, pulledAt) {
   }
   return { source: 'revhawk', pulled_at: pulledAt, months, skipped };
 }
+
+// Saves and cancels by DAY (fetchSaveDays.sql), for Loyalty's 10 Days of RIDDMAS (per Isaac, Dec 9 2026).
+//   days: { 'YYYY-MM-DD': { '<name, lower-case>': { name, si, so, ai, ao, ci, co } } }
+//     si / so = qualified saves in / out of contract · ai / ao = their saved ARR · ci / co = cancels in / out of contract.
+// The same weak-match rule as the months: a RevHawk user who cannot be tied to an employee with confidence has their
+// saves left out (never credited to a guess). A row with cancels and no saves has no match to judge and is kept.
+// keep = the oldest day to hold on to; older days already stored are dropped so the setting does not grow forever.
+export function shapeSaveDays(rows, prev, keep) {
+  const days = {}, skipped = [];
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  for (const r of rows || []) {
+    const d = String(r.d || ''), name = String(r.rep || '').trim().replace(/\s+/g, ' ');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !name) continue;
+    let si = num(r.saves_in), so = num(r.saves_out), ai = num(r.arr_in), ao = num(r.arr_out);
+    const ci = num(r.cancels_in), co = num(r.cancels_out), all = num(r.all_saves), matched = num(r.matched);
+    if (si + so > 0 && (all > 0 ? Math.min(1, matched / all) : 0) < MIN_MATCH) { skipped.push({ d, user_id: r.user_id || null, rep: name, saves: si + so }); si = so = ai = ao = 0; }
+    if (si + so + ci + co === 0) continue;
+    const D = days[d] || (days[d] = {}), k = repKey(name), cur = D[k];
+    // Two RevHawk users matched to one employee on a day: add the saves up (one person, two logins); cancels are per employee already.
+    D[k] = { name, si: (cur ? cur.si : 0) + si, so: (cur ? cur.so : 0) + so, ai: Math.round(((cur ? cur.ai : 0) + ai) * 100) / 100, ao: Math.round(((cur ? cur.ao : 0) + ao) * 100) / 100, ci: cur ? cur.ci : ci, co: cur ? cur.co : co };
+  }
+  const out = {};
+  for (const [d, v] of Object.entries(prev || {})) if (!keep || d >= keep) out[d] = v;
+  for (const [d, v] of Object.entries(days)) out[d] = v;   // a day pulled now replaces what was stored for it
+  return { days: out, skipped };
+}
+
