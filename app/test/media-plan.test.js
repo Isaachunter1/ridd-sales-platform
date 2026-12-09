@@ -290,7 +290,7 @@ test('content calendar: a promotion added by hand keeps its name, dates, audienc
   assert.equal(CAL.mccCustomWhen(C.custom[1]), 'no dates'); assert.equal(CAL.mccCustomWhen({ start: '2027-06-15' }), 'from Jun 15'); assert.equal(CAL.mccCustomWhen({ end: '2027-06-15' }), 'until Jun 15');
   assert.deepEqual(CAL._mccNorm(CAL.MCC_DEFAULT).custom, []); assert.ok(CAL.MCC_CUSTOM_LINES.includes('Headline'));
 });
-test('content calendar: a booking's add-ons are the ticket-item lines on its sale', () => {
+test('content calendar: the add-ons on a booking are the ticket-item lines on its sale', () => {
   assert.deepEqual(CAL.mccSaleAddons({ commission_split: [{ kind: 'base', name: 'Pest 4' }, { kind: 'addon', name: 'Rodent' }, { kind: 'fee', name: 'Service fee' }, { kind: 'addon', name: ' Mosquito ' }, { kind: 'addon', name: 'Rodent' }, { kind: 'addon', name: '' }, null], addon_names: 'ignored' }), ['Rodent', 'Mosquito']);
   assert.deepEqual(CAL.mccSaleAddons({ addon_names: 'Rodent + Carpenter Bee' }), ['Rodent', 'Carpenter Bee']);   // not split yet
   assert.deepEqual(CAL.mccSaleAddons({ commission_split: [{ kind: 'base', name: 'Pest 4' }] }), []);
