@@ -559,7 +559,7 @@ function openTvBoard() {
             el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px', gap: '12px' } },
               el('div', { style: { fontFamily: HEAD, fontSize: 'clamp(16px, 1.3cqw, 22px)', letterSpacing: '.03em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: o.bad ? BAND.red : 'inherit' } }, o.name),
               el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '18px', whiteSpace: 'nowrap' } },
-                el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, o.count != null ? (o.ren ? 'RENEWAL' : '') : 'RENEWAL ' + money(o.renewal)),
+                o.count != null ? null : el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, 'RENEWAL ' + money(o.renewal)),   // by source: no separate RENEWAL tag, the count says it (per Isaac, Dec 9)
                 el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, o.count != null ? o.count + (o.ren ? ' RENEWAL' : ' SALE') + (o.count === 1 ? '' : 'S') : 'TOTAL ' + money(o.total)),
                 figure(money(o.revenue), 'clamp(15px, 1.3cqw, 22px)', o.bad ? BAND.red : i === 0 ? T.ember : T.ink))),
             el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (L[0].revenue ? o.revenue / L[0].revenue * 100 : 0) + '%', background: o.bad ? BAND.red : i === 0 ? T.ember : T.dim } }))))
