@@ -2281,3 +2281,6 @@ Isaac, Dec 9.
 
 ## Media Plan box: Marketing spend ÷ new revenue moved two places right
 Isaac, Dec 9: "bump marketing spend % over to the right 2." The levers now read: New-revenue target, ROAS benchmark, Average contract value, Marketing spend ÷ new revenue, Lead → service rate, Wages, Incentives. Order only.
+
+## Seasonal curve card: the Acquisition cost ÷ goal row is off for now
+Isaac, Dec 9: "get rid of that row then it shouldn't be there. I'll add it back later" (he picked the Acquisition cost ÷ goal row when asked which). It read 52.0% on his plan where the three percents in the Media Plan box add to 56%: Marketing spend in that card is what the channels are given ($2,519,344, 36% of the goal), not the whole 40% budget ($2,800,000); the $280,656 between them is the Media calendar's Left over. Total acquisition cost stays. When the row comes back, decide first whether it should be read against the assigned spend or the whole budget.

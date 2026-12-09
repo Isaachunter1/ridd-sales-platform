@@ -733,8 +733,10 @@ function mktgPlanView() {
         // seasonal curve, move them there"). Here they add the rows above: marketing spend + wages + incentives, the
         // same basis as the plan CAC on the Pulse tile.
         ...(() => { const all = MON.map((_, k) => C.total[k] + C.lab.wagesP[k] + C.lab.incP[k]);
-          return [...cgroup('Total acquisition cost', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
-            ...cgroup('Acquisition cost \u00f7 goal', null, null, [{ label: '', vals: all.map((t, k) => C.goal[k] > 0 ? t / C.goal[k] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(all) / sum(C.goal) : null }], { strong: true, band: true, blank: true })]; })()] : [])])));
+          // (The Acquisition cost ÷ goal row is off for now, per Isaac, Dec 9: "get rid of that row ... I'll add it back
+          // later". It read 52% where the three percents in the box add to 56%, because marketing spend here is what
+          // the channels are given, not the whole budget; the difference is the calendar's Left over.)
+          return cgroup('Total acquisition cost', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + wages + incentives' }); })()] : [])])));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
