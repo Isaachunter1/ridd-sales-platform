@@ -2722,3 +2722,12 @@ day opens its numbers in a pop-up. Scoring is unchanged from the entry above.
 Isaac: "im assuming the days that havent happened yet this week are showing last weeks numbers. just display those as
 zero". They were not last week's numbers: a day to come showed its own day GOAL, in grey. It now shows $0; the goal is
 still on the hover. Past days, today and the week total are unchanged.
+
+## 2026-12-09 — Dashboard leaderboard, Office Staff: Close % column
+
+Isaac: "on the leaderboard on the dashboard, for office staff, we should be able to include close rate as a metric
+there". Added a Close % column (after Auto Pay %) on the Office Staff rep leaderboard: Plaibook's sold ÷ qualified, the
+same number and name matching the TV board and scorecards use; sortable; hover shows sold of qualified.
+Limit, on purpose: Plaibook is pulled for fixed windows only (today, yesterday, this / last week, this / last month,
+this year). On any other date range the column shows a dash rather than a rate from a different window.
+Not on the Sales Reps or Technicians leaderboards (no Plaibook close rate for them).
