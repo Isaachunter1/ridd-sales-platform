@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'competitions', 'c
 const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
 const P = new Function(between(src, 'function compPortalSaleKeys', 'function officeCompSales(') + ';return compPortalSaleKeys;')();
 const R = new Function(between(src, 'const OFFICE_COMP_TRAIL_DAYS', 'function officeCompFirstMonday') + between(src, 'const RIDDMAS_IS_TARGETS', '// The live numbers for the page.')
-  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue, riddmasLoyDefaults, riddmasLoyValue, riddmasLoyMet, riddmasLoyScore, riddtopiaTierDefaults, riddtopiaTiers, riddtopiaClimb, riddtopiaPrizeLines };')();
+  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue, riddmasLoyDefaults, riddmasLoyValue, riddmasLoyMet, riddmasLoyScore, riddtopiaTierDefaults, riddtopiaTiers, riddtopiaClimb, riddtopiaPrizeLines, riddtopiaGoalTiers, riddtopiaPctDefaults, officeCompExpectedRevenue };')();
 const DAYS = R.riddmasDays(new Date(2026, 11, 7)), rc = (n) => n <= 5 ? 25000 : 50000;
 const sale = (o) => Object.assign({ rep: 'a', day: DAYS[0], svc: 'Pest Control', months: 12, rev: 700, init: 99, ren: false, ots: false, pest: true, combo: false, serviced: true, addon: false }, o);
 const run = (rows, today) => R.riddmasScore(rows, ['a'], DAYS, today || '2026-12-31', rc)[0];
@@ -79,5 +79,13 @@ test('RIDDTOPIA team unlock: every tier reached pays, on top of the ones under i
   assert.equal(R.riddtopiaClimb(R.riddtopiaTiers('loy'), 62).rc, 90000);                  // reaching a tier is at or over it
   assert.deepEqual(R.riddtopiaPrizeLines('loy')[4], ['Utopia \u00b7 68% saved', '80,000 RC each']); assert.deepEqual(R.riddtopiaPrizeLines('is')[0], ['Tier 1 \u00b7 $100,000', '40,000 RC each']);
   const rt = R.OFFICE_COMPS.find(c2 => c2.k === 'riddtopia'); assert.equal(rt.max, 300); assert.equal(rt.bingo, undefined);
+});
+test('RIDDTOPIA, Inside Sales: the ladder is shares of the expected revenue, 100% being the goal; no Media Plan falls back to dollars', () => {
+  const T = R.riddtopiaGoalTiers(127400, R.riddtopiaPctDefaults());
+  assert.deepEqual(T.map(t => t.need), [102000, 115000, 127000, 140000, 153000]);   // 80 / 90 / 100 / 110 / 120%, to the nearest $1,000
+  assert.deepEqual(T.map(t => t.goal), [false, false, true, false, false]); assert.equal(T.reduce((n, t) => n + t.rc, 0), 300000);
+  const c = R.riddtopiaClimb(T, 127000); assert.equal(c.rc, 150000); assert.equal(c.tiers[2].goal, true);
+  assert.equal(R.officeCompExpectedRevenue('2027-01-04', '2027-01-17'), null);            // no Media Plan in reach here
+  assert.equal(R.riddtopiaTiers('is', { from: '2027-01-04', to: '2027-01-17' })[0].need, 100000);   // so the dollar ladder stands
 });
 

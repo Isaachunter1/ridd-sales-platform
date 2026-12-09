@@ -2764,3 +2764,29 @@ OPEN: who is paid (now: every active rep on the team, whatever they brought in);
 Isaac: "dont post a score until the full performance score is reviewed". The score column on the Meetings board stays
 blank for a rep until that month's review has been logged; before that the composite is part-filled and read as final.
 The scorecard itself, the Scores tab and the year table are unchanged (a month there is already marked "not finalized").
+
+## 2026-12-09 — RIDDTOPIA, Inside Sales: the goal is the expected revenue from the Media Plan (spend × ROAS)
+
+Isaac: "for riddtopia, and for all other competitions that are like this where we can for office staff, this should
+really just be based off of our ROAS. at a 2.5x roas, we can just multiply our spend by the roas to get our expected
+amount of revenue. 2.5x should be the 100% of the goal, anything above that is great ... from the rep perspective and
+for the competition, they dont need to see any of that, just the expected revenue is all they need to see".
+
+- `officeCompExpectedRevenue(from, to)`: the Media Plan's planned media spend for each month, spread evenly over the
+  month's days, × the plan's ROAS benchmark (2.5). Reusable by any Office Staff competition.
+- RIDDTOPIA Inside Sales now climbs toward that number: tiers are shares of it (80 / 90 / 100 / 110 / 120%, rounded to
+  the nearest $1,000), 100% marked as the goal. Reps see "$X of $Y expected" and the dollar tiers; spend and ROAS are
+  shown only to an admin in Settings → Competitions, where the shares are edited. No Media Plan for the year = the
+  dollar ladder from history (previous entry) is used.
+- Loyalty is unchanged (team save %).
+
+CLAUDE'S READINGS, TO CONFIRM
+- "Spend" = the plan's media dollars (Local Services in, agency fee out), and PLANNED, not actual, so the goal is fixed
+  on day one. The 80 / 90 / 110 / 120% tiers around the goal are mine.
+- FLAGGED: on the built-in 2027 plan (January media $47.9K) the two-week goal comes to about $54K, while Inside Sales
+  has been bringing in about $46K–$58K of new revenue a WEEK. Spend × ROAS only predicts revenue that ads drive, and
+  the team's new revenue also has organic, referral and add-on sales in it. On those numbers the goal is reached in
+  about a week. Isaac's saved plan may differ from the built-in one; the Settings card shows the live figure.
+- NOT changed: the per-rep thresholds on other cards (Las Riddas $25,000 a week, Golden Phone $750,000 a year, RIDDMAS
+  $4,000 day). Those are one rep's number, not the team's; turning them into a share of expected revenue needs a rule
+  for splitting it across reps.
