@@ -46,7 +46,7 @@ const _mkpNormMemo = new WeakMap();
 // leads incrementally cost more"). There is no lever to type. Each time a channel's planned spend doubles over last
 // year's actual spend, its cost per lead is taken as 15% higher (a planning assumption, not a measured figure), so as
 // the revenue goal slides up, the budget and every channel's spend rise with it and leads cost more on their own.
-const MKP_SCALE_RISE = 0.15;
+const MKP_SCALE_RISE = 0;   // OFF (per Isaac, Dec 9: "get rid of the cost of scaling, I like this in theory but I don't think we have a good way to do it currently so I'll come back to this"). It was 0.15. With 0, every channel reads at its cost as typed (or its actual), whatever it is planned to spend; the code that applies a rise is left in place for when it comes back.
 function _mkpNorm(P) {
   if (!Array.isArray(P.mix) || !P.mix.some(r => r && !r.ch && /^new channels/i.test(String(r.n || '')))) return P;
   let N = _mkpNormMemo.get(P);
@@ -446,9 +446,11 @@ function mktgPlanView() {
       lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), 'For channels with no cost typed'),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → service rate', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), int(sum(C.leads)) + ' leads needed'),
-      lever('Cost of scaling', el('div', { class: 'text-[13px] font-black tabular-nums', style: { padding: '3px 0', color: _scale != null && _scale > 0.0005 ? '#B45309' : 'var(--text)' }, title: 'Built in, nothing to set. Each time a channel\u2019s planned spend doubles over ' + (year - 1) + '\u2019s actual spend, its cost per lead is taken as ' + (MKP_SCALE_RISE * 100).toFixed(0) + '% higher. Raise the revenue goal and the budget, every channel\u2019s spend and this figure rise with it. A channel at or under last year\u2019s spend is not affected.' },
-          _scale == null ? '\u2014' : (_scale > 0.0005 ? '+' : '') + (_scale * 100).toFixed(1) + '% per lead'),
-        !_base ? (year - 1) + ' QuickBooks spend isn\u2019t loaded, so costs stay flat' : _scale == null ? 'Needs a cost per lead on a channel' : 'vs ' + (year - 1) + ' spend levels \u00b7 moves with the goal')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
+      // Wages and incentives as a percent of new revenue (per Isaac, Dec 9: "on the top of the media plan, we need a
+      // wages % box and an incentives % box"). His targets: 15% and 1%. Wages is the same setting as the box on the
+      // Wages row below. The Cost of scaling lever that sat here is gone with the feature (MKP_SCALE_RISE).
+      lever('Wages', inp('lvComm', (Math.round(C.lab.comm * 10) / 10) + '%', (v) => edit(n => { n.labor = Object.assign({}, n.labor || {}, { comm: v }); }), 70, 'Wages as a percent of each month\u2019s new-revenue goal'), usd(sum(C.lab.wagesP)) + ' a year'),
+      lever('Incentives', inp('lvInc', (Math.round(C.lab.incPct * 10) / 10) + '%', (v) => edit(n => { n.labor = Object.assign({}, n.labor || {}, { incPct: v }); }), 70, 'Incentives as a percent of each month\u2019s new-revenue goal: the incentives budget in the plan\u2019s CAC'), usd(sum(C.goal) * C.lab.incPct / 100) + ' a year')));   // (Media pool lever removed per Isaac, Dec 1 — the pool is the first line under Variable costs)
 
   // ── 2. The calendar ──
   const th = (t, right, tip) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-left' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);

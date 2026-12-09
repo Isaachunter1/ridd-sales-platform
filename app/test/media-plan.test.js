@@ -74,15 +74,15 @@ test('offices: a share no office has taken stays on the revenue curve; no office
   near(sum(C.offices[0].goal), 7000000 * 0.5 * C.curveSum, 2);
   assert.deepEqual(P._mkpOffices({ offices: [{ n: ' ', s: 5 }, { n: 'X', ph: ['nope'] }] }).map(o => [o.n, o.ph[0], o.ph[5]]), [['X', 'PEAK', 'PEAK']]);
 });
-test('cost of scaling (built in, 15% per doubling): a channel planned at twice last year\'s spend costs 15% more per lead', () => {
+test('cost of scaling is off (Dec 9): a channel planned at twice last year\'s spend still reads at its cost as typed', () => {
   const p0 = plan(); p0.mix[0].cpl = 100;
   const flat = P.mkpCalc(p0), fb = sum(flat.rows[0].m);
   const p1 = plan({ creep: 40 }); p1.mix[0].cpl = 100;                  // a typed rise on an older plan is no longer read
   const C = P.mkpCalc(p1, { Facebook: fb / 2, DoLead: 1e9 });
-  near(C.rows[0].mult, 2, 0.001); near(C.rows[0].cplEff, 115, 0.001);
+  near(C.rows[0].mult, 2, 0.001); near(C.rows[0].cplEff, 100, 0.001);   // was 115 while the 15% rise was on
   near(C.rows[1].cplEff, 60, 0.001);                                   // DoLead is under last year's spend: as typed
   near(C.rows[7].cplEff, 250, 0.001);                                  // per-job price does not rise
-  near(sum(flat.buys) - sum(C.buys), fb / 100 - fb / 115, 0.5);
+  near(sum(flat.buys) - sum(C.buys), 0, 0.5);
   const noBase = P.mkpCalc(plan());                                     // no last-year spend: nothing applied
   near(sum(noBase.buys), sum(P.mkpCalc(plan()).buys), 0.001);
 });
@@ -93,7 +93,7 @@ test('projected revenue comes from the cost typed, so ROAS is an output and fall
   near(C.rows[7].roasOut, 800 / 250, 0.0001);                          // ElectGen: 3.2x
   near(sum(C.rows[1].rev), sum(C.rows[1].m) / 60 * 0.15 * 800, 1);
   const up = P.mkpCalc(plan(), { DoLead: sum(C.rows[1].m) / 2 });
-  near(up.rows[1].roasOut, 0.15 * 800 / 69, 0.0001);                   // twice last year's spend at +15%: $69 a lead
+  near(up.rows[1].roasOut, 0.15 * 800 / 60, 0.0001);                   // twice last year's spend: still $60 a lead (cost of scaling is off)
   assert.equal(C.lsaRev, null);
 });
 test('a channel with no cost typed is read at last year\u2019s actual cost per lead; a typed cost wins', () => {
