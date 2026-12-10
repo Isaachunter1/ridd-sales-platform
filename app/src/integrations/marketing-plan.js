@@ -483,7 +483,7 @@ function mktgPlanView() {
   const levers = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-levers' },
     el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Media Plan · ' + year),
       el('span', { class: 'flex-1' }),   // the line of text that sat here is gone (per Isaac, Dec 9)
-      canEdit && !isDefault && year === 2027 ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts every lever, the curve, the LSA plan and the mix back to the spreadsheet’s values', onclick: () => { mkpSavePlan(year, JSON.parse(JSON.stringify(MKP_DEFAULT_2027))); mountApp(); } }, 'Reset to the spreadsheet') : null),
+      null),   // the "Reset to the spreadsheet" button is gone (per Isaac, Dec 10 2026)
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), pa(PA && PA.rev, fmt.usd0) + paPart, 'Office Staff new sales, contract value'),
       // (Fixed costs / month removed per Isaac, Dec 9 — the fixed lines and their total are in the Media calendar.)

@@ -2878,3 +2878,6 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Cause: the estimate divided by the dollars placed on channels (agency fee + Local Services + channel shares), about $2.43M, not the $2.7M budget the lever sets. The channel shares did not add up to the whole pool, so about $270K was in the budget and in no channel.
 - Now the Estimated ROAS, Estimated CAC %, cost per job and the pre-year Marketing spend tile use goal × the Marketing spend ÷ new revenue lever. The unplaced (or over-placed) dollars are named on hover. Once the year has started, the "plan" figure beside the actuals uses the same budget.
 - Not changed: channel budgets, the calendar, pace-to-date (still what is placed on channels by month).
+
+## 2026-12-10 · Media Plan: "Reset to the spreadsheet" button removed
+- Per Isaac. The built-in 2027 values are still in the code as the starting point for a plan nobody has saved; there is no longer a one-click way to throw a saved plan away.
