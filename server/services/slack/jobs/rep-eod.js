@@ -33,10 +33,23 @@ async function slackPost(token, body) {
   return j;
 }
 
+// The whole FieldRoutes roster, a page at a time (Dec 10 2026). Supabase returns at most 1,000 rows per request and the
+// roster passed 1,000 people, so one plain select silently dropped everyone after that (Jackson Brooks among them):
+// their add-ons and sales came in with no rep. Reads until a page comes back short.
+async function rosterAll(supabase, cols) {
+  const out = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase.from('fieldroutes_employees').select(cols).order('employee_id', { ascending: true }).range(from, from + 999);
+    if (error) return { data: out.length ? out : null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
 export async function loadEodInputs(supabase) {
   const [{ data: profs }, { data: roster }, { data: srcCfg }, { data: settings }] = await Promise.all([
     supabase.from('profiles').select('id, full_name, role, is_active, fieldroutes_employee_id, annual_revenue_goal, year_goals, slack_member_id, slack_user_id, slack_notify'),
-    supabase.from('fieldroutes_employees').select('employee_id, employee_ids, fname, lname, type_label'),
+    rosterAll(supabase, 'employee_id, employee_ids, fname, lname, type_label'),
     supabase.from('reporting_source_config').select('source, revenue_class'),
     supabase.from('app_settings').select('key, value').in('key', ['pay_settings', 'close_rates_tv', 'eod_report_state']),
   ]);

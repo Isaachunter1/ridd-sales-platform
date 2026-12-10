@@ -154,6 +154,20 @@ async function signedAtByCustomer(custIds) {
   return at;
 }
 
+// The whole FieldRoutes roster, a page at a time (Dec 10 2026). Supabase returns at most 1,000 rows per request and the
+// roster passed 1,000 people, so one plain select silently dropped everyone after that (Jackson Brooks among them):
+// their add-ons and sales came in with no rep. Reads until a page comes back short.
+async function rosterAll(supabase, cols) {
+  const out = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase.from('fieldroutes_employees').select(cols).order('employee_id', { ascending: true }).range(from, from + 999);
+    if (error) return { data: out.length ? out : null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
+
 exports.handler = async (event) => {
   const started = Date.now();
   const _gate = requireSyncSecret(event); if (_gate) return _gate;
@@ -224,7 +238,7 @@ exports.handler = async (event) => {
     if (_anySigned) signedAt = await signedAtByCustomer(custIds);
     const signedCust = new Set([...signedAt.entries()].filter(([, d]) => d >= from).map(([c]) => c));   // signed within the window
     const [rosterQ, profQ, offQ, svcQ, srcQ, ctQ] = await Promise.all([
-      supabase.from('fieldroutes_employees').select('employee_id, employee_ids, type_label, fname, lname'),
+      rosterAll(supabase, 'employee_id, employee_ids, type_label, fname, lname'),
       supabase.from('profiles').select('id, fieldroutes_employee_id, office_id').not('fieldroutes_employee_id', 'is', null),
       supabase.from('offices').select('id, name'),
       supabase.from('service_types').select('id, name'),

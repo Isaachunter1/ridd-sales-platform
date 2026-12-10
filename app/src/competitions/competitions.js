@@ -1284,7 +1284,8 @@ function officeCompsCalendar() {
       ...[['check', 'hit', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
     const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
     return el('div', { 'data-oc-riddmas': 'loy', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
-      B.hasSaves ? null : el('div', { 'data-oc-nosaves': '1', class: 'px-4 pb-2 text-[12px]', style: { color: A } }, 'Save days are waiting on the save job: it has not written saves by day yet. Renewal and add-on days are live.'),
+      B.hasSaves ? null : el('div', { 'data-oc-nosaves': '1', class: 'px-4 pb-2 text-[12px]', style: { color: A } }, 'Save days are waiting on the save job: it has not written saves by day yet. Renewal and add-on days are live.',
+        (typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) && typeof _saveRatesKick === 'function') ? el('button', { type: 'button', 'data-oc-savekick': '1', class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap', style: { marginLeft: '10px', borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: (e) => _saveRatesKick(e.currentTarget) }, 'Run the save job now') : null),
       el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),

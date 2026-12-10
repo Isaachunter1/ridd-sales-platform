@@ -86,6 +86,21 @@ function _saveRatesStore() {
   return state._saveRates;
 }
 
+// Admin "run it now" (Dec 10 2026): kicks the server's save job and reloads what it wrote. The server's own answer is
+// shown when it fails, so it is plain whether the job is missing from the server, could not reach RevHawk, or ran.
+async function _saveRatesKick(btn) {
+  if (typeof DEMO !== 'undefined' && DEMO) { toast('Demo mode: nothing to run', 'warn'); return; }
+  const orig = btn.textContent; btn.textContent = 'Running\u2026 (up to a minute)'; btn.disabled = true;
+  try {
+    const headers = typeof _apiAuthHeaders === 'function' ? await _apiAuthHeaders({ 'Content-Type': 'application/json' }) : { 'Content-Type': 'application/json' };
+    const r = await fetch('/api/jobs/loyalty-save-rates', { method: 'POST', headers, body: '{}' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) throw new Error((j && (j.message || j.error)) || ('HTTP ' + r.status));
+    state._saveRates = undefined;
+    toast('Save job ran. Loading what it wrote\u2026', 'success'); mountApp();
+  } catch (e) { toast('Save job did not run: ' + (e && e.message || e), 'error'); btn.textContent = orig; btn.disabled = false; }
+}
+
 // The rep's Plaibook close rate, or null = no seat in Plaibook → No Close Rate.
 // With a board range id (today … this_year) the TV copy answers for THAT range: a seated rep with nothing
 // qualified in the range comes back with rate null and 0 / 0 (shown as "—", not "No close rate").

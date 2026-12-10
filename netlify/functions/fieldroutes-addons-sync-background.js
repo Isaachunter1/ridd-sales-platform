@@ -33,6 +33,20 @@ const { requireSyncSecret } = require('../lib/sync-gate.js');
 const { makeIsAddOn, upsellSaleRow } = require('../lib/upsell-record.js');
 const { groupTicketItems, lineCreditOf } = require('../lib/add-on-streak.js');
 
+// The whole FieldRoutes roster, a page at a time (Dec 10 2026). Supabase returns at most 1,000 rows per request and the
+// roster passed 1,000 people, so one plain select silently dropped everyone after that (Jackson Brooks among them):
+// their add-ons and sales came in with no rep. Reads until a page comes back short.
+async function rosterAll(supabase, cols) {
+  const out = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase.from('fieldroutes_employees').select(cols).order('employee_id', { ascending: true }).range(from, from + 999);
+    if (error) return { data: out.length ? out : null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
+
 function frBase() { return fieldRoutesBase(); }
 async function fr(endpoint, params) {
   const q = new URLSearchParams({ authenticationKey: process.env.FIELDROUTES_AUTH_KEY || '', authenticationToken: process.env.FIELDROUTES_AUTH_TOKEN || '' });
@@ -189,7 +203,7 @@ exports.handler = async (event) => {
 
     // 4. Resolve the credited employee → app profile (any of a person's branch ids).
     const [rosterQ, profQ, offQ, svcQ] = await Promise.all([
-      supabase.from('fieldroutes_employees').select('employee_id, employee_ids, type_label, type, fname, lname'),
+      rosterAll(supabase, 'employee_id, employee_ids, type_label, type, fname, lname'),
       supabase.from('profiles').select('id, fieldroutes_employee_id, office_id').not('fieldroutes_employee_id', 'is', null),
       supabase.from('offices').select('id, name'),
       supabase.from('service_types').select('id, name'),
@@ -347,6 +361,12 @@ exports.handler = async (event) => {
         // Assigned AFTER it was first seen (it sat on N/A): it has no sale row yet and did not fold into an unpaid
         // base sale above → give the credited rep their upsell row now, so it becomes payable.
         if (!error && prof && !ex.sale_id && row.sale_id == null) { log.lateAssigned = (log.lateAssigned || 0) + 1; await makeUpsell(ex.id, a, row, prof); }
+        // Its upsell row was logged with NO rep (the employee could not be matched then) and the employee matches now:
+        // put the rep on that row. Only a row that still has no rep and has not been paid (Dec 10 2026).
+        else if (!error && prof && ex.sale_id && row.sale_id == null) {
+          const { data: fixed, error: fe } = await supabase.from('sales').update({ rep_id: prof.id }).eq('id', ex.sale_id).eq('add_on_id', ex.id).is('rep_id', null).is('payroll_processed_at', null).select('id');
+          if (fe) console.warn('[fr-addons] rep fill failed', ex.id, fe.message); else if (fixed && fixed.length) log.repFilled = (log.repFilled || 0) + 1;
+        }
         continue;
       }
       const { data: ins, error } = await supabase.from('add_ons').insert({ ...row, created_at: now }).select('id').single();
