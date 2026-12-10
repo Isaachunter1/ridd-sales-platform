@@ -140,15 +140,27 @@ function mkpCalc(P, B, L, K) {
   // percent for the year (lsaS) or a percent per month (lsaSm). The old dollars by month (lsa) and the percents backed
   // out of them (lsaPct) are no longer read.
   const lsaBm = Array.isArray(P.lsaSm) && P.lsaSm.length === 12, lsaS = P.lsaS != null && P.lsaS !== '' ? n(P.lsaS) : 24;
-  const lsaPct = lsaBm ? P.lsaSm.map(n) : M.map(() => lsaS);
-  const lsa = M.map(i => mediaM[i] * lsaPct[i] / 100), lsaYear = lsa.reduce((a, b) => a + b, 0);
+  // ONE BASE (per Isaac, Dec 10 2026: "sometimes we shift the share month over month too"; go). A plan with
+  // base === 'budget' states every line as a percent of the WHOLE marketing budget for the year (mix[].p, lsaP). A
+  // line's months follow the media curve (wM) until a month's dollars are typed over (mix[].d[i], lsaD[i]); a typed
+  // month stays at those dollars whatever else changes. Raising one line never moves another: it only takes from
+  // Left to place. A plan saved before this (no base) is read the old way below, so its dollars do not move until it
+  // is restated (mkpToBudgetBase).
+  const nb = P.base === 'budget', mediaSum = mediaM.reduce((a, b) => a + b, 0), wM = M.map(i => mediaSum > 0 ? mediaM[i] / mediaSum : 0);
+  const d12 = (d) => Array.isArray(d) && d.length === 12 ? d.map(v => v == null || v === '' ? null : n(v)) : null;
+  const lsaP = n(P.lsaP), lsaD = nb ? d12(P.lsaD) : null;
+  const lsa = nb ? M.map(i => lsaD && lsaD[i] != null ? lsaD[i] : budget * lsaP / 100 * wM[i]) : M.map(i => mediaM[i] * (lsaBm ? n(P.lsaSm[i]) : lsaS) / 100), lsaYear = lsa.reduce((a, b) => a + b, 0);
+  const lsaPct = nb ? M.map(i => mediaM[i] > 0 ? lsa[i] / mediaM[i] * 100 : 0) : (lsaBm ? P.lsaSm.map(n) : M.map(() => lsaS));
   const poolM = M.map(i => mediaM[i] - lsa[i]), pool = poolM.reduce((a, b) => a + b, 0);
   const mixSum = (P.mix || []).reduce((a, r) => a + (Array.isArray(r.sm) && r.sm.length === 12 ? 0 : n(r.s)), 0);
   // A channel's share of the pool is either ONE percent for the year (every month the same share, so its dollars follow
   // the seasonal curve) or a percent typed FOR EACH MONTH (per Isaac, Dec 1 — "I just need to adjust who is getting the
   // budget and when", reallocating month over month on performance). A by-month channel carries twelve percents in
   // mix[].sm; its dollars are still that month's pool × the percent, so they move with the goal like everything else.
-  const rows = (P.mix || []).map(r => { const bm = Array.isArray(r.sm) && r.sm.length === 12, sm = bm ? r.sm.map(n) : null;
+  const rows = (P.mix || []).map(r => {
+    if (nb) { const d = d12(r.d), m = M.map(i => d && d[i] != null ? d[i] : budget * n(r.p) / 100 * wM[i]), y = m.reduce((a, b) => a + b, 0);
+      return { n: _mkpShortName(r.n), ch: r.ch || '', bm: false, sm: null, p: n(r.p), d, s: pool > 0 ? y / pool * 100 : 0, m }; }
+    const bm = Array.isArray(r.sm) && r.sm.length === 12, sm = bm ? r.sm.map(n) : null;
     return { n: _mkpShortName(r.n), ch: r.ch || '',   // shown short (per Isaac, Nov 25 + Dec 1), whatever the saved plan calls it
       bm, sm, s: bm ? 0 : n(r.s), m: M.map(i => poolM[i] * (bm ? sm[i] : n(r.s)) / 100) }; });
   const goal = M.map(i => n(P.target) * curve[i]);
@@ -209,9 +221,26 @@ function mkpCalc(P, B, L, K) {
   const incTyped = M.map(i => { const x = (LB.inc || [])[i]; return x == null || x === '' ? null : n(x); });
   const incP = M.map(i => incTyped[i] != null ? incTyped[i] : goal[i] * incPct / 100);
   const wagesP = M.map(i => reps[i] * n(LB.wage) + goal[i] * comm / 100), laborP = M.map(i => wagesP[i] + incP[i]);
-  const v = { lsaClose, lsaCloseAuto, lsaCplAuto, lsaRev, lsaRoas, creep, lsaCplEff, lsaMult, offices, offLeft, offRestM, phW, dem, lsaPct, lsaBm, lsaS, lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media, mediaM, curve, curveSum, lsa, lsaYear, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+  const v = { lsaClose, lsaCloseAuto, lsaCplAuto, lsaRev, lsaRoas, creep, lsaCplEff, lsaMult, offices, offLeft, offRestM, phW, dem, lsaPct, lsaBm, lsaS, lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media, mediaM, curve, curveSum, lsa, lsaYear, nb, lsaP, lsaD, wM, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
   mkpCalc._m = { P, B, L, K, v }; return v;
+}
+// Restate a plan on the one base: every line becomes a percent of the whole marketing budget, with EXACTLY the dollars
+// it has today in every month. A line whose months already sit on the media curve keeps no typed months; one that does
+// not (a share that was set month by month, or Local Services moving under it) carries its twelve months as typed
+// dollars. Returns the same object when there is nothing to restate. Never saves: the Media Plan page restates what
+// it shows, and the plan is stored in the new form the next time anything on it is changed.
+const _mkpBaseMemo = new WeakMap();
+function mkpToBudgetBase(P) {
+  if (!P || P.base === 'budget') return P;
+  if (_mkpBaseMemo.has(P)) return _mkpBaseMemo.get(P);
+  const C = mkpCalc(P); if (!C || !(C.budget > 0)) return P;
+  const tot = C.mediaM.reduce((a, b) => a + b, 0), w = C.mediaM.map(v => tot > 0 ? v / tot : 0), c2 = (v) => Math.round(v * 100) / 100;
+  const restate = (m) => { const y = m.reduce((a, b) => a + b, 0), p = y / C.budget * 100; return { p, d: m.some((v, i) => Math.abs(v - C.budget * p / 100 * w[i]) > 0.5) ? m.map(c2) : null }; };
+  const N = JSON.parse(JSON.stringify(P)), A = restate(C.lsa);
+  N.lsaP = A.p; if (A.d) N.lsaD = A.d; else delete N.lsaD; delete N.lsaSm; delete N.lsaS;
+  N.mix = (N.mix || []).map((r, j) => { const R = restate(C.rows[j].m), o = Object.assign({}, r, { p: R.p }); delete o.s; delete o.sm; if (R.d) o.d = R.d; else delete o.d; return o; });
+  N.base = 'budget'; _mkpBaseMemo.set(P, N); return N;
 }
 // The plan's dollars for one app channel in one month — what mkbBudgetOf falls back to.
 function mkpBudgetFor(ym, k) {
@@ -445,7 +474,8 @@ function mktgPlanView() {
   // this, still show all the tables... this media plan is just all assumptions"). Nothing is saved for that year
   // until a lever is changed, and the rest of the app (budgets, pace) still treats it as having no plan.
   const _saved = mkpPlan(year), _builtIn = !_saved;
-  const P0 = _saved || MKP_DEFAULT_2027;   // the same object 2027 uses when nothing is saved (edits copy it before saving)
+  // Shown, and edited, on the one base (per Isaac, Dec 10 2026): an older plan is restated first, dollar for dollar.
+  const P0 = mkpToBudgetBase(_saved || MKP_DEFAULT_2027);   // the same object 2027 uses when nothing is saved (edits copy it before saving)
   // While the goal slider is being dragged the page shows the plan at that goal without saving it (state._mkpPreview);
   // letting go saves.
   const _pv = state._mkpPreview && state._mkpPreview.year === year ? Number(state._mkpPreview.target) : null;
@@ -593,7 +623,10 @@ function mktgPlanView() {
     const blank = (t) => el('td', { class: 'px-2 py-1.5 text-left', style: Object.assign({}, RULE, subtle) }, t);
     const signed = (v) => (v >= 0 ? '+' : '\u2212') + usd(Math.abs(v));
     return lines.map((L, k) => { const f = L.f || usd, isAct = !!L.act;
-      const mcell = (v, i) => { if (!isAct && !actMode && L.edit && canEdit && (!L.edit.only || L.edit.only(i))) return el('td', { class: 'px-1 py-1 text-left', style: RULE }, inp(L.edit.id + '_' + i, (L.edit.fmt || fmt.usd0)(v || 0), (x) => L.edit.fn(i, x), 64, MON[i] + (L.edit.tip ? ' \u2014 ' + L.edit.tip : '')));
+      const mcell = (v, i) => { if (!isAct && !actMode && L.edit && canEdit && (!L.edit.only || L.edit.only(i))) { const mx = o.heat ? Math.max(...L.vals.map(x => x || 0)) : 0, typed = !!(L.edit.mark && L.edit.mark(i));
+          // A month typed over its curve carries an accent line under it; heavier months read darker.
+          return el('td', { class: 'px-1 py-1 text-left', 'data-mkp-typed': typed ? '1' : '', style: Object.assign({}, RULE, mx > 0 && v > 0 ? { background: 'rgba(47,93,98,' + (0.04 + 0.2 * v / mx).toFixed(3) + ')' } : {}, typed ? { boxShadow: 'inset 0 -2px 0 var(--accent)' } : {}) },
+            inp(L.edit.id + '_' + i, (L.edit.fmt || fmt.usd0)(v || 0), (x) => L.edit.fn(i, x), 72, MON[i] + (L.edit.tipFn ? ' \u2014 ' + L.edit.tipFn(i, v) : L.edit.tip ? ' \u2014 ' + L.edit.tip : ''))); }
         if (!isAct) { const st = o.strong ? { fontWeight: '700' } : k > 0 || actMode ? muted : {};
           // A channel's heavier months read darker (per Isaac, Dec 10 2026, from the by-month mockup).
           if (o.heat && k === 0 && !actMode) { const mx = Math.max(...L.vals.map(x => x || 0)); if (mx > 0 && v > 0) return cell(f(v), Object.assign({}, st, { background: 'rgba(47,93,98,' + (0.04 + 0.2 * v / mx).toFixed(3) + ')' })); }
@@ -655,33 +688,38 @@ function mktgPlanView() {
     return cCell(el('div', { 'data-mkp-cpj': v == null ? '' : String(Math.round(v)), title: v == null ? 'No QuickBooks spend with new sales in its last three closed months yet' : 'Last three closed months: marketing spend \u00f7 new sales' + (_cpjTarget != null ? '. The plan\u2019s own cost per job is ' + usd(_cpjTarget) : '') },
       el('div', { style: { fontWeight: '800', color: col } }, v == null ? '\u2014' : usd(v)))); };
   const budNote = (yearDollars) => C.budget > 0 ? (yearDollars / C.budget * 100).toFixed(1) + '% of budget' : '';
+  // One line's twelve months as boxes to type in. The hover says what share of that month's budget the cell is.
+  const _budM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
+  const monthEd = (id, d, set) => ({ id, fmt: fmt.usd0, mark: (i) => !!(d && d[i] != null), fn: (i, x) => edit(n2 => set(n2, i, x)),
+    tipFn: (i, v) => (_budM[i] > 0 ? ((v || 0) / _budM[i] * 100).toFixed(1) + '% of ' + MON[i] + '\u2019s ' + usd(_budM[i]) + ' budget' : 'no budget this month') + (d && d[i] != null ? ' \u00b7 typed' : ' \u00b7 on the curve') });
   const chanRows = C.rows.map((r, j) => { const lead = r.ch && firstOf.get(r.ch) === j, shared = r.ch && C.rows.filter(x => x.ch === r.ch).length > 1;
-    const p1 = (v) => (Math.round(v * 10) / 10) + '%', yrShare = C.pool > 0 ? sum(r.m) / C.pool * 100 : 0;
-    // By month: a "Share of pool" line with a percent per month on top of the usual four.
-    const lines = [...four(r.m, lead ? [r.ch] : null, lead && shared ? groupSpend(r.ch) : null),
-      r.bm ? { label: 'Share by month', vals: r.sm, f: p1, total: yrShare, edit: { id: 'cs' + j, fmt: p1, tip: 'share of this month\u2019s pool', fn: (i, x) => edit(n2 => { n2.mix[j].sm[i] = x; }) } } : null], n = lines.filter(Boolean).length;
-    // Share cell: one percent for the year, or "by month" once a percent is typed for each month; a small link switches.
+    const p1 = (v) => (Math.round(v * 10) / 10) + '%', yrPct = C.budget > 0 ? sum(r.m) / C.budget * 100 : 0, typed = !!(r.d && r.d.some(v => v != null));
+    // Every month can be typed over in dollars (per Isaac, Dec 10 2026); a typed month keeps those dollars and is underlined.
+    const lines = four(r.m, lead ? [r.ch] : null, lead && shared ? groupSpend(r.ch) : null, monthEd('cd' + j, r.d, (n2, i, x) => { const t = n2.mix[j], d = Array.isArray(t.d) && t.d.length === 12 ? t.d.slice() : Array(12).fill(null); d[i] = x; t.d = d; })), n = lines.filter(Boolean).length;
+    // Share cell: the year's percent of the whole marketing budget. Once a month is typed the percent is what the months
+    // add up to, and "back to curve" puts every month back on the curve at that percent.
     const swap = (label, tip, fn) => canEdit ? el('button', { class: 'text-[10px] underline whitespace-nowrap', style: muted, title: tip, onclick: fn }, label) : null;
-    const shareNode = r.bm
-      ? el('div', { class: 'inline-flex items-center gap-1.5' }, el('div', { class: 'text-[11px] font-semibold tabular-nums', style: muted, title: 'Its share of the year\u2019s pool, from the months typed' }, p1(yrShare)), swap('one share', 'Go back to one percent for the whole year (' + p1(yrShare) + ')', () => edit(n2 => { delete n2.mix[j].sm; n2.mix[j].s = Math.round(yrShare * 10) / 10; })))
-      : el('div', { class: 'inline-flex items-center gap-1.5' }, inp('mix' + j, r.s + '%', (x) => edit(n2 => { n2.mix[j].s = x; }), 44, 'Share of the media pool after Google Local Services, every month'), swap('by month', 'Set this channel\u2019s share month by month (starts at ' + r.s + '% in every month)', () => edit(n2 => { n2.mix[j].sm = Array(12).fill(Number(r.s) || 0); })));
+    const shareNode = typed
+      ? el('div', { class: 'inline-flex items-center gap-1.5' }, el('div', { class: 'text-[11px] font-semibold tabular-nums', title: 'Its share of the year\u2019s marketing budget, from the months as typed' }, p1(yrPct)), swap('back to curve', 'Clear the typed months: every month goes back on the curve at ' + p1(yrPct) + ' of the budget', () => edit(n2 => { delete n2.mix[j].d; n2.mix[j].p = yrPct; })))
+      : el('div', { class: 'inline-flex items-center gap-1.5' }, inp('mix' + j, p1(yrPct), (x) => edit(n2 => { n2.mix[j].p = x; }), 50, 'Percent of the whole marketing budget for the year. Its months follow the curve until one is typed'));
     return { w: sum(r.m), cpj: cpjOf(r.ch), rows: cgroup(canEdit ? el('span', { class: 'inline-flex items-center gap-1.5' },
         el('button', { class: 'text-[13px] leading-none', style: subtle, title: 'Remove ' + r.n + ' from the plan', 'aria-label': 'Remove ' + r.n, onclick: () => edit(n2 => { n2.mix.splice(j, 1); }) }, '×'), el('span', {}, r.n)) : r.n,
       cCell(shareNode, n),
       costCell(r.ch, sum(r.m)), lines,   // cost per job and the share of the whole budget
-      { indent: true, heat: true, yearNote: budNote(sum(r.m)), plain: r.n, tip: !r.ch ? r.n + ' — not one of the app’s channels, so it has no actuals' : shared ? (lead ? r.n + ' — actuals are all of ' + r.ch + ', paced against every ' + r.ch + ' line in the plan' : r.n + ' — actuals for ' + r.ch + ' are on its first line') : r.n }) }; });   // ranked with Google Local Services just below (rankedRows)
+      { indent: true, heat: true, plain: r.n, tip: !r.ch ? r.n + ' — not one of the app’s channels, so it has no actuals' : shared ? (lead ? r.n + ' — actuals are all of ' + r.ch + ', paced against every ' + r.ch + ' line in the plan' : r.n + ' — actuals for ' + r.ch + ' are on its first line') : r.n }) }; });   // ranked with Google Local Services just below (rankedRows)
   const spendOff = started && !Ds.some(D => D && D.hasSpend);
   const calHead = el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' },
     // Only the warning is left here (per Isaac, Dec 8): the "coloured by pace" note is gone.
     started && spendOff ? el('span', { class: 'text-[10px] font-normal', style: muted }, 'QuickBooks spend isn’t loaded, so actual spend is blank') : null,
     el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#15803D' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left over')));
-  const heads = actMode ? [th('Channel'), th(''), th(String(year), true), th('')] : [th('Channel'), th('Share', true, 'Google Local Services: a percent of each month\u2019s media pool. The other channels: a percent of what is left after it \u2014 one percent for the whole year, or \u201cby month\u201d for a different share each month'), th(String(year), true, 'The year\u2019s dollars'), th('Cost/job', true, 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales. Channels are listed lowest cost per job first')];
+  const heads = actMode ? [th('Channel'), th(''), th(String(year), true), th('')] : [th('Channel'), th('Share', true, 'Each line\u2019s percent of the whole marketing budget for the year. Type a month\u2019s dollars on the right to move just that month'), th(String(year), true, 'The year\u2019s dollars'), th('Cost/job', true, 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales. Channels are listed lowest cost per job first')];
   const pc1 = (v) => (Math.round(v * 10) / 10) + '%', lsaYearPct = C.media > 0 ? C.lsaYear / C.media * 100 : 0;
-  const lsaLines = [...four(C.lsa, [MKP_LSA_CH]), C.lsaBm ? { label: 'Share by month', vals: C.lsaPct, f: pc1, total: lsaYearPct, edit: { id: 'lsap', fmt: pc1, tip: 'Local Services\u2019 share of this month\u2019s media pool', fn: (i, x) => edit(n2 => { const L = C.lsaPct.slice(); L[i] = x; n2.lsaSm = L; }) } } : null], lsaN = lsaLines.filter(Boolean).length;
+  const lsaTyped = !!(C.lsaD && C.lsaD.some(v => v != null)), lsaYrPct = C.budget > 0 ? C.lsaYear / C.budget * 100 : 0;
+  const lsaLines = four(C.lsa, [MKP_LSA_CH], null, monthEd('lsad', C.lsaD, (n2, i, x) => { const d = Array.isArray(n2.lsaD) && n2.lsaD.length === 12 ? n2.lsaD.slice() : Array(12).fill(null); d[i] = x; n2.lsaD = d; })), lsaN = lsaLines.filter(Boolean).length;
   const lsaSwap = (label, tip, fn) => canEdit ? el('button', { class: 'text-[10px] underline whitespace-nowrap', style: muted, title: tip, onclick: fn }, label) : null;
-  const lsaShareNode = C.lsaBm
-    ? el('div', { class: 'inline-flex items-center gap-1.5' }, el('div', { class: 'text-[11px] font-semibold tabular-nums', style: muted, title: 'Its share of the year\u2019s media pool, from the months typed' }, pc1(lsaYearPct)), lsaSwap('one share', 'Go back to one percent for the whole year (' + pc1(lsaYearPct) + ')', () => edit(n2 => { delete n2.lsaSm; n2.lsaS = Math.round(lsaYearPct * 10) / 10; })))
-    : el('div', { class: 'inline-flex items-center gap-1.5' }, inp('lsaS', pc1(C.lsaS), (x) => edit(n2 => { n2.lsaS = x; }), 44, 'Share of the media pool, every month'), lsaSwap('by month', 'Set Local Services\u2019 share month by month (starts at ' + pc1(C.lsaS) + ' in every month)', () => edit(n2 => { n2.lsaSm = Array(12).fill(C.lsaS); })));
+  const lsaShareNode = lsaTyped
+    ? el('div', { class: 'inline-flex items-center gap-1.5' }, el('div', { class: 'text-[11px] font-semibold tabular-nums', title: 'Its share of the year\u2019s marketing budget, from the months as typed' }, pc1(lsaYrPct)), lsaSwap('back to curve', 'Clear the typed months: every month goes back on the curve at ' + pc1(lsaYrPct) + ' of the budget', () => edit(n2 => { delete n2.lsaD; n2.lsaP = lsaYrPct; })))
+    : el('div', { class: 'inline-flex items-center gap-1.5' }, inp('lsaP', pc1(lsaYrPct), (x) => edit(n2 => { n2.lsaP = x; }), 50, 'Percent of the whole marketing budget for the year. Its months follow the curve until one is typed'));
   const otherTip = otherKeys.length ? 'Channels with spend that the plan does not name: ' + otherKeys.join(', ') : '';
   const leftF = (v) => el('span', { style: { color: v < -0.5 ? '#DC2626' : v > 0.5 ? '#15803D' : 'var(--text-muted)', fontWeight: '700' } }, usd(v));
   // P&L layout (per Isaac, Dec 1): FIXED COSTS on top (one line per agency fee, flat by month), VARIABLE COSTS · MEDIA
@@ -709,7 +747,7 @@ function mktgPlanView() {
   const lsaShare = C.media > 0 ? C.lsaYear / C.media : null;
   // Lowest cost per job first, Google Local Services ranked with the rest; a channel with no record yet goes last, by
   // size. The number in the dark dot is the rank.
-  const rankedRows = [{ w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: cgroup('Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true, yearNote: budNote(C.lsaYear) }) }, ...chanRows]
+  const rankedRows = [{ w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: cgroup('Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true }) }, ...chanRows]
     .filter(x => x.rows.length).sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w)
     .flatMap((x, i) => { if (x.cpj != null && x.rows[0] && x.rows[0].cells[0]) x.rows[0].cells[0].prepend(el('span', { 'data-mkp-rank': String(i + 1), title: 'Rank by cost per job', style: { display: 'inline-block', width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', background: 'var(--text)', color: 'var(--bg, #fff)', fontSize: '10px', fontWeight: '700', marginRight: '6px', verticalAlign: 'middle' } }, String(i + 1))); return x.rows; });
   const budgetM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
@@ -730,7 +768,7 @@ function mktgPlanView() {
       // its share out of Left over.
       canEdit && !actMode ? (() => { const have = new Set(C.rows.map(r => r.ch).filter(Boolean)); const opts = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []).filter(c => c !== MKP_LSA_CH && !have.has(c));
         // From the app's own channel list only (per Isaac, Nov 30 — nothing added by hand): the list is the FieldRoutes sources.
-        const add = (name) => { const ch = opts.find(c => c === name); if (!ch) return; edit(n => { n.mix = (n.mix || []).concat([{ n: ch, ch, s: 0 }]); }); };
+        const add = (name) => { const ch = opts.find(c => c === name); if (!ch) return; edit(n => { n.mix = (n.mix || []).concat([{ n: ch, ch, p: 0 }]); }); };
         const box = el('select', { 'data-mp': 'addCh', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } },
           el('option', { value: '' }, opts.length ? 'Pick a channel…' : 'Every channel is in the plan'), ...opts.map(c => el('option', { value: c }, c)));
         return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5', style: { paddingLeft: '14px' } }, el('span', { class: 'inline-flex items-center gap-2' },

@@ -2889,3 +2889,12 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - "Month's budget" is the top row (fixed costs + the media pool). "Placed" (every line) and "Left to place" (was "Left over", same dollars) close the table; the left-to-place percent is now of the whole budget, not of the pool.
 - Under each channel's year dollars: its share of the whole marketing budget. A channel's heavier months are shaded darker.
 - NOT changed: how a share is typed and stored. The Share box is still a percent of the media pool after Local Services. Moving every line onto one base (percent of the whole budget) changes the saved plan and the calculation other pages read, so it waits for Isaac's go-ahead. The one-month view (mockup B) is not built yet.
+
+## 2026-12-10 · Media Plan on one base: percent of the whole budget, any month typed in dollars
+- Asked by Isaac: "is this the best way to do this? Cause sometimes we shift the share month over month too"; then "go" on the proposal.
+- A plan with `base: 'budget'` states every line as a percent of the WHOLE marketing budget for the year (`mix[].p`, `lsaP`). Its months follow the media curve until a month's dollars are typed (`mix[].d[i]`, `lsaD[i]`); a typed month keeps those dollars and is underlined; "back to curve" clears a line's typed months at the percent they add up to.
+- Raising one line no longer moves another (Local Services used to come off the pool first, so raising it shrank every channel). It only takes from Left to place.
+- Conversion: `mkpToBudgetBase` restates an older plan with exactly the dollars each line has in each month (a share that was set month by month comes across as twelve typed months). The Media Plan page shows and edits the restated plan; it is stored in the new form the next time anything on the plan is changed. Nothing is rewritten on load. Other pages read `mkpCalc`, which answers the same dollars for either form.
+- Behaviour that is now different and worth knowing: a line's dollars scale with the whole budget (goal × the spend lever), not with the pool after fixed costs, so adding a fixed cost no longer shrinks the channels: it shows up in Left to place instead. Typed months do not move when the goal or the percent moves.
+- The "by month" percent mode (`mix[].sm`, `lsaSm`) and the pool-share box (`mix[].s`, `lsaS`) are no longer written. `mkpCalc` still reads them for a plan nobody has touched since.
+- Tests: app/test/media-plan-base.test.js (5). Not built: the one-month view (mockup B).

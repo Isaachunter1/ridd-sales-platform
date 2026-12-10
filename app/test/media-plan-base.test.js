@@ -1,0 +1,41 @@
+// The Media Plan on one base (per Isaac, Dec 10 2026): every line a percent of the whole marketing budget, any month typed over in dollars.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'integrations', 'marketing-plan.js'), 'utf8');
+const i = src.indexOf('const MKP_DEFAULT_2027'), j = src.indexOf('// The plan\'s dollars for one app channel', i); assert.ok(i >= 0 && j > i, 'source markers moved');
+const P = new Function(src.slice(i, j) + ';return { mkpCalc, mkpToBudgetBase, MKP_DEFAULT_2027 };')();
+const plan = (over) => Object.assign(JSON.parse(JSON.stringify(P.MKP_DEFAULT_2027)), over || {});
+const sum = (a) => a.reduce((x, y) => x + y, 0), near = (a, b, tol) => assert.ok(Math.abs(a - b) <= (tol == null ? 0.02 : tol), a + ' vs ' + b);
+const same = (A, B) => { near(A.lsaYear, B.lsaYear, 0.5); A.lsa.forEach((v, k) => near(v, B.lsa[k])); A.rows.forEach((r, n) => r.m.forEach((v, k) => near(v, B.rows[n].m[k]))); A.total.forEach((v, k) => near(v, B.total[k], 0.1)); A.left.forEach((v, k) => near(v, B.left[k], 0.1)); };
+
+test('restating a plan keeps every line\'s dollars in every month', () => {
+  const old = plan(), N = P.mkpToBudgetBase(old);
+  assert.equal(N.base, 'budget'); assert.equal(old.base, undefined);           // the plan handed in is not changed
+  same(P.mkpCalc(old), P.mkpCalc(N));
+  assert.ok(N.mix.every(r => r.s === undefined && r.sm === undefined && r.d === undefined && r.p > 0));   // on the curve: no typed months needed
+  assert.equal(P.mkpToBudgetBase(N), N);                                        // already restated: handed straight back
+});
+test('a share that was set month by month comes across as typed dollars', () => {
+  const old = plan(); old.mix[1].sm = Array(12).fill(18); old.mix[1].sm[6] = 33; old.lsaSm = Array(12).fill(24); old.lsaSm[2] = 10;
+  const N = P.mkpToBudgetBase(old);
+  same(P.mkpCalc(old), P.mkpCalc(N));
+  assert.equal(N.mix[1].d.length, 12); assert.equal(N.lsaD.length, 12);
+});
+test('the percents are of the whole budget and add up with what is left to place', () => {
+  const N = P.mkpToBudgetBase(plan()), C = P.mkpCalc(N);
+  const placed = N.lsaP + sum(N.mix.map(r => r.p)) + C.feeYear / C.budget * 100, left = C.leftYear / C.budget * 100;
+  near(placed + left, 100, 0.001);
+});
+test('raising one line moves no other line; it comes out of Left to place', () => {
+  const N = JSON.parse(JSON.stringify(P.mkpToBudgetBase(plan()))), A = P.mkpCalc(N);
+  const M2 = JSON.parse(JSON.stringify(N)); M2.lsaP = N.lsaP + 5; M2.mix[0].p = N.mix[0].p + 2; const B = P.mkpCalc(M2);
+  B.rows.forEach((r, n) => { if (n > 0) r.m.forEach((v, k) => near(v, A.rows[n].m[k])); });
+  near(sum(B.rows[0].m) - sum(A.rows[0].m), A.budget * 0.02, 0.5); near(B.lsaYear - A.lsaYear, A.budget * 0.05, 0.5);
+  near(A.leftYear - B.leftYear, A.budget * 0.07, 1);
+});
+test('a typed month changes only that month, and stays put when the percent or the goal moves', () => {
+  const N = JSON.parse(JSON.stringify(P.mkpToBudgetBase(plan()))), A = P.mkpCalc(N);
+  const M2 = JSON.parse(JSON.stringify(N)); M2.mix[0].d = Array(12).fill(null); M2.mix[0].d[6] = 50000; const B = P.mkpCalc(M2);
+  B.rows[0].m.forEach((v, k) => k === 6 ? assert.equal(v, 50000) : near(v, A.rows[0].m[k]));
+  const M3 = JSON.parse(JSON.stringify(M2)); M3.target = N.target * 1.2; M3.mix[0].p = N.mix[0].p + 3; const D = P.mkpCalc(M3);
+  assert.equal(D.rows[0].m[6], 50000); assert.ok(D.rows[0].m[5] > B.rows[0].m[5]);
+});
