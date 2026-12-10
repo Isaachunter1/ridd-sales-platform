@@ -1063,7 +1063,11 @@ function mktgPlanView() {
     const G = '#15803D', RD = '#DC2626', AM = '#B45309';
     // The plan's own figures for the whole year: goal revenue, planned marketing spend (media + agency fee), projected
     // wages and incentives (the labor levers), and the sales the goal implies at the plan's contract value.
-    const eRev = sum(C.goal), eSpend = sum(C.total), eLab = C.lab && Array.isArray(C.lab.laborP) ? sum(C.lab.laborP) : 0, eSales = Number(P.acv) > 0 ? eRev / Number(P.acv) : 0;
+    // The estimate reads the WHOLE marketing budget (goal × the Marketing spend ÷ new revenue lever), so it is the levers
+    // added up: 45% + 15% + 1% = 61% (per Isaac, Dec 10 2026). It used to read only the dollars placed on channels, which
+    // is less whenever the channel shares do not add up to the whole pool. The unplaced part is named on hover.
+    const eAssigned = sum(C.total), eBudget = (Number(P.target) || 0) * (Number(P.ratio) || 0), eLoose = eBudget - eAssigned;
+    const eRev = sum(C.goal), eSpend = eBudget > 0 ? eBudget : eAssigned, eLab = C.lab && Array.isArray(C.lab.laborP) ? sum(C.lab.laborP) : 0, eSales = Number(P.acv) > 0 ? eRev / Number(P.acv) : 0;
     const roasE = eSpend > 0 && eRev > 0 ? eRev / eSpend : null, acqE = eRev > 0 && eSpend + eLab > 0 ? (eSpend + eLab) / eRev : null, cpjE = eSales > 0 && eSpend + eLab > 0 ? (eSpend + eLab) / eSales : null;
     const roasA = hasS && S > 0 && R > 0 ? R / S : null, xf = (v) => v.toFixed(2) + 'x';
     const tile = (label, big, sub, tone, extra) => el('div', { class: 'rounded-xl border px-3 py-2 flex flex-col', style: { gap: '2px', flex: '1 1 190px', minWidth: '190px', borderColor: 'var(--border)', background: 'var(--card)' } },
@@ -1073,12 +1077,12 @@ function mktgPlanView() {
     const labNote = L > 0 ? 'incl. ' + usd(L) + ' wages & incentives' : 'marketing only: no wages entered yet';
     const tiles = el('div', { class: 'flex gap-3 flex-wrap' },
       tile('New revenue', started ? usd(R) : usd(sum(C.goal)), started ? (goalTD > 0 ? pct(R / goalTD, 0) + ' of pace · ' + usd(goalTD) + ' goal to date' : 'no goal to date') : 'the goal for ' + year, started && goalTD > 0 ? toneOf(R / goalTD, true) : undefined),
-      tile('Marketing spend', started ? (hasS ? usd(S) : '—') : usd(sum(C.total)), started ? (hasS ? (budTD > 0 ? pct(S / budTD, 0) + ' of pace · ' + usd(budTD) + ' planned to date' + aheadNote : 'nothing planned to date') : 'QuickBooks spend isn’t loaded') : 'planned for ' + year, started && hasS && budTD > 0 ? toneOf(S / budTD, false) || G : undefined),
+      tile('Marketing spend', started ? (hasS ? usd(S) : '—') : usd(eSpend), started ? (hasS ? (budTD > 0 ? pct(S / budTD, 0) + ' of pace · ' + usd(budTD) + ' planned to date' + aheadNote : 'nothing planned to date') : 'QuickBooks spend isn’t loaded') : 'planned for ' + year + (Math.abs(eLoose) >= 1 ? ' \u00b7 ' + usd(Math.abs(eLoose)) + (eLoose > 0 ? ' of it is not on a channel yet' : ' more than this is placed on channels') : ''), started && hasS && budTD > 0 ? toneOf(S / budTD, false) || G : undefined),
       // Before the year starts these two tiles show what the levers below work out to (per Isaac, Dec 8); once it
       // has started they show the year to date with the plan's figure beside it. ROAS = new revenue ÷ marketing spend.
       // CAC % and cost per job share one tile: both are (marketing + wages + incentives), over revenue and over sales.
       tile(started ? 'ROAS' : 'Estimated ROAS', started ? (roasA != null ? xf(roasA) : '—') : (roasE != null ? xf(roasE) : '—'),
-        started ? 'new revenue ÷ marketing spend' + (roasE != null ? ' · plan ' + xf(roasE) : '') : 'goal ' + usd(eRev) + ' ÷ planned spend ' + usd(eSpend),
+        started ? 'new revenue ÷ marketing spend' + (roasE != null ? ' · plan ' + xf(roasE) : '') : 'goal ' + usd(eRev) + ' ÷ marketing budget ' + usd(eSpend) + (Math.abs(eLoose) >= 1 ? ' (' + usd(eAssigned) + ' placed on channels)' : ''),
         started && roasA != null && roasE != null ? (roasA >= roasE ? G : AM) : undefined),
       tile(started ? 'CAC % · cost per job' : 'Estimated CAC % · cost per job',
         started ? (acq != null ? pct(acq, 1) : '—') + ' · ' + (cpj != null ? usd(cpj) : '—') : (acqE != null ? pct(acqE, 1) : '—') + ' · ' + (cpjE != null ? usd(cpjE) : '—'),

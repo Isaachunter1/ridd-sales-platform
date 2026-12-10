@@ -2872,3 +2872,9 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Month view (and a range): six columns. Channel (leads, close %, cost per lead under the name) · Spend (bar of the budget used) · New revenue (sales and revenue per sale under it) · ROAS as a bar on a 0 to 4x scale with the Media Plan's ROAS target drawn on it (green at or above, amber within 20%, red below) · Cost per job · Marketing spend ÷ revenue. Sorted best ROAS first; channels with no spend or no revenue after, by spend.
 - The Leads and Bookings columns are folded into the lines under Channel and New revenue; no number was dropped. "CAC $" reads "Cost per job" and "CAC %" reads "Marketing spend ÷ revenue"; the math is unchanged. Year-to-date view: the two headers were renamed to match, nothing else.
 - Unchanged and worth knowing: the RIDD total line adds every listed channel, so revenue from channels with no spend (Organic) lifts its ROAS.
+
+## 2026-12-10 · Media Plan: the estimated ROAS and CAC read the whole marketing budget
+- Asked by Isaac: "isnt marketing spend plus wages plus incentives equal to the estimated CAC?" Levers were 45% + 15% + 1% = 61%; the tile said 56.5%.
+- Cause: the estimate divided by the dollars placed on channels (agency fee + Local Services + channel shares), about $2.43M, not the $2.7M budget the lever sets. The channel shares did not add up to the whole pool, so about $270K was in the budget and in no channel.
+- Now the Estimated ROAS, Estimated CAC %, cost per job and the pre-year Marketing spend tile use goal × the Marketing spend ÷ new revenue lever. The unplaced (or over-placed) dollars are named on hover. Once the year has started, the "plan" figure beside the actuals uses the same budget.
+- Not changed: channel budgets, the calendar, pace-to-date (still what is placed on channels by month).
