@@ -2881,3 +2881,11 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 
 ## 2026-12-10 · Media Plan: "Reset to the spreadsheet" button removed
 - Per Isaac. The built-in 2027 values are still in the code as the starting point for a plan nobody has saved; there is no longer a one-click way to throw a saved plan away.
+
+## 2026-12-10 · Media calendar: by month, best channel first (mockup A)
+- Per Isaac: "lets organize it too by best performing channels so lowest cost per job is the metric to sort by. I NEED to be able to see the media calendar by month"; then of the mockups: "yeah i like this mock up lets roll with this."
+- Channels (Google Local Services ranked with them) are listed lowest cost per job first, with the rank in a dot. Cost per job = the channel's own last three closed months of QuickBooks spend ÷ new sales (mkbBaseline, the Budget tab's record). Green at or under the plan's own cost per job (contract value ÷ ROAS target), amber within 25% over, red beyond. A channel with no record yet shows a dash and is listed after the ranked ones, by size.
+- The fourth column is back as Cost/job (it was taken out Dec 9 as "Cost"; this is a different figure).
+- "Month's budget" is the top row (fixed costs + the media pool). "Placed" (every line) and "Left to place" (was "Left over", same dollars) close the table; the left-to-place percent is now of the whole budget, not of the pool.
+- Under each channel's year dollars: its share of the whole marketing budget. A channel's heavier months are shaded darker.
+- NOT changed: how a share is typed and stored. The Share box is still a percent of the media pool after Local Services. Moving every line onto one base (percent of the whole budget) changes the saved plan and the calculation other pages read, so it waits for Isaac's go-ahead. The one-month view (mockup B) is not built yet.
