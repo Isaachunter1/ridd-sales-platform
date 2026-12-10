@@ -2852,3 +2852,7 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Fix: all four read the roster in pages of 1,000 until a short page.
 - Also: an add-on whose upsell row was logged with no rep gets the rep filled in once the employee matches. Only a row that still has no rep and has not been paid. Nothing already assigned or paid is touched.
 - Code-owner paths (netlify/functions, server): for Isaac's review.
+
+## 2026-12-10 · "Run the save job now" on Loyalty RIDDMAS (admins)
+- The live app showed app_settings.save_rates empty: no months, no days, no pulled_at. The save job has never written, so it is not being run on the server (no scheduler entry, or the server predates the job).
+- Admins get a button beside the "waiting on the save job" note that kicks POST /api/jobs/loyalty-save-rates and shows the server answer if it fails. It does not replace the 3-hour schedule, which still has to exist in Cloud Scheduler.
