@@ -2833,3 +2833,12 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - "10 Days of RIDDMAS" was only left in those two table titles (both written Dec 9); the card, the calendar and the
   Media Plan already said RIDDMAS. A competition someone NAMED "10 Days of RIDDMAS" in the schedule table would be
   saved data, which this does not touch.
+
+## 2026-12-10 · Views by user type: the owner's edit mode replaces drag to rearrange
+- Asked for by Isaac: "lets turn that into like up/down arrows instead cause the click and drag is glitchy. I also want a hide option so for that user type, its hidden for their view and then at the bottom, give me all the options for whats possible for reps to view on a page... I also want to be able to change the leaderboard views based on date ranges as defaults. maybe the best way to do this is have like an edit mode... and then I can save the view once im done."
+- The drag grips are gone. Owner only: gear menu → "Edit this view" (also on the "Viewing as…" pill). Each card gets ↑ ↓ and Hide / Show; a panel at the bottom of the page lists every card on it, on or off; a bar picks whose view is being edited and the date range a dashboard opens on; nothing is saved until "Save view".
+- Saved company-wide in adminRules.roleViews = { role | '*': { page: { order, hidden, range } } }. A user type's own view of a page replaces Everyone's for that page; the order saved by the old drag (adminRules.layout) still counts as Everyone's order.
+- A block the page names itself (data-section) now keeps that name whatever is inside it, so hiding it sticks. A saved drag order for such a row is not carried over.
+- Opening date range: applied once a session on a dashboard; a rep's own saved default still wins.
+- Hiding is layout, not permission. What a user type may open is still set on the Permissions page.
+- Not built: adding cards that a page does not already draw for that user type; leaderboard column choices per user type.

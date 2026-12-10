@@ -908,6 +908,14 @@ function viewIndicators() {
     state._repDateDefaultApplied = true;
     try { const _pl = _repLayoutPrefs(); if (_pl.dateDefault) state.indicatorsRangePreset = _pl.dateDefault; } catch { /* fresh */ }
   }
+  // The date range this user type's view opens on (owner's edit mode, Dec 10 2026). Once a session, once the shared
+  // settings are in. A rep who set their own default above keeps it. Not applied while the owner is editing a view.
+  if (!state._viewRangeApplied && typeof arrViewFor === 'function' && typeof _adminRules === 'function' && _adminRules() && !state._viewEdit) {
+    state._viewRangeApplied = true;
+    try { let own = ''; if (!isAdminRole(state.profile && state.profile?.role)) own = _repLayoutPrefs().dateDefault || '';
+      const rv = arrViewFor(typeof _arrPageKey === 'function' ? _arrPageKey() : state.view).range;
+      if (!own && rv && typeof indicatorPresetOptions === 'function' && indicatorPresetOptions().some(p => p.id === rv)) state.indicatorsRangePreset = rv; } catch (e) { /* keeps the usual range */ }
+  }
   // Pull the newest shared upload (any admin's) — throttled to one check
   // every 2 minutes; re-renders automatically if something fresher exists.
   refreshIndicatorsFromCloud();
