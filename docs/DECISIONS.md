@@ -2898,3 +2898,10 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Behaviour that is now different and worth knowing: a line's dollars scale with the whole budget (goal × the spend lever), not with the pool after fixed costs, so adding a fixed cost no longer shrinks the channels: it shows up in Left to place instead. Typed months do not move when the goal or the percent moves.
 - The "by month" percent mode (`mix[].sm`, `lsaSm`) and the pool-share box (`mix[].s`, `lsaS`) are no longer written. `mkpCalc` still reads them for a plan nobody has touched since.
 - Tests: app/test/media-plan-base.test.js (5). Not built: the one-month view (mockup B).
+
+## 2026-12-10 · Media calendar: Year | Month toggle (mockup B)
+- Per Isaac: "yes do part b as a toggle i like part b." Projections only; Actuals stays the year.
+- Month view: a tab per month with that month's budget; one row per channel, lowest cost per job first, with the month before, this month's dollars as a box to type in, its share of the month's budget, the month after, and the jobs and new revenue those dollars buy (dollars ÷ the channel's own cost per job, × the plan's contract value). Fixed costs are one row; the foot says what is placed and what is left that month.
+- Typing here writes the same typed month as the Year view (`mix[].d[i]`, `lsaD[i]`); the two views are one plan.
+- Jobs and revenue are blank for a channel with no cost per job yet (no QuickBooks spend with sales in its last three closed months); the foot adds up only channels that have one.
+- The header line now says "left to place" (was "left over").
