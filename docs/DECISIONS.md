@@ -2905,3 +2905,11 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Typing here writes the same typed month as the Year view (`mix[].d[i]`, `lsaD[i]`); the two views are one plan.
 - Jobs and revenue are blank for a channel with no cost per job yet (no QuickBooks spend with sales in its last three closed months); the foot adds up only channels that have one.
 - The header line now says "left to place" (was "left over").
+
+## 2026-12-10 · What the spend buys: one row per channel, the grid on a toggle
+- Per Isaac, from the mockups: "I like this same style with a showing and then b to see the year is the toggle. build it out."
+- Channels (the default): four figures on top (leads bought of needed and the cost of a lead, the blended lead-to-service rate against the plan's, jobs bought + organic of needed, new revenue of the goal), then one row per channel reading budget ÷ cost per lead = leads, × the channel's lead-to-service rate = jobs, × the contract value = new revenue, with cost per job and a ROAS bar against the plan's target. Lowest cost per job first; a channel with no cost yet is listed after, by budget, and named under the table as not counted. Organic is its own row with its growth box.
+- By month: the grid that was the whole card, with a Leads / Jobs / New revenue switch on the channel rows. The summary rows under it are unchanged.
+- New: a lead-to-service rate can be typed per channel (`mix[].cr`, `lsaCr`, stored as fractions). Typed wins; otherwise the channel's own record over the last 12 closed months; otherwise the plan's lever. Clearing the box goes back. Every figure downstream (jobs, revenue, ROAS, the Bookings rows) reads it through mkpCalc as before.
+- Budgets are not edited here: they come from the Media calendar.
+- Checked on demo data, which has no lead history: only the two channels with a typed cost showed leads and jobs.
