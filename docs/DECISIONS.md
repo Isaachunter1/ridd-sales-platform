@@ -2817,3 +2817,19 @@ accuracy checks logged in December count inside Call Audits, and Indicators come
 December scorecard that was already LOCKED keeps the score saved with it until it is re-opened.
 Still Claude's assumptions, not yet confirmed: the 60 / 40 blend, 100 at green and 75 at the red line, and scoring
 Signed agreement.
+
+## 2026-12-10 — Competition settings: Office Staff editors under Office Staff only; one RIDDMAS table with a toggle
+
+Isaac: "on the competition settings, i noticed office staff competitions show up under sales reps", "clean up this
+table it isnt super aligned well", "turn that table into a toggle between inside sales and loyalty for RIDDMAS", and
+"It is RIDDMAS now, not 10 days of riddmas if you could fix that everywhere in the app".
+
+- The RIDDTOPIA tiers and the RIDDMAS day targets show only on the Office Staff tab of Settings → Competitions (they
+  were appended under every tab).
+- The two RIDDMAS tables are one card, "RIDDMAS · day targets", with an Inside Sales / Loyalty switch
+  (`state._rmEditDept`). Same saved settings as before (`riddmas_days`, `riddmas_days_loy`); nothing was re-keyed.
+- Alignment: every box fills its column at one height, every row has the same seven cells, a detail's label sits in a
+  fixed slot before its box, and a cell with nothing to set is a dash.
+- "10 Days of RIDDMAS" was only left in those two table titles (both written Dec 9); the card, the calendar and the
+  Media Plan already said RIDDMAS. A competition someone NAMED "10 Days of RIDDMAS" in the schedule table would be
+  saved data, which this does not touch.

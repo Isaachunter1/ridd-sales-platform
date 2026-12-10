@@ -1042,53 +1042,44 @@ function riddmasLoyBoard(year, now) {
     .sort((a, b) => b.rc - a.rc || b.rcPending - a.rcPending || String(a.name).localeCompare(String(b.name)));
   return { loaded: true, days, today, cfg, rows, hasSaves: !!byDay, pulledAt: store.pulled_at || null, salesBy };
 }
-// Settings → Competitions: Loyalty's ten days, editable.
-function riddmasLoyDaysEditor() {
-  const cfg = riddmasLoyConfig().map(d => Object.assign({}, d)), edited = !!(state._compExtras && Array.isArray(state._compExtras.riddmas_days_loy));
-  const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDMAS Loyalty days: ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
-  const save = (why) => { state._compExtras = state._compExtras || {}; state._compExtras.riddmas_days_loy = cfg.map(d => ({ label: d.label, kind: d.kind, need: Number(d.need) || 0, match: d.match || '', rc: Number(d.rc) || 0 })); push(why); };
-  const inS = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
-  const txt = (d, k, ph) => el('input', { type: 'text', value: d[k] == null ? '' : String(d[k]), placeholder: ph || '', class: 'rounded border px-2 py-1 text-[12px]', style: Object.assign({ width: '100%' }, inS), onchange: (e) => { d[k] = e.target.value; save('day ' + (cfg.indexOf(d) + 1) + ' ' + k); } });
-  const num = (d, k, w) => el('input', { type: 'number', min: '0', value: d[k] == null ? '' : String(d[k]), class: 'rounded border px-2 py-1 text-[12px] tabular-nums', style: Object.assign({ width: w }, inS), onchange: (e) => { d[k] = Number(e.target.value) || 0; save('day ' + (cfg.indexOf(d) + 1) + ' ' + k); } });
-  const hd = (t) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, t), cols = '48px minmax(180px, 1.6fr) 230px 84px minmax(140px, 1fr) 96px';
-  return el('div', { class: 'card p-4 flex flex-col gap-2', 'data-riddmas-editor': 'loy' },
-    el('div', { class: 'flex items-center gap-2 flex-wrap' }, el('div', { class: 'text-sm font-bold flex-1' }, '10 Days of RIDDMAS · Loyalty day targets'),
-      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put all ten Loyalty days back to the original card?')) return; delete state._compExtras.riddmas_days_loy; push('reset'); } }, 'Reset to the original') : null),
-    el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '860px' } },
-      el('div', { class: 'grid items-center gap-2 pb-1', style: { gridTemplateColumns: cols } }, hd('Day'), hd('Shown as'), hd('Counts'), hd('Need'), hd('Renewal source has'), hd('RIDDCOIN')),
-      ...cfg.map((d, i) => el('div', { class: 'grid items-center gap-2 py-1.5 border-t', style: { gridTemplateColumns: cols, borderColor: 'var(--border)' } },
-        el('div', { class: 'text-xs font-bold tabular-nums' }, 'Day ' + (i + 1)), txt(d, 'label'),
-        el('select', { class: 'rounded border px-2 py-1 text-[12px]', style: inS, onchange: (e) => { d.kind = e.target.value; save('day ' + (i + 1) + ' counts ' + d.kind); } },
-          ...RIDDMAS_LOY_KINDS.map(([v, l]) => { const o = el('option', { value: v }, l); if (v === d.kind) o.selected = true; return o; })),
-        num(d, 'need', '78px'), (d.kind === 'renewals' || d.kind === 'renewal_rev') ? txt(d, 'match', 'e.g. Renewal - Outbound') : el('span', {}), num(d, 'rc', '90px'))))));
-}
 // The live numbers for the page. null when it is not Inside Sales; { loaded: false } until the FieldRoutes sales set is in.
-// Settings → Competitions: the ten Inside Sales days, editable. Saved with the shared competition config.
+// Settings → Competitions (Office Staff): RIDDMAS's ten days, editable, one department at a time (per Isaac, Dec 10:
+// "turn that table into a toggle between inside sales and loyalty for RIDDMAS", and "clean up this table it isnt super
+// aligned well"). Every box fills its column, every row has the same seven cells, and a cell with nothing to set shows
+// a dash, so the columns line up down the page. Saved with the shared competition config, as before.
 function riddmasDaysEditor() {
-  const cfg = riddmasDayConfig().map(d => Object.assign({}, d)), def = riddmasDayDefaults(), edited = !!(state._compExtras && Array.isArray(state._compExtras.riddmas_days));
-  const save = (why) => { state._compExtras = state._compExtras || {}; state._compExtras.riddmas_days = cfg.map(d => ({ label: d.label, kind: d.kind, need: Number(d.need) || 1, over: Number(d.over) || 0, match: d.match || '', months: Number(d.months) || 18, renewals: d.renewals !== false, rc: Number(d.rc) || 0 }));
-    if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDMAS days: ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
-  const inS = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
-  const txt = (d, k, w, ph) => el('input', { type: 'text', value: d[k] == null ? '' : String(d[k]), placeholder: ph || '', class: 'rounded border px-2 py-1 text-[12px]', style: Object.assign({ width: w }, inS), onchange: (e) => { d[k] = e.target.value; save('day ' + (cfg.indexOf(d) + 1) + ' ' + k); } });
-  const num = (d, k, w) => el('input', { type: 'number', min: '0', value: d[k] == null ? '' : String(d[k]), class: 'rounded border px-2 py-1 text-[12px] tabular-nums', style: Object.assign({ width: w }, inS), onchange: (e) => { d[k] = Number(e.target.value) || 0; save('day ' + (cfg.indexOf(d) + 1) + ' ' + k); } });
-  const hd = (t) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, t), cols = '48px minmax(180px, 1.6fr) 170px 76px minmax(120px, 1fr) 84px 96px';
-  const detail = (d) => d.kind === 'sales' ? el('label', { class: 'flex items-center gap-1 text-[11px] text-muted-' }, 'over $', num(d, 'over', '76px'))
-    : d.kind === 'service' ? txt(d, 'match', '100%', 'service name has…')
-    : d.kind === 'multiyear' ? el('label', { class: 'flex items-center gap-1 text-[11px] text-muted-' }, num(d, 'months', '60px'), 'months +')
-    : d.kind === 'pest_initial' ? el('label', { class: 'flex items-center gap-1 text-[11px] text-muted-' }, 'over $', num(d, 'over', '76px')) : el('span', {});
-  return el('div', { class: 'card p-4 flex flex-col gap-2', 'data-riddmas-editor': '1' },
-    el('div', { class: 'flex items-center gap-2 flex-wrap' }, el('div', { class: 'text-sm font-bold flex-1' }, '10 Days of RIDDMAS \u00b7 Inside Sales day targets'),
-      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put all ten days back to the original card?')) return; delete state._compExtras.riddmas_days;
-        if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDMAS days: reset' }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); } }, 'Reset to the original') : null),
-    el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '860px' } },
-      el('div', { class: 'grid items-center gap-2 pb-1', style: { gridTemplateColumns: cols } }, hd('Day'), hd('Shown as'), hd('Counts'), hd('Need'), hd('Detail'), hd('Renewals'), hd('RIDDCOIN')),
-      ...cfg.map((d, i) => el('div', { class: 'grid items-center gap-2 py-1.5 border-t', style: { gridTemplateColumns: cols, borderColor: 'var(--border)' } },
-        el('div', { class: 'text-xs font-bold tabular-nums' }, 'Day ' + (i + 1)), txt(d, 'label', '100%'),
-        el('select', { class: 'rounded border px-2 py-1 text-[12px]', style: inS, onchange: (e) => { d.kind = e.target.value; if (d.kind === 'multiyear' && !d.months) d.months = 18; save('day ' + (i + 1) + ' counts ' + d.kind); } },
-          ...RIDDMAS_KINDS.map(([v, l]) => { const o = el('option', { value: v }, l); if (v === d.kind) o.selected = true; return o; })),
-        num(d, 'need', '70px'), detail(d),
-        d.kind === 'pest_initial' ? el('span', { class: 'text-[11px] text-muted-' }, 'never') : el('label', { class: 'flex items-center gap-1.5 text-[11px]' }, el('input', { type: 'checkbox', checked: d.renewals !== false, onchange: (e) => { d.renewals = !!e.target.checked; save('day ' + (i + 1) + ' renewals ' + (d.renewals ? 'in' : 'out')); } }), 'count'),
-        num(d, 'rc', '90px'))))));
+  const L = state._rmEditDept === 'loy', KEY = L ? 'riddmas_days_loy' : 'riddmas_days';
+  const cfg = (L ? riddmasLoyConfig() : riddmasDayConfig()).map(d => Object.assign({}, d)), edited = !!(state._compExtras && Array.isArray(state._compExtras[KEY]));
+  const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDMAS ' + (L ? 'Loyalty ' : '') + 'days: ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
+  const save = (why) => { state._compExtras = state._compExtras || {};
+    state._compExtras[KEY] = cfg.map(d => L ? { label: d.label, kind: d.kind, need: Number(d.need) || 0, match: d.match || '', rc: Number(d.rc) || 0 }
+      : { label: d.label, kind: d.kind, need: Number(d.need) || 1, over: Number(d.over) || 0, match: d.match || '', months: Number(d.months) || 18, renewals: d.renewals !== false, rc: Number(d.rc) || 0 }); push(why); };
+  const BOX = { width: '100%', height: '32px', boxSizing: 'border-box', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  const dayN = (d) => 'day ' + (cfg.indexOf(d) + 1);
+  const txt = (d, k, ph) => el('input', { type: 'text', value: d[k] == null ? '' : String(d[k]), placeholder: ph || '', 'aria-label': k, class: 'rounded border px-2 text-[12px]', style: BOX, onchange: (e) => { d[k] = e.target.value; save(dayN(d) + ' ' + k); } });
+  const num = (d, k) => el('input', { type: 'number', min: '0', value: d[k] == null || d[k] === 0 && k === 'over' ? '' : String(d[k]), placeholder: k === 'over' ? 'any' : '', 'aria-label': k, class: 'rounded border px-2 text-[12px] tabular-nums', style: BOX, onchange: (e) => { d[k] = Number(e.target.value) || 0; save(dayN(d) + ' ' + k); } });
+  const dash = () => el('div', { class: 'text-[12px]', style: { color: 'var(--text-subtle)', lineHeight: '32px' } }, '\u2014');
+  // A detail cell: a short label in a fixed slot, then the box, so the boxes line up whatever the label says.
+  const withLabel = (label, node) => el('div', { class: 'grid items-center', style: { gridTemplateColumns: '58px minmax(0, 1fr)', columnGap: '6px' } }, el('div', { class: 'text-[11px] text-muted- whitespace-nowrap' }, label), node);
+  const detail = (d) => L ? ((d.kind === 'renewals' || d.kind === 'renewal_rev') ? withLabel('source has', txt(d, 'match', 'Renewal - Outbound')) : dash())
+    : d.kind === 'sales' ? withLabel('over $', num(d, 'over')) : d.kind === 'pest_initial' ? withLabel('over $', num(d, 'over'))
+    : d.kind === 'service' ? withLabel('name has', txt(d, 'match', 'Sentricon')) : d.kind === 'multiyear' ? withLabel('months +', num(d, 'months')) : dash();
+  const renew = (d, i) => L || d.kind === 'pest_initial' ? dash()
+    : el('label', { class: 'flex items-center gap-1.5 text-[12px] cursor-pointer', style: { height: '32px' } }, el('input', { type: 'checkbox', checked: d.renewals !== false, onchange: (e) => { d.renewals = !!e.target.checked; save('day ' + (i + 1) + ' renewals ' + (d.renewals ? 'in' : 'out')); } }), 'Count');
+  const KINDS = L ? RIDDMAS_LOY_KINDS : RIDDMAS_KINDS;
+  const cols = '52px minmax(200px, 1.7fr) 210px 92px minmax(190px, 1fr) 84px 110px', hd = (t) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, t);
+  const tog = el('div', { 'data-comp-seg': '1', class: 'inline-flex border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...[['is', 'Inside Sales'], ['loy', 'Loyalty']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': (L ? 'loy' : 'is') === k ? 'true' : 'false', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap',
+    style: (L ? 'loy' : 'is') === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._rmEditDept = k; mountApp(); } }, l)));
+  return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-riddmas-editor': L ? 'loy' : 'is' },
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('div', { class: 'text-sm font-bold' }, 'RIDDMAS \u00b7 day targets'), tog, el('span', { class: 'flex-1' }),
+      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put all ten ' + (L ? 'Loyalty' : 'Inside Sales') + ' days back to the original card?')) return; delete state._compExtras[KEY]; push('reset'); } }, 'Reset to the original') : null),
+    el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '980px' } },
+      el('div', { class: 'grid items-center pb-2', style: { gridTemplateColumns: cols, columnGap: '12px' } }, hd('Day'), hd('Shown as'), hd('Counts'), hd('Need'), hd('Detail'), hd('Renewals'), hd('RIDDCOIN')),
+      ...cfg.map((d, i) => el('div', { class: 'grid items-center border-t', style: { gridTemplateColumns: cols, columnGap: '12px', padding: '7px 0', borderColor: 'var(--border)' } },
+        el('div', { class: 'text-xs font-bold tabular-nums whitespace-nowrap' }, 'Day ' + (i + 1)), txt(d, 'label'),
+        el('select', { 'aria-label': 'Counts', class: 'rounded border px-2 text-[12px]', style: Object.assign({}, BOX, { paddingTop: '0', paddingBottom: '0', lineHeight: '30px' }), onchange: (e) => { d.kind = e.target.value; if (!L && d.kind === 'multiyear' && !d.months) d.months = 18; save('day ' + (i + 1) + ' counts ' + d.kind); } },
+          ...KINDS.map(([v, l]) => { const o = el('option', { value: v }, l); if (v === d.kind) o.selected = true; return o; })),
+        num(d, 'need'), detail(d), renew(d, i), num(d, 'rc'))))));
 }
 function riddmasBoard(dept, year, now) {
   if (dept !== 'is') return null;
