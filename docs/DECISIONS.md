@@ -2863,3 +2863,6 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 
 ## 2026-12-10 · Marketing tiles: Rank column in the 12-month hover table
 - Per Isaac. Each month is placed among the 12 shown, 1 = best: lowest for cost tiles (cost per job, cost per lead), highest for the rest. Ties share a rank. The month in progress is ranked on its to-date value.
+
+## 2026-12-10 · Channel metrics: the Read column came off
+- Per Isaac. Both views (Month and Year to date). The numbers behind it are still computed (the Budget tab uses the same baseline); only the column is gone.
