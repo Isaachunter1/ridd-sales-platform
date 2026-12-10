@@ -328,20 +328,26 @@ function _mktgLeanView() {
       return T; };
     const tv = (ms) => { try { const v = o.get(sumOf(ms)); return v == null || !isFinite(v) ? null : v; } catch (e) { return null; } };
     const tot = tv(MONTHS24.slice(12)), ptot = tv(MONTHS24.slice(0, 12));
+    // Rank (per Isaac, Dec 10 2026): each of the 12 months placed by how good it was, 1 = best. Best is the lowest
+    // for a cost tile and the highest for the rest. Months with the same value share a rank; a month with no value has none.
+    const _lowBest = o.upGood === false, _vals12 = v24.slice(12);
+    const rankOf = (v) => v == null ? null : 1 + _vals12.filter(x => x != null && (_lowBest ? x < v : x > v)).length;
     const pop = el('div', { style: { position: 'absolute', left: '0', width: 'max-content', minWidth: '100%', bottom: '100%', marginBottom: '6px', zIndex: '30', background: '#323230', color: '#F4F4EE', borderRadius: '10px', padding: '10px 16px', boxShadow: 'var(--shadow-lg)', fontSize: '11px', display: 'none', pointerEvents: 'none' } },
       el('div', { class: 'font-bold mb-1', style: { fontSize: '10px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#C9C9BE' } }, o.label + ' · last 12 months'),
       el('table', { style: { width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' } },
-        el('thead', {}, el('tr', {}, ...['Month', '', 'MoM', 'YoY'].map((h, i) => el('th', { style: { textAlign: i ? 'right' : 'left', fontWeight: '600', color: '#C9C9BE', padding: '0 0 3px', fontSize: '9px', letterSpacing: '.06em', textTransform: 'uppercase' } }, h)))),
+        el('thead', {}, el('tr', {}, ...['Month', '', 'MoM', 'YoY', 'Rank'].map((h, i) => el('th', { style: { textAlign: i ? 'right' : 'left', fontWeight: '600', color: '#C9C9BE', padding: '0 0 3px', fontSize: '9px', letterSpacing: '.06em', textTransform: 'uppercase' } }, h)))),
         el('tbody', {}, ...MONTHS12.map((m, i) => { const j = i + 12; const v = v24[j]; return el('tr', { style: { borderTop: '1px solid rgba(255,255,255,.08)' } },
           el('td', { style: { padding: '2px 0', color: m === ym ? '#FFFFFF' : '#C9C9BE', fontWeight: m === ym ? '700' : '400', whiteSpace: 'nowrap' } }, _mklLblS(m) + (m === ym && _cap ? ' · to date' : '')),
           el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right', fontWeight: '600' } }, v == null ? '—' : o.fmt(v)),
           el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(v, v24[j - 1]))),
-          el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(v, v24[j - 12])))); }),
+          el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(v, v24[j - 12]))),
+          (() => { const r = rankOf(v); return el('td', { 'data-mkl-rank': r == null ? '' : String(r), style: { padding: '2px 0 2px 14px', textAlign: 'right', fontWeight: r === 1 ? '800' : '600', color: r == null ? 'var(--text-subtle)' : r === 1 ? '#4ADE80' : r <= 3 ? '#FFFFFF' : '#C9C9BE' } }, r == null ? '\u2014' : '#' + r); })()); }),
           el('tr', { style: { borderTop: '1px solid rgba(255,255,255,.35)' } },
             el('td', { style: { padding: '4px 0 2px', fontWeight: '800', color: '#FFFFFF', whiteSpace: 'nowrap' } }, 'Total · 12 mo'),
             el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right', fontWeight: '800' } }, tot == null ? '—' : o.fmt(tot)),
             el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right' } }, el('span', { style: { color: 'var(--text-subtle)' } }, '')),
-            el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(tot, ptot)))))));
+            el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(tot, ptot))),
+            el('td', {})))));
     node.style.position = 'relative'; node.style.cursor = 'default';
     node.addEventListener('mouseenter', () => { pop.style.display = 'block'; });
     node.addEventListener('mouseleave', () => { pop.style.display = 'none'; });

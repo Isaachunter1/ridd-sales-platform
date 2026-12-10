@@ -2860,3 +2860,48 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 ## 2026-12-10 · Manage Teams: a rep being edited stays put
 - Per Isaac: "when i update the tier, they drop off before i can update the team too when i want to do both at the same time."
 - The first touch of a rep's tier or team box notes the section the row is in. The row stays in that section (and passes the tier filter and team view) until the panel is opened again; a small "→ Team" tag shows where it will sit next time. Changes still save the moment they are picked.
+
+## 2026-12-10 · Marketing tiles: Rank column in the 12-month hover table
+- Per Isaac. Each month is placed among the 12 shown, 1 = best: lowest for cost tiles (cost per job, cost per lead), highest for the rest. Ties share a rank. The month in progress is ranked on its to-date value.
+
+## 2026-12-10 · Channel metrics: the Read column came off
+- Per Isaac. Both views (Month and Year to date). The numbers behind it are still computed (the Budget tab uses the same baseline); only the column is gone.
+
+## 2026-12-10 · Channel metrics is the scoreboard (mockup A, with C's target line)
+- Per Isaac, from the mockups: "i like the roas target line on C, and then yes I like A. just change cost per sale to cost per job and then its marketing spend / revenue."
+- Month view (and a range): six columns. Channel (leads, close %, cost per lead under the name) · Spend (bar of the budget used) · New revenue (sales and revenue per sale under it) · ROAS as a bar on a 0 to 4x scale with the Media Plan's ROAS target drawn on it (green at or above, amber within 20%, red below) · Cost per job · Marketing spend ÷ revenue. Sorted best ROAS first; channels with no spend or no revenue after, by spend.
+- The Leads and Bookings columns are folded into the lines under Channel and New revenue; no number was dropped. "CAC $" reads "Cost per job" and "CAC %" reads "Marketing spend ÷ revenue"; the math is unchanged. Year-to-date view: the two headers were renamed to match, nothing else.
+- Unchanged and worth knowing: the RIDD total line adds every listed channel, so revenue from channels with no spend (Organic) lifts its ROAS.
+
+## 2026-12-10 · Media Plan: the estimated ROAS and CAC read the whole marketing budget
+- Asked by Isaac: "isnt marketing spend plus wages plus incentives equal to the estimated CAC?" Levers were 45% + 15% + 1% = 61%; the tile said 56.5%.
+- Cause: the estimate divided by the dollars placed on channels (agency fee + Local Services + channel shares), about $2.43M, not the $2.7M budget the lever sets. The channel shares did not add up to the whole pool, so about $270K was in the budget and in no channel.
+- Now the Estimated ROAS, Estimated CAC %, cost per job and the pre-year Marketing spend tile use goal × the Marketing spend ÷ new revenue lever. The unplaced (or over-placed) dollars are named on hover. Once the year has started, the "plan" figure beside the actuals uses the same budget.
+- Not changed: channel budgets, the calendar, pace-to-date (still what is placed on channels by month).
+
+## 2026-12-10 · Media Plan: "Reset to the spreadsheet" button removed
+- Per Isaac. The built-in 2027 values are still in the code as the starting point for a plan nobody has saved; there is no longer a one-click way to throw a saved plan away.
+
+## 2026-12-10 · Media calendar: by month, best channel first (mockup A)
+- Per Isaac: "lets organize it too by best performing channels so lowest cost per job is the metric to sort by. I NEED to be able to see the media calendar by month"; then of the mockups: "yeah i like this mock up lets roll with this."
+- Channels (Google Local Services ranked with them) are listed lowest cost per job first, with the rank in a dot. Cost per job = the channel's own last three closed months of QuickBooks spend ÷ new sales (mkbBaseline, the Budget tab's record). Green at or under the plan's own cost per job (contract value ÷ ROAS target), amber within 25% over, red beyond. A channel with no record yet shows a dash and is listed after the ranked ones, by size.
+- The fourth column is back as Cost/job (it was taken out Dec 9 as "Cost"; this is a different figure).
+- "Month's budget" is the top row (fixed costs + the media pool). "Placed" (every line) and "Left to place" (was "Left over", same dollars) close the table; the left-to-place percent is now of the whole budget, not of the pool.
+- Under each channel's year dollars: its share of the whole marketing budget. A channel's heavier months are shaded darker.
+- NOT changed: how a share is typed and stored. The Share box is still a percent of the media pool after Local Services. Moving every line onto one base (percent of the whole budget) changes the saved plan and the calculation other pages read, so it waits for Isaac's go-ahead. The one-month view (mockup B) is not built yet.
+
+## 2026-12-10 · Media Plan on one base: percent of the whole budget, any month typed in dollars
+- Asked by Isaac: "is this the best way to do this? Cause sometimes we shift the share month over month too"; then "go" on the proposal.
+- A plan with `base: 'budget'` states every line as a percent of the WHOLE marketing budget for the year (`mix[].p`, `lsaP`). Its months follow the media curve until a month's dollars are typed (`mix[].d[i]`, `lsaD[i]`); a typed month keeps those dollars and is underlined; "back to curve" clears a line's typed months at the percent they add up to.
+- Raising one line no longer moves another (Local Services used to come off the pool first, so raising it shrank every channel). It only takes from Left to place.
+- Conversion: `mkpToBudgetBase` restates an older plan with exactly the dollars each line has in each month (a share that was set month by month comes across as twelve typed months). The Media Plan page shows and edits the restated plan; it is stored in the new form the next time anything on the plan is changed. Nothing is rewritten on load. Other pages read `mkpCalc`, which answers the same dollars for either form.
+- Behaviour that is now different and worth knowing: a line's dollars scale with the whole budget (goal × the spend lever), not with the pool after fixed costs, so adding a fixed cost no longer shrinks the channels: it shows up in Left to place instead. Typed months do not move when the goal or the percent moves.
+- The "by month" percent mode (`mix[].sm`, `lsaSm`) and the pool-share box (`mix[].s`, `lsaS`) are no longer written. `mkpCalc` still reads them for a plan nobody has touched since.
+- Tests: app/test/media-plan-base.test.js (5). Not built: the one-month view (mockup B).
+
+## 2026-12-10 · Media calendar: Year | Month toggle (mockup B)
+- Per Isaac: "yes do part b as a toggle i like part b." Projections only; Actuals stays the year.
+- Month view: a tab per month with that month's budget; one row per channel, lowest cost per job first, with the month before, this month's dollars as a box to type in, its share of the month's budget, the month after, and the jobs and new revenue those dollars buy (dollars ÷ the channel's own cost per job, × the plan's contract value). Fixed costs are one row; the foot says what is placed and what is left that month.
+- Typing here writes the same typed month as the Year view (`mix[].d[i]`, `lsaD[i]`); the two views are one plan.
+- Jobs and revenue are blank for a channel with no cost per job yet (no QuickBooks spend with sales in its last three closed months); the foot adds up only channels that have one.
+- The header line now says "left to place" (was "left over").

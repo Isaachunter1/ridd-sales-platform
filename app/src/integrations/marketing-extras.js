@@ -206,10 +206,10 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       why = fmt.int(c.s) + ' bookings against ' + fmt.int(Math.round(dueS)) + ' expected for ' + fmt.usd0(c.spend) + ' spent (' + Math.round(ratio * 100) + '%).' + (verdict === 'raise' ? ' More budget is buying at better than its usual cost.' : verdict === 'cut' ? ' More budget would buy at worse than its usual cost.' : ''); }
     return { k, c, p, budget, cac, cac3, runOut, linked, nSales: sales.length, svcN, verdict, why, expS, dueS,
       cpl: c.leads > 0 && c.spend > 0 ? c.spend / c.leads : null, close: c.leads > 0 ? c.s / c.leads : null, close3: p.leads > 0 ? p.s / p.leads : null, roas: c.spend > 0 ? c.cv / c.spend : null };
-  }).sort((a, b) => (b.c.spend - a.c.spend) || (b.c.leads - a.c.leads));
+  }).sort((a, b) => { const ra = a.roas == null || !(a.c.cv > 0) ? -1 : a.roas, rb = b.roas == null || !(b.c.cv > 0) ? -1 : b.roas; return (rb - ra) || (b.c.spend - a.c.spend) || (b.c.leads - a.c.leads); });   // best ROAS first (per Isaac, Dec 10); channels with no spend or no revenue after, by spend
   const th = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top' }, ...kids);
-  const sub = (t, color) => el('div', { class: 'text-[10px]', style: { color: color || 'var(--text-subtle)' } }, t);
+  const sub = (t, color) => el('div', { class: 'text-[10px]', style: { color: color || 'var(--text-subtle)', fontWeight: '400' } }, t);
   const V = { raise: ['Ahead of plan', 'rgba(21,128,61,.12)', '#15803D'], hold: ['On plan', 'rgba(47,93,98,.12)', '#2F5D62'], cut: ['Behind plan', 'rgba(220,38,38,.12)', '#DC2626'] };
   const setBudget = (k, v) => { if (typeof mkbSetBudget === 'function') { mkbSetBudget(ym, k, v); mountApp(); return; } const next = Object.assign({}, B); const n = Number(String(v).replace(/[^0-9.]/g, '')); if (n > 0) next[k] = Math.round(n); else delete next[k]; _setAdminRule('provBudgets', next); try { if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); } catch (e) { /* syncs on the next save */ } mountApp(); };
   const dlt = (now, was, lowGood) => now == null || was == null || !was ? null : (() => { const d = now / was - 1; if (Math.abs(d) < 0.005) return null; const good = lowGood ? d < 0 : d > 0; return sub((d > 0 ? '↑ ' : '↓ ') + Math.abs(d * 100).toFixed(0) + '% vs its 3-mo', good ? '#15803D' : '#B91C1C'); })();
@@ -254,29 +254,40 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       : loose ? fmt.usd0(loose) + ' of ' + fmt.usd0(A.total) + ' QuickBooks marketing spend this month is not on a channel yet, so it is missing from every CAC here.'
       : 'All ' + fmt.usd0(A.total) + ' of QuickBooks marketing spend this month is placed.',
     A && admin ? el('button', { class: 'underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._spl = Object.assign(state._spl || {}, { year: ym.slice(0, 4), month: ym, grp: loose ? 'none' : '', label: '', q: '' }); state._mktSub = 'ledger'; mountApp(); } }, loose ? 'Assign it on the QuickBooks tab →' : 'QuickBooks tab →') : null);
-  const line = (k, c, budget, r, strong) => { const used = budget ? c.spend / budget : null, over = used != null && used >= 1, cac = c.s > 0 && c.spend > 0 ? c.spend / c.s : null;
+  // The scoreboard (per Isaac, Dec 10 2026, from the mockups: "i like the roas target line on C, and then yes I like A.
+  // just change cost per sale to cost per job and then its marketing spend / revenue"). Six columns: Channel (leads and
+  // close % under the name), Spend (bar of the budget used), New revenue (sales under it), ROAS (a bar on a 0 to 4x scale
+  // with the Media Plan's target drawn on it), Cost per job, Marketing spend ÷ revenue. Best ROAS first.
+  const _tgt = (() => { try { const P = typeof mkpPlan === 'function' ? mkpPlan(Number(ym.slice(0, 4))) : null; return P && Number(P.roas) > 0 ? Number(P.roas) : 2.5; } catch (e) { return 2.5; } })();
+  const _roasCol = (x) => x == null ? null : x >= _tgt ? ['#15803D', 'rgba(21,128,61,.22)'] : x >= _tgt * 0.8 ? ['#B45309', 'rgba(217,119,6,.22)'] : ['#B91C1C', 'rgba(220,38,38,.2)'];
+  const roasBar = (x, strong) => { if (x == null) return el('div', { class: 'font-black' }, '—');
+    const SC = Math.max(4, _tgt * 1.6), w = Math.max(0, Math.min(100, x / SC * 100)), tk = Math.min(100, _tgt / SC * 100), col = _roasCol(x);
+    // The number sits in its own slot to the right of the bar, so it never lands on the target line.
+    return el('div', { 'data-cm-roas': x.toFixed(2), class: 'flex items-center', title: x.toFixed(2) + 'x against the ' + _tgt.toFixed(2) + 'x target', style: { gap: '8px', minWidth: '210px' } },
+      el('div', { style: { position: 'relative', height: '18px', flex: '1 1 auto', background: 'var(--card-2)', borderRadius: '6px' } },
+        el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: w + '%', background: col[1], borderRadius: '6px' } }),
+        el('div', { style: { position: 'absolute', top: '-3px', bottom: '-3px', left: 'calc(' + tk + '% - 1px)', width: '2px', background: 'var(--text)' } })),
+      el('span', { class: strong ? 'font-black' : 'font-bold', style: { color: col[0], fontSize: '12px', width: '46px', textAlign: 'right', flex: '0 0 auto' } }, x.toFixed(2) + 'x')); };
+  const line = (k, c, budget, r, strong) => { const used = budget ? c.spend / budget : null, over = used != null && used >= 1, cac = c.s > 0 && c.spend > 0 ? c.spend / c.s : null, warn = !over && r && r.runOut != null && isOpen && r.runOut < dim;
     return el('tr', { class: 'border-t', style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
-      el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k,
+        sub(fmt.int(c.leads || 0) + ' leads' + (c.leads > 0 ? ' · ' + (c.s / c.leads * 100).toFixed(0) + '% close' : '') + (c.leads > 0 && c.spend > 0 ? ' · ' + fmt.usd0(c.spend / c.leads) + ' a lead' : ''))),
       tdR(el('div', { class: 'font-semibold' }, c.spend ? fmt.usd0(c.spend) : '—'),
-        isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : r && r.runOut != null && isOpen && r.runOut < dim ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : r && r.runOut != null && isOpen && r.runOut < dim ? '#B45309' : undefined)
+        isRange ? null : budget ? el('div', { style: { width: '120px', height: '5px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '4px 0 2px' } }, el('div', { style: { width: Math.min(100, used * 100) + '%', height: '100%', background: over ? '#DC2626' : '#2F5D62' } })) : null,
+        isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : warn ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : warn ? '#B45309' : undefined)
           : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'no budget · set on Media Plan') : null)),
-      // Spend, New revenue, ROAS first (per Isaac, Dec 7: "that is what matters most to me"), then leads, bookings and the CACs.
-      tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(c.s && c.cv ? fmt.usd0(c.cv / c.s) + ' each' : '')),
-      tdR(el('div', { class: 'font-black', style: { color: c.spend > 0 && c.cv > 0 ? (c.cv / c.spend >= 1 ? '#15803D' : '#B91C1C') : undefined } }, c.spend > 0 && c.cv > 0 ? (c.cv / c.spend).toFixed(2) + 'x' : '—')),
-      tdR(el('div', { class: 'font-semibold' }, fmt.int(c.leads || 0)), sub(c.leads > 0 && c.spend > 0 ? fmt.usd0(c.spend / c.leads) + ' a lead' : '')),
-      tdR(el('div', { class: 'font-semibold' }, fmt.int(c.s || 0)), sub(c.leads > 0 ? (c.s / c.leads * 100).toFixed(1) + '% close' : '')),
+      tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(fmt.int(c.s || 0) + ' sales' + (c.s && c.cv ? ' · ' + fmt.usd0(c.cv / c.s) + ' each' : ''))),
+      tdR(roasBar(c.spend > 0 && c.cv > 0 ? c.cv / c.spend : null, strong)),
       tdR(el('div', { class: 'font-black' }, cac != null ? fmt.usd0(cac) : '—')),
-      tdR(el('div', { class: 'font-black' }, pctT(cacp(c)))),
-      el('td', { class: 'px-3 py-2 align-top', style: { borderLeft: '1px solid var(--border)' }, title: r ? r.why : '' }, r && r.verdict ? el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap', style: { background: V[r.verdict][1], color: V[r.verdict][2] } }, V[r.verdict][0]) : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, strong || isRange ? '' : 'Too little to read'))); };
+      tdR(el('div', { class: 'font-black' }, pctT(cacp(c))))); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
-      el('thead', {}, el('tr', {}, th('Channel'), thR('Spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : ', and how much of its monthly budget (Media Plan) that is')),
-        thR('New revenue', 'Contract value of the bookings, from FieldRoutes'), thR('ROAS', 'New revenue ÷ spend. 1.00x means the channel sold as much contract value as it cost'),
-        thR('Leads', 'Pest AI leads, and spend ÷ leads'), thR('Bookings', 'New sales with the initial appointment scheduled or done, by the FieldRoutes source (last touch), and bookings ÷ leads'),
-        thR('CAC $', 'Spend ÷ bookings'), thR('CAC %', 'Spend ÷ new revenue'),
-        th('Read', 'Bookings so far ÷ the bookings the spend so far should have bought, on the channel’s own last three closed months. Ahead = 110% or more, behind = under 90%. Needs at least 3 expected bookings. Hover a row’s read for the numbers.'))),
+      el('thead', {}, el('tr', {}, th('Channel', 'Pest AI leads, bookings ÷ leads and spend ÷ leads sit under the name'), thR('Spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : ', and how much of its monthly budget (Media Plan) that is')),
+        thR('New revenue', 'Contract value of the new sales, from FieldRoutes. New sales = initial appointment scheduled or done, by the FieldRoutes source (last touch)'),
+        thR('ROAS · line = ' + _tgt.toFixed(2) + 'x target', 'New revenue ÷ spend, on a 0 to ' + Math.max(4, _tgt * 1.6).toFixed(0) + 'x scale. The line is the Media Plan target. Green = at or above it, amber = within 20% of it, red = below'),
+        thR('Cost per job', 'Marketing spend ÷ new sales'), thR('Marketing spend ÷ revenue', 'Marketing spend ÷ new revenue'))),
       el('tbody', {}, ...rows.map(r => line(r.k, r.c, r.budget, r, false)), line('RIDD · these channels', T, isRange ? null : T.budget || null, null, true)))));
 }
 
