@@ -2860,3 +2860,6 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 ## 2026-12-10 · Manage Teams: a rep being edited stays put
 - Per Isaac: "when i update the tier, they drop off before i can update the team too when i want to do both at the same time."
 - The first touch of a rep's tier or team box notes the section the row is in. The row stays in that section (and passes the tier filter and team view) until the panel is opened again; a small "→ Team" tag shows where it will sit next time. Changes still save the moment they are picked.
+
+## 2026-12-10 · Marketing tiles: Rank column in the 12-month hover table
+- Per Isaac. Each month is placed among the 12 shown, 1 = best: lowest for cost tiles (cost per job, cost per lead), highest for the rest. Ties share a rank. The month in progress is ranked on its to-date value.
