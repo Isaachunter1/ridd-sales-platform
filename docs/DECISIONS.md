@@ -2842,3 +2842,6 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Opening date range: applied once a session on a dashboard; a rep's own saved default still wins.
 - Hiding is layout, not permission. What a user type may open is still set on the Permissions page.
 - Not built: adding cards that a page does not already draw for that user type; leaderboard column choices per user type.
+
+## 2026-12-10 · "View the app as" menu scrolls as one list
+- Per Isaac: the people list had its own small scroller inside the menu. The whole menu now scrolls together (capped at 70% of the window height).

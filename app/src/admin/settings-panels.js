@@ -1006,7 +1006,7 @@ function adminReps() {
         const wrap = el('div', { class: 'relative' });
         const menu = el('div', {
           class: 'card',
-          style: { position: 'absolute', top: 'calc(100% + 6px)', right: '0', minWidth: '190px', padding: '6px', display: 'none', zIndex: '50', boxShadow: 'var(--shadow-lg)' },
+          style: { position: 'absolute', top: 'calc(100% + 6px)', right: '0', minWidth: '190px', padding: '6px', display: 'none', zIndex: '50', boxShadow: 'var(--shadow-lg)', maxHeight: 'min(70vh, 620px)', overflowY: 'auto', overscrollBehavior: 'contain' },
         },
           el('div', { class: 'px-3 pt-1.5 pb-2 text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'View the app as\u2026'),
           ...['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'].map(v => [v, ROLE_LABEL[v]]).map(([v, label]) => el('button', {
@@ -1021,7 +1021,7 @@ function adminReps() {
           // they get (team card, drills, permissions), not just their role.
           el('div', { class: 'px-3 pt-2 pb-1 mt-1 border-t text-[10px] uppercase tracking-widest font-semibold', style: { borderColor: 'var(--border)', color: 'var(--text-subtle)' } }, 'View as a person\u2026'),
           (() => {
-            const list = el('div', { class: 'flex flex-col', style: { maxHeight: '220px', overflowY: 'auto' } });
+            const list = el('div', { class: 'flex flex-col' });   // no scroller of its own: the whole menu scrolls as one (per Isaac, Dec 10)
             const roleRank = (r) => (['rep_partner', 'rep_team_lead', 'rep_office_lead', 'rep_loyalty_lead', 'lifecycle_manager', 'rep_office', 'rep_loyalty', 'office_staff', 'rep_sales', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro'].indexOf(r) + 1) || 99;
             const people = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && !isAdminRole(p.role))
               .sort((a, b) => (roleRank(a.role) - roleRank(b.role)) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
