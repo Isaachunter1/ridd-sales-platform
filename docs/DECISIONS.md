@@ -2845,3 +2845,10 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 
 ## 2026-12-10 · "View the app as" menu scrolls as one list
 - Per Isaac: the people list had its own small scroller inside the menu. The whole menu now scrolls together (capped at 70% of the window height).
+
+## 2026-12-10 · The FieldRoutes roster is read a page at a time (add-ons were coming in with no rep)
+- Found from Jackson Brooks's Rodent add-on on customer 177728 (Dec 10): the add-on synced (add_ons 340, upsell sale logged) but with no rep, so it was on no board. FieldRoutes credited employee 18312 (his office-6 id); his profile holds 18304; the roster row that ties a person's branch ids together was never read.
+- Cause: `fieldroutes_employees` passed 1,000 rows and Supabase returns at most 1,000 per request. The add-ons sync, the live sales sync, the end-of-day Slack job and the Settings roster all read it with one plain select and silently lost everyone after row 1,000. On Dec 10 the app held 74 add-ons across 38 employee ids with no rep matched (not all of them from this cause: some employees have no app login).
+- Fix: all four read the roster in pages of 1,000 until a short page.
+- Also: an add-on whose upsell row was logged with no rep gets the rep filled in once the employee matches. Only a row that still has no rep and has not been paid. Nothing already assigned or paid is touched.
+- Code-owner paths (netlify/functions, server): for Isaac's review.
