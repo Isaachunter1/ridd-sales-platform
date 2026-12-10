@@ -10,6 +10,10 @@ function manageTeamsPanel(opts) {
   const embedded = !!(opts && opts.embedded);
   // Every section starts CLOSED each time the panel opens (per Isaac, Sep 22) — teams and the unassigned group alike.
   state._mtOpenTeams = new Set(); state._mtNeedsOpen = false; state._mtSearchOpened = false;
+  // A rep you are editing stays where they are (per Isaac, Dec 10 2026: "when i update the tier, they drop off before i
+  // can update the team too when i want to do both at the same time"). The first touch of a rep's tier or team box notes
+  // the section the row is in; the row stays in that section, and passes the tier filter, until the panel is opened again.
+  state._mtPinned = new Map();
   const overlay = embedded ? null : el('div', { class: 'modal-overlay' });
   // Closing the modal also re-renders the app shell so any color / team
   // assignment / tier change the admin made in here is reflected in the
@@ -245,9 +249,11 @@ function manageTeamsPanel(opts) {
 
     let filteredReps = reps;
     // Team view: only that team's reps (the list is still grouped by team, so just its section shows).
-    if (teamView) filteredReps = filteredReps.filter(r => (getRepTeam(r) || 'RIDD') === teamView || (teamView === '(unassigned)' && !getRepTeam(r)));
+    const _pin = state._mtPinned instanceof Map ? state._mtPinned : (state._mtPinned = new Map());
+    if (teamView) filteredReps = filteredReps.filter(r => (_pin.has(r) && _pin.get(r) === teamView) || (getRepTeam(r) || 'RIDD') === teamView || (teamView === '(unassigned)' && !getRepTeam(r)));
     if (tierSelect) {
       filteredReps = filteredReps.filter(r => {
+        if (_pin.has(r)) return true;
         const t = getRepTier(r);
         if (tierSelect === 'auto') return repTierIsAuto(r);
         if (tierSelect === 'untagged') return !t;
@@ -299,7 +305,7 @@ function manageTeamsPanel(opts) {
     // fixed. Within each group the chosen sort still applies.
     {
       // No team isn't "unassigned" any more — those reps sit under RIDD (per Isaac, Oct 16). Only a missing tier floats up.
-      const _needs = (n) => !getRepTier(n);
+      const _needs = (n) => _pin.has(n) ? _pin.get(n) === '(needs)' : !getRepTier(n);
       const top = filteredReps.filter(_needs), rest = filteredReps.filter(n => !_needs(n));
       filteredReps = [...top, ...rest];
       state._mtUntaggedFirstCount = top.length;
@@ -1028,6 +1034,11 @@ function manageTeamsPanel(opts) {
         );
 
         const tierSel = repTierSelect(repName, render);
+        // Note where this row is before either box changes anything, so it does not jump away mid-edit.
+        const _pinHere = () => { if (!_pin.has(repName)) _pin.set(repName, !getRepTier(repName) ? '(needs)' : ((currentTeam && _inTab(currentTeam)) ? currentTeam : 'RIDD')); };
+        ['mousedown', 'focus', 'keydown'].forEach(ev => { tierSel.addEventListener(ev, _pinHere); teamSel.addEventListener(ev, _pinHere); });
+        const _pinAt = _pin.get(repName), _nowAt = !getRepTier(repName) ? '(needs)' : ((currentTeam && _inTab(currentTeam)) ? currentTeam : 'RIDD');
+        const movedNote = (_pinAt && _pinAt !== _nowAt && _nowAt !== '(needs)') ? el('span', { class: 'text-[10px] font-semibold whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full', style: { color: 'var(--text-muted)', border: '1px dashed var(--border-2)' }, title: 'Saved. This row moves to its new place when you reopen this panel.' }, '\u2192 ' + _nowAt) : null;
 
         const office = primaryOffice(repName);
         const active = isRepActive(repName);
@@ -1081,6 +1092,7 @@ function manageTeamsPanel(opts) {
               title: isAlias ? undefined : 'Where did ' + repName + ' sell? Offices, amounts, and dates',
               onclick: isAlias ? undefined : () => openRepWhereSoldModal(repName),
             }, repName),
+            movedNote,
             // Merged-into badge — clear visual signal that this row is
             // a dupe rolled into the canonical, not a real second rep.
             isAlias && el('span', {
@@ -1133,7 +1145,7 @@ function manageTeamsPanel(opts) {
       const byTeam = new Map();
       // A team of another rep type (a traded rep's old team) reads as "no team" on this tab — his sales for it still count there.
       // No team (or a team of another rep type) = RIDD (per Isaac, Oct 16) — assign them out of it from there.
-      rest.forEach(r => { const t0 = getRepTeam(r); const t = (t0 && _inTab(t0)) ? t0 : 'RIDD'; if (!byTeam.has(t)) byTeam.set(t, []); byTeam.get(t).push(r); });
+      rest.forEach(r => { const t0 = getRepTeam(r); const t = _pin.has(r) ? _pin.get(r) : ((t0 && _inTab(t0)) ? t0 : 'RIDD'); if (!byTeam.has(t)) byTeam.set(t, []); byTeam.get(t).push(r); });
       if (!byTeam.has('RIDD') && !search && !teamView) byTeam.set('RIDD', []);
       // Empty teams of this rep type still list (a team just made under this
       // tab has nobody on it yet) — unless a search / filter is narrowing.
