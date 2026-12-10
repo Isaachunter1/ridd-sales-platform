@@ -228,7 +228,7 @@ function _mklSnapSave(node, key) {
       if (!node || !node.isConnected || !_mklSnapReady() || key !== _mklSnapKey()) return;
       const clone = node.cloneNode(true), src = node.querySelectorAll('canvas'), dst = clone.querySelectorAll('canvas');
       dst.forEach((c, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = 'width:' + (src[i].clientWidth || 300) + 'px;height:' + (src[i].clientHeight || 150) + 'px;display:block'; c.replaceWith(img); } catch (e) { /* tainted or empty canvas: leave the gap */ } });
-      clone.querySelectorAll('.arr-grip, .spinner').forEach(n => n.remove());
+      clone.querySelectorAll('.arr-grip, .arr-ctl, .spinner').forEach(n => n.remove());
       const html = clone.innerHTML; if (html.length > 4000000) return;
       _MKL_SNAP.key = key; _MKL_SNAP.html = html; _MKL_SNAP.at = Date.now();
       if (typeof reportingIdbPutKeep === 'function') reportingIdbPutKeep(key, { html, at: _MKL_SNAP.at });

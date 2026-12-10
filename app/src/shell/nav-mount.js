@@ -1366,6 +1366,8 @@ function _mountAppRender() {
         [
           // (Light / Dark Mode moved out to its own icon beside the gear — per Isaac, Nov 9.)
           item('feedback', 'Feedback', () => openFeedbackModal()),
+          // Owner only (per Isaac, Dec 10): arrows, hide / show, the page's opening date range, saved per user type.
+          (typeof isOwnerUser === 'function' && isOwnerUser() && typeof arrEditStart === 'function') ? item('settings', state._viewEdit ? 'Editing this view\u2026' : 'Edit this view', () => { if (!state._viewEdit) arrEditStart(); }) : null,
           // TV Display (per Isaac, Sep 2026): the inside-sales floor board.
           // Admins + office-staff reps only (per Isaac) — it is the inside-sales floor board.
           // Desktop only (per Isaac) — a wall board has no business on a phone.
@@ -1475,6 +1477,11 @@ function _mountAppRender() {
         style: { background: 'var(--accent)', color: 'var(--accent-text)' },
         onclick: () => setViewAsRole(''),
       }, 'Back to Admin'),
+      (typeof isOwnerUser === 'function' && isOwnerUser() && typeof arrEditStart === 'function' && !state._viewEdit) ? el('button', {
+        class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
+        title: 'Move, hide and show the cards this user type sees, and set the date range their dashboard opens on',
+        onclick: () => arrEditStart(),
+      }, 'Edit this view') : null,
     ));
   }
   // Sandbox pill — always visible while sandboxed so there's never a doubt

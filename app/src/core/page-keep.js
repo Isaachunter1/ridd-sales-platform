@@ -61,13 +61,13 @@ function pageKeepAfterMount() {
   PK.saveT = setTimeout(() => { const run = () => { try { _pkSave(); } catch (e) { /* best effort */ } }; if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 4000 }); else run(); }, 3500);
 }
 function _pkSave() {
-  if (PK.el || _pkOff() || !state.profile || document.visibilityState === 'hidden') return;
+  if (PK.el || _pkOff() || !state.profile || state._viewEdit || document.visibilityState === 'hidden') return;   // never keep a copy of a page mid view-edit
   const root = document.getElementById('app'), key = _pkKey();
   if (!root || !key || !root.firstElementChild || document.querySelector('.modal-overlay') || document.getElementById('splashMark')) return;
   if (root.querySelector('.spinner')) return;   // still loading something — the next mount will try again
   const clone = root.cloneNode(true), src = root.querySelectorAll('canvas'), dst = clone.querySelectorAll('canvas');
   dst.forEach((c, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = 'width:' + (src[i].clientWidth || 300) + 'px;height:' + (src[i].clientHeight || 150) + 'px;display:block'; c.replaceWith(img); } catch (e) { /* a canvas that cannot be read stays as a gap */ } });
-  clone.querySelectorAll('script, .arr-grip').forEach(n => n.remove());
+  clone.querySelectorAll('script, .arr-grip, .arr-ctl, [data-arr-tray]').forEach(n => n.remove());
   // A copy does not carry what a box currently shows (only what it was built with), so write it in — passwords never.
   { const live = root.querySelectorAll('input, textarea, select'), cp = clone.querySelectorAll('input, textarea, select');
     cp.forEach((n, i) => { try { const L = live[i]; if (!L) return;
