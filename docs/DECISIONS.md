@@ -2856,3 +2856,7 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 ## 2026-12-10 · "Run the save job now" on Loyalty RIDDMAS (admins)
 - The live app showed app_settings.save_rates empty: no months, no days, no pulled_at. The save job has never written, so it is not being run on the server (no scheduler entry, or the server predates the job).
 - Admins get a button beside the "waiting on the save job" note that kicks POST /api/jobs/loyalty-save-rates and shows the server answer if it fails. It does not replace the 3-hour schedule, which still has to exist in Cloud Scheduler.
+
+## 2026-12-10 · Manage Teams: a rep being edited stays put
+- Per Isaac: "when i update the tier, they drop off before i can update the team too when i want to do both at the same time."
+- The first touch of a rep's tier or team box notes the section the row is in. The row stays in that section (and passes the tier filter and team view) until the panel is opened again; a small "→ Team" tag shows where it will sit next time. Changes still save the moment they are picked.
