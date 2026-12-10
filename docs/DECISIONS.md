@@ -2866,3 +2866,9 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 
 ## 2026-12-10 · Channel metrics: the Read column came off
 - Per Isaac. Both views (Month and Year to date). The numbers behind it are still computed (the Budget tab uses the same baseline); only the column is gone.
+
+## 2026-12-10 · Channel metrics is the scoreboard (mockup A, with C's target line)
+- Per Isaac, from the mockups: "i like the roas target line on C, and then yes I like A. just change cost per sale to cost per job and then its marketing spend / revenue."
+- Month view (and a range): six columns. Channel (leads, close %, cost per lead under the name) · Spend (bar of the budget used) · New revenue (sales and revenue per sale under it) · ROAS as a bar on a 0 to 4x scale with the Media Plan's ROAS target drawn on it (green at or above, amber within 20%, red below) · Cost per job · Marketing spend ÷ revenue. Sorted best ROAS first; channels with no spend or no revenue after, by spend.
+- The Leads and Bookings columns are folded into the lines under Channel and New revenue; no number was dropped. "CAC $" reads "Cost per job" and "CAC %" reads "Marketing spend ÷ revenue"; the math is unchanged. Year-to-date view: the two headers were renamed to match, nothing else.
+- Unchanged and worth knowing: the RIDD total line adds every listed channel, so revenue from channels with no spend (Organic) lifts its ROAS.
