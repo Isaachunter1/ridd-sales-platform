@@ -3198,3 +3198,7 @@ Per Isaac ("put a locked rep at the top of the division and just pull them out o
 League page a locked rep is listed first in their division with a lock where the position number was, and the reps
 who can move are numbered 1, 2, 3 below. Display only: who goes up and down, the saved divisions and the frozen
 round snapshots are unchanged (locked reps were already skipped when picking who moves).
+
+## 2026-12-11 — League roster list keeps its place
+
+Clicking a rep in the League roster window redrew the list and sent it back to the top (Isaac). The list now keeps its scroll position across the redraw. Not run in a browser: the change is two lines that read and restore scrollTop.

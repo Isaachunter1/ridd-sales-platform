@@ -3277,6 +3277,7 @@ function openIslRosterModal(cfg, repRows, onSave) {
   const card = el('div', { class: 'card w-full max-w-md my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } });
   overlay.append(card);
   const render = () => {
+    const _was = card.querySelector('[data-isl-rosterlist]'), _top = _was ? _was.scrollTop : 0;   // keep the list where it was: a click redraws it (per Isaac, Dec 11 2026: it jumped back to the top)
     card.innerHTML = '';
     const isIn = (n) => (!Array.isArray(cfg.roster) || !cfg.roster.length) ? true : cfg.roster.includes(n);
     const toggle = (n) => {
@@ -3292,7 +3293,7 @@ function openIslRosterModal(cfg, repRows, onSave) {
           el('h2', { class: 'text-base font-bold', style: { color: '#fff' } }, 'League roster'),
           el('div', { class: 'text-[11px]', style: { color: '#F6C915' } }, 'Toggle who\u2019s competing \u2014 revenue from non-roster reps never enters the divisions')),
         el('button', { class: 'text-2xl leading-none cursor-pointer', style: { color: '#fff' }, onclick: close }, '\u00d7')),
-      el('div', { class: 'overflow-auto p-2' },
+      el('div', { 'data-isl-rosterlist': '1', class: 'overflow-auto p-2' },
         ...repRows.map(r => el('button', {
           class: 'w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] cursor-pointer text-left transition hover:brightness-95',
           style: { background: isIn(r.name) ? 'var(--card-2)' : 'transparent', opacity: isIn(r.name) ? '1' : '.55' },
@@ -3301,6 +3302,7 @@ function openIslRosterModal(cfg, repRows, onSave) {
           el('span', { style: { fontSize: '14px' } }, isIn(r.name) ? '\u2611' : '\u2610'),
           el('span', { class: 'font-semibold flex-1 min-w-0 truncate', style: isIn(r.name) ? {} : { textDecoration: 'line-through' } }, r.name),
           el('span', { class: 'text-xs tabular-nums', style: { color: 'var(--text-muted)' } }, fmt.usd0(r.rev) + ' season')))));
+    const _now = card.querySelector('[data-isl-rosterlist]'); if (_now && _top) _now.scrollTop = _top;
   };
   render();
   document.body.append(overlay);
