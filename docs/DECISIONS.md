@@ -3158,3 +3158,11 @@ No rule changed: `reporting_source_config.included` is read exactly as before. C
 Per Isaac: "we need to clean these top media calendar cards up." The month buttons carried the app's 11px control class, which pins a button to 28px tall, so the budget line under each month was cut off (Jan's "$90K" was half hidden).
 Now twelve equal cards across the full width (six across on a phone): month, budget in thousands, and a thin bar for its share of the biggest month. The picked month is dark. A red dot marks a month with more placed than its budget. Same click, same numbers (`budgetM`, `C.total`).
 Checked on demo data at 1500 and 390: 12 cards, 55px tall, nothing clipped, clicking Jul opens July. Not checked on live data.
+
+## 2026-12-11 — Wages & incentives: inputs in a strip, read-only table (Projections)
+Per Isaac, from the "Wages & incentives redo" mockups: "i like option b table you built for now we can roll with that for now."
+- Projections: one Inputs strip (wages % of goal, sales per rep, weeks to ramp, Golden Phone / mo, Loyalty Royalty / mo, and a Competition budgets link) above a read-only table: Wages, Reps needed, Reps to start, Incentives, Competitions (each competition's name under its month, one name per competition), Golden Phone, Loyalty Royalty, Total. Once the year has started, an Actual line sits under Wages and under Incentives, and Reps selling is shown.
+- The Incentives row now includes the two annual stipends, so Wages + Incentives = Total (the header figure is unchanged).
+- No longer on the table: typing one month's incentives by hand, and the per-month hit-rate boxes. Hit rate and prize per competition are in Competition budgets. Months already typed by hand still apply; the strip says how many and has a "clear" link.
+- Actuals mode keeps the plan / Actual / Difference table as it was.
+No number is computed differently. Checked on demo data: Incentives = Competitions + stipends and Total = Wages + Incentives in every month; Competition budgets opens. Not checked on the live plan.
