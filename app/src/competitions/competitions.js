@@ -1218,6 +1218,15 @@ function officeCompsCalendar() {
       el('span', { class: 'tabular-nums', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates),
       el('span', { class: 'mt-auto font-bold', style: { fontSize: '12px', lineHeight: '1.2' } }, x.top),
       el('span', { style: { fontSize: '10px', opacity: '.85' } }, x.sub)); };
+  // The Inside Sales League sits beside the annual prize (per Isaac, Dec 10 2026: "inside sales league can just go next to
+  // golden phone its like a reccurring 2 week competition it doesnt need to be here" — it was a button in the header row).
+  // It is not on the calendar, so the card opens the League's own page.
+  const leagueTile = dept === 'is' && state.view === 'nrla' ? el('button', { type: 'button', 'data-oc-tile': 'isl', 'data-oc-league': '1', class: 'text-left flex flex-col',
+    style: { minWidth: '0', minHeight: '138px', borderRadius: 'var(--r-ctl)', flex: '1 1 auto', padding: '12px', gap: '5px', background: '#1F3B8B', color: '#FFFFFF', cursor: 'pointer' },
+    onclick: () => { state._compsOfficeSel = 'isl'; state._compsLanding = false; mountApp(); } },
+    el('span', { class: 'self-start' }, onColor('ALL YEAR')),
+    el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, 'INSIDE SALES LEAGUE'),
+    el('span', { class: 'tabular-nums', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, 'Two-week rounds')) : null;
   const hero = (() => { const x = heroIt; if (!x) return null;
     const L = x.live ? (officeCompsLive([dept], now).find(v => v.c.k === x.k) || null) : null;
     const startsIn = !x.live ? Math.round((x.D.start - today) / 864e5) : 0;
@@ -1426,8 +1435,6 @@ function officeCompsCalendar() {
       // already say it). The first section's label takes its place, so the row lines up with everything under it.
       eyebrow('01 / ' + (hero ? (heroIt.live ? 'Live now' : 'Up next') : 'All competitions')),
       el('span', { class: 'flex-1' }),   // the sentence that sat here is gone (per Isaac, Dec 10)
-      // The Inside Sales League is off the calendar; its page is one click from here.
-      dept === 'is' && state.view === 'nrla' ? el('button', { type: 'button', 'data-oc-league': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compsOfficeSel = 'isl'; state._compsLanding = false; mountApp(); } }, 'Inside Sales League') : null,
       admin ? seg([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._ocDept = k; try { localStorage.setItem('ridd_comps_dept', k); } catch (e) { /* private mode */ } state._ocFocus = ''; if (/^oc:/.test(String(state._compsOfficeSel || ''))) state._compsOfficeSel = 'oc:' + k + ':'; }) : null,
       // A year dropdown in place of the two arrows (per Isaac, Dec 10): 2026, when the calendar began, through next year.
       el('select', { 'data-oc-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._ocYear = Number(e.target.value); mountApp(); } },
@@ -1440,7 +1447,7 @@ function officeCompsCalendar() {
     compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', start: x.D ? x.D.start : null, end: x.D ? x.D.end : null, color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }, year === now.getFullYear() ? now : false),
     // The annual prize is not a date on the rail, so it sits on the next row down (per Isaac, Dec 9).
     eyebrow((hero ? '03' : '02') + ' / All year'),
-    compRowMatchHeight(el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.filter(x => x.k !== 'annual').length), gap: '10px', minWidth: '0' } }, tile(annual)), '[data-oc-tile]'),
+    compRowMatchHeight(el('div', { 'data-oc-annual': '1', style: { display: 'grid', gridTemplateColumns: compRowCols(items.filter(x => x.k !== 'annual').length), gap: '10px', minWidth: '0' } }, tile(annual), leagueTile), '[data-oc-tile]'),
     detail);
 }
 

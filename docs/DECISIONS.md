@@ -2943,3 +2943,8 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Hourly, not every 3 hours: Loyalty's RIDDMAS board is scored by day, and it is two small queries.
 - It uses the BigQuery service account already in the Netlify environment for the RevHawk sync (GCP_SA_JSON or GCP_SA_EMAIL + GCP_SA_PRIVATE_KEY) and the same sync secret gate as the other background workers. No new secrets.
 - Checked with BigQuery and Supabase mocked (token, query with named parameters, paging, write). NOT run against the real warehouse from here; the first real run is the first :41 after the deploy. The Cloud Run job and the admin button are left as they are.
+
+## 2026-12-10 · Competitions (Office Staff): Inside Sales League is a card beside Golden Phone
+- Per Isaac: "inside sales league can just go next to golden phone its like a reccurring 2 week competition it doesnt need to be here" (it was a button in the header row beside the Inside Sales | Loyalty switch).
+- The button is gone. In the "All year" row the League is a poster card next to Golden Phone (Inside Sales only), in the League's own blue, reading ALL YEAR and "Two-week rounds". Clicking it opens the League page, as the button did. No prize line on the card: none is stated for it.
+- Checked on demo data: the card renders the same height as Golden Phone and opens the League page.
