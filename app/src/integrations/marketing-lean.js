@@ -228,7 +228,7 @@ function _mklSnapSave(node, key) {
       if (!node || !node.isConnected || !_mklSnapReady() || key !== _mklSnapKey()) return;
       const clone = node.cloneNode(true), src = node.querySelectorAll('canvas'), dst = clone.querySelectorAll('canvas');
       dst.forEach((c, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = 'width:' + (src[i].clientWidth || 300) + 'px;height:' + (src[i].clientHeight || 150) + 'px;display:block'; c.replaceWith(img); } catch (e) { /* tainted or empty canvas: leave the gap */ } });
-      clone.querySelectorAll('.arr-grip, .arr-ctl, .spinner').forEach(n => n.remove());
+      clone.querySelectorAll('.arr-ctl, .spinner').forEach(n => n.remove());
       const html = clone.innerHTML; if (html.length > 4000000) return;
       _MKL_SNAP.key = key; _MKL_SNAP.html = html; _MKL_SNAP.at = Date.now();
       if (typeof reportingIdbPutKeep === 'function') reportingIdbPutKeep(key, { html, at: _MKL_SNAP.at });
@@ -288,7 +288,7 @@ function _mktgLeanView() {
   const cac = (D) => D.hasSpend && D.spend && D.svc ? D.spend / D.svc : null, ret = (D) => D.hasSpend && D.spend ? D.cv / D.spend : null, cpl = (D) => D.hasSpend && D.spend && D.leads ? D.spend / D.leads : null;
   // CAC (per Isaac, Nov 16): (marketing spend + wages + incentives) ÷ new sales, with whatever of the three is in for the
   // month — the note says what's still missing rather than the tile going blank.
-  const fcac = (D) => (D.hasSpend || D.hasLabor) && D.svc ? ((D.hasSpend ? D.spend : 0) + D.labor) / D.svc : null, avgC = (D) => D.s ? D.cv / D.s : null, svcOf = (D) => D.hasSubs ? D.svc : null;
+  const fcac = (D) => D.hasSpend && D.svc ? (D.spend + D.labor) / D.svc : null, avgC = (D) => D.s ? D.cv / D.s : null, svcOf = (D) => D.hasSubs ? D.svc : null;
   // Close rate = Plaibook's department number for the month (sold ÷ qualified, per Isaac, Nov 11), written hourly by
   // the Cloud Run job to app_settings.close_rates_dept; new sales ÷ GHL leads only until that exists for the month.
   const DEPT = typeof _closeRatesDeptStore === 'function' ? _closeRatesDeptStore() : null;
@@ -415,14 +415,14 @@ function _mktgLeanView() {
     ['ret', tile({ label: 'ROAS', icon: 'ret', get: ret, fmt: _mklX, upGood: true, color: TEAL, tip: 'New revenue ÷ marketing spend', onClick: drill('ret') })],
     ['mcac', tile({ label: 'Marketing CAC', icon: 'cac', get: cac, fmt: _mklUsd, upGood: false, color: INK, tip: 'Marketing spend ÷ new sales (initial pending or serviced)', onClick: drill('mcac') })],
     ['cac', tile({ label: 'Cost per job', icon: 'fcac', get: fcac, fmt: _mklUsd, upGood: false, color: INK, tip: '(Marketing spend + wages + incentives) ÷ new sales (initial pending or serviced)',
-      star: !cur.wages && !cur.incentives ? '* wages and incentives not entered for ' + _mklLblS(ym) + ' yet — marketing spend only' : !cur.wages ? '* wages not entered for ' + _mklLblS(ym) + ' yet' : !cur.incentives ? '* incentives not entered for ' + _mklLblS(ym) + ' yet' : '',
-      note: (!cur.wages && !cur.incentives ? '* wages & incentives not in yet' : !cur.wages ? '* wages not in yet' : !cur.incentives ? '* incentives not in yet' : _mklUsd(cur.wages) + ' wages · ' + _mklUsd(cur.incentives) + ' incentives'), onClick: drill('cac') })],
+      star: !cur.hasSpend ? '' : !cur.wages && !cur.incentives ? '* wages and incentives not entered for ' + _mklLblS(ym) + ' yet — marketing spend only' : !cur.wages ? '* wages not entered for ' + _mklLblS(ym) + ' yet' : !cur.incentives ? '* incentives not entered for ' + _mklLblS(ym) + ' yet' : '',
+      note: !cur.hasSpend ? 'waiting on QuickBooks spend' : (!cur.wages && !cur.incentives ? '* wages & incentives not in yet' : !cur.wages ? '* wages not in yet' : !cur.incentives ? '* incentives not in yet' : _mklUsd(cur.wages) + ' wages · ' + _mklUsd(cur.incentives) + ' incentives'), onClick: drill('cac') })],
     ['cpl', tile({ label: 'CPL', icon: 'cpl', get: cpl, fmt: _mklUsd, upGood: false, color: TEAL, tip: 'Marketing spend ÷ leads', onClick: drill('cpl') })],
     ['close', tile({ label: 'Close rate', icon: 'close', get: close, fmt: _mklPct, upGood: true, color: TEAL, tip: 'Plaibook — the Inside Sales department\u2019s sold ÷ qualified for the month', note: closeNote, onClick: drill('close') })],
     ['wages', tile({ label: 'Wages', icon: 'fcac', get: (D) => D.hasLabor || D.wages ? D.wages : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Spend tab → Wages (Inside Sales), spread to offices by share of the month’s new revenue', note: cur.wages ? shareNote(cur.wages) : 'enter on the Spend tab', onClick: drill('wages') })],
     ['inc', tile({ label: 'Incentives', icon: 'avg', get: (D) => D.hasLabor || D.incentives ? D.incentives : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Spend tab → Incentives, spread to offices by share of the month’s new revenue', note: cur.incentives ? shareNote(cur.incentives) : 'enter on the Spend tab', onClick: drill('inc') })],
-    ['tot', tile({ label: 'Total spend', icon: 'spend', get: (D) => D.hasSpend || D.hasLabor ? (D.hasSpend ? D.spend : 0) + D.labor : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Marketing spend + wages + incentives', note: cur.cv && _totSpend ? (_totSpend / cur.cv * 100).toFixed(1) + '% of new revenue = CAC %' : '', onClick: drill('tot') })],
-    ['cacp', tile({ label: 'CAC %', icon: 'cac', get: (D) => D.cv && (D.hasSpend || D.hasLabor) ? ((D.hasSpend ? D.spend : 0) + D.labor) / D.cv : null, fmt: _mklPct, upGood: false, color: INK, tip: 'Total spend ÷ new revenue', onClick: drill('cacp') })],
+    ['tot', tile({ label: 'Total spend', icon: 'spend', get: (D) => D.hasSpend ? D.spend + D.labor : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Marketing spend + wages + incentives', note: !cur.hasSpend ? 'waiting on QuickBooks spend' : cur.cv && _totSpend ? (_totSpend / cur.cv * 100).toFixed(1) + '% of new revenue = CAC %' : '', onClick: drill('tot') })],
+    ['cacp', tile({ label: 'CAC %', icon: 'cac', get: (D) => D.cv && D.hasSpend ? (D.spend + D.labor) / D.cv : null, fmt: _mklPct, upGood: false, color: INK, tip: 'Total spend ÷ new revenue', onClick: drill('cacp') })],
     // LTV / CAC replaced Revenue per lead (per Isaac, Nov 18): lifetime value of an Inside Sales customer (marketing-ltv.js)
     // over the month's cost per job. Its drill is its own pop-up, not the office × channel grid.
     ['rpl', tile({ label: 'Revenue per lead', icon: 'leads', get: (D) => D.hasLeads && D.leads ? D.cv / D.leads : null, fmt: _mklUsd, upGood: true, color: TEAL, tip: 'New revenue ÷ leads — what a lead is worth before any cost; next to CPL it is the lead margin', onClick: drill('rpl') })]   // back from LTV / CAC (per Isaac, Nov 19 — LTV / CAC has its own section below)
@@ -461,7 +461,7 @@ function _mktgLeanView() {
       ...(showLabor ? [td(_lab ? _mklUsd(_lab) : '—', _lab ? null : muted, true), td(_mklUsd(_fcac), _fcac == null ? muted : null, true)] : []),
       td(_mklX(_ret), _ret == null ? muted : { fontWeight: '700', color: _ret >= 1 ? '#3E5A3A' : '#B91C1C' }, true)); };
   let showLabor = false;   // set per table: the branch table shows wages + fully-loaded CAC when any are entered
-  const head = () => el('tr', {}, th('', false, { background: 'var(--card-2)' }), th('Spend', true), th('Leads', true), th('New sales', true), th('New revenue', true), th('Close rate', true), th('Cost / lead', true), th('Marketing CAC', true), ...(showLabor ? [th('Wages', true), th('CAC', true)] : []), th('Return', true));
+  const head = () => el('tr', {}, th('', false, { background: 'var(--card-2)' }), th('Spend', true), th('Leads', true), th('New sales', true), th('New revenue', true), th('Lead → Booked', true), th('Cost / lead', true), th('Marketing CAC', true), ...(showLabor ? [th('Wages', true), th('CAC', true)] : []), th('Return', true));
   const sumOf = (o, keys) => keys.reduce((t, k) => { const c = o[k]; t.spend += c.spend; t.leads += c.leads; t.s += c.s; t.cv += c.cv; t.labor += c.labor || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, labor: 0 });
   const table = (title, sub, o, extraRows, noteOf, withLabor) => {
     showLabor = !!withLabor && Object.values(o).some(c => c.labor);
@@ -627,7 +627,7 @@ const MKL_GRID_METRICS = [
   { k: 's', in: 'br ch rep',     label: 'New sales',       fmt: (v) => fmt.int(v),   get: (c) => c.s,                                               tip: 'New sales — initial pending or serviced in FieldRoutes, the leaderboard rule (the same thing as a booking)' },
   { k: 'avg', in: 'br ch rep',   label: 'ACV',             fmt: (v) => fmt.usd0(v),  get: (c) => c.s ? c.cv / c.s : null,                           tip: 'New revenue ÷ new sales — contract value at sale, no add-ons or upsells' },
   { k: 'leads', in: 'br ch', label: 'Leads',       fmt: (v) => fmt.int(v),   get: (c) => c.leads,                                           tip: 'GoHighLevel opportunities, one per person per 30 days' },
-  { k: 'close', in: 'br ch', label: 'Close rate',      fmt: (v) => (v * 100).toFixed(1) + '%', get: (c) => c.leads ? c.s / c.leads : null,     tip: 'New sales ÷ new leads' },
+  { k: 'close', in: 'br ch', label: 'Lead → Booked',   fmt: (v) => (v * 100).toFixed(1) + '%', get: (c) => c.leads ? c.s / c.leads : null,     tip: 'New sales ÷ new leads' },
   { k: 'spend', in: 'br ch', label: 'Marketing spend', fmt: (v) => fmt.usd0(v),  get: (c) => c.spend,                                           tip: 'QuickBooks Advertising & Marketing, as allocated on the Spend tab' },
   { k: 'wages', in: 'br rep', label: 'Wages',           fmt: (v) => fmt.usd0(v),  get: (c) => c.wages || 0,                                      tip: 'Spend tab → Wages, spread to offices by share of the month’s new revenue' },
   { k: 'inc', in: 'br rep',   label: 'Incentives',      fmt: (v) => fmt.usd0(v),  get: (c) => c.inc || 0,                                        tip: 'Spend tab → Incentives, spread to offices by share of the month’s new revenue' },

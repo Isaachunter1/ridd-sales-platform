@@ -1467,20 +1467,25 @@ function officeCompsLiveCard() {
   const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
   const live = officeCompsLive(admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is']); if (!live.length) return null;
   const md = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // A small poster, like the ones on the Competitions tab (per Isaac, Dec 10 2026: "we can utilize more of the poster feel
+  // for the competition on the sales dashboard, like we have the poster on the competition tab"): the competition's
+  // colour as the card, the name in the display face, a mono "LIVE · DAY 4 OF 10" pill, today's target, the end date,
+  // and one pip per day (white = done, gold = today) when the competition runs by days.
+  const DISP = { fontFamily: 'var(--font-display)', letterSpacing: '.01em', textTransform: 'uppercase', fontWeight: '400' }, MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
   const one = (x) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
+    const m = /^Day (\d+) of (\d+)/.exec(String(x.at || '')), dayN = m ? Number(m[1]) : 0, days = Number(x.c.days) || (m ? Number(m[2]) : 0);
     // The click goes to 'nrla', the Competitions tab itself, so the Sales tabs are not carried along (per Isaac, Dec 10).
-    return el('button', { type: 'button', class: 'card text-left flex items-center min-w-0', 'data-live-comp': x.dept + ':' + x.c.k, title: x.c.blurb + ' Open it in Competitions.',
-      style: { flex: '1 1 320px', padding: '12px 16px', gap: '14px', borderLeft: '6px solid ' + color, cursor: 'pointer' },
+    return el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', 'data-live-comp': x.dept + ':' + x.c.k, title: x.c.blurb + ' Open it in Competitions.',
+      style: { flex: '1 1 320px', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' },
       onclick: () => { state._ocBack = state.view; state.view = 'nrla'; state._compsLanding = true; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
-      el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px', flex: '1 1 auto' } },
-        el('div', { class: 'flex items-center gap-2 flex-wrap' },
-          el('span', { class: 'uppercase font-bold', style: { fontSize: '9px', letterSpacing: '.1em', padding: '2px 7px', background: color, color: '#1d1d1d' } }, 'Live'),
-          el('span', { class: 'font-black whitespace-nowrap', style: { fontSize: '15px', letterSpacing: '.01em' } }, x.c.n),
-          admin ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, x.dept === 'loy' ? 'Loyalty' : 'Inside Sales') : null),
-        x.line ? el('div', { class: 'text-[13px] font-semibold', style: { color: 'var(--text)' } }, 'Today: ' + x.line) : null),
-      el('div', { class: 'flex flex-col items-end shrink-0 tabular-nums', style: { gap: '2px' } },
-        el('span', { class: 'font-bold', style: { fontSize: '13px' } }, x.at),
-        el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'ends ' + md(x.end)))); };
+      el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' },
+        el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: '#FFFFFF', color: '#1d1d1d' }, MONO) }, 'LIVE' + (x.at ? ' · ' + String(x.at).toUpperCase() : '')),
+        el('span', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '11px', opacity: '.9' }, MONO) }, 'ends ' + md(x.end))),
+      el('div', { class: 'flex items-baseline gap-2 flex-wrap min-w-0' },
+        el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, x.c.n),
+        admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, x.dept === 'loy' ? 'Loyalty' : 'Inside Sales') : null),
+      x.line ? el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, 'Today: ' + x.line) : null,
+      days > 1 ? el('div', { class: 'flex', 'data-live-pips': String(days), 'aria-hidden': 'true', style: { gap: '4px', marginTop: '2px' } }, ...Array.from({ length: days }, (_, i) => el('i', { style: { flex: '1', height: '6px', borderRadius: '3px', background: i + 1 === dayN ? '#F2C230' : i + 1 < dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null); };
   return el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...live.map(one));
 }
 function officeCompsLanding() {

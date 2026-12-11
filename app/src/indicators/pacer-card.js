@@ -32,6 +32,9 @@ function pacerDayFraction(type, now) {
 }
 const _pacerUsd = (v) => (typeof fmt !== 'undefined' && fmt.usd0) ? fmt.usd0(v) : '$' + Math.round(v).toLocaleString();
 const _pacerShort = (v) => { v = Number(v) || 0; return v >= 1e6 ? '$' + (v / 1e6).toFixed(v % 1e5 === 0 ? 1 : 2) + 'M' : v >= 1e5 ? '$' + Math.round(v / 1e3) + 'K' : _pacerUsd(v); };
+// The day and week boxes (per Isaac, Dec 10 2026: "use decimals like 56.2k, 100.3k"): one decimal of thousands, so a box
+// never cuts its number off. Under $1,000 is the whole dollars; a million and up is $1.25M.
+const _pacerK = (v) => { v = Number(v) || 0; const a = Math.abs(v); return a >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : a >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : _pacerUsd(v); };
 const _pacerSigned = (v) => (v < 0 ? '−' : '+') + _pacerUsd(Math.abs(v));
 const _pacerClock = (d) => { const h = d.getHours(), m = d.getMinutes(); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
 
@@ -86,7 +89,7 @@ function _pacerWeekStrip(W, o) {
       el('div', { class: 'tabular-nums font-semibold text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', boxSizing: 'border-box',
         border: '1.5px solid ' + (hit ? PACER_SAGE : miss ? RED : open ? 'var(--accent)' : 'var(--border)'),
         background: hit ? PACER_SAGE : miss ? 'rgba(185,28,28,.10)' : open ? 'rgba(223,100,58,.12)' : 'transparent',
-        color: hit ? '#fff' : todo ? 'var(--text-muted)' : 'var(--text)' } }, _pacerShort(todo ? 0 : d.actual)),   /* a day to come reads $0 (per Isaac, Dec 9: "just display those as zero"); its goal is on the hover */
+        color: hit ? '#fff' : todo ? 'var(--text-muted)' : 'var(--text)' } }, (o.office ? _pacerK : _pacerShort)(todo ? 0 : d.actual)),   /* a day to come reads $0 (per Isaac, Dec 9: "just display those as zero"); its goal is on the hover */
       el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: d.today ? 'var(--text)' : 'var(--text-subtle)', fontWeight: d.today ? '700' : undefined } }, d.today ? 'Today' : d.label));
   };
   const toGo = Math.max(0, W.goal - W.actual);
@@ -96,7 +99,7 @@ function _pacerWeekStrip(W, o) {
     const total = el('div', { class: 'flex flex-col min-w-0', 'data-pacer-total': '1', style: { gap: '3px' },
       title: (W.full ? 'Total: ' : 'This week: ') + _pacerUsd(W.actual) + ' of ' + _pacerUsd(W.goal) + ' needed' + (toGo > 0 ? ' \u00b7 ' + _pacerUsd(toGo) + ' to go' : ' \u00b7 goal hit') + (W.left > 0 ? ' \u00b7 ' + W.left + ' day' + (W.left === 1 ? '' : 's') + ' left' : '') + (W.extra > 0 ? ' \u00b7 +' + _pacerUsd(W.extra) + ' on days off' : '') },
       el('div', { class: 'tabular-nums text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', fontWeight: '800', boxSizing: 'border-box',
-        border: '1.5px solid ' + (hit ? PACER_SAGE : 'var(--text-muted)'), background: 'var(--card-2)', color: 'var(--text)' } }, _pacerShort(W.actual)),   /* same light box on both pacers (per Isaac, Dec 9); a hit week keeps the sage outline */
+        border: '1.5px solid ' + (hit ? PACER_SAGE : 'var(--text-muted)'), background: 'var(--card-2)', color: 'var(--text)' } }, _pacerK(W.actual)),   /* same light box on both pacers (per Isaac, Dec 9); a hit week keeps the sage outline */
       el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: 'var(--text)', fontWeight: '700' } }, W.full ? 'Total' : 'Week'));
     return el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(' + (W.days.length + 1) + ', minmax(0, 1fr))', gap: '6px' } }, ...W.days.map(cell), total); }
   return el('div', { class: 'flex flex-col', style: { gap: '6px' } },
@@ -122,7 +125,7 @@ function _pacerStream(s, o) {
   else if (v.kind !== 'none') { gapEl = _pacerSigned(v.gap); gapNote = (v.gap >= 0 ? 'over ' : 'to ') + (o.rangeLabel ? o.rangeLabel.toLowerCase() + '’s ' : '') + _pacerUsd(v.expected) + ' pace'; }
   if (o.office) gapNote = '';   // Office Staff (per Isaac, Dec 10): the signed gap stays, the "over today's $811 pace" words go
   // Under the bar: % of goal. What it takes from here (rightTxt) is shown up by the big number.
-  const leftTxt = v.kind === 'none' ? (s.hint || '') : v.kind === 'hit' ? (s.left > 0 ? 'Goal hit · anything from here is upside' : 'Goal hit') : v.kind === 'missed' ? 'Range over' : v.kind === 'start' ? '' : o.office ? '' : Math.round(pct * 100) + '% of goal';   // Office Staff (per Isaac, Dec 9): no "% of goal"; what is left to go sits there instead
+  const leftTxt = v.kind === 'none' ? (s.hint || '') : v.kind === 'hit' ? '' /* the HIT box says it (per Isaac, Dec 10 2026) */ : v.kind === 'missed' ? 'Range over' : v.kind === 'start' ? '' : o.office ? '' : Math.round(pct * 100) + '% of goal';   // Office Staff (per Isaac, Dec 9): no "% of goal"; what is left to go sits there instead
   let rightTxt = '';
   if (v.kind === 'behind' || v.kind === 'pace' || v.kind === 'ahead' || v.kind === 'start') {
     const toGo = Math.max(0, s.target - s.actual);

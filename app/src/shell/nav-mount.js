@@ -1238,15 +1238,14 @@ function _mountAppRender() {
   if (!document.getElementById('hb-bare-css')) { const st = document.createElement('style'); st.id = 'hb-bare-css';
     st.textContent = '.page-header .icon-btn.hb-bare, :root[data-theme="light"] .page-header .icon-btn.hb-bare { background: transparent !important; }'
       + '.page-header .icon-btn.hb-bare:hover { background: transparent !important; opacity: .7; }'
-      + '@keyframes hbPulse { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }'
-      + '.page-header .hb-spider > * { animation: hbPulse 3.2s ease-in-out infinite; }'
-      + '@media (prefers-reduced-motion: reduce) { .page-header .hb-spider > * { animation: none; } }';
+      ;   // the pulse is gone (per Isaac, Dec 10 2026: "have it steady as black instead of orange")
     document.head.appendChild(st); }
   const gridBtn = el('button', {
-    class: 'icon-btn show hb-bare hb-spider',
+    class: 'icon-btn show hb-bare',
     onclick: toggleNavMenu,
     title: 'Menu',
-  }, riddSpiderMark(26));
+  }, (() => { const m = riddSpiderMark(26);   // steady, in the palette's ink (var(--text): near-black on light, light on dark); the favicon keeps the orange
+    try { m.querySelectorAll('path').forEach(p => p.setAttribute('fill', 'currentColor')); m.setAttribute('fill', 'currentColor'); m.style.color = 'var(--text)'; } catch (e) { /* keeps its own colour */ } return m; })());
 
   // ── Page header bar ──
   // Position: fixed so it always pins to the top of the viewport regardless

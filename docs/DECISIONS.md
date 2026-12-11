@@ -2905,3 +2905,41 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Typing here writes the same typed month as the Year view (`mix[].d[i]`, `lsaD[i]`); the two views are one plan.
 - Jobs and revenue are blank for a channel with no cost per job yet (no QuickBooks spend with sales in its last three closed months); the foot adds up only channels that have one.
 - The header line now says "left to place" (was "left over").
+
+## 2026-12-10 · What the spend buys: one row per channel, the grid on a toggle
+- Per Isaac, from the mockups: "I like this same style with a showing and then b to see the year is the toggle. build it out."
+- Channels (the default): four figures on top (leads bought of needed and the cost of a lead, the blended lead-to-service rate against the plan's, jobs bought + organic of needed, new revenue of the goal), then one row per channel reading budget ÷ cost per lead = leads, × the channel's lead-to-service rate = jobs, × the contract value = new revenue, with cost per job and a ROAS bar against the plan's target. Lowest cost per job first; a channel with no cost yet is listed after, by budget, and named under the table as not counted. Organic is its own row with its growth box.
+- By month: the grid that was the whole card, with a Leads / Jobs / New revenue switch on the channel rows. The summary rows under it are unchanged.
+- New: a lead-to-service rate can be typed per channel (`mix[].cr`, `lsaCr`, stored as fractions). Typed wins; otherwise the channel's own record over the last 12 closed months; otherwise the plan's lever. Clearing the box goes back. Every figure downstream (jobs, revenue, ROAS, the Bookings rows) reads it through mkpCalc as before.
+- Budgets are not edited here: they come from the Media calendar.
+- Checked on demo data, which has no lead history: only the two channels with a typed cost showed leads and jobs.
+
+## 2026-12-10 · Office Staff dashboard: poster cards for live competitions, compact day boxes, no "Goal hit" line; steady header mark
+- Per Isaac (phone screenshot): "we can utilize more of the poster feel for the competition on the sales dashboard, like we have the poster on the competition tab. Also, under the daily cards on the pacer, use decimals like 56.2k, 100.3k... get rid of the goal hit description and instead we will just use the hit box as that indicator." Then: "fix the spider so it doesnt pulse any more just have it steady as black instead of orange."
+- Live competition cards on the dashboard are small posters: the competition's colour as the card, the name in the display face, a mono "LIVE · DAY 4 OF 10" pill, today's target, the end date, and a pip per day (white done, gold today). Same click through to Competitions.
+- Office Staff pacer day and week boxes read $12.1k / $100.3k / $1.25M (one decimal of thousands; under $1,000 whole dollars). Door-to-door, technician and team pacers keep their boxes as they were.
+- "Goal hit · anything from here is upside" is gone on every pacer; the HIT chip says it.
+- The header spider no longer pulses and is drawn in the palette's ink (var(--text): near-black on light, light on dark so it still shows). The favicon stays orange.
+
+## 2026-12-10 · Marketing dashboard: Year-to-date Channel metrics as the scoreboard; no totals without QuickBooks spend
+- Per Isaac ("yeah you can do both your suggestions too"): Channel metrics → Year to date now has the same six columns as the Month view: Channel (leads, close %, cost a lead), Spend (bar of the plan to date used), New revenue (sales, each), ROAS on a bar with the Media Plan target line, Cost per job, Marketing spend ÷ revenue. Best ROAS first; channels outside the plan and the fixed costs close the list. The Total line keeps its basis (plan and spend are the lines above; leads, sales and revenue are every channel). The year's plan dollars moved to a hover on the spend figure.
+- Found while reviewing the live Dashboard: with no QuickBooks marketing spend in for a month, Total spend, CAC % and Cost per job were computed from wages and incentives alone (December read $75, 0.1% and $1). They now show a dash and "waiting on QuickBooks spend" until the month has QuickBooks lines. Months with QuickBooks spend are unchanged. The per-rep and per-office "All measures" grid is not touched.
+- Cleanup: the CSS for the old drag grips is gone (edit mode uses arrows), and the explanatory line above Settings → Competitions.
+- Checked on demo data with made-up spend for the year-to-date table; the tiles showed dashes on the demo (it has no QuickBooks spend).
+
+## 2026-12-10 · Marketing: new sales ÷ all leads is called "Lead → Booked" everywhere
+- Per Isaac: "lead to serviced is included ALL leads and booked leads right? We should just call this Lead / Booked to be consistent". The figure is new sales (initial scheduled or done) ÷ all leads. It was "close", "Close rate" and "Lead → service" in different places.
+- Renamed, no maths changed: under each channel on both Channel metrics views, the All measures grid and summary table, the Media Plan lever, and the What the spend buys column, tiles and hovers.
+- The Dashboard's "Close rate" tile keeps its name: it is a different figure (Plaibook, sold ÷ qualified).
+- Same day, from Isaac: "close rate is BOOKED leads / Booked + Qualified. Lead -> Booked is Booked / ALL Leads". The label is "Lead → Booked" (an arrow, not a slash, so it does not read as a division the wrong way up).
+
+## 2026-12-10 · Card top bar in near-black across the app
+- Per Isaac (dashboard screenshot and a colour swatch: "like this across the app"): the 3px bar on top of every card is #21221F (his swatch) instead of ember orange. One CSS variable, `--card-bar`. The dark theme has no value for it and falls back to its text colour, so the bar still shows on dark cards. Cards that set their own bar colour (sage, red, per-channel colours) keep it.
+
+## 2026-12-10 · Loyalty save rates pulled automatically, on Netlify's schedule
+- Per Isaac: "i dont want to have to manually run it. Can we just set it up so we can automatically pull it in?" The Cloud Run job had never written `app_settings.save_rates` on live, and "Run the save job now" answered "Invalid session" from the Cloud Run server.
+- CODE-OWNER PATHS (his review): `netlify/lib/save-rates.js`, `netlify/functions/loyalty-save-rates-background.js`, `netlify/functions/loyalty-save-rates-scheduled.js`, and a schedule in `netlify.toml` (hourly at :41).
+- The pull is the server job's, unchanged: the two queries and the shaping are copies of `server/services/pay/functions/{fetchSaveRates.sql, fetchSaveDays.sql, saveRates.js}`, same windows (this month and the two before; days for the last 21, 62 kept), same weak-match rule, same write. `app/test/save-rates-parity.test.js` fails if the copies drift from the server's files.
+- Hourly, not every 3 hours: Loyalty's RIDDMAS board is scored by day, and it is two small queries.
+- It uses the BigQuery service account already in the Netlify environment for the RevHawk sync (GCP_SA_JSON or GCP_SA_EMAIL + GCP_SA_PRIVATE_KEY) and the same sync secret gate as the other background workers. No new secrets.
+- Checked with BigQuery and Supabase mocked (token, query with named parameters, paging, write). NOT run against the real warehouse from here; the first real run is the first :41 after the deploy. The Cloud Run job and the admin button are left as they are.
