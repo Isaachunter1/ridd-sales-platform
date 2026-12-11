@@ -254,7 +254,7 @@ const ROLE_LABEL = {
   tech_pro: 'Technician - Service Pro',
   admin_rep:  'Admin',   // one "Admin" label (per Isaac) — admin_rep still sells under the hood
   admin:      'Admin',
-  admin_director: 'Admin - Director of Inside Sales',   // sub-admin: everything but Reporting (per Isaac, Dec 10)
+  admin_director: 'Director of Inside Sales',   // sub-admin: everything but Reporting (per Isaac, Dec 10)
   auditor:    'Auditor',
   developer:  'Developer',
 };

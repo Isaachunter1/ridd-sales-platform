@@ -519,7 +519,7 @@ function openUserEditor(existing = null, prefill = null) {
         // that value (it still sells / shows on boards); new picks are 'admin'.
         el('option', { value: seedRole === 'admin_rep' ? 'admin_rep' : 'admin', selected: seedRole === 'admin' || seedRole === 'admin_rep', disabled: !_owner && seedRole !== 'admin' && seedRole !== 'admin_rep' }, 'Admin'),
         el('option', { value: 'admin_owner', selected: seedRole === 'admin_owner', disabled: !_owner }, 'Admin - Owner'),
-        el('option', { value: 'admin_director', selected: seedRole === 'admin_director', disabled: !_owner || !isOwnerUser() }, 'Admin - Director of Inside Sales'),
+        el('option', { value: 'admin_director', selected: seedRole === 'admin_director', disabled: !_owner || !isOwnerUser() }, 'Director of Inside Sales'),
         el('option', { value: 'auditor',    selected: seedRole === 'auditor' },    'Auditor'),
       );
       // A disabled select drops out of FormData — carry the locked role along.
