@@ -359,8 +359,12 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
   const muted = { color: 'var(--text-muted)' }, GREEN = '#3E5A3A';
   const loading = (state._scorecardYearData || {})[year] == null;
   const depts = isAllDepts ? SCORECARD_DEPTS : SCORECARD_DEPTS.filter(d => d.id === dept);
-  const ML = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N'];
-  const COLS = '26px minmax(160px, 1.4fr) repeat(' + ANNUAL_MONTHS + ', minmax(30px, 1fr)) 64px minmax(96px, .9fr)';
+  // Poster look (per Isaac, Dec 11 2026, on the mockup: "the main point of that view was to show the monthly scores at a
+  // glance and their annual average"): month cells are rounded boxes in their zone colour, the year's average is set
+  // big in the display face, and each team's average sits in its card's corner. No description under the team name.
+  const ML = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
+  const DISP = { fontFamily: 'var(--font-display)', fontWeight: '400', letterSpacing: '.01em' };
+  const COLS = '26px minmax(160px, 1.4fr) repeat(' + ANNUAL_MONTHS + ', minmax(34px, 1fr)) 84px minmax(96px, .9fr)';
   const th = (t, right) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold' + (right ? ' text-right' : ''), style: muted }, t);
   const row = (p, i, arr) => { const A = annualScoreOf(p.id, year), rv = annualReviewFor(p.id, year);
     // Rank: top rated first (per Isaac, Dec 3: "rank it based on top rated and then we can assign dollar amounts"). Equal scores share a rank; no score, no rank.
@@ -369,9 +373,9 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
       title: 'Open ' + (p.full_name || 'this rep') + '’s ' + year + ' annual review', onclick: () => openAnnualReviewModal(p, year, canScoreRoster) },
       el('div', { class: 'text-[12px] font-black tabular-nums', style: rank === 1 ? { color: '#DF643A' } : muted }, rank != null ? String(rank) : '\u2014'),
       el('div', { class: 'flex items-center gap-2.5 min-w-0' }, avatarNode(p.avatar_url, p.initials || (p.full_name || '?').slice(0, 2), 'w-7 h-7 text-[10px]'), el('div', { class: 'text-sm font-bold truncate' }, p.full_name || '—')),
-      ...A.months.map(m => el('div', { class: 'text-[10px] tabular-nums text-center rounded py-1', title: m.ym + (m.score != null ? ': ' + m.score + (m.finalized ? ' · finalized' : ' · not finalized') : ': no scorecard'),
-        style: m.score != null ? { background: scorecardBand(m.score).bg, color: scorecardBand(m.score).color, fontWeight: '700', outline: m.finalized ? 'none' : '1px dashed var(--border-2)' } : { color: 'var(--text-subtle)' } }, m.score != null ? String(Math.round(m.score)) : '·')),
-      el('div', { class: 'text-sm font-black tabular-nums text-right', style: A.score != null ? { color: scorecardBand(A.score).color } : muted, title: A.n ? 'Average of ' + A.n + ' month' + (A.n === 1 ? '' : 's') + ' · ' + A.locked + ' finalized' : 'No scorecards saved for ' + year }, A.score != null ? fmtScore(A.score, 1) : '—'),
+      ...A.months.map(m => el('div', { class: 'tabular-nums text-center', 'data-sc-month': m.ym, title: m.ym + (m.score != null ? ': ' + m.score + (m.finalized ? ' · finalized' : ' · not finalized') : ': no scorecard'),
+        style: Object.assign({ height: '30px', lineHeight: '30px', borderRadius: 'var(--r-ctl)', fontSize: '12px', boxSizing: 'border-box' }, m.score != null ? { background: scorecardBand(m.score).bg, color: scorecardBand(m.score).color, fontWeight: '700', outline: m.finalized ? 'none' : '1px dashed var(--border-2)' } : { color: 'var(--text-subtle)', border: '1.5px dashed var(--border)', lineHeight: '27px' }) }, m.score != null ? String(Math.round(m.score)) : '')),
+      el('div', { class: 'tabular-nums text-right', 'data-sc-year': '1', style: Object.assign({ fontSize: '28px', lineHeight: '1' }, DISP, A.score != null ? { color: scorecardBand(A.score).color } : muted), title: A.n ? 'Average of ' + A.n + ' month' + (A.n === 1 ? '' : 's') + ' · ' + A.locked + ' finalized' : 'No scorecards saved for ' + year }, A.score != null ? fmtScore(A.score, 1) : '—'),
       rv ? el('div', { class: 'text-[11px] font-bold whitespace-nowrap', style: { color: GREEN } }, '✓ Done')   /* the meeting date is on December's column of the month table */
         : canScoreRoster ? el('span', { class: 'rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', justifySelf: 'start' } }, '+ Log')
         : el('span', { class: 'text-[11px]', style: muted }, 'Not yet')); };
@@ -383,12 +387,15 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
     controls ? el('div', { class: 'ml-auto' }, controls) : null));
   const isLead = (p) => typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role);
   const byScore = (a, b) => { const x = annualScoreOf(a.id, year).score, y = annualScoreOf(b.id, year).score; return (y == null ? -1 : y) - (x == null ? -1 : x) || String(a.full_name || '').localeCompare(String(b.full_name || '')); };
-  const block = (title, sub, reps) => el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 py-2.5' }, el('div', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px]', style: muted }, sub)),
+  const block = (title, sub, reps) => { const sc = reps.filter(p => p.is_active !== false).map(p => annualScoreOf(p.id, year).score).filter(v => v != null), avg = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;
+    return el('div', { class: 'card overflow-hidden', title: sub },
+    el('div', { class: 'px-4 py-3 flex items-center gap-3' }, el('h3', { class: 'text-xl', style: { textTransform: 'uppercase', lineHeight: '1' } }, title), el('span', { class: 'flex-1' }),
+      avg != null && reps.length > 1 ? el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, 'Team average') : null,
+      avg != null && reps.length > 1 ? el('span', { class: 'tabular-nums', 'data-sc-teamavg': '1', style: Object.assign({ fontSize: '24px', lineHeight: '1', color: scorecardBand(avg).color }, DISP) }, fmtScore(avg, 1)) : null),
     el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '820px' } },
       el('div', { class: 'grid items-center gap-1.5 px-4 py-1.5 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
         th('#'), th('Rep'), ...ML.map(l => el('div', { class: 'text-[10px] uppercase font-semibold text-center', style: muted }, l)), th('Year', true), th('Annual review')),
-      ...reps.slice().sort(byScore).map(row))));
+      ...reps.slice().sort(byScore).map(row)))); };
   for (const d of depts) { const reps = roster.filter(p => scorecardDeptOf(p) === d.id && !isLead(p)).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
     if (reps.length) out.append(block(d.label, reps.length + ' rep' + (reps.length === 1 ? '' : 's') + ' · ranked by the year score, the average of the monthly scorecard scores · a dashed month is not finalized yet', reps)); }
   const tls = isAdmin ? roster.filter(isLead) : [];

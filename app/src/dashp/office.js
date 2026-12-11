@@ -136,10 +136,6 @@ function dashpOfficeList(S) {
       }));
   }
   return el('div', { class: 'flex flex-col gap-4' },
-    dashpStatRow(
-      dashpStat('Office reps', fmt.int(rows.filter(r => r.has && !r.prof._unlinked).length), label + (nUnlinked ? ' · +' + nUnlinked + ' with no app account' : '')),
-      dashpStat('Sales', fmt.int(sum('sold')), money(sum('soldRev')) + ' sold in the period'),
-      null),
     // Pay as a pipeline (per Isaac, Nov 24 — in place of the separate tiles): where the period's commission sits, left
     // to right. Same numbers the tiles showed; the stage that pays is the dark one.
     (() => {
@@ -154,15 +150,26 @@ function dashpOfficeList(S) {
            ['Held', sum('held'), fmt.int(sum('heldN')) + ' accounts', '#B45309'],
            ['Building backend', sum('backend'), fmt.int(sum('backendN')) + ' waiting on the lock', '#2F5D62']];
       const max = Math.max(1, ...stages.map(x => Number(x[1]) || 0));
-      return el('div', { class: 'card p-4' },
-        el('div', { class: 'text-[10px] uppercase tracking-widest font-bold mb-3', style: { color: 'var(--text-subtle)' } }, 'Pay pipeline \u00b7 ' + label),
-        el('div', { class: 'office-pipe', style: { display: 'grid', gridTemplateColumns: 'repeat(' + stages.length + ', minmax(0, 1fr))', gap: '6px' } },
-          ...stages.map(([name, v, sub, color, main], i) => el('div', { style: { position: 'relative', minWidth: 0, borderRadius: '10px', padding: '10px 12px', background: main ? 'var(--text)' : 'var(--card-2)', color: main ? 'var(--card)' : 'var(--text)' } },
-            el('div', { class: 'text-[9px] uppercase tracking-widest font-bold', style: { opacity: main ? '.75' : '1', color: main ? undefined : 'var(--text-subtle)' } }, (i + 1) + ' \u00b7 ' + name),
-            el('div', { class: 'text-xl font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace', marginTop: '2px' } }, money(v)),
-            el('div', { class: 'text-[10px]', style: { opacity: '.75', minHeight: '26px' } }, sub),
-            el('div', { style: { height: '5px', borderRadius: '999px', background: main ? 'rgba(255,255,255,.18)' : 'var(--border)', marginTop: '6px', overflow: 'hidden' } },
-              el('div', { style: { width: Math.max(2, (Number(v) || 0) / max * 100) + '%', height: '100%', background: color, borderRadius: '999px' } }))))));
+      // The poster look of the Sales dashboard and Competitions (per Isaac, Dec 11 2026: "i like the poster look go ahead
+      // ... and make changes where you can"): the stage that pays is a dark poster with its figure set big; the other
+      // stages are rounded tiles beside it. Same figures and the same bars as the strip this replaces; the two small
+      // "Office reps" and "Sales" boxes are now the line under the big figure.
+      const DISP = { fontFamily: 'var(--font-display)', fontWeight: '400', letterSpacing: '.01em', textTransform: 'uppercase' }, MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+      const main = stages.find(x => x[4]) || stages[0], rest = stages.filter(x => x !== main), nReps = rows.filter(r => r.has && !r.prof._unlinked).length;
+      const barOf = (v, color, track) => el('div', { style: { height: '8px', borderRadius: '999px', background: track, overflow: 'hidden' } }, el('div', { style: { width: Math.max(2, (Number(v) || 0) / max * 100) + '%', height: '100%', background: color, borderRadius: '999px' } }));
+      return el('div', { class: 'office-pipe', 'data-pay-poster': '1', style: { display: 'flex', flexWrap: 'wrap', gap: '12px' } },
+        el('div', { style: { flex: '1 1 320px', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '8px', borderRadius: 'var(--r-card)', padding: '18px 20px', background: '#21221F', color: '#FFFFFF' } },
+          el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ alignSelf: 'flex-start', borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: '#F6C915', color: '#21221F', textTransform: 'uppercase' }, MONO) }, main[0] + ' \u00b7 ' + label),
+          el('span', { class: 'tabular-nums', 'data-pay-main': '1', style: Object.assign({ fontSize: 'clamp(44px, 6vw, 76px)', lineHeight: '.95', color: '#F6C915' }, DISP) }, money(main[1])),
+          el('span', { class: 'font-bold', style: { fontSize: '13px', lineHeight: '1.3' } }, main[2]),
+          el('span', { style: { fontSize: '12px', opacity: '.9' } }, fmt.int(nReps) + ' rep' + (nReps === 1 ? '' : 's') + (nUnlinked ? ' \u00b7 +' + nUnlinked + ' with no app account' : '') + ' \u00b7 ' + fmt.int(sum('sold')) + ' sale' + (sum('sold') === 1 ? '' : 's') + ' \u00b7 ' + money(sum('soldRev')) + ' sold'),
+          el('div', { style: { marginTop: 'auto', paddingTop: '6px' } }, barOf(main[1], '#F6C915', 'rgba(255,255,255,.22)'))),
+        el('div', { style: { flex: '2 1 420px', minWidth: '0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' } },
+          ...rest.map(([name, v, sub, color]) => el('div', { class: 'card', 'data-pay-stage': name, style: { minWidth: '0', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '6px' } },
+            el('span', { class: 'uppercase', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: 'var(--text-muted)' }, MONO) }, name),
+            el('span', { class: 'tabular-nums', style: Object.assign({ fontSize: '26px', lineHeight: '1' }, MONO) }, money(v)),
+            el('span', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, sub),
+            el('div', { style: { marginTop: 'auto', paddingTop: '4px' } }, barOf(v, color, 'var(--border)'))))));
     })(),
     dashpTable(S, 'office-period', {
       title: 'Office Staff · ' + label, rows, search, placeholder: 'Search name', defaultSort: { id: 'total', dir: 'desc' },
