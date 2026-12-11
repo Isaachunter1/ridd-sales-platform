@@ -3062,3 +3062,4 @@ Nothing in the app changed with this entry; it records what was found and the ru
 - Score colours everywhere a scorecard score is coloured, per Isaac: "Anything above a 90 is green. a 100 would be like a platinum. 80-90 is yellow. below 70 is red". 70 to 80 was not given; it is orange until he says. Labels: 100 Perfect, 90+ Strong, 70 to 90 Watch, under 70 Intervene (Intervene began under 75 before).
 - Sales Mix table: the bar fills are rounded, per Isaac: "round these bars on the sales mix table".
 - 64 app tests pass, CI passes. Scorecard changes not checked on live data (demo has no saved scorecards).
+- Scorecards, Meetings view: the meeting-date boxes are pills like the "+ Log" beside them, per Isaac: "can you round off these boxes to match?". Not seen on screen.

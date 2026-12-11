@@ -151,7 +151,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     const met = canScoreRoster
       ? el('input', { type: 'date', value: rv && rv.on ? String(rv.on).slice(0, 10) : '', 'aria-label': 'Date the ' + k.label.toLowerCase() + ' was held with ' + who,
           title: rv && rv.on ? 'Met with ' + who + (rv.by ? ' · entered by ' + rv.by : '') + ' · clear the date to undo' : 'The day you met with ' + who + ' for this ' + k.label.toLowerCase(),
-          class: 'rounded-lg border px-1.5 py-0.5 text-[11px] tabular-nums', style: { borderColor: rv ? C.done : x.m && overdue ? C.late : 'var(--border-2)', background: 'var(--card)', color: rv ? C.done : 'var(--text)', fontWeight: rv ? '700' : '400', width: '118px' },
+          class: 'rounded-full border px-2.5 py-0.5 text-[11px] tabular-nums' /* a pill, like the + Log beside it (per Isaac, Dec 11 2026) */, style: { borderColor: rv ? C.done : x.m && overdue ? C.late : 'var(--border-2)', background: 'var(--card)', color: rv ? C.done : 'var(--text)', fontWeight: rv ? '700' : '400', width: '128px' },
           onclick: (e) => e.stopPropagation(), onchange: (e) => rvSet(profile, kind, e.target.value ? { on: e.target.value, by: (state.profile && state.profile.full_name) || '' } : null) })
       : el('span', { class: 'text-[11px] font-semibold whitespace-nowrap', style: rv ? { color: C.done } : muted }, rv && rv.on ? 'Met ' + new Date(String(rv.on).slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) : 'Not met yet');
     // The write-up mark sits in a fixed-width slot so the date boxes line up down the column whatever the mark says
