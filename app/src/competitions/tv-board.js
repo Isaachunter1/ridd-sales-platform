@@ -84,6 +84,9 @@ function openTvBoard() {
   state._tvOpen = true;   // the version watcher auto-reloads while this is set
   try { localStorage.setItem('ridd_tv_board', '1'); } catch (e) { /* private */ }   // any reload (deploy, crash, power blip) lands back on the board
   // Deck 2.0 tokens (docs/design-kit/BRAND.md) — scoped to the board.
+  // Rounded boxes and bars, to match the app's cards and the revenue pacer (per Isaac, Dec 11 2026: "round the boxes on
+  // the tv display so it matches").
+  const TVR = '12px';
   const T = { void: '#0A0B0D', surface: '#14161A', surface2: '#1E2128', hair: '#2B2F38', ink: '#F4F6F8', dim: '#9AA2B1', ember: '#FF5F2E' };
   const MONO = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
   const HEAD = "'Anton', 'Archivo', ui-sans-serif, system-ui, sans-serif";
@@ -394,7 +397,7 @@ function openTvBoard() {
   // ── pieces ──
   const eyebrow = (t, extra = {}) => el('div', { style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.24em', textTransform: 'uppercase', color: T.dim, ...extra } }, t);
   const figure = (v, size, color) => el('div', { style: { fontFamily: MONO, fontSize: size, lineHeight: '1', color: color || T.ink, fontVariantNumeric: 'tabular-nums' } }, v);
-  const panel = (children, extra = {}) => { const { onclick, ...st } = extra; return el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, padding: '20px 24px', display: 'flex', flexDirection: 'column', minHeight: '0', ...st }, onclick: onclick || null }, ...children); };
+  const panel = (children, extra = {}) => { const { onclick, ...st } = extra; return el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, borderRadius: TVR, padding: '20px 24px', display: 'flex', flexDirection: 'column', minHeight: '0', ...st }, onclick: onclick || null }, ...children); };
   // Red / yellow / green bands (per Isaac, Oct 13). redBelow: under it is red;
   // greenAt: at/over it is green (greenOver = strictly over); in between yellow.
   const BAND = { red: '#F87171', yellow: '#FACC15', green: '#4ADE80' };
@@ -410,7 +413,7 @@ function openTvBoard() {
       { label: 'Under ' + f(redBelow), rows: r.sort(byAmt), color: BAND.red },
     ];
   };
-  const tile = (label, value, sub, drill, color) => (value == null || value === '—' ? (color = null) : null, el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, borderLeft: color ? '3px solid ' + color : '1px solid ' + T.hair, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '0', cursor: drill ? 'pointer' : 'default' }, title: drill ? 'Tap to see what is behind this number' : '', onclick: drill || null },
+  const tile = (label, value, sub, drill, color) => (value == null || value === '—' ? (color = null) : null, el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, borderRadius: TVR, borderLeft: color ? '3px solid ' + color : '1px solid ' + T.hair, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '0', cursor: drill ? 'pointer' : 'default' }, title: drill ? 'Tap to see what is behind this number' : '', onclick: drill || null },
     eyebrow(label), figure(value, 'clamp(22px, 2.2cqw, 34px)', color)));   // (descriptions dropped per Isaac — the room knows what these are)
   // Drill panel (per Isaac): what is pulling a % up or down — the sales
   // that count on one side, the ones that don't on the other, as they were sold.
@@ -440,10 +443,10 @@ function openTvBoard() {
               el('span', { style: { color: T.ink } }, (Number(x.contract_months) > 1 ? Number(x.contract_months) + ' MO' : 'ONE-TIME')), '  ·  ' + (x._crmService || x.service_name || '—') + (sourceOf(x) ? '  ·  ' + sourceOf(x) : '') + (saleAt(x) ? '  ·  ' + ago(saleAt(x)) : ''))),
           figure(amtFmt(amtOf(x)), '16px', color)))
         : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'None.')])));
-    back.append(el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, color: T.ink, width: 'min(1200px, 94vw)', padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: '18px' } },
+    back.append(el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, borderRadius: TVR, color: T.ink, width: 'min(1200px, 94vw)', padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: '18px' } },
       el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
         hero ? el('div', {}) : el('div', { style: { fontFamily: HEAD, fontSize: '32px', letterSpacing: '.02em', textTransform: 'uppercase' } }, title),
-        el('button', { style: { width: '36px', height: '36px', background: 'transparent', border: '1px solid ' + T.hair, color: T.dim, cursor: 'pointer', fontSize: '18px' }, onclick: close }, '\u00d7')),
+        el('button', { style: { width: '36px', height: '36px', background: 'transparent', border: '1px solid ' + T.hair, borderRadius: TVR, color: T.dim, cursor: 'pointer', fontSize: '18px' }, onclick: close }, '\u00d7')),
       hero || null,
       // Columns follow the tile's red / yellow / green bands (per Isaac, Oct 14):
       // dollar tiles split three ways at the band lines; yes / no tiles color green / red.
@@ -479,23 +482,23 @@ function openTvBoard() {
     document.addEventListener('keydown', esc, true);
     // The three lists for the range on the board (c.lists comes from close_rates_tv for that range; the pay window's otherwise).
     const rec = c.lists || null;
-    const col = (label, color, rows, n) => el('div', { style: { minWidth: '0', display: 'flex', flexDirection: 'column', background: T.void, border: '1px solid ' + T.hair, padding: '16px' } },
+    const col = (label, color, rows, n) => el('div', { style: { minWidth: '0', display: 'flex', flexDirection: 'column', background: T.void, border: '1px solid ' + T.hair, borderRadius: TVR, padding: '16px' } },
       el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '12px' } },
         el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, el('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: color, display: 'inline-block' } }), el('span', { style: { fontFamily: VOICE, fontWeight: 700, fontSize: '20px' } }, label)),
         el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } }, rows && rows.length && n != null && rows.length < n ? el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim } }, 'first ' + rows.length + ' of') : null, figure(String(n == null ? (rows || []).length : n), '22px', T.dim))),
       el('div', { style: { overflow: 'auto', maxHeight: '58vh', display: 'flex', flexDirection: 'column', gap: '8px' } },
-        ...((rows && rows.length) ? rows.map(x => el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, padding: '12px 16px' } },
+        ...((rows && rows.length) ? rows.map(x => el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, borderRadius: TVR, padding: '12px 16px' } },
           el('div', { style: { fontFamily: VOICE, fontWeight: 600, fontSize: '18px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, x.name || '—'),
           el('div', { style: { fontFamily: VOICE, fontSize: '13px', color: T.dim, marginTop: '3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, x.sub || '')))
         : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, rows ? 'None.' : 'List not loaded yet — refreshes with Plaibook.')])));
-    back.append(el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, color: T.ink, width: 'min(1500px, 96vw)', padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: '18px' } },
+    back.append(el('div', { style: { background: T.surface, border: '1px solid ' + T.hair, borderRadius: TVR, color: T.ink, width: 'min(1500px, 96vw)', padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: '18px' } },
       el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' } },
         el('div', {},
           el('div', { style: { fontFamily: VOICE, fontSize: '16px', color: T.dim } }, 'Close rate \u00b7 ' + r.name + (c.window && c.window.label ? ' \u00b7 ' + c.window.label : '')),
           el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '16px' } },
             el('div', { style: { fontFamily: HEAD, fontSize: '56px', lineHeight: '1', color: closeColor(c.rate) } }, c.rate == null ? '\u2014' : Math.round(c.rate * 1000) / 10 + '%'),
             el('div', { style: { fontFamily: VOICE, fontSize: '18px', color: T.dim } }, c.sold + ' closed of ' + c.qualified + ' qualified' + (c.pulledAt ? ' \u00b7 Plaibook ' + ago(c.pulledAt) : '')))),
-        el('button', { style: { width: '36px', height: '36px', background: 'transparent', border: '1px solid ' + T.hair, color: T.dim, cursor: 'pointer', fontSize: '18px' }, onclick: close }, '\u00d7')),
+        el('button', { style: { width: '36px', height: '36px', background: 'transparent', border: '1px solid ' + T.hair, borderRadius: TVR, color: T.dim, cursor: 'pointer', fontSize: '18px' }, onclick: close }, '\u00d7')),
       el('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' } },
         col('Closed', BAND.green, rec ? (rec.closed || []) : null, c.sold),
         col('Qualified, not closed', BAND.yellow, rec ? (rec.qualified_not_closed || []) : null, rec && rec.qualified_not_closed_n != null ? rec.qualified_not_closed_n : Math.max(0, c.qualified - c.sold)),
@@ -527,7 +530,7 @@ function openTvBoard() {
     const tick = () => { clock.textContent = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: BOARD_TZ }).toUpperCase() + ' MT' + '  ·  ' + new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase(); };
     tick();
     const pill = (id, label) => el('button', { style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.18em', textTransform: 'uppercase', padding: '8px 12px', background: state._tvRange === id ? T.ink : 'transparent', color: state._tvRange === id ? T.void : T.dim, border: '1px solid ' + (state._tvRange === id ? T.ink : T.hair), cursor: 'pointer' }, onclick: () => { state._tvRange = id; render(); } }, label);
-    const iconBtn = (title, path, fn) => { const b = el('button', { title, style: { width: '36px', height: '36px', background: 'transparent', border: '1px solid ' + T.hair, color: T.dim, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }, onclick: fn }); b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>'; return b; };
+    const iconBtn = (title, path, fn) => { const b = el('button', { title, style: { width: '36px', height: '36px', background: 'transparent', border: '1px solid ' + T.hair, borderRadius: TVR, color: T.dim, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }, onclick: fn }); b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>'; return b; };
     const header = el('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '22px 36px 0' } },
       el('div', { style: { display: 'flex', alignItems: 'center', gap: '22px' } },
         (typeof riddmadeWordmark === 'function') ? riddmadeWordmark(190) : el('div', { style: { fontFamily: HEAD, fontSize: '28px' } }, 'RIDDMADE'),
@@ -540,7 +543,7 @@ function openTvBoard() {
       el('div', { style: { display: 'flex', alignItems: 'center', gap: '18px' } },
         // Date range dropdown (per Isaac, Oct 14) — the main dashboard's ranges.
         el('select', { class: 'tv-range', title: 'Date range (keys 1–4: Today · This week · This month · This year)',
-          style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.18em', textTransform: 'uppercase', height: '36px', boxSizing: 'border-box', lineHeight: '34px', padding: '0 30px 0 12px', background: T.void, color: T.ink, border: '1px solid ' + T.hair, borderRadius: '0', cursor: 'pointer', appearance: 'none', WebkitAppearance: 'none',
+          style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.18em', textTransform: 'uppercase', height: '36px', boxSizing: 'border-box', lineHeight: '34px', padding: '0 30px 0 12px', background: T.void, color: T.ink, border: '1px solid ' + T.hair, borderRadius: TVR, borderRadius: '0', cursor: 'pointer', appearance: 'none', WebkitAppearance: 'none',
             backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M0 0l5 6 5-6z%27 fill=%27%23F4F6F8%27/%3E%3C/svg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 12px center' },
           onchange: (e) => { state._tvRange = e.target.value; e.target.blur(); render(); } },
           ...RANGES.map(([id, l]) => el('option', { value: id, selected: state._tvRange === id }, l))),
@@ -556,7 +559,7 @@ function openTvBoard() {
         // in the SAME footprint as the number (the list scrolls inside).
         el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, eyebrow(d.range.label + (state._tvHeroOffices === 'source' ? ' · revenue by source' : ' · new revenue by office · bar = new')), el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, eyebrow(money(d.revenue) + ' new · ' + money(d.totalRevenue) + ' total'),
           // A row opens its sales now, so going back is its own button (per Isaac, Dec 9: "i need to be able to click in to these ... we need a back button instead").
-          el('button', { type: 'button', 'data-tv-back': '1', style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.ink, background: 'transparent', border: '1px solid ' + T.hair, padding: '4px 10px', cursor: 'pointer' }, onclick: () => { state._tvHeroOffices = false; render(); } }, '← Back'))),
+          el('button', { type: 'button', 'data-tv-back': '1', style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.ink, background: 'transparent', border: '1px solid ' + T.hair, borderRadius: TVR, padding: '4px 10px', cursor: 'pointer' }, onclick: () => { state._tvHeroOffices = false; render(); } }, '← Back'))),
         el('div', { class: 'tv-scroll', style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px', overflowY: 'auto', minHeight: '0', flex: '1', paddingRight: '4px' } },
           ...((state._tvHeroOffices === 'source' ? d.sources : d.offices).length ? (state._tvHeroOffices === 'source' ? d.sources : d.offices).map((o, i, L) => el('div', { 'data-tv-row': state._tvHeroOffices === 'source' ? 'source' : 'office', title: 'Click for the sales behind ' + o.name, style: { cursor: 'pointer' },
             onclick: () => openDrill(o.name + ' · ' + d.range.label, 'Sales · ' + d.range.label, [...(o.sales || [])].sort((a, b) => (Number(b.revenue_amount) || 0) - (Number(a.revenue_amount) || 0)), null, null, repNameOf, null, { of: (x) => Number(x.revenue_amount) || 0, fmt: money, avg: false }) },
@@ -566,12 +569,12 @@ function openTvBoard() {
                 o.count != null ? null : el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, 'RENEWAL ' + money(o.renewal)),   // by source: no separate RENEWAL tag, the count says it (per Isaac, Dec 9)
                 el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.06em' } }, o.count != null ? o.count + (o.ren ? ' RENEWAL' : ' SALE') + (o.count === 1 ? '' : 'S') : 'TOTAL ' + money(o.total)),
                 figure(money(o.revenue), 'clamp(15px, 1.3cqw, 22px)', o.bad ? BAND.red : i === 0 ? T.ember : T.ink))),
-            el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (L[0].revenue ? o.revenue / L[0].revenue * 100 : 0) + '%', background: o.bad ? BAND.red : i === 0 ? T.ember : T.dim } }))))
+            el('div', { style: { height: '4px', borderRadius: '999px', overflow: 'hidden', background: T.surface2 } }, el('div', { style: { height: '100%', width: (L[0].revenue ? o.revenue / L[0].revenue * 100 : 0) + '%', background: o.bad ? BAND.red : i === 0 ? T.ember : T.dim } }))))
           : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, 'No sales in this window yet.')])))], { position: 'relative', padding: '0' })
       : panel([
         el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' } }, eyebrow(d.range.label + ' · ' + (d.revMode === 'total' ? 'total revenue' : d.revMode === 'renewal' ? 'renewal revenue' : 'new revenue')), el('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' } }, eyebrow(d.newCount + ' sale' + (d.newCount === 1 ? '' : 's') + (d.renewalCount ? '  |  ' + d.renewalCount + ' renewal' + (d.renewalCount === 1 ? '' : 's') : '')),
           // The two breakdowns, under the sales count (per Isaac, Dec 9).
-          (() => { const b = (k, l, tip) => el('button', { type: 'button', 'data-tv-view': k, title: tip, style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.dim, background: 'transparent', border: '1px solid ' + T.hair, padding: '4px 8px', cursor: 'pointer' }, onclick: (e) => { e.stopPropagation(); state._tvHeroOffices = k; render(); } }, l); return el('div', { style: { display: 'flex', gap: '6px' } }, b('office', 'By office', 'New revenue by office'), b('source', 'By source', 'Revenue by source')); })())),
+          (() => { const b = (k, l, tip) => el('button', { type: 'button', 'data-tv-view': k, title: tip, style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.dim, background: 'transparent', border: '1px solid ' + T.hair, borderRadius: TVR, padding: '4px 8px', cursor: 'pointer' }, onclick: (e) => { e.stopPropagation(); state._tvHeroOffices = k; render(); } }, l); return el('div', { style: { display: 'flex', gap: '6px' } }, b('office', 'By office', 'New revenue by office'), b('source', 'By source', 'Revenue by source')); })())),
         el('div', { style: { display: 'flex', alignItems: 'center', gap: '22px', flexWrap: 'wrap', marginTop: '6px' } },   // Yesterday sits level with the big number (per Isaac, Oct 14)
           el('div', { class: fresh ? 'tv-pulse' : '', style: { fontFamily: HEAD, fontSize: 'clamp(64px, 6.8cqw, 124px)', lineHeight: '.95', letterSpacing: '.01em', color: T.ember, fontVariantNumeric: 'tabular-nums' } }, money(d.revMode === 'total' ? d.totalRevenue : d.revMode === 'renewal' ? d.renewalRevenue : d.revenue)),
           // Prior period at a quarter of the size (per Isaac): yesterday / last week / last month / last year, to date.
@@ -592,7 +595,7 @@ function openTvBoard() {
           el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' } },
             eyebrow(d.goal > 0 ? d.range.label + ' goal ' + money(d.goal) : 'No goal set'),
             d.goal > 0 ? el('div', { style: { fontFamily: MONO, fontSize: '13px', color: goalPct >= 1 ? T.ember : T.ink, letterSpacing: '.06em' } }, Math.round(goalPct * 100) + '%' + (d.revenue >= d.goal ? '  ·  GOAL HIT' : '  ·  ' + money(d.goal - d.revenue) + ' to go')) : null),
-          el('div', { style: { height: '6px', background: T.surface2, position: 'relative' } },
+          el('div', { style: { height: '6px', borderRadius: '999px', overflow: 'hidden', background: T.surface2, position: 'relative' } },
             el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: ((goalPct || 0) * 100) + '%', background: T.ember, transition: 'width .6s ease' } })))], { cursor: 'pointer', title: 'Click for ' + (d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new') + ' revenue', onclick: () => { state._tvRevMode = d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new'; render(); } }),
       el('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: '1fr', gap: '10px', minWidth: '0' } },
         // Layout (per Isaac, Sep 24): [Avg initial | Avg recurring] · Avg ACV /
@@ -638,7 +641,7 @@ function openTvBoard() {
           avatar(r, 56),
           el('div', { style: { minWidth: '0' } },
             el('div', { style: { fontFamily: HEAD, fontSize: 'clamp(22px, 2cqw, 32px)', lineHeight: '1', letterSpacing: '.02em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, r.name),
-            el('div', { style: { height: '4px', marginTop: '8px', background: T.surface2, width: '100%' } }, el('div', { style: { height: '100%', width: (maxRev ? r.revenue / maxRev * 100 : 0) + '%', background: i === 0 ? T.ember : T.dim, transition: 'width .6s ease' } }))),
+            el('div', { style: { height: '4px', marginTop: '8px', borderRadius: '999px', overflow: 'hidden', background: T.surface2, width: '100%' } }, el('div', { style: { height: '100%', width: (maxRev ? r.revenue / maxRev * 100 : 0) + '%', background: i === 0 ? T.ember : T.dim, transition: 'width .6s ease' } }))),
           closeCell(r),
           el('div', { style: { textAlign: 'right' } },
             figure(money(r.revenue), 'clamp(20px, 1.9cqw, 30px)', i === 0 ? T.ink : T.ink),
@@ -652,7 +655,7 @@ function openTvBoard() {
           el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '5px' } },
             el('div', { style: { fontFamily: VOICE, fontWeight: 600, fontSize: '14px', textTransform: 'uppercase', letterSpacing: '.04em' } }, o.name),
             figure(money(o.revenue), '15px')),
-          el('div', { style: { height: '4px', background: T.surface2 } }, el('div', { style: { height: '100%', width: (offMax ? o.revenue / offMax * 100 : 0) + '%', background: i === 0 ? T.ember : T.dim } }))))
+          el('div', { style: { height: '4px', borderRadius: '999px', overflow: 'hidden', background: T.surface2 } }, el('div', { style: { height: '100%', width: (offMax ? o.revenue / offMax * 100 : 0) + '%', background: i === 0 ? T.ember : T.dim } }))))
         : [el('div', { style: { fontFamily: MONO, color: T.dim, fontSize: '13px' } }, '—')]))]);
     // Add-ons on each sale (per Isaac, Oct 14): FieldRoutes add-on items
     // (add_ons table — service fees / tax / discounts never count) on the
