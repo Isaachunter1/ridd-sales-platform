@@ -2926,3 +2926,9 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Found while reviewing the live Dashboard: with no QuickBooks marketing spend in for a month, Total spend, CAC % and Cost per job were computed from wages and incentives alone (December read $75, 0.1% and $1). They now show a dash and "waiting on QuickBooks spend" until the month has QuickBooks lines. Months with QuickBooks spend are unchanged. The per-rep and per-office "All measures" grid is not touched.
 - Cleanup: the CSS for the old drag grips is gone (edit mode uses arrows), and the explanatory line above Settings → Competitions.
 - Checked on demo data with made-up spend for the year-to-date table; the tiles showed dashes on the demo (it has no QuickBooks spend).
+
+## 2026-12-10 · Marketing: new sales ÷ all leads is called "Lead → Booked" everywhere
+- Per Isaac: "lead to serviced is included ALL leads and booked leads right? We should just call this Lead / Booked to be consistent". The figure is new sales (initial scheduled or done) ÷ all leads. It was "close", "Close rate" and "Lead → service" in different places.
+- Renamed, no maths changed: under each channel on both Channel metrics views, the All measures grid and summary table, the Media Plan lever, and the What the spend buys column, tiles and hovers.
+- The Dashboard's "Close rate" tile keeps its name: it is a different figure (Plaibook, sold ÷ qualified).
+- Same day, from Isaac: "close rate is BOOKED leads / Booked + Qualified. Lead -> Booked is Booked / ALL Leads". The label is "Lead → Booked" (an arrow, not a slash, so it does not read as a division the wrong way up).
