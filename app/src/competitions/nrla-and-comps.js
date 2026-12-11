@@ -3114,6 +3114,59 @@ async function islSetLock(nm, mode, cfg, isAdmin) {
     else toast('Lock not saved: ' + ((e && e.message) || e), 'error');
   }
 }
+// The LIVE round's standings, for the sales dashboard's competition card (per Isaac, Dec 10 2026: "This competition
+// should be the default that almost always shows on the sales dashboard"). The same rules as the League page
+// (islSection): what counts, add-ons, ties on MY %, the stored divisions with newcomers at the bottom, locks, and who
+// would go up and down if the round ended now. Read-only: it never freezes a round or saves anything. Null until the
+// season has a start date.
+function islLiveStandings() {
+  const cfg = state._compExtras && state._compExtras.isl; if (!cfg || !cfg.start) return null;
+  const raw = state._indicatorRawSales || [];
+  const role = String((state.profile && state.profile.role) || ''), isAdmin = typeof isAdminRole === 'function' && isAdminRole(role);
+  const half = (d) => (d.getFullYear() * 12 + d.getMonth()) * 2 + (d.getDate() > 15 ? 1 : 0);
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), h0 = half(new Date(cfg.start + 'T00:00')), idx = Math.max(0, half(now) - h0);
+  const h = h0 + idx, hy = Math.floor(h / 24), hr = h % 24, hm = Math.floor(hr / 2);
+  const rS = new Date(hy, hm, hr % 2 === 0 ? 1 : 16), rE = hr % 2 === 0 ? new Date(hy, hm, 15) : new Date(hy, hm + 1, 0);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const lo = iso(rS), hi = iso(rE), tally = new Map(), season = new Set();
+  const blank = () => ({ fr: 0, up: 0, ao: 0, fail: 0, multi: 0, twelve: 0 });
+  for (const x of raw) {
+    if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(x) !== 'office') continue;
+    const d = typeof dateSoldToIso === 'function' ? dateSoldToIso(x.dateSold) : ''; if (!d || d < cfg.start) continue;
+    const nm = getCanonicalRepName(x.rep); if (!nm) continue;
+    if (typeof frPendingServiced === 'function' && frPendingServiced(x)) season.add(nm);
+    if (d < lo || d > hi || !islQualifies(x)) continue;
+    const t = tally.get(nm) || blank(), cv = Number(x.contractValue) || 0;
+    if (typeof reportingSourceClass === 'function' && reportingSourceClass(x.source) === 'upsell') t.up += cv; else t.fr += cv;
+    if (typeof SC_FAIL_RE !== 'undefined' && SC_FAIL_RE.test(x.customerFlags || '')) t.fail += cv;
+    const b = typeof myBucketOfAllSources === 'function' ? myBucketOfAllSources(x) : ''; if (b === 'multi') t.multi++; else if (b === 'twelve') t.twelve++;
+    tally.set(nm, t);
+  }
+  // Add-ons: an admin's own rows are complete; every other login reads the figures an admin's League page last kept.
+  let ao = {};
+  if (!isAdmin && cfg.ao && cfg.ao.idx === idx && cfg.ao.reps && typeof cfg.ao.reps === 'object') ao = cfg.ao.reps;
+  else for (const r of islAddOnRecs(raw, lo, hi)) { if (r.noAutoPay) continue; const b = ao[r.nm] || (ao[r.nm] = { ao: 0, fail: 0 }); b.ao += r.cv; if (r.failed) b.fail += r.cv; }
+  for (const nm of Object.keys(ao)) { const t = tally.get(nm) || blank(); t.ao = Number(ao[nm].ao) || 0; t.fail += Number(ao[nm].fail) || 0; tally.set(nm, t); }
+  const passed = (nm) => { const t = tally.get(nm); return t ? t.fr + t.up + t.ao - t.fail : 0; };
+  const my = (nm) => { const t = tally.get(nm); if (!t) return 0; const d = t.multi + t.twelve; return d > 0 ? t.multi / d : 0; };
+  const cmp = (a, b) => passed(b) - passed(a) || my(b) - my(a);
+  if (state._islLocks === undefined && typeof islLocksLoad === 'function') islLocksLoad();
+  const locks = (state._islLocks && state._islLocks.reps && typeof state._islLocks.reps === 'object') ? state._islLocks.reps : ((cfg.locks && typeof cfg.locks === 'object') ? cfg.locks : {});
+  const hasRoster = Array.isArray(cfg.roster) && cfg.roster.length > 0, roster = hasRoster ? cfg.roster.slice() : [...season];
+  let divs = Array.isArray(cfg.divs) && cfg.divs.length ? cfg.divs.map(d => d.slice()) : null;
+  if (hasRoster && divs) divs = divs.map(d => d.filter(n => roster.includes(n))).filter(d => d.length);
+  if (!divs) { const ranked = roster.slice().sort(cmp); divs = []; for (let i = 0; i < ranked.length; i += 3) divs.push(ranked.slice(i, i + 3)); }
+  else { const placed = new Set(divs.flat()); for (const n of roster) if (!placed.has(n)) { const last = divs[divs.length - 1]; if (last.length < 3) last.push(n); else divs.push([n]); } }
+  const prem = divs.flat().filter(n => locks[n] === 'premier');
+  if (prem.length && divs.length && !prem.every(n => divs[0].includes(n))) { divs = divs.map((d, i) => d.filter(n => i === 0 || locks[n] !== 'premier')); for (const n of prem) if (!divs[0].includes(n)) divs[0].push(n); divs = divs.filter((d, i) => i === 0 || d.length); }
+  if (!divs.length) return null;
+  const sorted = divs.map(d => d.slice().sort(cmp));
+  const downIdx = sorted.map((rows, di) => { if (di >= sorted.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && locks[rows[k]]) k--; return k; });
+  const upIdx = sorted.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && locks[rows[k]]) k++; return k < rows.length ? k : -1; });
+  const len = Math.round((rE - rS) / 864e5) + 1;
+  return { idx, rS, rE, len, dayN: Math.max(1, Math.min(len, Math.round((today - rS) / 864e5) + 1)), left: Math.max(0, Math.round((rE - today) / 864e5)),
+    divs: sorted.map((rows, di) => ({ name: di === 0 ? 'Premier League' : 'Division ' + di, rows: rows.map((nm, i) => ({ nm, passed: passed(nm), kind: locks[nm] ? 'lk' : i === upIdx[di] ? 'up' : i === downIdx[di] ? 'dn' : 'st' })) })) };
+}
 function islQualifies(s) {
   if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(s) !== 'office') return false;
   if (typeof frPendingServiced === 'function' && !frPendingServiced(s)) return false;

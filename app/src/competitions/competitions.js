@@ -1429,7 +1429,7 @@ function officeCompsCalendar() {
     el('div', { class: 'flex items-center gap-3 flex-wrap' },
       // Back to the dashboard (per Isaac, Dec 10: "if they click on the competition they can click back to the sales
       // dashboard"): shown when the page was opened from a live competition card, and takes them back where they were.
-      state._ocBack && state._ocBack !== 'competitions' && state._ocBack !== 'nrla' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)' },
+      state._ocBack && state._ocBack !== 'competitions' && state._ocBack !== 'nrla' ? el('button', { type: 'button', 'data-oc-back': '1', class: 'border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', borderRadius: 'var(--r-ctl)' },   /* rounded like every other button (per Isaac, Dec 10) */
         onclick: () => { const v = state._ocBack; state._ocBack = null; state._ocFocus = ''; state.view = v; mountApp(); } }, '\u2190 Dashboard') : null,
       // The "Inside Sales competitions · 2026" title is gone (per Isaac, Dec 9: the switch and the year on the right
       // already say it). The first section's label takes its place, so the row lines up with everything under it.
@@ -1472,28 +1472,74 @@ function officeCompsLive(depts, now) {
 }
 function officeCompsLiveCard() {
   const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
-  const live = officeCompsLive(admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is']); if (!live.length) return null;
+  const depts = admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is'], live = officeCompsLive(depts);
   const md = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   // A small poster, like the ones on the Competitions tab (per Isaac, Dec 10 2026: "we can utilize more of the poster feel
   // for the competition on the sales dashboard, like we have the poster on the competition tab"): the competition's
-  // colour as the card, the name in the display face, a mono "LIVE · DAY 4 OF 10" pill, today's target, the end date,
-  // and one pip per day (white = done, gold = today) when the competition runs by days.
+  // colour as the card, the name in the display face, a mono pill, the line that matters today, and a bar or one pip a
+  // day. One card per department, with a picker in its corner (same day: "we have a little dropdown on the competition
+  // cards on the sales dashboard so reps can choose the competition they want to view"): the Inside Sales League shows
+  // first for Inside Sales ("the default that almost always shows"), then whatever is live on the calendar, then the
+  // annual prize. The pick is remembered on the device.
   const DISP = { fontFamily: 'var(--font-display)', letterSpacing: '.01em', textTransform: 'uppercase', fontWeight: '400' }, MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
-  const one = (x) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('ridd_dash_comp') || '{}') || {}; } catch (e) { saved = {}; }
+  const picks = Object.assign({}, saved, state._dashComp || {});
+  const pill = (t, bg, fg) => el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: bg || '#FFFFFF', color: fg || '#1d1d1d' }, MONO) }, t);
+  const go = (d, sel, landing) => { state._ocBack = state.view; state.view = 'nrla'; state._compsRepTypeTab = 'Office Staff'; state._ocDept = d; state._compsOfficeSel = sel; state._compsLanding = landing; state._compsDirect = landing === false; mountApp(); };
+  const shell = (d, key, color, title, onclick, kids, picker) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex' } },
+    el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', title, onclick,
+      style: { flex: '1 1 auto', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
+    picker);
+  const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '150px', minHeight: '26px' } }, ...left,
+    admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, d === 'loy' ? 'Loyalty' : 'Inside Sales') : null);
+  const name = (t) => el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, t);
+  const calCard = (x, picker) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
     const m = /^Day (\d+) of (\d+)/.exec(String(x.at || '')), dayN = m ? Number(m[1]) : 0, days = Number(x.c.days) || (m ? Number(m[2]) : 0);
     // The click goes to 'nrla', the Competitions tab itself, so the Sales tabs are not carried along (per Isaac, Dec 10).
-    return el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', 'data-live-comp': x.dept + ':' + x.c.k, title: x.c.blurb + ' Open it in Competitions.',
-      style: { flex: '1 1 320px', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' },
-      onclick: () => { state._ocBack = state.view; state.view = 'nrla'; state._compsLanding = true; state._compsRepTypeTab = 'Office Staff'; state._ocDept = x.dept; state._compsOfficeSel = 'oc:' + x.dept + ':' + x.c.k; mountApp(); } },
-      el('div', { class: 'flex items-center justify-between gap-2 flex-wrap' },
-        el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: '#FFFFFF', color: '#1d1d1d' }, MONO) }, 'LIVE' + (x.at ? ' · ' + String(x.at).toUpperCase() : '')),
-        el('span', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '11px', opacity: '.9' }, MONO) }, 'ends ' + md(x.end))),
-      el('div', { class: 'flex items-baseline gap-2 flex-wrap min-w-0' },
-        el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, x.c.n),
-        admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, x.dept === 'loy' ? 'Loyalty' : 'Inside Sales') : null),
+    return shell(x.dept, x.c.k, color, x.c.blurb + ' Open it in Competitions.', () => go(x.dept, 'oc:' + x.dept + ':' + x.c.k, true), [
+      head(x.dept, pill('LIVE' + (x.at ? ' · ' + String(x.at).toUpperCase() : '')), el('span', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '11px', opacity: '.9' }, MONO) }, 'ends ' + md(x.end))),
+      name(x.c.n),
       x.line ? el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, 'Today: ' + x.line) : null,
-      days > 1 ? el('div', { class: 'flex', 'data-live-pips': String(days), 'aria-hidden': 'true', style: { gap: '4px', marginTop: '2px' } }, ...Array.from({ length: days }, (_, i) => el('i', { style: { flex: '1', height: '6px', borderRadius: '3px', background: i + 1 === dayN ? '#F2C230' : i + 1 < dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null); };
-  return el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...live.map(one));
+      days > 1 ? el('div', { class: 'flex', 'data-live-pips': String(days), 'aria-hidden': 'true', style: { gap: '4px', marginTop: '2px' } }, ...Array.from({ length: days }, (_, i) => el('i', { style: { flex: '1', height: '6px', borderRadius: '3px', background: i + 1 === dayN ? '#F2C230' : i + 1 < dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null], picker); };
+  const annualCard = (d, picker) => { const A = OFFICE_COMP_ANNUAL[d];
+    return shell(d, 'annual', A.color, A.blurb + ' Open it in Competitions.', () => { state._ocFocus = 'annual'; go(d, 'oc:' + d + ':annual', true); }, [
+      head(d, pill('ALL YEAR')), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')], picker); };
+  const leagueCard = (L, picker) => { const YEL = '#F6C915', INK = '#21221F';
+    const disp = (nm) => { const m = /^([^,]+),\s*(.+)$/.exec(String(nm || '')); return m ? m[2] + ' ' + m[1] : String(nm || ''); };
+    const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][Math.min(n % 10, 4)] || 'th');
+    let mine = null;
+    if (typeof isMyRepName === 'function') L.divs.forEach((D, di) => D.rows.forEach((r, i) => { if (!mine && isMyRepName(r.nm)) mine = { D, di, r, i }; }));
+    const upOf = (di) => { const D = L.divs[di]; return D ? D.rows.find(r => r.kind === 'up') : null; }, dnOf = (di) => { const D = L.divs[di]; return D ? D.rows.find(r => r.kind === 'dn') : null; };
+    const lead = L.divs[0].rows[0];
+    let line, sub = null;
+    if (mine) { const k = mine.r.kind, other = k === 'up' ? dnOf(mine.di - 1) : k === 'dn' ? upOf(mine.di + 1) : null;
+      line = 'You are ' + ord(mine.i + 1) + ' in ' + mine.D.name + ' · ' + fmt.usd0(mine.r.passed) + ' passed';
+      sub = el('div', { class: 'flex items-center gap-2 flex-wrap' },
+        k === 'up' ? pill('▲ GOING UP', '#DCEBDD', '#14532D') : k === 'dn' ? pill('▼ GOING DOWN', '#B4443C', '#FFFFFF') : pill(k === 'lk' ? 'LOCKED' : 'STAYS', YEL, INK),
+        other ? el('span', { style: { fontSize: '12px', opacity: '.9' } }, 'swap with ' + disp(other.nm)) : null); }
+    else { const up1 = upOf(1), dn0 = dnOf(0);
+      line = lead ? disp(lead.nm) + ' leads the Premier League · ' + fmt.usd0(lead.passed) : '';
+      sub = up1 && dn0 ? el('div', { style: { fontSize: '12px', opacity: '.9' } }, '▲ ' + disp(up1.nm) + ' up · ▼ ' + disp(dn0.nm) + ' down at the whistle') : null; }
+    return shell('is', 'isl', '#1F3B8B', 'Open the Inside Sales League', () => go('is', 'isl', false), [
+      head('is', pill('ROUND ' + (L.idx + 1) + ' · ' + (L.left > 0 ? L.left + ' DAY' + (L.left === 1 ? '' : 'S') + ' LEFT' : 'LAST DAY'), YEL, INK)),
+      name('Inside Sales League'),
+      line ? el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, line) : null, sub,
+      el('div', { 'aria-hidden': 'true', style: { height: '6px', borderRadius: '3px', background: 'rgba(255,255,255,.28)', overflow: 'hidden', marginTop: '2px' } }, el('div', { style: { width: Math.round(L.dayN / L.len * 100) + '%', height: '100%', background: YEL } }))], picker); };
+  const cards = depts.map(d => {
+    let L = null; if (d === 'is' && typeof islLiveStandings === 'function') { try { L = islLiveStandings(); } catch (e) { console.warn('[ridd] league card skipped', e); L = null; } }
+    const opts = [];
+    if (L) opts.push({ k: 'isl', label: 'Inside Sales League', build: (pk) => leagueCard(L, pk) });
+    for (const x of live.filter(v => v.dept === d)) opts.push({ k: 'oc:' + x.c.k, label: x.c.n + ' · live', build: (pk) => calCard(x, pk) });
+    if (!opts.length) return null;   // nothing running for this department: no card, as before
+    opts.push({ k: 'annual', label: OFFICE_COMP_ANNUAL[d].n + ' · all year', build: (pk) => annualCard(d, pk) });
+    const cur = opts.find(o => o.k === picks[d]) || opts[0];
+    const picker = el('select', { 'data-dash-comp': d, 'aria-label': 'Competition shown on this card', title: 'Show another competition here',
+      style: { position: 'absolute', top: '14px', right: '16px', maxWidth: '140px', background: 'rgba(0,0,0,.22)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,.55)', borderRadius: 'var(--r-ctl)', padding: '4px 6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
+      onchange: (e) => { const next = Object.assign({}, picks, { [d]: e.target.value }); state._dashComp = next; try { localStorage.setItem('ridd_dash_comp', JSON.stringify(next)); } catch (err) { /* private mode */ } mountApp(); } },
+      ...opts.map(o => el('option', { value: o.k, selected: o.k === cur.k, style: { color: '#21221F', background: '#FFFFFF' } }, o.label)));
+    return cur.build(picker);
+  }).filter(Boolean);
+  return cards.length ? el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...cards) : null;
 }
 function officeCompsLanding() {
   const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);

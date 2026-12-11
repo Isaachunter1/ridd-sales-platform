@@ -1430,7 +1430,7 @@ function _mountAppRender() {
   // (perf pass, Oct 13 — a toggle or background refresh replayed every chart from zero).
   try { if (window.Chart && Chart.defaults) { if (!window._riddChartAnim) window._riddChartAnim = Chart.defaults.animation; Chart.defaults.animation = _viewChanged ? window._riddChartAnim : false; } } catch (e) { /* charts optional */ }
   // Competitions always opens on its landing page (per Isaac).
-  if (_viewChanged && state.view === 'nrla') state._compsLanding = true;
+  if (_viewChanged && state.view === 'nrla') { state._compsLanding = !state._compsDirect; state._compsDirect = false; }   // _compsDirect: the dashboard's League card opens the League page itself (Dec 10 2026)
   // Pay always opens on the CURRENT pay period (per Isaac).
   if (_viewChanged && state.view === 'pay') { state.payYear = null; state.payPeriodId = null; }
   // Sales tab's Latest sales opens newest first every visit (per Isaac, Oct 15).
