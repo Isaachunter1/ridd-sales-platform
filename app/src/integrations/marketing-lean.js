@@ -557,7 +557,7 @@ function mklOpenSales(D, title) {
 function mklTimeToCloseCard(D, lbl) {
   const sales = (D && D.sales) || []; if (!sales.length) return null;
   const leadMs = (l) => { const d = l.dUtc || l.d; if (!d) return NaN; return Date.parse(d + 'T' + (/^\d{1,2}:\d{2}/.test(String(l.t || '')) ? String(l.t).padStart(5, '0').slice(0, 5) : '12:00') + ':00Z'); };
-  const saleMs = (r) => { const a = String(r.sold_at || ''); if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(a)) return Date.parse(a.slice(0, 10) + 'T' + a.slice(11, 19).padEnd(8, ':00').slice(0, 8) + 'Z') + 7 * 3600000; const d = String(r.sold_date || '').slice(0, 10); return d ? Date.parse(d + 'T19:00:00Z') : NaN; };
+  const saleMs = (r) => { const a = String(r.sold_at || ''); if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(a)) { const w = new Date(Date.parse(a.slice(0, 10) + 'T' + a.slice(11, 19).padEnd(8, ':00').slice(0, 8) + 'Z')); return frClockToMs(w.getUTCFullYear(), w.getUTCMonth() + 1, w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds()); } const d = String(r.sold_date || '').slice(0, 10); return d ? Date.parse(d + 'T19:00:00Z') : NaN; };
   const by = new Map(), det = new Map(), late = new Map(); let after = 0, noLead = 0;
   for (const r of sales) {
     const l = r._mklLead; if (!l) { noLead++; continue; }
@@ -578,7 +578,7 @@ function mklTimeToCloseCard(D, lbl) {
   // Drill-down (per Isaac, Nov 24 — "see the data for those leads so I can verify"): every timed sale behind a row,
   // with the Pest AI lead it was matched to and both time stamps on the company clock (Mountain, UTC−7), plus the
   // sales left out because their lead is stamped after the sale.
-  const mt = (ms) => isFinite(ms) ? new Date(ms - 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '';
+  const mt = (ms) => { if (!isFinite(ms)) return ''; try { return new Date(ms).toLocaleString('sv-SE', { timeZone: 'America/Denver' }).slice(0, 16); } catch (e) { return new Date(ms - 7 * 3600000).toISOString().slice(0, 16).replace('T', ' '); } };   // real Mountain time, daylight saving included
   const openRows = (title, list, lateList) => {
     const overlay = el('div', { class: 'modal-overlay' });
     const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };

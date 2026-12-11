@@ -2307,8 +2307,8 @@ function saleSoldSortKey(s) {
   const day = String(s.sold_date || '').slice(0, 10);
   if (raw.slice(0, 10) === day) return day + ' ' + raw.slice(11, 19) + '|' + String(s.created_at || '');
   // No timestamp: the logged time stands in (UTC → company clock, -7h) so it sorts with the stamped ones.
-  const c = Date.parse(s.created_at || ''); const t = isNaN(c) ? '' : new Date(c - 7 * 3600000).toISOString().slice(11, 19);
-  return day + ' ' + (t && new Date(c - 7 * 3600000).toISOString().slice(0, 10) === day ? t : '00:00:00') + '|' + String(s.created_at || '');
+  const c = Date.parse(s.created_at || ''); const w = isNaN(c) ? null : frClockFromMs(c).toISOString(), t = w ? w.slice(11, 19) : '';   // FieldRoutes' clock, daylight saving included
+  return day + ' ' + (t && w.slice(0, 10) === day ? t : '00:00:00') + '|' + String(s.created_at || '');
 }
 // Snapshot row for a sale's own plan (by subscription id).
 let _snapRowIdx = { src: null, map: null };

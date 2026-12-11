@@ -230,14 +230,15 @@ function openTvBoard() {
   // Indicators feed has always applied). Verified Sep 18 2026 against the
   // RevHawk mirror, which lands every 15 min: dateAdded + 7 h is always a
   // few minutes before the row's insert time. So: Phoenix in, Mountain out.
-  const CRM_TZ = 'America/Phoenix';
+  const CRM_TZ = 'America/Los_Angeles';   // FieldRoutes' clock is Pacific WITH daylight saving (core/crm-vocab.js, Dec 11 2026); 'America/Phoenix' was an hour early from November to March
   // The Indicators feed's CRM rows carry created_at as a naive wall clock
   // already shifted to the OFFICE's zone (raw + _saleHourOffset) — undo the
   // shift, then read it as the raw UTC−7 clock.
   const _crmCreatedAt = (s) => {
     const m = String(s.created_at || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return null;
     const off = (typeof _saleHourOffset === 'function') ? _saleHourOffset(s._crmOffice || '') : 1;
-    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - off * 3600000 + 7 * 3600000);
+    const w = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - off * 3600000);   // back on FieldRoutes' own wall clock
+    return new Date(frClockToMs(w.getUTCFullYear(), w.getUTCMonth() + 1, w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes()));
   };
   const saleAt = (s) => {
     const snap = s.crm_subscription_id != null ? _snapBySub.get(String(s.crm_subscription_id)) : null;

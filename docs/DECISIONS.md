@@ -3127,3 +3127,13 @@ Done instead:
 - Who can read marketing after it: roles `admin`, `admin_rep`. Not the Director of Inside Sales, not Developer.
 Checked: `app/test/marketing-vault.test.js` (table missing, after migration, save, conflict, unsaved change kept on resync, empty vault, first insert, rep/director/developer get nothing) against a stand-in for Supabase; build, CI, demo load. NOT checked against the real database: the SQL has not been run anywhere.
 Open: `pay_settings` (company-wide pay rules) is still readable by every signed-in user.
+
+## 2026-12-11 — FieldRoutes' clock is Pacific time with daylight saving (sale times were an hour early since Nov 1)
+Found while checking why #186040 was not on the TV board (it was hidden because its source, Yelp, is set to not included in Reporting → Configurations → Sources; nothing wrong with the refresh: live pull 2 minutes old, dataset 6).
+The app read FieldRoutes time stamps as "UTC−7 year-round" (checked Sep 18, in daylight time). They are US Pacific wall clock, so UTC−8 from the first Sunday of November. Evidence: #186040 dateAdded 07:42:47 → RevHawk row created 15:48 UTC; 43 auto-added sales land 60–67 minutes "late" on the old rule, 0–7 on the new one; `_TZ_RAW_OFFSET` already counts offices from Los Angeles = 0.
+Per Isaac: "yeah make sure we account for daylight savings too."
+- `core/crm-vocab.js`: `frClockOffsetHours`, `frClockToMs`, `frClockFromMs` (US rule: second Sunday of March to first Sunday of November).
+- TV board (`CRM_TZ` and the dataset rows' sale time), the sales queue sort key, Marketing time-to-close and attribution's sale instant use them. Marketing's "Mountain" stamps are real Mountain time now (they were UTC−7 all year, an hour off in summer).
+- Which DAY a sale belongs to is untouched: it is still the date on FieldRoutes' own clock.
+`app/test/fr-clock.test.js` checks every hour of 2025–2027 against the runtime's America/Los_Angeles rules. Not yet seen on the live board.
+Also noted, per Isaac: an add-on such as German Roach is a ticket item on a base plan, so the app naming the sale "Pest German Roach 4" where FieldRoutes says "Pest 4" is expected.
