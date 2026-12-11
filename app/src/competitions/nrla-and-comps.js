@@ -3090,6 +3090,30 @@ function mysteryBoxSection(isAdmin) {
 //     FR Revenue + Upsells − Failed)
 // Divisions of 3 (PREMIER LEAGUE, then DIVISION 1, 2, …; they were PRIORITY 1, 2 until Dec 10 2026). Each rotation:
 // bottom of a division relegates ▼, top of the division below promotes ▲.
+// League locks: app_settings.isl_locks = { reps: { '<rep name>': 'here' | 'premier' }, updated_at, updated_by }.
+function islLocksLoad() {
+  if (state._islLocks === undefined) state._islLocks = null;
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase) return;
+  Promise.resolve(supabase.from('app_settings').select('value').eq('key', 'isl_locks').maybeSingle()).then(({ data }) => {
+    const v = data && data.value; if (v && v.reps && typeof v.reps === 'object') { state._islLocks = v; if (state.view === 'nrla') mountApp(); }
+  }).catch(() => { /* no locks read: the tables show without them */ });
+}
+// mode: 'here' | 'premier' | null (unlock). Team leads and admins only; the database function checks the role again.
+async function islSetLock(nm, mode, cfg, isAdmin) {
+  const apply = (reps) => { state._islLocks = { reps }; if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'Inside Sales League: ' + (mode ? 'locked ' + nm + ' (' + mode + ')' : 'unlocked ' + nm) }); mountApp(); };
+  const next = Object.assign({}, (state._islLocks && state._islLocks.reps) || (cfg && cfg.locks) || {}); if (mode) next[nm] = mode; else delete next[nm];
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase) { apply(next); return; }
+  try {
+    const { data, error } = await supabase.rpc('isl_set_lock', { rep_name: nm, mode: mode || null });
+    if (error) throw error;
+    if (!data || data.ok === false) throw new Error((data && data.error) || 'not saved');
+    apply((data.value && data.value.reps) || next);
+  } catch (e) {
+    // Until the database function is in (db/migrations/20261210_isl_locks.sql), an admin's lock rides the shared config.
+    if (isAdmin && cfg) { cfg.locks = next; state._islLocks = { reps: next }; try { saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); } catch (e2) { /* next save */ } mountApp(); toast('Locked on the shared settings. Team leads can lock once the isl_locks database update is run.', 'warn'); }
+    else toast('Lock not saved: ' + ((e && e.message) || e), 'error');
+  }
+}
 function islQualifies(s) {
   if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(s) !== 'office') return false;
   if (typeof frPendingServiced === 'function' && !frPendingServiced(s)) return false;
@@ -3145,7 +3169,7 @@ function openIslHelpModal() {
       el('button', { class: 'text-2xl leading-none cursor-pointer', style: { color: '#fff' }, onclick: close }, '\u00d7')),
     el('div', { class: 'overflow-auto px-5 py-4' },
       block('\u26bd The format', 'Football is life \u2014 and so is inside sales. Premier League on top, then Division 1, Division 2, \u2026 competing in semi-monthly rounds \u2014 always the 1st\u201315th, then the 16th through month-end \u2014 ranked by Passed Revenue.'),
-      block('\ud83d\udd03 Promotion & relegation', 'When a round ends (midnight after the 15th / month-end), its tables FREEZE automatically as the permanent record, the BOTTOM rep of each division drops a division (\u25bc), and the TOP rep of the division below moves up (\u25b2). Ties break to the higher MY %. Team leads are locked in the Premier League: they never drop, and the bottom unlocked rep drops instead.'),
+      block('\ud83d\udd03 Promotion & relegation', 'When a round ends (midnight after the 15th / month-end), its tables FREEZE automatically as the permanent record, the BOTTOM rep of each division drops a division (\u25bc), and the TOP rep of the division below moves up (\u25b2). Ties break to the higher MY %. A team lead or an admin can lock a rep, in the division they are in or in the Premier League: a locked rep does not move, and the top and bottom unlocked reps move instead.'),
       block('\ud83d\udcde The stakes', 'Premier League takes MORE inbound calls. Get relegated to a Division and you take fewer \u2014 climb back up to earn the call volume back.'),
       block('\ud83d\udcb0 What counts', 'Pending/Serviced accounts only (the same gate every sales-rep comp uses \u2014 pre-service cancels never count), sold by Office Staff, with AutoPay ON. One-time jobs count. Add-ons count in the round they are added, for the rep FieldRoutes credits (one sold with the account is already in that sale).'),
       block('\ud83e\uddfe The columns', 'Pending/Serviced Rev = CRM-synced subscription revenue passing the P/S gate. Upsells = upsell-source revenue. Add-ons = yearly value of add-ons added in the round. Failed = failed-audit revenue, which is DEDUCTED. Passed Revenue = Pending/Serviced + Upsells + Add-ons \u2212 Failed \u2014 that\u2019s the ranking number.'))));
@@ -3307,23 +3331,18 @@ function islSection(raw, cfg, isAdmin) {
   // relegation forward — because CRM upsells keep moving live numbers, the
   // snapshot is the truth for finished rounds.
   cfg.history = (cfg.history && typeof cfg.history === 'object') ? cfg.history : {};
-  // Locked in the Premier League (per Isaac, Dec 10 2026: "Pere is a TL so he is also locked in Premier League"). A locked
-  // rep sits in the top division and is never the one who drops; the bottom UNLOCKED rep drops instead. The list is
-  // cfg.locked (synced, so every login sees the same tables). An admin's load adds each Inside Sales team lead once
-  // (cfg.lockSeen remembers who was added, so unlocking one by hand sticks), and an admin can lock or unlock anyone.
-  cfg.locked = Array.isArray(cfg.locked) ? cfg.locked : [];
+  // Locks (per Isaac, Dec 10 2026: "Pere is a TL so he is also locked in Premier League", then "instead of doing it by
+  // role, allow for TLs to lock a position on a rep"). A team lead or an admin locks a rep from the rep's row: "here"
+  // keeps the rep in the division they are in, "premier" keeps them in the Premier League. A locked rep is never the one
+  // who goes up or down; the top and bottom UNLOCKED reps move instead. Locks live in app_settings.isl_locks, written by
+  // the isl_set_lock database function (team leads cannot write the shared config), and are read by every login.
+  if (state._islLocks === undefined) islLocksLoad();
+  const _locks = (state._islLocks && state._islLocks.reps && typeof state._islLocks.reps === 'object') ? state._islLocks.reps : ((cfg.locks && typeof cfg.locks === 'object') ? cfg.locks : {});
+  const _canLock = isAdmin || String((state.profile && state.profile.role) || '') === 'rep_office_lead';
   let _islDirty = false;
-  if (isAdmin && typeof profileForRepName === 'function') {
-    const seen = Array.isArray(cfg.lockSeen) ? cfg.lockSeen : (cfg.lockSeen = []);
-    for (const n of new Set([...(Array.isArray(cfg.divs) ? cfg.divs.flat() : []), ...(Array.isArray(cfg.roster) ? cfg.roster : [])])) {
-      if (seen.includes(n)) continue;
-      const pr = profileForRepName(n);
-      if (pr && pr.role === 'rep_office_lead') { seen.push(n); if (!cfg.locked.includes(n)) cfg.locked.push(n); _islDirty = true; }
-    }
-  }
-  const _isLocked = (n) => cfg.locked.includes(n);
-  const _lockFix = (dd) => { if (!dd || !dd.length) return dd; const L = dd.flat().filter(_isLocked); if (!L.length || L.every(n => dd[0].includes(n))) return dd;
-    const out = dd.map((d, i) => d.filter(n => i === 0 || !_isLocked(n))); for (const n of L) if (!out[0].includes(n)) out[0].push(n);
+  const _isLocked = (n) => !!_locks[n];
+  const _lockFix = (dd) => { if (!dd || !dd.length) return dd; const L = dd.flat().filter(n => _locks[n] === 'premier'); if (!L.length || L.every(n => dd[0].includes(n))) return dd;
+    const out = dd.map((d, i) => d.filter(n => i === 0 || _locks[n] !== 'premier')); for (const n of L) if (!out[0].includes(n)) out[0].push(n);
     return out.filter((d, i) => i === 0 || d.length); };
   if (isAdmin) {
     let _froze = 0;
@@ -3353,7 +3372,8 @@ function islSection(raw, cfg, isAdmin) {
         let _k = sorted[i].length - 1; while (_k >= 0 && _isLocked(sorted[i][_k])) _k--;   // the bottom UNLOCKED rep drops
         if (_k < 0) continue;
         const down = sorted[i].splice(_k, 1)[0];
-        const up2 = sorted[i + 1].shift();
+        let _u = 0; while (_u < sorted[i + 1].length && _isLocked(sorted[i + 1][_u])) _u++;   // the top UNLOCKED rep goes up
+        const up2 = _u < sorted[i + 1].length ? sorted[i + 1].splice(_u, 1)[0] : undefined;
         if (up2 !== undefined) sorted[i].push(up2);
         if (down !== undefined) sorted[i + 1].unshift(down);
       }
@@ -3420,7 +3440,7 @@ function islSection(raw, cfg, isAdmin) {
       const b = by[r.nm] || (by[r.nm] = { ao: 0, fail: 0 }); b.ao = Math.round((b.ao + r.cv) * 100) / 100; if (r.failed) b.fail = Math.round((b.fail + r.cv) * 100) / 100;
     }
     let use = by;
-    if (isAdmin) { if (selIdx === curIdx && !cfg.history[selIdx] && JSON.stringify((cfg.ao && cfg.ao.idx === curIdx && cfg.ao.reps) || {}) !== JSON.stringify(by)) { cfg.ao = { idx: curIdx, at: new Date().toISOString(), reps: by }; _islDirty = true; } }
+    if (isAdmin) { if (selIdx === curIdx && !cfg.history[selIdx] && JSON.stringify((cfg.ao && cfg.ao.idx === curIdx && cfg.ao.reps) || {}) !== JSON.stringify(by) && !(cfg.ao && cfg.ao.idx === curIdx && Date.now() - Date.parse(cfg.ao.at || 0) < 30 * 60000)) { cfg.ao = { idx: curIdx, at: new Date().toISOString(), reps: by }; _islDirty = true; } }
     else if (cfg.ao && cfg.ao.idx === selIdx && cfg.ao.reps && typeof cfg.ao.reps === 'object') use = cfg.ao.reps;
     for (const nm of Object.keys(use)) { const t = tally.get(nm) || { fr: 0, up: 0, fail: 0, n: 0, multi: 0, twelve: 0, pend: 0, apN: 0, apOn: 0 }; t.ao = Number(use[nm].ao) || 0; t.fail += Number(use[nm].fail) || 0; tally.set(nm, t); } }
   const passedOf = (nm) => { const t = tally.get(nm) || { fr: 0, up: 0, fail: 0 }; return t.fr + t.up + (t.ao || 0) - t.fail; };
@@ -3451,7 +3471,7 @@ function islSection(raw, cfg, isAdmin) {
       newcomers.forEach(n => { if (last.length < DIV_SIZE) last.push(n); else divs.push([n]); });
     }
   }
-  { const fixed = _lockFix(divs); if (fixed !== divs) { divs = fixed; if (isAdmin) { cfg.divs = divs.map(d => d.slice()).filter(d => d.length); _islDirty = true; } } }
+  divs = _lockFix(divs);
   if (_islDirty && isAdmin) { try { saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); } catch (e) { /* saved on the next change */ } }
   // ── Bar controls: round picker + rotation + reset + \u24d8 ──
   const ctl = el('div', { class: 'ml-auto flex items-center gap-2' });
@@ -3528,6 +3548,7 @@ function islSection(raw, cfg, isAdmin) {
   const lockedAt = (di, i) => _snap ? !!stats[di][i].lk : _isLocked(sortedDivs[di][i]);
   const maxPassed = Math.max(1, ...stats.flat().map(x => Number(x.passed) || 0));
   const downIdx = sortedDivs.map((rows, di) => { if (di >= sortedDivs.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && lockedAt(di, k)) k--; return k; });
+  const upIdx = sortedDivs.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && lockedAt(di, k)) k++; return k < rows.length ? k : -1; });
   const chip = (text, bg, fg) => el('span', { style: Object.assign({ display: 'inline-block', borderRadius: '999px', padding: '3px 10px', fontSize: '10px', fontWeight: '700', background: bg, color: fg, whiteSpace: 'nowrap' }, MONO) }, text);
   const _szBtn = (glyph, title, onclick, disabled) => el('button', { type: 'button', class: 'cursor-pointer font-black', title, onclick: disabled ? undefined : onclick,
     style: { width: '22px', height: '22px', borderRadius: 'var(--r-ctl)', border: '1px solid currentColor', background: 'transparent', color: 'inherit', fontSize: '13px', lineHeight: '1', padding: '0', opacity: disabled ? '.35' : '.85' } }, glyph);
@@ -3539,25 +3560,24 @@ function islSection(raw, cfg, isAdmin) {
       divs[di] = divs[di].filter(n => n !== bottom); if (di === divs.length - 1) divs.push([bottom]); else divs[di + 1] = [bottom, ...divs[di + 1]]; _persistDivs(divName(di) + ' shrank (moved ' + bottom + ' down)'); };
     const P = (k) => stats[di][k] ? Number(stats[di][k].passed) || 0 : 0;
     const strip = (nm, i) => { const st = stats[di][i], lk = lockedAt(di, i);
-      const kind = lk ? 'lk' : (i === 0 && di > 0) ? 'up' : i === downIdx[di] ? 'dn' : 'st';
+      const kind = lk ? 'lk' : i === upIdx[di] ? 'up' : i === downIdx[di] ? 'dn' : 'st';
       const blk = kind === 'up' ? [GRN, '#FFFFFF'] : kind === 'dn' ? [RED, '#FFFFFF'] : [YEL, INK];
       let gap = '';
       if (kind === 'lk') gap = 'Does not move';
-      else if (kind === 'up') gap = rows.length > 1 ? fmt.usd0(Math.max(0, P(0) - P(1))) + ' clear at the top' : '';
-      else if (kind === 'dn') { let a = i - 1; while (a >= 0 && lockedAt(di, a)) a--; gap = a >= 0 ? fmt.usd0(Math.max(0, P(a) - P(i))) + (a === 0 && di > 0 ? ' from the top spot' : ' from safety') : ''; }
+      else if (kind === 'up') gap = i + 1 < rows.length ? fmt.usd0(Math.max(0, P(i) - P(i + 1))) + ' clear at the top' : '';
+      else if (kind === 'dn') { let a = i - 1; while (a >= 0 && lockedAt(di, a)) a--; gap = a >= 0 ? fmt.usd0(Math.max(0, P(a) - P(i))) + (a === upIdx[di] ? ' from the top spot' : ' from safety') : ''; }
       else if (downIdx[di] >= 0) gap = fmt.usd0(Math.max(0, P(i) - P(downIdx[di]))) + ' clear of the drop';
       const extra = [gap, st.ao ? fmt.usd0(st.ao) + ' add-ons' : '', st.up ? fmt.usd0(st.up) + ' upsells' : '', st.fail ? fmt.usd0(st.fail) + ' failed off' : ''].filter(Boolean).join(' · ');
-      const lead = lk && typeof profileForRepName === 'function' && (profileForRepName(nm) || {}).role === 'rep_office_lead';
-      const tag = kind === 'lk' ? chip((lead ? 'Team lead · ' : '') + 'Locked in', YEL, INK)
+      const tag = kind === 'lk' ? chip(_snap ? 'Locked' : _locks[nm] === 'premier' ? 'Locked in Premier' : 'Locked here', YEL, INK)
         : kind === 'up' ? chip(_snap ? '▲ Promoted' : '▲ Going up', '#DCEBDD', '#14532D')
         : kind === 'dn' ? chip(_snap ? '▼ Relegated' : '▼ Going down', RED, '#FFFFFF')
         : chip(_snap ? 'Stayed' : di === 0 ? 'Stays up' : 'Stays', YEL, INK);
       const stat = (v, l) => el('span', { class: 'whitespace-nowrap' }, el('b', {}, v), ' ', el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, l));
-      const lockBtn = isAdmin && !_snap ? el('button', { type: 'button', 'data-isl-lock': nm, class: 'underline', style: { fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginLeft: 'auto', marginTop: '2px' },
-        title: lk ? 'Let this rep move between divisions again' : 'Keep this rep in the Premier League: they never drop',
-        onclick: (e) => { e.stopPropagation(); if (!Array.isArray(cfg.lockSeen)) cfg.lockSeen = []; if (!cfg.lockSeen.includes(nm)) cfg.lockSeen.push(nm);
-          if (lk) cfg.locked = cfg.locked.filter(n => n !== nm); else cfg.locked = [...cfg.locked, nm];
-          cfg.divs = _lockFix(divs).map(d => d.slice()).filter(d => d.length); save((lk ? 'unlocked ' : 'locked in Premier: ') + nm); } }, lk ? 'Unlock' : 'Lock in Premier') : null;
+      const lockLink = (label, mode, tip) => el('button', { type: 'button', 'data-isl-lock': nm, 'data-isl-mode': mode || 'off', class: 'underline', title: tip, style: { fontSize: '10px', color: 'var(--text-muted)' },
+        onclick: (e) => { e.stopPropagation(); islSetLock(nm, mode, cfg, isAdmin); } }, label);
+      const lockBtn = _canLock && !_snap ? el('div', { class: 'flex justify-end', style: { gap: '8px', marginTop: '2px' } },
+        lk ? lockLink('Unlock', null, 'Let this rep move between divisions again')
+          : [lockLink('Lock here', 'here', 'Keep this rep in ' + divName(di) + ': they do not go up or down'), di > 0 ? lockLink('Lock in Premier', 'premier', 'Move this rep to the Premier League and keep them there') : null]) : null;
       return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click for ' + disp(nm) + '’s accounts: counted, failed and left out',
         style: { display: 'flex', alignItems: 'center', gap: '14px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden', minHeight: '54px', minWidth: '820px' },
         onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
@@ -3576,7 +3596,7 @@ function islSection(raw, cfg, isAdmin) {
           (isAdmin && !_snap && divs[di]) ? _szBtn('−', 'Take a rank away: this division’s bottom rep drops to the division below', _shrink, !divs[di].some(n => !_isLocked(n)) || (di === divs.length - 1 && divs[di].length <= 1)) : null,
           (isAdmin && !_snap && divs[di]) ? _szBtn('+', 'Add a rank: pulls the top rep up from the division below', _grow, di >= divs.length - 1) : null)),
       el('div', { class: 'scroll-x', style: { flex: '1 1 560px', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '6px' } }, ...rows.map(strip))));
-    const upNm = di < sortedDivs.length - 1 ? sortedDivs[di + 1][0] : null, dnNm = downIdx[di] >= 0 ? rows[downIdx[di]] : null;
+    const upNm = di < sortedDivs.length - 1 && upIdx[di + 1] >= 0 ? sortedDivs[di + 1][upIdx[di + 1]] : null, dnNm = downIdx[di] >= 0 ? rows[downIdx[di]] : null;
     if (upNm && dnNm) wrap.append(el('div', { 'data-isl-swap': String(di), class: 'cb flex items-center justify-center flex-wrap', style: { gap: '12px' } },
       chip('▲ ' + disp(upNm), '#DCEBDD', '#14532D'), el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, MONO) }, _snap ? 'swapped' : 'swap at the whistle'), chip('▼ ' + disp(dnNm), RED, '#FFFFFF')));
   });
