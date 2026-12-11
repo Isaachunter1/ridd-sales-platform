@@ -3153,3 +3153,8 @@ Per Isaac: "can you clean up the settings we have for the source logic? Im looki
 - The column "Reporting" is now "Counts in the app"; its button reads "✓ Counts" / "✕ Left out". The hover text and the ⓘ text say what it does: the source's sales drop from the TV board, the Sales dashboard, Indicators and every Reporting tab, and are gated out of Sales Rep commission eligibility; the sale stays in the Sales Log.
 - The three-line legend under the title is gone (the column groups are labelled on the table).
 No rule changed: `reporting_source_config.included` is read exactly as before. Checked on demo data: leave a source out, it is named at the top; search narrows the rows; put back clears it. Not checked on live data.
+
+## 2026-12-11 — Media calendar month cards
+Per Isaac: "we need to clean these top media calendar cards up." The month buttons carried the app's 11px control class, which pins a button to 28px tall, so the budget line under each month was cut off (Jan's "$90K" was half hidden).
+Now twelve equal cards across the full width (six across on a phone): month, budget in thousands, and a thin bar for its share of the biggest month. The picked month is dark. A red dot marks a month with more placed than its budget. Same click, same numbers (`budgetM`, `C.total`).
+Checked on demo data at 1500 and 390: 12 cards, 55px tall, nothing clipped, clicking Jul opens July. Not checked on live data.
