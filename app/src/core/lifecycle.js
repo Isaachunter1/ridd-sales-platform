@@ -216,6 +216,7 @@ async function resyncFromCloud(reason) {
   safe(() => refreshProfilesData());
   safe(() => refreshCompetitionsData());
   safe(() => loadIndicatorConfigFromSupabase());
+  safe(() => loadMarketingVault());   // admin-only marketing row; keeps unsaved local changes
   safe(() => loadAppSettings());
   safe(() => loadCommissionConfig());
   safe(() => loadCompanyGoal());

@@ -410,7 +410,7 @@ async function loadData() {
   // Pulled outside the Promise.all so it isn't gated by the first-load
   // critical path — it can finish on its own. localStorage already
   // populated state at boot, so the UI is never blank waiting on this.
-  loadIndicatorConfigFromSupabase().catch(err => console.warn('[ridd] indicator config load skipped', err));
+  loadIndicatorConfigFromSupabase().then(() => loadMarketingVault()).then((ok) => { if (ok && typeof scheduleBackgroundRemount === 'function') scheduleBackgroundRemount(); }).catch(err => console.warn('[ridd] indicator config load skipped', err));
   subscribeRosterRealtime();
   subscribeMySalesRealtime();
   // Pull the company logo from app_settings (single row) so the upload
