@@ -6,8 +6,9 @@
 // │   2. the promotions: the bundle running each period, for Standard markets and for Warm markets. A bundle is
 // │      pest control at the offer price plus one thing free on the first service (rodent, mosquito, termite
 // │      inspection) or nothing;
-// │   3. the ad copy: for each promotion, a few ready lines written from the bundle, the two prices and the
-// │      deadline (Dec 8, later: this replaced the "Promotions as they read" and Offers tables).
+// │   3. the promotion library (Dec 10, replacing the Promotions card): every promotion as a card, and a builder
+// │      for the one picked: service, what is included, prices, reason, goal, the offer line that writes itself,
+// │      three hooks, the primary text, headline, and the lines the calendar wrote before.
 // │ A year with nothing saved shows the built-in calendar; nothing is stored until something is changed.
 // └────────────────────────────────────────────────────────────────────────────
 const MCC_PERIODS = [['Jan', 'Jan 1', 'Jan 31'], ['Feb 1-14', 'Feb 1', 'Feb 14'], ['Feb 15-28', 'Feb 15', 'Feb 28'], ['Mar', 'Mar 1', 'Mar 31'], ['Apr', 'Apr 1', 'Apr 30'], ['May', 'May 1', 'May 31'],
@@ -108,6 +109,14 @@ function _mccNorm(C) {
     // A calendar deal renamed by hand (per Isaac: "edit the names of the promotions ... I'll have like renditions of
     // winter pest + rodent offers"): { '<deal id>': 'name' }. Blank or missing = the name that writes itself.
     names: (() => { const out = {}, src = C.names && typeof C.names === 'object' ? C.names : {}; for (const k in src) { const t = String(src[k] == null ? '' : src[k]).trim(); if (t) out[k] = t; } return out; })(),
+    // What the builder holds for a promotion on top of its words (per Isaac, Dec 10): its own prices, the reason, the
+    // goal, three hooks and the problem paragraph. Only what was typed over the written version is kept.
+    deals: (() => { const out = {}, src = C.deals && typeof C.deals === 'object' ? C.deals : {};
+      for (const id in src) { const R = src[id]; if (!R || typeof R !== 'object') continue; const o = {};
+        ['price', 'reg'].forEach(k => { if (R[k] != null && R[k] !== '' && Number(R[k]) >= 0) o[k] = Number(R[k]); });
+        ['reason', 'goal', 'h0', 'h1', 'h2', 'problem'].forEach(k => { if (R[k] != null) o[k] = String(R[k]); });
+        if (Object.keys(o).length) out[id] = o; }
+      return out; })(),
     copy: (() => { const out = {}, src = C.copy && typeof C.copy === 'object' ? C.copy : {};
       for (const d in src) { const L = src[d]; if (!L || typeof L !== 'object') continue; const o = {};
         for (const k in L) { const t = String(L[k] == null ? '' : L[k]).trim(); if (t) o[k] = t; } if (Object.keys(o).length) out[d] = o; }
@@ -205,6 +214,78 @@ function mccAdCopy(C, code, ends, name) {
 const MCC_CUSTOM_LINES = ['Headline', 'Offer', 'Deadline', 'Guarantee', 'Call to action'];
 // What "Copy deal" puts on the clipboard for one: its name, when and where it runs, then every line that has words.
 function mccCustomText(x, name, when, who) { return (name || x.name || 'Promotion') + (when || who ? ' (' + [when, who].filter(Boolean).join(', ') + ')' : '') + '\n' + (x.lines || []).filter(l => String(l.text || '').trim()).map(l => (l.label ? l.label + ': ' : '') + String(l.text).trim()).join('\n'); }
+// ── promotion library (per Isaac, Dec 10: his library mockup "would almost replace our promotions table") ──
+// Each promotion carries, on top of its service and shape: its own initial and regular price, the reason the second
+// service is included, a goal, three hooks to test and the problem paragraph of the primary text. The words below are
+// the ones in Isaac's library (Dec 10), by what the promotion is about; Mole has none yet, so it starts empty.
+// Anything typed over them is saved with the year as deals: { '<deal id>': { price, reg, reason, goal, h0, h1, h2, problem } }.
+const MCC_THEMES = {
+  rodent: { reason: 'It is rodent season', goal: 'recurring plans',
+    hooks: ['A mouse only needs a gap the width of a pencil to get into your house.', 'Scratching in the walls at night? That is not the house settling.', 'The best time to deal with mice is before you see one.'],
+    problem: 'That is a quarter inch. The corner of a garage door. The hole where the gas line comes in. When the temperature drops, they go looking for one.' },
+  termite: { reason: 'Termites stay active all winter here', goal: 'open the termite plan',
+    hooks: ['When did someone last check your home for termites?', 'In [City], pests do not take a winter off.', 'The pest problem you cannot see is the one that costs the most.'],
+    problem: 'In [City] it never gets cold enough to slow pests down. Ants, roaches and termites stay active all year.' },
+  mosquito: { reason: 'Mosquito season starts early', goal: 'plans before peak season',
+    hooks: ['By the time you are getting bitten, you are already a generation behind.', 'Egg to biting mosquito in as little as 7 days.', 'This summer’s mosquitoes start in a plant saucer this spring.'],
+    problem: 'A mosquito goes from egg to biting adult in as little as 7 days. All it needs is a little standing water.' },
+  pest: { reason: '', goal: 'peak-season demand',
+    hooks: ['That one ant on your counter is not lost. It is a scout.', 'Spraying the ants you can see is why they keep coming back.', 'Ants, spiders, wasps. One visit.'],
+    problem: 'When it finds food, it lays a scent trail home and the rest of the colony follows it.' },
+};
+const MCC_DEAL_KEYS = ['price', 'reg', 'reason', 'goal', 'h0', 'h1', 'h2', 'problem'];
+// A promotion's fields as they read: what is being typed (draft), else what was saved, else what writes itself.
+// dflt is the written version of each, so a field put back to it is not stored.
+function mccDealFields(C, cid, code, draft) {
+  const sp = mccSpec(code), T = (sp && MCC_THEMES[sp.second || sp.lead]) || { reason: '', goal: '', hooks: [], problem: '' };
+  const own = ((C && C.deals) || {})[cid] || {}, d = draft || {};
+  const pick = (k) => d[k] != null ? d[k] : own[k] != null ? own[k] : null;
+  const num = (v, dflt) => { const s = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); return s === '' || !(Number(s) >= 0) ? dflt : Number(s); };
+  const dflt = { price: Number(C && C.price) || 0, reg: sp ? Math.max(0, Number(((C && C.reg) || {})[sp.lead]) || 0) : 0, reason: sp && sp.type === 'free' ? T.reason : '', goal: T.goal,
+    h0: T.hooks[0] || '', h1: T.hooks[1] || '', h2: T.hooks[2] || '', problem: T.problem };
+  const txt = (k) => { const v = pick(k); return String(v == null ? dflt[k] : v); };
+  return { price: num(pick('price'), dflt.price), reg: num(pick('reg'), dflt.reg), reason: txt('reason'), goal: txt('goal'), hooks: [txt('h0'), txt('h1'), txt('h2')], problem: txt('problem'), dflt };
+}
+// The calendar as one promotion sees it: its own initial price, and its own regular price for the lead service.
+function mccDealCal(C, code, f) { const sp = mccSpec(code), reg = Object.assign({}, C.reg); if (sp) reg[sp.lead] = f.reg;
+  return Object.assign({}, C, { price: f.price, reg, regular: sp && sp.lead === 'pest' ? f.reg : C.regular }); }
+// What the start-up is worth: the lead service's regular price, plus the included treatment's when it has one.
+function mccDealValue(C, code, f) { const sp = mccSpec(code); if (!sp || sp.type === 'bundle') return 0;
+  const b = sp.second ? Math.max(0, Number((C.reg || {})[sp.second]) || 0) : 0; return (f.reg > 0 ? f.reg : 0) + (f.reg > 0 ? b : 0); }
+// The offer line (Isaac's wording, Dec 10): "A full pest control and rodent treatment start-up: $448 of service, $39
+// to start your plan. It is rodent season: your rodent treatment is included on your first visit. Offer ends Dec 31."
+// The value is left out when there is no regular price to stand on. A bundled monthly rate keeps its own sentence.
+function mccOfferLine(C, code, f, ends) {
+  const sp = mccSpec(code); if (!sp) return '';
+  if (sp.type === 'bundle') { const l = mccAdCopy(mccDealCal(C, code, f), code, ends, '').find(x => x.k === 'offer'); return l ? l.text : ''; }
+  const L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null, V = mccDealValue(C, code, f), why = String(f.reason || '').trim().replace(/[.:]+$/, '');
+  return 'A full ' + L.plan + (S ? ' and ' + S.treat : '') + ' start-up: ' + (V > f.price ? _mccUsd(V) + ' of service, ' : '') + _mccUsd(f.price) + ' to start your plan.'
+    + (S ? ' ' + (why ? why + ': your ' : 'Your ') + S.treat + ' is included on your first visit.' : '') + (ends ? ' Offer ends ' + ends + '.' : '');
+}
+// Headline, description and button for the ad, and the primary text: first hook, the problem, what they get for what
+// they pay, the proof and the guarantee, then the deadline and the one thing to do.
+const MCC_BUTTON = 'Get Offer';
+function mccHeadLine(C, code, f) {
+  const sp = mccSpec(code); if (!sp) return '';
+  if (sp.type === 'bundle') { const l = mccAdCopy(mccDealCal(C, code, f), code, '', '').find(x => x.k === 'head'); return l ? l.text : ''; }
+  const L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null;
+  return L.name + (S ? ' + ' + S.name : sp.lead === 'termite' ? ' Inspection' : ' Control') + ' Start-Up: ' + _mccUsd(f.price);
+}
+function mccDescLine(C, code, f, ends) { const V = mccDealValue(C, code, f); return [V > f.price ? _mccUsd(V) + ' of service.' : '', ends ? 'Ends ' + ends + '.' : ''].filter(Boolean).join(' '); }
+function mccPrimaryText(C, code, f, ends) {
+  const sp = mccSpec(code); if (!sp) return '';
+  const V = mccDealValue(C, code, f), P = _mccUsd(f.price), mo = sp.type === 'bundle' ? mccAdCopy(mccDealCal(C, code, f), code, '', '').find(x => x.k === 'monthly') : null;
+  return [String(f.hooks[0] || '').trim(), String(f.problem || '').trim(),
+    mo ? mo.text : (V > f.price ? 'That is ' + _mccUsd(V) + ' of service. ' : '') + 'You start your plan for ' + P + '.',
+    MCC_PROOF + ' If covered pests come back between services, so do we, at no additional charge.',
+    (ends ? 'Offer ends ' + ends + '. ' : '') + 'Tap ' + MCC_BUTTON + '.'].filter(Boolean).join('\n\n');
+}
+// A promotion's place in time, for its chip on the library: [label, tone].
+function mccDealState(d, nowP, yearDiff, nextFrom) {
+  if (d.adhoc) return ['Launch now', 'accent']; if (d.loose) return ['Not scheduled', ''];
+  if (yearDiff) return [yearDiff > 0 ? 'Scheduled' : 'Ended', ''];
+  return d.from <= nowP && d.to >= nowP ? ['Live now', 'ok'] : d.to < nowP ? ['Ended', ''] : d.from === nextFrom ? ['Up next', 'accent'] : ['Scheduled', ''];
+}
 // The add-ons on a booking, by name (per Isaac, Dec 8: "include an add on column here too"). They come from the app's
 // own sales row for that FieldRoutes subscription: the add-ons sync writes every ticket-item line on it
 // (commission_split, kind 'addon'), whoever is credited; a row the sync has not split yet may still carry addon_names.
@@ -517,33 +598,59 @@ function mktgCalendarView() {
   // A hand-made promotion stays selected when it is placed on the calendar (its entry changes from loose to a run).
   const _selCustom = (/^custom:(.+)$/.exec(String(state._mccDeal || '')) || [])[1];
   const deal = deals.find(d => d.id === state._mccDeal) || (_selCustom && deals.find(d => d.custom && d.custom.id === _selCustom)) || deals.find(d => !d.adhoc && !d.loose && d.from <= nowP && d.to >= nowP) || deals.find(d => !d.adhoc && !d.loose) || deals[0] || null;
-  const copyCard = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-copy': '1' }, ...(() => {
-    const addPromo = () => { const id = 'p' + Date.now().toString(36); state._mccDeal = state._mccRename = 'custom:' + id;
-      edit(n => { n.custom = n.custom || []; n.custom.push({ id, name: 'New promotion', lines: MCC_CUSTOM_LINES.map(label => ({ label, text: '' })) }); }); };
-    const addBtn = canEdit ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', 'data-mcc-addpromo': '1', style: { borderColor: 'var(--border-2)' }, title: 'Build a promotion from a service, or write your own. It is added to the Promotions dropdowns on the calendar, where you pick the months it runs.', onclick: () => openBuild() }, '+ Add promotion') : null;
-    // Add promotion opens a builder (per Isaac, Dec 9): pick the service, the shape, and the second service when the
-    // shape has one. "Write my own" is the promotion typed by hand, as before.
-    const Bd = state._mccBuild || null, openBuild = () => { state._mccBuild = { lead: 'pest', type: 'free', second: 'rodent' }; mountApp(); };
-    const buildRow = (() => { if (!Bd || !canEdit) return null;
-      const fix = () => { const ok = (t, sec) => !!mccCode(t, Bd.lead, sec); if (Bd.type !== 'price' && !ok(Bd.type, Bd.second)) { const s2 = MCC_SERVICES.map(x => x[0]).find(c => ok(Bd.type, c)); if (s2) Bd.second = s2; else Bd.type = 'price'; } };
-      fix();
-      const pick = (id, val, opts, onSet, tip) => el('select', { 'data-mcc': id, class: 'rounded-md border cursor-pointer text-[11px]', title: tip, style: Object.assign({ padding: '0 8px', fontWeight: '600' }, BOX),
-        onchange: (e) => { onSet(e.target.value); fix(); mountApp(); } }, ...opts.map(o => el('option', { value: o[0], selected: o[0] === val }, o[1])));
-      const types = MCC_TYPES.filter(t => t[0] === 'price' || MCC_SERVICES.some(x => mccCode(t[0], Bd.lead, x[0])));
-      const seconds = MCC_SERVICES.filter(x => mccCode(Bd.type, Bd.lead, x[0])).map(x => [x[0], x[1]]);
-      const add = () => { const code = mccCode(Bd.type, Bd.lead, Bd.second); if (!code) return; state._mccBuild = null; state._mccRename = null;
-        const on = deals.find(d => d.code === code && !d.adhoc); state._mccDeal = on ? on.id : 'b:' + code;
-        if (on) mountApp(); else edit(n => { n.built = (n.built || []).filter(v => v !== code).concat(code); }); };
-      return el('div', { class: 'px-4 pb-3 flex items-center gap-2 flex-wrap', 'data-mcc-build': '1' },
-        pick('b_lead', Bd.lead, MCC_SERVICES.map(x => [x[0], x[1]]), (v) => { Bd.lead = v; }, 'The service this promotion is for'),
-        pick('b_type', Bd.type, types, (v) => { Bd.type = v; }, 'What the promotion gives'),
-        Bd.type === 'price' ? null : pick('b_second', Bd.second, seconds, (v) => { Bd.second = v; }, Bd.type === 'free' ? 'The service whose first treatment is free' : 'The service bundled with it'),
-        el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-buildadd': '1', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: add }, 'Add'),
-        el('button', { class: 'text-[11px] underline', 'data-mcc-own': '1', style: muted, title: 'A promotion with its own name and words, typed by hand', onclick: () => { state._mccBuild = null; addPromo(); } }, 'Write my own'),
-        el('button', { class: 'text-[11px] underline', style: muted, onclick: () => { state._mccBuild = null; mountApp(); } }, 'Cancel')); })();
-    if (!deal) return [el('div', { class: 'p-4 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Promotions'), el('span', { class: 'text-[11px] flex-1', style: muted }, 'No promotions on the calendar yet.'), addBtn), buildRow];
-    // The name is changed in place (per Isaac, Dec 9): the pencil turns the dropdown into a box; Enter or clicking away
-    // keeps the name, Esc leaves it. The separate name row under the dropdown is gone.
+  // ── 3b. the promotion library and its builder (per Isaac, Dec 10: his library mockup "would almost replace our
+  // promotions table"; "we can get rid of the ad preview"; lead service is pest, rodent, mosquito, mole, termite) ──
+  // Every promotion is a card; the one picked opens in the builder under the cards. What is changed in the builder is
+  // held until Save, the service and what is included with it as well, so a click does not move the calendar.
+  const LIB = state._mccLib = state._mccLib || {};
+  const _nextFrom = Math.min(...deals.filter(d => !d.adhoc && !d.loose && d.from > nowP).map(d => d.from));
+  const chipOf = (d) => { const s = mccDealState(d, nowP, year - _nowD.getFullYear(), _nextFrom), c = s[1] === 'ok' ? 'var(--ok)' : s[1] === 'accent' ? 'var(--accent)' : 'var(--text-muted)';
+    // the stylesheet paints every chip the same grey, so the tint is set over it (as the focus cells are)
+    return tint(el('span', { class: 'chip', 'data-mcc-state': s[0], style: { alignSelf: 'flex-start', whiteSpace: 'nowrap', color: s[1] ? 'var(--text)' : 'var(--text-muted)' } }, s[0]), 'color-mix(in srgb, ' + c + ' ' + (s[1] ? 22 : 10) + '%, transparent)'); };
+  const cidOf = (d) => d.adhoc ? 'now:' + d.code : d.id;
+  const cap = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+  const sumOf = (d) => { const sp = d.custom ? null : mccSpec(d.code); if (!sp) return ''; const f = mccDealFields(C, cidOf(d), d.code), L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null;
+    return cap(L.plan) + (S ? ' + ' + (sp.type === 'bundle' ? S.plan : S.treat) : '') + ' · ' + (sp.type === 'bundle' ? _mccUsd(L.mo + S.add) + ' a month' : _mccUsd(f.price)); };
+  const clip = (text, what) => { try { navigator.clipboard.writeText(text).then(() => toast(what + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } };
+  const addPromo = () => { const id = 'p' + Date.now().toString(36); state._mccDeal = state._mccRename = 'custom:' + id;
+    edit(n => { n.custom = n.custom || []; n.custom.push({ id, name: 'New promotion', lines: MCC_CUSTOM_LINES.map(label => ({ label, text: '' })) }); }); };
+  // New promotion: pick the service, the shape, and the second service when the shape has one (per Isaac, Dec 9).
+  // "Write my own" is the promotion typed by hand.
+  const Bd = state._mccBuild || null, openBuild = () => { state._mccBuild = { lead: 'pest', type: 'free', second: 'rodent' }; mountApp(); };
+  const addBtn = canEdit ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-addpromo': '1', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, title: 'Build a promotion from a service, or write your own. It is added to the Promotions dropdowns on the calendar, where you pick the months it runs.', onclick: () => openBuild() }, 'New promotion') : null;
+  const buildRow = (() => { if (!Bd || !canEdit) return null;
+    const fix = () => { const ok = (t, sec) => !!mccCode(t, Bd.lead, sec); if (Bd.type !== 'price' && !ok(Bd.type, Bd.second)) { const s2 = MCC_SERVICES.map(x => x[0]).find(c => ok(Bd.type, c)); if (s2) Bd.second = s2; else Bd.type = 'price'; } };
+    fix();
+    const pick = (id, val, opts, onSet, tip) => el('select', { 'data-mcc': id, class: 'rounded-md border cursor-pointer text-[11px]', title: tip, style: Object.assign({ padding: '0 8px', fontWeight: '600' }, BOX),
+      onchange: (e) => { onSet(e.target.value); fix(); mountApp(); } }, ...opts.map(o => el('option', { value: o[0], selected: o[0] === val }, o[1])));
+    const types = MCC_TYPES.filter(t => t[0] === 'price' || MCC_SERVICES.some(x => mccCode(t[0], Bd.lead, x[0])));
+    const seconds = MCC_SERVICES.filter(x => mccCode(Bd.type, Bd.lead, x[0])).map(x => [x[0], x[1]]);
+    const add = () => { const code = mccCode(Bd.type, Bd.lead, Bd.second); if (!code) return; state._mccBuild = null; state._mccRename = null;
+      const on = deals.find(d => d.code === code && !d.adhoc); state._mccDeal = on ? on.id : 'b:' + code;
+      if (on) mountApp(); else edit(n => { n.built = (n.built || []).filter(v => v !== code).concat(code); }); };
+    return el('div', { class: 'flex items-center gap-2 flex-wrap', 'data-mcc-build': '1' },
+      pick('b_lead', Bd.lead, MCC_SERVICES.map(x => [x[0], x[1]]), (v) => { Bd.lead = v; }, 'The service this promotion is for'),
+      pick('b_type', Bd.type, types, (v) => { Bd.type = v; }, 'What the promotion gives'),
+      Bd.type === 'price' ? null : pick('b_second', Bd.second, seconds, (v) => { Bd.second = v; }, Bd.type === 'free' ? 'The service whose first treatment is free' : 'The service bundled with it'),
+      el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-buildadd': '1', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: add }, 'Add'),
+      el('button', { class: 'text-[11px] underline', 'data-mcc-own': '1', style: muted, title: 'A promotion with its own name and words, typed by hand', onclick: () => { state._mccBuild = null; addPromo(); } }, 'Write my own'),
+      el('button', { class: 'text-[11px] underline', style: muted, onclick: () => { state._mccBuild = null; mountApp(); } }, 'Cancel')); })();
+  const libCard = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-mcc-lib': '1' },
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Promotion library'), el('span', { class: 'flex-1' }), addBtn),
+    buildRow,
+    deals.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '10px' } },
+      ...deals.map(d => { const on = deal && d.id === deal.id, sum = sumOf(d), runs = d.loose ? '' : runsOf(d);
+        return el('button', { type: 'button', 'data-mcc-card': d.id, class: 'rounded-lg border flex flex-col', title: 'Open ' + d.name + ' in the builder',
+          style: { font: 'inherit', textAlign: 'left', cursor: 'pointer', gap: '6px', padding: '12px', minWidth: '0', borderColor: on ? 'var(--text)' : 'var(--border)', background: 'var(--card)', color: 'var(--text)', boxShadow: on ? 'inset 0 0 0 1px var(--text)' : 'none' },
+          onclick: () => { state._mccDeal = d.id; state._mccRename = null; mountApp(); } },
+          chipOf(d), el('span', { style: { fontSize: '14px', fontWeight: '800', lineHeight: '1.15' } }, d.name),
+          runs ? el('span', { style: Object.assign({ fontSize: '11px' }, muted) }, runs) : null,
+          sum ? el('span', { style: { fontSize: '12px' } }, sum) : null); }))
+      : el('div', { class: 'text-[11px]', style: muted }, 'No promotions on the calendar yet.'));
+
+  const builderCard = !deal ? null : el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-copy': '1' }, ...(() => {
+    // The name is changed in place (per Isaac, Dec 9): the pencil turns it into a box; Enter or clicking away keeps
+    // the name, Esc leaves it.
     const canRename = canEdit && !deal.adhoc, renaming = canRename && state._mccRename === deal.id;
     const setName = (v) => { if (deal.custom) { const k = (C.custom || []).indexOf(deal.custom); edit(n => { n.custom[k].name = v; }); }
       else edit(n => { n.names = n.names || {}; if (!v || v === deal.auto) delete n.names[deal.id]; else n.names[deal.id] = v; }); };
@@ -556,23 +663,22 @@ function mktgCalendarView() {
     const dup = (ls) => { const id = 'p' + Date.now().toString(36); state._mccDeal = state._mccRename = 'custom:' + id;
       edit(n => { n.custom = n.custom || []; n.custom.push({ id, name: deal.name + ' copy', lines: ls.filter(l => l.label || l.text).map(l => ({ label: l.label, text: l.text })) }); }); };
     const HB = 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold';
-    const headRow = (all, ls, extra) => el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Promotions'),
-      renaming ? renameBox() : el('select', { 'data-mcc': 'deal', class: 'rounded-md border cursor-pointer', title: 'Pick a promotion', style: PICK,
-        onchange: (e) => { state._mccDeal = e.target.value; state._mccRename = null; mountApp(); } },
-        ...deals.map(d => el('option', { value: d.id, selected: d.id === deal.id }, optLabel(d)))),
-      canRename && !renaming ? el('button', { 'data-mcc-rename': '1', title: 'Rename this promotion', style: Object.assign({ fontSize: '13px', lineHeight: '1', marginLeft: '-6px' }, muted), onclick: () => { state._mccRename = deal.id; mountApp(); } }, '\u270E') : null,
+    const headRow = (allFn, lsFn, extra) => el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' },
+      el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Builder'),
+      renaming ? renameBox() : el('h3', { class: 'text-base font-bold', 'data-mcc-dealname': '1' }, deal.name),
+      canRename && !renaming ? el('button', { 'data-mcc-rename': '1', title: 'Rename this promotion', style: Object.assign({ fontSize: '13px', lineHeight: '1', marginLeft: '-6px' }, muted), onclick: () => { state._mccRename = deal.id; mountApp(); } }, '✎') : null,
       canRename && !renaming && !deal.custom && (C.names || {})[deal.id] ? el('button', { class: 'text-[10px] underline', 'data-mcc-namereset': '1', style: muted, title: 'Back to ' + deal.auto, onclick: () => edit(n => { if (n.names) delete n.names[deal.id]; }) }, 'Reset name') : null,
-      el('span', { class: 'flex-1 whitespace-nowrap', 'data-mcc-runs': '1', style: Object.assign({ fontSize: '11px' }, muted) }, runsOf(deal)), addBtn,
-      canEdit ? el('button', { class: HB, 'data-mcc-dup': '1', style: { borderColor: 'var(--border-2)' }, title: 'Make a copy of this promotion that you can rename and reword', onclick: () => dup(ls) }, 'Duplicate') : null,
-      extra || null,
-      el('button', { class: HB, 'data-mcc-copyall': '1', style: { borderColor: 'var(--border-2)' }, title: 'Copy every line for this deal',
-        onclick: () => { try { navigator.clipboard.writeText(all).then(() => toast(deal.name + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } } }, 'Copy deal'));
+      chipOf(deal),
+      el('span', { class: 'flex-1 whitespace-nowrap', 'data-mcc-runs': '1', style: Object.assign({ fontSize: '11px' }, muted) }, deal.loose ? '' : runsOf(deal)),
+      canEdit ? el('button', { class: HB, 'data-mcc-dup': '1', style: { borderColor: 'var(--border-2)' }, title: 'Make a copy of this promotion that you can rename and reword', onclick: () => dup(lsFn()) }, 'Duplicate') : null,
+      el('button', { class: HB, 'data-mcc-copyall': '1', style: { borderColor: 'var(--border-2)' }, title: 'Copy everything for this promotion', onclick: () => clip(allFn(), deal.name) }, 'Copy all'),
+      ...[].concat(extra || []));
     // ── a promotion made by hand: its name and its lines are typed here; where and when it runs is set on the calendar ──
     if (deal.custom) { const x = deal.custom, k = (C.custom || []).indexOf(x), set = (fn) => edit(n => { fn(n.custom[k]); });
-      // Typed words are held until Save (per Isaac, Dec 9), the same as a calendar deal: one Save at the top keeps every
-      // line and label; Enter does the same. Adding or removing a line keeps what was typed first.
+      // Typed words are held until Save (per Isaac, Dec 9): one Save at the top keeps every line and label; Enter does
+      // the same. Adding or removing a line keeps what was typed first.
       const CD = state._mccDraft = state._mccDraft || {}, dr = CD['custom:' + x.id] = CD['custom:' + x.id] || {};
-      const shown = x.lines.map((l, i) => ({ label: dr['l' + i] != null ? dr['l' + i] : l.label, text: dr['t' + i] != null ? dr['t' + i] : l.text }));
+      const shownNow = () => x.lines.map((l, i) => ({ label: dr['l' + i] != null ? dr['l' + i] : l.label, text: dr['t' + i] != null ? dr['t' + i] : l.text })), shown = shownNow();
       const keep = (c) => { Object.keys(dr).forEach(key => { const i = Number(key.slice(1)); if (c.lines[i]) c.lines[i][key[0] === 't' ? 'text' : 'label'] = String(dr[key]).trim(); delete dr[key]; }); };
       const saveC = () => { if (Object.keys(dr).length) set(keep); };
       const saveBtnC = canEdit ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-saveall': '1', title: 'Keep every line as typed', style: { background: 'var(--accent)', color: 'var(--accent-text)', display: Object.keys(dr).length ? '' : 'none' }, onclick: saveC }, 'Save') : null;
@@ -585,50 +691,111 @@ function mktgCalendarView() {
       const delBtn = el('button', { class: 'text-[11px] underline', 'data-mcc-delpromo': '1', style: muted, title: 'Delete this promotion', onclick: () => { const used = C.promo.std.concat(C.promo.warm).filter(v => v === 'c:' + x.id).length;
         if (!window.confirm('Delete "' + (x.name || 'this promotion') + '"? Its lines go with it' + (used ? ', and it comes off the ' + used + ' calendar slot' + (used === 1 ? '' : 's') + ' it is on.' : '.'))) return; state._mccDeal = null;
         edit(n => { n.custom.splice(k, 1); ['std', 'warm'].forEach(g => { n.promo[g] = n.promo[g].map(v => v === 'c:' + x.id ? '' : v); }); }); } }, 'Delete promotion');
-      return [headRow(mccCustomText(Object.assign({}, x, { lines: shown }), deal.name, whenOf(deal), deal.loose ? '' : deal.who), shown, saveBtnC), buildRow,
+      return [headRow(() => mccCustomText(Object.assign({}, x, { lines: shownNow() }), deal.name, whenOf(deal), deal.loose ? '' : deal.who), shownNow, saveBtnC),
         el('table', { class: 'w-full text-xs' }, el('tbody', {},
           ...x.lines.map((l, i) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
             el('td', { class: 'py-2 align-top', style: { paddingLeft: '16px', paddingRight: '10px', width: '170px' } }, canEdit
               ? el('input', { type: 'text', value: shown[i].label, 'data-mcc': 'cl' + i, placeholder: 'Line', class: 'rounded-md', style: { width: '100%', border: '1px solid transparent', background: 'transparent', color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600', letterSpacing: '.08em', textTransform: 'uppercase', padding: '2px 4px', margin: '-2px -4px' }, oninput: typed('l' + i, l.label), onkeydown: onEnter })
               : el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, l.label)),
             el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, ta(i, 'Type this line')),
-            el('td', { class: 'py-2 align-top text-right', style: { width: '50px', paddingRight: '16px' } }, canEdit ? el('button', { class: 'px-1', style: Object.assign({ fontSize: '11px' }, subtle), title: 'Remove this line', onclick: () => set(c => { keep(c); c.lines.splice(i, 1); }) }, '\u2715') : null))),
+            el('td', { class: 'py-2 align-top text-right', style: { width: '50px', paddingRight: '16px' } }, canEdit ? el('button', { class: 'px-1', style: Object.assign({ fontSize: '11px' }, subtle), title: 'Remove this line', onclick: () => set(c => { keep(c); c.lines.splice(i, 1); }) }, '✕') : null))),
           canEdit ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-4 py-2', colspan: 3, 'data-mcc-custom': x.id }, el('span', { class: 'flex items-center' }, el('button', { class: 'text-[11px] font-semibold underline', 'data-mcc-addline': '1', style: { color: 'var(--accent)' }, onclick: () => set(c => { keep(c); c.lines.push({ label: '', text: '' }); }) }, '+ Add a line'), el('span', { class: 'flex-1' }), delBtn))) : null))]; }
+    // ── a promotion built from a service ──
+    const cid = cidOf(deal), draft = LIB[cid] = LIB[cid] || {}, sp0 = mccSpec(deal.code), shapeOff = !canEdit || !!deal.adhoc;
     const ends = deal.adhoc || deal.to == null ? '' : PER[deal.to][2], when = whenOf(deal);
-    // A launch-early deal keeps its edits by bundle, whichever market opened it.
-    const cid = deal.adhoc ? 'now:' + deal.code : deal.id, mine = (C.copy && C.copy[cid]) || {};
-    // Typing a line does not save it (per Isaac, Dec 8: "add a save feature here too and not just a reset"): the
-    // words are held as a draft until Save (or Enter). One Save at the top keeps every line typed (per Isaac, Dec 9);
-    // Reset on a line puts back the written one.
-    const D = state._mccDraft = state._mccDraft || {}, drafts = D[cid] = D[cid] || {};
-    const lines = mccAdCopy(C, deal.code, ends, deal.name).map(l => { const saved = mine[l.k] || '', draft = drafts[l.k];
-      const shown = draft != null ? draft : (saved || l.text);
-      return Object.assign({}, l, { auto: l.text, saved, text: shown, edited: !!saved, dirty: draft != null && draft.trim() !== (saved || l.text) }); });
-    const setLine = (k, v, auto) => { delete drafts[k]; edit(n => { n.copy = n.copy || {}; const L = n.copy[cid] = n.copy[cid] || {}; const t = String(v || '').trim();
-      if (!t || t === auto) delete L[k]; else L[k] = t; if (!Object.keys(L).length) delete n.copy[cid]; }); };
+    // The shape being built: a second service that cannot ride with the lead falls away, and a bundled rate that
+    // the pair does not have goes back to the free first treatment.
+    const shape = (c) => { if (!c.second || c.second === c.lead || !mccCode('free', c.lead, c.second)) { c.second = ''; c.type = 'price'; } else if (c.type !== 'bundle' || !mccCode('bundle', c.lead, c.second)) c.type = 'free'; return c; };
+    const cur = shape({ lead: draft.lead || sp0.lead, second: draft.second != null ? draft.second : sp0.second, type: draft.type || sp0.type });
+    const code = mccCode(cur.type, cur.lead, cur.second) || deal.code;
+    const setShape = (patch) => { shape(Object.assign(cur, patch)); ['lead', 'second', 'type'].forEach(k => { if (cur[k] === sp0[k]) delete draft[k]; else draft[k] = cur[k]; }); mountApp(); };
+    const calc = () => { const f = mccDealFields(C, cid, code, draft); return { f, offer: mccOfferLine(C, code, f, ends), value: mccDealValue(C, code, f), body: mccPrimaryText(C, code, f, ends), head: mccHeadLine(C, code, f), desc: mccDescLine(C, code, f, ends) }; };
+    const f0 = mccDealFields(C, cid, code), mine = (C.copy && C.copy[cid]) || {};
+    let K = calc();
+    const save = () => { const d = Object.assign({}, draft); if (!Object.keys(d).length) return; let nid = deal.id; delete LIB[cid];
+      edit(n => {
+        // A changed service moves with the promotion: the calendar slots it sits on (or its place in the dropdowns),
+        // and its name, typed lines and fields, unless the promotion it turned into already has its own.
+        if (!deal.adhoc && code !== deal.code) {
+          if (deal.from != null) {
+            ['std', 'warm'].forEach(g => { if (mccRuns(n.promo[g]).some(r => r.id === deal.code && r.from === deal.from && r.to === deal.to)) for (let i = deal.from; i <= deal.to; i++) n.promo[g][i] = code; });
+            const r = ['std', 'warm'].map(g => mccRuns(n.promo[g]).find(x => x.id === code && x.from <= deal.from && x.to >= deal.from)).find(Boolean); if (r) nid = code + ':' + r.from + ':' + r.to;
+          } else { n.built = (n.built || []).map(v => v === deal.code ? code : v).filter((v, i, a) => a.indexOf(v) === i); nid = 'b:' + code; }
+          if (nid !== deal.id) ['names', 'copy', 'deals'].forEach(k => { const o = n[k] = n[k] || {}; if (o[deal.id] != null && o[nid] == null) o[nid] = o[deal.id]; delete o[deal.id]; });
+        }
+        const key = deal.adhoc ? cid : nid; n.deals = n.deals || {};
+        const rec = Object.assign({}, n.deals[key]);
+        MCC_DEAL_KEYS.forEach(k => { if (d[k] == null) return; if (k === 'price' || k === 'reg') { const s = String(d[k]).replace(/[^0-9.]/g, ''); if (s === '' || !(Number(s) >= 0)) delete rec[k]; else rec[k] = Number(s); } else rec[k] = String(d[k]).trim(); });
+        const D = mccDealFields(n, '', code).dflt; MCC_DEAL_KEYS.forEach(k => { if (rec[k] === D[k]) delete rec[k]; });
+        if (Object.keys(rec).length) n.deals[key] = rec; else delete n.deals[key];
+        const typed = Object.keys(d).filter(k => /^cp_/.test(k));
+        if (typed.length) { const autos = mccAdCopy(mccDealCal(n, code, mccDealFields(n, key, code)), code, ends, deal.name); n.copy = n.copy || {}; const L = n.copy[key] = n.copy[key] || {};
+          typed.forEach(k => { const lk = k.slice(3), a = (autos.find(l => l.k === lk) || {}).text, t = String(d[k] || '').trim(); if (!t || t === a) delete L[lk]; else L[lk] = t; }); if (!Object.keys(L).length) delete n.copy[key]; }
+      });
+      state._mccDeal = deal.adhoc ? deal.id : nid; };
+    const saveBtn = canEdit ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-saveall': '1', style: { background: 'var(--accent)', color: 'var(--accent-text)', display: Object.keys(draft).length ? '' : 'none' }, onclick: save }, 'Save') : null;
+    const undoBtn = canEdit ? el('button', { class: 'text-[11px] underline', 'data-mcc-undo': '1', style: Object.assign({ display: Object.keys(draft).length ? '' : 'none' }, muted), onclick: () => { delete LIB[cid]; mountApp(); } }, 'Cancel') : null;
+    const LBL = (t) => el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, t);
+    const BOX2 = { borderRadius: '8px', background: 'var(--card-2)', padding: '10px 12px', fontSize: '13px', lineHeight: '1.45', whiteSpace: 'pre-wrap' };
+    const offerN = el('div', { 'data-mcc-offer': '1', style: BOX2 }, K.offer);
+    const valueN = tint(el('span', { class: 'chip', 'data-mcc-value': '1', style: { color: 'var(--text)', display: K.value > K.f.price ? '' : 'none' } }, _mccUsd(K.value) + ' of service'), 'color-mix(in srgb, var(--ok) 22%, transparent)');
+    const goalN = el('span', { style: Object.assign({ fontSize: '12px' }, muted) }, K.f.goal.trim() ? 'Goal: ' + K.f.goal.trim() : '');
+    const bodyN = el('div', { 'data-mcc-body': '1', style: BOX2 }, K.body), headN = el('span', { style: { flex: '1 1 auto', fontSize: '13px', fontWeight: '700' } }, K.head), descN = el('span', { style: { flex: '1 1 auto', fontSize: '13px' } }, K.desc || '—');
+    const refresh = () => { K = calc(); offerN.textContent = K.offer; valueN.textContent = _mccUsd(K.value) + ' of service'; valueN.style.display = K.value > K.f.price ? '' : 'none'; goalN.textContent = K.f.goal.trim() ? 'Goal: ' + K.f.goal.trim() : '';
+      bodyN.textContent = K.body; headN.textContent = K.head; descN.textContent = K.desc || '—'; const on = Object.keys(draft).length ? '' : 'none'; if (saveBtn) saveBtn.style.display = on; if (undoBtn) undoBtn.style.display = on; };
+    const setD = (k, v, was) => { if (String(v).trim() === String(was == null ? '' : was)) delete draft[k]; else draft[k] = v; refresh(); };
+    const onEnter = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (Object.keys(draft).length) save(); else e.target.blur(); } };
+    const inp = (k, val, was, ph, numeric) => canEdit
+      ? el('input', Object.assign({ type: 'text', value: val, placeholder: ph || '', 'data-mcc': 'lib_' + k, class: 'rounded-md border px-2 py-1 text-[12px]', style: Object.assign({ width: '100%' }, BOX), oninput: (e) => setD(k, e.target.value, was), onkeydown: onEnter }, numeric ? { inputmode: 'decimal' } : {}))
+      : el('span', { class: 'text-[12px] font-semibold' }, val || '—');
+    const field = (label, node) => el('label', { class: 'flex flex-col gap-1', style: { minWidth: '0' } }, LBL(label), node);
     const fit = (t) => { t.style.height = 'auto'; t.style.height = Math.max(22, t.scrollHeight) + 'px'; };
-    const resetBtn = {};   // line → its Reset, shown the moment the words differ from the written line
-    const saveAll = () => { const ks = Object.keys(drafts); if (!ks.length) return; const typed = Object.assign({}, drafts); ks.forEach(k => { delete drafts[k]; });
-      edit(n => { n.copy = n.copy || {}; const L = n.copy[cid] = n.copy[cid] || {}; ks.forEach(k => { const a = (lines.find(l => l.k === k) || {}).auto, t = String(typed[k] || '').trim(); if (!t || t === a) delete L[k]; else L[k] = t; }); if (!Object.keys(L).length) delete n.copy[cid]; }); };
-    const saveBtn = canEdit ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-saveall': '1', title: 'Keep every line as typed', style: { background: 'var(--accent)', color: 'var(--accent-text)', display: lines.some(l => l.dirty) ? '' : 'none' }, onclick: saveAll }, 'Save') : null;
-    const cell = (l) => { if (!canEdit) return el('div', { class: 'text-[12px]' }, l.text);
-      const t = el('textarea', { rows: 1, 'data-mcc': 'cp_' + l.k, title: 'Click to edit, then Save (or press Enter)', class: 'rounded-md text-[12px]',
-        style: { display: 'block', width: '100%', resize: 'none', overflow: 'hidden', padding: '2px 6px', margin: '-2px -6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12px', lineHeight: '1.45' },
-        oninput: (e) => { fit(e.target); const v = e.target.value, same = v.trim() === (l.saved || l.auto); if (same) delete drafts[l.k]; else drafts[l.k] = v; if (saveBtn) saveBtn.style.display = Object.keys(drafts).length ? '' : 'none'; const r = resetBtn[l.k]; if (r) r.style.display = same && !l.edited ? 'none' : ''; },
-        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (Object.keys(drafts).length) saveAll(); else e.target.blur(); } } });
-      t.value = l.text; setTimeout(() => fit(t), 0); return t; };
-    const all = deal.name + ' (' + [when, deal.who].filter(Boolean).join(', ') + ')\n' + lines.map(l => l.label + ': ' + l.text).join('\n');
-    return [headRow(all, lines, saveBtn), buildRow,
-      el('table', { class: 'w-full text-xs' }, el('tbody', {}, ...lines.map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        el('td', { class: 'py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap align-top', style: Object.assign({ paddingLeft: '16px', paddingRight: '16px', width: '150px' }, muted) }, l.label),
-        el('td', { class: 'py-2 text-[12px]', style: { paddingRight: '10px' } }, cell(l)),
-        // An edited line says so and can be put back to the written one.
-        el('td', { class: 'py-2 align-top whitespace-nowrap text-right', style: { width: '64px', paddingRight: '16px' } }, canEdit ? el('span', { class: 'inline-flex items-center gap-2' },
-          (resetBtn[l.k] = el('button', { class: 'text-[10px] underline', 'data-mcc-reset': l.k, style: Object.assign({ display: l.edited || l.dirty ? '' : 'none' }, muted), title: 'Back to: ' + l.auto, onclick: () => setLine(l.k, '', l.auto) }, 'Reset'))) : null))),
-        // A built promotion that is not on the calendar can be deleted; one that is on it comes off the calendar first.
-        deal.built && canEdit ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-4 py-2 text-right', colspan: 3 },
-          el('button', { class: 'text-[11px] underline', 'data-mcc-delbuilt': '1', style: muted, title: 'Take this promotion out of the Promotions dropdowns', onclick: () => { state._mccDeal = null;
-            edit(n => { n.built = (n.built || []).filter(v => v !== deal.code); if (n.names) delete n.names[deal.id]; if (n.copy) delete n.copy[deal.id]; }); } }, 'Delete promotion'))) : null))]; })());
+    const area = (k, val, was, ph) => { if (!canEdit) return el('div', { class: 'text-[12px]', style: { flex: '1 1 auto', whiteSpace: 'pre-wrap' } }, val || '—');
+      const t = el('textarea', { rows: 1, 'data-mcc': 'lib_' + k, placeholder: ph || '', class: 'rounded-md text-[12px]', style: { display: 'block', flex: '1 1 auto', width: '100%', minWidth: '0', resize: 'none', overflow: 'hidden', padding: '2px 6px', border: '1px solid transparent', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: '12.5px', lineHeight: '1.4' },
+        oninput: (e) => { fit(e.target); setD(k, e.target.value, was); }, onkeydown: onEnter });
+      t.value = val; setTimeout(() => fit(t), 0); return t; };
+    const segBtn = (on, label, onPick, off) => el('button', { type: 'button', disabled: off && !on ? 'disabled' : false, class: 'px-2.5 py-1 text-[11px] font-semibold', style: Object.assign({ borderRight: '1px solid var(--border)' }, on ? { background: 'var(--text)', color: 'var(--card)' } : { color: off ? 'var(--text-subtle)' : 'var(--text)', cursor: off ? 'default' : 'pointer' }), onclick: () => { if (!on && !off) onPick(); } }, label);
+    const seg = (id, btns) => el('span', { class: 'inline-flex flex-wrap rounded-lg border overflow-hidden', 'data-mcc-seg': id, style: { borderColor: 'var(--border-2)', alignSelf: 'flex-start' } }, ...btns);
+    const ORDER = ['pest', 'rodent', 'mosquito', 'mole', 'termite'];   // per Isaac, Dec 10
+    const row = (...kids) => el('div', { class: 'flex items-center gap-2 rounded-lg border', style: { borderColor: 'var(--border)', padding: '8px 10px' } }, ...kids);
+    const cbtn = (getText, what) => el('button', { type: 'button', class: 'rounded-lg border px-2 py-1 text-[10px] font-semibold', style: { borderColor: 'var(--border-2)', flex: 'none' }, onclick: () => clip(getText(), what) }, 'Copy');
+    const shown = (k) => draft[k] != null ? draft[k] : null;
+    const left = el('div', { class: 'flex flex-col gap-3', style: { minWidth: '0' } },
+      el('div', { class: 'flex flex-col gap-1' }, LBL('Lead service'), seg('lead', ORDER.map(c => segBtn(cur.lead === c, mccService(c).name, () => setShape({ lead: c }), shapeOff)))),
+      el('div', { class: 'flex flex-col gap-1' }, LBL('Included on first visit'), seg('second', [segBtn(!cur.second, 'Nothing extra', () => setShape({ second: '' }), shapeOff)].concat(ORDER.filter(c => c !== cur.lead).map(c => segBtn(cur.second === c, cap(mccService(c).treat), () => setShape({ second: c, type: cur.type === 'bundle' ? 'bundle' : 'free' }), shapeOff))))),
+      cur.second && mccCode('bundle', cur.lead, cur.second) ? el('div', { class: 'flex flex-col gap-1' }, LBL('How it is offered'), seg('type', [segBtn(cur.type === 'free', 'Free on first visit', () => setShape({ type: 'free' }), shapeOff), segBtn(cur.type === 'bundle', 'Bundled monthly rate', () => setShape({ type: 'bundle' }), shapeOff)])) : null,
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' } },
+        field('Initial price ($)', inp('price', shown('price') != null ? shown('price') : String(K.f.price), String(f0.price), String(K.f.dflt.price), true)),
+        field('Regular price ($)', inp('reg', shown('reg') != null ? shown('reg') : (K.f.reg ? String(K.f.reg) : ''), f0.reg ? String(f0.reg) : '', K.f.dflt.reg ? String(K.f.dflt.reg) : '—', true)),
+        cur.type === 'free' ? field('Reason it is included', inp('reason', K.f.reason, f0.reason, K.f.dflt.reason)) : null,
+        field('Goal', inp('goal', K.f.goal, f0.goal, K.f.dflt.goal)),
+        field('Offer ends', el('span', { class: 'text-[12px] font-semibold', style: { padding: '4px 0' } }, ends || '—'))),
+      el('div', { class: 'flex flex-col gap-1' }, el('div', { class: 'flex items-center gap-2' }, LBL('Offer line'), el('span', { class: 'flex-1' }), cbtn(() => calc().offer, 'Offer line')), offerN,
+        el('div', { class: 'flex items-center gap-2 flex-wrap' }, valueN, goalN)));
+    const TABS = [['hooks', 'Hooks'], ['body', 'Body'], ['head', 'Headline'], ['lines', 'More lines']], tab = TABS.some(t => t[0] === state._mccTab) ? state._mccTab : 'hooks';
+    const tabBar = el('div', { class: 'flex gap-4', style: { borderBottom: '1px solid var(--border)' } }, ...TABS.map(t => el('button', { type: 'button', 'data-mcc-tab': t[0], class: 'text-[12px] font-bold', style: { padding: '6px 0', color: tab === t[0] ? 'var(--text)' : 'var(--text-muted)', boxShadow: tab === t[0] ? 'inset 0 -2px 0 var(--accent)' : 'none' }, onclick: () => { state._mccTab = t[0]; mountApp(); } }, t[1])));
+    const resetTo = (k, was) => canEdit && (draft[k] != null ? String(draft[k]).trim() : String(was)) !== K.f.dflt[k] ? el('button', { class: 'text-[10px] underline', 'data-mcc-reset': k, style: Object.assign({ flex: 'none' }, muted), title: 'Back to: ' + (K.f.dflt[k] || 'empty'), onclick: () => { if (K.f.dflt[k] === String(was)) delete draft[k]; else draft[k] = K.f.dflt[k]; mountApp(); } }, 'Reset') : null;
+    // The lines the calendar already wrote for each promotion stay under "More lines", with anything typed over them.
+    // The old headline and offer sentence only show where one was typed over, now that the builder writes both.
+    const lines = mccAdCopy(mccDealCal(C, code, K.f), code, ends, deal.name).filter(l => (l.k !== 'head' && l.k !== 'offer') || mine[l.k]).map(l => Object.assign({}, l, { auto: l.text, saved: mine[l.k] || '', text: draft['cp_' + l.k] != null ? draft['cp_' + l.k] : (mine[l.k] || l.text) }));
+    const resetLine = (l) => { delete draft['cp_' + l.k]; edit(n => { const L = n.copy && n.copy[cid]; if (!L) return; delete L[l.k]; if (!Object.keys(L).length) delete n.copy[cid]; }); };
+    const pane = tab === 'hooks' ? [0, 1, 2].map(i => row(el('span', { class: 'font-display', style: { fontSize: '18px', width: '16px', flex: 'none' } }, String(i + 1)), area('h' + i, K.f.hooks[i], f0.hooks[i], 'Hook ' + (i + 1)), resetTo('h' + i, f0.hooks[i]), cbtn(() => calc().f.hooks[i].trim(), 'Hook ' + (i + 1))))
+      : tab === 'body' ? [el('div', { class: 'flex flex-col gap-1' }, el('div', { class: 'flex items-center gap-2' }, LBL('Problem'), el('span', { class: 'flex-1' }), resetTo('problem', f0.problem)), row(area('problem', K.f.problem, f0.problem, 'What the first hook leads into'))),
+          el('div', { class: 'flex flex-col gap-1' }, el('div', { class: 'flex items-center gap-2' }, LBL('Primary text'), el('span', { class: 'flex-1' }), cbtn(() => calc().body, 'Primary text')), bodyN)]
+      : tab === 'head' ? [row(el('span', { style: { width: '84px', flex: 'none' } }, LBL('Headline')), headN, cbtn(() => calc().head, 'Headline')), row(el('span', { style: { width: '84px', flex: 'none' } }, LBL('Description')), descN, cbtn(() => calc().desc, 'Description')),
+          row(el('span', { style: { width: '84px', flex: 'none' } }, LBL('Button')), el('span', { style: { flex: '1 1 auto', fontSize: '13px' } }, MCC_BUTTON), cbtn(() => MCC_BUTTON, 'Button'))]
+      : lines.map(l => row(el('span', { style: { width: '84px', flex: 'none' } }, LBL(l.label)), area('cp_' + l.k, l.text, l.saved || l.auto),
+          canEdit && l.saved ? el('button', { class: 'text-[10px] underline', 'data-mcc-reset': l.k, style: Object.assign({ flex: 'none' }, muted), title: 'Back to: ' + l.auto, onclick: () => resetLine(l) }, 'Reset') : null, cbtn(() => String(draft['cp_' + l.k] != null ? draft['cp_' + l.k] : l.text).trim(), l.label)));
+    const right = el('div', { class: 'flex flex-col gap-2', 'data-mcc-pane': tab, style: { minWidth: '0' } }, tabBar, ...pane);
+    const allText = () => { const k = calc(); return deal.name + ' (' + [when, deal.who].filter(Boolean).join(', ') + ')\nOffer: ' + k.offer + '\n' + k.f.hooks.map((h, i) => h.trim() ? 'Hook ' + (i + 1) + ': ' + h.trim() : '').filter(Boolean).join('\n')
+      + '\n\nPrimary text:\n' + k.body + '\n\nHeadline: ' + k.head + (k.desc ? '\nDescription: ' + k.desc : '') + '\nButton: ' + MCC_BUTTON; };
+    const allLines = () => { const k = calc(); return [{ label: 'Offer', text: k.offer }].concat(k.f.hooks.map((h, i) => ({ label: h.trim() ? 'Hook ' + (i + 1) : '', text: h.trim() })), [{ label: 'Primary text', text: k.body }, { label: 'Headline', text: k.head }, { label: k.desc ? 'Description' : '', text: k.desc }, { label: 'Button', text: MCC_BUTTON }]); };
+    return [headRow(allText, allLines, [undoBtn, saveBtn]),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', padding: '4px 16px 16px' } }, left, right),
+      // A built promotion that is not on the calendar can be deleted; one that is on it comes off the calendar first.
+      deal.built && canEdit ? el('div', { class: 'px-4 py-2 text-right', style: { borderTop: '1px solid var(--border)' } },
+        el('button', { class: 'text-[11px] underline', 'data-mcc-delbuilt': '1', style: muted, title: 'Take this promotion out of the library and the Promotions dropdowns', onclick: () => { state._mccDeal = null; delete LIB[cid];
+          edit(n => { n.built = (n.built || []).filter(v => v !== deal.code); ['names', 'copy', 'deals'].forEach(k => { if (n[k]) delete n[k][deal.id]; }); }); } }, 'Delete promotion')) : null]; })());
 
   // ── 4. weather triggers: each market's next 7 days, and whether the weather is ahead of the calendar ──
   const wxCard = (() => {
@@ -701,5 +868,5 @@ function mktgCalendarView() {
         el('tbody', {}, ...named.map(rowOf)))));
   })();
 
-  return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, head, grid, wxCard, copyCard);
+  return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, head, grid, libCard, builderCard, wxCard);
 }
