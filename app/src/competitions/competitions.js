@@ -1513,11 +1513,17 @@ function officeCompsLiveCard() {
   const picks = Object.assign({}, saved, state._dashComp || {});
   const pill = (t, bg, fg) => el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: bg || '#FFFFFF', color: fg || '#1d1d1d' }, MONO) }, t);
   const go = (d, sel, landing) => { state._ocBack = state.view; state.view = 'nrla'; state._compsRepTypeTab = 'Office Staff'; state._ocDept = d; state._compsOfficeSel = sel; state._compsLanding = landing; state._compsDirect = landing === false; mountApp(); };
-  const shell = (d, key, color, title, onclick, kids, picker) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex' } },
+  // Every competition's card is the same height, so picking another one in the corner does not move the page (per
+  // Isaac, Dec 11 2026: "i want to make sure theyre the same size in height. Inside sales league is larger than RIDDMAS").
+  // The height is the tallest card's (the League); the last line of a shorter card sits at the foot.
+  const CARD_H = (typeof window !== 'undefined' && window.innerWidth < 640 ? 232 : 208) + 'px';
+  const shell = (d, key, color, title, onclick, kids, picker) => { kids = kids.filter(Boolean); const last = kids[kids.length - 1]; if (last && kids.length > 2 && last.style) last.style.marginTop = 'auto';
+    return _shell(d, key, color, title, onclick, kids, picker); };
+  const _shell = (d, key, color, title, onclick, kids, picker) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex' } },
     el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', title, onclick,
-      style: { flex: '1 1 auto', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
+      style: { flex: '1 1 auto', minHeight: CARD_H, padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
     picker);
-  const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '150px', minHeight: '26px' } }, ...left,
+  const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: '26px' } }, ...left,
     admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, d === 'loy' ? 'Loyalty' : 'Inside Sales') : null);
   const name = (t) => el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, t);
   const calCard = (x, picker) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
@@ -1528,42 +1534,85 @@ function officeCompsLiveCard() {
       name(x.c.n),
       x.line ? el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, 'Today: ' + x.line) : null,
       days > 1 ? el('div', { class: 'flex', 'data-live-pips': String(days), 'aria-hidden': 'true', style: { gap: '4px', marginTop: '2px' } }, ...Array.from({ length: days }, (_, i) => el('i', { style: { flex: '1', height: '6px', borderRadius: '3px', background: i + 1 === dayN ? '#F2C230' : i + 1 < dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null], picker); };
-  const annualCard = (d, picker) => { const A = OFFICE_COMP_ANNUAL[d];
-    return shell(d, 'annual', A.color, A.blurb + ' Open it in Competitions.', () => { state._ocFocus = 'annual'; go(d, 'oc:' + d + ':annual', true); }, [
-      head(d, pill('ALL YEAR')), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')], picker); };
+  // ── the game on the card (per Isaac, Dec 10 2026: "gamify the card on the sales dashboard for inside sales league and
+  // for golden phone a bit more. Keep it simple but reps should have a pacer there too showing how they are pacing
+  // for the comp") ── a rep sees their place set big, who they are chasing or holding off and by how much, and one
+  // bar; an admin sees the top three.
+  const _c01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+  const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][Math.min(n % 10, 4)] || 'th');
+  const disp = (nm) => { const m = /^([^,]+),\s*(.+)$/.exec(String(nm || '')); return m ? m[2] + ' ' + m[1] : String(nm || ''); };
+  const shortNm = (nm) => { const p = disp(nm).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1].charAt(0) + '.' : ''); };
+  const pacerBar = (pct, tick, fill) => el('div', { 'data-live-pacer': String(Math.round(_c01(pct) * 100)), 'aria-hidden': 'true', style: { position: 'relative', height: '8px', borderRadius: '4px', background: 'rgba(255,255,255,.28)', marginTop: '2px' } },
+    el('div', { style: { width: Math.round(_c01(pct) * 100) + '%', height: '100%', borderRadius: '4px', background: fill } }),
+    tick != null ? el('i', { 'data-live-tick': String(Math.round(_c01(tick) * 100)), style: { position: 'absolute', top: '-3px', bottom: '-3px', left: 'calc(' + Math.round(_c01(tick) * 100) + '% - 1px)', width: '2px', background: '#FFFFFF' } }) : null);
+  const capLine = (t) => t ? el('div', { class: 'uppercase tabular-nums', 'data-live-cap': '1', style: Object.assign({ fontSize: '10px', letterSpacing: '.12em', opacity: '.92' }, MONO) }, t) : null;
+  const standing = (n, top, bottom, color) => el('div', { class: 'flex items-center', style: { gap: '12px' } },
+    el('span', { 'data-live-rank': String(n), style: Object.assign({ fontSize: '44px', lineHeight: '.9', color: color || '#FFFFFF' }, DISP) }, ord(n)),
+    el('div', { class: 'flex flex-col min-w-0' }, el('span', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.2' } }, top), bottom ? el('span', { 'data-live-chase': '1', style: { fontSize: '12px', lineHeight: '1.3', opacity: '.95' } }, bottom) : null));
+  const podium = (rows, color) => el('div', { class: 'flex flex-col', 'data-live-podium': '1', style: { gap: '3px' } }, ...rows.slice(0, 3).map((r, i) => el('div', { class: 'flex items-center tabular-nums', style: { gap: '8px', fontSize: '12px' } },
+    el('span', { style: Object.assign({ width: '14px', fontSize: '16px', lineHeight: '1', color: i === 0 ? (color || '#FFFFFF') : '#FFFFFF' }, DISP) }, String(i + 1)),
+    el('span', { class: 'truncate font-bold', style: { flex: '1 1 auto' } }, r.name), el('span', { style: MONO }, fmt.usd0(r.v)))));
+  const annualCard = (d, picker) => { const A = OFFICE_COMP_ANNUAL[d], open = () => { state._ocFocus = 'annual'; go(d, 'oc:' + d + ':annual', true); };
+    // Golden Phone: the year's standings on serviced new revenue, and the pace to the $750,000 minimum (the same bar
+    // and tick as its board on the Competitions tab).
+    let B = null; if (d === 'is' && typeof officeCompBoard === 'function') { try { B = officeCompBoard('annual', 'is', new Date().getFullYear()); } catch (e) { console.warn('[ridd] golden phone card skipped', e); B = null; } }
+    const rows = B && B.loaded && Array.isArray(B.rows) ? B.rows : null, meNm = String((state.profile && state.profile.full_name) || '').trim().toLowerCase();
+    const i = rows && !admin && meNm ? rows.findIndex(r => String(r.name || '').trim().toLowerCase() === meNm) : -1;
+    let kids;
+    if (rows && i >= 0) { const me = rows[i], up = rows[i - 1], dn = rows[i + 1], c = (me.cells && me.cells[0]) || {}, bar = c.bar || { pct: 0, pace: null };
+      const chase = up ? (up.sort - me.sort > 0.5 ? fmt.usd0(up.sort - me.sort) + ' behind ' + shortNm(up.name) : 'Level with ' + shortNm(up.name)) : dn ? fmt.usd0(me.sort - dn.sort) + ' clear of ' + shortNm(dn.name) : '';
+      kids = [head(d), name(A.n), standing(i + 1, fmt.usd0(me.sort) + ' new revenue', chase),
+        pacerBar(bar.pct, bar.pct >= 1 ? null : bar.pace, '#FFFFFF'), capLine(bar.pct >= 1 ? 'Qualified · $750K minimum passed' : [c.t, c.sub].filter(Boolean).join(' · '))]; }
+    else if (rows && rows.length && rows[0].sort > 0) kids = [head(d), name(A.n), podium(rows.map(r => ({ name: r.name, v: r.sort }))), capLine('$300 a month for 12 months · $750K minimum')];
+    else kids = [head(d), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')];
+    return shell(d, 'annual', A.color, A.blurb + ' Open it in Competitions.', open, kids, picker); };
   const leagueCard = (L, picker) => { const YEL = '#F6C915', INK = '#21221F';
-    const disp = (nm) => { const m = /^([^,]+),\s*(.+)$/.exec(String(nm || '')); return m ? m[2] + ' ' + m[1] : String(nm || ''); };
-    const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][Math.min(n % 10, 4)] || 'th');
     let mine = null;
     if (typeof isMyRepName === 'function') L.divs.forEach((D, di) => D.rows.forEach((r, i) => { if (!mine && isMyRepName(r.nm)) mine = { D, di, r, i }; }));
     const upOf = (di) => { const D = L.divs[di]; return D ? D.rows.find(r => r.kind === 'up') : null; }, dnOf = (di) => { const D = L.divs[di]; return D ? D.rows.find(r => r.kind === 'dn') : null; };
-    const lead = L.divs[0].rows[0];
-    let line, sub = null;
-    if (mine) { const k = mine.r.kind, other = k === 'up' ? dnOf(mine.di - 1) : k === 'dn' ? upOf(mine.di + 1) : null;
-      line = 'You are ' + ord(mine.i + 1) + ' in ' + mine.D.name + ' · ' + fmt.usd0(mine.r.passed) + ' passed';
-      sub = el('div', { class: 'flex items-center gap-2 flex-wrap' },
-        k === 'up' ? pill('▲ GOING UP', '#DCEBDD', '#14532D') : k === 'dn' ? pill('▼ GOING DOWN', '#B4443C', '#FFFFFF') : pill(k === 'lk' ? 'LOCKED' : 'STAYS', YEL, INK),
-        other ? el('span', { style: { fontSize: '12px', opacity: '.9' } }, 'swap with ' + disp(other.nm)) : null); }
+    const pillRow = [pill('ROUND ' + (L.idx + 1) + ' · ' + (L.left > 0 ? L.left + ' DAY' + (L.left === 1 ? '' : 'S') + ' LEFT' : 'LAST DAY'), YEL, INK)];
+    let kids;
+    if (mine) { const me = mine.r, k = me.kind, rows = mine.D.rows, other = k === 'up' ? dnOf(mine.di - 1) : k === 'dn' ? upOf(mine.di + 1) : null;
+      // Who decides this rep's round: the rep to catch, or the one to hold off. Going down chases the nearest rep
+      // above; staying in a lower division chases the promotion spot; in the Premier League it is first place.
+      const above = rows.slice(0, mine.i).reverse().find(r => r.kind !== 'lk') || rows[mine.i - 1] || null, below = rows.slice(mine.i + 1).find(r => r.kind !== 'lk') || rows[mine.i + 1] || null;
+      let chase = null, guard = null, why = '';
+      if (k === 'up') guard = below;
+      else if (k === 'dn') { chase = above; why = ' to climb out of the drop'; }
+      else if (mine.di > 0 && k !== 'lk' && upOf(mine.di)) { chase = upOf(mine.di); why = ' for promotion'; }
+      else if (mine.i > 0) { chase = rows[0]; why = ' for 1st'; }
+      else guard = below;
+      const gapTxt = chase ? (chase.passed - me.passed > 0.5 ? fmt.usd0(chase.passed - me.passed) + ' behind ' + shortNm(chase.nm) + why : 'Level with ' + shortNm(chase.nm)) : guard ? fmt.usd0(me.passed - guard.passed) + ' clear of ' + shortNm(guard.nm) : '';
+      const pct = chase ? (chase.passed > 0 ? me.passed / chase.passed : 0) : me.passed > 0 ? 1 : 0, tick = !chase && guard && me.passed > 0 ? guard.passed / me.passed : null;
+      // Pace: what this round ends at if the days left go like the days so far.
+      const proj = me.passed > 0 && L.left > 0 ? me.passed / L.dayN * L.len : 0;
+      pillRow.push(k === 'up' ? pill('▲ GOING UP', '#DCEBDD', '#14532D') : k === 'dn' ? pill('▼ GOING DOWN', '#B4443C', '#FFFFFF') : pill(k === 'lk' ? 'LOCKED' : 'STAYS', 'rgba(0,0,0,.28)', '#FFFFFF'));
+      kids = [head('is', ...pillRow), name('Inside Sales League'),
+        standing(mine.i + 1, mine.D.name + ' · ' + fmt.usd0(me.passed) + ' passed', [gapTxt, other ? 'swap with ' + shortNm(other.nm) : ''].filter(Boolean).join(' · '), YEL),
+        pacerBar(pct, tick, YEL), capLine(proj ? 'On pace for ' + fmt.usd0(proj) + ' this round' : '')]; }
     else { const up1 = upOf(1), dn0 = dnOf(0);
-      line = lead ? disp(lead.nm) + ' leads the Premier League · ' + fmt.usd0(lead.passed) : '';
-      sub = up1 && dn0 ? el('div', { style: { fontSize: '12px', opacity: '.9' } }, '▲ ' + disp(up1.nm) + ' up · ▼ ' + disp(dn0.nm) + ' down at the whistle') : null; }
-    return shell('is', 'isl', '#1F3B8B', 'Open the Inside Sales League', () => go('is', 'isl', false), [
-      head('is', pill('ROUND ' + (L.idx + 1) + ' · ' + (L.left > 0 ? L.left + ' DAY' + (L.left === 1 ? '' : 'S') + ' LEFT' : 'LAST DAY'), YEL, INK)),
-      name('Inside Sales League'),
-      line ? el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, line) : null, sub,
-      el('div', { 'aria-hidden': 'true', style: { height: '6px', borderRadius: '3px', background: 'rgba(255,255,255,.28)', overflow: 'hidden', marginTop: '2px' } }, el('div', { style: { width: Math.round(L.dayN / L.len * 100) + '%', height: '100%', background: YEL } }))], picker); };
+      kids = [head('is', ...pillRow), name('Inside Sales League'), podium(L.divs[0].rows.map(r => ({ name: disp(r.nm), v: r.passed })), YEL),
+        capLine(up1 && dn0 ? '▲ ' + shortNm(up1.nm) + ' up · ▼ ' + shortNm(dn0.nm) + ' down at the whistle' : ''),
+        el('div', { 'aria-hidden': 'true', style: { height: '6px', borderRadius: '3px', background: 'rgba(255,255,255,.28)', overflow: 'hidden', marginTop: '2px' } }, el('div', { style: { width: Math.round(L.dayN / L.len * 100) + '%', height: '100%', background: YEL } }))]; }
+    return shell('is', 'isl', '#1F3B8B', 'Open the Inside Sales League', () => go('is', 'isl', false), kids, picker); };
   const cards = depts.map(d => {
     let L = null; if (d === 'is' && typeof islLiveStandings === 'function') { try { L = islLiveStandings(); } catch (e) { console.warn('[ridd] league card skipped', e); L = null; } }
     const opts = [];
     if (L) opts.push({ k: 'isl', label: 'Inside Sales League', build: (pk) => leagueCard(L, pk) });
-    for (const x of live.filter(v => v.dept === d)) opts.push({ k: 'oc:' + x.c.k, label: x.c.n + ' · live', build: (pk) => calCard(x, pk) });
+    for (const x of live.filter(v => v.dept === d)) opts.push({ k: 'oc:' + x.c.k, label: x.c.n, build: (pk) => calCard(x, pk) });
     if (!opts.length) return null;   // nothing running for this department: no card, as before
-    opts.push({ k: 'annual', label: OFFICE_COMP_ANNUAL[d].n + ' · all year', build: (pk) => annualCard(d, pk) });
+    opts.push({ k: 'annual', label: OFFICE_COMP_ANNUAL[d].n, build: (pk) => annualCard(d, pk) });
     const cur = opts.find(o => o.k === picks[d]) || opts[0];
-    const picker = el('select', { 'data-dash-comp': d, 'aria-label': 'Competition shown on this card', title: 'Show another competition here',
-      style: { position: 'absolute', top: '14px', right: '16px', maxWidth: '140px', background: 'rgba(0,0,0,.22)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,.55)', borderRadius: 'var(--r-ctl)', padding: '4px 6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
+    // The picker is the shown competition's name with a small arrow, no box (per Isaac, Dec 10 2026: "instead of these
+    // white cards you can just have a little arrow with the names"). The real select sits invisibly over it, so it
+    // still opens the device's own list and works from the keyboard.
+    const sel = el('select', { 'data-dash-comp': d, 'aria-label': 'Competition shown on this card', title: 'Show another competition here',
+      style: { position: 'absolute', inset: '0', width: '100%', height: '100%', opacity: '0', cursor: 'pointer', margin: '0', padding: '0', border: '0' },
       onchange: (e) => { const next = Object.assign({}, picks, { [d]: e.target.value }); state._dashComp = next; try { localStorage.setItem('ridd_dash_comp', JSON.stringify(next)); } catch (err) { /* private mode */ } mountApp(); } },
-      ...opts.map(o => el('option', { value: o.k, selected: o.k === cur.k, style: { color: '#21221F', background: '#FFFFFF' } }, o.label)));
+      ...opts.map(o => el('option', { value: o.k, selected: o.k === cur.k }, o.label)));
+    const picker = el('div', { 'data-dash-pick': d, style: { position: 'absolute', top: '16px', right: '18px', maxWidth: '200px', display: 'flex', alignItems: 'center', gap: '6px', color: '#FFFFFF' } },
+      el('span', { class: 'truncate uppercase font-bold', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em' }, MONO) }, cur.label),
+      el('span', { 'aria-hidden': 'true', style: { fontSize: '10px', lineHeight: '1' } }, '\u25be'), sel);
     return cur.build(picker);
   }).filter(Boolean);
   return cards.length ? el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...cards) : null;

@@ -209,7 +209,7 @@ test('scorecard zones apply to close and save rate from December 2026 only', () 
 
 // ── Content Calendar (Dec 8 2026): the bundle sentence, deadlines, deal names, ad copy and the weather triggers ──
 const calSrc = read('integrations/marketing-calendar.js');
-const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccSpec, mccCode, mccPromoLabel, mccService, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccBySource, mccWindows, mccCustomText, MCC_CUSTOM_LINES, mccSaleAddons, mccPeriodNow, MCC_COORDS };')({});
+const CAL = new Function('state', between(calSrc, 'const MCC_PERIODS', 'const MCC_WX_TTL') + ';return { MCC_DEFAULT, MCC_PERIODS, _mccNorm, mccBundle, mccSpec, mccCode, mccPromoLabel, mccService, mccOfferText, mccOfferFlip, mccRuns, mccPeriod, mccDealName, mccAdCopy, mccWxSummary, mccWxTriggers, mccWxWhy, mccWxTempColor, mccLeadTrend, mccSuggest, mccBySource, mccWindows, mccCustomText, MCC_CUSTOM_LINES, mccSaleAddons, mccPeriodNow, MCC_COORDS, mccDealFields, mccDealCal, mccDealValue, mccOfferLine, mccHeadLine, mccDescLine, mccPrimaryText, mccDealState };')({});
 test('content calendar: a bundle reads the way it is advertised, at $39', () => {
   const C = CAL._mccNorm(CAL.MCC_DEFAULT), o = CAL.mccBundle('rodent');
   assert.equal(C.price, 39); assert.equal(C.regular, 199);
@@ -373,6 +373,40 @@ test('content calendar: a promotion made by hand is a name and lines, and can si
   assert.equal(CAL.mccCustomText(C.custom[0], C.custom[0].name, 'Jan 1 \u2013 Feb 14', 'Standard markets'), 'Refer a neighbor (Jan 1 \u2013 Feb 14, Standard markets)\nHeadline: Give $39, get a free month.\nNo label here.');   // empty lines are left out
   assert.equal(CAL.mccCustomText(C.custom[1], '', '', ''), 'Promotion\n');
   assert.deepEqual(CAL._mccNorm(CAL.MCC_DEFAULT).custom, []); assert.deepEqual(CAL._mccNorm(CAL.MCC_DEFAULT).names, {}); assert.ok(CAL.MCC_CUSTOM_LINES.includes('Headline'));
+});
+test('content calendar: the promotion library writes the offer line, primary text and headline from a promotion’s fields', () => {
+  const C = CAL._mccNorm(CAL.MCC_DEFAULT), f = CAL.mccDealFields(C, 'rodent:11:12', 'rodent');
+  assert.equal(f.price, 39); assert.equal(f.reg, 199); assert.equal(f.reason, 'It is rodent season'); assert.equal(f.goal, 'recurring plans'); assert.equal(f.hooks.length, 3);
+  assert.equal(CAL.mccDealValue(C, 'rodent', f), 448);   // pest $199 + a rodent treatment $249, the pricing sheet's one-time prices
+  assert.equal(CAL.mccOfferLine(C, 'rodent', f, 'Dec 31'), 'A full pest control and rodent treatment start-up: $448 of service, $39 to start your plan. It is rodent season: your rodent treatment is included on your first visit. Offer ends Dec 31.');
+  assert.equal(CAL.mccHeadLine(C, 'rodent', f), 'Pest + Rodent Start-Up: $39'); assert.equal(CAL.mccDescLine(C, 'rodent', f, 'Dec 31'), '$448 of service. Ends Dec 31.');
+  const body = CAL.mccPrimaryText(C, 'rodent', f, 'Dec 31').split('\n\n');
+  assert.equal(body.length, 5); assert.equal(body[0], f.hooks[0]); assert.equal(body[2], 'That is $448 of service. You start your plan for $39.'); assert.equal(body[4], 'Offer ends Dec 31. Tap Get Offer.');
+  // nothing included: no reason sentence; no regular price: no value claimed
+  const p = CAL.mccDealFields(C, 'x', 'pest');
+  assert.equal(CAL.mccOfferLine(C, 'pest', p, ''), 'A full pest control start-up: $199 of service, $39 to start your plan.'); assert.equal(CAL.mccHeadLine(C, 'pest', p), 'Pest Control Start-Up: $39');
+  const m = CAL.mccDealFields(C, 'x', 'price:mole');
+  assert.equal(CAL.mccOfferLine(C, 'price:mole', m, ''), 'A full mole control start-up: $39 to start your plan.'); assert.deepEqual(m.hooks, ['', '', '']);   // Mole has no written hooks yet
+  assert.equal(CAL.mccDescLine(C, 'price:mole', m, ''), ''); assert.equal(CAL.mccHeadLine(C, 'price:termite', CAL.mccDealFields(C, 'x', 'price:termite')), 'Termite Inspection Start-Up: $39');
+  // what was saved for the promotion wins over what writes itself; what is being typed wins over both
+  const S = CAL._mccNorm({ deals: { 'rodent:11:12': { price: 49, reg: '', reason: '', h0: 'Mice?', junk: 1 }, bad: null, empty: {} } });
+  assert.deepEqual(S.deals, { 'rodent:11:12': { price: 49, reason: '', h0: 'Mice?' } });
+  const g = CAL.mccDealFields(S, 'rodent:11:12', 'rodent');
+  assert.equal(g.price, 49); assert.equal(g.reg, 199); assert.equal(g.reason, ''); assert.equal(g.hooks[0], 'Mice?'); assert.equal(g.dflt.h0, f.hooks[0]);
+  assert.equal(CAL.mccOfferLine(S, 'rodent', g, ''), 'A full pest control and rodent treatment start-up: $448 of service, $49 to start your plan. Your rodent treatment is included on your first visit.');
+  const d = CAL.mccDealFields(S, 'rodent:11:12', 'rodent', { price: '29', reg: '150', reason: 'Cold snap.' });
+  assert.equal(d.price, 29); assert.equal(CAL.mccDealValue(S, 'rodent', d), 399); assert.ok(CAL.mccOfferLine(S, 'rodent', d, '').includes('Cold snap: your rodent treatment'));
+  assert.equal(CAL.mccDealFields(S, 'rodent:11:12', 'rodent', { price: '' }).price, 39);   // a cleared price goes back to the calendar's
+  // the promotion's own prices reach the lines the calendar already wrote
+  assert.ok(CAL.mccAdCopy(CAL.mccDealCal(S, 'rodent', d), 'rodent', '', 'X').find(l => l.k === 'head').text.startsWith('$29 '));
+  // a bundled monthly rate keeps its own sentence
+  const b = CAL.mccDealFields(C, 'x', 'bundle:pest:rodent');
+  assert.equal(CAL.mccOfferLine(C, 'bundle:pest:rodent', b, ''), CAL.mccAdCopy(C, 'bundle:pest:rodent', '', '').find(l => l.k === 'offer').text); assert.equal(CAL.mccDealValue(C, 'bundle:pest:rodent', b), 0);
+  // where a promotion sits in time
+  const st = (d, now, yd, nx) => CAL.mccDealState(d, now, yd, nx)[0];
+  assert.equal(st({ from: 11, to: 12 }, 12, 0, Infinity), 'Live now'); assert.equal(st({ from: 0, to: 1 }, 12, 0, Infinity), 'Ended'); assert.equal(st({ from: 5, to: 10 }, 2, 0, 5), 'Up next');
+  assert.equal(st({ from: 11, to: 12 }, 2, 0, 5), 'Scheduled'); assert.equal(st({ from: 0, to: 1 }, -1, 1, 0), 'Scheduled'); assert.equal(st({ from: 0, to: 1 }, -1, -1, 0), 'Ended');
+  assert.equal(st({ loose: true }, 3, 0, 5), 'Not scheduled'); assert.equal(st({ adhoc: true }, 3, 0, 5), 'Launch now');
 });
 test('content calendar: the add-ons on a booking are the ticket-item lines on its sale', () => {
   assert.deepEqual(CAL.mccSaleAddons({ commission_split: [{ kind: 'base', name: 'Pest 4' }, { kind: 'addon', name: 'Rodent' }, { kind: 'fee', name: 'Service fee' }, { kind: 'addon', name: ' Mosquito ' }, { kind: 'addon', name: 'Rodent' }, { kind: 'addon', name: '' }, null], addon_names: 'ignored' }), ['Rodent', 'Mosquito']);

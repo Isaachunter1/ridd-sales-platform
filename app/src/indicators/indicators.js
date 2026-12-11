@@ -460,8 +460,8 @@ function deptRangePacer(dept) {
   const _lastW = (k) => (k === 'new' || k === 'renewal') ? k : 'all';
   const streams = defs.map(def => {
     const goal = PW ? goalOf(def, PW.start, PW.end) : 0, actual = acc[def.key].amt;
-    const sub = isOffice ? (def.key === 'new' ? 'Inside Sales' : 'Loyalty') : '';
-    const S = { key: def.key, label: def.label + ' revenue', sub, actual, target: goal, sp: 0, over: false, elapsed: false, need: null, left: null, tip: '', hint: '' };
+    const sub = '';   // the small "Inside Sales" / "Loyalty" beside each title is gone (per Isaac, Dec 11 2026)
+    const S = { key: def.key, label: def.label + ' Revenue', sub, actual, target: goal, sp: 0, over: false, elapsed: false, need: null, left: null, tip: '', hint: '' };
     if (goal > 0 && PW) {
       const p = goalPlan(_wt, PW, goal, actual);
       const over = R.today > PW.end;
@@ -623,7 +623,7 @@ function dashLensPacer(dept) {
   // broken out underneath as renewal + new. Sales reps / technicians: everything they sold.
   const _loy = isOffice && (v === 'me' ? (typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(state.profile)) : (typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(state.profile)));
   const bucket = isOffice ? (_loy ? { amt: acc.new.amt + acc.renewal.amt, tod: acc.new.tod + acc.renewal.tod, ytd: acc.new.ytd + acc.renewal.ytd, ytdN: acc.new.ytdN + acc.renewal.ytdN } : acc.new) : acc.new;
-  const streamLabel = isOffice ? (_loy ? 'Total revenue' : 'New revenue') : (v === 'me' ? 'My revenue' : team + ' revenue');
+  const streamLabel = isOffice ? (_loy ? 'Total Revenue' : 'New Revenue') : (v === 'me' ? 'My revenue' : team + ' revenue');
   const PWm = v === 'me' ? RW : _pacerClip(R, yearWin);
   // Live pace: work days before today + today's share by the clock (pacer-card.js PACER_DAY_HOURS).
   // gb(a, b) = the goal dollars between two days for whoever is being paced (the lens, or one rep).
@@ -688,8 +688,8 @@ function dashLensPacer(dept) {
   try {
     const card = pacerCard({ title: v === 'me' ? 'My pace' : team + ' · pace', subtitle: (v === 'me' ? (state.profile && state.profile.full_name ? String(state.profile.full_name).split(' ')[0] : 'Me') : 'My Team') + ' · ' + R.label,
       rangeLabel: R.label, streams: [S], side, rangeToggle: ['today', 'this_week', 'this_year'].includes(R.pre) && !_weekOf ? R.pre : (R.pre || null),
-      projection: true });
-    const plan = v === 'me' ? _dailyGamePlan() : null;
+      projection: true, office: isOffice });   // Office Staff: the same layout as the team's Revenue Pacer (per Isaac, Dec 11 2026: "the Me pacer can match the team tab")
+    const plan = v === 'me' && !isOffice ? _dailyGamePlan() : null;   // so no "Today" line under it for Office Staff either
     if (card && plan) card.append(plan);
     return card;
   } finally { state.dashDateRange = _keep; }
