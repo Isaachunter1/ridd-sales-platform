@@ -574,17 +574,12 @@ function openTvBoard() {
       : panel([
         // The revenue card, trimmed (per Isaac, Dec 11 2026, mockup A: "the little descriptions i dont love ... make this a
         // bit cleaner"; "do A but you can put the goal Above the big orange"): label, count and the two breakdowns on one
-        // row; the goal and its bar; then the number with the prior period, renewal and total in one row beside it. The
+        // row; the number with the prior period, renewal and total in one row beside it; the goal and its bar under it (he
+        // tried the goal above the number the same day and took it back: "put the goal part back underneath again"). The
         // small line of renewal figures (ACV, MY, $/mo, signed, auto pay) is gone.
         el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } }, eyebrow(d.range.label + ' · ' + (d.revMode === 'total' ? 'total revenue' : d.revMode === 'renewal' ? 'renewal revenue' : 'new revenue')),
           el('div', { style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } }, eyebrow(d.newCount + ' sale' + (d.newCount === 1 ? '' : 's') + (d.renewalCount ? ' · ' + d.renewalCount + ' renewal' + (d.renewalCount === 1 ? '' : 's') : '')),
             (() => { const b = (k, l, tip) => el('button', { type: 'button', 'data-tv-view': k, title: tip, style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: T.dim, background: 'transparent', border: '1px solid ' + T.hair, borderRadius: TVR, padding: '4px 8px', cursor: 'pointer' }, onclick: (e) => { e.stopPropagation(); state._tvHeroOffices = k; render(); } }, l); return el('div', { style: { display: 'flex', gap: '6px' } }, b('office', 'By office', 'New revenue by office'), b('source', 'By source', 'Revenue by source')); })())),
-        el('div', { 'data-tv-goal': '1', style: { marginTop: '16px' } },
-          el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' } },
-            eyebrow(d.goal > 0 ? 'Goal ' + money(d.goal) : 'No goal set'),
-            d.goal > 0 ? el('div', { style: { fontFamily: MONO, fontSize: '13px', color: goalPct >= 1 ? T.ember : T.ink, letterSpacing: '.1em', textTransform: 'uppercase' } }, d.revenue >= d.goal ? 'Goal hit' : Math.round(goalPct * 100) + '%  ·  ' + money(d.goal - d.revenue) + ' to go') : null),
-          el('div', { style: { height: '6px', borderRadius: '999px', overflow: 'hidden', background: T.surface2, position: 'relative' } },
-            el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: ((goalPct || 0) * 100) + '%', borderRadius: '999px', background: T.ember, transition: 'width .6s ease' } }))),
         el('div', { style: { display: 'flex', alignItems: 'flex-end', columnGap: 'clamp(18px, 2cqw, 40px)', rowGap: '10px', flexWrap: 'wrap', marginTop: 'auto', paddingTop: '14px' } },
           el('div', { class: fresh ? 'tv-pulse' : '', style: { fontFamily: HEAD, fontSize: 'clamp(64px, 6.8cqw, 124px)', lineHeight: '.95', letterSpacing: '.01em', color: T.ember, fontVariantNumeric: 'tabular-nums' } }, money(d.revMode === 'total' ? d.totalRevenue : d.revMode === 'renewal' ? d.renewalRevenue : d.revenue)),
           el('div', { style: { display: 'flex', alignItems: 'flex-end', columnGap: 'clamp(14px, 1.5cqw, 30px)', paddingBottom: '6px', whiteSpace: 'nowrap' } },
@@ -594,7 +589,13 @@ function openTvBoard() {
               el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '10px' } },
                 figure(money(d.priorRevenue), 'clamp(16px, 1.5cqw, 28px)', T.dim),
                 d.priorRevenue > 0 ? el('span', { style: { fontFamily: MONO, fontSize: '11px', letterSpacing: '.06em', color: d.revenue >= d.priorRevenue ? T.ember : T.dim } }, (d.revenue >= d.priorRevenue ? '+' : '−') + Math.round(Math.abs(d.revenue - d.priorRevenue) / d.priorRevenue * 100) + '%') : null)),
-            ...[['new', 'New', d.revenue], ['renewal', 'Renewal', d.renewalRevenue], ['total', 'Total', d.totalRevenue]].filter(x => x[0] !== d.revMode).map(([k, l, v]) => el('div', { 'data-tv-rev': k, style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, eyebrow(l), figure(money(v), 'clamp(16px, 1.5cqw, 28px)', k === 'renewal' ? T.dim : T.ink)))))], { cursor: 'pointer', title: 'Click for ' + (d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new') + ' revenue', onclick: () => { state._tvRevMode = d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new'; render(); } }),
+            ...[['new', 'New', d.revenue], ['renewal', 'Renewal', d.renewalRevenue], ['total', 'Total', d.totalRevenue]].filter(x => x[0] !== d.revMode).map(([k, l, v]) => el('div', { 'data-tv-rev': k, style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, eyebrow(l), figure(money(v), 'clamp(16px, 1.5cqw, 28px)', k === 'renewal' ? T.dim : T.ink))))),
+        el('div', { 'data-tv-goal': '1', style: { marginTop: '14px' } },
+          el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' } },
+            eyebrow(d.goal > 0 ? 'Goal ' + money(d.goal) : 'No goal set'),
+            d.goal > 0 ? el('div', { style: { fontFamily: MONO, fontSize: '13px', color: goalPct >= 1 ? T.ember : T.ink, letterSpacing: '.1em', textTransform: 'uppercase' } }, d.revenue >= d.goal ? 'Goal hit' : Math.round(goalPct * 100) + '%  ·  ' + money(d.goal - d.revenue) + ' to go') : null),
+          el('div', { style: { height: '6px', borderRadius: '999px', overflow: 'hidden', background: T.surface2, position: 'relative' } },
+            el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: ((goalPct || 0) * 100) + '%', borderRadius: '999px', background: T.ember, transition: 'width .6s ease' } })))], { cursor: 'pointer', title: 'Click for ' + (d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new') + ' revenue', onclick: () => { state._tvRevMode = d.revMode === 'new' ? 'total' : d.revMode === 'total' ? 'renewal' : 'new'; render(); } }),
       el('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: '1fr', gap: '10px', minWidth: '0' } },
         // Layout (per Isaac, Sep 24): [Avg initial | Avg recurring] · Avg ACV /
         // Multi-year · Rec mix / Signed agreement · Auto pay.
