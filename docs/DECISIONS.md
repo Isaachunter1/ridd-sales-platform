@@ -3146,3 +3146,10 @@ Per Isaac, from the mockups ("Pricing: build a package" canvas): "i like B"; "st
 - No price, tier, floor, custom-price or quote rule changed: the cards, tiles and `pricingQuote` are the ones the sheet already used. The receipt beside it is unchanged; step 3's Save quote opens the receipt's name box.
 Checked on demo data at 390 and 1400 as admin and as a Sales Rep: stepping 1 → 2 → 3 and back, adding and removing Termite in step 2 ($109 → $138/mo, initial $99 → $498 on Standard), no sideways scroll, no errors. Not checked on live data.
 Also today: today's new-revenue sales in FieldRoutes (6) against the live TV board read at about 12:40 MT: five match to the dollar (#186684, #186245, #186679, #113314, #185760); the sixth, #186040, is the Yelp one hidden by the source setting.
+
+## 2026-12-11 — Lead sources panel: say which sources are left out, and what that does
+Per Isaac: "can you clean up the settings we have for the source logic? Im looking at it and not sure why it doesnt display." (Drew's #186040, sourced Yelp, was missing from the TV board: Yelp had been set to Excluded in this panel on June 17.)
+- Top of the panel: "Left out of the app (N):" with each left-out source as a button that puts it back in one click, and a Find a source box.
+- The column "Reporting" is now "Counts in the app"; its button reads "✓ Counts" / "✕ Left out". The hover text and the ⓘ text say what it does: the source's sales drop from the TV board, the Sales dashboard, Indicators and every Reporting tab, and are gated out of Sales Rep commission eligibility; the sale stays in the Sales Log.
+- The three-line legend under the title is gone (the column groups are labelled on the table).
+No rule changed: `reporting_source_config.included` is read exactly as before. Checked on demo data: leave a source out, it is named at the top; search narrows the rows; put back clears it. Not checked on live data.
