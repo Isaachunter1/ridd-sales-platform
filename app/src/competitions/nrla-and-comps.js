@@ -16,7 +16,20 @@ const COMP_ONE_OFFS = new Set(['mystery_box', 'avg_pest_initial', 'koth']);   //
 // ── Shared by the Competitions landing page and each competition's own page (per Isaac, Dec 9 2026) ──
 // A competition's poster colour: by its place on the season calendar; off-calendar ones are charcoal.
 const COMP_POSTER_PAL = ['#8B5E3C', '#1D5FB8', '#B3202A', '#566579', '#C47A14', '#1E6B45', '#5B3F9E', '#2F4858', '#7A3B2E', '#3F5B2A'];
-function compPosterColor(id, i) { if (id === 'koth') return '#B3202A'; if (COMP_ONE_OFFS.has(id)) return '#2B2F38'; const k = COMP_2026_ORDER.indexOf(id); return COMP_POSTER_PAL[(k >= 0 ? k : (Number(i) || 0)) % COMP_POSTER_PAL.length]; }
+// Sales Rep competitions each have their own colour, from what the competition is (per Isaac, Dec 11 2026: "for sales
+// reps can we get another color palette?"): No Bad Days "a yellow smiley face"; The Greatest Day in D2D "tied to labor
+// day" (navy); Top Gun "like the movie" (sunset orange); Spring Cleaning "clean accounts ... the right way" (fresh
+// teal); PR Week "a mid summer beat your best week" (hot pink); UNKNWN new, nothing known (indigo); Team Week "a team
+// competition" (green); Kobe Week "LA Lakers Mamba Mentality" (Lakers purple, gold type); Last Man Standing "a lone
+// wolf competition" (wolf grey); NRLA "the competition of all competitions for the prize and glory" (black, gold type).
+// [background, type colour]; a competition not listed keeps the calendar-order colour and white type.
+const COMP_POSTER = { genesis: ['#F5C518', '#21221F'], greatest_day: ['#1B3A6B', '#FFFFFF'], top_gun: ['#C2410C', '#FFFFFF'], spring_cleaning: ['#0F766E', '#FFFFFF'], last_man_standing: ['#374151', '#FFFFFF'],
+  pr_week: ['#BE185D', '#FFFFFF'], nrla: ['#141414', '#F2C94C'], unknwn: ['#4338CA', '#FFFFFF'], team_week: ['#15803D', '#FFFFFF'], kobe_week: ['#552583', '#FDB927'] };
+function compPosterColor(id, i) { if (id === 'koth') return '#B3202A'; if (COMP_ONE_OFFS.has(id)) return '#2B2F38'; if (COMP_POSTER[id]) return COMP_POSTER[id][0]; const k = COMP_2026_ORDER.indexOf(id); return COMP_POSTER_PAL[(k >= 0 ? k : (Number(i) || 0)) % COMP_POSTER_PAL.length]; }
+function compPosterInk(id) { return COMP_POSTER[id] && !COMP_ONE_OFFS.has(id) ? COMP_POSTER[id][1] : '#FFFFFF'; }
+// The accent a competition's boards use (thin rules, rank numbers): its poster colour, except where that is too light
+// to read on a white page.
+function compBoardColor(id, i) { return id === 'genesis' ? '#9A6A00' : compPosterColor(id, i); }
 // Where a scheduled competition stands today: the run it is in, else the next one set, else (dates all passed and
 // nothing later set) its last run moved on whole years of 52 weeks, marked est. null when it has no dates.
 function compWindowToday(id, now) {
@@ -41,6 +54,7 @@ function compPageHero(id, name, i) {
     el('div', { class: 'comp-hero-name' }, name),
     w ? el('div', { class: 'comp-hero-dates' }, (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear()) : null);
   h.style.setProperty('--hero', compPosterColor(id, i));
+  h.style.setProperty('--hero-ink', compPosterInk(id));
   return h;
 }
 // A team switched to "Sit out of the competition" in Settings → Teams (e.g. termite techs, who are still Sales Reps
@@ -3871,24 +3885,28 @@ function _viewNrlaPublicPage() {
       const last = os[os.length - 1], k = selYear - last.start.getFullYear(); if (k <= 0) return null;   // before it ever ran
       const shift = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 364 * k); return { start: shift(last.start), end: shift(last.end), est: true }; };
     const items = landingComps.map((c, i) => { const w = windowOf(c), live = !!(w && w.start <= today0 && today0 <= w.end), upcoming = !!(w && w.start > today0), done = !!(w && w.end < today0);
-      return { c, w, live, upcoming, done, color: compPosterColor(c.id, i), est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
+      return { c, w, live, upcoming, done, color: compPosterColor(c.id, i), ink: compPosterInk(c.id), est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
         status: live ? 'LIVE' : upcoming ? 'UPCOMING' : done ? 'FINAL' : '' }; });
     const heroIt = items.find(x => x.live) || (selYear >= seasonNow ? items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] : null) || null;
     const yearPick = years.length > 1 ? el('select', { 'data-comp-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._compsYear = Number(e.target.value); mountApp(); } },
       ...years.map(y => el('option', { value: String(y), selected: y === selYear }, String(y)))) : null;
-    const onColor = (t, strong) => el('span', { class: 'py-0.5 font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 8px', fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
+    const onColor = (t, strong, darkInk) => el('span', { class: 'py-0.5 font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 8px', fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : darkInk ? 'rgba(0,0,0,.12)' : 'rgba(0,0,0,.28)', color: strong || darkInk ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
+    const _dark = (x) => (x.ink || '#FFFFFF') === '#21221F';
     const hero = heroIt ? (() => { const x = heroIt, n = x.live ? 0 : Math.round((x.w.start - today0) / 864e5), total = Math.round((x.w.end - x.w.start) / 864e5) + 1, at = Math.round((today0 - x.w.start) / 864e5) + 1;
-      return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: 'var(--r-card)' } },
-        el('span', { class: 'self-start', title: x.est ? 'Next year’s dates are not set yet. These are this year’s, moved on a year. Set them in Settings → Competitions.' : '' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
+      // Open sits in the top right corner, on the row with the countdown (per Isaac, Dec 11 2026: "move the open box to the top right").
+      return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: x.ink || '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: 'var(--r-card)' } },
+        el('div', { class: 'flex items-center gap-3 flex-wrap' },
+          el('span', { title: x.est ? 'Next year’s dates are not set yet. These are this year’s, moved on a year. Set them in Settings → Competitions.' : '' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
+          el('span', { class: 'flex-1' }),
+          el('button', { type: 'button', 'data-comp-open': x.c.id, class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →')),
         el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.c.name),
-        el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates),
-        el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
-    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: 'var(--r-card)', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
-      el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
-        el('span', { class: 'self-start' }, onColor(x.off ? 'ONE-OFF' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
+        el('div', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates)); })() : null;
+    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: 'var(--r-card)', flex: '1 1 auto', background: x.color, color: x.ink || '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
+      el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: x.ink || '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
+        el('span', { class: 'self-start' }, onColor(x.off ? 'ONE-OFF' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live, _dark(x))),
         el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
         el('span', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates)),
-      isAdmin && repTypeTab === 'Sales Reps' ? el('button', { type: 'button', 'aria-pressed': isFav(x.c) ? 'true' : 'false', class: 'absolute', style: { top: '8px', right: '8px', fontSize: '15px', lineHeight: '1', color: '#FFFFFF', opacity: isFav(x.c) ? '1' : '.6' },
+      isAdmin && repTypeTab === 'Sales Reps' ? el('button', { type: 'button', 'aria-pressed': isFav(x.c) ? 'true' : 'false', class: 'absolute', style: { top: '8px', right: '8px', fontSize: '15px', lineHeight: '1', color: x.ink || '#FFFFFF', opacity: isFav(x.c) ? '1' : '.6' },
         title: isFav(x.c) ? '“' + x.c.name + '” is the default everyone lands on. Click to unset.' : 'Make “' + x.c.name + '” the default competition everyone lands on (a running competition still takes priority)',
         onclick: (e) => { e.stopPropagation(); setCompDefault(comps, x.c, !isFav(x.c)); } }, isFav(x.c) ? '★' : '☆') : null);
     wrap.append(el('div', { 'data-comp-landing': repTypeTab, class: 'flex flex-col gap-3', style: { minWidth: '0' } },
@@ -3969,7 +3987,7 @@ function _viewNrlaPublicPage() {
       const cv = Number(s.contractValue) || 0, b = typeof topGunBucket === 'function' ? topGunBucket(s) : 'pending'; r.n++; r.rev += cv; r[b] += cv; byRep.set(n, r); }
     const rows = [...byRep.values()].sort((a, b) => b.rev - a.rev), lead = rows.length ? rows[0].rev : 0;
     const fmtW = (iso) => { const d = new Date(iso + 'T00:00'); return isNaN(d) ? '—' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
-    wrap.append(cbWrap(compPosterColor(sel.id, comps.indexOf(sel)),
+    wrap.append(cbWrap(compBoardColor(sel.id, comps.indexOf(sel)),
       cbEyebrow('01 / Podium · ' + fmtW(from) + (to && to !== from ? ' – ' + fmtW(to) : ''), isAdmin && typeof compSettingsLink === 'function' ? compSettingsLink(isAdmin) : null),
       rows.length ? cbPodium(rows.slice(0, 3).map((r, i) => ({ rank: i + 1, name: r.name, sub: (r.office || '') + ' · ' + r.n + ' account' + (r.n === 1 ? '' : 's'), big: cbUsd(r.rev), label: 'revenue' }))) : null,
       cbEyebrow('02 / Leaderboard · ' + rows.length + ' rep' + (rows.length === 1 ? '' : 's')),
