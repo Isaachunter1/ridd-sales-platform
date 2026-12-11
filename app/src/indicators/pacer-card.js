@@ -158,10 +158,10 @@ function _pacerStream(s, o) {
     el('div', { class: 'flex items-center justify-between gap-2 min-w-0' },
       el('div', { class: 'flex items-center gap-2 min-w-0' },
         el('span', { style: { width: '9px', height: '9px', background: barColor, flexShrink: 0 }, 'aria-hidden': 'true' }),
-        el('span', { class: 'font-bold whitespace-nowrap', style: { fontSize: phone ? '13px' : '14px' } }, s.label),
+        o.pick ? o.pick : el('span', { class: 'font-bold whitespace-nowrap', style: { fontSize: phone ? '13px' : '14px' } }, s.label),   // the picker is the title when the card can switch streams
         s.sub ? el('span', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, s.sub) : null),
       // "% of goal" sits left of the verdict chip (per Isaac, Nov 18), not under the bar.
-      el('div', { class: 'flex items-center gap-2 shrink-0', style: o.office ? { position: 'relative', top: '-8px' } : {} },   // Office Staff only: on the other pacers the raised chip ran into the Today / Week / Year buttons on a phone (audit, Dec 11)   // the verdict and the words beside it sit a little higher, together (per Isaac, Dec 10-11 2026)
+      o.pick ? null : el('div', { class: 'flex items-center gap-2 shrink-0', style: o.office ? { position: 'relative', top: '-8px' } : {} },   // Office Staff only: on the other pacers the raised chip ran into the Today / Week / Year buttons on a phone (audit, Dec 11)   // the verdict and the words beside it sit a little higher, together (per Isaac, Dec 10-11 2026)
         leftTxt ? el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: { color: v.kind === 'none' ? 'var(--accent)' : 'var(--text-muted)', fontWeight: v.kind === 'none' ? '600' : undefined } }, leftTxt) : null,
         o.office && rightTxt ? el('span', { class: 'text-[11px] tabular-nums font-semibold whitespace-nowrap', 'data-pacer-togo': '1', style: { color: 'var(--text-muted)' } }, rightTxt) : null,
         _pacerChip(v))),
@@ -207,12 +207,52 @@ function _pacerRangeToggle(pre) {
     ...opts.map(([v, l]) => el('button', { type: 'button', class: 'font-semibold', style: { padding: '5px 10px', fontSize: '11px', minHeight: '28px', border: 0, cursor: 'pointer', background: pre === v ? 'var(--accent)' : 'var(--card)', color: pre === v ? 'var(--accent-text)' : 'var(--text)' },
       onclick: () => { state.indicatorsView = 'range'; state.indicatorsRangePreset = v; state.indicatorsCustomStart = null; state.indicatorsCustomEnd = null; mountApp(); } }, l)));
 }
+// New / Total / Renewal on one card (per Isaac, Dec 11 2026: "change that into a dropdown that shows the pacer between
+// new, total, and renewal instead and then we dont have to display both … for office staff sales reps default to new
+// revenue. for loyalty reps default to renewal rev"). The pick is the viewer's own and is remembered on their device.
+function pacerPick() {
+  let p = state._pacerPick;
+  if (!p) { try { p = localStorage.getItem('ridd_pacer_pick'); } catch (e) { /* private mode */ } }
+  if (p !== 'new' && p !== 'total' && p !== 'renewal') p = (typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(state.profile)) ? 'renewal' : 'new';
+  return p;
+}
+// Total = the two streams added: revenue, goal, the year, and each day (or week, or month) box. The pace tick is the
+// two ticks weighted by their goals. Nothing new is computed about a sale here.
+function pacerTotalStream(a, b) {
+  const n = (v) => Number(v) || 0, tg = n(a.target) + n(b.target);
+  const S = { key: 'total', label: 'Total Revenue', sub: '', actual: n(a.actual) + n(b.actual), target: tg,
+    sp: tg > 0 ? (n(a.sp) * n(a.target) + n(b.sp) * n(b.target)) / tg : 0, over: !!(a.over || b.over), elapsed: !!(a.elapsed || b.elapsed),
+    need: (a.need == null && b.need == null) ? null : n(a.need) + n(b.need), left: (a.left == null && b.left == null) ? null : Math.max(n(a.left), n(b.left)),
+    tip: '', hint: tg > 0 ? '' : (a.hint || b.hint || '') };
+  if (a.annual || b.annual) { const A = a.annual || { actual: 0, target: 0, sp: 0 }, B = b.annual || { actual: 0, target: 0, sp: 0 }, at = n(A.target) + n(B.target);
+    S.annual = { actual: n(A.actual) + n(B.actual), target: at, sp: at > 0 ? (n(A.sp) * n(A.target) + n(B.sp) * n(B.target)) / at : 0 }; }
+  const WA = a.week, WB = b.week;
+  if (WA || WB) { const base = WA || WB, map = new Map(), ord = (d) => { const m = /^(\d+)\/(\d+)/.exec(d.date || ''); return m ? Number(m[1]) * 100 + Number(m[2]) : 0; };
+    for (const W of [WA, WB]) for (const d of (W ? W.days : [])) { const x = map.get(d.date);
+      if (!x) map.set(d.date, Object.assign({}, d, { _todo: d.state === 'todo' }));
+      else { x.goal = n(x.goal) + n(d.goal); x.actual = n(x.actual) + n(d.actual); x.today = x.today || d.today; x._todo = x._todo && d.state === 'todo'; } }
+    const days = [...map.values()]; const wrap = days.some(d => ord(d) >= 1200) && days.some(d => ord(d) < 200);   // a week across New Year: January sorts after December
+    days.sort((x, y) => (ord(x) + (wrap && ord(x) < 200 ? 1300 : 0)) - (ord(y) + (wrap && ord(y) < 200 ? 1300 : 0)));
+    for (const d of days) { d.state = !(d.goal > 0) ? (d._todo ? 'todo' : 'none') : d.today ? (d.actual >= d.goal ? 'hit' : 'open') : d._todo ? 'todo' : (d.actual >= d.goal ? 'hit' : 'miss'); delete d._todo; }
+    S.week = { days, goal: days.reduce((t, d) => t + n(d.goal), 0), actual: days.reduce((t, d) => t + n(d.actual), 0), extra: n(WA && WA.extra) + n(WB && WB.extra),
+      left: Math.max(n(WA && WA.left), n(WB && WB.left)), full: base.full, unit: base.unit, totalLabel: base.totalLabel }; }
+  return S;
+}
+function _pacerPickSelect(pick) {
+  return el('select', { 'data-pacer-pick': pick, 'aria-label': 'Which revenue the pacer shows', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer shrink-0',
+    style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+    onchange: (e) => { state._pacerPick = e.target.value; try { localStorage.setItem('ridd_pacer_pick', e.target.value); } catch (x) { /* private mode */ } mountApp(); } },
+    ...[['new', 'New Revenue'], ['total', 'Total Revenue'], ['renewal', 'Renewal Revenue']].map(([v, l]) => el('option', { value: v, selected: v === pick }, l)));
+}
 // opts = { title, subtitle, note, streams, side, rangeToggle (preset key or null), projection }
 function pacerCard(opts) {
   const phone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
   const wide = (() => { try { return window.matchMedia('(min-width: 900px)').matches; } catch (e) { return false; } })();
   const o = { phone, rangeLabel: opts.rangeLabel, projection: !!opts.projection, office: !!opts.office };   // office = the Office Staff layout; door-to-door, technician and team pacers are unchanged
-  const streams = (opts.streams || []).map(s => _pacerStream(s, o));
+  let _list = opts.streams || [];
+  if (opts.office && _list.length === 2 && _list[0].key === 'new' && _list[1].key === 'renewal') { const pick = pacerPick();
+    o.pick = _pacerPickSelect(pick); _list = [pick === 'total' ? pacerTotalStream(_list[0], _list[1]) : pick === 'renewal' ? _list[1] : _list[0]]; }
+  const streams = _list.map(s => _pacerStream(s, o));
   const side = _pacerSide(opts.side, o);
   const two = streams.length === 2 && wide;
   const body = side

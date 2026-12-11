@@ -3095,3 +3095,12 @@ Per Isaac ("finish up the phone pass… whatever we need to do for views to be f
 - The word "null" beside the League round picker (everyone but admins, any screen size) is gone: `append(null)` wrote it.
 Desktop layouts are the same code path as before. Checked on demo data at 390px (screenshots) and a 204-load sweep at 320/390/430: no sideways page scroll, no errors. Not checked on live data.
 Left as is: NRLA board for Sales Reps (standings prize column scrolls sideways, time-zone line is cut), Calendar agent chips (a chip scroller), Users table in Settings, pay stub line table (9 columns, scrolls).
+
+## 2026-12-11 — Office Staff Revenue Pacer: one stream at a time, picked from a dropdown
+Per Isaac: "get rid of the 2811 to go and the ahead or behind and lets change that into a dropdown that shows the pacer between new, total, and renewal instead and then we dont have to display both… for office staff sales reps default to new revenue. for loyalty reps default to renewal rev."
+- The team Revenue Pacer (the card that showed New and Renewal together) shows one stream; the stream's name is a dropdown: New Revenue, Total Revenue, Renewal Revenue. All screen sizes.
+- Default: Renewal for Loyalty profiles (`_isLoyaltyProfile`), New for everyone else. The viewer's pick is kept on their device (`ridd_pacer_pick`).
+- "$X to go today" and the Ahead / Behind / Hit box are gone from this card. The bar colour, the square and the signed gap still say ahead or behind.
+- Total = New + Renewal added (`pacerTotalStream`): revenue, goal, year, and each day / week / month box by date; the pace tick is the two ticks weighted by their goals. No sale is counted differently.
+- The "My pace" card (one stream) is unchanged and keeps its verdict box.
+Checked on demo data at 390 and 1400: New −$52,333 and Renewal −$29,644 give Total −$81,977; Loyalty profile opens on Renewal. Not checked on live data.
