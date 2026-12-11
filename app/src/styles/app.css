@@ -1351,3 +1351,13 @@ input[type=checkbox] { border-radius: 4px; }
 [data-oc-league], [data-comp-landing] button, [data-oc-detail] button, [data-comp-board] button { border-radius: var(--r-ctl); }
 [data-comp-seg] > button, [data-comp-tabs] button { border-radius: 0; }
 
+
+
+/* ═══════════ PHONE TAP TARGETS (audit, per Isaac, Dec 11 2026: "so much of this app will be utilized by reps on their
+   phones") ═══════════ Measured at 390px: the standard control box (tabs, dropdowns, toggles, search boxes) was 28px
+   tall on every page, and the price sheet's pills 23px. On a phone they are 36px; nothing changes at desktop width.
+   Same weight as the 28px rule above, which is !important. */
+@media (max-width: 640px) {
+  select.text-\[11px\], input.text-\[11px\], button.text-\[11px\] { height: 36px !important; min-height: 36px !important; }
+  .pricing-layout button, .pricing-layout [role="radio"], .pricing-layout select { min-height: 36px; }
+}

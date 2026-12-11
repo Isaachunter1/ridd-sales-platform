@@ -3640,7 +3640,7 @@ function islSection(raw, cfg, isAdmin) {
         : kind === 'dn' ? chip(_snap ? '▼ Relegated' : '▼ Going down', RED, '#FFFFFF')
         : chip(_snap ? 'Stayed' : di === 0 ? 'Stays up' : 'Stays', YEL, INK);
       const stat = (v, l) => el('span', { class: 'whitespace-nowrap' }, el('b', {}, v), ' ', el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, l));
-      const lockLink = (label, mode, tip) => el('button', { type: 'button', 'data-isl-lock': nm, 'data-isl-mode': mode || 'off', class: 'underline', title: tip, style: { fontSize: '10px', color: 'var(--text-muted)' },
+      const lockLink = (label, mode, tip) => el('button', { type: 'button', 'data-isl-lock': nm, 'data-isl-mode': mode || 'off', class: 'underline', title: tip, style: { fontSize: '11px', color: 'var(--text-muted)', padding: '10px 6px', margin: '-10px -2px' },   /* a thumb-sized hit area with the same look (audit, Dec 11: it was 15px tall) */
         onclick: (e) => { e.stopPropagation(); islSetLock(nm, mode, cfg, isAdmin); } }, label);
       const lockBtn = _canLock && !_snap ? el('div', { class: 'flex justify-end', style: { gap: '8px', marginTop: '2px' } },
         lk ? lockLink('Unlock', null, 'Let this rep move between divisions again')

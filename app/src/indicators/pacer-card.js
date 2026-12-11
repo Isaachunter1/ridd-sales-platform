@@ -161,7 +161,7 @@ function _pacerStream(s, o) {
         el('span', { class: 'font-bold whitespace-nowrap', style: { fontSize: phone ? '13px' : '14px' } }, s.label),
         s.sub ? el('span', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, s.sub) : null),
       // "% of goal" sits left of the verdict chip (per Isaac, Nov 18), not under the bar.
-      el('div', { class: 'flex items-center gap-2 shrink-0', style: { position: 'relative', top: '-8px' } },   // the verdict and the words beside it sit a little higher, together (per Isaac, Dec 10-11 2026)
+      el('div', { class: 'flex items-center gap-2 shrink-0', style: o.office ? { position: 'relative', top: '-8px' } : {} },   // Office Staff only: on the other pacers the raised chip ran into the Today / Week / Year buttons on a phone (audit, Dec 11)   // the verdict and the words beside it sit a little higher, together (per Isaac, Dec 10-11 2026)
         leftTxt ? el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: { color: v.kind === 'none' ? 'var(--accent)' : 'var(--text-muted)', fontWeight: v.kind === 'none' ? '600' : undefined } }, leftTxt) : null,
         o.office && rightTxt ? el('span', { class: 'text-[11px] tabular-nums font-semibold whitespace-nowrap', 'data-pacer-togo': '1', style: { color: 'var(--text-muted)' } }, rightTxt) : null,
         _pacerChip(v))),

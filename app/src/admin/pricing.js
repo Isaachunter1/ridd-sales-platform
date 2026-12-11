@@ -654,6 +654,9 @@ function viewPricing() {
     // The customer view hides the rep's receipt (custom prices, floors, tiers) — the phone can be handed over.
     root.replaceChildren(top, page);
     _pqTop = top;
+    // Phone (audit, Dec 11 2026): the sheet's fine print is set at 8 to 9px, which is under what reads on a phone held
+    // at arm's length with a customer. Anything under 10px is brought up to 10px there; the desktop sheet is unchanged.
+    try { if (window.matchMedia('(max-width: 640px)').matches) requestAnimationFrame(() => { root.querySelectorAll('*').forEach(n => { if (n.children.length || !String(n.textContent || '').trim()) return; if (parseFloat(getComputedStyle(n).fontSize) < 10) n.style.fontSize = '10px'; }); }); } catch (e) { /* older browser: leave the sheet as drawn */ }
   };
   let _pqTop = null;
   const onScroll = () => {};   // the quote no longer collapses on scroll (per Isaac, Nov 24 — it made the page jump)
