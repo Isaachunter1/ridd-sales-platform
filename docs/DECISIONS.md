@@ -2920,3 +2920,9 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Office Staff pacer day and week boxes read $12.1k / $100.3k / $1.25M (one decimal of thousands; under $1,000 whole dollars). Door-to-door, technician and team pacers keep their boxes as they were.
 - "Goal hit · anything from here is upside" is gone on every pacer; the HIT chip says it.
 - The header spider no longer pulses and is drawn in the palette's ink (var(--text): near-black on light, light on dark so it still shows). The favicon stays orange.
+
+## 2026-12-10 · Marketing dashboard: Year-to-date Channel metrics as the scoreboard; no totals without QuickBooks spend
+- Per Isaac ("yeah you can do both your suggestions too"): Channel metrics → Year to date now has the same six columns as the Month view: Channel (leads, close %, cost a lead), Spend (bar of the plan to date used), New revenue (sales, each), ROAS on a bar with the Media Plan target line, Cost per job, Marketing spend ÷ revenue. Best ROAS first; channels outside the plan and the fixed costs close the list. The Total line keeps its basis (plan and spend are the lines above; leads, sales and revenue are every channel). The year's plan dollars moved to a hover on the spend figure.
+- Found while reviewing the live Dashboard: with no QuickBooks marketing spend in for a month, Total spend, CAC % and Cost per job were computed from wages and incentives alone (December read $75, 0.1% and $1). They now show a dash and "waiting on QuickBooks spend" until the month has QuickBooks lines. Months with QuickBooks spend are unchanged. The per-rep and per-office "All measures" grid is not touched.
+- Cleanup: the CSS for the old drag grips is gone (edit mode uses arrows), and the explanatory line above Settings → Competitions.
+- Checked on demo data with made-up spend for the year-to-date table; the tiles showed dashes on the demo (it has no QuickBooks spend).
