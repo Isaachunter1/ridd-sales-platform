@@ -106,7 +106,7 @@ window.__ridd = {
   saveDemoData,
   // Comp internals for console diagnostics (per Isaac's Kobe blank-board hunt)
   kobeWeekCompute, isRepActive, frPendingServiced, dateSoldToIso,
-  isAdminRole, ADMIN_ROLES, SELLER_ROLES,
+  isAdminRole, ADMIN_ROLES, SELLER_ROLES, isFullAdminRole, isDirectorRole,
   // Save helpers exposed so DevTools-driven bulk edits (e.g. "mark every
   // untagged rep as rookie") can persist through the same pipeline a UI
   // change would — localStorage cache + Supabase mirror.

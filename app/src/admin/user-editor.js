@@ -510,7 +510,7 @@ function openUserEditor(existing = null, prefill = null) {
       // it), every admin keeps the old powers — nobody gets locked out.
       const _ownerExists = (state.allProfiles || []).some(p => p && p.is_owner);
       const _owner = isOwnerUser() || !_ownerExists;
-      const _targetAdmin = !!existing && (existing.role === 'admin' || existing.role === 'admin_rep');
+      const _targetAdmin = !!existing && (existing.role === 'admin' || existing.role === 'admin_rep' || existing.role === 'admin_director');   // a director's role is the owner's to change too
       const _lockRole = !_owner && _targetAdmin;
       const roleSelect = el('select', { name: 'role', class: 'w-full rounded-lg border px-3 py-2 text-sm', disabled: _lockRole,   // same box as the text inputs (per Isaac, Sep 22)
         title: _lockRole ? 'Only the Admin - Owner can change an admin\u2019s access' : '' },
@@ -519,6 +519,7 @@ function openUserEditor(existing = null, prefill = null) {
         // that value (it still sells / shows on boards); new picks are 'admin'.
         el('option', { value: seedRole === 'admin_rep' ? 'admin_rep' : 'admin', selected: seedRole === 'admin' || seedRole === 'admin_rep', disabled: !_owner && seedRole !== 'admin' && seedRole !== 'admin_rep' }, 'Admin'),
         el('option', { value: 'admin_owner', selected: seedRole === 'admin_owner', disabled: !_owner }, 'Admin - Owner'),
+        el('option', { value: 'admin_director', selected: seedRole === 'admin_director', disabled: !_owner || !isOwnerUser() }, 'Admin - Director of Inside Sales'),
         el('option', { value: 'auditor',    selected: seedRole === 'auditor' },    'Auditor'),
       );
       // A disabled select drops out of FormData — carry the locked role along.

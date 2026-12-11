@@ -20,7 +20,7 @@ exports.handler = async (event) => {
   if (!userRes || !userRes.user) return json(401, { error: 'Invalid session' });
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: prof } = await admin.from('profiles').select('role').eq('id', userRes.user.id).maybeSingle();
-  if (!prof || !['admin', 'admin_rep'].includes(prof.role)) return json(403, { error: 'Admins only' });
+  if (!prof || !['admin', 'admin_rep', 'admin_director'].includes(prof.role)) return json(403, { error: 'Admins only' });
   let body; try { body = JSON.parse(event.body || '{}'); } catch (e) { return json(400, { error: 'bad json' }); }
   const customerID = String(body.customerID || '').replace(/\D/g, '');
   if (!customerID) return json(400, { error: 'customerID required' });

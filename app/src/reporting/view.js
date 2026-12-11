@@ -3,6 +3,7 @@
 // │ Part of the app.js bundle (tools/bundle.js concatenates src/*.js in name order).
 // └────────────────────────────────────────────────────────────────────────
 function viewReporting() {
+  if (typeof canOpenReporting === 'function' && !canOpenReporting()) return el('div', { class: 'card p-6 text-sm', style: { color: 'var(--text-muted)' } }, 'Reporting is not open to this account.');
   const _adminHere = isAdminRole(state.profile?.role);
   if (!_adminHere && !canOpenReporting()) {
     return el('div', { class: 'card p-6 text-center text-sm text-muted-' }, 'Reporting is an admin-only tab.');

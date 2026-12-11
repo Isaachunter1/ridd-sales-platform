@@ -1069,6 +1069,11 @@ function _mountAppRender() {
   const _repGrp = isRepOnly ? repTypeGroup(state.profile) : null;
   const isOfficeStaff = isRepOnly && _repGrp === 'office';
   const isTechType = isRepOnly && _repGrp === 'tech';
+  // The Director of Inside Sales passes the admin test but never opens Reporting or Marketing (Dec 10 2026).
+  if ((state.view === 'reporting' || state.view === 'marketing') && !canOpenReporting()) {
+    state.view = 'indicators';
+    history.replaceState(null, '', VIEW_TO_HASH.indicators || '#indicators');
+  }
   const _isDev = isRepOnly && isDeveloperRole(state.profile?.role);
   const isSalesRepType = isRepOnly && !isOfficeStaff && !isTechType && !_isDev;
   // Tab visibility now reads the Settings → Permissions matrix (userCan);
@@ -1137,7 +1142,7 @@ function _mountAppRender() {
     // own tab, visible to EVERYONE. Read-only for non-admins.
     ...((isAuditor && !userCan('view_comps')) || !featureOn('competitions') ? [] : [['nrla', 'Competitions', iconTrophy()]]),
     ...((isAuditor && userCan('view_indicators')) ? [['indicators', 'Indicators', iconChart()]] : []),   // admins: it's the Sales dashboard now
-    ...(isAdmin || canOpenReporting() ? [['reporting',     'Reporting',     iconPie()]]       : []),
+    ...(canOpenReporting() ? [['reporting',     'Reporting',     iconPie()]]       : []),   // canOpenReporting is true for every admin except the Director of Inside Sales
   ];
   // Registered modules (riddmarket etc.) join the nav for whoever they allow.
   for (const m of _visibleModules()) navItems.push([m.id, m.label || m.id, typeof m.icon === 'function' ? m.icon() : (m.icon || el('span', {}, '▦'))]);
