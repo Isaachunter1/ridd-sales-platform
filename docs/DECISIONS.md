@@ -3166,3 +3166,28 @@ Per Isaac, from the "Wages & incentives redo" mockups: "i like option b table yo
 - No longer on the table: typing one month's incentives by hand, and the per-month hit-rate boxes. Hit rate and prize per competition are in Competition budgets. Months already typed by hand still apply; the strip says how many and has a "clear" link.
 - Actuals mode keeps the plan / Actual / Difference table as it was.
 No number is computed differently. Checked on demo data: Incentives = Competitions + stipends and Total = Wages + Incentives in every month; Competition budgets opens. Not checked on the live plan.
+
+## 2026-12-11 — Media calendar month view: one board, cheapest job first (allocation Option A)
+
+Isaac picked mockup A from "Media plan: allocating by what the spend buys" ("lets go with Option A i like it").
+The month view of the Media calendar is now one board:
+
+- Four tiles: Budget (and the month's goal), Placed (left to place / over), It buys (jobs and new revenue), Blended
+  cost per job against the target (contract value ÷ target return).
+- Channels ranked by their own cost per job (last three closed months, the same figure the year view shows), with
+  the month's dollars (typed, as before), share of the month, jobs (dollars ÷ cost per job), new revenue
+  (jobs × the plan's contract value) and return (contract value ÷ cost per job). Channels with no cost per job
+  yet sit at the bottom and show dashes; they are left out of "It buys" and the blended cost.
+- New typed input per channel: "Most / mo", the most the channel can take in a month. Stored on the plan
+  (`mix[j].cap`, `lsaCap`). Nothing fills it in; the app has no data that says where a channel saturates.
+- "Fill the cheapest first" (`mkpFillCheapest`, pure, tested in app/test/media-fill.test.js): takes the month's
+  budget less fixed costs, leaves every channel without a ceiling or without a cost per job at what it has, then
+  fills the rest cheapest first up to each ceiling. It can lower a channel that sits above its ceiling. What does
+  not fit stays "left to place". The button is off until at least one ceiling is typed, because without ceilings
+  the only honest answer is "all of it in the cheapest channel". Only that month changes.
+- "Back to the plan's shares" clears what was typed for that month.
+- Removed from this view: the previous/next month columns, the "Placed in <month>" foot row and the goal note
+  (the tiles carry those numbers).
+
+The jobs and revenue are straight-line: they assume a channel's cost per job holds at any spend up to its ceiling.
+Checked on demo data with stand-in costs per job; not checked on live data.

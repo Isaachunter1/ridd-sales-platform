@@ -108,6 +108,18 @@ function mkpPlan(year) {
   if (P && typeof P === 'object') return _mkpNorm(P);
   return Number(year) === 2027 ? MKP_DEFAULT_2027 : null;
 }
+// Place a month's variable dollars cheapest job first (Media calendar, month view). items: [{ key, cpj, cur, cap }].
+// A channel with a cost per job and a ceiling (cap > 0) is filled in order of cost per job, up to its ceiling, until
+// the pool runs out. Every other channel keeps `cur`, and its dollars come out of the pool first. Returns
+// { amounts: { key: dollars } for the channels it set, left: what is still unplaced (negative = the kept channels
+// already exceed the pool) }. Pure: no plan, no state.
+function mkpFillCheapest(items, pool) {
+  const fill = (items || []).filter(x => x && x.cpj > 0 && x.cap > 0).sort((a, b) => a.cpj - b.cpj), keys = new Set(fill.map(x => x.key));
+  let left = (Number(pool) || 0) - (items || []).filter(x => x && !keys.has(x.key)).reduce((a, x) => a + (Number(x.cur) || 0), 0);
+  const amounts = {};
+  for (const x of fill) { const give = Math.max(0, Math.min(Number(x.cap) || 0, left)); amounts[x.key] = give; left -= give; }
+  return { amounts, left };
+}
 function mkpSavePlan(year, P) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
   const all = Object.assign({}, R.mediaPlan || {}); all[String(year)] = P;
@@ -836,26 +848,58 @@ function mktgPlanView() {
   const noCost = (rows) => dropCols(rows, [3]);
   // ── One month at a time ──
   const monthBody = !monthMode ? null : (() => { const i = calMonth, pv = i > 0 ? i - 1 : null, nx = i < 11 ? i + 1 : null, bud = budgetM[i] || 0, acv = Number(P.acv) || 0;
-    const setD = (get, put) => (x) => edit(n2 => { const cur = get(n2), d = Array.isArray(cur) && cur.length === 12 ? cur.slice() : Array(12).fill(null); d[i] = x; put(n2, d); });
-    const items = [{ name: 'Google Local Services', ch: MKP_LSA_CH, m: C.lsa, d: C.lsaD, id: 'mlsa', set: setD(n2 => n2.lsaD, (n2, d) => { n2.lsaD = d; }) },
-      ...C.rows.map((r, j) => ({ name: r.n, ch: r.ch, m: r.m, d: r.d, id: 'mcd' + j, set: setD(n2 => n2.mix[j].d, (n2, d) => { n2.mix[j].d = d; }) }))]
-      .map(x => Object.assign(x, { cpj: cpjOf(x.ch), w: sum(x.m) })).sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
-    const placed = C.total[i] || 0, left = bud - placed, mth = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
-    const mtd = (kids, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', style: Object.assign({}, RULE, st || {}) }, ...[].concat(kids));
-    const shareBar = (v, grey) => el('div', { class: 'flex items-center', style: { gap: '8px' } }, el('div', { style: { width: Math.max(2, Math.round((bud > 0 ? v / bud : 0) * 240)) + 'px', maxWidth: '160px', height: '6px', borderRadius: '999px', background: grey ? 'var(--text-subtle)' : '#2F5D62' } }), bud > 0 ? (v / bud * 100).toFixed(1) + '%' : '\u2014');
+    // ── One board for the month (per Isaac, Dec 11 2026, from the "allocating by what the spend buys" mockups:
+    // "lets go with Option A i like it"). What the spend buys and the Media calendar in one place: four tiles (budget,
+    // placed, what it buys, blended cost per job), then each channel cheapest job first with the dollars you type, its
+    // share, the jobs and new revenue those dollars buy and the return. "Most / mo" is the most a channel can take in
+    // a month before its cost per job stops holding; "Fill the cheapest first" places the month's variable dollars
+    // down the list up to those ceilings (mkpFillCheapest). A channel with no ceiling typed, or no cost per job yet,
+    // keeps what it has. Jobs = dollars ÷ the channel's own cost per job; revenue = jobs × the plan's contract value.
+    const putD = (get, put) => (n2, x) => { const cur = get(n2), d = Array.isArray(cur) && cur.length === 12 ? cur.slice() : Array(12).fill(null); d[i] = x; put(n2, d); };
+    const items = [{ name: 'Google Local Services', ch: MKP_LSA_CH, m: C.lsa, d: C.lsaD, id: 'mlsa', cap: Number(P.lsaCap) || 0, put: putD(n2 => n2.lsaD, (n2, d) => { n2.lsaD = d; }), putCap: (n2, x) => { if (x > 0) n2.lsaCap = x; else delete n2.lsaCap; } },
+      ...C.rows.map((r, j) => ({ name: r.n, ch: r.ch, m: r.m, d: r.d, id: 'mcd' + j, cap: Number(((P.mix || [])[j] || {}).cap) || 0, put: putD(n2 => n2.mix[j].d, (n2, d) => { n2.mix[j].d = d; }), putCap: (n2, x) => { if (x > 0) n2.mix[j].cap = x; else delete n2.mix[j].cap; } }))]
+      .map(x => Object.assign(x, { cpj: cpjOf(x.ch), w: sum(x.m), set: (v) => edit(n2 => x.put(n2, v)) })).sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
+    const placed = C.total[i] || 0, left = bud - placed, fee = C.fee[i] || 0;
+    const mth = (t, tip, right) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+    const mtd = (kids, st, right) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: Object.assign({}, st || {}) }, ...[].concat(kids));
+    const maxV = Math.max(1, ...items.map(x => x.m[i] || 0));
+    const shareBar = (v) => el('div', { class: 'flex items-center', style: { gap: '8px' } }, el('div', { style: { flex: '1 1 0', minWidth: '60px', height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.round(v / maxV * 100) + '%', height: '100%', borderRadius: '999px', background: '#2F5D62' } })),
+      el('span', { class: 'tabular-nums', style: { width: '44px', textAlign: 'right', color: 'var(--text-muted)' } }, bud > 0 ? (v / bud * 100).toFixed(1) + '%' : '—'));
+    const colOf = (cpj) => cpj == null || _cpjTarget == null ? undefined : cpj <= _cpjTarget ? '#15803D' : cpj <= _cpjTarget * 1.25 ? '#B45309' : '#B91C1C';
     let jobsT = 0, revT = 0, known = 0;
-    const rows = items.map((x, k) => { const v = x.m[i] || 0, jobs = x.cpj > 0 ? v / x.cpj : null, typed = !!(x.d && x.d[i] != null), col = x.cpj == null || _cpjTarget == null ? undefined : x.cpj <= _cpjTarget ? '#15803D' : x.cpj <= _cpjTarget * 1.25 ? '#B45309' : '#B91C1C';
+    const rows = items.map((x, k) => { const v = x.m[i] || 0, jobs = x.cpj > 0 ? v / x.cpj : null, typed = !!(x.d && x.d[i] != null), col = colOf(x.cpj);
       if (jobs != null) { jobsT += jobs; revT += jobs * acv; known += v; }
+      const capBox = inp(x.id + '_cap', x.cap > 0 ? fmt.usd0(x.cap) : '', (c) => edit(n2 => x.putCap(n2, c)), 84, 'The most ' + x.name + ' can take in a month. Used by “Fill the cheapest first”. Blank = leave this channel as it is.');
+      if (capBox && capBox.tagName === 'INPUT') capBox.placeholder = 'no ceiling';
       return el('tr', { class: 'border-t', 'data-mkp-mrow': x.name, style: { borderColor: 'var(--border)' } },
-        el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap' }, x.cpj != null ? el('span', { style: { display: 'inline-block', width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', background: 'var(--text)', color: 'var(--bg, #fff)', fontSize: '10px', fontWeight: '700', marginRight: '6px' } }, String(k + 1)) : null, x.name),
-        mtd(x.cpj != null ? usd(x.cpj) : '\u2014', { fontWeight: '800', color: col }),
-        mtd(pv != null ? usd(x.m[pv]) : '\u2014', muted),
-        mtd(el('span', { style: typed ? { display: 'inline-block', boxShadow: '0 2px 0 var(--accent)' } : {} }, inp(x.id + '_' + i, fmt.usd0(v), x.set, 92, MON[i] + ' ' + year + (typed ? ' \u00b7 typed' : ' \u00b7 on the curve'))), { fontWeight: '700' }),
-        mtd(shareBar(v)), mtd(nx != null ? usd(x.m[nx]) : '\u2014', muted),
-        mtd(jobs != null ? int(jobs) : '\u2014'), mtd(jobs != null ? usd(jobs * acv) : '\u2014', { fontWeight: '600' })); });
-    const feeRow = el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap', style: muted }, 'Fixed costs'), mtd('\u2014'), mtd(pv != null ? usd(C.fee[pv]) : '\u2014', muted), mtd(usd(C.fee[i]), { fontWeight: '700' }), mtd(shareBar(C.fee[i] || 0, true)), mtd(nx != null ? usd(C.fee[nx]) : '\u2014', muted), mtd('\u2014'), mtd('\u2014'));
-    const foot = el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } }, el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'Placed in ' + MON[i]), mtd(jobsT > 0 ? usd(known / jobsT) : '\u2014', { fontWeight: '800' }), mtd(pv != null ? usd(C.total[pv]) : '\u2014', { fontWeight: '800' }), mtd(usd(placed), { fontWeight: '800' }),
-      mtd((bud > 0 ? (placed / bud * 100).toFixed(1) + '%' : '\u2014') + ' \u00b7 ' + (left < -0.5 ? usd(-left) + ' over' : usd(left) + ' left'), { fontWeight: '800', color: left < -0.5 ? '#DC2626' : '#15803D' }), mtd(nx != null ? usd(C.total[nx]) : '\u2014', { fontWeight: '800' }), mtd(jobsT > 0 ? int(jobsT) : '\u2014', { fontWeight: '800' }), mtd(jobsT > 0 ? usd(revT) : '\u2014', { fontWeight: '800' }));
+        el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap' }, el('span', { style: { display: 'inline-block', width: '20px', height: '20px', lineHeight: '20px', textAlign: 'center', borderRadius: '999px', background: x.cpj != null ? 'var(--text)' : 'var(--card-2)', color: x.cpj != null ? 'var(--bg, #fff)' : 'var(--text-muted)', fontSize: '10px', fontWeight: '700', marginRight: '8px' } }, x.cpj != null ? String(k + 1) : '–'), x.name),
+        mtd(x.cpj != null ? usd(x.cpj) : '—', { fontWeight: '800', color: col }),
+        mtd(el('span', { style: typed ? { display: 'inline-block', boxShadow: '0 2px 0 var(--accent)' } : {} }, inp(x.id + '_' + i, fmt.usd0(v), x.set, 96, MON[i] + ' ' + year + (typed ? ' · typed' : ' · on the curve'))), { fontWeight: '700' }),
+        mtd(shareBar(v), { minWidth: '180px' }),
+        mtd(capBox),
+        mtd(jobs != null ? int(jobs) : '—', null, true), mtd(jobs != null ? usd(jobs * acv) : '—', { fontWeight: '600' }, true),
+        mtd(x.cpj > 0 && acv > 0 ? (acv / x.cpj).toFixed(1) + 'x' : '—', { fontWeight: '700', color: col }, true)); });
+    const feeRow = el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap', style: muted }, el('span', { style: { display: 'inline-block', width: '20px', marginRight: '8px' } }), 'Fixed costs'), mtd('—'), mtd(usd(fee), { fontWeight: '700' }), mtd(shareBar(fee)), mtd(''), mtd('—', null, true), mtd('—', null, true), mtd('—', null, true));
+    const blended = jobsT > 0 ? known / jobsT : null;
+    const tileB = (label, val, sub2, dark, color) => el('div', { 'data-mkp-tile': label, style: { flex: '1 1 140px', minWidth: '0', borderRadius: 'var(--r-ctl)', padding: '12px 14px', background: dark ? 'var(--text)' : 'var(--card)', color: dark ? 'var(--bg, #fff)' : 'var(--text)', border: '1px solid ' + (dark ? 'var(--text)' : 'var(--border)') } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { opacity: dark ? '.75' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, label),
+      el('div', { class: 'font-display tabular-nums', style: { fontSize: '28px', lineHeight: '1.1', marginTop: '2px', color: color || 'inherit' } }, val),
+      el('div', { class: 'text-[11px]', style: { opacity: dark ? '.8' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, sub2));
+    const tiles = el('div', { 'data-mkp-tiles': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '2px 16px 12px' } },
+      tileB('Budget', usd(bud), 'for ' + MON[i] + ' · goal ' + usd(C.goal[i]), true),
+      tileB('Placed', usd(placed), left < -0.5 ? usd(-left) + ' over budget' : usd(left) + ' left to place', false, left < -0.5 ? '#DC2626' : undefined),
+      tileB('It buys', jobsT > 0 ? int(jobsT) + ' jobs' : '—', jobsT > 0 ? usd(revT) + ' new revenue at ' + usd(acv) + ' a job' : 'fills in once the channels have a cost per job'),
+      tileB('Blended cost / job', blended != null ? usd(blended) : '—', _cpjTarget != null ? 'target ' + usd(_cpjTarget) : '', false, colOf(blended)));
+    // Fill and reset. One save each.
+    const anyCap = items.some(x => x.cap > 0 && x.cpj > 0), anyTyped = items.some(x => x.d && x.d[i] != null);
+    const doFill = () => { const out = mkpFillCheapest(items.map(x => ({ key: x.id, cpj: x.cpj, cur: x.m[i] || 0, cap: x.cap })), bud - fee);
+      edit(n2 => { for (const x of items) if (out.amounts[x.id] != null && Math.abs(out.amounts[x.id] - (x.m[i] || 0)) > 0.5) x.put(n2, Math.round(out.amounts[x.id])); }); };
+    const doReset = () => edit(n2 => { for (const x of items) if (x.d && x.d[i] != null) x.put(n2, null); });
+    const bar = canEdit ? el('div', { class: 'flex items-center flex-wrap', style: { gap: '8px', padding: '10px 16px', borderTop: '1px solid var(--border)' } },
+      el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Cheapest job first'), el('span', { class: 'flex-1' }),
+      anyTyped ? el('button', { type: 'button', 'data-mkp-resetmo': '1', class: 'rounded-lg border px-3 text-[12px] font-bold', title: 'Clear what was typed for ' + MON[i] + ' and go back to each channel’s share of the year', style: { minHeight: '32px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: doReset }, 'Back to the plan’s shares') : null,
+      el('button', { type: 'button', 'data-mkp-fill': anyCap ? '1' : '0', disabled: anyCap ? null : true, class: 'rounded-lg px-3 text-[12px] font-bold', title: anyCap ? 'Place ' + MON[i] + '’s ' + usd(bud - fee) + ' down the list, cheapest job first, up to each channel’s Most / mo' : 'Type the most at least one channel can take a month (Most / mo) first',
+        style: { minHeight: '32px', background: anyCap ? 'var(--accent)' : 'var(--card-2)', color: anyCap ? 'var(--accent-text)' : 'var(--text-muted)', cursor: anyCap ? 'pointer' : 'default' }, onclick: anyCap ? doFill : null }, 'Fill the cheapest first')) : null;
     // Month cards (per Isaac, Dec 11 2026: "we need to clean these top media calendar cards up"). They were 72px
     // buttons carrying the app's 11px control class, which pins a button to 28px tall, so the budget under the month
     // name was cut off. Now: twelve equal cards across the full width (six across on a phone), the month, its budget
@@ -869,12 +913,11 @@ function mktgPlanView() {
         el('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: '12px', fontWeight: '700', lineHeight: '1.2' } }, el('span', {}, m), over ? el('span', { 'aria-label': 'over budget', style: { width: '6px', height: '6px', borderRadius: '999px', background: '#DC2626', flexShrink: '0' } }) : null),
         el('div', { class: 'tabular-nums', style: { fontSize: '11px', lineHeight: '1.2', fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, monospace", opacity: on ? '.85' : '.7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, '$' + Math.round(b / 1000).toLocaleString('en-US') + 'K'),
         el('div', { style: { height: '4px', borderRadius: '999px', background: on ? 'rgba(255,255,255,.25)' : 'var(--card-2)', overflow: 'hidden', marginTop: '2px' } }, el('div', { style: { width: Math.round(b / _moMax * 100) + '%', height: '100%', borderRadius: '999px', background: on ? 'var(--accent)' : '#2F5D62' } }))); }));
-    const goalNote = el('div', { class: 'px-4 py-2 text-[11px]', style: Object.assign({ borderTop: '1px solid var(--border)' }, muted) },
-      MON[i] + '\u2019s budget ' + usd(bud) + ' \u00b7 new-revenue goal ' + usd(C.goal[i]) + (jobsT > 0 ? ' \u00b7 at each channel\u2019s own cost per job this month buys ' + int(jobsT) + ' jobs, ' + usd(revT) + ' at ' + usd(acv) + ' each' : ' \u00b7 jobs and revenue fill in once the channels have a cost per job'));
-    return el('div', { 'data-mkp-monthview': String(i) }, tabs,
-      el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '860px' } },
-        el('thead', {}, el('tr', {}, mth('Channel'), mth('Cost/job', 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales'), mth(pv != null ? MON[pv] : ''), mth(MON[i] + ' budget', 'Type this month\u2019s dollars. Only this month changes'), mth('Share of ' + MON[i], 'Of this month\u2019s whole marketing budget'), mth(nx != null ? MON[nx] : ''), mth('Jobs', 'This month\u2019s dollars \u00f7 the channel\u2019s cost per job'), mth('New revenue', 'Jobs \u00d7 the plan\u2019s contract value'))),
-        el('tbody', {}, ...rows, feeRow, foot))), goalNote); })();
+    return el('div', { 'data-mkp-monthview': String(i) }, tabs, tiles, bar,
+      el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '940px' } },
+        el('thead', {}, el('tr', {}, mth('Channel'), mth('Cost/job', 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales'), mth(MON[i] + ' budget', 'Type this month\u2019s dollars. Only this month changes'), mth('Share of ' + MON[i], 'Of this month\u2019s whole marketing budget'),
+          mth('Most / mo', 'The most this channel can take in a month. \u201cFill the cheapest first\u201d stops there'), mth('Jobs', 'This month\u2019s dollars \u00f7 the channel\u2019s cost per job', true), mth('New revenue', 'Jobs \u00d7 the plan\u2019s contract value', true), mth('Return', 'Contract value \u00f7 cost per job', true))),
+        el('tbody', {}, ...rows, feeRow)))); })();
   const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ monthBody || cTable(heads, [...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [162, 106, 94, 70]));   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
   // 1 · Revenue plan
