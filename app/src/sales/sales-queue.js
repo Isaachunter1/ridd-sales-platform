@@ -2841,7 +2841,7 @@ function payStubCard(x, period, saleById, opts = {}) {
         ...[['Accounts', String(x.lines.length)], ['Revenue', money(x.revenue)], ['Passed Audit %', pct(x.pct)], ['Tier pays', Math.round((x.mult || 1) * 100) + '%']].map(([k, v], i) =>
           el('div', { class: 'px-4 py-2', style: _stubPhone() ? { borderLeft: i % 2 ? '1px solid var(--border)' : '0', borderTop: i > 1 ? '1px solid var(--border)' : '0' } : { borderLeft: i ? '1px solid var(--border)' : '0' } },
             el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold text-muted-' }, k), el('div', { class: 'text-sm font-bold tabular-nums' }, v)))),
-      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
+      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs ph-stack' },
         el('thead', {}, el('tr', {}, th('Customer'), th('Plan'), th('Term'), th('Sold'), th('Revenue', 1), th('Commission', 1), th('× Tier', 1), th('Pay', 1), A ? th('Audit') : null)),
         el('tbody', {}, ...ownLines.map(({ l, s }) => el('tr', { class: 'border-t border-' },
           td(el('span', {}, el('span', { class: 'text-muted-' }, '#' + (l.customer_number || '')), ' ', l.customer || '')),

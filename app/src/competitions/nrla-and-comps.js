@@ -103,7 +103,32 @@ function cbNum(t, o) { o = o || {}; return el(o.onclick ? 'button' : 'div', { ty
   style: Object.assign({ fontWeight: o.bold ? '700' : '400', color: o.color || 'inherit', cursor: o.onclick ? 'pointer' : 'default', fontSize: o.big ? '16px' : '12.5px' }, CB_MONO) }, t); }
 function cbSub(t) { return el('div', { style: Object.assign({ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }, CB_MONO) }, t); }
 // heads: [string | { t, align, title, onclick, on }] · rows: [{ cells, top, foot, onclick, title, attrs, dim }]
+// Column definitions of a grid template, one per column ("repeat(3, 92px)" opened out).
+function _cbCols(cols) { const out = []; let d = 0, cur = ''; for (const ch of String(cols)) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ' ' && d === 0) { if (cur) out.push(cur); cur = ''; } else cur += ch; } if (cur) out.push(cur);
+  return out.flatMap(c => { const m = /^repeat\((\d+),\s*(.+)\)$/.exec(c); return m ? Array(Number(m[1])).fill(m[2]) : [c]; }); }
+function _cbPhone() { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } }
+// Phone (per Isaac, Dec 11 2026: "on mobile we shouldnt be able to scroll horizontally"): a board table with more than
+// three columns is drawn as one block per row: the rank and name on top, every other column under it with its heading
+// beside it (a bar column takes the full width). Same cells and the same clicks; column sorting is desktop only.
+function _cbTablePhone(cols, heads, rows) {
+  const H = heads.map(h0 => typeof h0 === 'string' ? { t: h0 } : (h0 || { t: '' })), C = _cbCols(cols);
+  const lead = /^(#|seed|place|rank|)$/i.test(String(H[0].t || '').trim()) ? 2 : 1;
+  const cellOf = (c) => c == null ? el('div', {}) : (typeof c === 'string' || typeof c === 'number') ? el('div', { style: { fontSize: '12.5px' } }, String(c)) : c;
+  const lab = (t) => el('span', { class: 'uppercase font-bold', style: Object.assign({ fontSize: '10px', letterSpacing: '.1em', color: 'inherit', opacity: '.6', flexShrink: '0' }, CB_MONO) }, String(t));
+  const body = rows.filter(Boolean).map(r => { const cs = r.cells.map(cellOf);
+    const rest = cs.slice(lead).map((c, j) => { const i = j + lead, h = H[i] || { t: '' }, wide = /^minmax\(/.test(C[i] || '');
+      if (!c.childNodes.length) return null;
+      return el('div', { style: { gridColumn: wide ? '1 / -1' : 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minWidth: '0' } }, h.t ? lab(h.t) : null, el('div', { style: { minWidth: '0', flex: wide ? '1 1 0' : '0 1 auto' } }, c)); }).filter(Boolean);
+    const row = el('div', { title: r.title || '', onclick: r.onclick || null,
+      style: Object.assign({ padding: '10px 14px', borderTop: '1px solid var(--border)', cursor: r.onclick ? 'pointer' : 'default', opacity: r.dim ? '.55' : '1' }, r.foot ? { background: 'var(--text)', color: 'var(--bg, #fff)', borderTop: '0' } : {}) },
+      el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', minWidth: '0' } }, ...cs.slice(0, lead).map((c, i) => i === lead - 1 ? el('div', { style: { flex: '1 1 0', minWidth: '0' } }, c) : c)),
+      rest.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5px 16px', marginTop: '7px' } }, ...rest) : null);
+    if (!r.attrs) return row; return el('div', r.attrs, row); });
+  return el('div', { 'data-cb-table': '1', 'data-cb-phone': '1', style: { background: 'var(--card)', border: '1px solid var(--border)' } }, ...body);
+}
 function cbTable(cols, heads, rows, minW) {
+  if (_cbPhone()) { if (heads.length > 3) return _cbTablePhone(cols, heads, rows);
+    cols = _cbCols(cols).map(c => { const m = /^(\d+)px$/.exec(c); return m && Number(m[1]) > 110 ? 'auto' : c.replace(/minmax\(\d+px/, 'minmax(0'); }).join(' '); minW = 0; }
   const grid = { display: 'grid', gridTemplateColumns: cols, alignItems: 'center', columnGap: '12px' };
   const head = el('div', { style: Object.assign({ padding: '8px 14px', background: 'var(--card-2)' }, grid) }, ...heads.map(h0 => { const h = typeof h0 === 'string' ? { t: h0 } : (h0 || { t: '' });
     return el(h.onclick ? 'button' : 'div', { type: h.onclick ? 'button' : null, title: h.title || '', onclick: h.onclick || null, class: 'uppercase font-bold ' + (h.align === 'r' ? 'text-right' : h.align === 'c' ? 'text-center' : 'text-left'),

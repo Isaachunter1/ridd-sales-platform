@@ -148,7 +148,7 @@
     .cal-layout { flex-direction: column; }
     .cal-sidebar { width: 100% !important; max-height: none !important; overflow: visible !important; padding: 8px !important; }
     .cal-sidebar-head { padding-bottom: 4px; }
-    .cal-agent-list { flex-direction: row !important; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .cal-agent-list { flex-direction: row !important; flex-wrap: wrap; gap: 6px; }   /* wraps; it was a sideways scroller (phone pass, Dec 11 2026) */
     .cal-agent-row { flex: 0 0 auto; border: 1px solid var(--border-2); border-radius: 999px; padding: 3px 8px 3px 6px !important; gap: 5px !important; }
     .cal-agent-row input[type=checkbox] { width: 12px; height: 12px; }
     .cal-agent-hours, .cal-agent-edit { display: none !important; }
@@ -1365,4 +1365,18 @@ input[type=checkbox] { border-radius: 4px; }
 /* Phone pass (Dec 11 2026): the name column of a wide grid stays put while the rest slides under the thumb. */
 @media (max-width: 640px) {
   .stick-l { position: sticky; left: 0; z-index: 1; background: var(--card); align-self: stretch; display: flex; align-items: center; min-width: 0; box-shadow: 1px 0 0 var(--border); padding-left: 12px !important; padding-right: 6px !important; }
+}
+
+/* Phone: tables marked ph-stack read as one block per row (labels come from shell/app-shell.js). */
+@media (max-width: 640px) {
+  table.ph-stack { display: block !important; min-width: 0 !important; width: 100% !important; table-layout: auto !important; overflow-x: visible !important; white-space: normal !important; }
+  table.ph-stack colgroup, table.ph-stack thead { display: none !important; }
+  table.ph-stack tbody { display: block; width: 100%; }
+  table.ph-stack tr { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  table.ph-stack td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 !important; width: auto !important; text-align: right !important; white-space: normal !important; overflow: visible !important; min-width: 0; }
+  table.ph-stack td[data-label]::before { content: attr(data-label); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); font-weight: 600; flex-shrink: 0; text-align: left; }
+  table.ph-stack td.ph-skip { display: none !important; }
+  table.ph-stack td.ph-head { order: -1; font-weight: 700; font-size: 13px; justify-content: flex-start; text-align: left !important; margin-bottom: 2px; }
+  table.ph-stack td[colspan] { display: block; text-align: left !important; }
+  table.ph-stack td select, table.ph-stack td input { max-width: 62%; }
 }

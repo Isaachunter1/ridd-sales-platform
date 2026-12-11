@@ -1363,7 +1363,7 @@ function adminReps() {
     // Fixed column widths (per Isaac, Oct 16): Active, Inactive and All line up the same whatever the names are.
     (() => { if (!document.getElementById('users-tbl-css')) { const st = document.createElement('style'); st.id = 'users-tbl-css';
       st.textContent = 'table.users-tbl td, table.users-tbl th { overflow: hidden; text-overflow: ellipsis; } table.users-tbl td.no-ellipsis { text-overflow: clip; } table.users-tbl td.no-ellipsis select { max-width: 100%; }'; /* the Tier select overflowing its cell drew a stray “…” after it (per Isaac, Nov 16) */ document.head.appendChild(st); } return null; })(),
-    el('table', { class: 'w-full text-sm whitespace-nowrap users-tbl', style: { tableLayout: 'fixed', minWidth: '960px' } },
+    el('table', { class: 'w-full text-sm whitespace-nowrap users-tbl ph-stack', 'data-ph-head': '1', style: { tableLayout: 'fixed', minWidth: '960px' } },
       // (Rep Type column dropped per Isaac, Nov 5 — the tabs already split people by type; it's still in Edit User. Search still matches it.)
       el('colgroup', {}, ...['5%', '18%', '13%', '19%', '12%', '10%', '10%', '13%'].map(w => el('col', { style: { width: w } }))),
       el('thead', { class: 'text-[10px] uppercase tracking-widest text-muted-' }, el('tr', {},

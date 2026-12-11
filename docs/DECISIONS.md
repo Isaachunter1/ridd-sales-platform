@@ -3104,3 +3104,11 @@ Per Isaac: "get rid of the 2811 to go and the ahead or behind and lets change th
 - Total = New + Renewal added (`pacerTotalStream`): revenue, goal, year, and each day / week / month box by date; the pace tick is the two ticks weighted by their goals. No sale is counted differently.
 - The "My pace" card (one stream) is unchanged and keeps its verdict box.
 Checked on demo data at 390 and 1400: New −$52,333 and Renewal −$29,644 give Total −$81,977; Loyalty profile opens on Renewal. Not checked on live data.
+
+## 2026-12-11 — Phone: no table scrolls sideways
+Per Isaac: "go ahead and fix nrla board, pay stub line table, users table in settings, and wallet for sales reps. Yeah on mobile we shouldnt be able to scroll horizontally."
+- `cbTable` (every competition board, 13 uses): on a phone a table with more than three columns is one block per row (rank and name on top, each other column under it with its heading, a bar column full width). Three columns or fewer just shrink to fit. Column sorting by tapping a heading is desktop only.
+- Real tables marked `ph-stack` (pay stub lines; Settings → Users): one block per row, each cell beside its heading. Layout is CSS; `shell/app-shell.js` writes the heading onto each cell, on phones only.
+- RIDDMAS day by day: one block per rep, ten days five across (`_ocDayGrid`). Replaces the sticky-column version from earlier today.
+- Calendar agent chips wrap. NRLA time-zone chips wrap. Wallet has its top-bar title (`wallet` was missing from `TAB_TITLES`).
+Checked on demo data at 390px: no side scrollers left on the dashboard, scorecards, calendar, wallet, competitions, League, pricing, commissions, Sales Rep dashboard or Settings → Users; 204-load sweep at 320/390/430 with no page overflow and no errors. Not looked at: Queues, Reporting tabs, Marketing tabs and the other Settings panels (admin desktop tools), and boards that have no rows in demo data.

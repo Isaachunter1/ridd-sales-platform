@@ -1316,7 +1316,7 @@ function officeCompsCalendar() {
     return el('div', { 'data-oc-riddmas': 'loy', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
       B.hasSaves ? null : el('div', { 'data-oc-nosaves': '1', class: 'px-4 pb-2 text-[12px]', style: { color: A } }, 'Save days are waiting on the save job: it has not written saves by day yet. Renewal and add-on days are live.',
         (typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) && typeof _saveRatesKick === 'function') ? el('button', { type: 'button', 'data-oc-savekick': '1', class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap', style: { marginLeft: '10px', borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: (e) => _saveRatesKick(e.currentTarget) }, 'Run the save job now') : null),
-      el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: _ocPhone ? '720px' : '860px' } },
+      _ocDayGrid(_ocPhone, B, el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: _ocPhone ? '720px' : '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'stick-l px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
           ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', title: B.cfg[i].label, style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
@@ -1328,7 +1328,7 @@ function officeCompsCalendar() {
           ...r.cells.map((x, i) => cell(x, (x.day || B.days[i]) === B.today, r, i)),
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
-          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')])))); };
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')]))))); };
   const rmTable = (() => { if (!rmShow) return null; if (dept === 'loy') return rmLoyTable(); const B = riddmasBoard(dept, year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45';
     const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', 'RIDD Package', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
@@ -1375,7 +1375,7 @@ function officeCompsCalendar() {
           : el('div', { class: 'px-4 pb-3 text-[12px]', style: muted }, 'No sales that day.')));
       document.body.append(overlay); };
     return el('div', { 'data-oc-riddmas': '1', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
-      el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: _ocPhone ? '720px' : '860px' } },
+      _ocDayGrid(_ocPhone, B, el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: _ocPhone ? '720px' : '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'stick-l px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
           ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
@@ -1387,7 +1387,7 @@ function officeCompsCalendar() {
           ...r.cells.map((x, i) => cell(x, (x.day || B.days[i]) === B.today, r, i)),
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
-          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')]))))); })();
   // Drawn with the board kit the Sales Rep boards use (per Isaac, Dec 9: "follow a similar trend for office staff too"):
   // a podium for the top three, then the ranked list. The numbers are officeCompBoard's, unchanged.
   // RIDDTOPIA's board: the team's number, the ladder with a tick at each tier, what every rep has earned, and who brought what.
@@ -1630,4 +1630,25 @@ function officeCompsLanding() {
     out.push({ id: 'oc:' + d + ':annual', name: OFFICE_COMP_ANNUAL[d].n + tag, base: OFFICE_COMP_ANNUAL[d].n, dept: d, oc: true, occ: null });
   }
   return out;
+}
+
+// RIDDMAS day by day on a phone (per Isaac, Dec 11 2026: "on mobile we shouldnt be able to scroll horizontally"): one
+// block per rep, the name and RC on top and the ten days five across under it. The cells are the ones the wide grid
+// draws (same marks, same click for the numbers); only where they sit changes.
+function _ocDayGrid(phone, B, box) {
+  if (!phone) return box;
+  const inner = box.firstChild; if (!inner) return box;
+  box.style.overflowX = 'visible'; inner.style.minWidth = '0';
+  const kids = [...inner.children]; if (kids.length < 2) return box;
+  kids[0].remove();   // the heading row: each day's target is in the Daily targets list above
+  kids.slice(1).forEach(row => { const cs = [...row.children]; if (cs.length < 3) return;
+    const name = cs[0], rc = cs[cs.length - 1], cells = cs.slice(1, -1);
+    row.className = ''; row.style.cssText = 'display:block;padding:10px 14px;border-bottom:1px solid var(--border)';
+    name.className = 'text-[13px] font-bold truncate'; name.style.cssText = 'flex:1 1 0;min-width:0'; rc.className = 'text-right tabular-nums';
+    const top = el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, name, rc);
+    const grid = el('div', { 'data-oc-phone-days': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px', marginTop: '8px' } }, ...cells.map((c, i) => { const today = B.days[i] === B.today;
+      c.style.width = '100%'; c.style.minHeight = '32px'; c.style.borderRadius = 'var(--r-ctl)'; c.style.border = '1px solid ' + (today ? 'var(--text-muted)' : 'var(--border)'); c.style.boxSizing = 'border-box';
+      return el('div', { class: 'min-w-0' }, el('div', { class: 'text-center', style: { fontSize: '10px', fontWeight: '700', letterSpacing: '.04em', textTransform: 'uppercase', color: today ? 'var(--text)' : 'var(--text-muted)', marginBottom: '2px' } }, today ? 'Today' : 'Day ' + (i + 1)), c); }));
+    row.replaceChildren(top, grid); });
+  return box;
 }
