@@ -169,6 +169,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   };
   const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + sm]; const s = c ? computeScorecardScore(c, tplFor(profile), sm, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };   // the month being reviewed
   const th = (t, sub) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, t, sub ? el('span', { class: 'normal-case tracking-normal font-normal' }, ' · ' + sub) : null);
+  const _scPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
   const head = () => el('div', { class: 'grid items-center gap-3 px-4 py-1.5 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
     th('Rep'), th(sm !== ym ? 'Review of ' + smName : 'Review', 'due the ' + MEETING_DUE_DAY.review + 'th'), th(meetingIsAnnualMonth(ym) ? 'Annual review' : 'Coaching', 'due the ' + MEETING_DUE_DAY.coaching + 'th'), th('Focus areas'), th('Rep goals'), el('div', { class: 'text-right' }, th(sm !== ym ? smName + ' score' : 'Score')));
   const row = (profile, d) => {
@@ -178,8 +179,8 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     const sc = s.review && s.review.m ? scoreOf(profile) : null;
     const open = s.openItems.length;
     const stale = s.last && s.daysSince > 31;   // only said when it has been more than a month
-    return el('div', { class: 'grid items-center gap-3 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
-      title: 'Open ' + (profile.full_name || 'this rep') + '’s scorecard', onclick: () => openScorecardDetailModal(profile, sm, tplFor(profile), upsertSm, canScoreRoster) },
+    const _open = () => openScorecardDetailModal(profile, sm, tplFor(profile), upsertSm, canScoreRoster);
+    const _kids = [
       el('div', { class: 'flex items-center gap-2.5 min-w-0' },
         avatarNode(profile.avatar_url, profile.initials || (profile.full_name || '?').slice(0, 2), 'w-7 h-7 text-[10px]'),
         el('div', { class: 'min-w-0' },
@@ -195,9 +196,19 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
         const t0 = tplFor(profile) || {}, labels = [...(t0.metrics || []).filter(x => x.source === 'manual').map(x => x.label), 'Attendance', 'Rep Goals'];
         const g = String(_mtgNotesParse(rv.notes, labels)['Rep Goals'] || '').trim(); if (!g) return el('span', {});
         return el('div', { class: 'text-[11px] min-w-0', title: g, style: { display: '-webkit-box', WebkitLineClamp: '2', WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: '1.3' } }, g); })(),
-      sc != null ? el('div', { class: 'text-[12px] font-bold tabular-nums text-right', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + sm }, fmtScore(sc, 1)) : el('span', {}));
+      sc != null ? el('div', { class: 'text-[12px] font-bold tabular-nums text-right', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + sm }, fmtScore(sc, 1)) : el('span', {})];
+    // Phone: one stacked block per rep, nothing to scroll sideways (phone pass, Dec 11 2026). Same cells, same clicks.
+    if (_scPhone) { const lab = (t) => el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: Object.assign({ width: '70px', flexShrink: '0' }, muted) }, t);
+      _kids[0].style.flex = '1 1 0';
+      return el('div', { 'data-sc-phone': 'meet', class: 'px-4 py-3 border-t cursor-pointer', style: { borderColor: 'var(--border)', background: 'var(--card)', display: 'flex', flexDirection: 'column', gap: '8px' }, onclick: _open },
+        el('div', { class: 'flex items-center gap-2.5 min-w-0' }, _kids[0], _kids[5]),
+        el('div', { class: 'flex items-center gap-2' }, lab('Review'), _kids[1]),
+        el('div', { class: 'flex items-center gap-2' }, lab(meetingIsAnnualMonth(ym) ? 'Annual' : 'Coaching'), _kids[2]),
+        _kids[3].childNodes.length ? _kids[3] : null, _kids[4].childNodes.length ? _kids[4] : null); }
+    return el('div', { class: 'grid items-center gap-3 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
+      title: 'Open ' + (profile.full_name || 'this rep') + '’s scorecard', onclick: _open }, ..._kids);
   };
-  const table = (reps, deptOf) => el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '1040px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
+  const table = (reps, deptOf) => _scPhone ? el('div', {}, ...reps.map(p => row(p, deptOf(p)))) : el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '1040px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
   const blockHead = (title, sub, ids) => { const c = meetingCompletion(ids, ym);
     return el('div', { class: 'px-4 py-2.5 flex items-center gap-3 flex-wrap' },
       el('div', { class: 'min-w-0' }, el('div', { class: 'text-base font-bold' }, title), sub ? el('div', { class: 'text-[11px]', style: muted }, sub) : null),
@@ -372,12 +383,13 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
   const ML = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
   const DISP = { fontFamily: 'var(--font-display)', fontWeight: '400', letterSpacing: '.01em' };
   const COLS = '26px minmax(160px, 1.4fr) repeat(' + ANNUAL_MONTHS + ', minmax(34px, 1fr)) 84px minmax(96px, .9fr)';
+  const _scPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
   const th = (t, right) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold' + (right ? ' text-right' : ''), style: muted }, t);
   const row = (p, i, arr) => { const A = annualScoreOf(p.id, year), rv = annualReviewFor(p.id, year);
     // Rank: top rated first (per Isaac, Dec 3: "rank it based on top rated and then we can assign dollar amounts"). Equal scores share a rank; no score, no rank.
     const rank = A.score == null || p.is_active === false ? null : 1 + arr.filter(q => { const b = annualScoreOf(q.id, year).score; return b != null && b > A.score; }).length;
-    return el('div', { class: 'grid items-center gap-1.5 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
-      title: 'Open ' + (p.full_name || 'this rep') + '’s ' + year + ' annual review', onclick: () => openAnnualReviewModal(p, year, canScoreRoster) },
+    const _open = () => openAnnualReviewModal(p, year, canScoreRoster);
+    const _kids = [
       el('div', { class: 'text-[12px] font-black tabular-nums', style: rank === 1 ? { color: '#DF643A' } : muted }, rank != null ? String(rank) : '\u2014'),
       el('div', { class: 'flex items-center gap-2.5 min-w-0' }, avatarNode(p.avatar_url, p.initials || (p.full_name || '?').slice(0, 2), 'w-7 h-7 text-[10px]'), el('div', { class: 'text-sm font-bold truncate' }, p.full_name || '—')),
       ...A.months.map(m => el('div', { class: 'tabular-nums text-center', 'data-sc-month': m.ym, title: m.ym + (m.score != null ? ': ' + m.score + (m.finalized ? ' · finalized' : ' · not finalized') : ': no scorecard'),
@@ -385,7 +397,15 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
       el('div', { class: 'tabular-nums text-right', 'data-sc-year': '1', style: Object.assign({ fontSize: '28px', lineHeight: '1' }, DISP, A.score != null ? { color: scorecardBand(A.score).color } : muted), title: A.n ? 'Average of ' + A.n + ' month' + (A.n === 1 ? '' : 's') + ' · ' + A.locked + ' finalized' : 'No scorecards saved for ' + year }, A.score != null ? fmtScore(A.score, 1) : '—'),
       rv ? el('div', { class: 'text-[11px] font-bold whitespace-nowrap', style: { color: GREEN } }, '✓ Done')   /* the meeting date is on December's column of the month table */
         : canScoreRoster ? el('span', { class: 'rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', justifySelf: 'start' } }, '+ Log')
-        : el('span', { class: 'text-[11px]', style: muted }, 'Not yet')); };
+        : el('span', { class: 'text-[11px]', style: muted }, 'Not yet')];
+    // Phone: the name and the year's score on one line, the months in a 6-across grid under it, nothing to scroll sideways.
+    if (_scPhone) { const N = A.months.length; _kids[1].style.flex = '1 1 0';
+      return el('div', { 'data-sc-phone': 'year', class: 'px-4 py-3 border-t cursor-pointer', style: { borderColor: 'var(--border)', background: 'var(--card)' }, onclick: _open },
+        el('div', { class: 'flex items-center gap-2.5 min-w-0' }, _kids[0], _kids[1], _kids[2 + N + 1], _kids[2 + N]),
+        el('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '6px 5px', marginTop: '10px' } },
+          ..._kids.slice(2, 2 + N).map((c, i) => el('div', {}, el('div', { class: 'text-[10px] uppercase font-semibold text-center', style: Object.assign({ marginBottom: '2px' }, muted) }, ML[i] || ''), c)))); }
+    return el('div', { class: 'grid items-center gap-1.5 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
+      title: 'Open ' + (p.full_name || 'this rep') + '’s ' + year + ' annual review', onclick: _open }, ..._kids); };
   const out = el('div', { class: 'flex flex-col gap-4' });
   const done = roster.filter(p => annualReviewFor(p.id, year)).length;
   out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
@@ -399,7 +419,7 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
     el('div', { class: 'px-4 py-3 flex items-center gap-3' }, el('h3', { class: 'text-xl', style: { textTransform: 'uppercase', lineHeight: '1' } }, title), el('span', { class: 'flex-1' }),
       avg != null && reps.length > 1 ? el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, 'Team average') : null,
       avg != null && reps.length > 1 ? el('span', { class: 'tabular-nums', 'data-sc-teamavg': '1', style: Object.assign({ fontSize: '24px', lineHeight: '1', color: scorecardBand(avg).color }, DISP) }, fmtScore(avg, 1)) : null),
-    el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '820px' } },
+    _scPhone ? el('div', {}, ...reps.slice().sort(byScore).map(row)) : el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '820px' } },
       el('div', { class: 'grid items-center gap-1.5 px-4 py-1.5 border-t', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card-2)' } },
         th('#'), th('Rep'), ...ML.map(l => el('div', { class: 'text-[10px] uppercase font-semibold text-center', style: muted }, l)), th('Year', true), th('Annual review')),
       ...reps.slice().sort(byScore).map(row)))); };

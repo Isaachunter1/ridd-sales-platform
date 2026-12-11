@@ -3084,3 +3084,14 @@ Seen on the live site in Isaac's Chrome (admin): the token refresh was refused (
 - `resyncFromCloud` and the dashboard freshness refresh skip when there is no session, so empty rows can't replace loaded data.
 - `refreshSalesData`: overlapping calls share one request burst (resume fired it twice 270ms apart: sales, leaderboard, unlogged sales and add-ons each pulled twice).
 Not reproduced in the demo build (no auth there); checked by build, CI and a demo smoke load only. Why the refresh was refused is not known.
+
+## 2026-12-11 — Phone pass: stacked rows in place of sideways-scrolling tables
+Per Isaac ("finish up the phone pass… whatever we need to do for views to be functional from table to table"). At 640px and under:
+- Inside Sales League: each rep row is stacked (position, name, passed in full, bar, gap, MY/ACV/autopay, where they are headed, lock links). It was an 820px row in a side scroller and the passed number was cut off. Division header runs full width.
+- Scorecards, Meetings: one block per rep (name, score, Review, Coaching/Annual, focus areas, goals). Was a 1040px table.
+- Scorecards, Scores: name and the year's score on one line, the months six across under it. Was an 820px table.
+- RIDDMAS day by day (both boards): the title no longer breaks one word per line; the rep column stays put while the days slide (`.stick-l`).
+- Pay stub: the four figures are two across so "Tier pays" is not cut off.
+- The word "null" beside the League round picker (everyone but admins, any screen size) is gone: `append(null)` wrote it.
+Desktop layouts are the same code path as before. Checked on demo data at 390px (screenshots) and a 204-load sweep at 320/390/430: no sideways page scroll, no errors. Not checked on live data.
+Left as is: NRLA board for Sales Reps (standings prize column scrolls sideways, time-zone line is cut), Calendar agent chips (a chip scroller), Users table in Settings, pay stub line table (9 columns, scrolls).

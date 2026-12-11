@@ -1361,3 +1361,8 @@ input[type=checkbox] { border-radius: 4px; }
   select.text-\[11px\], input.text-\[11px\], button.text-\[11px\] { height: 36px !important; min-height: 36px !important; }
   .pricing-layout button, .pricing-layout [role="radio"], .pricing-layout select { min-height: 36px; }
 }
+
+/* Phone pass (Dec 11 2026): the name column of a wide grid stays put while the rest slides under the thumb. */
+@media (max-width: 640px) {
+  .stick-l { position: sticky; left: 0; z-index: 1; background: var(--card); align-self: stretch; display: flex; align-items: center; min-width: 0; box-shadow: 1px 0 0 var(--border); padding-left: 12px !important; padding-right: 6px !important; }
+}

@@ -3578,12 +3578,14 @@ function islSection(raw, cfg, isAdmin) {
       title: 'League rules',
       onclick: () => openIslHelpModal(),
     }, '\u24d8'));
+  [...ctl.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });   // append(null) wrote the word "null" beside the round picker for everyone but admins
   bar.append(ctl);
   // ── The page (per Isaac, Dec 10 2026, from the mockups: "yes i like T2") ──
   // A blue hero (BELIEVE in the league's yellow, the round and the days left), then each division as a coloured block
   // with one slim row per rep: position, name, passed revenue with a bar on one shared scale, MY %, ACV, AutoPay and
   // where the rep is headed if the round ended now. Yellow = stays, green = going up, red = going down. The swap
   // between two divisions is written between them. "Priority 1, 2" are "Division 1, 2" (same day).
+  const _islPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
   const BLUE = '#1F3B8B', YEL = '#F6C915', INK = '#21221F', GRN = '#3F7D4A', RED = '#B4443C';   // going down is red (per Isaac, Dec 10, after trying black and blue on the mockups)
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace", letterSpacing: '.1em', textTransform: 'uppercase' };
   const _snap = (cfg.history && cfg.history[selIdx]) || null;
@@ -3645,6 +3647,20 @@ function islSection(raw, cfg, isAdmin) {
       const lockBtn = _canLock && !_snap ? el('div', { class: 'flex justify-end', style: { gap: '8px', marginTop: '2px' } },
         lk ? lockLink('Unlock', null, 'Let this rep move between divisions again')
           : [lockLink('Lock here', 'here', 'Keep this rep in ' + divName(di) + ': they do not go up or down'), di > 0 ? lockLink('Lock in Premier', 'premier', 'Move this rep to the Premier League and keep them there') : null]) : null;
+      // Phone: the same row stacked, so the passed number is never cut off and nothing scrolls sideways (phone pass, Dec 11 2026).
+      if (_islPhone) return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer',
+        style: { display: 'flex', alignItems: 'stretch', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden' },
+        onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
+        el('div', { style: { flex: '0 0 38px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: '22px' } }, String(i + 1))),
+        el('div', { style: { flex: '1 1 0', minWidth: '0', padding: '9px 10px', display: 'flex', flexDirection: 'column', gap: '5px' } },
+          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } }, el('div', { class: 'font-bold truncate', style: { fontSize: '14px', flex: '1 1 0', minWidth: '0' } }, disp(nm)),
+            el('span', { class: 'font-display tabular-nums', style: { fontSize: '24px', lineHeight: '1' } }, fmt.usd0(st.passed || 0))),
+          el('div', { style: { height: '6px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, (Number(st.passed) || 0) / maxPassed * 100)) + '%', height: '100%', background: YEL } })),
+          extra ? el('div', { style: { fontSize: '11px', lineHeight: '1.3', color: 'var(--text-muted)' } }, extra) : null,
+          el('div', { class: 'tabular-nums', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px', fontSize: '12px' } },
+            stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay'),
+            el('span', { style: { marginLeft: 'auto' } }, tag)),
+          lockBtn));
       return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click for ' + disp(nm) + '’s accounts: counted, failed and left out',
         style: { display: 'flex', alignItems: 'center', gap: '14px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden', minHeight: '54px', minWidth: '820px' },
         onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
@@ -3656,7 +3672,7 @@ function islSection(raw, cfg, isAdmin) {
           stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay')),
         el('div', { style: { flex: '0 0 190px', textAlign: 'right', paddingRight: '12px' } }, tag, lockBtn)); };
     wrap.append(el('div', { 'data-isl-div': String(di), class: 'cb', style: { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'stretch' } },
-      el('div', { style: { flex: '0 0 150px', borderRadius: 'var(--r-ctl)', background: di === 0 ? BLUE : YEL, color: di === 0 ? '#FFFFFF' : INK, padding: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' } },
+      el('div', { style: { flex: _islPhone ? '1 1 100%' : '0 0 150px', borderRadius: 'var(--r-ctl)', background: di === 0 ? BLUE : YEL, color: di === 0 ? '#FFFFFF' : INK, padding: '12px', display: 'flex', flexDirection: _islPhone ? 'row' : 'column', alignItems: _islPhone ? 'center' : 'stretch', justifyContent: 'space-between', gap: '10px' } },
         el('span', { class: 'font-display', style: { fontSize: '22px', lineHeight: '.95', textTransform: 'uppercase' } }, divName(di)),
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           el('span', { style: Object.assign({ fontSize: '10px', opacity: '.85' }, MONO) }, _snap ? 'Final' : di === 0 ? 'Most inbound calls' : rows.length + ' rep' + (rows.length === 1 ? '' : 's')),
