@@ -342,7 +342,14 @@ function annualScoreOf(profileId, year) {
   const D = (state._scorecardYearData || {})[year] || {};
   const months = []; let sum = 0, n = 0, locked = 0;
   // January through November (per Isaac, Dec 4): December is the month the annual reviews are held, so it is not part of the year.
-  for (let i = 1; i <= ANNUAL_MONTHS; i++) { const ym = year + '-' + String(i).padStart(2, '0'), c = D[profileId + '|' + ym] || null, v = c && Number.isFinite(c.score) ? c.score : null;
+  // No score for a month until its scorecard is complete (per Isaac, Dec 11 2026, on a team lead showing 44 from one
+  // metric: "we werent going to display a score until a scorecard was completed for the month fully and not just off of
+  // one metric"). Complete = finalized, or every metric on that month's scorecard has a score. A part-filled month
+  // shows an empty box and is left out of the year's average, the team average and the ranking.
+  const _prof0 = (state.allProfiles || []).find(p => p.id === profileId) || state.profile || {}, _dept0 = scorecardDeptOf(_prof0);
+  const _complete = (c, ym) => { if (!c) return false; if (c.finalized) return true; let ms = []; try { ms = (scorecardTplFor(getScorecardTemplate(_dept0), ym) || {}).metrics || []; } catch (e) { ms = []; }
+    return ms.length > 0 && ms.every(m => c.sec && c.sec[m.id] && c.sec[m.id].score != null); };
+  for (let i = 1; i <= ANNUAL_MONTHS; i++) { const ym = year + '-' + String(i).padStart(2, '0'), c = D[profileId + '|' + ym] || null, v = c && Number.isFinite(c.score) && _complete(c, ym) ? c.score : null;
     months.push({ ym, score: v, finalized: !!(c && c.finalized), sec: (c && v != null && c.sec) || {} }); if (v != null) { sum += v; n++; if (c.finalized) locked++; } }
   const half = (a, b) => { const xs = months.slice(a, b).map(m => m.score).filter(v => v != null); return xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : null; };
   const scored = months.filter(m => m.score != null);
