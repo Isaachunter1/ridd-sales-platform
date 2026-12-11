@@ -3637,9 +3637,13 @@ function islSection(raw, cfg, isAdmin) {
   const _renderDivs = _snap ? _snap.divs.map(d => d.map(r => r.name)) : divs;
   const _snapStat = _snap ? new Map(_snap.divs.flat().map(r => [r.name, r])) : null;
   const statFor = (nm) => (_snapStat && _snapStat.get(nm)) || statOf(nm);
-  const sortedDivs = _renderDivs.map(names => _snap ? names.slice() : names.slice().sort(cmpReps));
+  // A locked rep sits at the top of the division and is out of the rank: the reps who can move are numbered 1, 2, 3
+  // below them (per Isaac, Dec 11 2026: "put a locked rep at the top of the division and just pull them out of the rank").
+  const _lkName = (nm) => _snap ? !!(statFor(nm) || {}).lk : _isLocked(nm);
+  const sortedDivs = _renderDivs.map(names => { const r = _snap ? names.slice() : names.slice().sort(cmpReps); return [...r.filter(_lkName), ...r.filter(n => !_lkName(n))]; });
   const stats = sortedDivs.map(rows => rows.map(statFor));
   const lockedAt = (di, i) => _snap ? !!stats[di][i].lk : _isLocked(sortedDivs[di][i]);
+  const rankAt = (di, i) => { if (lockedAt(di, i)) return '\ud83d\udd12'; let n = 0; for (let k = 0; k <= i; k++) if (!lockedAt(di, k)) n++; return String(n); };
   const maxPassed = Math.max(1, ...stats.flat().map(x => Number(x.passed) || 0));
   const downIdx = sortedDivs.map((rows, di) => { if (di >= sortedDivs.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && lockedAt(di, k)) k--; return k; });
   const upIdx = sortedDivs.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && lockedAt(di, k)) k++; return k < rows.length ? k : -1; });
@@ -3676,7 +3680,7 @@ function islSection(raw, cfg, isAdmin) {
       if (_islPhone) return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer',
         style: { display: 'flex', alignItems: 'stretch', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden' },
         onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
-        el('div', { style: { flex: '0 0 38px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: '22px' } }, String(i + 1))),
+        el('div', { style: { flex: '0 0 38px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: lk ? '15px' : '22px' } }, rankAt(di, i))),
         el('div', { style: { flex: '1 1 0', minWidth: '0', padding: '9px 10px', display: 'flex', flexDirection: 'column', gap: '5px' } },
           el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } }, el('div', { class: 'font-bold truncate', style: { fontSize: '14px', flex: '1 1 0', minWidth: '0' } }, disp(nm)),
             el('span', { class: 'font-display tabular-nums', style: { fontSize: '24px', lineHeight: '1' } }, fmt.usd0(st.passed || 0))),
@@ -3689,7 +3693,7 @@ function islSection(raw, cfg, isAdmin) {
       return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click for ' + disp(nm) + '’s accounts: counted, failed and left out',
         style: { display: 'flex', alignItems: 'center', gap: '14px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden', minHeight: '54px', minWidth: '820px' },
         onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
-        el('div', { style: { flex: '0 0 44px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: '24px' } }, String(i + 1))),
+        el('div', { style: { flex: '0 0 44px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: lk ? '16px' : '24px' } }, rankAt(di, i))),
         el('div', { style: { flex: '0 0 240px', minWidth: '0' } }, el('div', { class: 'font-bold truncate', style: { fontSize: '14px' } }, disp(nm)), extra ? el('div', { class: 'truncate', title: extra, style: { fontSize: '11px', color: 'var(--text-muted)' } }, extra) : null),
         el('span', { class: 'font-display tabular-nums', style: { flex: '0 0 112px', fontSize: '28px', lineHeight: '1' } }, fmt.usd0(st.passed || 0)),
         el('div', { style: { flex: '1 1 60px', minWidth: '40px', height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, (Number(st.passed) || 0) / maxPassed * 100)) + '%', height: '100%', background: YEL } })),

@@ -3191,3 +3191,10 @@ The month view of the Media calendar is now one board:
 
 The jobs and revenue are straight-line: they assume a channel's cost per job holds at any spend up to its ceiling.
 Checked on demo data with stand-in costs per job; not checked on live data.
+
+## 2026-12-11 — League: a locked rep sits at the top, out of the rank
+
+Per Isaac ("put a locked rep at the top of the division and just pull them out of the rank"). On the Inside Sales
+League page a locked rep is listed first in their division with a lock where the position number was, and the reps
+who can move are numbered 1, 2, 3 below. Display only: who goes up and down, the saved divisions and the frozen
+round snapshots are unchanged (locked reps were already skipped when picking who moves).
