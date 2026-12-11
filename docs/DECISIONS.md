@@ -3022,3 +3022,7 @@ Nothing in the app changed with this entry; it records what was found and the ru
 - For an admin both cards show the top three instead. Loyalty Royalty is unchanged (it has no board to read yet).
 - Revenue pacer: the verdict chip (Hit, Ahead, …) sits 8px higher and is rounded; the day boxes, the week box and the bar are rounded; the pace tick still stands taller than the bar. Applies to every pacer card.
 - Checked on demo data as an admin and as four reps (going up, going down, first in the Premier League, mid Division 1): places, gaps and bars matched the standings. Not checked on live data.
+
+## 2026-12-11 · Dashboard competition cards one height; pacer titles
+- Per Isaac: "when i select the dropdown between cards on the competitions, i want to make sure theyre the same size in height. Inside sales league is larger than RIDDMAS for example". Every card on the Sales dashboard is the League card's height (208px; 232px on a phone); a shorter card's last line sits at the foot. Checked on demo data: every pick in both departments measured the same, as an admin and as a rep, at desktop and phone width.
+- Per Isaac: "on the pacers get rid of the little descriptions that say inside sales and loyalty" / "And the headers are New Revenue and Renewal Revenue". The department word beside each Office Staff pacer title is gone, and the titles are capitalised (New Revenue, Renewal Revenue; a rep's own card reads New Revenue or Total Revenue).

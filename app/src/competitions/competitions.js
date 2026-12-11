@@ -1513,9 +1513,15 @@ function officeCompsLiveCard() {
   const picks = Object.assign({}, saved, state._dashComp || {});
   const pill = (t, bg, fg) => el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: bg || '#FFFFFF', color: fg || '#1d1d1d' }, MONO) }, t);
   const go = (d, sel, landing) => { state._ocBack = state.view; state.view = 'nrla'; state._compsRepTypeTab = 'Office Staff'; state._ocDept = d; state._compsOfficeSel = sel; state._compsLanding = landing; state._compsDirect = landing === false; mountApp(); };
-  const shell = (d, key, color, title, onclick, kids, picker) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex' } },
+  // Every competition's card is the same height, so picking another one in the corner does not move the page (per
+  // Isaac, Dec 11 2026: "i want to make sure theyre the same size in height. Inside sales league is larger than RIDDMAS").
+  // The height is the tallest card's (the League); the last line of a shorter card sits at the foot.
+  const CARD_H = (typeof window !== 'undefined' && window.innerWidth < 640 ? 232 : 208) + 'px';
+  const shell = (d, key, color, title, onclick, kids, picker) => { kids = kids.filter(Boolean); const last = kids[kids.length - 1]; if (last && kids.length > 2 && last.style) last.style.marginTop = 'auto';
+    return _shell(d, key, color, title, onclick, kids, picker); };
+  const _shell = (d, key, color, title, onclick, kids, picker) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex' } },
     el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', title, onclick,
-      style: { flex: '1 1 auto', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
+      style: { flex: '1 1 auto', minHeight: CARD_H, padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
     picker);
   const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: '26px' } }, ...left,
     admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, d === 'loy' ? 'Loyalty' : 'Inside Sales') : null);
