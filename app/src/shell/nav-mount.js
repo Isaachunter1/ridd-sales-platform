@@ -930,7 +930,7 @@ function _mountAppRender() {
       return rows.length + '|' + latest + '|' + Object.entries(byStatus).sort().map(([k, v]) => k + v).join(',');
     };
     const _refreshAppData = async () => {
-      if (_appDataBusy || document.hidden) return;
+      if (_appDataBusy || document.hidden || (typeof DEMO !== 'undefined' && !DEMO && !state.session)) return;
       if (Date.now() - _appDataAt < 120000) return;
       _appDataAt = Date.now(); _appDataBusy = true;
       try {

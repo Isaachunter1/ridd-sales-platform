@@ -84,6 +84,13 @@ async function boot() {
     if (session) {
       if (state.profile) return;   // already hydrated — nothing to do
       setTimeout(() => loadAndRender(), 0);
+    } else if (state.profile) {
+      // The session ended under a loaded app (sign-out, or the refresh token
+      // was refused). Leaving the profile in state let the background resync
+      // pull empty rows and paint the app back over the login screen with $0
+      // everywhere. Start clean instead: the reload lands on the login screen.
+      state.profile = null;
+      location.reload();
     } else mountAuth();
   });
 

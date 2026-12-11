@@ -207,7 +207,7 @@ function _armSplashWatchdog() {
 // the user isn't mid-modal or typing.
 let _resyncAt = 0, _resyncBusy = false;
 async function resyncFromCloud(reason) {
-  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase || !state.profile) return;
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase || !state.profile || !state.session) return;
   if (_resyncBusy || Date.now() - _resyncAt < 60 * 1000) return;
   _resyncBusy = true; _resyncAt = Date.now();
   const jobs = [];

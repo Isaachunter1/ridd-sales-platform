@@ -3077,3 +3077,10 @@ Nothing in the app changed with this entry; it records what was found and the ru
   - League page: "Lock here" / "Lock in Premier" were 15px tall; same look, thumb-sized hit area.
   - A regression from earlier the same night: raising the verdict chip 8px made it run into the Today / Week / Year buttons on the Sales Rep "My pace" card on a phone. The raise now applies to the Office Staff layout only.
 - Re-measured after the change: 204 page loads (admin, rep_office, rep_office_lead, rep_sales x 17 pages x 320 / 390 / 430px), no sideways scroll, no script errors. Still small on a phone: the League page's info and +/- buttons (22 to 26px), the Content Calendar grid and Media Plan fields (admin, desktop tools), the Calendar tab's checkboxes (12px).
+
+## 2026-12-11 — Ended session showed the app with $0 instead of the login screen
+Seen on the live site in Isaac's Chrome (admin): the token refresh was refused (400), after which every table answered with no rows and the dashboard stayed on screen with 0 sales and 0 competitions. Cause: the auth listener mounted the login screen but left the loaded profile in state, so the resume resync kept running, pulled empty rows, and painted the app back over the login screen.
+- `boot.js`: session gone while a profile is loaded → clear the profile and reload (lands on login).
+- `resyncFromCloud` and the dashboard freshness refresh skip when there is no session, so empty rows can't replace loaded data.
+- `refreshSalesData`: overlapping calls share one request burst (resume fired it twice 270ms apart: sales, leaderboard, unlogged sales and add-ons each pulled twice).
+Not reproduced in the demo build (no auth there); checked by build, CI and a demo smoke load only. Why the refresh was refused is not known.

@@ -278,7 +278,16 @@ function _splitSalesRows(rows) {
   state.mySales    = office.filter(s => s.rep_id === state.profile.id);
   state.queueSales = other;
 }
-async function refreshSalesData() {
+// Two callers fire together when a phone comes back to the app (the resume
+// resync and the dashboard freshness kick). Calls that overlap share one
+// request burst instead of pulling every table twice.
+let _salesRefreshFlight = null;
+function refreshSalesData() {
+  if (_salesRefreshFlight) return _salesRefreshFlight;
+  _salesRefreshFlight = _refreshSalesDataNow().finally(() => { _salesRefreshFlight = null; });
+  return _salesRefreshFlight;
+}
+async function _refreshSalesDataNow() {
   const [salesRes, lb, gh, ao] = await Promise.all([
     supabase.from('sales').select('*').order('sold_date', { ascending: false }),
     supabase.from('leaderboard').select('*'),
