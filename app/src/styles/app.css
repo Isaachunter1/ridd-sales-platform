@@ -40,6 +40,7 @@
     --brand-sage:  #5F6C5B;
     --brand-cream: #FBF4DA;
     --brand-charcoal:#323230;
+    --card-bar:    #21221F;
     --brand-orange:#DF643A;
     --ok:          #5F6C5B;
     --bad:         #DC2626;
@@ -245,9 +246,9 @@
     background: var(--card-2);
     border-radius: 0;
   }
-  /* Color bar along the top of every card (per Isaac, Nov 18 — from the Lead Command Center mockup). Accent by
+  /* Color bar along the top of every card (per Isaac, Nov 18 — from the Lead Command Center mockup). Ink by
      default; .bar-sage / .bar-charcoal / .bar-red / .bar-none pick another or drop it. Inline borderTop still wins. */
-  .card { border-top: 3px solid var(--accent); }
+  .card { border-top: 3px solid var(--card-bar, var(--text)); }   /* near-black #21221F from Isaac's swatch, not ember (Dec 10 2026); the dark theme uses its text colour so the bar still shows */
   .card.bar-sage { border-top-color: #5F6C5B; }
   .card.bar-charcoal { border-top-color: #323230; }
   .card.bar-red { border-top-color: #DC2626; }
