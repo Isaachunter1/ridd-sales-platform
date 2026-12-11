@@ -61,7 +61,7 @@ function _pacerIcon(kind) {
 }
 function _pacerChip(v) {
   if (v.kind === 'none') return null;
-  return el('div', { class: 'inline-flex items-center gap-1.5 shrink-0 uppercase font-bold', style: { padding: '3px 9px', background: v.color, color: '#fff', fontSize: '10px', letterSpacing: '.06em' } },
+  return el('div', { class: 'inline-flex items-center gap-1.5 shrink-0 uppercase font-bold', style: { padding: '3px 9px', background: v.color, color: '#fff', fontSize: '10px', letterSpacing: '.06em', position: 'relative', top: '-8px', borderRadius: 'var(--r-ctl)' } },   // sits a little higher in its box (per Isaac, Dec 10 2026)
     _pacerIcon(v.kind), v.label);
 }
 // A bar with the pace tick. pct / tick in 0–1.
@@ -69,10 +69,13 @@ function _pacerChip(v) {
 // Loyalty Total bar: renewals solid, overflow new sales lighter).
 function _pacerBar(pct, tick, color, h, tickTip, split) {
   const w = Math.max(0, Math.min(1, pct));
-  return el('div', { style: { position: 'relative', height: h + 'px', background: 'var(--border)' } },
-    el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: (w * 100).toFixed(2) + '%', background: color, transition: 'width .3s', opacity: split != null ? '.55' : '1' } }),
-    split != null ? el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: (w * Math.max(0, Math.min(1, split)) * 100).toFixed(2) + '%', background: color, transition: 'width .3s' } }) : null,
-    tick != null ? el('div', { title: tickTip || '', style: { position: 'absolute', left: (Math.max(0, Math.min(1, tick)) * 100).toFixed(2) + '%', top: '-4px', bottom: '-4px', width: '2px', background: 'var(--text)' } }) : null);
+  // Rounded (per Isaac, Dec 10 2026: "round out those boxes and the bar"): the fill is clipped to the rounded track;
+  // the pace tick sits outside the clip so it still stands taller than the bar.
+  return el('div', { style: { position: 'relative', height: h + 'px' } },
+    el('div', { style: { position: 'absolute', inset: '0', borderRadius: '999px', overflow: 'hidden', background: 'var(--border)' } },
+      el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: (w * 100).toFixed(2) + '%', borderRadius: '999px', background: color, transition: 'width .3s', opacity: split != null ? '.55' : '1' } }),
+      split != null ? el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: (w * Math.max(0, Math.min(1, split)) * 100).toFixed(2) + '%', borderRadius: '999px', background: color, transition: 'width .3s' } }) : null),
+    tick != null ? el('div', { title: tickTip || '', style: { position: 'absolute', left: (Math.max(0, Math.min(1, tick)) * 100).toFixed(2) + '%', top: '-4px', bottom: '-4px', width: '2px', borderRadius: '1px', background: 'var(--text)' } }) : null);
 }
 
 // One stream block. s = { label, sub, actual, target, sp, over, elapsed, tickLabel, tip, need, left, avgSale, annual: { actual, target, sp }, hint }
@@ -86,7 +89,7 @@ function _pacerWeekStrip(W, o) {
     const hit = d.state === 'hit', miss = d.state === 'miss', open = d.state === 'open', todo = d.state === 'todo';
     return el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px' },
       title: d.label + ' ' + d.date + ' · ' + (todo ? 'day goal ' + _pacerUsd(d.goal) : _pacerUsd(d.actual) + ' in · day goal ' + _pacerUsd(d.goal) + (hit ? ' · hit' : miss ? ' · ' + _pacerUsd(d.goal - d.actual) + ' short' : ' · ' + _pacerUsd(Math.max(0, d.goal - d.actual)) + ' to go')) },
-      el('div', { class: 'tabular-nums font-semibold text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', boxSizing: 'border-box',
+      el('div', { class: 'tabular-nums font-semibold text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)',
         border: '1.5px solid ' + (hit ? PACER_SAGE : miss ? RED : open ? 'var(--accent)' : 'var(--border)'),
         background: hit ? PACER_SAGE : miss ? 'rgba(185,28,28,.10)' : open ? 'rgba(223,100,58,.12)' : 'transparent',
         color: hit ? '#fff' : todo ? 'var(--text-muted)' : 'var(--text)' } }, (o.office ? _pacerK : _pacerShort)(todo ? 0 : d.actual)),   /* a day to come reads $0 (per Isaac, Dec 9: "just display those as zero"); its goal is on the hover */
@@ -98,7 +101,7 @@ function _pacerWeekStrip(W, o) {
   if (o.office) { const hit = W.goal > 0 && W.actual >= W.goal;
     const total = el('div', { class: 'flex flex-col min-w-0', 'data-pacer-total': '1', style: { gap: '3px' },
       title: (W.full ? 'Total: ' : 'This week: ') + _pacerUsd(W.actual) + ' of ' + _pacerUsd(W.goal) + ' needed' + (toGo > 0 ? ' \u00b7 ' + _pacerUsd(toGo) + ' to go' : ' \u00b7 goal hit') + (W.left > 0 ? ' \u00b7 ' + W.left + ' day' + (W.left === 1 ? '' : 's') + ' left' : '') + (W.extra > 0 ? ' \u00b7 +' + _pacerUsd(W.extra) + ' on days off' : '') },
-      el('div', { class: 'tabular-nums text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', fontWeight: '800', boxSizing: 'border-box',
+      el('div', { class: 'tabular-nums text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', fontWeight: '800', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)',
         border: '1.5px solid ' + (hit ? PACER_SAGE : 'var(--text-muted)'), background: 'var(--card-2)', color: 'var(--text)' } }, _pacerK(W.actual)),   /* same light box on both pacers (per Isaac, Dec 9); a hit week keeps the sage outline */
       el('div', { class: 'text-center whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.04em', color: 'var(--text)', fontWeight: '700' } }, W.full ? 'Total' : 'Week'));
     return el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(' + (W.days.length + 1) + ', minmax(0, 1fr))', gap: '6px' } }, ...W.days.map(cell), total); }
