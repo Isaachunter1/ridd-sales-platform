@@ -2913,3 +2913,10 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - New: a lead-to-service rate can be typed per channel (`mix[].cr`, `lsaCr`, stored as fractions). Typed wins; otherwise the channel's own record over the last 12 closed months; otherwise the plan's lever. Clearing the box goes back. Every figure downstream (jobs, revenue, ROAS, the Bookings rows) reads it through mkpCalc as before.
 - Budgets are not edited here: they come from the Media calendar.
 - Checked on demo data, which has no lead history: only the two channels with a typed cost showed leads and jobs.
+
+## 2026-12-10 · Office Staff dashboard: poster cards for live competitions, compact day boxes, no "Goal hit" line; steady header mark
+- Per Isaac (phone screenshot): "we can utilize more of the poster feel for the competition on the sales dashboard, like we have the poster on the competition tab. Also, under the daily cards on the pacer, use decimals like 56.2k, 100.3k... get rid of the goal hit description and instead we will just use the hit box as that indicator." Then: "fix the spider so it doesnt pulse any more just have it steady as black instead of orange."
+- Live competition cards on the dashboard are small posters: the competition's colour as the card, the name in the display face, a mono "LIVE · DAY 4 OF 10" pill, today's target, the end date, and a pip per day (white done, gold today). Same click through to Competitions.
+- Office Staff pacer day and week boxes read $12.1k / $100.3k / $1.25M (one decimal of thousands; under $1,000 whole dollars). Door-to-door, technician and team pacers keep their boxes as they were.
+- "Goal hit · anything from here is upside" is gone on every pacer; the HIT chip says it.
+- The header spider no longer pulses and is drawn in the palette's ink (var(--text): near-black on light, light on dark so it still shows). The favicon stays orange.
