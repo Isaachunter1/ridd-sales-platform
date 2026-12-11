@@ -288,27 +288,31 @@ function openTvBoard() {
     // words, not the order.
     // Excluded like the house account (per Isaac, Oct 14): anything sourced "6 Brothers" sits in the Excluded columns too.
     const isSixBrothers = (s) => /\b6\s*brothers\b|\bsix\s*brothers\b/i.test(String((typeof sourceOf === 'function' ? sourceOf(s) : '') || s.source || s.subscription_source || s._crmSource || ''));
-    const isHouse = (s) => { const n = sellerName(s).toLowerCase(); return (/\bridd\b/.test(n) && /\baccount\b/.test(n)) || (typeof FR_SYSTEM_NAME_RE !== 'undefined' && FR_SYSTEM_NAME_RE.test(sellerName(s))) || isSixBrothers(s); };
+    // PestBooker (per Isaac, Dec 11 2026: "pest booker should be excluded from all metrics except the large new revenue
+    // number and it should also show on latest sales and on the leaderboard and still under the by office and by source
+    // buttons"). FieldRoutes names it "Booker, Pest" (last name first), which the system-name list never matched, so
+    // it is matched here on the two words in either order. It is out of every metric tile, Rec mix included (this
+    // replaces his earlier "should count toward recurring mix" the same night); revenue, Latest sales, the
+    // leaderboard and the two breakdowns read `rows`, which keeps it.
+    const isPestBooker = (s) => { const n = sellerName(s).toLowerCase(); return /pest\s*booker/.test(n) || (/\bpest\b/.test(n) && /\bbooker\b/.test(n)); };
+    const isHouse = (s) => { const n = sellerName(s).toLowerCase(); return (/\bridd\b/.test(n) && /\baccount\b/.test(n)) || (typeof FR_SYSTEM_NAME_RE !== 'undefined' && FR_SYSTEM_NAME_RE.test(sellerName(s))) || isSixBrothers(s) || isPestBooker(s); };
     // Agent performance, not the automated account (per Isaac): every rate
     // tile runs on rowsAgent / subsMy; the house rows stay in the revenue.
     const rowsAgent = rows.filter(s => !isHouse(s) && !isAddOnSale(s));
     const subsMy = subs.filter(s => !isHouse(s));
-    // Rec mix counts PestBooker's sales (per Isaac, Dec 11 2026: "pest booker as a sales rep should count toward
-    // recurring mix"). It is a seller, so its recurring and one-time sales both count; the other tiles still leave it
-    // out with the house account, and a 6 Brothers sale stays out whoever sold it.
+    // Rec mix: RIDD Account's sales count (below); PestBooker's do not (above).
     // FieldRoutes names it "Booker, Pest" (last name first), so match the two words in either order.
     // (The drills' third column just reads "Excluded" now, per Isaac, Dec 11 2026: "you can remove the descriptions of
     // what is excluded on tv display".)
-    const isPestBooker = (s) => { const n = sellerName(s).toLowerCase(); return /pest\s*booker/.test(n) || (/\bpest\b/.test(n) && /\bbooker\b/.test(n)); };
     // RIDD Account too (per Isaac, Dec 11 2026, on the drill's "Excluded · RIDD Account" column: "ridd acount
     // is a sales rep and 6 brothers is a sales rep now but you can hide that, we turned them off"). So Rec mix leaves out
     // only the other system logins and anything sourced 6 Brothers, and no column names 6 Brothers any more.
     const isRiddAccount = (s) => { const n = sellerName(s).toLowerCase(); return /\bridd\b/.test(n) && /\baccount\b/.test(n); };
-    const outOfRecMix = (s) => isSixBrothers(s) || (isHouse(s) && !isPestBooker(s) && !isRiddAccount(s));
+    const outOfRecMix = (s) => isSixBrothers(s) || isPestBooker(s) || (isHouse(s) && !isRiddAccount(s));
     const recMixAll = rows.filter(s => !outOfRecMix(s) && !isAddOnSale(s) && !isRenewal(s)), recMixSubs = subs.filter(s => !outOfRecMix(s) && !isRenewal(s));
     // ACV leaves PestBooker out (per Isaac, Dec 11 2026: "pest booker shouldnt count towards acv on the tv display
     // either"). The system-name list has "pest booker", but the seller arrives as "Booker, Pest", so it was being counted.
-    const subsAcv = subsMy.filter(s => !isRenewal(s) && !isPestBooker(s));   // ACV (per Isaac): renewals out as well
+    const subsAcv = subsMy.filter(s => !isRenewal(s));   // ACV (per Isaac): renewals out as well
     // MY % leaves renewals out too (per Isaac, Sep 24) — they show in the
     // drill's Excluded column beside the house account.
     const subsMyNR = subsMy.filter(s => !isRenewal(s));
@@ -405,7 +409,7 @@ function openTvBoard() {
         initial: { yes: subsMy.filter(s => (Number(s.initial_amount) || 0) >= lastResortMin()), no: subsMy.filter(s => (Number(s.initial_amount) || 0) < lastResortMin()), excluded: subs.filter(isHouse) },
         recurring: { yes: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) >= 59), no: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) < 59), excluded: subs.filter(s => isHouse(s) || isRenewal(s)) },
         // ACV (per Isaac): RIDD Account sales and one-time services sit out of the average, in their own column.
-        acv: { yes: subsAcv.filter(s => (Number(s.revenue_amount) || 0) >= 700), no: subsAcv.filter(s => (Number(s.revenue_amount) || 0) < 700), excluded: rows.filter(s => isHouse(s) || isOts(s) || isRenewal(s) || isPestBooker(s)) },
+        acv: { yes: subsAcv.filter(s => (Number(s.revenue_amount) || 0) >= 700), no: subsAcv.filter(s => (Number(s.revenue_amount) || 0) < 700), excluded: rows.filter(s => isHouse(s) || isOts(s) || isRenewal(s)) },
       } };
   };
 
