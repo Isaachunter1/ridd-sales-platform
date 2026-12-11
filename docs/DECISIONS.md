@@ -3127,3 +3127,29 @@ Done instead:
 - Who can read marketing after it: roles `admin`, `admin_rep`. Not the Director of Inside Sales, not Developer.
 Checked: `app/test/marketing-vault.test.js` (table missing, after migration, save, conflict, unsaved change kept on resync, empty vault, first insert, rep/director/developer get nothing) against a stand-in for Supabase; build, CI, demo load. NOT checked against the real database: the SQL has not been run anywhere.
 Open: `pay_settings` (company-wide pay rules) is still readable by every signed-in user.
+
+## 2026-12-11 — FieldRoutes' clock is Pacific time with daylight saving (sale times were an hour early since Nov 1)
+Found while checking why #186040 was not on the TV board (it was hidden because its source, Yelp, is set to not included in Reporting → Configurations → Sources; nothing wrong with the refresh: live pull 2 minutes old, dataset 6).
+The app read FieldRoutes time stamps as "UTC−7 year-round" (checked Sep 18, in daylight time). They are US Pacific wall clock, so UTC−8 from the first Sunday of November. Evidence: #186040 dateAdded 07:42:47 → RevHawk row created 15:48 UTC; 43 auto-added sales land 60–67 minutes "late" on the old rule, 0–7 on the new one; `_TZ_RAW_OFFSET` already counts offices from Los Angeles = 0.
+Per Isaac: "yeah make sure we account for daylight savings too."
+- `core/crm-vocab.js`: `frClockOffsetHours`, `frClockToMs`, `frClockFromMs` (US rule: second Sunday of March to first Sunday of November).
+- TV board (`CRM_TZ` and the dataset rows' sale time), the sales queue sort key, Marketing time-to-close and attribution's sale instant use them. Marketing's "Mountain" stamps are real Mountain time now (they were UTC−7 all year, an hour off in summer).
+- Which DAY a sale belongs to is untouched: it is still the date on FieldRoutes' own clock.
+`app/test/fr-clock.test.js` checks every hour of 2025–2027 against the runtime's America/Los_Angeles rules. Not yet seen on the live board.
+Also noted, per Isaac: an add-on such as German Roach is a ticket item on a base plan, so the app naming the sale "Pest German Roach 4" where FieldRoutes says "Pest 4" is expected.
+
+## 2026-12-11 — Pricing: build a package in three steps
+Per Isaac, from the mockups ("Pricing: build a package" canvas): "i like B"; "step 1 should be a combo then of plan plus frequency"; add-ons second, "termite control can be an add on as well as also on the base plan stage"; "yes gray out plans so they arent selected twice"; "this will be for all rep types once we rebuild it".
+- The price sheet's body is three steps, one open at a time: 1 Pick a plan (How often + the Home / Yard / RIDD Package / Termite Defense cards), 2 Add-ons (the extras, Termite Defense as a tile, and one-time services where the sheet has them), 3 Review & save (the lines, initial, monthly, per day, Save quote). A finished step folds to one line with what was picked and "Change". Next buttons move on; any step header opens that step.
+- Termite Defense in step 2: greyed out as "In plan" when it was picked on its card in step 1 (`st.termiteVia`), otherwise a normal add-on tile.
+- Every sheet (D2D, Standard, Loyalty) and every rep type: it is the same builder.
+- No price, tier, floor, custom-price or quote rule changed: the cards, tiles and `pricingQuote` are the ones the sheet already used. The receipt beside it is unchanged; step 3's Save quote opens the receipt's name box.
+Checked on demo data at 390 and 1400 as admin and as a Sales Rep: stepping 1 → 2 → 3 and back, adding and removing Termite in step 2 ($109 → $138/mo, initial $99 → $498 on Standard), no sideways scroll, no errors. Not checked on live data.
+Also today: today's new-revenue sales in FieldRoutes (6) against the live TV board read at about 12:40 MT: five match to the dollar (#186684, #186245, #186679, #113314, #185760); the sixth, #186040, is the Yelp one hidden by the source setting.
+
+## 2026-12-11 — Lead sources panel: say which sources are left out, and what that does
+Per Isaac: "can you clean up the settings we have for the source logic? Im looking at it and not sure why it doesnt display." (Drew's #186040, sourced Yelp, was missing from the TV board: Yelp had been set to Excluded in this panel on June 17.)
+- Top of the panel: "Left out of the app (N):" with each left-out source as a button that puts it back in one click, and a Find a source box.
+- The column "Reporting" is now "Counts in the app"; its button reads "✓ Counts" / "✕ Left out". The hover text and the ⓘ text say what it does: the source's sales drop from the TV board, the Sales dashboard, Indicators and every Reporting tab, and are gated out of Sales Rep commission eligibility; the sale stays in the Sales Log.
+- The three-line legend under the title is gone (the column groups are labelled on the table).
+No rule changed: `reporting_source_config.included` is read exactly as before. Checked on demo data: leave a source out, it is named at the top; search narrows the rows; put back clears it. Not checked on live data.

@@ -399,7 +399,7 @@ const _attrCurDate = (l) => { if (!l.sale || !l.lastBy) return ''; const cur = r
 // Timestamps for the paper trail (per Isaac, Oct 9). GoHighLevel gives date + HH:MM in UTC; FieldRoutes sold_at is
 // RIDD's company clock, UTC−7 year-round (verified Sep 18 against the RevHawk mirror — see the TV board).
 function _attrUtcMs(d, hm) { if (!d || !hm || !/^\d{1,2}:\d{2}/.test(String(hm))) return null; const t = Date.parse(String(d).slice(0, 10) + 'T' + String(hm).padStart(5, '0').slice(0, 5) + ':00Z'); return isFinite(t) ? t : null; }
-function _attrSaleMs(r) { const m = String((r && r.sold_at) || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); if (!m) return null; return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) + 7 * 3600000; }
+function _attrSaleMs(r) { const m = String((r && r.sold_at) || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); if (!m) return null; return frClockToMs(+m[1], +m[2], +m[3], +m[4], +m[5]); }
 function _attrTz() { return (typeof warRoomTz === 'function') ? warRoomTz() : 'America/Denver'; }
 function _attrFmtTs(ms) { if (ms == null) return null; const tz = _attrTz(); const d = new Date(ms);
   const day = d.toLocaleDateString('en-CA', { timeZone: tz }); const time = d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });

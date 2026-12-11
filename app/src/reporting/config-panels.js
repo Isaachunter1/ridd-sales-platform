@@ -425,14 +425,21 @@ function reportingSourceConfigPanel() {
       el('span', { class: 'text-[10px] ml-auto', style: { color: 'var(--text-subtle)' } }, (state.sources || []).filter(x => x.is_active !== false).length + ' on the Sales Log · ' + frLinked.length + ' from FieldRoutes' + (frStampRaw ? ' · CRM checked ' + new Date(frStampRaw).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET' : '')),
       configInfoBtn('Lead Sources',
         'Two controls per source. Revenue Type classifies it as New, Renewal, or Upsell — the single rule the Inside Sales pace and P&L read (renewals are excluded from new-business pace; upsells bucket separately). Defaults follow the source name. ' +
-        'In Reporting excludes a source from all snapshot reporting (Overview, Geographic, Rep Performance, Waterfall, Inside Sales) — e.g. Miscellaneous drops out everywhere at once. Counts are total subs per source in the current snapshot. ' +
+        'Counts in the app: a source that is Left out drops from the TV board, the Sales dashboard, Indicators and every Reporting tab at once, and is gated out of Sales Rep commission eligibility; the sale stays in the Sales Log. Subs is the number of subscriptions with that source in the current snapshot. ' +
         'FieldRoutes / Sales Log mirror the CRM source list (hourly): add or hide a source in FieldRoutes and it lands here; visible ones feed the Sales Log dropdown. Pay tab hides a source from the Pay tab’s By Source grid (its sales still pay).'),
     ),
-    // What each column group means, in one glance (cleanup, Oct 16).
-    el('div', { class: 'grid gap-x-4 gap-y-1 mb-2 text-[11px]', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', color: 'var(--text-muted)', lineHeight: '1.35' } },
-      el('div', {}, el('b', { style: { color: 'var(--text)' } }, 'What it is'), ' — new, renewal or upsell business, and whether it’s a paid channel.'),
-      el('div', {}, el('b', { style: { color: 'var(--text)' } }, 'How sales are credited'), ' — the attribution rule, and which provider row it rolls into on Marketing.'),
-      el('div', {}, el('b', { style: { color: 'var(--text)' } }, 'Where it shows'), ' — counted in Reporting, offered on the Sales Log, shown on the Pay tab.')),
+    // Cleanup (per Isaac, Dec 11 2026: "clean up the settings we have for the source logic … not sure why it doesnt
+    // display"). A sale by Drew sourced Yelp was missing from the TV board because Yelp had been set to Excluded here in
+    // June, and nothing on this panel said so without scrolling to its row. Now: the sources that are left out are
+    // named at the top, each one click to put back, and the column says what it really does (it is not only Reporting).
+    // The three-line legend is gone; the column groups are still labelled on the table.
+    (() => { const out = list.filter(src => (cfgBySource.get(src) || {}).included === false);
+      return el('div', { 'data-src-leftout': String(out.length), class: 'rounded-lg border px-3 py-2 mb-2 flex items-center gap-2 flex-wrap', style: { borderColor: out.length ? '#A9441F' : 'var(--border)', background: out.length ? 'rgba(169,68,31,.06)' : 'transparent' } },
+        el('span', { class: 'text-[11px] font-bold', style: { color: out.length ? '#A9441F' : 'var(--text-muted)' } }, out.length ? 'Left out of the app (' + out.length + '):' : 'No source is left out of the app.'),
+        ...out.map(src => el('button', { type: 'button', 'data-src-include': src, class: 'text-[11px] font-bold rounded-full px-2.5 py-1 border whitespace-nowrap cursor-pointer', title: 'Sales sourced ' + src + ' are hidden from the TV board, the Sales dashboard, Indicators and Reporting. Click to count them again.',
+          style: { background: 'var(--card)', color: 'var(--text)', borderColor: '#A9441F' }, onclick: async () => { await updateSourceConfig(src, { included: true }); mountApp(); } }, src + ' \u00b7 put back')),
+        el('input', { type: 'search', placeholder: 'Find a source\u2026', 'aria-label': 'Find a source', class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', width: '170px' },
+          oninput: (e) => { const q = String(e.target.value || '').trim().toLowerCase(); document.querySelectorAll('#cfg-sources tr[data-src]').forEach(tr => { tr.style.display = !q || tr.getAttribute('data-src').includes(q) ? '' : 'none'; }); } })); })(),
     list.length === 0
       ? el('div', { class: 'p-8 text-center text-sm text-muted-' }, 'Lead sources appear here after you upload a snapshot.')
       : el('div', { class: 'rounded-lg border', style: { borderColor: 'var(--border)', maxHeight: '460px', overflowY: 'scroll', scrollbarWidth: 'thin', scrollbarGutter: 'stable' } },
@@ -447,7 +454,7 @@ function reportingSourceConfigPanel() {
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Paid lead channels — the only channels that can earn a sale on Marketing → Attribution. Facebook, Google Ads and Google Local Services are always paid.' }, 'Paid?'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' }, title: 'How Marketing → Attribution treats a sale with this source. Last touch: the last lead before the sale wins, paid or not. Priority window: this channel wins when it sent a lead within N days before the sale, even if another touched after. Never overwrite: the sale keeps this source. Keep when booked online: keeps this source only when the sale sits on the RIDD Account - Office house account.' }, 'Attribution rule'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Which provider row this source rolls into on Marketing → Metrics (e.g. “#49 FB” → Facebook), or Hide to leave it off Metrics.' }, 'Rolls into'),
-                el('th', { class: 'text-left px-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' }, title: 'Excluded sources drop out of all snapshot reporting (Overview, Geographic, Rep Performance, Waterfall, Inside Sales).' }, 'Reporting'),
+                el('th', { class: 'text-left px-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' }, title: 'Left out: sales with this source do not show on the TV board, the Sales dashboard, Indicators or any Reporting tab, and are gated out of Sales Rep commission eligibility. The sale itself stays in the Sales Log.' }, 'Counts in the app'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Managed in FieldRoutes — visible sources feed the Sales Log dropdown.' }, 'Sales Log'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Hidden sources drop off the Pay tab’s By Source grid (their sales still pay).' }, 'Pay tab'),
                 el('th', { class: 'text-left pr-3 pl-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' } }, 'FieldRoutes'),
@@ -458,6 +465,7 @@ function reportingSourceConfigPanel() {
                 const c = cfgBySource.get(source) || { source, included: true };
                 const excluded0 = c.included === false;
                 const row = el('tr', {
+                  'data-src': String(source).toLowerCase(),
                   class: 'border-t',
                   style: { borderColor: 'var(--border)', opacity: excluded0 ? '0.6' : '1' },
                 });
@@ -465,7 +473,7 @@ function reportingSourceConfigPanel() {
                   class: 'text-[11px] font-bold rounded-full px-2.5 py-1 border cursor-pointer transition whitespace-nowrap',
                 });
                 const paint = (excluded) => {
-                  pill.textContent = excluded ? '✕ Excluded' : '✓ Included';
+                  pill.textContent = excluded ? '✕ Left out' : '✓ Counts';
                   Object.assign(pill.style, excluded
                     ? { background: 'transparent', color: 'var(--text-muted)', borderColor: 'var(--border-2)' }
                     : { background: 'var(--accent)', color: '#3A1D12', borderColor: 'var(--accent)' });
