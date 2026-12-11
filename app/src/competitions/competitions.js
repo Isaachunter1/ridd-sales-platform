@@ -663,7 +663,7 @@ const OFFICE_COMPS = [
   { k: 'riddmas', n: 'RIDDMAS', color: '#1E6B45', mo: { is: 11, loy: 11 }, days: 10,
     blurb: 'A new target every working day for ten days.',
     rules: { both: [],   // "Send the accounts and dates..." came off Inside Sales (per Isaac, Dec 9: "we are automating this"); Loyalty keeps it until its days are read automatically
-      is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · Sell a Pest or Rodent + Mosquito plan · 25,000 RC', 'Day 6 · Sell a RIDD Package · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],
+      is: ['Day 1 · 5 sales on the day · 25,000 RC', 'Day 2 · Sell a Sentricon · 25,000 RC', 'Day 3 · 2 multi-year agreements · 25,000 RC', 'Day 4 · 1 new sale > $1,000 ACV · 25,000 RC', 'Day 5 · Sell a Pest or Rodent + Mosquito plan · 25,000 RC', 'Day 6 · 2 add-ons · 50,000 RC', 'Day 7 · 2 sales > $850 ACV · 50,000 RC', 'Day 8 · PCI initial > $179 · 50,000 RC', 'Day 9 · 5 sales on the day · 50,000 RC', 'Day 10 · $4,000 in total revenue · 50,000 RC'],
       loy: ['Day 1 · Save % > 60% · 25,000 RC', 'Day 2 · 6 in-contract saves · 25,000 RC', 'Day 3 · 1 loyalty renewal · 25,000 RC', 'Day 4 · 1 upsell / new sale · 25,000 RC', 'Day 5 · 3 outbound renewals · 25,000 RC', 'Day 6 · Out-of-contract save % > 40% · 50,000 RC', 'Day 7 · > $4,000 saved ARR · 50,000 RC', 'Day 8 · > $2,000 in outbound renewal revenue · 50,000 RC', 'Day 9 · 4 out-of-contract saves · 50,000 RC', 'Day 10 · 1 upsell / new sale · 50,000 RC'] },   // "Send the accounts and dates" came off Loyalty too: its days are read automatically now (Dec 9)
     prizes: [['Days 1–5', '25,000 RC a day'], ['Days 6–10', '50,000 RC a day']], max: 375 },
 ];
@@ -718,19 +718,20 @@ const RIDDMAS_IS_TARGETS = riddmasDayDefaults().map(riddmasBuildTarget);
 //   combo     a pest or rodent plan with a mosquito add-on same day   need
 //   pest_initial  a pest initial over `over` (never a renewal)        need, over
 //   revenue   contract value added up for the day (need = dollars)    need, renewals
+//   addons    add-ons the rep is credited with that day                 need
 function riddmasDayDefaults() { return [
   { label: '5 sales on the day', kind: 'sales', need: 5, renewals: true, rc: 25000 },
   { label: 'Sell a Sentricon', kind: 'service', match: 'Sentricon', need: 1, renewals: true, rc: 25000 },
   { label: '2 multi-year agreements', kind: 'multiyear', months: 18, need: 2, renewals: true, rc: 25000 },
   { label: '1 new sale > $1,000 ACV', kind: 'sales', over: 1000, need: 1, renewals: false, rc: 25000 },
   { label: 'Sell a Pest or Rodent + Mosquito plan', kind: 'combo', need: 1, renewals: true, rc: 25000 },
-  { label: 'Sell a RIDD Package', kind: 'service', match: 'RIDD Package', need: 1, renewals: true, rc: 50000 },
+  { label: '2 add-ons', kind: 'addons', need: 2, renewals: true, rc: 50000 },   // was 'Sell a RIDD Package' (per Isaac, Dec 10 2026: "we need to change day 6, its essentially the same as day 5" → "you can do the 2 add ons for day 6")
   { label: '2 sales > $850 ACV', kind: 'sales', over: 850, need: 2, renewals: true, rc: 50000 },
   { label: 'PCI initial > $179', kind: 'pest_initial', over: 179, need: 1, renewals: false, rc: 50000 },
   { label: '5 sales on the day', kind: 'sales', need: 5, renewals: true, rc: 50000 },
   { label: '$4,000 in total revenue', kind: 'revenue', need: 4000, renewals: true, rc: 50000 },
 ]; }
-const RIDDMAS_KINDS = [['sales', 'Sales'], ['service', 'Service sold'], ['multiyear', 'Multi-year plans'], ['combo', 'Pest or Rodent + Mosquito'], ['pest_initial', 'Pest initial over'], ['revenue', 'Revenue for the day']];
+const RIDDMAS_KINDS = [['sales', 'Sales'], ['service', 'Service sold'], ['multiyear', 'Multi-year plans'], ['combo', 'Pest or Rodent + Mosquito'], ['pest_initial', 'Pest initial over'], ['revenue', 'Revenue for the day'], ['addons', 'Add-ons sold']];
 function riddmasBuildTarget(d) {
   d = d || {}; const num = (v, z) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : z; };
   const ren = (s) => d.renewals !== false || !s.ren, over = num(d.over, 0);
@@ -740,6 +741,7 @@ function riddmasBuildTarget(d) {
     : d.kind === 'combo' ? (s) => !!s.combo && ren(s)
     : d.kind === 'pest_initial' ? (s) => !!s.pest && s.init > over
     : d.kind === 'revenue' ? (s) => ren(s)
+    : d.kind === 'addons' ? (s) => !!s.addon   /* an add-on ticket credited to the rep (the portal's are already left out) */
     : (s) => ren(s) && (!over || s.rev > over);
   return { need: num(d.need, 1), money: d.kind === 'revenue', hit, label: String(d.label || ''), rc: num(d.rc, 0), kind: d.kind || 'sales' };
 }
@@ -754,6 +756,21 @@ function riddmasRuleLines() { return riddmasTargets().map((T, i) => 'Day ' + (i 
 function riddmasValue(T, all) { const xs = all.filter(s => T.hit(s)); return T.money ? xs.reduce((t, s) => t + s.rev, 0) : xs.length; }
 // The ten working days of the competition: Monday to Friday, two weeks, from its start.
 function riddmasDays(start) { const out = []; for (const k of [0, 1, 2, 3, 4, 7, 8, 9, 10, 11]) out.push(officeCompIso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + k))); return out; }
+// A rep on a different schedule gets their own ten days (per Isaac, Dec 10 2026: "mckay hansen works saturdays and
+// sundays instead of monday through friday ... Everyone deserves a shot even if their calendars and schedules are
+// different", then "can you just use the calendar to decide their days based on their schedule?"). When the Calendar
+// has a rep on a Saturday or Sunday inside the competition's two weeks (its Monday through the second Sunday), that
+// rep's Day N is the Nth day they are scheduled in those two weeks, the same ten targets in the same order. Everyone
+// else keeps Monday to Friday, exactly as before, so nobody's past days move because a weekday shift is missing from
+// the Calendar. A shift on a company holiday counts only when it was put there on purpose (officeCalDaysOf).
+function riddmasWindowEnd(start) { return officeCompIso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 13)); }
+function riddmasDaysFor(repId, start) {
+  const def = riddmasDays(start);
+  if (!repId || typeof officeCalDaysOf !== 'function') return def;
+  const lo = officeCompIso(start), hi = riddmasWindowEnd(start), mine = [...officeCalDaysOf(repId)].filter(d => d >= lo && d <= hi).sort();
+  const weekend = mine.some(d => { const w = new Date(d + 'T00:00').getDay(); return w === 0 || w === 6; });
+  return weekend ? mine.slice(0, 10) : def;
+}
 // rows: [{ rep, day, svc, months, rev, init, ren, ots, pest, combo, serviced, addon }] → per rep, per day:
 // { v, vS, need, money, st } with st 'hit' (met on serviced accounts) | 'pending' (met on sold, waiting on service)
 // | 'open' (today, not met yet) | 'miss' | 'future'. rcOf(n) = that day's RIDDCOIN.
@@ -761,12 +778,13 @@ function riddmasScore(rows, repIds, days, todayIso, rcOf) {
   const by = new Map(); for (const r of rows) { const k = r.rep + '|' + r.day; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
   const TS = riddmasTargets();
   return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0;
-    const cells = days.map((day, i) => { const T = TS[i], all = by.get(rep + '|' + day) || [];
-      if (day > todayIso) return { need: T.need, money: !!T.money, v: 0, vS: 0, st: 'future' };
+    const mine = typeof days === 'function' ? days(rep) : days;   // a function gives each rep their own days (riddmasDaysFor)
+    const cells = TS.map((T, i) => { const day = mine[i], all = day ? (by.get(rep + '|' + day) || []) : [];
+      if (!day || day > todayIso) return { need: T.need, money: !!T.money, v: 0, vS: 0, st: 'future', day: day || null };
       const v = riddmasValue(T, all), vS = riddmasValue(T, all.filter(s => s.serviced));
       const st = vS >= T.need ? 'hit' : v >= T.need ? 'pending' : day === todayIso ? 'open' : 'miss';
       if (st === 'hit') { rc += rcOf(i + 1); hits++; } else if (st === 'pending') rcPending += rcOf(i + 1);
-      return { need: T.need, money: !!T.money, v, vS, st }; });
+      return { need: T.need, money: !!T.money, v, vS, st, day }; });
     return { rep, cells, rc, rcPending, hits }; });
 }
 // Every board's sales: the Office Staff pool (FieldRoutes sales + add-on tickets), by created day inside the window,
@@ -1017,28 +1035,30 @@ function riddmasLoyMet(d, v) { const need = Number(d.need) || 0; return v != nul
 // byDay: { 'YYYY-MM-DD': { repId: rec } } (null = the save job has not written days yet) · salesBy: Map 'rep|day' → sales.
 function riddmasLoyScore(cfg, repIds, days, todayIso, byDay, salesBy) {
   return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0;
-    const cells = days.map((day, i) => { const d = cfg[i], save = RIDDMAS_LOY_SAVE_KINDS.has(d.kind);
-      if (day > todayIso) return { st: 'future', kind: d.kind, need: d.need, v: null, vS: null };
-      if (save && !byDay) return { st: 'nodata', kind: d.kind, need: d.need, v: null, vS: null };
+    const mine = typeof days === 'function' ? days(rep) : days;
+    const cells = cfg.map((d, i) => { const day = mine[i], save = RIDDMAS_LOY_SAVE_KINDS.has(d.kind);
+      if (!day || day > todayIso) return { st: 'future', kind: d.kind, need: d.need, v: null, vS: null, day: day || null };
+      if (save && !byDay) return { st: 'nodata', kind: d.kind, need: d.need, v: null, vS: null, day };
       const rec = byDay && byDay[day] ? (byDay[day][rep] || null) : null, V = riddmasLoyValue(d, rec, salesBy.get(rep + '|' + day) || []);
       const st = riddmasLoyMet(d, V.vS) ? 'hit' : riddmasLoyMet(d, V.v) ? 'pending' : day === todayIso ? 'open' : 'miss';
       if (st === 'hit') { rc += Number(d.rc) || 0; hits++; } else if (st === 'pending') rcPending += Number(d.rc) || 0;
-      return { st, kind: d.kind, need: d.need, v: V.v, vS: V.vS, rec }; });
+      return { st, kind: d.kind, need: d.need, v: V.v, vS: V.vS, rec, day }; });
     return { rep, cells, rc, rcPending, hits }; });
 }
 function riddmasLoyBoard(year, now) {
   const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return null;
   const D = officeCompDates(c, 'loy', year), days = riddmasDays(D.start), today = officeCompIso(now || new Date()), cfg = riddmasLoyConfig();
-  const S = officeCompSales(days[0], days[days.length - 1]), store = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null;
+  const hi14 = riddmasWindowEnd(D.start), all14 = Array.from({ length: 14 }, (_, k) => officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + k)));
+  const S = officeCompSales(days[0], hi14), store = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null;
   if (!S.loaded || store == null) return { loaded: false, days, cfg };
   const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && typeof scorecardDeptOf === 'function' && scorecardDeptOf(p) === 'loyalty' && (typeof scorecardEligible !== 'function' || scorecardEligible(p) || p.rep_type === 'loyalty_rep'));
   // The job keys a day's rows by FieldRoutes name; tie each to the app user the way save rates are.
   let byDay = null;
   if (store.days && Object.keys(store.days).length) { byDay = {};
-    for (const day of days) { const M = store.days[day]; if (!M) continue; const out = (byDay[day] = {});
+    for (const day of all14) { const M = store.days[day]; if (!M) continue; const out = (byDay[day] = {});
       for (const p of reps) { const k = typeof _crMatchKey === 'function' ? _crMatchKey(M, {}, p.full_name) : null; if (k && M[k]) out[p.id] = M[k]; } } }
   const salesBy = new Map(); for (const r of S.rows) { const k = r.rep + '|' + r.day; if (!salesBy.has(k)) salesBy.set(k, []); salesBy.get(k).push(r); }
-  const rows = riddmasLoyScore(cfg, reps.map(p => p.id), days, today, byDay, salesBy).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
+  const rows = riddmasLoyScore(cfg, reps.map(p => p.id), (id) => riddmasDaysFor(id, D.start), today, byDay, salesBy).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
     .sort((a, b) => b.rc - a.rc || b.rcPending - a.rcPending || String(a.name).localeCompare(String(b.name)));
   return { loaded: true, days, today, cfg, rows, hasSaves: !!byDay, pulledAt: store.pulled_at || null, salesBy };
 }
@@ -1085,11 +1105,11 @@ function riddmasBoard(dept, year, now) {
   if (dept !== 'is') return null;
   const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return null;
   const D = officeCompDates(c, dept, year), days = riddmasDays(D.start), today = officeCompIso(now || new Date());
-  const S = officeCompSales(days[0], days[days.length - 1]); if (!S.loaded) return { loaded: false, days };
+  const S = officeCompSales(days[0], riddmasWindowEnd(D.start)); if (!S.loaded) return { loaded: false, days };
   const rows = S.rows;
   const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && ['rep_office', 'rep_office_lead'].includes(String(p.role || '')));
   const _rmT = riddmasTargets(), rcOf = (n) => (_rmT[n - 1] || {}).rc || 0;
-  const scored = riddmasScore(rows, reps.map(p => p.id), days, today, rcOf).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
+  const scored = riddmasScore(rows, reps.map(p => p.id), (id) => riddmasDaysFor(id, D.start), today, rcOf).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
     .sort((a, b) => b.rc - a.rc || b.rcPending - a.rcPending || String(a.name).localeCompare(String(b.name)));
   return { loaded: true, days, today, rows: scored, sales: rows, start: D.start, end: D.end };
 }
@@ -1255,7 +1275,7 @@ function officeCompsCalendar() {
       el('div', { class: 'px-4 py-3', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS \u00b7 day by day'), el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales and saves are still loading.'));
     const isPct = (k) => k === 'save_pct' || k === 'save_pct_out', isUsd = (k) => k === 'saved_arr' || k === 'renewal_rev';
     const show = (k, v) => v == null ? '—' : isPct(k) ? Math.round(v) + '%' : isUsd(k) ? fmt.usd0(v) : String(v);
-    const openDay = (r, i) => { const x = r.cells[i], d = B.cfg[i], rec = x.rec || { si: 0, so: 0, ai: 0, ao: 0, ci: 0, co: 0 }, sales = (B.salesBy.get(r.rep + '|' + B.days[i]) || []).slice().sort((a, b) => b.rev - a.rev);
+    const openDay = (r, i) => { const x = r.cells[i], d = B.cfg[i], rec = x.rec || { si: 0, so: 0, ai: 0, ao: 0, ci: 0, co: 0 }, sales = (B.salesBy.get(r.rep + '|' + (x.day || B.days[i])) || []).slice().sort((a, b) => b.rev - a.rev);
       const overlay = el('div', { class: 'modal-overlay', 'data-oc-drill-overlay': '1' }), shut = () => { overlay.remove(); document.removeEventListener('keydown', onKey); }, onKey = (e) => { if (e.key === 'Escape' || !overlay.isConnected) shut(); };
       overlay.addEventListener('click', (e) => { if (e.target === overlay) shut(); }); document.addEventListener('keydown', onKey);
       const kv = (l, v) => el('div', {}, el('div', { class: 'text-[10px]', style: muted }, l), el('div', { class: 'text-sm font-bold tabular-nums' }, v));
@@ -1304,7 +1324,7 @@ function officeCompsCalendar() {
           el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
         ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'px-4 text-[12px] font-bold truncate' }, r.name),
-          ...r.cells.map((x, i) => cell(x, B.days[i] === B.today, r, i)),
+          ...r.cells.map((x, i) => cell(x, (x.day || B.days[i]) === B.today, r, i)),
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
           : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')])))); };
@@ -1333,7 +1353,7 @@ function officeCompsCalendar() {
     const openDay = (r, i) => { const drill = { rep: r.rep, i }, T = riddmasTargets()[i]; if (!T) return;
       const overlay = el('div', { class: 'modal-overlay', 'data-oc-drill-overlay': '1' }), shut = () => { overlay.remove(); document.removeEventListener('keydown', onKey); }, onKey = (e) => { if (e.key === 'Escape' || !overlay.isConnected) shut(); };
       overlay.addEventListener('click', (e) => { if (e.target === overlay) shut(); }); document.addEventListener('keydown', onKey);
-      const x = r.cells[drill.i], list = B.sales.filter(v => v.rep === drill.rep && v.day === B.days[drill.i]).sort((a, b) => b.rev - a.rev);
+      const x = r.cells[drill.i], list = B.sales.filter(v => v.rep === drill.rep && v.day === (x.day || B.days[drill.i])).sort((a, b) => b.rev - a.rev);
       const counts = (v) => T.money ? true : T.hit(v);
       const dc = '84px minmax(120px, 1.2fr) minmax(140px, 1.6fr) 96px 80px 70px 110px 84px', hd = (t, rt) => el('div', { class: 'text-[10px] uppercase font-bold' + (rt ? ' text-right' : ''), style: Object.assign({ letterSpacing: '.06em' }, muted) }, t);
       const dName = officeCompDay(B.days[drill.i]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -1362,7 +1382,7 @@ function officeCompsCalendar() {
           el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
         ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'px-4 text-[12px] font-bold truncate' }, r.name),
-          ...r.cells.map((x, i) => cell(x, B.days[i] === B.today, r, i)),
+          ...r.cells.map((x, i) => cell(x, (x.day || B.days[i]) === B.today, r, i)),
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
           : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
@@ -1460,10 +1480,17 @@ function officeCompsCalendar() {
 // month of how many), when it ends, and for a day-by-day competition today's target. Nothing is scored here.
 function officeCompsLive(depts, now) {
   now = now || new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), year = today.getFullYear(), out = [];
-  for (const d of depts) for (const c of OFFICE_COMPS) { const D = officeCompDates(c, d, year); if (today < D.start || today > D.end) continue;
+  const _me = (typeof state !== 'undefined' && state && state.profile) || null, _meAdmin = !!_me && typeof isAdminRole === 'function' && isAdminRole(String(_me.role || ''));
+  for (const d of depts) for (const c of OFFICE_COMPS) { const D = officeCompDates(c, d, year);
+    let _own = null; if (c.k === 'riddmas' && _me && !_meAdmin && typeof riddmasDaysFor === 'function') { const mine = riddmasDaysFor(_me.id, D.start), def = riddmasDays(D.start); if (mine.join() !== def.join()) _own = mine; }
+    const _ownEnd = _own && _own.length ? new Date(_own[_own.length - 1] + 'T00:00') : null;
+    if (today < D.start || today > (_ownEnd && _ownEnd > D.end ? _ownEnd : D.end)) continue;
     const gone = Math.round((today - D.start) / 864e5); let at = '', line = '';
     if (c.days) { let n = 0; for (let k = 0; k <= gone; k++) { const w = new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + k).getDay(); if (w >= 1 && w <= 5) n++; }
-      const wd = today.getDay() >= 1 && today.getDay() <= 5; at = wd ? 'Day ' + Math.min(n, c.days) + ' of ' + c.days : n + ' of ' + c.days + ' days done';
+      let wd = today.getDay() >= 1 && today.getDay() <= 5;
+      // A rep on their own days (riddmasDaysFor) reads their own day number, and no target on a day they are off.
+      if (c.k === 'riddmas' && _own) { const tI = officeCompIso(today); n = _own.filter(x => x <= tI).length; wd = _own.includes(tI); }
+      at = wd ? 'Day ' + Math.min(n, c.days) + ' of ' + c.days : n + ' of ' + c.days + ' days done';
       line = wd ? String(((c.k === 'riddmas' && d === 'is') ? riddmasRuleLines() : (c.k === 'riddmas' && d === 'loy') ? riddmasLoyRuleLines() : ((c.rules && c.rules[d]) || []))[n - 1] || '').replace(/^Day \d+ \u00b7 /, '') : ''; }
     else if (c.months) at = 'Month ' + Math.min(c.months, (today.getFullYear() - D.start.getFullYear()) * 12 + today.getMonth() - D.start.getMonth() + 1) + ' of ' + c.months;
     else at = 'Week ' + Math.min(c.weeks, Math.floor(gone / 7) + 1) + ' of ' + c.weeks;

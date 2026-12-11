@@ -29,11 +29,11 @@ test('each day reads its own target', () => {
   assert.equal(on(2, [{ months: 24 }, { months: 18 }]), 'hit'); assert.equal(on(2, [{ months: 24 }, { months: 12 }]), 'miss');
   assert.equal(on(3, [{ rev: 1001 }]), 'hit'); assert.equal(on(3, [{ rev: 1000 }]), 'miss'); assert.equal(on(3, [{ rev: 1500, ren: true }]), 'miss');   // a NEW sale
   assert.equal(on(4, [{ combo: true }]), 'hit'); assert.equal(on(4, [{ combo: false }]), 'miss');
-  assert.equal(on(5, [{ svc: 'RIDD Package 6' }]), 'hit'); assert.equal(on(5, [{ svc: 'Pest Mosquito 6' }]), 'miss');
+  assert.equal(on(5, [{ addon: true }, { addon: true }]), 'hit'); assert.equal(on(5, [{ addon: true }, { svc: 'RIDD Package 6' }]), 'miss');   // Day 6 is 2 add-ons (per Isaac, Dec 10 2026; it was Sell a RIDD Package)
   assert.equal(on(6, [{ rev: 851 }, { rev: 900, ren: true }]), 'hit'); assert.equal(on(6, [{ rev: 851 }, { rev: 850 }]), 'miss');
   assert.equal(on(7, [{ init: 180 }]), 'hit'); assert.equal(on(7, [{ init: 179 }]), 'miss'); assert.equal(on(7, [{ init: 400, pest: false }]), 'miss');
   assert.equal(on(9, [{ rev: 3000 }, { rev: 600, ren: true }, { rev: 400, addon: true }]), 'hit'); assert.equal(on(9, [{ rev: 3999 }]), 'miss');           // total revenue: renewals and add-ons in
-  const all = run(DAYS.flatMap((d, i) => i === 0 || i === 8 ? Array.from({ length: 5 }, () => sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 1200, init: 200, combo: true })) : [sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 4000, init: 200, combo: true }), sale({ day: d, months: 24, rev: 900 })]));
+  const all = run(DAYS.flatMap((d, i) => i === 0 || i === 8 ? Array.from({ length: 5 }, () => sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 1200, init: 200, combo: true })) : [sale({ day: d, svc: 'RIDD Package Sentricon', months: 24, rev: 4000, init: 200, combo: true }), sale({ day: d, months: 24, rev: 900 }), ...(i === 5 ? [sale({ day: d, addon: true }), sale({ day: d, addon: true })] : [])]));
   assert.equal(all.hits, 10); assert.equal(all.rc, 375000);   // 5 × 25,000 + 5 × 50,000 = the $375 a rep on the card
 });
 test('an add-on bought through the PestBooker portal is not the rep\'s upsell', () => {
@@ -89,3 +89,17 @@ test('RIDDTOPIA, Inside Sales: the ladder is shares of the expected revenue, 100
   assert.equal(R.riddtopiaTiers('is', { from: '2027-01-04', to: '2027-01-17' })[0].need, 100000);   // so the dollar ladder stands
 });
 
+
+test('a rep on their own schedule is scored on their own days: Day N is their Nth scheduled day', () => {
+  // Wed to Sun, two weeks: the same ten targets in order, on these dates.
+  const own = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  const rows = [...Array.from({ length: 5 }, () => sale({ rep: 'w', day: '2026-12-09' })), sale({ rep: 'w', day: '2026-12-12', rev: 1200 }), ...Array.from({ length: 5 }, () => sale({ rep: 'a', day: '2026-12-09' }))];
+  const out = R.riddmasScore(rows, ['w', 'a'], (id) => id === 'w' ? own : DAYS, '2026-12-13', rc);
+  const w = out[0], a = out[1];
+  assert.equal(w.cells[0].st, 'hit'); assert.equal(w.cells[0].day, '2026-12-09');            // Wednesday is this rep's Day 1: 5 sales
+  assert.equal(w.cells[3].st, 'hit'); assert.equal(w.cells[3].day, '2026-12-12');            // Saturday is their Day 4: a new sale over $1,000
+  assert.equal(w.cells[4].st, 'open'); assert.equal(w.cells[5].st, 'future');                // Sunday is today for them; Day 6 is next Wednesday
+  assert.equal(a.cells[2].st, 'miss'); assert.equal(a.cells[0].st, 'miss');                  // the same Wednesday is Day 3 for a Monday-to-Friday rep
+  const short = R.riddmasScore([], ['s'], () => ['2026-12-12', '2026-12-13'], '2026-12-31', rc)[0];
+  assert.equal(short.cells.length, 10); assert.equal(short.cells[2].st, 'future'); assert.equal(short.cells[2].day, null);   // fewer than ten days scheduled: the rest never open
+});
