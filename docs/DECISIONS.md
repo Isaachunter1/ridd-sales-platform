@@ -3112,3 +3112,7 @@ Per Isaac: "go ahead and fix nrla board, pay stub line table, users table in set
 - RIDDMAS day by day: one block per rep, ten days five across (`_ocDayGrid`). Replaces the sticky-column version from earlier today.
 - Calendar agent chips wrap. NRLA time-zone chips wrap. Wallet has its top-bar title (`wallet` was missing from `TAB_TITLES`).
 Checked on demo data at 390px: no side scrollers left on the dashboard, scorecards, calendar, wallet, competitions, League, pricing, commissions, Sales Rep dashboard or Settings → Users; 204-load sweep at 320/390/430 with no page overflow and no errors. Not looked at: Queues, Reporting tabs, Marketing tabs and the other Settings panels (admin desktop tools), and boards that have no rows in demo data.
+
+## 2026-12-11 — Scorecard writers: correction and the director gap
+My audit note earlier today said any signed-in user could write scorecards, call audits and meeting notes, and delete renewal worklog rows. That was wrong: I read the original table files and missed `20260920_scorecard_write_policies.sql` and `20261202_renewal_worklog_rules.sql`, which already limit them (if they were run in Supabase).
+Real gap: `admin_director` (added Dec 10) is not in `is_lead_or_admin()` or `is_office_lead_or_admin()`, so a director cannot save a scorecard. `20261211_scorecard_writers_director.sql` adds it and removes nobody. Open: whether `rep_team_lead` and `rep_partner` should stay in the scorecard list. Not run; Isaac runs it.
