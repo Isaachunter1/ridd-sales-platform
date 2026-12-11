@@ -2932,3 +2932,14 @@ table it isnt super aligned well", "turn that table into a toggle between inside
 - Renamed, no maths changed: under each channel on both Channel metrics views, the All measures grid and summary table, the Media Plan lever, and the What the spend buys column, tiles and hovers.
 - The Dashboard's "Close rate" tile keeps its name: it is a different figure (Plaibook, sold ÷ qualified).
 - Same day, from Isaac: "close rate is BOOKED leads / Booked + Qualified. Lead -> Booked is Booked / ALL Leads". The label is "Lead → Booked" (an arrow, not a slash, so it does not read as a division the wrong way up).
+
+## 2026-12-10 · Card top bar in near-black across the app
+- Per Isaac (dashboard screenshot and a colour swatch: "like this across the app"): the 3px bar on top of every card is #21221F (his swatch) instead of ember orange. One CSS variable, `--card-bar`. The dark theme has no value for it and falls back to its text colour, so the bar still shows on dark cards. Cards that set their own bar colour (sage, red, per-channel colours) keep it.
+
+## 2026-12-10 · Loyalty save rates pulled automatically, on Netlify's schedule
+- Per Isaac: "i dont want to have to manually run it. Can we just set it up so we can automatically pull it in?" The Cloud Run job had never written `app_settings.save_rates` on live, and "Run the save job now" answered "Invalid session" from the Cloud Run server.
+- CODE-OWNER PATHS (his review): `netlify/lib/save-rates.js`, `netlify/functions/loyalty-save-rates-background.js`, `netlify/functions/loyalty-save-rates-scheduled.js`, and a schedule in `netlify.toml` (hourly at :41).
+- The pull is the server job's, unchanged: the two queries and the shaping are copies of `server/services/pay/functions/{fetchSaveRates.sql, fetchSaveDays.sql, saveRates.js}`, same windows (this month and the two before; days for the last 21, 62 kept), same weak-match rule, same write. `app/test/save-rates-parity.test.js` fails if the copies drift from the server's files.
+- Hourly, not every 3 hours: Loyalty's RIDDMAS board is scored by day, and it is two small queries.
+- It uses the BigQuery service account already in the Netlify environment for the RevHawk sync (GCP_SA_JSON or GCP_SA_EMAIL + GCP_SA_PRIVATE_KEY) and the same sync secret gate as the other background workers. No new secrets.
+- Checked with BigQuery and Supabase mocked (token, query with named parameters, paging, write). NOT run against the real warehouse from here; the first real run is the first :41 after the deploy. The Cloud Run job and the admin button are left as they are.
