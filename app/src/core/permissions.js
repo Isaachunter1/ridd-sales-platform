@@ -121,7 +121,7 @@ const VIEW_TAB_PERM = { dashboard: 'tab_dashboard', sales: 'tab_sales', pay: 'ta
 // Loyalty tab (per Isaac, Sep 24): every office rep, loyalty rep and loyalty / office lead — always; others via Settings → Permissions.
 function canOpenLoyalty(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || ['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff'].includes(String(p.role || '')) || userCan('tab_loyalty', p)); }
 // Reporting: admins; a role granted the whole (read-only) Reporting tab; or a role granted Retention only.
-function canOpenReporting(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || userCan('view_reporting', p) || userCan('rpt_retention', p)); }
+function canOpenReporting(profile) { const p = profile || state.profile; if (isDirectorRole(String(((state._realProfile || state.profile) || {}).role || '')) || (p && isDirectorRole(p.role))) return false; return !!p && (isAdminRole(p.role) || userCan('view_reporting', p) || userCan('rpt_retention', p)); }
 function reportingRetentionOnly(profile) { const p = profile || state.profile; return !!p && !isAdminRole(p.role) && !userCan('view_reporting', p) && userCan('rpt_retention', p); }
 // Non-admins may open Settings when granted; only the sections they hold.
 function canOpenSettings(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || userCan('view_settings', p)); }
@@ -204,7 +204,15 @@ function userScope(scopeId, profile) {
 // Role helpers — keep "has admin powers" and "is a seller" consistent across
 // the codebase. `admin_rep` is an admin who also sells (on leaderboard, has a
 // Pay tab); `admin` is admin-only (not on leaderboard, no sales).
-const ADMIN_ROLES   = ['admin', 'admin_rep'];
+// admin_director = "Admin - Director of Inside Sales" (per Isaac, Dec 10 2026: "they can essentially have admin access to
+// everything else" but "dont give them access to reporting", and "we need to have a sub admin level cause they shouldnt
+// be able to promote themselves to admin"). It passes every admin check EXCEPT the ones below: no Reporting tab
+// (canOpenReporting, judged on the real signed-in profile so View-as cannot open it), no QuickBooks / marketing-spend
+// endpoints, no integration keys, and it cannot create, edit or remove an admin (the database guard enforces that).
+const ADMIN_ROLES   = ['admin', 'admin_rep', 'admin_director'];
+const FULL_ADMIN_ROLES = ['admin', 'admin_rep'];
+const isFullAdminRole = (r) => FULL_ADMIN_ROLES.includes(r);
+const isDirectorRole = (r) => r === 'admin_director';
 const SELLER_ROLES  = ['rep', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'rep_sales', 'rep_partner', 'rep_team_lead', 'admin_rep'];
 const isAdminRole   = (r) => ADMIN_ROLES.includes(r);
 const isSellerRole  = (r) => SELLER_ROLES.includes(r);
@@ -246,6 +254,7 @@ const ROLE_LABEL = {
   tech_pro: 'Technician - Service Pro',
   admin_rep:  'Admin',   // one "Admin" label (per Isaac) — admin_rep still sells under the hood
   admin:      'Admin',
+  admin_director: 'Director of Inside Sales',   // sub-admin: everything but Reporting (per Isaac, Dec 10)
   auditor:    'Auditor',
   developer:  'Developer',
 };

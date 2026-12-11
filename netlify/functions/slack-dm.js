@@ -29,7 +29,7 @@ exports.handler = async (event) => {
   const admin = createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
   if (user_id !== callerId) {
     const { data: caller } = await admin.from('profiles').select('role').eq('id', callerId).maybeSingle();
-    if (!caller || !['admin', 'admin_rep', 'auditor'].includes(caller.role)) {
+    if (!caller || !['admin', 'admin_rep', 'admin_director', 'auditor'].includes(caller.role)) {
       return json(403, { error: 'not allowed to notify other users' });
     }
   }

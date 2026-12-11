@@ -3088,14 +3088,124 @@ function mysteryBoxSection(isAdmin) {
 //     ever lands in the sync, it takes over automatically.
 //   · Failed-audit revenue is broken out and DEDUCTED (Passed Revenue =
 //     FR Revenue + Upsells − Failed)
-// Divisions of 3 (PREMIER LEAGUE, then PRIORITY 1, 2, …). Each rotation:
+// Divisions of 3 (PREMIER LEAGUE, then DIVISION 1, 2, …; they were PRIORITY 1, 2 until Dec 10 2026). Each rotation:
 // bottom of a division relegates ▼, top of the division below promotes ▲.
+// League locks: app_settings.isl_locks = { reps: { '<rep name>': 'here' | 'premier' }, updated_at, updated_by }.
+function islLocksLoad() {
+  if (state._islLocks === undefined) state._islLocks = null;
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase) return;
+  Promise.resolve(supabase.from('app_settings').select('value').eq('key', 'isl_locks').maybeSingle()).then(({ data }) => {
+    const v = data && data.value; if (v && v.reps && typeof v.reps === 'object') { state._islLocks = v; if (state.view === 'nrla') mountApp(); }
+  }).catch(() => { /* no locks read: the tables show without them */ });
+}
+// mode: 'here' | 'premier' | null (unlock). Team leads and admins only; the database function checks the role again.
+async function islSetLock(nm, mode, cfg, isAdmin) {
+  const apply = (reps) => { state._islLocks = { reps }; if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'Inside Sales League: ' + (mode ? 'locked ' + nm + ' (' + mode + ')' : 'unlocked ' + nm) }); mountApp(); };
+  const next = Object.assign({}, (state._islLocks && state._islLocks.reps) || (cfg && cfg.locks) || {}); if (mode) next[nm] = mode; else delete next[nm];
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase) { apply(next); return; }
+  try {
+    const { data, error } = await supabase.rpc('isl_set_lock', { rep_name: nm, mode: mode || null });
+    if (error) throw error;
+    if (!data || data.ok === false) throw new Error((data && data.error) || 'not saved');
+    apply((data.value && data.value.reps) || next);
+  } catch (e) {
+    // Until the database function is in (db/migrations/20261210_isl_locks.sql), an admin's lock rides the shared config.
+    if (isAdmin && cfg) { cfg.locks = next; state._islLocks = { reps: next }; try { saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); } catch (e2) { /* next save */ } mountApp(); toast('Locked on the shared settings. Team leads can lock once the isl_locks database update is run.', 'warn'); }
+    else toast('Lock not saved: ' + ((e && e.message) || e), 'error');
+  }
+}
+// The LIVE round's standings, for the sales dashboard's competition card (per Isaac, Dec 10 2026: "This competition
+// should be the default that almost always shows on the sales dashboard"). The same rules as the League page
+// (islSection): what counts, add-ons, ties on MY %, the stored divisions with newcomers at the bottom, locks, and who
+// would go up and down if the round ended now. Read-only: it never freezes a round or saves anything. Null until the
+// season has a start date.
+function islLiveStandings() {
+  const cfg = state._compExtras && state._compExtras.isl; if (!cfg || !cfg.start) return null;
+  const raw = state._indicatorRawSales || [];
+  const role = String((state.profile && state.profile.role) || ''), isAdmin = typeof isAdminRole === 'function' && isAdminRole(role);
+  const half = (d) => (d.getFullYear() * 12 + d.getMonth()) * 2 + (d.getDate() > 15 ? 1 : 0);
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), h0 = half(new Date(cfg.start + 'T00:00')), idx = Math.max(0, half(now) - h0);
+  const h = h0 + idx, hy = Math.floor(h / 24), hr = h % 24, hm = Math.floor(hr / 2);
+  const rS = new Date(hy, hm, hr % 2 === 0 ? 1 : 16), rE = hr % 2 === 0 ? new Date(hy, hm, 15) : new Date(hy, hm + 1, 0);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const lo = iso(rS), hi = iso(rE), tally = new Map(), season = new Set();
+  const blank = () => ({ fr: 0, up: 0, ao: 0, fail: 0, multi: 0, twelve: 0 });
+  for (const x of raw) {
+    if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(x) !== 'office') continue;
+    const d = typeof dateSoldToIso === 'function' ? dateSoldToIso(x.dateSold) : ''; if (!d || d < cfg.start) continue;
+    const nm = getCanonicalRepName(x.rep); if (!nm) continue;
+    if (typeof frPendingServiced === 'function' && frPendingServiced(x)) season.add(nm);
+    if (d < lo || d > hi || !islQualifies(x)) continue;
+    const t = tally.get(nm) || blank(), cv = Number(x.contractValue) || 0;
+    if (typeof reportingSourceClass === 'function' && reportingSourceClass(x.source) === 'upsell') t.up += cv; else t.fr += cv;
+    if (typeof SC_FAIL_RE !== 'undefined' && SC_FAIL_RE.test(x.customerFlags || '')) t.fail += cv;
+    const b = typeof myBucketOfAllSources === 'function' ? myBucketOfAllSources(x) : ''; if (b === 'multi') t.multi++; else if (b === 'twelve') t.twelve++;
+    tally.set(nm, t);
+  }
+  // Add-ons: an admin's own rows are complete; every other login reads the figures an admin's League page last kept.
+  let ao = {};
+  if (!isAdmin && cfg.ao && cfg.ao.idx === idx && cfg.ao.reps && typeof cfg.ao.reps === 'object') ao = cfg.ao.reps;
+  else for (const r of islAddOnRecs(raw, lo, hi)) { if (r.noAutoPay) continue; const b = ao[r.nm] || (ao[r.nm] = { ao: 0, fail: 0 }); b.ao += r.cv; if (r.failed) b.fail += r.cv; }
+  for (const nm of Object.keys(ao)) { const t = tally.get(nm) || blank(); t.ao = Number(ao[nm].ao) || 0; t.fail += Number(ao[nm].fail) || 0; tally.set(nm, t); }
+  const passed = (nm) => { const t = tally.get(nm); return t ? t.fr + t.up + t.ao - t.fail : 0; };
+  const my = (nm) => { const t = tally.get(nm); if (!t) return 0; const d = t.multi + t.twelve; return d > 0 ? t.multi / d : 0; };
+  const cmp = (a, b) => passed(b) - passed(a) || my(b) - my(a);
+  if (state._islLocks === undefined && typeof islLocksLoad === 'function') islLocksLoad();
+  const locks = (state._islLocks && state._islLocks.reps && typeof state._islLocks.reps === 'object') ? state._islLocks.reps : ((cfg.locks && typeof cfg.locks === 'object') ? cfg.locks : {});
+  const hasRoster = Array.isArray(cfg.roster) && cfg.roster.length > 0, roster = hasRoster ? cfg.roster.slice() : [...season];
+  let divs = Array.isArray(cfg.divs) && cfg.divs.length ? cfg.divs.map(d => d.slice()) : null;
+  if (hasRoster && divs) divs = divs.map(d => d.filter(n => roster.includes(n))).filter(d => d.length);
+  if (!divs) { const ranked = roster.slice().sort(cmp); divs = []; for (let i = 0; i < ranked.length; i += 3) divs.push(ranked.slice(i, i + 3)); }
+  else { const placed = new Set(divs.flat()); for (const n of roster) if (!placed.has(n)) { const last = divs[divs.length - 1]; if (last.length < 3) last.push(n); else divs.push([n]); } }
+  const prem = divs.flat().filter(n => locks[n] === 'premier');
+  if (prem.length && divs.length && !prem.every(n => divs[0].includes(n))) { divs = divs.map((d, i) => d.filter(n => i === 0 || locks[n] !== 'premier')); for (const n of prem) if (!divs[0].includes(n)) divs[0].push(n); divs = divs.filter((d, i) => i === 0 || d.length); }
+  if (!divs.length) return null;
+  const sorted = divs.map(d => d.slice().sort(cmp));
+  const downIdx = sorted.map((rows, di) => { if (di >= sorted.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && locks[rows[k]]) k--; return k; });
+  const upIdx = sorted.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && locks[rows[k]]) k++; return k < rows.length ? k : -1; });
+  const len = Math.round((rE - rS) / 864e5) + 1;
+  return { idx, rS, rE, len, dayN: Math.max(1, Math.min(len, Math.round((today - rS) / 864e5) + 1)), left: Math.max(0, Math.round((rE - today) / 864e5)),
+    divs: sorted.map((rows, di) => ({ name: di === 0 ? 'Premier League' : 'Division ' + di, rows: rows.map((nm, i) => ({ nm, passed: passed(nm), kind: locks[nm] ? 'lk' : i === upIdx[di] ? 'up' : i === downIdx[di] ? 'dn' : 'st' })) })) };
+}
 function islQualifies(s) {
   if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(s) !== 'office') return false;
   if (typeof frPendingServiced === 'function' && !frPendingServiced(s)) return false;
   if (!(s.autoPay && s.autoPay !== 'No')) return false;                     // AutoPay required
-  if (s.contractSigned !== undefined) return !!s.contractSigned;            // future-proof: real signed flag wins
-  return Number(s.contract) > 1;                                            // agreement on file (not One-Time)
+  // One-time jobs count (per Isaac, Dec 10 2026: "one time services count ... it is still revenue"; they still need AutoPay,
+  // "because they need to be charged after the service is completed"). A one-time job has no 12/18/24-month agreement to
+  // hold, so the agreement test is for recurring plans only, and only once the sync carries a real signed flag.
+  if (!(Number(s.contract) > 1)) return true;
+  if (s.contractSigned !== undefined) return !!s.contractSigned;
+  return true;
+}
+// Add-ons count too (per Isaac, Dec 10 2026: "Add ons also count as well ... look at the timing and also make sure theyre
+// assigned to the right rep"). An add-on counts in the round it was ADDED, for the employee FieldRoutes credits it to,
+// at its yearly value (the per-service charge x 12, the figure every other board uses). Left out: fee-like lines, an
+// add-on that has been removed, one credited to nobody or to someone outside Office Staff, and one added within a day
+// of a sale to the same customer (it was sold with the account and is already in that sale's revenue). Where the app
+// has the customer's plan, the plan's AutoPay and audit flag apply to the add-on as they do to the plan.
+function islAddOnRecs(raw, lo, hi) {
+  const src = Array.isArray(state.addOns) ? state.addOns : [];
+  if (!src.length || !lo || !hi) return [];
+  const fee = /\bfee\b|\btax\b|discount|surcharge/i, byEmp = new Map(), byCust = new Map();
+  const dayT = (d) => Date.parse(String(d).slice(0, 10) + 'T00:00');
+  for (const x of (raw || [])) {
+    if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(x) !== 'office') continue;
+    const nm = getCanonicalRepName(x.rep);
+    if (nm && x.repId != null && String(x.repId) !== '') byEmp.set(String(x.repId), nm);
+    const c = String(x.customerId || ''); if (c) (byCust.get(c) || byCust.set(c, []).get(c)).push(x);
+  }
+  const out = [];
+  for (const a of src) {
+    if (!a || a.removed_at || !a.added_at || fee.test(String(a.service_name || ''))) continue;
+    const day = String(a.added_at).slice(0, 10); if (day < lo || day > hi) continue;
+    const nm = byEmp.get(String(a.credited_employee_id || '')); if (!nm) continue;
+    const subs = byCust.get(String(a.customer_id || '')) || [], t = dayT(day);
+    if (subs.some(x => { const d = typeof dateSoldToIso === 'function' ? dateSoldToIso(x.dateSold) : ''; return d && Math.abs(dayT(d) - t) <= 86400000; })) continue;
+    const parent = subs[0] || null, cv = typeof addOnAnnualValue === 'function' ? addOnAnnualValue(a) : (Number(a.recurring_amount) || 0) * 12;
+    out.push({ nm, a, cv, day, parent, noAutoPay: !!parent && !(parent.autoPay && parent.autoPay !== 'No'), failed: !!parent && typeof SC_FAIL_RE !== 'undefined' && SC_FAIL_RE.test(parent.customerFlags || '') });
+  }
+  return out;
 }
 function openIslHelpModal() {
   const overlay = el('div', { class: 'modal-overlay' });
@@ -3111,11 +3221,11 @@ function openIslHelpModal() {
         el('h2', { class: 'text-lg font-black mt-0.5', style: { color: '#fff', textTransform: 'uppercase' } }, 'RIDD Inside Sales League')),
       el('button', { class: 'text-2xl leading-none cursor-pointer', style: { color: '#fff' }, onclick: close }, '\u00d7')),
     el('div', { class: 'overflow-auto px-5 py-4' },
-      block('\u26bd The format', 'Football is life \u2014 and so is inside sales. Divisions of 3: Premier League on top, then Priority 1, Priority 2, \u2026 competing in semi-monthly rounds \u2014 always the 1st\u201315th, then the 16th through month-end \u2014 ranked by Passed Revenue.'),
-      block('\ud83d\udd03 Promotion & relegation', 'When a round ends (midnight after the 15th / month-end), its tables FREEZE automatically as the permanent record, the BOTTOM rep of each division drops a division (\u25bc), and the TOP rep of the division below moves up (\u25b2). Ties break to the higher MY %.'),
-      block('\ud83d\udcde The stakes', 'Premier League takes MORE inbound calls. Get relegated to a Priority and you take fewer \u2014 climb back up to earn the call volume back.'),
-      block('\ud83d\udcb0 What counts', 'Pending/Serviced accounts only (the same gate every sales-rep comp uses \u2014 pre-service cancels never count), sold by Office Staff, with AutoPay ON and an agreement on file (12/18/24-month contract; one-time jobs are out).'),
-      block('\ud83e\uddfe The columns', 'Pending/Serviced Rev = CRM-synced subscription revenue passing the P/S gate. Upsells = upsell-source revenue. Failed = failed-audit revenue, which is DEDUCTED. Passed Revenue = Pending/Serviced + Upsells \u2212 Failed \u2014 that\u2019s the ranking number.'))));
+      block('\u26bd The format', 'Football is life \u2014 and so is inside sales. Premier League on top, then Division 1, Division 2, \u2026 competing in semi-monthly rounds \u2014 always the 1st\u201315th, then the 16th through month-end \u2014 ranked by Passed Revenue.'),
+      block('\ud83d\udd03 Promotion & relegation', 'When a round ends (midnight after the 15th / month-end), its tables FREEZE automatically as the permanent record, the BOTTOM rep of each division drops a division (\u25bc), and the TOP rep of the division below moves up (\u25b2). Ties break to the higher MY %. A team lead or an admin can lock a rep, in the division they are in or in the Premier League: a locked rep does not move, and the top and bottom unlocked reps move instead.'),
+      block('\ud83d\udcde The stakes', 'Premier League takes MORE inbound calls. Get relegated to a Division and you take fewer \u2014 climb back up to earn the call volume back.'),
+      block('\ud83d\udcb0 What counts', 'Pending/Serviced accounts only (the same gate every sales-rep comp uses \u2014 pre-service cancels never count), sold by Office Staff, with AutoPay ON. One-time jobs count. Add-ons count in the round they are added, for the rep FieldRoutes credits (one sold with the account is already in that sale).'),
+      block('\ud83e\uddfe The columns', 'Pending/Serviced Rev = CRM-synced subscription revenue passing the P/S gate. Upsells = upsell-source revenue. Add-ons = yearly value of add-ons added in the round. Failed = failed-audit revenue, which is DEDUCTED. Passed Revenue = Pending/Serviced + Upsells + Add-ons \u2212 Failed \u2014 that\u2019s the ranking number.'))));
   document.body.append(overlay);
 }
 // 👥 League roster — who's actually competing. Reps can sell revenue
@@ -3265,6 +3375,7 @@ function islSection(raw, cfg, isAdmin) {
       if (_myb2 === 'multi') t.multi++; else if (_myb2 === 'twelve') t.twelve++;
       t0.set(nm, t);
     }
+    for (const r of islAddOnRecs(raw, bS, bE)) { if (r.noAutoPay) continue; const t = t0.get(r.nm) || { fr: 0, up: 0, fail: 0, n: 0, multi: 0, twelve: 0, apN: 0, apOn: 0 }; t.ao = (t.ao || 0) + r.cv; if (r.failed) t.fail += r.cv; t0.set(r.nm, t); }
     return t0;
   };
   // ── AUTO-FREEZE (per Isaac): no manual rotation button. The first admin
@@ -3273,15 +3384,28 @@ function islSection(raw, cfg, isAdmin) {
   // relegation forward — because CRM upsells keep moving live numbers, the
   // snapshot is the truth for finished rounds.
   cfg.history = (cfg.history && typeof cfg.history === 'object') ? cfg.history : {};
+  // Locks (per Isaac, Dec 10 2026: "Pere is a TL so he is also locked in Premier League", then "instead of doing it by
+  // role, allow for TLs to lock a position on a rep"). A team lead or an admin locks a rep from the rep's row: "here"
+  // keeps the rep in the division they are in, "premier" keeps them in the Premier League. A locked rep is never the one
+  // who goes up or down; the top and bottom UNLOCKED reps move instead. Locks live in app_settings.isl_locks, written by
+  // the isl_set_lock database function (team leads cannot write the shared config), and are read by every login.
+  if (state._islLocks === undefined) islLocksLoad();
+  const _locks = (state._islLocks && state._islLocks.reps && typeof state._islLocks.reps === 'object') ? state._islLocks.reps : ((cfg.locks && typeof cfg.locks === 'object') ? cfg.locks : {});
+  const _canLock = isAdmin || String((state.profile && state.profile.role) || '') === 'rep_office_lead';
+  let _islDirty = false;
+  const _isLocked = (n) => !!_locks[n];
+  const _lockFix = (dd) => { if (!dd || !dd.length) return dd; const L = dd.flat().filter(n => _locks[n] === 'premier'); if (!L.length || L.every(n => dd[0].includes(n))) return dd;
+    const out = dd.map((d, i) => d.filter(n => i === 0 || _locks[n] !== 'premier')); for (const n of L) if (!out[0].includes(n)) out[0].push(n);
+    return out.filter((d, i) => i === 0 || d.length); };
   if (isAdmin) {
     let _froze = 0;
     for (let ri = 0; ri < curIdx; ri++) {
       if (cfg.history[ri]) continue;
       const rt = _computeRoundTally(ri);
-      const _p = (nm) => { const t = rt.get(nm) || { fr: 0, up: 0, fail: 0 }; return t.fr + t.up - t.fail; };
+      const _p = (nm) => { const t = rt.get(nm) || { fr: 0, up: 0, fail: 0 }; return t.fr + t.up + (t.ao || 0) - t.fail; };
       const _m = (nm) => { const t = rt.get(nm); if (!t) return 0; const d = t.multi + t.twelve; return d > 0 ? t.multi / d : 0; };
       const _cmp = (a, b) => _p(b) - _p(a) || _m(b) - _m(a);
-      const _statR = (nm) => { const t = rt.get(nm) || { fr: 0, up: 0, fail: 0, n: 0, apN: 0, apOn: 0 }; return { name: nm, fr: t.fr, fail: t.fail, up: t.up, passed: _p(nm), my: _m(nm), acv: t.n > 0 ? (t.fr + t.up) / t.n : 0, ap: t.apN > 0 ? t.apOn / t.apN : null }; };
+      const _statR = (nm) => { const t = rt.get(nm) || { fr: 0, up: 0, fail: 0, n: 0, apN: 0, apOn: 0 }; return { name: nm, fr: t.fr, fail: t.fail, up: t.up, ao: t.ao || 0, lk: _isLocked(nm), passed: _p(nm), my: _m(nm), acv: t.n > 0 ? (t.fr + t.up) / t.n : 0, ap: t.apN > 0 ? t.apOn / t.apN : null }; };
       const rosterR = (Array.isArray(cfg.roster) && cfg.roster.length) ? cfg.roster.slice() : [...rt.keys()];
       let dd = Array.isArray(cfg.divs) && cfg.divs.length ? cfg.divs.map(d => d.slice()) : null;
       if (dd) dd = dd.map(d => d.filter(n => rosterR.includes(n))).filter(d => d.length);
@@ -3294,11 +3418,15 @@ function islSection(raw, cfg, isAdmin) {
         rosterR.filter(n => !placed.has(n)).forEach(n => { const last = dd[dd.length - 1]; if (last.length < 3) last.push(n); else dd.push([n]); });
       }
       if (!dd.length) continue;   // nothing to freeze yet
+      dd = _lockFix(dd);
       const sorted = dd.map(d => d.slice().sort(_cmp));
       cfg.history[ri] = { at: new Date().toISOString(), divs: sorted.map(d => d.map(_statR)) };
       for (let i = 0; i < sorted.length - 1; i++) {
-        const down = sorted[i].pop();
-        const up2 = sorted[i + 1].shift();
+        let _k = sorted[i].length - 1; while (_k >= 0 && _isLocked(sorted[i][_k])) _k--;   // the bottom UNLOCKED rep drops
+        if (_k < 0) continue;
+        const down = sorted[i].splice(_k, 1)[0];
+        let _u = 0; while (_u < sorted[i + 1].length && _isLocked(sorted[i + 1][_u])) _u++;   // the top UNLOCKED rep goes up
+        const up2 = _u < sorted[i + 1].length ? sorted[i + 1].splice(_u, 1)[0] : undefined;
         if (up2 !== undefined) sorted[i].push(up2);
         if (down !== undefined) sorted[i + 1].unshift(down);
       }
@@ -3337,7 +3465,7 @@ function islSection(raw, cfg, isAdmin) {
       failed: typeof SC_FAIL_RE !== 'undefined' && SC_FAIL_RE.test(s.customerFlags || ''),
       reason: !_ps ? 'Not Pending/Serviced (pre-service cancel / no scheduled initial)'
         : !(s.autoPay && s.autoPay !== 'No') ? 'No AutoPay'
-        : (s.contractSigned !== undefined ? !s.contractSigned : !(Number(s.contract) > 1)) ? 'No agreement on file (one-time)'
+        : (Number(s.contract) > 1 && s.contractSigned !== undefined && !s.contractSigned) ? 'Agreement not signed'
         : null,
     };
     if (!_repRecs.has(nm)) _repRecs.set(nm, []);
@@ -3355,11 +3483,24 @@ function islSection(raw, cfg, isAdmin) {
     if (!rec.failed && typeof scAuditPassed === 'function' && !scAuditPassed(s.customerFlags || '')) t.pend++;
     tally.set(nm, t);
   }
-  const passedOf = (nm) => { const t = tally.get(nm) || { fr: 0, up: 0, fail: 0 }; return t.fr + t.up - t.fail; };
+  // Add-ons added in the round. An admin's login holds every add-on with its amount; a rep's own login holds only theirs,
+  // so the admin's figures for the LIVE round are kept on the config (cfg.ao) and every other login reads those.
+  { const recs = islAddOnRecs(raw, iso(rS), iso(rE)), by = {};
+    for (const r of recs) {
+      if (!_repRecs.has(r.nm)) _repRecs.set(r.nm, []);
+      _repRecs.get(r.nm).push({ s: { customerId: r.a.customer_id || '', customer: (r.parent && r.parent.customer) || 'Customer', subscription: 'ADD-ON \u00b7 ' + (r.a.service_name || 'Add-on'), dateSold: r.day }, cv: r.cv, isUp: false, failed: r.failed, reason: r.noAutoPay ? 'No AutoPay' : null });
+      if (r.noAutoPay) continue;
+      const b = by[r.nm] || (by[r.nm] = { ao: 0, fail: 0 }); b.ao = Math.round((b.ao + r.cv) * 100) / 100; if (r.failed) b.fail = Math.round((b.fail + r.cv) * 100) / 100;
+    }
+    let use = by;
+    if (isAdmin) { if (selIdx === curIdx && !cfg.history[selIdx] && JSON.stringify((cfg.ao && cfg.ao.idx === curIdx && cfg.ao.reps) || {}) !== JSON.stringify(by) && !(cfg.ao && cfg.ao.idx === curIdx && Date.now() - Date.parse(cfg.ao.at || 0) < 30 * 60000)) { cfg.ao = { idx: curIdx, at: new Date().toISOString(), reps: by }; _islDirty = true; } }
+    else if (cfg.ao && cfg.ao.idx === selIdx && cfg.ao.reps && typeof cfg.ao.reps === 'object') use = cfg.ao.reps;
+    for (const nm of Object.keys(use)) { const t = tally.get(nm) || { fr: 0, up: 0, fail: 0, n: 0, multi: 0, twelve: 0, pend: 0, apN: 0, apOn: 0 }; t.ao = Number(use[nm].ao) || 0; t.fail += Number(use[nm].fail) || 0; tally.set(nm, t); } }
+  const passedOf = (nm) => { const t = tally.get(nm) || { fr: 0, up: 0, fail: 0 }; return t.fr + t.up + (t.ao || 0) - t.fail; };
   const myOf = (nm) => { const t = tally.get(nm); if (!t) return 0; const d = t.multi + t.twelve; return d > 0 ? t.multi / d : 0; };
   const acvOf = (nm) => { const t = tally.get(nm); return (t && t.n > 0) ? (t.fr + t.up) / t.n : 0; };
   const apOf = (nm) => { const t = tally.get(nm); return (t && t.apN > 0) ? t.apOn / t.apN : null; };
-  const statOf = (nm) => ({ name: nm, fr: (tally.get(nm) || {}).fr || 0, fail: (tally.get(nm) || {}).fail || 0, up: (tally.get(nm) || {}).up || 0, passed: passedOf(nm), my: myOf(nm), acv: acvOf(nm), ap: apOf(nm) });
+  const statOf = (nm) => ({ name: nm, fr: (tally.get(nm) || {}).fr || 0, fail: (tally.get(nm) || {}).fail || 0, up: (tally.get(nm) || {}).up || 0, ao: (tally.get(nm) || {}).ao || 0, passed: passedOf(nm), my: myOf(nm), acv: acvOf(nm), ap: apOf(nm) });
   // Ranking: Passed Revenue, ties broken by the HIGHER MY % (per Isaac).
   const cmpReps = (a, b) => passedOf(b) - passedOf(a) || myOf(b) - myOf(a);
   // ── Division membership: stored (rotations applied) or seeded from the
@@ -3383,6 +3524,8 @@ function islSection(raw, cfg, isAdmin) {
       newcomers.forEach(n => { if (last.length < DIV_SIZE) last.push(n); else divs.push([n]); });
     }
   }
+  divs = _lockFix(divs);
+  if (_islDirty && isAdmin) { try { saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); } catch (e) { /* saved on the next change */ } }
   // ── Bar controls: round picker + rotation + reset + \u24d8 ──
   const ctl = el('div', { class: 'ml-auto flex items-center gap-2' });
   // Round DROPDOWN (per Isaac) — pick any round; finished ones show 🔒
@@ -3422,110 +3565,93 @@ function islSection(raw, cfg, isAdmin) {
       onclick: () => openIslHelpModal(),
     }, '\u24d8'));
   bar.append(ctl);
-  // ── Masthead ──
-  // Ted Lasso theme (per Isaac): the masthead IS the BELIEVE sign — bright
-  // yellow card, royal-blue letters — with AFC-Richmond navy & gold on the
-  // division tables below.
-  wrap.append(el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-5 flex items-center justify-between gap-3 flex-wrap', style: { background: '#F6C915', color: '#1F3B8B' } },
-      el('div', {},
-        el('div', { style: { display: 'inline-block', background: '#fff', border: '3px solid #1F3B8B', borderRadius: 'var(--r-ctl)', padding: '4px 14px', fontWeight: '900', fontSize: '22px', letterSpacing: '.35em', color: '#1F3B8B', boxShadow: '0 2px 6px rgba(0,0,0,.18)' } }, 'BELIEVE'),
-        el('div', { class: 'font-display text-3xl leading-none mt-2', style: { color: '#1F3B8B' } }, 'RIDD INSIDE SALES LEAGUE'),
-        el('div', { class: 'text-[11px] font-bold uppercase tracking-wide mt-1', style: { color: '#1F3B8B', opacity: '.8' } },
-          'Round ' + (selIdx + 1) + ' \u00b7 ' + mmdd(rS) + '/' + rS.getFullYear() + ' \u2013 ' + mmdd(rE) + '/' + rE.getFullYear() + ' \u00b7 Pending/Serviced \u00b7 AutoPay + agreement required')),
-      el('div', { class: 'text-right' },
-        el('div', { style: { fontSize: '40px' } }, '\ud83c\udfc6'),
-        el('div', { class: 'text-[10px] font-bold italic mt-1', style: { color: '#1F3B8B', opacity: '.75' } }, '\u201cBe a goldfish.\u201d')))));
-  // ── Division tables ──
+  // ── The page (per Isaac, Dec 10 2026, from the mockups: "yes i like T2") ──
+  // A blue hero (BELIEVE in the league's yellow, the round and the days left), then each division as a coloured block
+  // with one slim row per rep: position, name, passed revenue with a bar on one shared scale, MY %, ACV, AutoPay and
+  // where the rep is headed if the round ended now. Yellow = stays, green = going up, red = going down. The swap
+  // between two divisions is written between them. "Priority 1, 2" are "Division 1, 2" (same day).
+  const BLUE = '#1F3B8B', YEL = '#F6C915', INK = '#21221F', GRN = '#3F7D4A', RED = '#B4443C';   // going down is red (per Isaac, Dec 10, after trying black and blue on the mockups)
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace", letterSpacing: '.1em', textTransform: 'uppercase' };
+  const _snap = (cfg.history && cfg.history[selIdx]) || null;
+  const _today0 = new Date(); _today0.setHours(0, 0, 0, 0);
+  const _len = Math.round((rE - rS) / dayMs) + 1, _dayN = Math.max(1, Math.min(_len, Math.round((_today0 - rS) / dayMs) + 1)), _left = Math.max(0, Math.round((rE - _today0) / dayMs));
+  const _liveRound = selIdx === curIdx && !roundOver && !_snap;
+  wrap.append(el('div', { 'data-isl-hero': '1', class: 'cb overflow-hidden', style: { display: 'flex', flexWrap: 'wrap', borderRadius: 'var(--r-card)', background: BLUE, color: '#FFFFFF' } },
+    el('div', { style: { flex: '1 1 320px', minWidth: '0', padding: '20px 26px', display: 'flex', flexDirection: 'column', gap: '4px' } },
+      el('span', { style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONO) }, 'RIDD Inside Sales League · Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)),
+      el('span', { class: 'font-display', style: { fontSize: 'clamp(48px, 7vw, 76px)', lineHeight: '.92', color: YEL, textTransform: 'uppercase' } }, 'Believe')),
+    el('div', { style: { flex: '0 1 300px', minWidth: '220px', padding: '20px 26px', background: 'rgba(0,0,0,.22)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '8px' } },
+      el('span', { style: Object.assign({ fontSize: '10px', opacity: '.85' }, MONO) }, _liveRound ? 'Final whistle' : 'Round ' + (selIdx + 1)),
+      el('span', { class: 'font-display', style: { fontSize: '40px', lineHeight: '1', textTransform: 'uppercase' } }, _liveRound ? (_left > 0 ? _left + ' day' + (_left === 1 ? '' : 's') + ' left' : 'Last day') : 'Final'),
+      _liveRound ? el('div', { style: { height: '8px', borderRadius: '999px', background: 'rgba(255,255,255,.25)', overflow: 'hidden' } }, el('div', { style: { width: Math.round(_dayN / _len * 100) + '%', height: '100%', background: YEL } })) : null,
+      el('span', { style: { fontSize: '12px', opacity: '.9' } }, _liveRound ? 'Day ' + _dayN + ' of ' + _len + ' · tables freeze at midnight on ' + mmdd(rE) : 'Closed ' + mmdd(rE)))));
   if (!divs.length) {
     wrap.append(el('div', { class: 'card p-8 text-center text-sm', style: { color: 'var(--text-muted)' } },
-      'No qualifying Office Staff production yet this season \u2014 the divisions seed from the first accounts that land.'));
+      'No qualifying Office Staff production yet this season — the divisions seed from the first accounts that land.'));
     return wrap;
   }
-  const _benched = _hasRoster ? [...seasonNames].filter(n => !roster.includes(n)) : [];
-  const divName = (i) => i === 0 ? 'PREMIER LEAGUE' : 'PRIORITY ' + i;
-  // Frozen round? Render the snapshot verbatim (structure AND numbers) —
-  // the live recompute is only for rounds that haven't been locked.
-  const _snap = (cfg.history && cfg.history[selIdx]) || null;
+  const divName = (i) => i === 0 ? 'Premier League' : 'Division ' + i;
+  const disp = (nm) => { const m = /^([^,]+),\s*(.+)$/.exec(String(nm || '')); return m ? m[2] + ' ' + m[1] : String(nm || ''); };
+  // A frozen round renders its snapshot as it was saved (structure, numbers and who was locked); a live round is computed.
   const _renderDivs = _snap ? _snap.divs.map(d => d.map(r => r.name)) : divs;
   const _snapStat = _snap ? new Map(_snap.divs.flat().map(r => [r.name, r])) : null;
   const statFor = (nm) => (_snapStat && _snapStat.get(nm)) || statOf(nm);
-  // (benched-producers explainer removed — per Isaac; the 👥 roster modal
-  // is the single place to see who's in and out)
-  _renderDivs.forEach((names, di) => {
-    const rows = _snap ? names.slice() : names.slice().sort(cmpReps);
-    // ± slots (per Isaac): grow a division by pulling the top rep up from
-    // the division below, or shrink it by dropping its bottom rep down —
-    // so Premier can run 4 while a Priority runs 2, etc. Sizes persist
-    // through rotations (they always swap 1-for-1).
-    const _persistDivs = (detail) => {
-      cfg.divs = divs.map(d => d.slice()).filter(d => d.length);
-      save(detail);
-    };
-    const _grow = () => {
-      if (di >= divs.length - 1) return;
-      const below = divs[di + 1].slice().sort(cmpReps);
-      const top = below[0];
-      divs[di + 1] = divs[di + 1].filter(n => n !== top);
-      divs[di] = [...divs[di], top];
-      _persistDivs(divName(di) + ' grew to ' + divs[di].length + ' (pulled ' + top + ' up)');
-    };
-    const _shrink = () => {
-      if (!divs[di].length) return;
-      const sortedD = divs[di].slice().sort(cmpReps);
-      const bottom = sortedD[sortedD.length - 1];
-      divs[di] = divs[di].filter(n => n !== bottom);
-      if (di === divs.length - 1) divs.push([bottom]); else divs[di + 1] = [bottom, ...divs[di + 1]];
-      _persistDivs(divName(di) + ' shrank (moved ' + bottom + ' down)');
-    };
-    const _szBtn = (glyph, title, onclick, disabled) => el('button', {
-      class: 'cursor-pointer font-black',
-      style: { width: '20px', height: '20px', borderRadius: 'var(--r-ctl)', border: '1px solid rgba(255,255,255,.4)', background: 'rgba(255,255,255,.12)', color: 'inherit', fontSize: '13px', lineHeight: '1', padding: '0', opacity: disabled ? '.35' : '1' },
-      title, onclick: disabled ? undefined : onclick,
-    }, glyph);
-    wrap.append(el('div', { class: 'card overflow-hidden' },
-      el('div', { class: 'px-4 py-2.5 flex items-center justify-between', style: { background: di === 0 ? '#1F3B8B' : '#2b3a5e', color: di === 0 ? '#F6C915' : '#fff' } },
-        el('div', { class: 'font-black uppercase tracking-widest text-sm' }, (di === 0 ? '\ud83c\udfc6 ' : '') + divName(di)),
-        el('div', { class: 'flex items-center gap-2' },
-          _snap ? el('span', { class: 'text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: 'rgba(255,255,255,.18)' } }, '\ud83d\udd12 FINAL') : null,
-          el('span', { class: 'text-[10px] font-bold uppercase tracking-widest', style: { opacity: '.75' } }, names.length + ' rep' + (names.length === 1 ? '' : 's')),
-          (isAdmin && !_snap && divs[di]) ? _szBtn('\u2212', 'Take a rank away \u2014 this division\u2019s bottom rep drops to the division below', _shrink, !divs[di].length || (di === divs.length - 1 && divs[di].length <= 1)) : null,
-          (isAdmin && !_snap && divs[di]) ? _szBtn('+', 'Add a rank \u2014 pulls the top rep up from the division below', _grow, di >= divs.length - 1) : null)),
-      // table-layout FIXED + identical column widths so every division
-      // table's columns line up down the page (per Isaac).
-      el('div', { class: 'overflow-x-auto' }, el('table', { class: 'w-full text-sm', style: { tableLayout: 'fixed', minWidth: '1000px' } },
-        el('thead', {}, el('tr', { class: 'text-left text-[10px] uppercase tracking-widest text-muted-' },
-          el('th', { class: 'px-3 py-2', style: { width: '44px' } }, 'Pos'),
-          el('th', { class: 'px-3 py-2' }, 'Sales Rep'),
-          el('th', { class: 'px-3 py-2 text-right whitespace-nowrap', style: { width: '185px' }, title: 'CRM-synced revenue passing the Pending/Serviced gate (AutoPay + agreement required)' }, 'Pending/Serviced Rev'),
-          el('th', { class: 'px-3 py-2 text-right whitespace-nowrap', style: { width: '80px' } }, 'Failed'),
-          el('th', { class: 'px-3 py-2 text-right whitespace-nowrap', style: { width: '90px' } }, 'Upsells'),
-          el('th', { class: 'px-3 py-2 text-right whitespace-nowrap', style: { width: '70px' }, title: 'Multi-year share of contract sales \u2014 the TIEBREAKER (higher wins)' }, 'MY %'),
-          el('th', { class: 'px-3 py-2 text-right whitespace-nowrap', style: { width: '90px' } }, 'ACV'),
-          el('th', { class: 'px-3 py-2 text-right whitespace-nowrap', style: { width: '84px' }, title: 'AutoPay share of ALL the rep\u2019s round accounts \u2014 the league only counts AutoPay-ON accounts, so this shows how much of the book qualifies' }, 'APay %'),
-          el('th', { class: 'px-3 py-2 text-right whitespace-nowrap', style: { width: '145px' } }, 'Passed Revenue'),
-          el('th', { class: 'px-3 py-2 text-center whitespace-nowrap', style: { width: '64px' } }, 'Result'))),
-        el('tbody', {}, ...rows.map((nm, i) => {
-          const st = statFor(nm);
-          const up = i === 0 && di > 0;                      // promotes \u25b2
-          const down = i === rows.length - 1 && di < _renderDivs.length - 1;   // relegates \u25bc
-          return el('tr', {
-            class: 'border-t cursor-pointer hover:brightness-95 transition',
-            style: { borderColor: 'var(--border)', background: up ? 'rgba(223,100,58,.07)' : down ? 'rgba(220,38,38,.06)' : '' },
-            title: 'Click for ' + nm + '\u2019s accounts \u2014 counted, failed, and excluded',
-            onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' \u00b7 ' + mmdd(rS) + ' \u2013 ' + mmdd(rE)),
-          },
-            el('td', { class: 'px-3 py-2 font-black tabular-nums', style: { color: i === 0 ? (di === 0 ? '#DF643A' : 'var(--text)') : 'var(--text-muted)' } }, String(i + 1)),
-            el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap' }, nm),
-            el('td', { class: 'px-3 py-2 text-right tabular-nums' }, fmt.usd0(st.fr)),
-            el('td', { class: 'px-3 py-2 text-right tabular-nums', style: { color: st.fail ? '#DC2626' : 'var(--text-subtle)' } }, st.fail ? '\u2212' + fmt.usd0(st.fail) : '\u2014'),
-            el('td', { class: 'px-3 py-2 text-right tabular-nums' }, st.up ? fmt.usd0(st.up) : '\u2014'),
-            el('td', { class: 'px-3 py-2 text-right tabular-nums' }, (st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '\u2014'),
-            el('td', { class: 'px-3 py-2 text-right tabular-nums' }, st.acv > 0 ? fmt.usd0(st.acv) : '\u2014'),
-            el('td', { class: 'px-3 py-2 text-right tabular-nums' }, st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '\u2014'),
-            el('td', { class: 'px-3 py-2 text-right tabular-nums font-black' }, fmt.usd0(st.passed)),
-            el('td', { class: 'px-3 py-2 text-center font-black' }, up ? el('span', { style: { color: '#DF643A' }, title: 'Promotes at rotation' }, '\u25b2') : down ? el('span', { style: { color: '#DC2626' }, title: 'Relegates at rotation' }, '\u25bc') : ''));
-        }))))));
+  const sortedDivs = _renderDivs.map(names => _snap ? names.slice() : names.slice().sort(cmpReps));
+  const stats = sortedDivs.map(rows => rows.map(statFor));
+  const lockedAt = (di, i) => _snap ? !!stats[di][i].lk : _isLocked(sortedDivs[di][i]);
+  const maxPassed = Math.max(1, ...stats.flat().map(x => Number(x.passed) || 0));
+  const downIdx = sortedDivs.map((rows, di) => { if (di >= sortedDivs.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && lockedAt(di, k)) k--; return k; });
+  const upIdx = sortedDivs.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && lockedAt(di, k)) k++; return k < rows.length ? k : -1; });
+  const chip = (text, bg, fg) => el('span', { style: Object.assign({ display: 'inline-block', borderRadius: '999px', padding: '3px 10px', fontSize: '10px', fontWeight: '700', background: bg, color: fg, whiteSpace: 'nowrap' }, MONO) }, text);
+  const _szBtn = (glyph, title, onclick, disabled) => el('button', { type: 'button', class: 'cursor-pointer font-black', title, onclick: disabled ? undefined : onclick,
+    style: { width: '22px', height: '22px', borderRadius: 'var(--r-ctl)', border: '1px solid currentColor', background: 'transparent', color: 'inherit', fontSize: '13px', lineHeight: '1', padding: '0', opacity: disabled ? '.35' : '.85' } }, glyph);
+  sortedDivs.forEach((rows, di) => {
+    const _persistDivs = (detail) => { cfg.divs = divs.map(d => d.slice()).filter(d => d.length); save(detail); };
+    const _grow = () => { if (di >= divs.length - 1) return; const top = divs[di + 1].slice().sort(cmpReps)[0];
+      divs[di + 1] = divs[di + 1].filter(n => n !== top); divs[di] = [...divs[di], top]; _persistDivs(divName(di) + ' grew to ' + divs[di].length + ' (pulled ' + top + ' up)'); };
+    const _shrink = () => { const open = divs[di].slice().sort(cmpReps).filter(n => !_isLocked(n)); if (!open.length) return; const bottom = open[open.length - 1];
+      divs[di] = divs[di].filter(n => n !== bottom); if (di === divs.length - 1) divs.push([bottom]); else divs[di + 1] = [bottom, ...divs[di + 1]]; _persistDivs(divName(di) + ' shrank (moved ' + bottom + ' down)'); };
+    const P = (k) => stats[di][k] ? Number(stats[di][k].passed) || 0 : 0;
+    const strip = (nm, i) => { const st = stats[di][i], lk = lockedAt(di, i);
+      const kind = lk ? 'lk' : i === upIdx[di] ? 'up' : i === downIdx[di] ? 'dn' : 'st';
+      const blk = kind === 'up' ? [GRN, '#FFFFFF'] : kind === 'dn' ? [RED, '#FFFFFF'] : [YEL, INK];
+      let gap = '';
+      if (kind === 'lk') gap = 'Does not move';
+      else if (kind === 'up') gap = i + 1 < rows.length ? fmt.usd0(Math.max(0, P(i) - P(i + 1))) + ' clear at the top' : '';
+      else if (kind === 'dn') { let a = i - 1; while (a >= 0 && lockedAt(di, a)) a--; gap = a >= 0 ? fmt.usd0(Math.max(0, P(a) - P(i))) + (a === upIdx[di] ? ' from the top spot' : ' from safety') : ''; }
+      else if (downIdx[di] >= 0) gap = fmt.usd0(Math.max(0, P(i) - P(downIdx[di]))) + ' clear of the drop';
+      const extra = [gap, st.ao ? fmt.usd0(st.ao) + ' add-ons' : '', st.up ? fmt.usd0(st.up) + ' upsells' : '', st.fail ? fmt.usd0(st.fail) + ' failed off' : ''].filter(Boolean).join(' · ');
+      const tag = kind === 'lk' ? chip(_snap ? 'Locked' : _locks[nm] === 'premier' ? 'Locked in Premier' : 'Locked here', YEL, INK)
+        : kind === 'up' ? chip(_snap ? '▲ Promoted' : '▲ Going up', '#DCEBDD', '#14532D')
+        : kind === 'dn' ? chip(_snap ? '▼ Relegated' : '▼ Going down', RED, '#FFFFFF')
+        : chip(_snap ? 'Stayed' : di === 0 ? 'Stays up' : 'Stays', YEL, INK);
+      const stat = (v, l) => el('span', { class: 'whitespace-nowrap' }, el('b', {}, v), ' ', el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, l));
+      const lockLink = (label, mode, tip) => el('button', { type: 'button', 'data-isl-lock': nm, 'data-isl-mode': mode || 'off', class: 'underline', title: tip, style: { fontSize: '10px', color: 'var(--text-muted)' },
+        onclick: (e) => { e.stopPropagation(); islSetLock(nm, mode, cfg, isAdmin); } }, label);
+      const lockBtn = _canLock && !_snap ? el('div', { class: 'flex justify-end', style: { gap: '8px', marginTop: '2px' } },
+        lk ? lockLink('Unlock', null, 'Let this rep move between divisions again')
+          : [lockLink('Lock here', 'here', 'Keep this rep in ' + divName(di) + ': they do not go up or down'), di > 0 ? lockLink('Lock in Premier', 'premier', 'Move this rep to the Premier League and keep them there') : null]) : null;
+      return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click for ' + disp(nm) + '’s accounts: counted, failed and left out',
+        style: { display: 'flex', alignItems: 'center', gap: '14px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden', minHeight: '54px', minWidth: '820px' },
+        onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
+        el('div', { style: { flex: '0 0 44px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: '24px' } }, String(i + 1))),
+        el('div', { style: { flex: '0 0 240px', minWidth: '0' } }, el('div', { class: 'font-bold truncate', style: { fontSize: '14px' } }, disp(nm)), extra ? el('div', { class: 'truncate', title: extra, style: { fontSize: '11px', color: 'var(--text-muted)' } }, extra) : null),
+        el('span', { class: 'font-display tabular-nums', style: { flex: '0 0 112px', fontSize: '28px', lineHeight: '1' } }, fmt.usd0(st.passed || 0)),
+        el('div', { style: { flex: '1 1 60px', minWidth: '40px', height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, (Number(st.passed) || 0) / maxPassed * 100)) + '%', height: '100%', background: YEL } })),
+        el('div', { class: 'tabular-nums', style: { flex: '0 0 220px', display: 'flex', gap: '14px', fontSize: '12px' } },
+          stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay')),
+        el('div', { style: { flex: '0 0 190px', textAlign: 'right', paddingRight: '12px' } }, tag, lockBtn)); };
+    wrap.append(el('div', { 'data-isl-div': String(di), class: 'cb', style: { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'stretch' } },
+      el('div', { style: { flex: '0 0 150px', borderRadius: 'var(--r-ctl)', background: di === 0 ? BLUE : YEL, color: di === 0 ? '#FFFFFF' : INK, padding: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' } },
+        el('span', { class: 'font-display', style: { fontSize: '22px', lineHeight: '.95', textTransform: 'uppercase' } }, divName(di)),
+        el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('span', { style: Object.assign({ fontSize: '10px', opacity: '.85' }, MONO) }, _snap ? 'Final' : di === 0 ? 'Most inbound calls' : rows.length + ' rep' + (rows.length === 1 ? '' : 's')),
+          (isAdmin && !_snap && divs[di]) ? _szBtn('−', 'Take a rank away: this division’s bottom rep drops to the division below', _shrink, !divs[di].some(n => !_isLocked(n)) || (di === divs.length - 1 && divs[di].length <= 1)) : null,
+          (isAdmin && !_snap && divs[di]) ? _szBtn('+', 'Add a rank: pulls the top rep up from the division below', _grow, di >= divs.length - 1) : null)),
+      el('div', { class: 'scroll-x', style: { flex: '1 1 560px', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '6px' } }, ...rows.map(strip))));
+    const upNm = di < sortedDivs.length - 1 && upIdx[di + 1] >= 0 ? sortedDivs[di + 1][upIdx[di + 1]] : null, dnNm = downIdx[di] >= 0 ? rows[downIdx[di]] : null;
+    if (upNm && dnNm) wrap.append(el('div', { 'data-isl-swap': String(di), class: 'cb flex items-center justify-center flex-wrap', style: { gap: '12px' } },
+      chip('▲ ' + disp(upNm), '#DCEBDD', '#14532D'), el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, MONO) }, _snap ? 'swapped' : 'swap at the whistle'), chip('▼ ' + disp(dnNm), RED, '#FFFFFF')));
   });
   return wrap;
 }
@@ -3800,7 +3926,7 @@ function _viewNrlaPublicPage() {
   if (repTypeTab === 'Office Staff') {
     // 🏆 RIDD Inside Sales League — the first Office Staff competition
     // (per Isaac). Config rides the synced _compExtras map under 'isl'.
-    wrap.append(compPageHero('isl', 'Inside Sales League', 1));
+    // The page's own blue hero (BELIEVE, the round, the days left) replaced the generic poster here (Dec 10 2026).
     const _islCfg = (_cXtra.isl && typeof _cXtra.isl === 'object') ? _cXtra.isl : (_cXtra.isl = { start: '2026-07-01' });
     wrap.append(islSection(raw, _islCfg, isAdmin));
     return wrap;

@@ -81,9 +81,14 @@ exports.handler = async (event) => {
     .eq('id', callerId)
     .maybeSingle();
   if (profErr) return json(500, { error: 'Profile lookup failed: ' + profErr.message });
-  if (!callerProfile || !['admin', 'admin_rep'].includes(callerProfile.role)) {
+  if (!callerProfile || !['admin', 'admin_rep', 'admin_director'].includes(callerProfile.role)) {
     return json(403, { error: 'Admin role required' });
   }
+  // The Director of Inside Sales (admin_director, Dec 10 2026) is a sub-admin: it manages users, but never an admin
+  // account. It cannot create an account with an admin role, and cannot change an admin's password or login email
+  // (either would be a way to promote itself). This function runs with the service key, so the check lives here.
+  const PRIV = ['admin', 'admin_rep', 'admin_director'];
+  const callerIsDirector = callerProfile.role === 'admin_director';
 
   // ── Parse request body ─────────────────────────────────────────────
   let body;
@@ -116,6 +121,7 @@ exports.handler = async (event) => {
       const { email, full_name, role, office_id, initials, avatar_url, annual_revenue_goal } = body;
       if (!email)    return json(400, { error: 'email required for create' });
       if (!role)     return json(400, { error: 'role required for create' });
+      if (callerIsDirector && PRIV.includes(String(role))) return json(403, { error: 'Only an Admin can create an admin account' });
 
       // Refresh the pending_invites row so the existing handle_new_user
       // trigger picks up the latest profile metadata when it copies
@@ -217,6 +223,11 @@ exports.handler = async (event) => {
     // email is the source of truth, not whatever FieldRoutes had).
     const { user_id } = body;
     if (!user_id) return json(400, { error: 'user_id required for update' });
+    if (callerIsDirector) {
+      const { data: tgt, error: tgtErr } = await admin.from('profiles').select('id, role').eq('id', user_id).maybeSingle();
+      if (tgtErr) return json(500, { error: 'Profile lookup failed: ' + tgtErr.message });
+      if (!tgt || PRIV.includes(String(tgt.role))) return json(403, { error: 'Only an Admin can change an admin account' });
+    }
     const patch = {};
     if (hasPassword) patch.password = password;
     if (newEmail) { patch.email = newEmail; patch.email_confirm = true; }
