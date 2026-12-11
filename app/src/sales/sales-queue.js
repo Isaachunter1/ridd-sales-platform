@@ -2836,11 +2836,12 @@ function payStubCard(x, period, saleById, opts = {}) {
         el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest', style: { opacity: '.7' } }, 'Total pay'),
           el('div', { class: 'text-xl font-black tabular-nums' }, money(x.total)))),
       // How it was earned, in one line.
-      el('div', { class: 'grid', style: { gap: '0', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', borderBottom: '1px solid var(--border)' } },
+      // Phone: two across, so "Tier pays" is not cut off at the card's edge (phone pass, Dec 11 2026). Same four figures.
+      el('div', { class: 'grid', style: { gap: '0', gridTemplateColumns: 'repeat(' + (_stubPhone() ? 2 : 4) + ', minmax(0, 1fr))', borderBottom: '1px solid var(--border)' } },
         ...[['Accounts', String(x.lines.length)], ['Revenue', money(x.revenue)], ['Passed Audit %', pct(x.pct)], ['Tier pays', Math.round((x.mult || 1) * 100) + '%']].map(([k, v], i) =>
-          el('div', { class: 'px-4 py-2', style: { borderLeft: i ? '1px solid var(--border)' : '0' } },
+          el('div', { class: 'px-4 py-2', style: _stubPhone() ? { borderLeft: i % 2 ? '1px solid var(--border)' : '0', borderTop: i > 1 ? '1px solid var(--border)' : '0' } : { borderLeft: i ? '1px solid var(--border)' : '0' } },
             el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold text-muted-' }, k), el('div', { class: 'text-sm font-bold tabular-nums' }, v)))),
-      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
+      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs ph-stack' },
         el('thead', {}, el('tr', {}, th('Customer'), th('Plan'), th('Term'), th('Sold'), th('Revenue', 1), th('Commission', 1), th('× Tier', 1), th('Pay', 1), A ? th('Audit') : null)),
         el('tbody', {}, ...ownLines.map(({ l, s }) => el('tr', { class: 'border-t border-' },
           td(el('span', {}, el('span', { class: 'text-muted-' }, '#' + (l.customer_number || '')), ' ', l.customer || '')),
@@ -3009,3 +3010,5 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
   toast('Payroll confirmed — ' + sales.length + ' accounts', 'success');
   await refreshSalesData(); mountApp();
 }
+
+function _stubPhone() { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } }

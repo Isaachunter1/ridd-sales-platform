@@ -1309,25 +1309,26 @@ function officeCompsCalendar() {
       if (x.st === 'future' || x.st === 'nodata') return el('div', { 'data-st': x.st, class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, inner);
       return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-haspopup': 'dialog', class: 'text-center text-[12px]', title: B.cfg[i].label + ' · ' + show(x.kind, x.v) + ' · click for the numbers',
         style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
-    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS · day by day'),
+    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ fontSize: '18px', lineHeight: '1.05', minWidth: '190px' }, HEADF) }, 'RIDDMAS · day by day'),
       ...[['check', 'hit', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
-    const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
+    const _ocPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
+    const cols = _ocPhone ? '112px repeat(10, minmax(50px, 1fr)) minmax(96px, .9fr)' : 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
     return el('div', { 'data-oc-riddmas': 'loy', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
       B.hasSaves ? null : el('div', { 'data-oc-nosaves': '1', class: 'px-4 pb-2 text-[12px]', style: { color: A } }, 'Save days are waiting on the save job: it has not written saves by day yet. Renewal and add-on days are live.',
         (typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) && typeof _saveRatesKick === 'function') ? el('button', { type: 'button', 'data-oc-savekick': '1', class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap', style: { marginLeft: '10px', borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: (e) => _saveRatesKick(e.currentTarget) }, 'Run the save job now') : null),
-      el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
+      _ocDayGrid(_ocPhone, B, el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: _ocPhone ? '720px' : '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
-          el('div', { class: 'px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
+          el('div', { class: 'stick-l px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
           ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', title: B.cfg[i].label, style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
             el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.06em' }, d === B.today ? {} : muted) }, d === B.today ? 'Today' : 'Day ' + (i + 1)),
             el('div', { class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, shortOf(B.cfg[i])))),
           el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
         ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
-          el('div', { class: 'px-4 text-[12px] font-bold truncate' }, r.name),
+          el('div', { class: 'stick-l px-4 text-[12px] font-bold truncate' }, el('span', { class: 'truncate' }, r.name)),
           ...r.cells.map((x, i) => cell(x, (x.day || B.days[i]) === B.today, r, i)),
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
-          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')])))); };
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')]))))); };
   const rmTable = (() => { if (!rmShow) return null; if (dept === 'loy') return rmLoyTable(); const B = riddmasBoard(dept, year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45';
     const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', 'RIDD Package', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
@@ -1335,10 +1336,11 @@ function officeCompsCalendar() {
     const mark = (kind, col, size) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), z = size || 14; sv.setAttribute('viewBox', '0 0 16 16'); sv.setAttribute('width', z); sv.setAttribute('height', z); sv.setAttribute('aria-hidden', 'true'); sv.style.display = 'inline-block'; sv.style.verticalAlign = 'middle';
       const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
     const G = '#1E6B45', A = '#B45309', X = '#B91C1C';
-    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1 min-w-0', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS · day by day'),
+    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ fontSize: '18px', lineHeight: '1.05', minWidth: '190px' }, HEADF) }, 'RIDDMAS · day by day'),
       ...[['check', 'hit and serviced', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
     if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
-    const cols = 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
+    const _ocPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
+    const cols = _ocPhone ? '112px repeat(10, minmax(50px, 1fr)) minmax(96px, .9fr)' : 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
     // Every day that has happened opens its sales (per Isaac, Dec 9: "make all of these drilldowns so we can see their
     // contributions to each day"). A day met on sold accounts that are still waiting on service is a check too, in amber.
     const cell = (x, isToday, r, i) => { const prog = x.money ? fmt.usd0(x.v) : x.v + '/' + x.need;
@@ -1373,19 +1375,19 @@ function officeCompsCalendar() {
           : el('div', { class: 'px-4 pb-3 text-[12px]', style: muted }, 'No sales that day.')));
       document.body.append(overlay); };
     return el('div', { 'data-oc-riddmas': '1', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
-      el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '860px' } },
+      _ocDayGrid(_ocPhone, B, el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: _ocPhone ? '720px' : '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
-          el('div', { class: 'px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
+          el('div', { class: 'stick-l px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
           ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
             el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.06em' }, d === B.today ? {} : muted) }, d === B.today ? 'Today' : 'Day ' + (i + 1)),
             el('div', { class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, short[i]))),
           el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
         ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
-          el('div', { class: 'px-4 text-[12px] font-bold truncate' }, r.name),
+          el('div', { class: 'stick-l px-4 text-[12px] font-bold truncate' }, el('span', { class: 'truncate' }, r.name)),
           ...r.cells.map((x, i) => cell(x, (x.day || B.days[i]) === B.today, r, i)),
           el('div', { class: 'px-4 text-right tabular-nums' }, el('div', { class: 'text-[12px] font-black' }, r.rc.toLocaleString('en-US')),
             r.rcPending ? el('div', { class: 'text-[10px] whitespace-nowrap', style: { color: '#B45309' }, title: 'Counts once those accounts are serviced' }, '+' + r.rcPending.toLocaleString('en-US') + ' pending') : null)))
-          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')])))); })();
+          : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Inside Sales reps.')]))))); })();
   // Drawn with the board kit the Sales Rep boards use (per Isaac, Dec 9: "follow a similar trend for office staff too"):
   // a podium for the top three, then the ranked list. The numbers are officeCompBoard's, unchanged.
   // RIDDTOPIA's board: the team's number, the ladder with a tick at each tier, what every rep has earned, and who brought what.
@@ -1628,4 +1630,25 @@ function officeCompsLanding() {
     out.push({ id: 'oc:' + d + ':annual', name: OFFICE_COMP_ANNUAL[d].n + tag, base: OFFICE_COMP_ANNUAL[d].n, dept: d, oc: true, occ: null });
   }
   return out;
+}
+
+// RIDDMAS day by day on a phone (per Isaac, Dec 11 2026: "on mobile we shouldnt be able to scroll horizontally"): one
+// block per rep, the name and RC on top and the ten days five across under it. The cells are the ones the wide grid
+// draws (same marks, same click for the numbers); only where they sit changes.
+function _ocDayGrid(phone, B, box) {
+  if (!phone) return box;
+  const inner = box.firstChild; if (!inner) return box;
+  box.style.overflowX = 'visible'; inner.style.minWidth = '0';
+  const kids = [...inner.children]; if (kids.length < 2) return box;
+  kids[0].remove();   // the heading row: each day's target is in the Daily targets list above
+  kids.slice(1).forEach(row => { const cs = [...row.children]; if (cs.length < 3) return;
+    const name = cs[0], rc = cs[cs.length - 1], cells = cs.slice(1, -1);
+    row.className = ''; row.style.cssText = 'display:block;padding:10px 14px;border-bottom:1px solid var(--border)';
+    name.className = 'text-[13px] font-bold truncate'; name.style.cssText = 'flex:1 1 0;min-width:0'; rc.className = 'text-right tabular-nums';
+    const top = el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, name, rc);
+    const grid = el('div', { 'data-oc-phone-days': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px', marginTop: '8px' } }, ...cells.map((c, i) => { const today = B.days[i] === B.today;
+      c.style.width = '100%'; c.style.minHeight = '32px'; c.style.borderRadius = 'var(--r-ctl)'; c.style.border = '1px solid ' + (today ? 'var(--text-muted)' : 'var(--border)'); c.style.boxSizing = 'border-box';
+      return el('div', { class: 'min-w-0' }, el('div', { class: 'text-center', style: { fontSize: '10px', fontWeight: '700', letterSpacing: '.04em', textTransform: 'uppercase', color: today ? 'var(--text)' : 'var(--text-muted)', marginBottom: '2px' } }, today ? 'Today' : 'Day ' + (i + 1)), c); }));
+    row.replaceChildren(top, grid); });
+  return box;
 }

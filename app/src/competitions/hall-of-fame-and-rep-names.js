@@ -2309,7 +2309,7 @@ function nrlaBranchClocks(teams, cfg, opts) {
       style: Object.assign({
         display: 'inline-flex', alignItems: 'center', gap: '5px',
         padding: o.small ? '3px 9px' : '4px 11px', borderRadius: '0',
-        fontSize: o.small ? '10px' : '11px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
+        fontSize: o.small ? '10px' : '11px', whiteSpace: (typeof _cbPhone === 'function' && _cbPhone()) ? 'normal' : 'nowrap' /* on a phone the list of markets wraps and is not cut off */, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
       }, o.dark
         ? { background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.18)', color: 'rgba(255,255,255,.85)' }
         : { background: 'var(--card-2)', border: '1px solid var(--border-2)', color: 'var(--text-muted)' }),

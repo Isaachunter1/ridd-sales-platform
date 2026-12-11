@@ -3045,3 +3045,85 @@ Nothing in the app changed with this entry; it records what was found and the ru
 - Same day, per Isaac: "you can remove the descriptions of what is excluded on tv display". Every drill's third column reads "Excluded" with no list of what is in it.
 - Not checked on live data (no PestBooker seller in the demo data).
 - Later the same night, per Isaac: "pest booker should be excluded from all metrics except the large new revenue number and it should also show on latest sales and on the leaderboard and still under the by office and by source buttons". PestBooker is now out of every metric tile on the TV board (avg initial, avg recurring, ACV, multi-year, Rec mix, signed agreement, auto pay) and listed under Excluded in their drills. This replaces "should count toward recurring mix" from earlier the same night. The revenue number, Latest sales, the leaderboard and the By office / By source breakdowns are unchanged and keep it. RIDD Account still counts in Rec mix. Not checked on live data.
+
+## 2026-12-11 · Poster look carried to page titles, Commissions (Office Staff), Scorecards scores and Marketing tiles
+- Per Isaac: "im really like the vibe of what we have built with the sales dashboard and the competitions. Can you take a look at the entire app and see where we can incorporate the same themes"; on the mockups: "no commissions dont need to be ranked"; "on scorecards, i like the vibe. for the rep you can pull in their PFPs ... the main point of that view was to show the monthly scores at a glance and theyr annual average"; then "i like the poster look go ahead and do a simple scan through and make changes where you can and ill just fix thigns again if needed"; "i really like our tv display if that helps as a reference too".
+- Page title (top left of every page): the display face. Its 'tracking-wider' class had been putting it in the mono face.
+- Commissions, Office Staff, one pay period: the two small boxes and the five-box pipeline strip are a dark poster for the stage that pays (figure big in yellow, accounts, reps and sales under it, its bar) with the other stages as rounded tiles beside it. Same figures, same bars; no pay calculation touched; the rep table is not ranked. The "Live · the app's own pay engine…" and "Log a sale, the sales list…" lines are gone. Technicians and Sales Reps tabs untouched; the full-year view untouched.
+- Scorecards, Scores view: month cells are rounded boxes in their zone colour (an empty month is a dashed box), months are named Jan–Nov, the year's average is big in the display face, each team's average sits in its card's corner, and the description under the team name is now the card's hover text. Profile pictures were already used there.
+- Marketing dashboard tiles: every tile has the card's charcoal bar (they had orange, teal or black by group).
+- Checked on demo data, where Commissions and Scores are empty: the layouts render with no errors. Not checked with real figures.
+- Not done in this pass: Scorecards Meetings view, Wallet, Calendar, Queues, the other Reporting tabs, Pricing, TV drills.
+
+## 2026-12-11 · Me pacer follows the page's date range; scorecard scores only when complete; score colours; Sales Mix bars
+- Me pacer (Office Staff), per Isaac: "get rid of those 3 [Today / Week / Year] and have that pacer be tied to the date range at the top ... if someone selected this month, it could show the weeks theyve had in that month. If they select this year, the boxes on the bottom could show the months for the year." The buttons are gone. The boxes are days for Today / This week (as before), the Sunday-to-Saturday weeks for a range of up to about six weeks, and months for anything longer; the last box is the range's total (Week, Month, Year, Total). A box is green when its goal was met, red when a past one was missed, outlined for the current one. Each box's goal is the same goal arithmetic the bar uses, summed over its days. On a phone more than seven boxes wrap into two rows. The verdict chip and the words beside it are raised together, so they line up.
+- "We need to make sure we account for mobile with ALL of this ... so much of this app will be utilized by reps on their phones." Checked at 390px wide on demo data: the Me pacer for Today, This week, This month and This year, with no sideways scroll. The other pages changed today were not all re-checked at phone width.
+- Scorecards, Scores view, per Isaac (a team lead showing 44 from one metric): "we werent going to display a score until a scorecard was completed for the month fully and not just off of one metric". A month shows a score only when its scorecard is finalized or every metric on that month's scorecard has a score; otherwise the box is empty and the month is out of the year's average, the team average and the ranking. (Dec 9 had applied this to the Meetings board only.)
+- Score colours everywhere a scorecard score is coloured, per Isaac: "Anything above a 90 is green. a 100 would be like a platinum. 80-90 is yellow. below 70 is red". 70 to 80 was not given; it is orange until he says. Labels: 100 Perfect, 90+ Strong, 70 to 90 Watch, under 70 Intervene (Intervene began under 75 before).
+- Sales Mix table: the bar fills are rounded, per Isaac: "round these bars on the sales mix table".
+- 64 app tests pass, CI passes. Scorecard changes not checked on live data (demo has no saved scorecards).
+- Scorecards, Meetings view: the meeting-date boxes are pills like the "+ Log" beside them, per Isaac: "can you round off these boxes to match?". Not seen on screen.
+
+## 2026-12-11 · Sales Rep competition colours; Open in the hero's corner; first pass of the app audit
+- Per Isaac: "can you move the open box to the top right for the competitions and then for sales reps can we get another color palette?" with what each competition is about. Each Sales Rep competition has its own poster colour (COMP_POSTER in nrla-and-comps.js): No Bad Days smiley yellow with dark type; The Greatest Day in D2D navy; Top Gun sunset orange; Spring Cleaning teal; PR Week hot pink; UNKNWN indigo; Team Week green; Kobe Week Lakers purple with gold type; Last Man Standing wolf grey; NRLA black with gold type. The colours are Claude's picks from his one-line descriptions. A competition's boards use the same colour as their accent (No Bad Days a darker amber, so it reads on white). The hero's Open button is on the top row, right. Seen on demo data at desktop width; phone width has no sideways scroll.
+- App audit, first pass (his brief of the same night). Checkpoint tag `audit-checkpoint-2026-12-11` (local). Measured on demo data in a headless browser: 6 roles (admin, rep_office, rep_loyalty, rep_office_lead, admin_director, auditor) x 14 pages x 8 widths (320 to 1440) = 672 page loads: no sideways page scroll on any, no script errors. Controls under 28px on a phone: Content Calendar 223 (the grid's dropdowns), Media Plan 20, League page 15, Pricing 9, Commissions 3. The shipped script is 7.3 MB before the build minifies it (2.0 MB gzipped unminified). Nothing in the backend, database, sign-in or live data was audited in this pass.
+- Phone: a pacer total of $100k or more reads "$110k" in its box on a phone (it was cut off as "$109…").
+
+## 2026-12-11 · Audit step 1: phone tap targets; Sales Rep and Technician logins looked at
+- Per Isaac: "yes do all those steps. And yes you need to look from a sales rep too cause those are the reps using it on mobile a lot." Sales Rep (rep_sales, rep_team_lead, rep_partner) and Technician logins were loaded on demo data at 320 and 390px on every page they can reach (their dashboard, Competitions, Pricing, Wallet; team leads and partners also Settings): no sideways scroll, no script errors.
+- Found and fixed, phones only (640px and under), nothing changes on desktop:
+  - The standard control box (tabs, dropdowns, toggles, search boxes) was 28px tall on every page; it is 36px.
+  - Price sheet: its pills and buttons were 23 to 25px tall, now 36px; text under 10px (46 to 55 pieces of fine print at 8 to 9px) is brought up to 10px.
+  - League page: "Lock here" / "Lock in Premier" were 15px tall; same look, thumb-sized hit area.
+  - A regression from earlier the same night: raising the verdict chip 8px made it run into the Today / Week / Year buttons on the Sales Rep "My pace" card on a phone. The raise now applies to the Office Staff layout only.
+- Re-measured after the change: 204 page loads (admin, rep_office, rep_office_lead, rep_sales x 17 pages x 320 / 390 / 430px), no sideways scroll, no script errors. Still small on a phone: the League page's info and +/- buttons (22 to 26px), the Content Calendar grid and Media Plan fields (admin, desktop tools), the Calendar tab's checkboxes (12px).
+
+## 2026-12-11 — Ended session showed the app with $0 instead of the login screen
+Seen on the live site in Isaac's Chrome (admin): the token refresh was refused (400), after which every table answered with no rows and the dashboard stayed on screen with 0 sales and 0 competitions. Cause: the auth listener mounted the login screen but left the loaded profile in state, so the resume resync kept running, pulled empty rows, and painted the app back over the login screen.
+- `boot.js`: session gone while a profile is loaded → clear the profile and reload (lands on login).
+- `resyncFromCloud` and the dashboard freshness refresh skip when there is no session, so empty rows can't replace loaded data.
+- `refreshSalesData`: overlapping calls share one request burst (resume fired it twice 270ms apart: sales, leaderboard, unlogged sales and add-ons each pulled twice).
+Not reproduced in the demo build (no auth there); checked by build, CI and a demo smoke load only. Why the refresh was refused is not known.
+
+## 2026-12-11 — Phone pass: stacked rows in place of sideways-scrolling tables
+Per Isaac ("finish up the phone pass… whatever we need to do for views to be functional from table to table"). At 640px and under:
+- Inside Sales League: each rep row is stacked (position, name, passed in full, bar, gap, MY/ACV/autopay, where they are headed, lock links). It was an 820px row in a side scroller and the passed number was cut off. Division header runs full width.
+- Scorecards, Meetings: one block per rep (name, score, Review, Coaching/Annual, focus areas, goals). Was a 1040px table.
+- Scorecards, Scores: name and the year's score on one line, the months six across under it. Was an 820px table.
+- RIDDMAS day by day (both boards): the title no longer breaks one word per line; the rep column stays put while the days slide (`.stick-l`).
+- Pay stub: the four figures are two across so "Tier pays" is not cut off.
+- The word "null" beside the League round picker (everyone but admins, any screen size) is gone: `append(null)` wrote it.
+Desktop layouts are the same code path as before. Checked on demo data at 390px (screenshots) and a 204-load sweep at 320/390/430: no sideways page scroll, no errors. Not checked on live data.
+Left as is: NRLA board for Sales Reps (standings prize column scrolls sideways, time-zone line is cut), Calendar agent chips (a chip scroller), Users table in Settings, pay stub line table (9 columns, scrolls).
+
+## 2026-12-11 — Office Staff Revenue Pacer: one stream at a time, picked from a dropdown
+Per Isaac: "get rid of the 2811 to go and the ahead or behind and lets change that into a dropdown that shows the pacer between new, total, and renewal instead and then we dont have to display both… for office staff sales reps default to new revenue. for loyalty reps default to renewal rev."
+- The team Revenue Pacer (the card that showed New and Renewal together) shows one stream; the stream's name is a dropdown: New Revenue, Total Revenue, Renewal Revenue. All screen sizes.
+- Default: Renewal for Loyalty profiles (`_isLoyaltyProfile`), New for everyone else. The viewer's pick is kept on their device (`ridd_pacer_pick`).
+- "$X to go today" and the Ahead / Behind / Hit box are gone from this card. The bar colour, the square and the signed gap still say ahead or behind.
+- Total = New + Renewal added (`pacerTotalStream`): revenue, goal, year, and each day / week / month box by date; the pace tick is the two ticks weighted by their goals. No sale is counted differently.
+- The "My pace" card (one stream) is unchanged and keeps its verdict box.
+Checked on demo data at 390 and 1400: New −$52,333 and Renewal −$29,644 give Total −$81,977; Loyalty profile opens on Renewal. Not checked on live data.
+
+## 2026-12-11 — Phone: no table scrolls sideways
+Per Isaac: "go ahead and fix nrla board, pay stub line table, users table in settings, and wallet for sales reps. Yeah on mobile we shouldnt be able to scroll horizontally."
+- `cbTable` (every competition board, 13 uses): on a phone a table with more than three columns is one block per row (rank and name on top, each other column under it with its heading, a bar column full width). Three columns or fewer just shrink to fit. Column sorting by tapping a heading is desktop only.
+- Real tables marked `ph-stack` (pay stub lines; Settings → Users): one block per row, each cell beside its heading. Layout is CSS; `shell/app-shell.js` writes the heading onto each cell, on phones only.
+- RIDDMAS day by day: one block per rep, ten days five across (`_ocDayGrid`). Replaces the sticky-column version from earlier today.
+- Calendar agent chips wrap. NRLA time-zone chips wrap. Wallet has its top-bar title (`wallet` was missing from `TAB_TITLES`).
+Checked on demo data at 390px: no side scrollers left on the dashboard, scorecards, calendar, wallet, competitions, League, pricing, commissions, Sales Rep dashboard or Settings → Users; 204-load sweep at 320/390/430 with no page overflow and no errors. Not looked at: Queues, Reporting tabs, Marketing tabs and the other Settings panels (admin desktop tools), and boards that have no rows in demo data.
+
+## 2026-12-11 — Scorecard writers: correction and the director gap
+My audit note earlier today said any signed-in user could write scorecards, call audits and meeting notes, and delete renewal worklog rows. That was wrong: I read the original table files and missed `20260920_scorecard_write_policies.sql` and `20261202_renewal_worklog_rules.sql`, which already limit them (if they were run in Supabase).
+Real gap: `admin_director` (added Dec 10) is not in `is_lead_or_admin()` or `is_office_lead_or_admin()`, so a director cannot save a scorecard. `20261211_scorecard_writers_director.sql` adds it and removes nobody. Open: whether `rep_team_lead` and `rep_partner` should stay in the scorecard list. Not run; Isaac runs it.
+
+## 2026-12-11 — Marketing moves to an admin-only row (`admin_config`)
+Per Isaac: "pay settings and indicator config should be admin only", then "just fix what you need to".
+Finding: the Marketing and Spend pages save into `indicator_config.competitions.extras.marketing`, and that row is readable by every signed-in user (opened in July so reps' competition boards work). So spend by channel and office, rep wages by person, QuickBooks rules and allocations, the media plan, the content calendar and goals were readable by any rep from the browser. `indicator_config_history` (a copy of the row per save) was readable by everyone too.
+Not done as asked: `indicator_config` and `pay_settings` are not closed outright. Reps' competition boards read the first and their pay stubs are worked out in the browser from the second; closing them breaks both.
+Done instead:
+- App (`config-sync.js`, "Marketing vault"): Admin and Admin - Owner load marketing from `admin_config` and save it there (compare-and-swap on `rev`); it is left out of the shared-config payload once the vault holds it. In memory it is still `state._compExtras.marketing`, so no marketing page changed. Other roles never load or keep it. With no `admin_config` table the app behaves exactly as before.
+- Migration `20261211_admin_config.sql` (not run; Isaac runs it AFTER this build is live): creates the table and its history, copies the live block and every stored snapshot's block, then removes them from `indicator_config` and its history, adds a trigger that keeps marketing out of the shared row, and limits config history to admins. Undo is at the bottom of the file.
+- Who can read marketing after it: roles `admin`, `admin_rep`. Not the Director of Inside Sales, not Developer.
+Checked: `app/test/marketing-vault.test.js` (table missing, after migration, save, conflict, unsaved change kept on resync, empty vault, first insert, rep/director/developer get nothing) against a stand-in for Supabase; build, CI, demo load. NOT checked against the real database: the SQL has not been run anywhere.
+Open: `pay_settings` (company-wide pay rules) is still readable by every signed-in user.

@@ -278,7 +278,16 @@ function _splitSalesRows(rows) {
   state.mySales    = office.filter(s => s.rep_id === state.profile.id);
   state.queueSales = other;
 }
-async function refreshSalesData() {
+// Two callers fire together when a phone comes back to the app (the resume
+// resync and the dashboard freshness kick). Calls that overlap share one
+// request burst instead of pulling every table twice.
+let _salesRefreshFlight = null;
+function refreshSalesData() {
+  if (_salesRefreshFlight) return _salesRefreshFlight;
+  _salesRefreshFlight = _refreshSalesDataNow().finally(() => { _salesRefreshFlight = null; });
+  return _salesRefreshFlight;
+}
+async function _refreshSalesDataNow() {
   const [salesRes, lb, gh, ao] = await Promise.all([
     supabase.from('sales').select('*').order('sold_date', { ascending: false }),
     supabase.from('leaderboard').select('*'),
@@ -401,7 +410,7 @@ async function loadData() {
   // Pulled outside the Promise.all so it isn't gated by the first-load
   // critical path — it can finish on its own. localStorage already
   // populated state at boot, so the UI is never blank waiting on this.
-  loadIndicatorConfigFromSupabase().catch(err => console.warn('[ridd] indicator config load skipped', err));
+  loadIndicatorConfigFromSupabase().then(() => loadMarketingVault()).then((ok) => { if (ok && typeof scheduleBackgroundRemount === 'function') scheduleBackgroundRemount(); }).catch(err => console.warn('[ridd] indicator config load skipped', err));
   subscribeRosterRealtime();
   subscribeMySalesRealtime();
   // Pull the company logo from app_settings (single row) so the upload

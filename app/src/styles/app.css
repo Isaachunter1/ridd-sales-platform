@@ -148,7 +148,7 @@
     .cal-layout { flex-direction: column; }
     .cal-sidebar { width: 100% !important; max-height: none !important; overflow: visible !important; padding: 8px !important; }
     .cal-sidebar-head { padding-bottom: 4px; }
-    .cal-agent-list { flex-direction: row !important; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .cal-agent-list { flex-direction: row !important; flex-wrap: wrap; gap: 6px; }   /* wraps; it was a sideways scroller (phone pass, Dec 11 2026) */
     .cal-agent-row { flex: 0 0 auto; border: 1px solid var(--border-2); border-radius: 999px; padding: 3px 8px 3px 6px !important; gap: 5px !important; }
     .cal-agent-row input[type=checkbox] { width: 12px; height: 12px; }
     .cal-agent-hours, .cal-agent-edit { display: none !important; }
@@ -437,10 +437,10 @@
   /* (the square-corner rule that sat here is gone: competitions are rounded like the rest of the app, per Isaac, Dec 9 — see the end of the file) */
   .comp-plain th:not(.cb):not(.cb *) { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: .14em !important; }
   .comp-plain .font-display:not(.cb):not(.cb *), .comp-plain h2:not(.cb):not(.cb *), .comp-plain h3:not(.cb):not(.cb *) { font-family: var(--font-display) !important; font-weight: 400 !important; text-transform: uppercase !important; letter-spacing: .01em !important; font-size: 26px !important; line-height: 1 !important; }
-  .comp-plain .comp-hero { background: var(--hero, #2B2F38) !important; color: #FFFFFF !important; border: 0 !important; padding: 28px; display: flex; flex-direction: column; gap: 12px; min-height: 200px !important; }
+  .comp-plain .comp-hero { background: var(--hero, #2B2F38) !important; color: var(--hero-ink, #FFFFFF) !important; border: 0 !important; padding: 28px; display: flex; flex-direction: column; gap: 12px; min-height: 200px !important; }
   .comp-plain .comp-hero .comp-hero-chip { align-self: flex-start; background: #FFFFFF !important; color: #1d1d1d !important; padding: 2px 6px; font: 700 10px/1.5 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: .14em; text-transform: uppercase; }
-  .comp-plain .comp-hero .comp-hero-name { color: #FFFFFF !important; font-family: var(--font-display) !important; font-weight: 400 !important; font-size: clamp(56px, 8vw, 120px) !important; line-height: .9 !important; letter-spacing: .01em !important; text-transform: uppercase !important; user-select: none; -webkit-user-select: none; }
-  .comp-plain .comp-hero .comp-hero-dates { color: #FFFFFF !important; opacity: .9; font: 400 13px/1.4 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; }
+  .comp-plain .comp-hero .comp-hero-name { color: var(--hero-ink, #FFFFFF) !important; font-family: var(--font-display) !important; font-weight: 400 !important; font-size: clamp(56px, 8vw, 120px) !important; line-height: .9 !important; letter-spacing: .01em !important; text-transform: uppercase !important; user-select: none; -webkit-user-select: none; }
+  .comp-plain .comp-hero .comp-hero-dates { color: var(--hero-ink, #FFFFFF) !important; opacity: .9; font: 400 13px/1.4 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; }
   /* Keep the fixed top-bar tab title compact (it lives in a ~60px header). */
   .hb-topbar-title { font-size: clamp(1.45rem, 2.6vw, 2.1rem) !important; line-height: 1 !important; text-transform: uppercase; }
 
@@ -1351,3 +1351,32 @@ input[type=checkbox] { border-radius: 4px; }
 [data-oc-league], [data-comp-landing] button, [data-oc-detail] button, [data-comp-board] button { border-radius: var(--r-ctl); }
 [data-comp-seg] > button, [data-comp-tabs] button { border-radius: 0; }
 
+
+
+/* ═══════════ PHONE TAP TARGETS (audit, per Isaac, Dec 11 2026: "so much of this app will be utilized by reps on their
+   phones") ═══════════ Measured at 390px: the standard control box (tabs, dropdowns, toggles, search boxes) was 28px
+   tall on every page, and the price sheet's pills 23px. On a phone they are 36px; nothing changes at desktop width.
+   Same weight as the 28px rule above, which is !important. */
+@media (max-width: 640px) {
+  select.text-\[11px\], input.text-\[11px\], button.text-\[11px\] { height: 36px !important; min-height: 36px !important; }
+  .pricing-layout button, .pricing-layout [role="radio"], .pricing-layout select { min-height: 36px; }
+}
+
+/* Phone pass (Dec 11 2026): the name column of a wide grid stays put while the rest slides under the thumb. */
+@media (max-width: 640px) {
+  .stick-l { position: sticky; left: 0; z-index: 1; background: var(--card); align-self: stretch; display: flex; align-items: center; min-width: 0; box-shadow: 1px 0 0 var(--border); padding-left: 12px !important; padding-right: 6px !important; }
+}
+
+/* Phone: tables marked ph-stack read as one block per row (labels come from shell/app-shell.js). */
+@media (max-width: 640px) {
+  table.ph-stack { display: block !important; min-width: 0 !important; width: 100% !important; table-layout: auto !important; overflow-x: visible !important; white-space: normal !important; }
+  table.ph-stack colgroup, table.ph-stack thead { display: none !important; }
+  table.ph-stack tbody { display: block; width: 100%; }
+  table.ph-stack tr { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  table.ph-stack td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 !important; width: auto !important; text-align: right !important; white-space: normal !important; overflow: visible !important; min-width: 0; }
+  table.ph-stack td[data-label]::before { content: attr(data-label); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); font-weight: 600; flex-shrink: 0; text-align: left; }
+  table.ph-stack td.ph-skip { display: none !important; }
+  table.ph-stack td.ph-head { order: -1; font-weight: 700; font-size: 13px; justify-content: flex-start; text-align: left !important; margin-bottom: 2px; }
+  table.ph-stack td[colspan] { display: block; text-align: left !important; }
+  table.ph-stack td select, table.ph-stack td input { max-width: 62%; }
+}

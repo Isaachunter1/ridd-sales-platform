@@ -930,7 +930,7 @@ function _mountAppRender() {
       return rows.length + '|' + latest + '|' + Object.entries(byStatus).sort().map(([k, v]) => k + v).join(',');
     };
     const _refreshAppData = async () => {
-      if (_appDataBusy || document.hidden) return;
+      if (_appDataBusy || document.hidden || (typeof DEMO !== 'undefined' && !DEMO && !state.session)) return;
       if (Date.now() - _appDataAt < 120000) return;
       _appDataAt = Date.now(); _appDataBusy = true;
       try {
@@ -1305,7 +1305,7 @@ function _mountAppRender() {
     el('div', { class: 'flex items-center gap-3 relative min-w-0' },
       gridBtn,
       navMenu,
-      el('h1', { class: 'hb-topbar-title font-bold tracking-wider' }, TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
+      el('h1', { class: 'hb-topbar-title font-display' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
     ),
     // (Top-bar customer search retired — the Sales tab has its own search row, per Isaac.)
     el('div', { class: 'flex-1' }),

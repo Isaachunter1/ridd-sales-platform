@@ -16,7 +16,20 @@ const COMP_ONE_OFFS = new Set(['mystery_box', 'avg_pest_initial', 'koth']);   //
 // ── Shared by the Competitions landing page and each competition's own page (per Isaac, Dec 9 2026) ──
 // A competition's poster colour: by its place on the season calendar; off-calendar ones are charcoal.
 const COMP_POSTER_PAL = ['#8B5E3C', '#1D5FB8', '#B3202A', '#566579', '#C47A14', '#1E6B45', '#5B3F9E', '#2F4858', '#7A3B2E', '#3F5B2A'];
-function compPosterColor(id, i) { if (id === 'koth') return '#B3202A'; if (COMP_ONE_OFFS.has(id)) return '#2B2F38'; const k = COMP_2026_ORDER.indexOf(id); return COMP_POSTER_PAL[(k >= 0 ? k : (Number(i) || 0)) % COMP_POSTER_PAL.length]; }
+// Sales Rep competitions each have their own colour, from what the competition is (per Isaac, Dec 11 2026: "for sales
+// reps can we get another color palette?"): No Bad Days "a yellow smiley face"; The Greatest Day in D2D "tied to labor
+// day" (navy); Top Gun "like the movie" (sunset orange); Spring Cleaning "clean accounts ... the right way" (fresh
+// teal); PR Week "a mid summer beat your best week" (hot pink); UNKNWN new, nothing known (indigo); Team Week "a team
+// competition" (green); Kobe Week "LA Lakers Mamba Mentality" (Lakers purple, gold type); Last Man Standing "a lone
+// wolf competition" (wolf grey); NRLA "the competition of all competitions for the prize and glory" (black, gold type).
+// [background, type colour]; a competition not listed keeps the calendar-order colour and white type.
+const COMP_POSTER = { genesis: ['#F5C518', '#21221F'], greatest_day: ['#1B3A6B', '#FFFFFF'], top_gun: ['#C2410C', '#FFFFFF'], spring_cleaning: ['#0F766E', '#FFFFFF'], last_man_standing: ['#374151', '#FFFFFF'],
+  pr_week: ['#BE185D', '#FFFFFF'], nrla: ['#141414', '#F2C94C'], unknwn: ['#4338CA', '#FFFFFF'], team_week: ['#15803D', '#FFFFFF'], kobe_week: ['#552583', '#FDB927'] };
+function compPosterColor(id, i) { if (id === 'koth') return '#B3202A'; if (COMP_ONE_OFFS.has(id)) return '#2B2F38'; if (COMP_POSTER[id]) return COMP_POSTER[id][0]; const k = COMP_2026_ORDER.indexOf(id); return COMP_POSTER_PAL[(k >= 0 ? k : (Number(i) || 0)) % COMP_POSTER_PAL.length]; }
+function compPosterInk(id) { return COMP_POSTER[id] && !COMP_ONE_OFFS.has(id) ? COMP_POSTER[id][1] : '#FFFFFF'; }
+// The accent a competition's boards use (thin rules, rank numbers): its poster colour, except where that is too light
+// to read on a white page.
+function compBoardColor(id, i) { return id === 'genesis' ? '#9A6A00' : compPosterColor(id, i); }
 // Where a scheduled competition stands today: the run it is in, else the next one set, else (dates all passed and
 // nothing later set) its last run moved on whole years of 52 weeks, marked est. null when it has no dates.
 function compWindowToday(id, now) {
@@ -41,6 +54,7 @@ function compPageHero(id, name, i) {
     el('div', { class: 'comp-hero-name' }, name),
     w ? el('div', { class: 'comp-hero-dates' }, (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear()) : null);
   h.style.setProperty('--hero', compPosterColor(id, i));
+  h.style.setProperty('--hero-ink', compPosterInk(id));
   return h;
 }
 // A team switched to "Sit out of the competition" in Settings → Teams (e.g. termite techs, who are still Sales Reps
@@ -89,7 +103,32 @@ function cbNum(t, o) { o = o || {}; return el(o.onclick ? 'button' : 'div', { ty
   style: Object.assign({ fontWeight: o.bold ? '700' : '400', color: o.color || 'inherit', cursor: o.onclick ? 'pointer' : 'default', fontSize: o.big ? '16px' : '12.5px' }, CB_MONO) }, t); }
 function cbSub(t) { return el('div', { style: Object.assign({ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }, CB_MONO) }, t); }
 // heads: [string | { t, align, title, onclick, on }] · rows: [{ cells, top, foot, onclick, title, attrs, dim }]
+// Column definitions of a grid template, one per column ("repeat(3, 92px)" opened out).
+function _cbCols(cols) { const out = []; let d = 0, cur = ''; for (const ch of String(cols)) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ' ' && d === 0) { if (cur) out.push(cur); cur = ''; } else cur += ch; } if (cur) out.push(cur);
+  return out.flatMap(c => { const m = /^repeat\((\d+),\s*(.+)\)$/.exec(c); return m ? Array(Number(m[1])).fill(m[2]) : [c]; }); }
+function _cbPhone() { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } }
+// Phone (per Isaac, Dec 11 2026: "on mobile we shouldnt be able to scroll horizontally"): a board table with more than
+// three columns is drawn as one block per row: the rank and name on top, every other column under it with its heading
+// beside it (a bar column takes the full width). Same cells and the same clicks; column sorting is desktop only.
+function _cbTablePhone(cols, heads, rows) {
+  const H = heads.map(h0 => typeof h0 === 'string' ? { t: h0 } : (h0 || { t: '' })), C = _cbCols(cols);
+  const lead = /^(#|seed|place|rank|)$/i.test(String(H[0].t || '').trim()) ? 2 : 1;
+  const cellOf = (c) => c == null ? el('div', {}) : (typeof c === 'string' || typeof c === 'number') ? el('div', { style: { fontSize: '12.5px' } }, String(c)) : c;
+  const lab = (t) => el('span', { class: 'uppercase font-bold', style: Object.assign({ fontSize: '10px', letterSpacing: '.1em', color: 'inherit', opacity: '.6', flexShrink: '0' }, CB_MONO) }, String(t));
+  const body = rows.filter(Boolean).map(r => { const cs = r.cells.map(cellOf);
+    const rest = cs.slice(lead).map((c, j) => { const i = j + lead, h = H[i] || { t: '' }, wide = /^minmax\(/.test(C[i] || '');
+      if (!c.childNodes.length) return null;
+      return el('div', { style: { gridColumn: wide ? '1 / -1' : 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minWidth: '0' } }, h.t ? lab(h.t) : null, el('div', { style: { minWidth: '0', flex: wide ? '1 1 0' : '0 1 auto' } }, c)); }).filter(Boolean);
+    const row = el('div', { title: r.title || '', onclick: r.onclick || null,
+      style: Object.assign({ padding: '10px 14px', borderTop: '1px solid var(--border)', cursor: r.onclick ? 'pointer' : 'default', opacity: r.dim ? '.55' : '1' }, r.foot ? { background: 'var(--text)', color: 'var(--bg, #fff)', borderTop: '0' } : {}) },
+      el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', minWidth: '0' } }, ...cs.slice(0, lead).map((c, i) => i === lead - 1 ? el('div', { style: { flex: '1 1 0', minWidth: '0' } }, c) : c)),
+      rest.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5px 16px', marginTop: '7px' } }, ...rest) : null);
+    if (!r.attrs) return row; return el('div', r.attrs, row); });
+  return el('div', { 'data-cb-table': '1', 'data-cb-phone': '1', style: { background: 'var(--card)', border: '1px solid var(--border)' } }, ...body);
+}
 function cbTable(cols, heads, rows, minW) {
+  if (_cbPhone()) { if (heads.length > 3) return _cbTablePhone(cols, heads, rows);
+    cols = _cbCols(cols).map(c => { const m = /^(\d+)px$/.exec(c); return m && Number(m[1]) > 110 ? 'auto' : c.replace(/minmax\(\d+px/, 'minmax(0'); }).join(' '); minW = 0; }
   const grid = { display: 'grid', gridTemplateColumns: cols, alignItems: 'center', columnGap: '12px' };
   const head = el('div', { style: Object.assign({ padding: '8px 14px', background: 'var(--card-2)' }, grid) }, ...heads.map(h0 => { const h = typeof h0 === 'string' ? { t: h0 } : (h0 || { t: '' });
     return el(h.onclick ? 'button' : 'div', { type: h.onclick ? 'button' : null, title: h.title || '', onclick: h.onclick || null, class: 'uppercase font-bold ' + (h.align === 'r' ? 'text-right' : h.align === 'c' ? 'text-center' : 'text-left'),
@@ -3564,12 +3603,14 @@ function islSection(raw, cfg, isAdmin) {
       title: 'League rules',
       onclick: () => openIslHelpModal(),
     }, '\u24d8'));
+  [...ctl.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });   // append(null) wrote the word "null" beside the round picker for everyone but admins
   bar.append(ctl);
   // ── The page (per Isaac, Dec 10 2026, from the mockups: "yes i like T2") ──
   // A blue hero (BELIEVE in the league's yellow, the round and the days left), then each division as a coloured block
   // with one slim row per rep: position, name, passed revenue with a bar on one shared scale, MY %, ACV, AutoPay and
   // where the rep is headed if the round ended now. Yellow = stays, green = going up, red = going down. The swap
   // between two divisions is written between them. "Priority 1, 2" are "Division 1, 2" (same day).
+  const _islPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
   const BLUE = '#1F3B8B', YEL = '#F6C915', INK = '#21221F', GRN = '#3F7D4A', RED = '#B4443C';   // going down is red (per Isaac, Dec 10, after trying black and blue on the mockups)
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace", letterSpacing: '.1em', textTransform: 'uppercase' };
   const _snap = (cfg.history && cfg.history[selIdx]) || null;
@@ -3626,11 +3667,25 @@ function islSection(raw, cfg, isAdmin) {
         : kind === 'dn' ? chip(_snap ? '▼ Relegated' : '▼ Going down', RED, '#FFFFFF')
         : chip(_snap ? 'Stayed' : di === 0 ? 'Stays up' : 'Stays', YEL, INK);
       const stat = (v, l) => el('span', { class: 'whitespace-nowrap' }, el('b', {}, v), ' ', el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, l));
-      const lockLink = (label, mode, tip) => el('button', { type: 'button', 'data-isl-lock': nm, 'data-isl-mode': mode || 'off', class: 'underline', title: tip, style: { fontSize: '10px', color: 'var(--text-muted)' },
+      const lockLink = (label, mode, tip) => el('button', { type: 'button', 'data-isl-lock': nm, 'data-isl-mode': mode || 'off', class: 'underline', title: tip, style: { fontSize: '11px', color: 'var(--text-muted)', padding: '10px 6px', margin: '-10px -2px' },   /* a thumb-sized hit area with the same look (audit, Dec 11: it was 15px tall) */
         onclick: (e) => { e.stopPropagation(); islSetLock(nm, mode, cfg, isAdmin); } }, label);
       const lockBtn = _canLock && !_snap ? el('div', { class: 'flex justify-end', style: { gap: '8px', marginTop: '2px' } },
         lk ? lockLink('Unlock', null, 'Let this rep move between divisions again')
           : [lockLink('Lock here', 'here', 'Keep this rep in ' + divName(di) + ': they do not go up or down'), di > 0 ? lockLink('Lock in Premier', 'premier', 'Move this rep to the Premier League and keep them there') : null]) : null;
+      // Phone: the same row stacked, so the passed number is never cut off and nothing scrolls sideways (phone pass, Dec 11 2026).
+      if (_islPhone) return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer',
+        style: { display: 'flex', alignItems: 'stretch', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden' },
+        onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
+        el('div', { style: { flex: '0 0 38px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: '22px' } }, String(i + 1))),
+        el('div', { style: { flex: '1 1 0', minWidth: '0', padding: '9px 10px', display: 'flex', flexDirection: 'column', gap: '5px' } },
+          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } }, el('div', { class: 'font-bold truncate', style: { fontSize: '14px', flex: '1 1 0', minWidth: '0' } }, disp(nm)),
+            el('span', { class: 'font-display tabular-nums', style: { fontSize: '24px', lineHeight: '1' } }, fmt.usd0(st.passed || 0))),
+          el('div', { style: { height: '6px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, (Number(st.passed) || 0) / maxPassed * 100)) + '%', height: '100%', background: YEL } })),
+          extra ? el('div', { style: { fontSize: '11px', lineHeight: '1.3', color: 'var(--text-muted)' } }, extra) : null,
+          el('div', { class: 'tabular-nums', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px', fontSize: '12px' } },
+            stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay'),
+            el('span', { style: { marginLeft: 'auto' } }, tag)),
+          lockBtn));
       return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click for ' + disp(nm) + '’s accounts: counted, failed and left out',
         style: { display: 'flex', alignItems: 'center', gap: '14px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden', minHeight: '54px', minWidth: '820px' },
         onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
@@ -3642,7 +3697,7 @@ function islSection(raw, cfg, isAdmin) {
           stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay')),
         el('div', { style: { flex: '0 0 190px', textAlign: 'right', paddingRight: '12px' } }, tag, lockBtn)); };
     wrap.append(el('div', { 'data-isl-div': String(di), class: 'cb', style: { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'stretch' } },
-      el('div', { style: { flex: '0 0 150px', borderRadius: 'var(--r-ctl)', background: di === 0 ? BLUE : YEL, color: di === 0 ? '#FFFFFF' : INK, padding: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' } },
+      el('div', { style: { flex: _islPhone ? '1 1 100%' : '0 0 150px', borderRadius: 'var(--r-ctl)', background: di === 0 ? BLUE : YEL, color: di === 0 ? '#FFFFFF' : INK, padding: '12px', display: 'flex', flexDirection: _islPhone ? 'row' : 'column', alignItems: _islPhone ? 'center' : 'stretch', justifyContent: 'space-between', gap: '10px' } },
         el('span', { class: 'font-display', style: { fontSize: '22px', lineHeight: '.95', textTransform: 'uppercase' } }, divName(di)),
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           el('span', { style: Object.assign({ fontSize: '10px', opacity: '.85' }, MONO) }, _snap ? 'Final' : di === 0 ? 'Most inbound calls' : rows.length + ' rep' + (rows.length === 1 ? '' : 's')),
@@ -3871,24 +3926,28 @@ function _viewNrlaPublicPage() {
       const last = os[os.length - 1], k = selYear - last.start.getFullYear(); if (k <= 0) return null;   // before it ever ran
       const shift = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 364 * k); return { start: shift(last.start), end: shift(last.end), est: true }; };
     const items = landingComps.map((c, i) => { const w = windowOf(c), live = !!(w && w.start <= today0 && today0 <= w.end), upcoming = !!(w && w.start > today0), done = !!(w && w.end < today0);
-      return { c, w, live, upcoming, done, color: compPosterColor(c.id, i), est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
+      return { c, w, live, upcoming, done, color: compPosterColor(c.id, i), ink: compPosterInk(c.id), est: !!(w && w.est), dates: w ? (+w.start === +w.end ? fmtD(w.start) : fmtD(w.start) + ' – ' + fmtD(w.end)) + ', ' + w.start.getFullYear() + (w.est ? ' · est.' : '') : 'Dates not set',
         status: live ? 'LIVE' : upcoming ? 'UPCOMING' : done ? 'FINAL' : '' }; });
     const heroIt = items.find(x => x.live) || (selYear >= seasonNow ? items.filter(x => x.upcoming).sort((a, b) => a.w.start - b.w.start)[0] : null) || null;
     const yearPick = years.length > 1 ? el('select', { 'data-comp-year': '1', class: 'border px-2 py-1 text-[11px] font-bold', 'aria-label': 'Year', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._compsYear = Number(e.target.value); mountApp(); } },
       ...years.map(y => el('option', { value: String(y), selected: y === selYear }, String(y)))) : null;
-    const onColor = (t, strong) => el('span', { class: 'py-0.5 font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 8px', fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : 'rgba(0,0,0,.28)', color: strong ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
+    const onColor = (t, strong, darkInk) => el('span', { class: 'py-0.5 font-bold whitespace-nowrap', style: Object.assign({ borderRadius: '999px', padding: '2px 8px', fontSize: '10px', letterSpacing: '.14em', background: strong ? '#FFFFFF' : darkInk ? 'rgba(0,0,0,.12)' : 'rgba(0,0,0,.28)', color: strong || darkInk ? '#1d1d1d' : '#FFFFFF' }, MONOF) }, t);
+    const _dark = (x) => (x.ink || '#FFFFFF') === '#21221F';
     const hero = heroIt ? (() => { const x = heroIt, n = x.live ? 0 : Math.round((x.w.start - today0) / 864e5), total = Math.round((x.w.end - x.w.start) / 864e5) + 1, at = Math.round((today0 - x.w.start) / 864e5) + 1;
-      return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: 'var(--r-card)' } },
-        el('span', { class: 'self-start', title: x.est ? 'Next year’s dates are not set yet. These are this year’s, moved on a year. Set them in Settings → Competitions.' : '' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
+      // Open sits in the top right corner, on the row with the countdown (per Isaac, Dec 11 2026: "move the open box to the top right").
+      return el('div', { 'data-comp-hero': x.c.id, class: 'overflow-hidden flex flex-col', style: { background: x.color, color: x.ink || '#FFFFFF', padding: '28px', gap: '12px', minHeight: '240px', border: 'none', borderRadius: 'var(--r-card)' } },
+        el('div', { class: 'flex items-center gap-3 flex-wrap' },
+          el('span', { title: x.est ? 'Next year’s dates are not set yet. These are this year’s, moved on a year. Set them in Settings → Competitions.' : '' }, onColor(x.live ? 'LIVE · DAY ' + at + ' OF ' + total : n === 1 ? 'STARTS TOMORROW' : 'STARTS IN ' + n + ' DAYS', true)),
+          el('span', { class: 'flex-1' }),
+          el('button', { type: 'button', 'data-comp-open': x.c.id, class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →')),
         el('div', { style: Object.assign({ fontSize: 'clamp(56px, 8vw, 120px)', lineHeight: '.9', userSelect: 'none', WebkitUserSelect: 'none' }, HEADF) }, x.c.name),
-        el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates),
-        el('div', { class: 'mt-auto' }, el('button', { type: 'button', class: 'px-4 py-2 text-[12px] font-bold uppercase', style: Object.assign({ background: '#FFFFFF', color: '#1d1d1d', letterSpacing: '.08em' }, MONOF), onclick: () => open(x.c.id) }, x.live ? 'Open the leaderboard →' : 'Open →'))); })() : null;
-    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: 'var(--r-card)', flex: '1 1 auto', background: x.color, color: '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
-      el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
-        el('span', { class: 'self-start' }, onColor(x.off ? 'ONE-OFF' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live)),
+        el('div', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '13px', opacity: '.9' }, MONOF) }, x.dates)); })() : null;
+    const tile = (x) => el('div', { 'data-comp-tile': x.c.id, 'data-name': x.c.name, 'data-on': state._compsShown === x.c.id ? '1' : null, class: 'relative flex', style: { minWidth: '0', borderRadius: 'var(--r-card)', flex: '1 1 auto', background: x.color, color: x.ink || '#FFFFFF', opacity: x.done && state._compsShown !== x.c.id ? '.45' : '1', outline: state._compsShown === x.c.id ? '3px solid var(--text)' : undefined, outlineOffset: state._compsShown === x.c.id ? '-3px' : undefined, boxShadow: x.live ? 'inset 0 0 0 3px ' + x.color + ', inset 0 0 0 5px #FFFFFF' : undefined } },
+      el('button', { type: 'button', title: 'Open ' + x.c.name, class: 'text-left flex flex-col flex-1 min-w-0', style: { minHeight: '138px', padding: '12px', gap: '5px', color: x.ink || '#FFFFFF', cursor: 'pointer' }, onclick: () => open(x.c.id) },
+        el('span', { class: 'self-start' }, onColor(x.off ? 'ONE-OFF' : heroIt && heroIt.c.id === x.c.id && !x.live ? 'UP NEXT' : (x.status || 'NO DATES'), x.live, _dark(x))),
         el('span', { style: Object.assign({ fontSize: '26px', lineHeight: '.95', overflowWrap: 'normal', wordBreak: 'keep-all' }, HEADF) }, x.c.name),
         el('span', { class: 'tabular-nums mt-auto', style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONOF) }, x.dates)),
-      isAdmin && repTypeTab === 'Sales Reps' ? el('button', { type: 'button', 'aria-pressed': isFav(x.c) ? 'true' : 'false', class: 'absolute', style: { top: '8px', right: '8px', fontSize: '15px', lineHeight: '1', color: '#FFFFFF', opacity: isFav(x.c) ? '1' : '.6' },
+      isAdmin && repTypeTab === 'Sales Reps' ? el('button', { type: 'button', 'aria-pressed': isFav(x.c) ? 'true' : 'false', class: 'absolute', style: { top: '8px', right: '8px', fontSize: '15px', lineHeight: '1', color: x.ink || '#FFFFFF', opacity: isFav(x.c) ? '1' : '.6' },
         title: isFav(x.c) ? '“' + x.c.name + '” is the default everyone lands on. Click to unset.' : 'Make “' + x.c.name + '” the default competition everyone lands on (a running competition still takes priority)',
         onclick: (e) => { e.stopPropagation(); setCompDefault(comps, x.c, !isFav(x.c)); } }, isFav(x.c) ? '★' : '☆') : null);
     wrap.append(el('div', { 'data-comp-landing': repTypeTab, class: 'flex flex-col gap-3', style: { minWidth: '0' } },
@@ -3969,7 +4028,7 @@ function _viewNrlaPublicPage() {
       const cv = Number(s.contractValue) || 0, b = typeof topGunBucket === 'function' ? topGunBucket(s) : 'pending'; r.n++; r.rev += cv; r[b] += cv; byRep.set(n, r); }
     const rows = [...byRep.values()].sort((a, b) => b.rev - a.rev), lead = rows.length ? rows[0].rev : 0;
     const fmtW = (iso) => { const d = new Date(iso + 'T00:00'); return isNaN(d) ? '—' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
-    wrap.append(cbWrap(compPosterColor(sel.id, comps.indexOf(sel)),
+    wrap.append(cbWrap(compBoardColor(sel.id, comps.indexOf(sel)),
       cbEyebrow('01 / Podium · ' + fmtW(from) + (to && to !== from ? ' – ' + fmtW(to) : ''), isAdmin && typeof compSettingsLink === 'function' ? compSettingsLink(isAdmin) : null),
       rows.length ? cbPodium(rows.slice(0, 3).map((r, i) => ({ rank: i + 1, name: r.name, sub: (r.office || '') + ' · ' + r.n + ' account' + (r.n === 1 ? '' : 's'), big: cbUsd(r.rev), label: 'revenue' }))) : null,
       cbEyebrow('02 / Leaderboard · ' + rows.length + ' rep' + (rows.length === 1 ? '' : 's')),

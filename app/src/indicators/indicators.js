@@ -358,6 +358,30 @@ function _pacerWeek(R, win, goalFn, byDay) {
   }
   return days.length ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
 }
+// The same strip for a longer range (per Isaac, Dec 11 2026: "have that pacer be tied to the date range at the top ... if
+// someone selected this month, it could show the weeks theyve had in that month. If they select this year, the boxes
+// on the bottom could show the months for the year"). A range of up to about six weeks is cut into its Sunday-to-
+// Saturday weeks; anything longer into its months. goalBetween(a, b) = the goal dollars between two days; byDay as above.
+// Returns the shape _pacerWeek returns, so the card draws it the same way.
+function _pacerBuckets(R, win, goalBetween, byDay) {
+  if (!win) return null;
+  const span = Math.round((win.end - win.start) / 864e5) + 1; if (span < 8) return null;
+  const byMonth = span > 45, MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], out = [];
+  let goal = 0, actual = 0, left = 0, a = new Date(win.start);
+  while (a <= win.end && out.length < 60) {
+    let b; if (byMonth) b = new Date(a.getFullYear(), a.getMonth() + 1, 0); else { b = new Date(a); b.setDate(b.getDate() + (6 - b.getDay())); }
+    if (b > win.end) b = new Date(win.end);
+    const g = goalBetween(a, b); let v = 0; for (const x = new Date(a); x <= b; x.setDate(x.getDate() + 1)) v += byDay[_pacerDayKey(x)] || 0;
+    const now = R.today >= a && R.today <= b, past = b < R.today;
+    const st = !(g > 0) ? (past || now ? 'none' : 'todo') : now ? (v >= g ? 'hit' : 'open') : past ? (v >= g ? 'hit' : 'miss') : 'todo';
+    if (b >= R.today && g > 0) left++;
+    goal += g; actual += v;
+    out.push({ label: byMonth ? MN[a.getMonth()] : (a.getMonth() + 1) + '/' + a.getDate(), date: (a.getMonth() + 1) + '/' + a.getDate() + ' \u2013 ' + (b.getMonth() + 1) + '/' + b.getDate(), goal: g, actual: v, state: st, today: now,
+      nowLabel: byMonth ? 'This month' : 'This week', unit: byMonth ? 'month' : 'week' });
+    a = new Date(b); a.setDate(a.getDate() + 1);
+  }
+  return out.length > 1 ? { days: out, goal, actual, extra: 0, left, full: true, unit: byMonth ? 'month' : 'week', totalLabel: /month/.test(R.pre || '') ? 'Month' : /year/.test(R.pre || '') ? 'Year' : 'Total' } : null;
+}
 // ── Department pacer, tied to the date range (per Isaac, Oct 28) ────────────────────────────────────────────────
 // The All lens / admin dashboards: the bar is the picked range (Today, This Week, This Month…) against that
 // range's share of the department goal (Settings → Goals — its month-by-month allocation, spread over the
@@ -576,6 +600,7 @@ function dashLensPacer(dept) {
   const cntEnd = new Date(cnt.end.getFullYear(), cnt.end.getMonth(), cnt.end.getDate(), 23, 59, 59);
   const acc = { new: { amt: 0, tod: 0, ytd: 0, ytdN: 0 }, renewal: { amt: 0, tod: 0, ytd: 0, ytdN: 0 } };
   const WK = _pacerWeekWin(R), wkA = { new: {}, renewal: {} };
+  const dayA = { new: {}, renewal: {} };   // Office Staff: every day of the range, for the week / month boxes of a longer range
   const _saleDays = new Set();   // days with a sale — the game plan's streak
   // Year-to-date toward the ANNUAL goal (inside the selling window for Me) — always shown as the reminder line.
   const yW = v === 'me' ? W : yearWin, yWEnd = new Date(yW.end.getFullYear(), yW.end.getMonth(), yW.end.getDate(), 23, 59, 59);
@@ -588,6 +613,7 @@ function dashLensPacer(dept) {
     if (d >= cnt.start && d <= cntEnd) bk.amt += val;
     if (d >= t0 && d <= t1) bk.tod += val;
     if (WK && d >= WK.start && d <= WK.endT) { const wb = wkA[isOffice && _indicatorIsRenewal(s) ? 'renewal' : 'new'], dk = _pacerDayKey(d); wb[dk] = (wb[dk] || 0) + val; }
+    if (isOffice && !WK && d >= cnt.start && d <= cntEnd) { const db = dayA[_indicatorIsRenewal(s) ? 'renewal' : 'new'], dk = _pacerDayKey(d); db[dk] = (db[dk] || 0) + val; }
     if (d >= yW.start && d <= yWEnd) { bk.ytd += val; bk.ytdN++; }
     _saleDays.add(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate());
   }
@@ -649,6 +675,10 @@ function dashLensPacer(dept) {
       const byDay = Object.assign({}, wkA.new);
       if (_loy) for (const k of Object.keys(wkA.renewal)) byDay[k] = (byDay[k] || 0) + wkA.renewal[k];
       S.week = _pacerWeek(R, WK, wkGoal, byDay);
+    } else if (isOffice) {
+      const byDay = Object.assign({}, dayA.new);
+      if (_loy) for (const k of Object.keys(dayA.renewal)) byDay[k] = (byDay[k] || 0) + dayA.renewal[k];
+      S.week = _pacerBuckets(R, PWm, lensGoal, byDay);
     }
   } else S.hint = !(annual > 0) ? 'No goal set \u2014 add one in Settings \u2192 Goals' : R.oneDay ? (_calUsed ? 'Not on the Calendar this day, so there is no goal for it' : 'Not a work day, so there is no goal for it') : 'No work days in this range';   // (was an undefined name: a range with no goal threw here)
   if (annual > 0 && R.pre !== 'this_year') {
@@ -687,7 +717,9 @@ function dashLensPacer(dept) {
   const _keep = state.dashDateRange; state.dashDateRange = 'today';
   try {
     const card = pacerCard({ title: v === 'me' ? 'My pace' : team + ' · pace', subtitle: (v === 'me' ? (state.profile && state.profile.full_name ? String(state.profile.full_name).split(' ')[0] : 'Me') : 'My Team') + ' · ' + R.label,
-      rangeLabel: R.label, streams: [S], side, rangeToggle: ['today', 'this_week', 'this_year'].includes(R.pre) && !_weekOf ? R.pre : (R.pre || null),
+      rangeLabel: R.label, streams: [S], side,
+      // Office Staff: no Today / Week / Year buttons on the card; it follows the date range picked at the top of the page (per Isaac, Dec 11 2026).
+      rangeToggle: isOffice ? null : (['today', 'this_week', 'this_year'].includes(R.pre) && !_weekOf ? R.pre : (R.pre || null)),
       projection: true, office: isOffice });   // Office Staff: the same layout as the team's Revenue Pacer (per Isaac, Dec 11 2026: "the Me pacer can match the team tab")
     const plan = v === 'me' && !isOffice ? _dailyGamePlan() : null;   // so no "Today" line under it for Office Staff either
     if (card && plan) card.append(plan);
@@ -6411,7 +6443,7 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
                 firstCol('truncate font-medium', s.name, s.name),
                 opts.noBars ? el('div', { class: (_nb2 ? '' : 'w-14 ') + 'text-left tabular-nums font-semibold shrink-0' }, fmt.int(s.count)) :
                 el('div', { class: 'flex-1 rounded-full relative', style: { background: 'var(--card-2)', height: '22px' } },
-                  el('div', { style: { width: _pct + '%', height: '100%', background: 'var(--accent)', borderRadius: '0', opacity: String(0.55 + 0.45 * (s.share / maxShare)), transition: 'width .3s', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
+                  el('div', { style: { width: _pct + '%', height: '100%', background: 'var(--accent)', borderRadius: '999px' /* rounded (per Isaac, Dec 11 2026) */, opacity: String(0.55 + 0.45 * (s.share / maxShare)), transition: 'width .3s', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
                     _inBar ? el('span', { class: 'tabular-nums font-black', style: { color: '#fff', fontSize: '11.5px', lineHeight: '1', textShadow: '0 1px 1px rgba(0,0,0,.2)' } }, fmt.int(s.count)) : null),
                   _inBar ? null : el('span', { class: 'tabular-nums font-black', style: { position: 'absolute', left: 'calc(' + _pct + '% + 8px)', top: '50%', transform: 'translateY(-50%)', color: 'var(--text)', fontSize: '11.5px', lineHeight: '1' } }, fmt.int(s.count))),
                 ...cols.map(c => { const n = c.row(s); if (_nb2) { n.style.width = 'auto'; n.style.minWidth = '0'; } return n; }));
@@ -12947,8 +12979,13 @@ function computeAttendanceScore(att, tplAtt, periodKey, profileId) {
 // scorecard conventions: ≥90 strong, 75–89 watch, <75 intervene.
 function scorecardBand(score) {
   if (score == null || !Number.isFinite(score)) return { color: 'var(--text-muted)', bg: 'var(--card-2)', label: '—' };
-  if (score >= 90) return { color: '#DF643A', bg: 'rgba(223,100,58,.16)', label: 'Strong' };
-  if (score >= 75) return { color: '#A9441F', bg: 'rgba(223,100,58,.18)', label: 'Watch' };
+  // Score colours (per Isaac, Dec 11 2026: "Anything above a 90 is green. a 100 would be like a platinum. 80-90 is yellow.
+  // below 70 is red"). He gave no colour for 70 to 80; it is orange, between the yellow and the red, until he says.
+  // Before this, 90 and up was orange, 75 to 90 a darker orange, and under 75 red.
+  if (score >= 100) return { color: '#56606E', bg: 'rgba(148,163,184,.30)', label: 'Perfect' };
+  if (score >= 90) return { color: '#2F6B3C', bg: 'rgba(63,125,74,.18)', label: 'Strong' };
+  if (score >= 80) return { color: '#8A6100', bg: 'rgba(202,138,4,.20)', label: 'Watch' };
+  if (score >= 70) return { color: '#A9441F', bg: 'rgba(223,100,58,.18)', label: 'Watch' };
   return { color: '#B91C1C', bg: 'rgba(220,38,38,.14)', label: 'Intervene' };
 }
 

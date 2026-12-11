@@ -36,7 +36,7 @@ function dashpView() {
     return el('div', { class: 'flex flex-col gap-3' },
       el('button', { class: 'card p-3 flex items-center gap-3 w-full text-left', onclick: () => { S.salesOpen = !isOpen; mountApp(); } },
         el('span', { class: 'text-sm font-black' }, (isOpen ? '\u25be ' : '\u25b8 ') + (isAdminRole(_r) || _aud ? 'Sales & audit queue' : 'Your sales')),
-        el('span', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, 'Log a sale, the sales list and the auditing queue \u2014 what payroll pays from')),
+        el('span', { class: 'flex-1' })),
       isOpen ? viewSales() : null);
   };
   // Add-ons with no rep, first thing on the tab for an admin or auditor, on all three rep types (per Isaac, Nov 25 —
@@ -96,7 +96,7 @@ function dashpView() {
         : S.tab === 'tech'
         ? dashpSelect('Quarter', S.techQuarterShown || 'year', [['year', 'Full year'], [1, 'Q1'], [2, 'Q2'], [3, 'Q3'], [4, 'Q4']], (v) => { S.techQuarter = v === 'year' ? 'year' : Number(v); mountApp(); })
         : dashpSelect('Version', S.d2dType || 'live', [['live', 'Live'], ['pinned', 'Pinned'], ['final', 'Final']], (v) => { S.d2dType = v; mountApp(); }),
-      el('div', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, S.tab === 'office' ? 'Live · the app’s own pay engine (FieldRoutes via RevHawk), the same numbers payroll runs' : 'Read-only · calculated by DASHP, refreshed hourly'),
+      el('div', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, S.tab === 'office' ? '' /* no description on Office Staff (per Isaac, Dec 11 2026) */ : 'Read-only · calculated by DASHP, refreshed hourly'),
       S.tab === 'office' ? null : el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => dashpRefresh() }, '↻ Refresh')),
     body,
     S.tab === 'office' ? salesSection(false) : null);
