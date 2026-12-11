@@ -1517,7 +1517,7 @@ function officeCompsLiveCard() {
     el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', title, onclick,
       style: { flex: '1 1 auto', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
     picker);
-  const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '150px', minHeight: '26px' } }, ...left,
+  const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: '26px' } }, ...left,
     admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, d === 'loy' ? 'Loyalty' : 'Inside Sales') : null);
   const name = (t) => el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, t);
   const calCard = (x, picker) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
@@ -1530,7 +1530,7 @@ function officeCompsLiveCard() {
       days > 1 ? el('div', { class: 'flex', 'data-live-pips': String(days), 'aria-hidden': 'true', style: { gap: '4px', marginTop: '2px' } }, ...Array.from({ length: days }, (_, i) => el('i', { style: { flex: '1', height: '6px', borderRadius: '3px', background: i + 1 === dayN ? '#F2C230' : i + 1 < dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null], picker); };
   const annualCard = (d, picker) => { const A = OFFICE_COMP_ANNUAL[d];
     return shell(d, 'annual', A.color, A.blurb + ' Open it in Competitions.', () => { state._ocFocus = 'annual'; go(d, 'oc:' + d + ':annual', true); }, [
-      head(d, pill('ALL YEAR')), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')], picker); };
+      head(d), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')], picker); };
   const leagueCard = (L, picker) => { const YEL = '#F6C915', INK = '#21221F';
     const disp = (nm) => { const m = /^([^,]+),\s*(.+)$/.exec(String(nm || '')); return m ? m[2] + ' ' + m[1] : String(nm || ''); };
     const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][Math.min(n % 10, 4)] || 'th');
@@ -1556,14 +1556,20 @@ function officeCompsLiveCard() {
     let L = null; if (d === 'is' && typeof islLiveStandings === 'function') { try { L = islLiveStandings(); } catch (e) { console.warn('[ridd] league card skipped', e); L = null; } }
     const opts = [];
     if (L) opts.push({ k: 'isl', label: 'Inside Sales League', build: (pk) => leagueCard(L, pk) });
-    for (const x of live.filter(v => v.dept === d)) opts.push({ k: 'oc:' + x.c.k, label: x.c.n + ' · live', build: (pk) => calCard(x, pk) });
+    for (const x of live.filter(v => v.dept === d)) opts.push({ k: 'oc:' + x.c.k, label: x.c.n, build: (pk) => calCard(x, pk) });
     if (!opts.length) return null;   // nothing running for this department: no card, as before
-    opts.push({ k: 'annual', label: OFFICE_COMP_ANNUAL[d].n + ' · all year', build: (pk) => annualCard(d, pk) });
+    opts.push({ k: 'annual', label: OFFICE_COMP_ANNUAL[d].n, build: (pk) => annualCard(d, pk) });
     const cur = opts.find(o => o.k === picks[d]) || opts[0];
-    const picker = el('select', { 'data-dash-comp': d, 'aria-label': 'Competition shown on this card', title: 'Show another competition here',
-      style: { position: 'absolute', top: '14px', right: '16px', maxWidth: '140px', background: 'rgba(0,0,0,.22)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,.55)', borderRadius: 'var(--r-ctl)', padding: '4px 6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
+    // The picker is the shown competition's name with a small arrow, no box (per Isaac, Dec 10 2026: "instead of these
+    // white cards you can just have a little arrow with the names"). The real select sits invisibly over it, so it
+    // still opens the device's own list and works from the keyboard.
+    const sel = el('select', { 'data-dash-comp': d, 'aria-label': 'Competition shown on this card', title: 'Show another competition here',
+      style: { position: 'absolute', inset: '0', width: '100%', height: '100%', opacity: '0', cursor: 'pointer', margin: '0', padding: '0', border: '0' },
       onchange: (e) => { const next = Object.assign({}, picks, { [d]: e.target.value }); state._dashComp = next; try { localStorage.setItem('ridd_dash_comp', JSON.stringify(next)); } catch (err) { /* private mode */ } mountApp(); } },
-      ...opts.map(o => el('option', { value: o.k, selected: o.k === cur.k, style: { color: '#21221F', background: '#FFFFFF' } }, o.label)));
+      ...opts.map(o => el('option', { value: o.k, selected: o.k === cur.k }, o.label)));
+    const picker = el('div', { 'data-dash-pick': d, style: { position: 'absolute', top: '16px', right: '18px', maxWidth: '200px', display: 'flex', alignItems: 'center', gap: '6px', color: '#FFFFFF' } },
+      el('span', { class: 'truncate uppercase font-bold', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em' }, MONO) }, cur.label),
+      el('span', { 'aria-hidden': 'true', style: { fontSize: '10px', lineHeight: '1' } }, '\u25be'), sel);
     return cur.build(picker);
   }).filter(Boolean);
   return cards.length ? el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...cards) : null;
