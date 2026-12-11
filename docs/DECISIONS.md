@@ -3202,3 +3202,33 @@ round snapshots are unchanged (locked reps were already skipped when picking who
 ## 2026-12-11 — League roster list keeps its place
 
 Clicking a rep in the League roster window redrew the list and sent it back to the top (Isaac). The list now keeps its scroll position across the redraw. Not run in a browser: the change is two lines that read and restore scrollTop.
+
+## 2026-12-11 — Inside Sales League: a second format, swaps after Wednesday and Saturday on the last 14 days
+
+Per Isaac: "we are still wanting to look at everything on a trailing 2 week period but we want to have the
+relegations and promotions happen every 3 days. Wednesday after shift ends so it changes on Thursday and then
+Satruday after shift ends so it changes for the top of the week. build this out but KEEP the 2 week comp option we
+have right now. We are going to transition to this at some point though".
+
+- The League has two formats, picked by an admin in the Comp Window bar. "2-week rounds" is the default and is
+  unchanged. "Swaps Wed & Sat · last 14 days" (`cfg.mode = 'rolling'`, `cfg.rollStart`).
+- One calendar function, `islSchedule(cfg, now)` (pure, tested in app/test/isl-schedule.test.js), is used by the
+  League page and the dashboard's league card.
+- In the new format the divisions swap after every Wednesday and every Saturday. A swap counts the 14 days ending on
+  its day (Wednesday or Saturday inclusive). The live board counts the 14 days ending today. Stretches are
+  Sunday–Wednesday and Thursday–Saturday.
+- What counts, ties, locks, one up and one down per pair of divisions, division sizes: all unchanged.
+- "After shift ends" is implemented as the end of that calendar day, the same way the 2-week rounds close at
+  midnight. As before, the swap is applied the first time an admin opens the League page after that.
+- Records: 2-week rounds stay in `cfg.history` by round number; the new swaps are kept in `cfg.historyR` by swap
+  date. The divisions (`cfg.divs`) are one list and carry from one format to the other.
+- Switching to the new format starts it that day: nothing swaps until the next Wednesday or Saturday, and the 2-week
+  round in progress is not closed. Switching back sets `cfg.halfFrom`, so 2-week rounds that passed in the meantime
+  are not swapped afterwards.
+- Add-on figures kept for other logins (`cfg.ao`) are keyed by the counted dates in the new format, so they refresh
+  each day an admin opens the page.
+- The dashboard card shows "NEXT SWAP · N DAYS LEFT" and drops the pace projection in the new format (a moving
+  14-day window does not fill up).
+
+Assumptions to confirm with Isaac: the swap day's own sales count in that swap; one rep up and one down per swap.
+Checked on demo data (format switch, a past swap applied, switch back without an extra swap). Not checked on live.
