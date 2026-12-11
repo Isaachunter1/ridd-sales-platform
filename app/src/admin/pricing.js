@@ -336,7 +336,7 @@ function viewPricing() {
     // Termite Defense is its own subscription (per Isaac): its card is an on/off box that rides alongside whatever
     // plan is picked (or stands alone), not a fourth package.
     const toggleTermite = () => {
-      const nv = !st.termite; st.termite = nv;
+      const nv = !st.termite; st.termite = nv; st.termiteVia = nv ? 'plan' : null;   // 'plan' = picked on its card in step 1; 'addon' = added in step 2
       if (nv) st.extras.termite = true; else delete st.extras.termite;
       rerender();
     };
@@ -412,7 +412,20 @@ function viewPricing() {
       return sv;
     };
     const extrasRow = () => {
-      if (!curPkg || !curPkg.base) return null;
+      const _hasBase = !!(curPkg && curPkg.base);   // the other add-ons need a Home / Yard plan; Termite Defense stands alone, so its tile always shows
+      // Termite Defense as an add-on too (per Isaac, Dec 11 2026). Picked as the plan in step 1, it is greyed out here.
+      const termiteTile = () => { if (!T.termite) return null;
+        const plan = !!st.termite && st.termiteVia !== 'addon', on = !!st.termite && !plan;
+        const toggle = () => { if (st.termite) { st.termite = false; st.termiteVia = null; delete st.extras.termite; } else { st.termite = true; st.termiteVia = 'addon'; st.extras.termite = true; } rerender(); };
+        const ic = extraIcon('pest', on ? '#fff' : C.green); ic.firstChild.setAttribute('d', OT_ICON.ot_termite);
+        return el('button', { 'data-ps-termite': plan ? 'plan' : on ? 'on' : 'off', onclick: plan ? null : toggle, disabled: plan ? true : null, 'aria-pressed': on ? 'true' : 'false', title: plan ? 'Already picked as the plan' : (on ? 'Tap to remove' : 'Tap to add') + ' \u00b7 ' + money(T.termite[0]) + ' initial',
+          style: { display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left', minWidth: 0, padding: '9px 10px', borderRadius: '10px', cursor: plan ? 'default' : 'pointer', opacity: plan ? .45 : 1,
+            background: on ? C.char : '#fff', color: on ? '#fff' : C.char, border: '1.2px ' + (plan ? 'dashed ' : 'solid ') + (on ? C.char : 'rgba(43,43,41,.22)') } },
+          el('span', { style: { width: '30px', height: '30px', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: on ? 'rgba(255,255,255,.12)' : C.card } }, ic),
+          el('span', { style: { minWidth: 0, flex: '1 1 auto' } },
+            el('span', { style: { display: 'block', font: '600 11px/1.2 ' + SANS, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'Termite Defense'),
+            el('span', { style: { display: 'block', marginTop: '3px', font: '400 9.5px/1 ' + MONO, color: on ? 'rgba(255,255,255,.75)' : C.ink2 } }, plan ? 'In plan' : '+' + money(T.termite[1]) + '/mo')),
+          on ? el('span', { style: { font: '900 12px/1 ' + SANS, flexShrink: 0 } }, '\u2713') : null); };
       const inPlan = (id) => id === curPkg.base || curPkg.addons.includes(id);
       const covered = (id) => pricingCoveredBy(curPkg.base, id) || (inPlan('tfm') && id === 'seasonal') || (inPlan('seasonal') && id === 'tfm');
       const tile = (id) => {
@@ -430,7 +443,7 @@ function viewPricing() {
       };
       return el('div', {},
         mono('Add extras', { size: 9, style: { margin: '16px 0 7px' } }),
-        el('div', { class: 'ps-extras', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: '7px' } }, ...EXTRA_ORDER.map(tile)));
+        el('div', { class: 'ps-extras', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: '7px' } }, ...(_hasBase ? EXTRA_ORDER.map(tile) : []), termiteTile()));
     };
 
     // One-time services (per Isaac, Nov 24): Standard and Loyalty only — D2D / Ⓜ is the customer-facing door view and
@@ -462,11 +475,46 @@ function viewPricing() {
     builder = el('div', { style: { background: C.page, borderRadius: '14px', overflow: 'hidden', border: '1px solid rgba(43,43,41,.18)', boxShadow: '0 18px 40px -28px rgba(0,0,0,.45)' } },
       headWrap,
       el('div', { class: 'ps-body', style: { padding: '14px 22px 20px' } },
-        mono('How often?', { size: 9, style: { marginBottom: '6px' } }),
-        seg,
-        el('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' } }, ...PKGS.map(pkgCard)),
-        extrasRow(),
-        oneTimeRow(),
+        // ── Build a package, step by step (per Isaac, Dec 11 2026, from the mockups: "i like B" … "step 1 should be a
+        // combo then of plan plus frequency", add-ons second with Termite Defense offered there too and greyed out when
+        // it is already the plan, "for all rep types"). One step is open at a time; a finished step folds to a line
+        // with what was picked and a Change link. The cards, the add-on tiles and every price are the ones the sheet
+        // already drew; only where they sit changed.
+        ...(() => {
+          const STEP = Math.min(3, Math.max(1, Number(st.step) || 1));
+          const go = (n) => { st.step = n; rerender(); try { requestAnimationFrame(() => { const t = root.querySelector('[data-ps-step="' + n + '"]'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); } catch (e) { /* stays put */ } };
+          const svcL = (id) => id === 'tfm' ? 'Tick, Flea & Mosquito' : id === 'seasonal' ? 'Seasonal TFM' : ((PRICING_SERVICES[id] || {}).label || id);
+          const planTxt = curPkg ? curPkg.custName + ' · ' + [curPkg.base, ...curPkg.addons].filter(Boolean).map(svcL).join(' + ') : '';
+          const termPlan = !!st.termite && st.termiteVia !== 'addon';
+          const sum1 = [PRICING_FREQ[fiB][1], planTxt || null, termPlan ? 'Termite Defense' : null].filter(Boolean).join(' · ') || 'Nothing picked yet';
+          const extraNames = [...EXTRA_ORDER.filter(id => st.addons[id] && !(curPkg && (id === curPkg.base || curPkg.addons.includes(id)))).map(svcL), (st.termite && !termPlan) ? 'Termite Defense' : null,
+            ...(T.onetime ? PRICING_ONETIME.filter(([id]) => st.onetime[id]).map(([, label]) => label.replace('Tick, Flea, & Mosquito', 'Tick, Flea & Mosquito') + ' (one-time)') : [])].filter(Boolean);
+          const sum2 = extraNames.length ? extraNames.join(', ') : (STEP > 2 ? 'None' : 'Termite, rodent, mole and more');
+          const nextBtn = (txt, n) => el('button', { type: 'button', 'data-ps-next': String(n), onclick: () => go(n), style: { display: 'block', width: '100%', marginTop: '14px', minHeight: '46px', borderRadius: '10px', border: 0, cursor: 'pointer', background: C.orange, color: '#fff', font: '700 14px/1 ' + SANS } }, txt);
+          const stepRow = (n, label, summary, kids, next) => { const open = STEP === n, done = n < STEP;
+            return el('div', { 'data-ps-step': String(n), 'data-open': open ? '1' : '0', style: { borderRadius: '12px', background: open || done ? '#fff' : C.light, border: open ? '2px solid ' + C.orange : '1px solid rgba(43,43,41,.22)', marginBottom: '10px' } },
+              el('button', { type: 'button', onclick: open ? null : () => go(n), 'aria-expanded': open ? 'true' : 'false', title: open ? '' : 'Open this step',
+                style: { display: 'flex', alignItems: 'center', gap: '10px', width: '100%', minHeight: '48px', padding: '10px 14px', background: 'transparent', border: 0, cursor: open ? 'default' : 'pointer', textAlign: 'left', color: C.char } },
+                el('span', { style: { width: '26px', height: '26px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, font: '800 12px/1 ' + SANS,
+                  background: done ? C.char : open ? C.orange : 'transparent', color: done || open ? '#fff' : C.ink2, border: done || open ? '0' : '1.5px solid rgba(43,43,41,.3)' } }, done ? '✓' : String(n)),
+                el('span', { style: { font: '700 15px/1.2 ' + SANS, flexShrink: 0, color: open || done ? C.char : C.ink2 } }, label),
+                el('span', { style: { flex: '1 1 0', minWidth: 0, textAlign: 'right', font: '400 10.5px/1.3 ' + MONO, color: C.ink2, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: '2', WebkitBoxOrient: 'vertical' } }, open ? '' : summary),   // two lines at most, so a phone shows the whole pick
+                done ? el('span', { style: { font: '700 11px/1 ' + SANS, color: C.orange, flexShrink: 0 } }, 'Change') : null),
+              open ? el('div', { style: { padding: '2px 14px 14px' } }, ...kids.filter(Boolean), next || null) : null); };
+          const review = () => el('div', {},
+            ...(q.lines.length ? q.lines.map(l => el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '6px 0', borderBottom: '1px solid rgba(43,43,41,.1)', font: '500 13px/1.3 ' + SANS, color: C.char } },
+              el('span', { style: { minWidth: 0 } }, l.label), el('span', { style: { font: '400 12px/1.3 ' + MONO, flexShrink: 0 } }, l.mo ? money(l.mo) + '/mo' : money(l.init) + ' one-time')))
+              : [el('div', { style: { font: '500 13px/1.4 ' + SANS, color: C.ink2, padding: '6px 0' } }, 'Nothing in this package yet. Pick a plan in step 1.')]),
+            q.lines.length ? el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '10px 0 0', font: '800 14px/1.3 ' + SANS, color: C.char } },
+              el('span', {}, 'Initial ' + money(q.init)), el('span', { style: { font: '500 14px/1.3 ' + MONO } }, money(q.mo) + '/mo' + (q.mo ? ' · ' + perDay(q.mo) : ''))) : null,
+            q.ok ? el('button', { type: 'button', 'data-ps-save': '1', onclick: () => { st.qSaving = true; rerender(); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } },
+              style: { display: 'block', width: '100%', marginTop: '14px', minHeight: '46px', borderRadius: '10px', border: 0, cursor: 'pointer', background: C.orange, color: '#fff', font: '700 14px/1 ' + SANS } }, 'Save quote') : null);
+          return [
+            stepRow(1, 'Pick a plan', sum1, [mono('How often?', { size: 9, style: { margin: '4px 0 6px' } }), seg,
+              el('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' } }, ...PKGS.map(pkgCard))], nextBtn('Next: Add-ons →', 2)),
+            stepRow(2, 'Add-ons', sum2, [extrasRow(), oneTimeRow()], nextBtn('Next: Review →', 3)),
+            stepRow(3, 'Review & save', q.lines.length ? money(q.mo) + '/mo' : '', [review()], null)];
+        })(),
         // No running total and no Show customer button (per Isaac, Nov 23) — the receipt alongside covers it.
         el('div', { style: { height: '4px' } })),
       footer);
@@ -633,7 +681,7 @@ function viewPricing() {
         el('button', { style: { padding: '5px 12px', borderRadius: '999px', border: '1.5px solid ' + C.ink3, background: 'transparent', color: C.char, font: '700 9px/1.2 ' + F, letterSpacing: '.1em', textTransform: 'uppercase', cursor: 'pointer' }, onclick: () => {
           // Reset = the default start (per Isaac, Nov 24): RIDD Package with Pest + Tick, Flea & Mosquito, Bi-Monthly, nothing extra. The tier (and Ⓜ) stays where it is.
           st.pkg = 'homeyard'; st.pk = { home: 'pest', yard: 'tfm', hy: { home: 'pest', yard: 'tfm' } }; st.base = 'pest'; st.addons = { tfm: true }; st.extras = {}; st.onetime = {}; st.termite = false; st.custom = {};
-          st.noPlan = false; st.freq = 'b'; st.customer = 'new'; st.qItems = false; st.qSaving = false; editKey = null; rerender(); } }, 'Reset')),
+          st.noPlan = false; st.freq = 'b'; st.customer = 'new'; st.qItems = false; st.qSaving = false; st.step = 1; st.termiteVia = null; editKey = null; rerender(); } }, 'Reset')),
       strip, itemsToggle, items, saveRow());
 
     const quote = q.empty ? quoteEmpty : quoteFull;

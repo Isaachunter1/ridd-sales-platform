@@ -3137,3 +3137,12 @@ Per Isaac: "yeah make sure we account for daylight savings too."
 - Which DAY a sale belongs to is untouched: it is still the date on FieldRoutes' own clock.
 `app/test/fr-clock.test.js` checks every hour of 2025–2027 against the runtime's America/Los_Angeles rules. Not yet seen on the live board.
 Also noted, per Isaac: an add-on such as German Roach is a ticket item on a base plan, so the app naming the sale "Pest German Roach 4" where FieldRoutes says "Pest 4" is expected.
+
+## 2026-12-11 — Pricing: build a package in three steps
+Per Isaac, from the mockups ("Pricing: build a package" canvas): "i like B"; "step 1 should be a combo then of plan plus frequency"; add-ons second, "termite control can be an add on as well as also on the base plan stage"; "yes gray out plans so they arent selected twice"; "this will be for all rep types once we rebuild it".
+- The price sheet's body is three steps, one open at a time: 1 Pick a plan (How often + the Home / Yard / RIDD Package / Termite Defense cards), 2 Add-ons (the extras, Termite Defense as a tile, and one-time services where the sheet has them), 3 Review & save (the lines, initial, monthly, per day, Save quote). A finished step folds to one line with what was picked and "Change". Next buttons move on; any step header opens that step.
+- Termite Defense in step 2: greyed out as "In plan" when it was picked on its card in step 1 (`st.termiteVia`), otherwise a normal add-on tile.
+- Every sheet (D2D, Standard, Loyalty) and every rep type: it is the same builder.
+- No price, tier, floor, custom-price or quote rule changed: the cards, tiles and `pricingQuote` are the ones the sheet already used. The receipt beside it is unchanged; step 3's Save quote opens the receipt's name box.
+Checked on demo data at 390 and 1400 as admin and as a Sales Rep: stepping 1 → 2 → 3 and back, adding and removing Termite in step 2 ($109 → $138/mo, initial $99 → $498 on Standard), no sideways scroll, no errors. Not checked on live data.
+Also today: today's new-revenue sales in FieldRoutes (6) against the live TV board read at about 12:40 MT: five match to the dollar (#186684, #186245, #186679, #113314, #185760); the sixth, #186040, is the Yelp one hidden by the source setting.
