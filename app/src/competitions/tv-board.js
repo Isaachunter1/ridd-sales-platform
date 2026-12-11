@@ -293,6 +293,12 @@ function openTvBoard() {
     // tile runs on rowsAgent / subsMy; the house rows stay in the revenue.
     const rowsAgent = rows.filter(s => !isHouse(s) && !isAddOnSale(s));
     const subsMy = subs.filter(s => !isHouse(s));
+    // Rec mix counts PestBooker's sales (per Isaac, Dec 11 2026: "pest booker as a sales rep should count toward
+    // recurring mix"). It is a seller, so its recurring and one-time sales both count; the other tiles still leave it
+    // out with the house account, and a 6 Brothers sale stays out whoever sold it.
+    const isPestBooker = (s) => /pest\s*booker/i.test(sellerName(s));
+    const outOfRecMix = (s) => isHouse(s) && !(isPestBooker(s) && !isSixBrothers(s));
+    const recMixAll = rows.filter(s => !outOfRecMix(s) && !isAddOnSale(s) && !isRenewal(s)), recMixSubs = subs.filter(s => !outOfRecMix(s) && !isRenewal(s));
     const subsAcv = subsMy.filter(s => !isRenewal(s));   // ACV (per Isaac): renewals out as well
     // MY % leaves renewals out too (per Isaac, Sep 24) — they show in the
     // drill's Excluded column beside the house account.
@@ -380,12 +386,12 @@ function openTvBoard() {
       avgInitial: (typeof meanInitial === 'function') ? meanInitial(rowsAgent) : (subsMy.length ? subsMy.reduce((a, s) => a + (Number(s.initial_amount) || 0), 0) / subsMy.length : 0),   // same Avg Initial as every board (Oct 28): new sales, one-time in, renewals + house out
       ren, avgMonthly: subsMyNR.length ? subsMyNR.reduce((a, s) => a + (Number(s.monthly_amount) || 0), 0) / subsMyNR.length : 0,   // house account and renewals out
       avgContract: subsAcv.length ? rev(subsAcv) / subsAcv.length : 0,   // recurring NEW subs — house account, one-time and renewals out
-      multiPct: my.length ? multi / my.length * 100 : 0, autoPay: ap, signedPct, recMix: (() => { const nr = rowsAgent.filter(s => !isRenewal(s)); return nr.length ? subsMyNR.length / nr.length * 100 : 0; })(),   /* renewals out (per Isaac, Oct 14) */ reps, offices, latest, goal,
+      multiPct: my.length ? multi / my.length * 100 : 0, autoPay: ap, signedPct, recMix: recMixAll.length ? recMixSubs.length / recMixAll.length * 100 : 0,   /* renewals out (per Isaac, Oct 14) */ reps, offices, latest, goal,
       splits: {
         multi: { yes: subsMyNR.filter(s => (typeof myBucketOf === 'function' ? myBucketOf(s) : null) === 'multi'), no: subsMyNR.filter(s => (typeof myBucketOf === 'function' ? myBucketOf(s) : null) === 'twelve'), excluded: subs.filter(s => isHouse(s) || isRenewal(s)) },
         signed: { yes: sgYes, no: sgNo, excluded: sgExcl },
         autopay: { yes: apPool.filter(s => s._crmAutoPay), no: apPool.filter(s => !s._crmAutoPay), excluded: rows.filter(s => s._crm && (isHouse(s) || isRenewal(s))) },
-        recmix: { yes: subsMyNR, no: rowsAgent.filter(s => isOts(s) && !isRenewal(s)), excluded: rows.filter(s => isHouse(s) || isRenewal(s)) },   // renewals sit in Excluded (per Isaac, Oct 14)
+        recmix: { yes: recMixSubs, no: recMixAll.filter(s => isOts(s)), excluded: rows.filter(s => outOfRecMix(s) || isRenewal(s)) },   // renewals sit in Excluded (per Isaac, Oct 14)
         // Price-point drills (per Isaac): initial ≥ $99 / under, recurring ≥ $59 / under, ACV ≥ $700 / under.
         initial: { yes: subsMy.filter(s => (Number(s.initial_amount) || 0) >= lastResortMin()), no: subsMy.filter(s => (Number(s.initial_amount) || 0) < lastResortMin()), excluded: subs.filter(isHouse) },
         recurring: { yes: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) >= 59), no: subsMyNR.filter(s => (Number(s.monthly_amount) || 0) < 59), excluded: subs.filter(s => isHouse(s) || isRenewal(s)) },
