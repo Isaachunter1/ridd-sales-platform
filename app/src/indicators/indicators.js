@@ -714,10 +714,18 @@ function dashLensPacer(dept) {
         more: paced.length > 5 ? 'All ' + paced.length + ' in the leaderboard below' + (rows.length > paced.length ? ' · ' + (rows.length - paced.length) + ' with no goal yet' : '') : (rows.length > paced.length ? (rows.length - paced.length) + ' rep' + (rows.length - paced.length === 1 ? '' : 's') + ' with no goal yet · Settings → Goals' : '') };
     }
   }
+  // Office Staff, Me: New / Total / Renewal on the same dropdown as the department's pacer (per Isaac, Dec 12 2026).
+  // The rep's goal stays on the revenue it is set against (New for Inside Sales, Total for Loyalty: the Nov 6 rule
+  // above), so that view keeps the goal bar; the other two show the dollars for the range with no goal.
+  const _plain = (key, label, B) => ({ key, label, parts: null, sub: '', actual: B.amt, target: 0, sp: 0, over: false, elapsed: false, need: null, left: null, tip: label + ' in ' + R.label + '. Your goal is set on ' + (_loy ? 'Total' : 'New') + ' Revenue.', hint: '' });
+  const _mePick = v === 'me' && isOffice ? {
+    new: _loy ? _plain('new', 'New Revenue', acc.new) : S,
+    renewal: _plain('renewal', 'Renewal Revenue', acc.renewal),
+    total: _loy ? S : _plain('total', 'Total Revenue', { amt: acc.new.amt + acc.renewal.amt }) } : null;
   const _keep = state.dashDateRange; state.dashDateRange = 'today';
   try {
     const card = pacerCard({ title: v === 'me' ? 'My pace' : team + ' · pace', subtitle: (v === 'me' ? (state.profile && state.profile.full_name ? String(state.profile.full_name).split(' ')[0] : 'Me') : 'My Team') + ' · ' + R.label,
-      rangeLabel: R.label, streams: [S], side,
+      rangeLabel: R.label, streams: [S], side, pickStreams: _mePick, pickDefault: _loy ? 'total' : 'new',
       // Office Staff: no Today / Week / Year buttons on the card; it follows the date range picked at the top of the page (per Isaac, Dec 11 2026).
       rangeToggle: isOffice ? null : (['today', 'this_week', 'this_year'].includes(R.pre) && !_weekOf ? R.pre : (R.pre || null)),
       projection: true, office: isOffice });   // Office Staff: the same layout as the team's Revenue Pacer (per Isaac, Dec 11 2026: "the Me pacer can match the team tab")
@@ -11236,7 +11244,7 @@ function indicatorYoYTrendChart() {
         ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' }
         : { borderColor: 'var(--border-2)', color: 'var(--text)' },
     }, curLab);   // the button IS the current value (per Isaac): "Revenue", "ACV", …
-    return el('div', { class: 'relative inline-flex', title: 'Metric: ' + curLab + ' — tap to change' }, face, selEl);
+    return el('div', { class: 'relative inline-flex yoy-metric', title: 'Metric: ' + curLab + ' — tap to change' }, face, selEl);
   })();
 
   // Years picker — defaults to the CURRENT year only; check other years to
@@ -12019,6 +12027,10 @@ function indicatorYoYTrendChart() {
           ? (_yoyView === 'me' ? (typeof flipLastFirst === 'function' ? flipLastFirst(_yoyMeName) : _yoyMeName) : _yoyViewTeam ? _yoyViewTeam + ' team' : (_yoySelScopes.length === 1 ? _scopeLabelOf(_yoySelScopes[0]) : _yoySelScopes.length + ' lines'))
           : (_yoyViewOpts[0] ? _yoyViewOpts[0][1] : (_yoySelScopes.length === 1 ? _scopeLabelOf(_yoySelScopes[0]) : _yoySelScopes.length + ' lines'))));
 
+  // Phones (per Isaac, Dec 12 2026: "move the compare and new revenue up and then make the search rep bar span the
+  // whole row below. New revenue and compare are different size buttons too"): Compare and the metric share the first
+  // row, the same size, and the rep search has the row under them to itself (styles/app.css, .yoy-ctl-phone).
+  if (_yoyPhone && scopesWrap && scopesWrap.classList) scopesWrap.classList.add('yoy-search');
   return el('div', { class: 'card p-5' },
     // One row (per Isaac, Oct 16): title + whose lines on the left, the metric pinned top-right. With the page lens
     // on Me / My Team the rep search is redundant (the lens already says whose numbers), so it only shows on All.
@@ -12032,7 +12044,7 @@ function indicatorYoYTrendChart() {
         scopesWrap,   // search box first, then the Compare switch (per Isaac, Oct 28)
         // Compare on/off switch (per Isaac, Oct 28): off → the rep search only; on → offices + teams join it.
         scopesWrap ? (() => { const on = _yoyCompareOn();
-          return el('button', { type: 'button', class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-95 whitespace-nowrap inline-flex items-center gap-2',
+          return el('button', { type: 'button', class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-95 whitespace-nowrap inline-flex items-center gap-2 yoy-compare',
             style: { borderColor: on ? 'var(--accent)' : 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
             title: on ? 'Compare is on — pick offices and teams as their own lines. Click to turn off.' : 'Turn on to compare offices and teams as separate lines',
             onclick: () => { state._yoyCompare = !on; state._yoyScopesOpen = !!state._yoyCompare; mountApp(); } },

@@ -180,8 +180,14 @@
     .sales-mode-btn { flex: 1 1 0; }
     .sales-mode-toggle > select { flex: 1 1 auto; min-width: 0; }   /* the Rep type picker fills its phone row (Oct 28) */
     /* Trends controls on their own phone row (Oct 28): the rep search takes the room left beside Compare + metric. */
-    .yoy-ctl-phone > div:first-child { flex: 1 1 auto; min-width: 0; }
+    .yoy-ctl-phone { flex-wrap: wrap; }
+    .yoy-ctl-phone > div:first-child:not(.yoy-search):not(.yoy-metric) { flex: 1 1 auto; min-width: 0; }
     .yoy-ctl-phone > div:first-child input { width: 100%; min-width: 0 !important; }
+    /* Dec 12 2026: Compare and the metric on the first row, the same size; the rep search on a row of its own below. */
+    .yoy-ctl-phone > .yoy-compare, .yoy-ctl-phone > .yoy-metric { order: 1; flex: 0 0 calc(50% - 4px); width: calc(50% - 4px); min-width: 0; box-sizing: border-box; justify-content: center; }
+    .yoy-ctl-phone > .yoy-metric > span { width: 100%; height: 36px; box-sizing: border-box; justify-content: center; }
+    .yoy-ctl-phone > .yoy-search { order: 2; flex: 1 1 100%; min-width: 0; }
+    .yoy-ctl-phone > .yoy-search input { width: 100%; min-width: 0 !important; }
     /* The content column is the horizontal scroller on desktop (wide tables);
        on phones it must never pan — anything wide scrolls inside its own
        .scroll-x. This is the "I can still slightly scroll sideways" fix (Sep 23). */

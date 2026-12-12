@@ -251,7 +251,14 @@ function pacerCard(opts) {
   const wide = (() => { try { return window.matchMedia('(min-width: 900px)').matches; } catch (e) { return false; } })();
   const o = { phone, rangeLabel: opts.rangeLabel, projection: !!opts.projection, office: !!opts.office };   // office = the Office Staff layout; door-to-door, technician and team pacers are unchanged
   let _list = opts.streams || [];
-  if (opts.office && _list.length === 2 && _list[0].key === 'new' && _list[1].key === 'renewal') { const pick = pacerPick();
+  // The Me pacer hands over its three views ready-made (opts.pickStreams: { new, total, renewal }), because a rep has
+  // ONE goal and it belongs to one of them; the same dropdown picks which is shown (per Isaac, Dec 12 2026: "just match
+  // the all pacer with the dropdown so reps can see how they are doing across multiple revenue fronts"). Until the
+  // rep picks, it opens on the view that carries their goal (opts.pickDefault).
+  if (opts.office && opts.pickStreams) { let stored = state._pacerPick; if (!stored) { try { stored = localStorage.getItem('ridd_pacer_pick'); } catch (e) { stored = null; } }
+    const pick = (stored === 'new' || stored === 'total' || stored === 'renewal') ? stored : (opts.pickDefault || pacerPick());
+    o.pick = _pacerPickSelect(pick); _list = [opts.pickStreams[pick] || _list[0]].filter(Boolean); }
+  else if (opts.office && _list.length === 2 && _list[0].key === 'new' && _list[1].key === 'renewal') { const pick = pacerPick();
     o.pick = _pacerPickSelect(pick); _list = [pick === 'total' ? pacerTotalStream(_list[0], _list[1]) : pick === 'renewal' ? _list[1] : _list[0]]; }
   const streams = _list.map(s => _pacerStream(s, o));
   const side = _pacerSide(opts.side, o);

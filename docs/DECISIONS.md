@@ -3364,3 +3364,18 @@ still have the dropdown. if we do that, you can now have the cards fit to their 
 ## 2026-12-12 — Indicators table on phones: the office picker looks like a dropdown
 
 Isaac, on his phone: "can you do a different or just larger font on the dropdown? its kind of hard to tell". The picker in the Indicators table heading was the column name in small heading text with a 9px arrow. It is now a bordered box, 14px bold, with a 12px arrow. Not run in a browser (the demo harness does not load that table).
+
+## 2026-12-12 — More phone fixes from Isaac's walk-through (Trends controls, Me pacer, TV range)
+
+- Trends on phones: Compare and the metric button share the first row at the same size (the metric was a 28px label
+  beside a 36px button), and the rep search has the row below to itself ("move the compare and new revenue up and
+  then make the search rep bar span the whole row below").
+- Me pacer, Office Staff: the New / Total / Renewal dropdown, as on the department's pacer; the "N more at" words and
+  the Behind chip are gone ("just match the all pacer with the dropdown so reps can see how they are doing across
+  multiple revenue fronts"). A rep has one goal, and it stays on the revenue it is set against: New for Inside Sales,
+  Total for Loyalty (Nov 6). That view keeps the goal bar and the year line and is what the card opens on; the other
+  two show the dollars for the range with no goal. NOT decided by Isaac: whether the other views should be measured
+  against a goal too. Checked on demo data as an Inside Sales and a Loyalty rep at 390px.
+- TV Display opens on Today every time it is opened from the menu, whatever it was left on ("TV display should be
+  independent and always default to today when its opened but it DOES have its own date range filter"). The board's
+  range was already its own setting (state._tvRange, not the dashboard's); it kept the last range used in the session.
