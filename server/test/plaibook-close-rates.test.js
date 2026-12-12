@@ -191,7 +191,7 @@ test('callMonths + pullPlaibookCalls: six months, closed months already held are
     if (args.record === 'call' && typeof args.groupBy[0] === 'object') return 'x\n[{"when_hour":"2026-12-04T08:00","answered":55,"calls":75,"notAnswered":20}]';
     if (args.record === 'call') return callsBySource;
     return 'x\n[]'; } };
-  const prev = { months: { '2026-07': { sources: [{ name: 'Old', calls: 1, answered: 1, missed: 0 }] }, '2026-11': { sources: [{ name: 'Stale', calls: 9, answered: 9, missed: 0 }] } } };
+  const prev = { months: { '2026-07': { lines: 'sales', sources: [{ name: 'Old', calls: 1, answered: 1, missed: 0 }] }, '2026-11': { sources: [{ name: 'Stale', calls: 9, answered: 9, missed: 0 }] } } };
   const v = await pullPlaibookCalls(mcp, now, prev, null);
   assert.equal(v.months['2026-07'].sources[0].name, 'Old');                 // closed and held: kept, not read
   assert.equal(seen.some(x => x.endsWith(':2026-07-01')), false);
@@ -200,4 +200,10 @@ test('callMonths + pullPlaibookCalls: six months, closed months already held are
   assert.equal(v.hours.length, 2);
   assert.deepEqual(v.unreturned.week, { start: '2026-11-30', end: '2026-12-06', value: 646 });
   assert.equal(v.errors.filter(e => /calls by queue: boom/.test(e)).length, 5);   // Aug–Dec; July was held
+  // Sales queues only (per Isaac, Dec 12 2026): every call read names the two queues, and a month held from before the rule is read again.
+  const callReads = []; const mcp2 = { call: async (tool, args) => { if (args.record === 'call') callReads.push(args.where); if (tool === 'read_report') return '{"value":1}'; return args.record === 'call' && typeof args.groupBy[0] !== 'object' ? callsBySource : 'x\n[]'; } };
+  const v2 = await pullPlaibookCalls(mcp2, now, { months: { '2026-07': { sources: [{ name: 'Before the rule', calls: 1, answered: 1, missed: 0 }] } } }, null);
+  assert.ok(callReads.length >= 14 && callReads.every(w => w.some(c => c.field === 'queue' && c.in.join('|') === 'Premiere League|Division 1')));
+  assert.equal(v2.months['2026-07'].lines, 'sales'); assert.notEqual(v2.months['2026-07'].sources[0].name, 'Before the rule');
+  assert.deepEqual(v2.queues, ['Premiere League', 'Division 1']);
 });
