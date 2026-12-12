@@ -3415,3 +3415,7 @@ reporting snapshot. He also asked what the first numbers on this card should be;
 ## 2026-12-12 — Marketing tabs on phones
 
 Isaac: "top tabs here on marketing need to be fitted a bit better". Six tabs did not fit across a phone: "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. On a phone the six are one full-width dropdown, like the other tab bars there; desktop keeps the tabs. Checked at 390px on demo data: 348x36 dropdown with all six, switches to Media Plan, no sideways overflow.
+
+## 2026-12-12 — Marketing dashboard on phones: no Revenue per lead tile
+
+Isaac: "on mobile you can hide the revenue per lead card we dont need that one really". Hidden at phone width only (CSS); desktop keeps it. Mockups for a phone layout of the channel metrics table were sent the same day ("Channel metrics on a phone" canvas: A a card per channel, B one measure ranked, C three columns that fit with tap for the rest); nothing built from them yet.
