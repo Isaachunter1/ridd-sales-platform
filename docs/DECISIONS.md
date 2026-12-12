@@ -3232,3 +3232,22 @@ have right now. We are going to transition to this at some point though".
 
 Assumptions to confirm with Isaac: the swap day's own sales count in that swap; one rep up and one down per swap.
 Checked on demo data (format switch, a past swap applied, switch back without an extra swap). Not checked on live.
+
+## 2026-12-11 — Loyalty save rate: a renewal is not a cancel
+
+Javier Baptista asked why RevHawk showed him about 66% for Monday Dec 7 (RIDDMAS Day 1, "Save % > 60%") while the app
+showed 57%. That day he had 12 qualified RevHawk saves and cancelled 9 subscriptions in FieldRoutes: 12 ÷ 21 = 57.1%.
+Two of the nine were old plans closed because the customer renewed (cancellation reasons "Renewal - Outbound" and
+"Renewal - Service Pro Upsell"). Isaac: "yeah that logic is correct renewals do NOT count against their save rate."
+
+- A subscription whose latest FieldRoutes cancellation note has a reason starting "Renewal" is no longer counted as a
+  cancel, in both the by-day figures (RIDDMAS) and the monthly Save % (scorecards).
+  Files: server/services/pay/functions/fetchSaveDays.sql, fetchSaveRates.sql, and their copy in
+  netlify/lib/save-rates.js (the parity test passes).
+- Applies to cancels dated Dec 1 2026 or later. October and November keep the numbers their scorecards were written
+  with (November would otherwise move: for example 17 of Javier's 98 November cancels were renewals). Isaac can ask
+  for earlier months to be restated.
+- "Expired Subscription" cancels still count. RevHawk's own 66.7% equals 12 ÷ 18, which is what leaving out the three
+  expired ones gives, but RevHawk's formula is not documented and Isaac has ruled on renewals only.
+- Checked against RevHawk's data for Dec 7: Javier 12 saves, 7 cancels = 63.2%. The numbers on the board change after
+  this is merged and the hourly save-rate job next runs. Code-owner paths (server/, netlify/): Isaac's review.

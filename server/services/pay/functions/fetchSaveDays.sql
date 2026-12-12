@@ -48,6 +48,17 @@ subs AS (
   FROM {{T:FieldRoutesSubscription}} WHERE TRUE
   QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_subscriptionID ORDER BY updatedAt DESC) = 1
 ),
+-- A subscription cancelled as part of a renewal is not a lost customer, so it is not a cancel (per Isaac, Dec 11 2026:
+-- "renewals do NOT count against their save rate"). It is one whose latest FieldRoutes cancellation note has a reason
+-- starting "Renewal" ("Renewal - Outbound", "Renewal - Service Pro Upsell", ...). From December 2026 on: earlier
+-- months keep the numbers their scorecards were written with.
+renew AS (
+  SELECT CAST(fieldRoutes_referenceID AS STRING) AS sid
+  FROM {{T:FieldRoutesCancellationNote}}
+  WHERE IFNULL(CAST(fieldRoutes_referenceID AS STRING), '') NOT IN ('', '0')
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_referenceID ORDER BY fieldRoutes_dateUpdated DESC, fieldRoutes_date DESC) = 1
+    AND STARTS_WITH(LOWER(TRIM(IFNULL(fieldRoutes_cancellationReason, ''))), 'renewal')
+),
 sday AS (
   SELECT w.emp, s.d, COUNTIF(s.inc) AS saves_in, COUNTIF(NOT s.inc) AS saves_out,
          SUM(IF(s.inc, IFNULL(b.arr, 0), 0)) AS arr_in, SUM(IF(NOT s.inc, IFNULL(b.arr, 0), 0)) AS arr_out,
@@ -62,7 +73,9 @@ cday AS (
          COUNTIF(b.added IS NOT NULL AND IFNULL(b.len, 0) > 0 AND DATE_ADD(b.added, INTERVAL b.len MONTH) > SAFE.PARSE_DATE('%Y-%m-%d', b.cd)) AS cancels_in,
          COUNTIF(NOT (b.added IS NOT NULL AND IFNULL(b.len, 0) > 0 AND DATE_ADD(b.added, INTERVAL b.len MONTH) > SAFE.PARSE_DATE('%Y-%m-%d', b.cd))) AS cancels_out
   FROM subs b JOIN emps e ON e.eid = b.eid
+  LEFT JOIN renew r ON r.sid = b.sid
   WHERE b.cd >= @days_from AND b.cd <= CAST(CURRENT_DATE('America/Denver') AS STRING)
+    AND NOT (r.sid IS NOT NULL AND b.cd >= '2026-12-01')
   GROUP BY 1, 2
 )
 SELECT CAST(COALESCE(s.d, c.d) AS STRING) AS d, COALESCE(s.emp, c.emp) AS rep, s.user_id,
