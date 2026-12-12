@@ -3379,3 +3379,16 @@ Isaac, on his phone: "can you do a different or just larger font on the dropdown
 - TV Display opens on Today every time it is opened from the menu, whatever it was left on ("TV display should be
   independent and always default to today when its opened but it DOES have its own date range filter"). The board's
   range was already its own setting (state._tvRange, not the dashboard's); it kept the last range used in the session.
+
+## 2026-12-12 — Loyalty tab on phones: stages swipe, header reordered
+
+Isaac, from his phone: "on loyalty tab on mobile we need to turn the pipeline stages into a swipe left to right. We
+also need to swap atlanta up above the search bar, have the search bar span the whole row, and then put the branch to
+the right of assign reps button."
+- The pipeline boards (class `renewal-board`: Renewals, and the other Loyalty board that shares it) lay their stages
+  side by side on a phone and swipe left to right, one stage to a screen (88% wide, so the edge of the next stage
+  shows), snapping to each stage. They were stacked. This is the one deliberate exception to "on mobile we shouldnt
+  be able to scroll horizontally": the page itself still does not move sideways.
+- Renewals header on a phone: first row "Reps: … · Assign reps · office picker", then the search across the full row.
+Checked at 390px with a stand-in board (four stages: 329px each, snaps to the second stage, page does not overflow).
+The real Renewals board was NOT rendered here: the demo has no renewals snapshot.

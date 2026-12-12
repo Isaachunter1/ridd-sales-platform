@@ -1581,7 +1581,14 @@ function reportingRenewals(srcRows, opts) {
     return el('div', { class: 'flex flex-col gap-3' },
       // Header is the search, the office picker and who works that office (per Isaac, Dec 1 — today's call count, the
       // eligible/ARR line and Export board came off).
-      el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean)),   // office on the right, Assign reps to its left (per Isaac, Dec 4)
+      // Phones (per Isaac, Dec 12 2026: "swap atlanta up above the search bar, have the search bar span the whole row,
+      // and then put the branch to the right of assign reps button"): who works the office, Assign reps and the office
+      // picker on the first row; the search on a row of its own under it.
+      (() => { let phone = false; try { phone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { phone = false; }
+        if (!phone) return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean));   // office on the right, Assign reps to its left (per Isaac, Dec 4)
+        search.style.width = '100%'; search.style.minWidth = '0'; search.style.boxSizing = 'border-box';
+        return el('div', { class: 'flex flex-col', 'data-renewal-head': 'phone', style: { gap: '8px' } },
+          el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean)), search); })(),
       el('div', { class: 'grid gap-3 renewal-board', style: { gridTemplateColumns: 'repeat(' + STAGES.length + ', minmax(0, 1fr))' } }, ...STAGES.map(column)));
   }
   return el('div', { class: 'flex flex-col gap-4' },
