@@ -3294,3 +3294,21 @@ sold date ("sold date is the day to count it he needed to fix that account").
   account still adds up to the FieldRoutes contract value). The review's add-on floor fix (÷ 12) is dropped: floors
   will compare the stored per-service price once this is in.
 - The manual Commissionable pick fix (stageRules.js) is still held: no ruling yet.
+
+## 2026-12-12 — Pay sheets vs app, pilot (Sean Hernandez, sold Nov 11 – Dec 11) and the service fee on the initial
+
+Isaac shared the Office Staff pay sheets (Drive folder "Pay Sheets": Inside Sales and Loyalty) to migrate onto the app.
+Pilot on one rep's SALES tab, 45 rows, all found in the app: 8 pay on the same amount, 30 have the same contract value
+but a different commissionable amount, 7 differ in contract value. The sheets value every sale and add-on as
+initial + monthly × 11. Repeating causes:
+- $4.87: the sheet pays on the service fee charged on the initial visit; the app pays the fee on the recurring
+  services only (43 of 124 app sales in the window).
+- $220 / $224.87: an add-on with no Commission To pays nobody in the app (Oct 6 ruling); the sheet pays the plan's rep.
+- Upsells: $269 on the sheet ($49 initial + $20 × 11), $240 in the app ($20 × 12; the add-on's initial is never read).
+
+Ruling (Isaac): "we pay the 4.87 currently IF the ticket items are added on the account. If they forget, they dont
+get paid on it." So the fee on the initial visit is paid when the fee item is on the initial ticket, and not otherwise.
+NOT built yet. The sync only knows the initial's extras as one number (contract value − initial − services × recurring),
+which mixes the fee with add-on initial charges, so paying it from that number would be a guess. Both this and the
+add-on formula (initial + recurring × 11) need the initial ticket's own lines read in the sync; to be built together.
+Open: whether an add-on with no Commission To should pay the plan's rep as the sheet does.
