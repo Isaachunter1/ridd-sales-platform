@@ -3312,3 +3312,12 @@ NOT built yet. The sync only knows the initial's extras as one number (contract 
 which mixes the fee with add-on initial charges, so paying it from that number would be a guess. Both this and the
 add-on formula (initial + recurring × 11) need the initial ticket's own lines read in the sync; to be built together.
 Open: whether an add-on with no Commission To should pay the plan's rep as the sheet does.
+
+## 2026-12-12 — Add-on with no Commission To: unchanged
+
+Isaac: "when an add on has no commission to, they wont get paid that pay period. If we eventually fix it, youll need to
+catch that that account has not already received a commission." The Oct 6 ruling stands; no code change. Read in
+netlify/functions/fieldroutes-addons-sync-background.js (not re-tested on live): an add-on assigned later folds into
+the base sale if that sale is still unpaid, otherwise it gets its own upsell row (`lateAssigned`); either way the
+add_ons row carries one `sale_id`, so it is paid once. The pay-sheet match will list the sheet rows that paid a rep on
+an add-on the app credits to nobody.
