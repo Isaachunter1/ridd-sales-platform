@@ -3276,3 +3276,21 @@ commission calculations until I approve the architecture"):
 Also ruled by Isaac the same day: expired-subscription cancels DO count against save rate ("That is a audit task if we
 have those we dont use that cancel reason so if there are some we need to fix those"); RIDDMAS counts a sale on its
 sold date ("sold date is the day to count it he needed to fix that account").
+
+## 2026-12-12 — Isaac's rulings on the held pay items from the Dec 12 review
+
+- One-time services go straight to History when payroll is run, also when FieldRoutes gives no agreement length
+  ("yeah one time services can just go straight to history"). Applied in confirmPayrollRun (sales-queue.js): a sale
+  whose service name starts "One-Time" is treated as one-time even though the sync stored it as 12 months.
+  Not built: charging a one-time service back when its only invoice is refunded ("we could charge it back if you
+  are able to capture that"). That needs refunds read from FieldRoutes payments.
+- Run payroll is NOT limited to sales sold from Jan 1 2027. Isaac runs payroll in the app on Monday Dec 14 and matches
+  it against the Sheets for the same period, then swaps around Jan 1. The double-pay risk at the swap (app run paying
+  an upfront the Sheets already paid) is still open and has to be settled before the first real app run.
+- Backend pay is moving to a monthly payment; Isaac will send the accounts that are pending a backend. Not started.
+- Add-on value is to become initial + recurring × 11, and recurring × 11 when nothing is charged on the initial
+  (replaces "per-service charge × 12", Sep 29). NOT built yet: it changes the sync's account split and the app's
+  add-on value, and one point is open (whether the add-on's initial charge comes out of the base plan's value so the
+  account still adds up to the FieldRoutes contract value). The review's add-on floor fix (÷ 12) is dropped: floors
+  will compare the stored per-service price once this is in.
+- The manual Commissionable pick fix (stageRules.js) is still held: no ruling yet.
