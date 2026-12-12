@@ -19,7 +19,12 @@ const CFG = window.RIDD_CONFIG;
 // 'pricing'. Unset = everything on (RIDD). A switched-off feature drops out of
 // the nav and sub-tab bars; nothing else about it changes.
 const RIDD_FEATURE_KEYS = ['pay', 'competitions', 'hall_of_fame', 'scorecards', 'calendar', 'pricing'];
+// Switched off in the app itself, whatever the deployment's config says. Pricing (per Isaac, Dec 12 2026: "just get rid
+// of the pricing tab for now on the app we dont need it for now we have it built elsewhere"): the tab leaves the nav for
+// every role; its code and saved pricing settings stay, so taking 'pricing' out of this list brings it back as it was.
+const RIDD_FEATURES_OFF = ['pricing'];
 function featureOn(key) {
+  if (RIDD_FEATURES_OFF.includes(key)) return false;
   const f = CFG && CFG.FEATURES;
   if (f == null) return true;
   if (Array.isArray(f)) return f.includes(key);

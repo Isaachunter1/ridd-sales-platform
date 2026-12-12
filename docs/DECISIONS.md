@@ -3467,3 +3467,6 @@ Scorecard: the score is large in the display face; the lock is a quiet line, not
 
 ## 2026-12-12 — RIDDMAS day-by-day table: Day 6 column said "RIDD Package"
 Per Isaac ("daily targets and the days below dont match?"). Day 6 was changed to "2 add-ons" on Dec 10 in the rule and in the Daily targets list, but the short label over the day-by-day table's Day 6 column was missed and still read "RIDD Package". The label now reads "2 add-ons". Scoring was already on the add-ons rule; only the heading was wrong.
+
+## 2026-12-12 — Pricing tab switched off
+Per Isaac ("honestly just get rid of the pricing tab for now on the app we dont need it for now we have it built elsewhere"). The Pricing tab is off for every role through the app's own feature switch (RIDD_FEATURES_OFF in core/config.js). Its code, its permission row and any saved pricing settings are untouched; removing 'pricing' from that list brings the tab back exactly as it was.
