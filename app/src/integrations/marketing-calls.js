@@ -107,7 +107,7 @@ function mktgCallsView() {
   const tot = rows.reduce((t, r) => { t.calls += r.calls; t.answered += r.answered; t.missed += r.missed; return t; }, { calls: 0, answered: 0, missed: 0 });
   const speed = fold((M.speed || []).filter(keep), ['leads', 'contacted', 'timed', 'within5', 'within60']), funnel = fold((M.funnel || []).filter(keep), ['leads', 'qualified', 'sold', 'revenue']);
   const sp = speed.reduce((t, r) => { t.leads += r.leads; t.contacted += r.contacted; t.timed += r.timed; t.w5 += r.within5; t.w60 += r.within60; return t; }, { leads: 0, contacted: 0, timed: 0, w5: 0, w60: 0 });
-  const G = '#15803D', RD = '#DC2626', AM = '#B45309';
+  const G = '#5F6C5B', RD = '#DC2626', AM = '#A9441F';
   const tone = (a, b, good, ok) => b > 0 ? (a / b >= good ? G : a / b >= ok ? AM : RD) : undefined;
   // ── Header ──
   const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([v, l, tip]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold', title: tip || '', style: cur === v ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { set(v); mountApp(); } }, l)));

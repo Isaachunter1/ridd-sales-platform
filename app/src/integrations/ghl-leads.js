@@ -312,13 +312,13 @@ function reportingFrSourcesPanel() {
     el('div', { class: 'flex items-center gap-3 flex-wrap mb-2' },
       el('div', { class: 'text-sm font-bold' }, 'FieldRoutes sources → channel'),
       el('div', { class: 'text-[11px] flex-1', style: muted }, 'The source on a FieldRoutes account decides which channel its sale counts under on Marketing → Metrics; the GoHighLevel label decides the lead. Department: only Office Staff sources show as channels on Marketing. Point both at the same channel name and the channel’s close rate, CAC and return line up. Auto uses the same rules as the GoHighLevel list; pick a channel to override.')),
-    el('div', { class: 'text-[11px] mb-2' }, list.length + ' sources · ' + (unmatched.length ? el('span', { style: { color: '#B45309', fontWeight: '600' } }, unmatched.length + ' with Office Staff sales this year but no GoHighLevel label on the same channel: ' + unmatched.slice(0, 6).map(x => x.src).join(', ') + (unmatched.length > 6 ? '…' : '')).textContent : 'every source with Office Staff sales this year has GoHighLevel labels on its channel')),
+    el('div', { class: 'text-[11px] mb-2' }, list.length + ' sources · ' + (unmatched.length ? el('span', { style: { color: '#A9441F', fontWeight: '600' } }, unmatched.length + ' with Office Staff sales this year but no GoHighLevel label on the same channel: ' + unmatched.slice(0, 6).map(x => x.src).join(', ') + (unmatched.length > 6 ? '…' : '')).textContent : 'every source with Office Staff sales this year has GoHighLevel labels on its channel')),
     el('button', { class: 'text-[11px] font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._frCfgOpen = !open; mountApp(); } }, (open ? 'Hide' : 'Show') + ' the ' + list.length + ' sources'),
     open ? el('div', { class: 'scroll-x mt-2' }, el('table', { class: 'w-full text-[11px]' },
       el('thead', {}, el('tr', {}, th('FieldRoutes source'), th('Class'), th('Sales ' + y), th('Office Staff'), th('Department'), th('Channel'), th('GoHighLevel labels on this channel'))),
       el('tbody', {}, ...list.map(x => { const ch = frChannelOf(x.src); const g = ghlByCh.get(ch) || []; return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         td(x.src, { fontWeight: '600' }), td(x.renewal ? (typeof reportingSourceClass === 'function' ? reportingSourceClass(x.src) : 'renewal') : 'new', x.renewal ? muted : null), td(x.cnt.n.toLocaleString()), td(x.cnt.office.toLocaleString()), td(deptSel(x)), td(sel(x)),
-        td(g.length ? g.slice(0, 4).join(', ') + (g.length > 4 ? ' +' + (g.length - 4) : '') : (x.renewal ? '—' : 'none'), g.length ? muted : x.renewal ? muted : { color: '#B45309', fontWeight: '600' })); })))) : null);
+        td(g.length ? g.slice(0, 4).join(', ') + (g.length > 4 ? ' +' + (g.length - 4) : '') : (x.renewal ? '—' : 'none'), g.length ? muted : x.renewal ? muted : { color: '#A9441F', fontWeight: '600' })); })))) : null);
 }
 
 // Scroll one way at a time (per Isaac, Nov 19 — "I should only be able to slide horizontal or vertical"): a trackpad

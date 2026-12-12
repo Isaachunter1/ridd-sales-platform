@@ -209,7 +209,7 @@ function openMktgProviderDrill(provider, list, year) {
     const lab = (t) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold mt-3 mb-1', style: { color: 'var(--text-subtle)' } }, t);
     const th = (t) => el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
     const td = (t, o = {}) => el('td', { class: 'px-3 py-1.5 whitespace-nowrap' + (o.bold ? ' font-semibold' : ''), style: { color: o.color } }, t);
-    const stCol = (s) => s === 'Won' ? '#15803D' : s === 'Lost' || s === 'Abandoned' ? '#B91C1C' : s === 'No opportunity' ? 'var(--text-subtle)' : undefined;
+    const stCol = (s) => s === 'Won' ? '#5F6C5B' : s === 'Lost' || s === 'Abandoned' ? '#DC2626' : s === 'No opportunity' ? 'var(--text-subtle)' : undefined;
     body.replaceChildren(...[
       el('div', { class: 'px-6 pb-4' },
         lab('Outcome in FieldRoutes (this is what the conversion rate counts)'),
@@ -222,7 +222,7 @@ function openMktgProviderDrill(provider, list, year) {
         el('thead', {}, el('tr', {}, ...['Lead date', 'Phone', 'Email', 'GoHighLevel source', 'Credited by', 'GHL status', 'GHL stage', 'FieldRoutes sale', 'Sold', 'Service', 'Account'].map(th))),
         el('tbody', {}, ...shown.slice(0, SHOW).map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           td(r.d), td(r.phone ? r.phone.replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') : ''), td(r.email), td(r.own), td(r.how), td(r.status, { bold: true, color: stCol(r.status) }), td(r.stage),
-          td(r.converted ? (r.cust || 'Yes') : 'No', { bold: r.converted, color: r.converted ? '#15803D' : 'var(--text-subtle)' }), td(r.sold), td(r.svc), td(r.subStatus)))))),
+          td(r.converted ? (r.cust || 'Yes') : 'No', { bold: r.converted, color: r.converted ? '#5F6C5B' : 'var(--text-subtle)' }), td(r.sold), td(r.svc), td(r.subStatus)))))),
       shown.length > SHOW ? el('div', { class: 'px-6 py-2 text-[11px]', style: { color: 'var(--text-muted)' } }, 'Showing the newest ' + SHOW + ' of ' + fmt.int(shown.length) + '. Export for all of them.') : null].filter(Boolean));
   };
   const exportCsv = () => { const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
@@ -344,7 +344,7 @@ function mktgZipFixTask(opts) {
     n ? el('div', { class: 'scroll-x', style: { maxHeight: '50vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Customer'), th('Name'), th('ZIP'), th('State'), th('Office in CRM'), th('ZIP market'), th('Fix'))),
       el('tbody', {}, ...rows.slice(0, 500).map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        td('#' + r.id, { fontWeight: '700' }), td(r.name), td(r.zip), td(r.state), td(r.office), td(r.fix, { fontWeight: '600' }), td(r.issues.join(' · '), { color: '#B91C1C', whiteSpace: 'normal', minWidth: '260px' })))))) : null);
+        td('#' + r.id, { fontWeight: '700' }), td(r.name), td(r.zip), td(r.state), td(r.office), td(r.fix, { fontWeight: '600' }), td(r.issues.join(' · '), { color: '#DC2626', whiteSpace: 'normal', minWidth: '260px' })))))) : null);
   if (opts.embed) return table;
   return el('div', { class: 'card overflow-hidden' },
     el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._mktZipFixOpen = !open; mountApp(); } },

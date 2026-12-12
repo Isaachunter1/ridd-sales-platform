@@ -340,7 +340,7 @@ const ATTR_STATUS = {
   correct:    ['Sourced correctly', 'var(--ok)'],
   nosource:   ['No source — set it', '#DC2626'],
   missourced: ['Mis-sourced — change it', '#DC2626'],
-  otherwon:   ['Credit to another provider (last touch)', '#B45309'],
+  otherwon:   ['Credit to another provider (last touch)', '#A9441F'],
   existing:   ['Already a customer', 'var(--text-muted)'],
   nosale:     ['In CRM, no new sale', 'var(--text-muted)'],
   nomatch:    ['Not in CRM', 'var(--text-muted)'],
@@ -348,7 +348,7 @@ const ATTR_STATUS = {
   kept:       ['Protected source — kept', 'var(--text-muted)'],
   booked:     ['Booked online by the customer — kept', 'var(--text-muted)'],
   d2d:        ['Door to Door in CRM — kept', 'var(--text-muted)'],
-  noghl:      ['Not in GoHighLevel', '#B45309'],
+  noghl:      ['Not in GoHighLevel', '#A9441F'],
 };
 // A fix = a lead proves the source, OR a paid source with no lead anywhere in GoHighLevel / the reports
 // (per Isaac: reps ask on inbound calls and pick a channel — with no lead behind it, it is Organic).
@@ -459,7 +459,7 @@ function _attrTrailNode(l, cols) {
   return el('tr', { 'data-attr-trail': '1' }, el('td', { colspan: String(cols), class: 'px-4 py-3', style: { background: 'var(--border-2)' } },
     el('div', { class: 'text-[11px] font-bold mb-1' }, 'Paper trail · ' + ev.length + ' record' + (ev.length === 1 ? '' : 's')),
     el('div', { class: 'text-[11px] mb-2', style: muted }, verdict),
-    (l.sale && l.winner && !ev.some(e => e.kind === 'lead' && (e.ch === reportingSourceOf(l.sale) || (typeof reportingProviderOf === 'function' && e.ch === reportingProviderOf(reportingSourceOf(l.sale)))))) ? el('div', { class: 'text-[11px] mb-2', style: { color: '#B45309', fontWeight: '600' } }, 'No ' + reportingSourceOf(l.sale) + ' lead on file for this person — that source was only typed on the sale.') : null,
+    (l.sale && l.winner && !ev.some(e => e.kind === 'lead' && (e.ch === reportingSourceOf(l.sale) || (typeof reportingProviderOf === 'function' && e.ch === reportingProviderOf(reportingSourceOf(l.sale)))))) ? el('div', { class: 'text-[11px] mb-2', style: { color: '#A9441F', fontWeight: '600' } }, 'No ' + reportingSourceOf(l.sale) + ' lead on file for this person — that source was only typed on the sale.') : null,
     ev.length ? el('table', { class: 'text-[11px]' },
       el('thead', {}, el('tr', {}, ...['Date', 'Time', 'Lead channel', 'From', 'Detail', ''].map(h => el('th', { class: 'px-2 py-1 text-left text-[9px] uppercase tracking-wider font-semibold', style: muted }, h)))),
       el('tbody', {}, ...ev.map(e => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
@@ -719,8 +719,8 @@ function mktgAttributionView() {
   const tilesMore = moreOpen ? el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' } },
     tile('done', 'Marked done · waiting on sync', doneN),
     tile('all', 'Leads', inProv.filter(l => l.status !== 'toorganic').length),
-    tile('otherwon', 'Last touch elsewhere', count('otherwon'), '#B45309'),
-    inProv.some(l => l.inGhl != null) ? tile('noghl', 'Not in GoHighLevel', inProv.filter(l => l.inGhl === false).length, '#B45309') : null,
+    tile('otherwon', 'Last touch elsewhere', count('otherwon'), '#A9441F'),
+    inProv.some(l => l.inGhl != null) ? tile('noghl', 'Not in GoHighLevel', inProv.filter(l => l.inGhl === false).length, '#A9441F') : null,
     tile('d2d', 'Door to Door (kept)', inProv.filter(l => l.status === 'd2d').length),
     tile('kept', 'Protected source (kept)', inProv.filter(l => l.status === 'kept').length),
     tile('booked', 'Booked online (kept)', inProv.filter(l => l.status === 'booked').length),
@@ -751,7 +751,7 @@ function mktgAttributionView() {
         td(l.status === 'toorganic' ? l.why : l.matchHow), el('td', { class: 'px-2 py-1.5 whitespace-nowrap' }, el('button', { class: 'underline', style: { color: 'var(--accent)', minHeight: '24px' }, title: 'Show every record we have for this person',
           onclick: () => { const nx = tr.nextSibling; if (nx && nx.getAttribute && nx.getAttribute('data-attr-trail')) { nx.remove(); return; } tr.after(_attrTrailNode(l, 15)); } },
           ((l.touches || []).length ? l.touches.join(', ') : 'view') + ' ▾')),
-        td(l.via === 'ghl' ? 'GoHighLevel' : l.via === 'file' ? 'Report' : null), td(l.sale && l.isWinner && l.rule ? l.rule : null, l.rule && l.rule !== 'last touch' ? { color: '#B45309', fontWeight: '600' } : {}),
+        td(l.via === 'ghl' ? 'GoHighLevel' : l.via === 'file' ? 'Report' : null), td(l.sale && l.isWinner && l.rule ? l.rule : null, l.rule && l.rule !== 'last touch' ? { color: '#A9441F', fontWeight: '600' } : {}),
         td((ATTR_STATUS[l.status] || [l.status])[0] + (l.dupe ? ' (repeat lead)' : ''), { color: (ATTR_STATUS[l.status] || [])[1] || 'var(--text)', fontWeight: '600' })); return tr; })))) :
       el('div', { class: 'px-4 py-6 text-[11px] text-center', style: muted }, stFilter === 'fix' ? (range === 'all' ? 'Nothing to change — every credited sale is sourced correctly.' : 'Nothing to change for sales in this window. Switch to “All” above for the backlog.') : 'No rows.'),
     list.length > shown.length ? el('button', { class: 'w-full px-4 py-2 text-[11px] font-semibold border-t', style: { borderColor: 'var(--border)', color: 'var(--accent)' }, onclick: () => { state._attrMore = true; mountApp(); } }, 'Show all ' + list.length.toLocaleString()) : null);

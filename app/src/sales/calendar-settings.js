@@ -111,7 +111,7 @@ function viewCalendarSettings(opts) {
         ...days.map(d => { const hol = companyHolidayFor(isoDate(d)); return el('th', { class: 'px-1 font-semibold text-center whitespace-nowrap', title: hol || '' }, dayNames[d.getDay()] + ' ' + (d.getMonth() + 1) + '/' + d.getDate() + (hol ? ' 🎉' : '')); }),
         el('th', { class: 'px-2 font-semibold text-right' }, 'Hrs'), el('th', {}))),
       el('tbody', {}, ...teamRows))),
-    strays.length ? el('div', { class: 'rounded-xl border p-3 flex flex-col gap-1.5', style: { borderColor: 'rgba(217,119,6,.45)', background: 'rgba(217,119,6,.06)' } },
+    strays.length ? el('div', { class: 'rounded-xl border p-3 flex flex-col gap-1.5', style: { borderColor: 'rgba(169,68,31,.45)', background: 'rgba(169,68,31,.06)' } },
       el('div', { class: 'text-[12px] font-bold' }, '⚠ On the calendar but not on this list'),
       el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'These people have upcoming shifts but aren’t active office staff (inactive, a different user type, or no longer in the app). Keep them on the calendar or remove them and their shifts.'),
       ...strays.map(p => { const n = (state.shifts || []).filter(s => s.rep_id === p.id && s.date >= _t0iso).length;

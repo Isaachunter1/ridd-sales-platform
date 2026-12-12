@@ -386,7 +386,7 @@ function mktgSpendQboView() {
     const ls = A.lines.filter(L => (L.prov || '') === p && L.prov !== SPQ_SKIP);
     const amt = ls.reduce((a, L) => a + L.amt, 0), isOpen = !p || open[p];
     return [el('tr', { class: 'border-t cursor-pointer', style: { borderColor: 'var(--border)', background: p ? '' : 'rgba(220,38,38,.06)' }, onclick: () => { state._spqOpen = Object.assign({}, open, { [p]: !open[p] }); mountApp(); } },
-      td((isOpen ? '▾ ' : '▸ ') + (spqLabel(p) || 'Needs a provider'), { fontWeight: '700', color: p ? undefined : '#B91C1C' }), td(fmt.int(ls.length) + ' line' + (ls.length === 1 ? '' : 's'), muted), td(usd(amt), { fontWeight: '700' }, true), td(p ? (A.byProv[p] || {}).how : 'Pick once — remembered for every month', muted)),
+      td((isOpen ? '▾ ' : '▸ ') + (spqLabel(p) || 'Needs a provider'), { fontWeight: '700', color: p ? undefined : '#DC2626' }), td(fmt.int(ls.length) + ' line' + (ls.length === 1 ? '' : 's'), muted), td(usd(amt), { fontWeight: '700' }, true), td(p ? (A.byProv[p] || {}).how : 'Pick once — remembered for every month', muted)),
       ...(isOpen ? ls.sort((a, b) => b.amt - a.amt).map(L => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', fontSize: '11px' } },
         td('    ' + ym.slice(5) + '/' + L.day + ' · ' + (L.payee || '—'), { paddingLeft: '28px' }), td(L.memo, Object.assign({}, muted, { maxWidth: '360px', overflow: 'hidden', textOverflow: 'ellipsis' })), td(usd(L.amt), null, true),
         el('td', { class: 'px-3 py-1' }, admin ? provPick(L) : (spqLabel(L.prov) || '—'), L.how && L.how !== 'your pick' ? el('span', { class: 'ml-2 text-[10px]', style: muted }, L.how) : null))) : [])];
@@ -395,7 +395,7 @@ function mktgSpendQboView() {
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, '1 · QuickBooks lines → provider'),
         el('div', { class: 'text-[11px] mt-0.5', style: muted }, fmt.int(A.lines.length) + ' Advertising & Marketing expense lines · ' + usd(A.total) + (A.skipped ? ' · ' + usd(A.skipped) + ' left out as not marketing' : '') + '. Google charges are matched to their Ads account by the card’s last four, which separates PPC from Local Services.')),
-      unl.length ? el('span', { class: 'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' } }, unl.length + ' to place · ' + usd(A.unassigned)) : el('span', { class: 'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold', style: { background: 'rgba(95,108,91,.16)', color: '#5F6C5B' } }, '✓ every line has a provider')),
+      unl.length ? el('span', { class: 'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold', style: { background: 'rgba(220,38,38,.10)', color: '#DC2626' } }, unl.length + ' to place · ' + usd(A.unassigned)) : el('span', { class: 'ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold', style: { background: 'rgba(95,108,91,.16)', color: '#5F6C5B' } }, '✓ every line has a provider')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Provider'), th('Lines'), th('QuickBooks', true), th('How'))), el('tbody', {}, ...provRows))));
 
@@ -421,15 +421,15 @@ function mktgSpendQboView() {
       el('thead', {}, el('tr', {}, th('Office'), ...provs.map(p => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-right align-top', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, el('div', {}, spqLabel(p)), admin && p !== SPQ_TOOLS ? el('div', { class: 'mt-1' }, methodSel(p)) : el('div', { class: 'mt-1 text-[9px] normal-case tracking-normal' }, p === SPQ_TOOLS ? 'pro rata to media' : ''))), th('Total', true), bookedTot ? th('Booked in QBO', true) : null)),
       el('tbody', {}, ...offices.map(b => { const t = offTot(b), bk = A.booked[b] || 0;
         return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(_mktgTC(b), { fontWeight: '700' }), ...provs.map(p => td((A.cells[p] || {})[b] ? usd(A.cells[p][b]) : '—', null, true)), td(usd(t), { fontWeight: '700' }, true),
-          bookedTot ? td(usd(bk), Math.abs(bk - t) > 1 ? { color: '#B45309', fontWeight: '600' } : muted, true) : null); }),
+          bookedTot ? td(usd(bk), Math.abs(bk - t) > 1 ? { color: '#A9441F', fontWeight: '600' } : muted, true) : null); }),
         el('tr', { style: { borderTop: '2px solid var(--text)' } }, td('Total', { fontWeight: '700' }), ...provs.map(p => td(usd(A.byProv[p].amt), { fontWeight: '700' }, true)), td(usd(allocTot), { fontWeight: '800' }, true), bookedTot ? td(usd(bookedTot), { fontWeight: '700' }, true) : null)))),
-    A.unassigned ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#B91C1C', fontWeight: '600' } }, usd(A.unassigned) + ' of QuickBooks lines have no provider yet, so they aren’t in the table — place them in step 1.') : null,
-    bookedTot && Math.abs(bookedTot - allocTot) > 1 ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#B45309' } }, 'Booked to the office accounts: ' + usd(bookedTot) + ' vs ' + usd(allocTot) + ' allocated here. Orange offices differ by more than $1 — the journal entry should match this table.') : null);
+    A.unassigned ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#DC2626', fontWeight: '600' } }, usd(A.unassigned) + ' of QuickBooks lines have no provider yet, so they aren’t in the table — place them in step 1.') : null,
+    bookedTot && Math.abs(bookedTot - allocTot) > 1 ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#A9441F' } }, 'Booked to the office accounts: ' + usd(bookedTot) + ' vs ' + usd(allocTot) + ' allocated here. Orange offices differ by more than $1 — the journal entry should match this table.') : null);
 
   // 3 · Platform campaigns with no office (they can't help split their provider's dollars until they have one).
   const openCamps = (A.AD.open || []).filter(x => provs.includes(x.prov));
   const campCard = openCamps.length ? el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold', style: { color: '#B91C1C' } }, '3 · Platform campaigns with no office · ' + usd(openCamps.reduce((a, x) => a + x.spend, 0))),
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold', style: { color: '#DC2626' } }, '3 · Platform campaigns with no office · ' + usd(openCamps.reduce((a, x) => a + x.spend, 0))),
       el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'These campaigns’ platform spend is left out of the split above until they have an office (remembered for every month). Google campaigns that span offices split themselves by the searchers’ metro.')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Provider'), th('Account'), th('Campaign'), th('Platform spend', true), th('Office'))),
@@ -445,7 +445,7 @@ function mktgSpendQboView() {
   // does not have yet. Both sit right under the header.
   const Q = spqSplitQuality(ym), usd0 = (v) => '$' + Math.round(v || 0).toLocaleString('en-US');
   const qualityCard = Q && Q.total > 0 ? (() => {
-    const KIND = [['exact', 'Split by real data', '#15803D'], ['estimated', 'Estimated split', '#B45309'], ['agency', 'Agency, follows the media', '#5F6C5B'], ['waiting', 'Waiting on a report', '#DC2626'], ['unassigned', 'No vendor yet', '#DC2626']];
+    const KIND = [['exact', 'Split by real data', '#5F6C5B'], ['estimated', 'Estimated split', '#A9441F'], ['agency', 'Agency, follows the media', '#8E9C8A'], ['waiting', 'Waiting on a report', '#DC2626'], ['unassigned', 'No vendor yet', '#DC2626']];
     const pc = (v) => Math.round(v / Q.total * 100) + '%';
     const fix = Q.rows.filter(r => r.kind !== 'exact' && r.kind !== 'agency');
     return el('div', { class: 'card px-5 py-3 flex flex-col gap-2' },
@@ -454,13 +454,13 @@ function mktgSpendQboView() {
       el('div', { class: 'flex rounded-md overflow-hidden', style: { height: '10px', background: 'var(--card-2)' } }, ...KIND.filter(k => Q[k[0]] > 0).map(k => el('div', { title: k[1] + ': ' + usd0(Q[k[0]]) + ' (' + pc(Q[k[0]]) + ')', style: { width: (Q[k[0]] / Q.total * 100) + '%', background: k[2] } }))),
       el('div', { class: 'flex gap-x-4 gap-y-1 flex-wrap text-[11px] tabular-nums' }, ...KIND.filter(k => Q[k[0]] > 0).map(k => el('span', {}, el('span', { style: { color: k[2], fontWeight: '900' } }, '● '), k[1] + ' ', el('b', {}, pc(Q[k[0]])), ' · ' + usd0(Q[k[0]])))),
       fix.length ? el('div', { class: 'flex flex-col text-[11px]', style: { gap: '2px' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'To tighten it, biggest first'),
-        ...fix.slice(0, 8).map(r => el('div', {}, el('b', {}, r.prov), ' · ' + usd0(r.amt) + ' · ', el('span', { style: muted }, r.kind === 'estimated' ? r.how + '. Upload its breakout by office below, or pin how it splits' : r.how)))) : el('div', { class: 'text-[11px] font-semibold', style: { color: '#15803D' } }, 'Every channel is split by real data this month.'));
+        ...fix.slice(0, 8).map(r => el('div', {}, el('b', {}, r.prov), ' · ' + usd0(r.amt) + ' · ', el('span', { style: muted }, r.kind === 'estimated' ? r.how + '. Upload its breakout by office below, or pin how it splits' : r.how)))) : el('div', { class: 'text-[11px] font-semibold', style: { color: '#5F6C5B' } }, 'Every channel is split by real data this month.'));
   })() : null;
   const PA = spqPlatformAhead(ym);
   const aheadCard = PA && PA.ahead >= 1 ? el('div', { class: 'card px-5 py-3 flex flex-col gap-1' },
     el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Spent on the platforms, not in QuickBooks yet'), el('span', { class: 'text-sm font-black tabular-nums' }, usd0(PA.ahead)),
       el('span', { class: 'text-[11px]', style: muted }, 'Google and Facebook only: no other channel reports its own spend. ' + reportingMonthLbl(PA.prev) + ' and ' + reportingMonthLbl(PA.ym) + ' together, since a charge often posts the month after. Not added into any total.')),
-    el('div', { class: 'flex flex-wrap text-[11px] tabular-nums', style: { columnGap: '20px', rowGap: '4px' } }, ...PA.rows.map(r => el('span', {}, el('b', {}, r.prov), ' platform ' + usd0(r.plat) + ' · QuickBooks ' + usd0(r.qbo) + (r.ahead >= 1 ? ' · ' : ''), r.ahead >= 1 ? el('b', { style: { color: '#B45309' } }, usd0(r.ahead) + ' to come') : null)))) : null;
+    el('div', { class: 'flex flex-wrap text-[11px] tabular-nums', style: { columnGap: '20px', rowGap: '4px' } }, ...PA.rows.map(r => el('span', {}, el('b', {}, r.prov), ' platform ' + usd0(r.plat) + ' · QuickBooks ' + usd0(r.qbo) + (r.ahead >= 1 ? ' · ' : ''), r.ahead >= 1 ? el('b', { style: { color: '#A9441F' } }, usd0(r.ahead) + ' to come') : null)))) : null;
   return el('div', { class: 'flex flex-col gap-4' },
     head(usd(A.total) + ' of Advertising & Marketing in QuickBooks for ' + reportingMonthLbl(ym) + ' · ' + provs.length + ' providers · ' + offices.length + ' offices'),
     ...[aheadCard, qualityCard, linesCard, tableCard, campCard, up].filter(Boolean));

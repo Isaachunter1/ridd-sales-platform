@@ -470,8 +470,8 @@ function reportingOverview() {
   // series that was clicked, switches without closing.
   const openPulseDayDrill = (dayLabel, longDate, sets, initialKind) => {
     const KINDS = {
-      sold: { label: 'Sold',     unit: 'contract value', col: 'Sold', color: '#16A34A', valOf: (r) => Number(r.subscription_contract_value) || 0, extra: 'Sold by \u00b7 D2D / Office / Tech' },
-      svc:  { label: 'Serviced', unit: 'ARR',            col: 'ARR',  color: '#2F5D62',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Sold by \u00b7 D2D / Office / Tech' },
+      sold: { label: 'Sold',     unit: 'contract value', col: 'Sold', color: '#5F6C5B', valOf: (r) => Number(r.subscription_contract_value) || 0, extra: 'Sold by \u00b7 D2D / Office / Tech' },
+      svc:  { label: 'Serviced', unit: 'ARR',            col: 'ARR',  color: '#5F6C5B',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Sold by \u00b7 D2D / Office / Tech' },
       cxl:  { label: 'Churned',  unit: 'ARR',            col: 'ARR',  color: '#DC2626',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Top reason' },
     };
     const totalOf = (k) => (sets[k] || []).reduce((a, r) => a + KINDS[k].valOf(r), 0);
@@ -489,7 +489,7 @@ function reportingOverview() {
     const top = (m) => { let k = null, n = 0; for (const [kk, v] of m) if (v > n) { k = kk; n = v; } return k ? k + ' (' + n + ')' : '—'; };
     // Who sold the accounts (per Isaac): share of accounts by seller type —
     // Sales Rep (D2D) / Office Staff / Technician — as a 3-segment bar + %.
-    const TYPE_COLORS = { 'Sales Rep': '#DF643A', 'Office Staff': '#5F6C5B', 'Technician': '#2F5D62' };
+    const TYPE_COLORS = { 'Sales Rep': '#DF643A', 'Office Staff': '#5F6C5B', 'Technician': '#8E9C8A' };
     const TYPE_SHORT = { 'Sales Rep': 'D2D', 'Office Staff': 'Office', 'Technician': 'Tech' };
     const typeMix = (rows) => {
       const n = rows.length; if (!n) return el('span', { style: { color: 'var(--text-subtle)' } }, '\u2014');
@@ -543,7 +543,7 @@ function reportingOverview() {
       const net = totalOf('svc') - totalOf('cxl');
       const netTile = el('div', { class: 'text-left rounded-lg px-3 py-2 flex-1', style: { minWidth: '140px', border: '1px dashed var(--border-2)' }, title: 'ARR that started service today minus ARR that cancelled today' },
         el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Net ARR · serviced − churned'),
-        el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: { color: net >= 0 ? '#16A34A' : '#DC2626' } }, (net < 0 ? '−' : '+') + fmt.usd0(Math.abs(net))),
+        el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: { color: net >= 0 ? '#5F6C5B' : '#DC2626' } }, (net < 0 ? '−' : '+') + fmt.usd0(Math.abs(net))),
         el('div', { class: 'text-[10px] text-muted-' }, 'for the day'));
       // Churn view (per Isaac): WHERE the churn came from — reason, lead
       // source and service — plus the accounts themselves, right here.
@@ -690,7 +690,7 @@ function reportingOverview() {
     const cvsWrap = el('div', { style: { position: 'relative', height: '260px', width: '100%' } }, el('canvas', { id }));
     const isDark = state.theme === 'dark';
     // Sold is a positive number, so it reads green (per Isaac); serviced is the deep teal so the two don't blur.
-    const C = { sold: '#16A34A', svc: '#2F5D62', cxl: '#DC2626' };
+    const C = { sold: '#5F6C5B', svc: '#8E9C8A', cxl: '#DC2626' };
     setTimeout(() => {
       if (typeof Chart === 'undefined') return;
       const cvsEl = document.getElementById(id); if (!cvsEl) return;
@@ -724,7 +724,7 @@ function reportingOverview() {
           // the two lines is shaded green where Sold leads, red where it trails.
           // (Dataset order stays sold / serviced / churned for the click drill.)
           { type: 'line', label: 'Sold', data: sold, borderColor: C.sold, backgroundColor: C.sold, borderWidth: 2.5, tension: 0.3, pointRadius: 2, order: 1,
-            fill: { target: 2, above: 'rgba(22,163,74,.10)', below: 'rgba(220,38,38,.12)' } },
+            fill: { target: 2, above: 'rgba(95,108,91,.10)', below: 'rgba(220,38,38,.12)' } },
           { type: 'bar', label: unitSubs ? 'Serviced' : 'Serviced (new ARR)', data: serviced, backgroundColor: C.svc, borderWidth: 0, order: 3 },
           { type: 'line', label: unitSubs ? 'Churned' : 'Churned (ARR)', data: churned, borderColor: C.cxl, backgroundColor: C.cxl, borderWidth: 2.5, tension: 0.3, pointRadius: 2, order: 2, fill: false },
           // Net book change (per Isaac, Nov 24): serviced − churned for each bar — above zero the book grew that
@@ -863,15 +863,34 @@ function reportingOverview() {
       // Same numbers, same click for the accounts.
       let _gPhone = false; try { _gPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _gPhone = false; }
       if (_gPhone) {
+        // Phones (per Isaac, Dec 12 2026, from the "Daily Pulse on a phone" mockups: "do option b"): one number first,
+        // the book today, with what moved it over the window picked (7 days, 30 days, 12 months): the book at the
+        // start, plus new serviced, minus churned. Those are the same figures the three boxes showed. The book today is
+        // read the same way as the starting book (serviced, recurring, not cancelled, as of today); when it differs
+        // from start + new − churned the difference is shown as its own line, never folded into another, so the lines
+        // always add up to the headline. New serviced and Churned open their accounts.
         const short = (v) => unitSubs ? fmt.int(v) : (Math.abs(v) >= 1e6 ? '$' + (Math.round(v / 1e4) / 100).toFixed(2) + 'M' : Math.abs(v) >= 1e4 ? '$' + Math.round(v / 1e3) + 'K' : fmt.usd0(v));
-        return el('div', { 'data-pulse-net': 'phone', style: { width: '100%', flex: '1 1 100%', minWidth: '0' } },
-          el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', marginBottom: '6px' } }, 'Net growth'),
-          el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } }, ...wins.map(w => { const net = w.addV - w.cxlV, color = net < 0 ? C.cxl : C.sold, sign = net < 0 ? '\u2212' : '+';
-            return el('button', { type: 'button', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', textAlign: 'left', cursor: 'pointer', background: 'var(--card-2)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', padding: '8px', minWidth: '0', overflow: 'hidden' },
-                onclick: () => openPulseDayDrill('Last ' + w.label, 'Last ' + w.label + ' \u00b7 ' + w.start + ' \u2192 ' + end, { sold: [], svc: w.add, cxl: w.cxl }, net < 0 ? 'cxl' : 'svc') },
-              el('span', { class: 'text-[9px] uppercase tracking-widest font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, w.label),
-              el('span', { class: 'font-black tabular-nums whitespace-nowrap', style: { color, fontSize: '15px', lineHeight: '1.15' } }, sign + short(Math.abs(net))),
-              el('span', { class: 'tabular-nums whitespace-nowrap', style: { color, fontSize: '11px', fontWeight: 700 } }, w.book > 0 ? sign + pct(Math.abs(net), w.book) : '\u2014')); })));
+        const wi = [0, 1, 2].includes(Number(state._pulseWin)) && state._pulseWin != null ? Number(state._pulseWin) : 1, w = wins[wi];
+        const bookNow = measure(end, end).book, net = w.addV - w.cxlV, other = bookNow - (w.book + net), color = net < 0 ? C.cxl : C.sold, sign = net < 0 ? '−' : '+';
+        const mx = Math.max(1, w.book, bookNow);
+        const open = (kind) => () => openPulseDayDrill('Last ' + w.label, 'Last ' + w.label + ' · ' + w.start + ' → ' + end, { sold: [], svc: w.add, cxl: w.cxl }, kind);
+        const line = (label, val, o) => { o = o || {}; return el(o.go ? 'button' : 'div', Object.assign({ 'data-pulse-line': o.id || label, title: o.tip || '', style: { display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 0', borderTop: (o.bold ? '2px solid var(--text)' : '1px solid var(--border)'), background: 'none', textAlign: 'left', cursor: o.go ? 'pointer' : 'default' } }, o.go ? { type: 'button', onclick: o.go } : {}),
+          el('span', { style: { width: '112px', flexShrink: '0', fontSize: '12px', fontWeight: o.bold ? '800' : '600', color: o.bold ? 'var(--text)' : 'var(--text-muted)', textDecoration: o.go ? 'underline' : 'none', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '3px' } }, label),
+          el('div', { style: { flex: '1 1 0', minWidth: '0', height: '8px', borderRadius: '3px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, Math.round(Math.abs(o.v) / mx * 100))) + '%', height: '100%', background: o.color || 'var(--text-muted)' } })),
+          el('span', { class: 'tabular-nums', style: { width: '78px', flexShrink: '0', textAlign: 'right', fontSize: '13px', fontWeight: o.bold ? '800' : '700', color: o.color && !o.bold ? o.color : 'var(--text)' } }, val)); };
+        return el('div', { 'data-pulse-net': 'phone', 'data-pulse-win': String(wi), style: { width: '100%', flex: '1 1 100%', minWidth: '0' } },
+          el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, unitSubs ? 'Active subscriptions today' : 'The book today'),
+          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' } },
+            el('span', { class: 'font-display tabular-nums', 'data-pulse-book': '1', style: { fontSize: '36px', lineHeight: '1.1' } }, short(bookNow)),
+            el('span', { class: 'tabular-nums', style: { fontSize: '14px', fontWeight: '700', color } }, sign + short(Math.abs(net)))),
+          el('div', { class: 'tabular-nums', style: { fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' } }, 'net in the last ' + w.label + (w.book > 0 ? ' · ' + sign + pct(Math.abs(net), w.book) + ' of the book on ' + w.start : '')),
+          el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px', marginBottom: '6px' } }, ...wins.map((x, k) => el('button', { type: 'button', 'data-pulse-pick': String(k), 'aria-pressed': k === wi ? 'true' : 'false',
+            style: { minHeight: '34px', borderRadius: 'var(--r-ctl)', fontSize: '12px', fontWeight: '700', border: '1px solid ' + (k === wi ? 'var(--text)' : 'var(--border)'), background: k === wi ? 'var(--text)' : 'var(--card)', color: k === wi ? 'var(--bg, #fff)' : 'var(--text)' }, onclick: () => { state._pulseWin = k; mountApp(); } }, x.label))),
+          line('Book on ' + w.start.slice(5).replace('-', '/'), short(w.book), { id: 'start', v: w.book }),
+          line('+ New serviced', '+' + short(w.addV), { id: 'new', v: w.addV, color: C.sold, go: open('svc') }),
+          line('− Churned', '−' + short(w.cxlV), { id: 'churn', v: w.cxlV, color: C.cxl, go: open('cxl') }),
+          Math.abs(other) >= (unitSubs ? 0.5 : 0.5) ? line('Other changes', (other < 0 ? '−' : '+') + short(Math.abs(other)), { id: 'other', v: other, tip: 'The book today less (starting book + new serviced − churned): accounts that moved for another reason, such as renewals, a changed annual value, or a cancel that is not counted as churn.' }) : null,
+          line(unitSubs ? 'Active today' : 'Book today', short(bookNow), { id: 'now', v: bookNow, bold: true, color: 'var(--text)' }));
       }
       return el('div', { style: { display: 'grid', gridTemplateColumns: 'auto repeat(3, minmax(96px, auto))', columnGap: '14px', rowGap: '2px', alignItems: 'baseline' } },
         el('div', {}), ...wins.map(w => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', textAlign: 'right' } }, w.label)),
@@ -953,10 +972,10 @@ function reportingOverview() {
     const S = state._brSort || { k: 'arr', dir: -1 };
     rows.sort((a, b) => ((a[S.k] == null ? -Infinity : a[S.k]) - (b[S.k] == null ? -Infinity : b[S.k])) * S.dir);
     const tone = {}; for (const c of COLS) { if (c.up == null) continue; const v = rows.map(r => r[c.k]).filter(x => x != null && isFinite(x)).sort((a, b) => a - b); if (v.length < 6) continue; tone[c.k] = { lo: v[2], hi: v[v.length - 3] }; }
-    const colorOf = (c, v) => { const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#15803D' : bad ? '#B91C1C' : undefined; };
+    const colorOf = (c, v) => { const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#5F6C5B' : bad ? '#DC2626' : undefined; };
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     // Each branch's bar colour, as a swatch beside its name (per Isaac, Nov 24 — it replaces the legend under the bar).
-    const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#2F5D62', '#D9480F', '#4D574A', '#B45309', '#6B7280'];
+    const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
     const _brColor = new Map(sl.filter(x => x.value > 0).map((x, i) => [x.label, _brPal[i % _brPal.length]]));
     const th = (c) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left cursor-pointer', title: (c.tip ? c.tip + ' · ' : '') + 'click to sort' + (canOrder ? ' \u00b7 drag onto another column to move it' : ''), style: { color: S.k === c.k ? 'var(--accent)' : 'var(--text-muted)', background: 'var(--card-2)' },
       ...(canOrder ? { draggable: 'true',
@@ -979,7 +998,7 @@ function reportingOverview() {
   const branchArrBar = (() => {
     const sl = ((dataA.slices && dataA.slices.rarrOffice) || []).filter(x => x.value > 0);
     const tot = sl.reduce((a, x) => a + x.value, 0); if (!tot || sl.length < 2) return null;
-    const pal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#2F5D62', '#D9480F', '#4D574A', '#B45309', '#6B7280'];
+    const pal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     const pc = (v) => (v / tot * 100).toFixed(1) + '%';
     const drill = typeof openReportingDrillModal === 'function' && dataA.drill && dataA.drill.rarrOffice
@@ -1116,6 +1135,6 @@ function openArrStepsModal(scope, dataA) {
     totalRow('Active ARR', active, zeroArr.length ? n(zeroArr.length) + ' of these active subs carry $0 ARR in FieldRoutes and add nothing — click to see them' : 'Sum of ARR across serviced, active recurring subscriptions.', true),
     totalRow('Pending ARR', pending, reportingArrServicedOnly() ? 'Sold and active, initial service not completed yet \u2014 what Active ARR grows by once these are serviced (net of any that cancel first).' : 'Sold, not yet serviced \u2014 already INCLUDED in Active ARR above (step 8 is off).', false),
     zeroArr.length ? clickable(el('div', { class: 'text-[10px] font-semibold text-right', style: { color: 'var(--text-muted)' } }, n(zeroArr.length) + ' active subs at $0 ARV →'), drill('Active subs with $0 ARV', zeroArr, 'active but contributing no ARR')) : null,
-    (dataA && Math.abs(total - headline) > 1) ? el('div', { class: 'text-[10px] font-semibold', style: { color: '#B45309' } }, 'Note: the card shows ' + fmt.usd0(headline) + '; these steps total ' + fmt.usd0(total) + '. The difference means a rule changed since the page rendered — reload the tab.') : null));
+    (dataA && Math.abs(total - headline) > 1) ? el('div', { class: 'text-[10px] font-semibold', style: { color: '#A9441F' } }, 'Note: the card shows ' + fmt.usd0(headline) + '; these steps total ' + fmt.usd0(total) + '. The difference means a rule changed since the page rendered — reload the tab.') : null));
   document.body.append(overlay);
 }

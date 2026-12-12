@@ -38,7 +38,7 @@ function mkxFunnelCard(D, lbl) {
   const rowOf = (k) => ({ k, leads: D.ch[k].leads || 0, s: D.ch[k].s || 0, svc: done.get(k) || 0, act: act.get(k) || 0 });
   const rows = keys.map(rowOf);
   const tot = rows.reduce((t, r) => ({ k: 'All channels', leads: t.leads + r.leads, s: t.s + r.s, svc: t.svc + r.svc, act: t.act + r.act }), { k: 'All channels', leads: 0, s: 0, svc: 0, act: 0 });
-  const COL = ['#2F5D62', '#DF643A', '#5F6C5B', '#15803D'];
+  const COL = ['#5F6C5B', '#DF643A', '#8E9C8A', '#A9441F'];   // brand board: sage, orange, light sage, rust
   const STEPS = [['leads', 'Leads'], ['s', 'New sales'], ['svc', 'Serviced'], ['act', 'Active today']];
   const pct = (a, b) => b > 0 ? (a / b * 100).toFixed(a / b < 0.1 ? 1 : 0) + '%' : '—';
   const line = (r, strong) => {
@@ -136,7 +136,7 @@ function mkxPaybackCard(ym) {
   }).sort((a, b) => (a.pb == null ? 999 : a.pb) - (b.pb == null ? 999 : b.pb) || a.cac - b.cac);
   if (!rows.length) return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-payback' }, head, el('div', { class: 'px-5 pb-4 text-sm', style: _mkxMuted }, 'Nothing has both spend and serviced new sales for ' + year + ' yet.'));
   const th = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
-  const col = (m) => m == null ? '#B91C1C' : m <= 6 ? '#15803D' : m <= 12 ? '#65A30D' : m <= 18 ? '#D97706' : '#B91C1C';
+  const col = (m) => m == null ? '#DC2626' : m <= 6 ? '#5F6C5B' : m <= 12 ? '#65A30D' : m <= 18 ? '#A9441F' : '#DC2626';
   const tcn = (k) => by === 'br' && typeof _mktgTC === 'function' ? _mktgTC(k) : k;
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-payback' },
     head,
@@ -210,9 +210,9 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   const th = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top' }, ...kids);
   const sub = (t, color) => el('div', { class: 'text-[10px]', style: { color: color || 'var(--text-subtle)', fontWeight: '400' } }, t);
-  const V = { raise: ['Ahead of plan', 'rgba(21,128,61,.12)', '#15803D'], hold: ['On plan', 'rgba(47,93,98,.12)', '#2F5D62'], cut: ['Behind plan', 'rgba(220,38,38,.12)', '#DC2626'] };
+  const V = { raise: ['Ahead of plan', 'rgba(95,108,91,.12)', '#5F6C5B'], hold: ['On plan', 'var(--card-2)', 'var(--text)'], cut: ['Behind plan', 'rgba(220,38,38,.12)', '#DC2626'] };
   const setBudget = (k, v) => { if (typeof mkbSetBudget === 'function') { mkbSetBudget(ym, k, v); mountApp(); return; } const next = Object.assign({}, B); const n = Number(String(v).replace(/[^0-9.]/g, '')); if (n > 0) next[k] = Math.round(n); else delete next[k]; _setAdminRule('provBudgets', next); try { if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); } catch (e) { /* syncs on the next save */ } mountApp(); };
-  const dlt = (now, was, lowGood) => now == null || was == null || !was ? null : (() => { const d = now / was - 1; if (Math.abs(d) < 0.005) return null; const good = lowGood ? d < 0 : d > 0; return sub((d > 0 ? '↑ ' : '↓ ') + Math.abs(d * 100).toFixed(0) + '% vs its 3-mo', good ? '#15803D' : '#B91C1C'); })();
+  const dlt = (now, was, lowGood) => now == null || was == null || !was ? null : (() => { const d = now / was - 1; if (Math.abs(d) < 0.005) return null; const good = lowGood ? d < 0 : d > 0; return sub((d > 0 ? '↑ ' : '↓ ') + Math.abs(d * 100).toFixed(0) + '% vs its 3-mo', good ? '#5F6C5B' : '#DC2626'); })();
   // The pacer under the read (per Isaac, Nov 24 — a bar, not a sentence or a grid: the table was too big). Two thin
   // bars on one scale: spend and revenue. Solid = so far; the lighter run = where it lands at month end at this daily
   // pace (so far ÷ days gone × days in the month); the tick on the spend bar is the budget. Numbers are on hover.
@@ -230,8 +230,8 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     const tip = 'Spend ' + (sp ? fmt.usd0(sp) : '\u2014') + (isOpen && sp ? ' so far \u2192 ' + fmt.usd0(pS) + ' projected' : '') + (r.budget ? ' (budget ' + fmt.usd0(r.budget) + ')' : '')
       + ' \u00b7 Revenue ' + fmt.usd0(rv) + (isOpen ? ' so far \u2192 ' + fmt.usd0(pR) + ' projected' : '') + (r.why ? ' \u00b7 ' + r.why : '');
     return el('div', { class: 'mt-1.5 flex flex-col gap-1', title: tip },
-      bar('Spnd', sp, pS, overB ? '#DC2626' : '#2F5D62', overB ? 'rgba(220,38,38,.3)' : 'rgba(47,93,98,.3)', r.budget || null),
-      bar('Rev', rv, pR, '#15803D', 'rgba(21,128,61,.3)', null));
+      bar('Spnd', sp, pS, overB ? '#DC2626' : '#5F6C5B', overB ? 'rgba(220,38,38,.3)' : 'rgba(95,108,91,.3)', r.budget || null),
+      bar('Rev', rv, pR, '#5F6C5B', 'rgba(95,108,91,.3)', null));
   };
   const lbl = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   // Simpler table (per Isaac, Nov 30 — "can we make this any better and simpler"; CAC $ and CAC % by channel are the
@@ -249,7 +249,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   const loose = A && A.unassigned > 0.5 ? A.unassigned : 0;
   // QuickBooks totals are for admins only (the Developer role must never see QuickBooks): no strip for anyone else.
   const admin = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
-  const strip = isRange || !admin ? null : el('div', { class: 'px-5 py-2 text-[11px] flex items-center gap-2 flex-wrap', style: { borderTop: '1px solid var(--border)', color: loose ? '#B45309' : 'var(--text-muted)', background: loose ? 'rgba(217,119,6,.08)' : undefined } },
+  const strip = isRange || !admin ? null : el('div', { class: 'px-5 py-2 text-[11px] flex items-center gap-2 flex-wrap', style: { borderTop: '1px solid var(--border)', color: loose ? '#A9441F' : 'var(--text-muted)', background: loose ? 'rgba(169,68,31,.08)' : undefined } },
     !A ? 'No QuickBooks spend loaded for ' + lbl + ' yet, so Spend, CAC $ and CAC % are blank.'
       : loose ? fmt.usd0(loose) + ' of ' + fmt.usd0(A.total) + ' QuickBooks marketing spend this month is not on a channel yet, so it is missing from every CAC here.'
       : 'All ' + fmt.usd0(A.total) + ' of QuickBooks marketing spend this month is placed.',
@@ -259,7 +259,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   // close % under the name), Spend (bar of the budget used), New revenue (sales under it), ROAS (a bar on a 0 to 4x scale
   // with the Media Plan's target drawn on it), Cost per job, Marketing spend ÷ revenue. Best ROAS first.
   const _tgt = (() => { try { const P = typeof mkpPlan === 'function' ? mkpPlan(Number(ym.slice(0, 4))) : null; return P && Number(P.roas) > 0 ? Number(P.roas) : 2.5; } catch (e) { return 2.5; } })();
-  const _roasCol = (x) => x == null ? null : x >= _tgt ? ['#15803D', 'rgba(21,128,61,.22)'] : x >= _tgt * 0.8 ? ['#B45309', 'rgba(217,119,6,.22)'] : ['#B91C1C', 'rgba(220,38,38,.2)'];
+  const _roasCol = (x) => x == null ? null : x >= _tgt ? ['#5F6C5B', 'rgba(95,108,91,.22)'] : x >= _tgt * 0.8 ? ['#A9441F', 'rgba(169,68,31,.22)'] : ['#DC2626', 'rgba(220,38,38,.2)'];
   const roasBar = (x, strong) => { if (x == null) return el('div', { class: 'font-black' }, '—');
     const SC = Math.max(4, _tgt * 1.6), w = Math.max(0, Math.min(100, x / SC * 100)), tk = Math.min(100, _tgt / SC * 100), col = _roasCol(x);
     // The number sits in its own slot to the right of the bar, so it never lands on the target line.
@@ -273,8 +273,8 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k,
         sub(fmt.int(c.leads || 0) + ' leads' + (c.leads > 0 ? ' · ' + (c.s / c.leads * 100).toFixed(0) + '% Lead → Booked' : '') + (c.leads > 0 && c.spend > 0 ? ' · ' + fmt.usd0(c.spend / c.leads) + ' a lead' : ''))),
       tdR(el('div', { class: 'font-semibold' }, c.spend ? fmt.usd0(c.spend) : '—'),
-        isRange ? null : budget ? el('div', { style: { width: '120px', height: '5px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '4px 0 2px' } }, el('div', { style: { width: Math.min(100, used * 100) + '%', height: '100%', background: over ? '#DC2626' : '#2F5D62' } })) : null,
-        isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : warn ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : warn ? '#B45309' : undefined)
+        isRange ? null : budget ? el('div', { style: { width: '120px', height: '5px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '4px 0 2px' } }, el('div', { style: { width: Math.min(100, used * 100) + '%', height: '100%', background: over ? '#DC2626' : '#5F6C5B' } })) : null,
+        isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : warn ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : warn ? '#A9441F' : undefined)
           : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'no budget · set on Media Plan') : null)),
       tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(fmt.int(c.s || 0) + ' sales' + (c.s && c.cv ? ' · ' + fmt.usd0(c.cv / c.s) + ' each' : ''))),
       tdR(roasBar(c.spend > 0 && c.cv > 0 ? c.cv / c.spend : null, strong)),
@@ -349,7 +349,7 @@ function mkxOpenBrief() {
     + '\n' + (B.issues.length ? 'Needs a look:\n' + B.issues.map(x => '• ' + x).join('\n') : 'Nothing flagged.') + (B.asOf ? '\nData as of ' + B.asOf : '');
   const tile = ([a, b, c], i) => el('div', { style: { borderRadius: '10px', padding: '10px 12px', background: 'var(--card-2)' } },
     el('div', { class: 'text-[9px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, a),
-    el('div', { class: 'text-lg font-black tabular-nums', style: { color: i === 3 ? (net < 0 ? '#DC2626' : '#15803D') : i === 2 ? '#DC2626' : 'var(--text)' } }, b),
+    el('div', { class: 'text-lg font-black tabular-nums', style: { color: i === 3 ? (net < 0 ? '#DC2626' : '#5F6C5B') : i === 2 ? '#DC2626' : 'var(--text)' } }, b),
     c ? el('div', { class: 'text-[11px]', style: _mkxMuted }, c) : null);
   overlay.append(el('div', { class: 'card', style: { width: 'min(640px, 96vw)', maxHeight: '86vh', overflow: 'auto', margin: '8vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
@@ -359,7 +359,7 @@ function mkxOpenBrief() {
     el('div', { class: 'p-4 grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' } }, ...lines.map(tile)),
     el('div', { class: 'px-5 pb-4' },
       el('div', { class: 'text-[10px] uppercase tracking-widest font-bold mb-1', style: { color: 'var(--text-subtle)' } }, 'Needs a look'),
-      B.issues.length ? el('ul', { class: 'text-[12px] flex flex-col gap-1' }, ...B.issues.map(x => el('li', { style: { color: '#B45309' } }, '• ' + x))) : el('div', { class: 'text-[12px]', style: { color: '#15803D' } }, 'Nothing flagged.'))));
+      B.issues.length ? el('ul', { class: 'text-[12px] flex flex-col gap-1' }, ...B.issues.map(x => el('li', { style: { color: '#A9441F' } }, '• ' + x))) : el('div', { class: 'text-[12px]', style: { color: '#5F6C5B' } }, 'Nothing flagged.'))));
   document.body.append(overlay);
 }
 
@@ -408,7 +408,7 @@ function mkxOfficeChannelCard(ym, cur, rangeLbl) {
   // Shade: bigger = darker for the measures where more is the point; for CAC the colour says which side of the
   // company-wide figure a cell sits on (green = cheaper, red = dearer by 25% or more).
   const style = (v) => { if (v == null) return { color: 'var(--text-subtle)' };
-    if (m.up === false) return all ? { color: v <= all * 0.75 ? '#15803D' : v >= all * 1.25 ? '#DC2626' : 'var(--text)', fontWeight: v <= all * 0.75 || v >= all * 1.25 ? '800' : '500' } : {};
+    if (m.up === false) return all ? { color: v <= all * 0.75 ? '#5F6C5B' : v >= all * 1.25 ? '#DC2626' : 'var(--text)', fontWeight: v <= all * 0.75 || v >= all * 1.25 ? '800' : '500' } : {};
     if (m.up === null || !max) return {};
     const r = Math.min(1, v / max); return { background: 'rgba(95,108,91,' + (0.06 + 0.6 * r).toFixed(2) + ')', color: r > 0.55 ? '#fff' : 'var(--text)' }; };
   const lbl = fixed ? (rangeLbl || 'range') : S.span === 'ytd' ? 'Jan–' + new Date(year, mi, 1).toLocaleDateString('en-US', { month: 'short' }) + ' ' + year : new Date(year, mi, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -426,7 +426,7 @@ function mkxOfficeChannelCard(ym, cur, rangeLbl) {
       mkxTableSwitch('oc'),
       seg(Object.keys(M).map(k => [k, M[k].t, M[k].tip]), S.metric in M ? S.metric : 'cac', (k) => { S.metric = k; }),
       fixed ? null : seg([['month', 'Month'], ['ytd', 'Year to date']], S.span, (k) => { S.span = k; })),
-    (S.metric === 'spend' || S.metric === 'cac' || S.metric === 'cacp' || S.metric === 'ret') && !D.hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#B45309' } }, 'QuickBooks spend has not loaded, so there is nothing to show for this measure yet.') : null,
+    (S.metric === 'spend' || S.metric === 'cac' || S.metric === 'cacp' || S.metric === 'ret') && !D.hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#A9441F' } }, 'QuickBooks spend has not loaded, so there is nothing to show for this measure yet.') : null,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), ...offices.map(o => th(tcn(o), true)), th('All offices', true))),
       el('tbody', {},
@@ -563,7 +563,7 @@ function mkxSummaryCard(ym, cur, RNG) {
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('h3', { class: 'text-base font-bold' }, 'All measures by ' + what + ' \u00b7 ' + lbl), el('span', { class: 'ml-auto' }), viewSel, rowsSel,
       by === 'month' || fixed ? null : mkxPick([['month', 'Month'], ['ytd', 'Year to date']], span, (k) => { state._mkxSumSpan = k; })),
-    by !== 'rep' && !hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#B45309' } }, 'QuickBooks spend has not loaded, so Spend, CAC $ and CAC % are blank.') : null,
+    by !== 'rep' && !hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#A9441F' } }, 'QuickBooks spend has not loaded, so Spend, CAC $ and CAC % are blank.') : null,
     rows.length && _sPhone ? phoneList() :
     rows.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th(what[0].toUpperCase() + what.slice(1)), ...cols.map(c => th(c[0], false, c[3])))),   // everything left-justified on All measures (per Isaac, Dec 1)

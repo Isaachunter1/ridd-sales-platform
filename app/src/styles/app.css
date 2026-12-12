@@ -467,7 +467,7 @@
   .chip-approved  { background:rgba(223,100,58,.18); color:#A9441F; border:1px solid rgba(223,100,58,.45); }
   .chip-serviced  { background:rgba(223,100,58,.14); color:#C8552E; border:1px solid rgba(223,100,58,.40); }
   .chip-below     { background:rgba(156,63,30,.10);  color:#9C3F1E; border:1px solid rgba(156,63,30,.30); }
-  .chip-nsf       { background:rgba(220,38,38,.10);  color:#B91C1C; border:1px solid rgba(220,38,38,.30); }
+  .chip-nsf       { background:rgba(220,38,38,.10);  color:#DC2626; border:1px solid rgba(220,38,38,.30); }
   .chip-rejected  { background:rgba(220,38,38,.15);  color:#991B1B; border:1px solid rgba(220,38,38,.45); }
 
   :root[data-theme="dark"] .chip-pending   { color:#FF7A50; }

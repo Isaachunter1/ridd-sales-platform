@@ -469,7 +469,7 @@ function mktgSpendUploadCard(B, year) {
           return el('label', { class: 'inline-flex items-center gap-1.5', title: 'Referrals RIDD sent to Baton earn back ' + Math.round(BATON_SENT_SHARE * 100) + '% of the bid. Calls are handled centrally, so by default the credit is shared in proportion to each office’s Baton cost.' },
             el('input', { type: 'checkbox', checked: !!P.useCredits, onchange: (e) => { P.useCredits = e.target.checked; mountApp(); } }),
             el('span', { class: 'font-semibold' }, 'Subtract credits for referrals sent'),
-            el('span', { style: { color: '#15803D', fontWeight: '600' } }, '−' + fmt.usd(K.total) + ' · ' + fmt.int(K.n) + ' referrals'),
+            el('span', { style: { color: '#5F6C5B', fontWeight: '600' } }, '−' + fmt.usd(K.total) + ' · ' + fmt.int(K.n) + ' referrals'),
             P.useCredits ? sel(P.creditByZip ? 'zip' : 'pro', [['pro', 'shared by each office’s Baton cost'], ['zip', 'by where the referral came from (ZIP)']], (v) => { P.creditByZip = v === 'zip'; }) : null,
             (P.useCredits && P.creditByZip && K.spread) ? el('span', { style: muted }, fmt.usd0(K.spread) + ' outside our markets spread pro rata') : null); })() : null,
         P.grid ? el('label', { class: 'inline-flex items-center gap-1.5', title: 'Type the net from the provider’s statement (Baton: Net Bought − Net Sold) and the office split is scaled to match it to the cent.' },
@@ -503,7 +503,7 @@ function mktgSpendUploadCard(B, year) {
         (C.noDate && !P.month && !P.forceMonth) ? el('span', { style: { color: '#DC2626', fontWeight: '600' } }, fmt.usd0(C.noDate) + ' has no date — pick the month above') : null,
         C.skipped ? el('span', { style: muted }, fmt.usd0(C.skipped) + ' skipped') : null,
         C.outside ? el('span', { style: muted }, fmt.int(C.outsideN) + ' row' + (C.outsideN === 1 ? '' : 's') + ' dated outside ' + reportingMonthLbl(P.forceMonth) + ' left out (' + fmt.usd0(C.outside) + ')') : null,
-        overlap.length ? el('span', { style: { color: '#B45309', fontWeight: '600' } }, 'Already have ' + overlap.length + ' upload' + (overlap.length === 1 ? '' : 's') + ' for these channels and months — this ADDS to them. Remove the old one below if this replaces it.') : null,
+        overlap.length ? el('span', { style: { color: '#A9441F', fontWeight: '600' } }, 'Already have ' + overlap.length + ' upload' + (overlap.length === 1 ? '' : 's') + ' for these channels and months — this ADDS to them. Remove the old one below if this replaces it.') : null,
         el('span', { class: 'ml-auto inline-flex gap-2' },
           el('button', { class: 'rounded-lg border px-2.5 py-1 font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._spendPending = state._spendPending.filter(x => x !== P); mountApp(); } }, 'Discard'),
           el('button', { class: 'rounded-lg px-3 py-1 font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)', opacity: ready ? '1' : '.5' },
@@ -581,7 +581,7 @@ function mktgSpendChecklist() {
   const fileIn = el('input', { type: 'file', multiple: true, accept: '.csv,.xlsx,.xls,.tsv', class: 'hidden', onchange: (e) => { _spuUpload(e.target.files); e.target.value = ''; } });
   const upload = (p) => { state._spuPreset = { channel: p, month: ym }; fileIn.click(); };
   const pill = (t, bg, fg) => el('span', { class: 'rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap', style: { background: bg, color: fg } }, t);
-  const stPill = (r) => r.st === 'auto' ? pill('Automatic · ad platform', 'rgba(42,120,194,.12)', '#2A78C2') : r.st === 'done' ? pill('✓ ' + fmt.usd0(r.amt), 'rgba(95,108,91,.16)', '#5F6C5B') : r.st === 'none' ? pill('✓ No spend', 'var(--card-2)', 'var(--text-muted)') : pill('To do', 'rgba(220,38,38,.10)', '#B91C1C');
+  const stPill = (r) => r.st === 'auto' ? pill('Automatic · ad platform', 'rgba(42,120,194,.12)', '#2A78C2') : r.st === 'done' ? pill('✓ ' + fmt.usd0(r.amt), 'rgba(95,108,91,.16)', '#5F6C5B') : r.st === 'none' ? pill('✓ No spend', 'var(--card-2)', 'var(--text-muted)') : pill('To do', 'rgba(220,38,38,.10)', '#DC2626');
   const btn = (t, on, primary) => el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap' + (primary ? '' : ' border'), style: primary ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: on }, t);
   const setNone = (p, on) => { m.spendCheck[ym] = m.spendCheck[ym] || {}; if (on) m.spendCheck[ym][p] = 'none'; else delete m.spendCheck[ym][p]; _mktgSave(); mountApp(); };
   const evenKey = '_spuEvenOpen';
@@ -605,7 +605,7 @@ function mktgSpendChecklist() {
     el('div', { class: 'px-5 py-3 border-b flex items-center gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Spend checklist · ' + reportingMonthLbl(ym)),
         el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'Every provider that sent leads into GoHighLevel this month, plus anything already carrying spend. A provider that bills per lead (DoLead): enter its fixed cost per lead, then Upload lead report — each row of the report is billed at that price. Otherwise upload a provider’s breakout by location, enter one total to split evenly across the offices, or mark No spend. Change the month in the Controller allocation below.')),
-      el('span', { class: 'ml-auto' }, todo ? pill(todo + ' to do', 'rgba(220,38,38,.10)', '#B91C1C') : pill('✓ All providers covered', 'rgba(95,108,91,.16)', '#5F6C5B'))),
+      el('span', { class: 'ml-auto' }, todo ? pill(todo + ' to do', 'rgba(220,38,38,.10)', '#DC2626') : pill('✓ All providers covered', 'rgba(95,108,91,.16)', '#5F6C5B'))),
     rows.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Provider'), th('GHL leads'), th('Fixed cost per lead'), th('Status'), th(''))),
       el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },

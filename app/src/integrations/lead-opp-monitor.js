@@ -63,9 +63,9 @@ function leadOppMonitorCard() {
   const fmtD = (d) => { const [y, m, dd] = d.split('-'); return Number(m) + '/' + Number(dd); };
   const dot = (c) => el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: c } });
   const head = el('button', { type: 'button', class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._lomOpen = !open; mountApp(); } },
-    dot(bad ? '#DC2626' : soft ? '#D97706' : 'var(--ok)'),
+    dot(bad ? '#DC2626' : soft ? '#A9441F' : 'var(--ok)'),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Lead → opportunity'),
-    el('span', { class: 'text-[11px]', style: { color: bad ? '#B91C1C' : 'var(--text-muted)' } },
+    el('span', { class: 'text-[11px]', style: { color: bad ? '#DC2626' : 'var(--text-muted)' } },
       bad ? bad + ' source' + (bad === 1 ? '' : 's') + ' off: ' + D.rows.filter(r => r.broken).map(r => r.dry ? r.g + ' ' + r.cur[0] + ' contacts (usually ~' + Math.round(r.prev[0] / 4) + '/wk)' : r.g + ' ' + pct(r.cr) + ' get an opportunity (usually ' + pct(r.pr) + ')').join(' · ')
         : soft ? soft + ' source' + (soft === 1 ? '' : 's') + ' below usual' : 'Every source is creating opportunities as usual'),
     el('span', { class: 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, open ? '▴' : '▾'));
@@ -77,10 +77,10 @@ function leadOppMonitorCard() {
       el('table', { class: 'w-full text-xs' },
         el('thead', {}, el('tr', {}, th('Source'), th('Contacts', fmtD(D.curFrom) + '–' + fmtD(D.end) + ' — every new contact'), th('Opportunity', 'Got an opportunity within 5 days'), th('Contact only', 'No opportunity — current customers (expected) and everyone else (missed)'), th('Usual', 'Opportunity share ' + fmtD(D.prevFrom) + '–' + fmtD(D.prevTo) + ', the 28 days before'))),
         el('tbody', {}, ...D.rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-          td(el('span', { class: 'inline-flex items-center gap-2' }, dot(r.broken ? '#DC2626' : r.soft ? '#D97706' : r.pr != null && r.pr < 0.5 ? 'var(--border-2)' : 'var(--ok)'), el('span', { class: 'font-semibold' }, r.g))),
+          td(el('span', { class: 'inline-flex items-center gap-2' }, dot(r.broken ? '#DC2626' : r.soft ? '#A9441F' : r.pr != null && r.pr < 0.5 ? 'var(--border-2)' : 'var(--ok)'), el('span', { class: 'font-semibold' }, r.g))),
           td(r.all[0].toLocaleString()),
-          td(pct(r.all[0] ? r.all[1] / r.all[0] : null) + ' · ' + r.all[1], { b: true, c: r.broken ? '#B91C1C' : r.soft ? '#B45309' : undefined }),
-          td(el('span', {}, pct(r.all[0] ? (r.all[2] + r.all[3]) / r.all[0] : null) + ' · ', el('span', { title: 'Current customers — expected' }, r.all[2] + ' customer' + (r.all[2] === 1 ? '' : 's')), ' · ', el('span', { title: 'Not a customer — should have an opportunity', style: { color: r.all[3] ? '#B91C1C' : undefined, fontWeight: r.all[3] ? '700' : undefined } }, r.all[3] + ' missed'))),
+          td(pct(r.all[0] ? r.all[1] / r.all[0] : null) + ' · ' + r.all[1], { b: true, c: r.broken ? '#DC2626' : r.soft ? '#A9441F' : undefined }),
+          td(el('span', {}, pct(r.all[0] ? (r.all[2] + r.all[3]) / r.all[0] : null) + ' · ', el('span', { title: 'Current customers — expected' }, r.all[2] + ' customer' + (r.all[2] === 1 ? '' : 's')), ' · ', el('span', { title: 'Not a customer — should have an opportunity', style: { color: r.all[3] ? '#DC2626' : undefined, fontWeight: r.all[3] ? '700' : undefined } }, r.all[3] + ' missed'))),
           td(pct(r.pall[0] ? r.pall[1] / r.pall[0] : null), { c: 'var(--text-muted)' }))))),
       el('div', { class: 'px-3 pt-2 flex items-center gap-2 flex-wrap' },
         el('button', { type: 'button', class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },

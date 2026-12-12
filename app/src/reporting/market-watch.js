@@ -178,7 +178,7 @@ function reportingMarketWatch() {
   const card = (title, sub, ...kids) => el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null), ...kids);
   const pc = (v) => v == null || !isFinite(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%';
-  const deltaColor = (t) => /^[+]/.test(t) ? '#15803D' : /^[−-]/.test(t) ? '#B91C1C' : undefined;
+  const deltaColor = (t) => /^[+]/.test(t) ? '#5F6C5B' : /^[−-]/.test(t) ? '#DC2626' : undefined;
 
   // ── Rollins at a glance: share price + next earnings ──
   if (!state._mwQuote && !state._mwQuoteLoading) {
@@ -193,7 +193,7 @@ function reportingMarketWatch() {
     const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 ' + w + ' ' + h); s.setAttribute('width', '100%'); s.style.maxWidth = '260px'; s.style.display = 'block';
     const pth = document.createElementNS(NS, 'path');
     pth.setAttribute('d', c.map((v, i) => (i ? 'L' : 'M') + (i / (c.length - 1) * w).toFixed(1) + ' ' + (h - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (h - 6)).toFixed(1)).join(' '));
-    pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', up ? '#15803D' : '#B91C1C'); pth.setAttribute('stroke-width', '2'); pth.setAttribute('stroke-linejoin', 'round');
+    pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', up ? '#5F6C5B' : '#DC2626'); pth.setAttribute('stroke-width', '2'); pth.setAttribute('stroke-linejoin', 'round');
     s.append(pth); return s;
   })();
   const yr1 = qOk && Qt.closes && Qt.closes.length >= 8 ? Qt.price / Qt.closes[0] - 1 : null;
@@ -202,7 +202,7 @@ function reportingMarketWatch() {
   const stockCard = el('div', { class: 'card p-5 flex flex-col gap-1' },
     cap('Rollins share price · NYSE: ROL'),
     qOk ? el('div', { class: 'flex items-end gap-3 flex-wrap' }, big('$' + Qt.price.toFixed(2)),
-      Qt.changePct != null ? el('span', { class: 'text-sm font-bold tabular-nums pb-1', style: { color: Qt.change >= 0 ? '#15803D' : '#B91C1C' } }, (Qt.change >= 0 ? '+' : '−') + Math.abs(Qt.change).toFixed(2) + ' (' + pc(Qt.changePct) + ') today') : null)
+      Qt.changePct != null ? el('span', { class: 'text-sm font-bold tabular-nums pb-1', style: { color: Qt.change >= 0 ? '#5F6C5B' : '#DC2626' } }, (Qt.change >= 0 ? '+' : '−') + Math.abs(Qt.change).toFixed(2) + ' (' + pc(Qt.changePct) + ') today') : null)
       : big(Qt ? 'Price unavailable' : 'Loading…', 'var(--text-subtle)'),
     spark,
     qOk ? el('div', { class: 'text-[11px] tabular-nums', style: muted },
@@ -241,12 +241,12 @@ function reportingMarketWatch() {
         const ref = r.rol != null ? r.rol : r.alt, gap = (ref != null && r.ridd != null) ? r.ridd - ref : null, good = gap == null ? null : (r.hi ? gap >= 0 : gap <= 0);
         return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' }, title: r.how },
           el('td', { class: 'px-3 py-2 font-bold whitespace-nowrap' }, r.k, el('span', { class: 'ml-1 font-normal', style: { color: 'var(--text-subtle)', cursor: 'help' } }, 'ⓘ')),
-          el('td', { class: 'px-3 py-2', style: { width: '30%' } }, el('div', { class: 'flex items-center gap-2' }, el('div', { style: { flex: '1' } }, bBar(ref, '#2F5D62')), el('span', { class: 'tabular-nums font-semibold', style: { minWidth: '46px' } }, p1(ref))),
+          el('td', { class: 'px-3 py-2', style: { width: '30%' } }, el('div', { class: 'flex items-center gap-2' }, el('div', { style: { flex: '1' } }, bBar(ref, '#5F6C5B')), el('span', { class: 'tabular-nums font-semibold', style: { minWidth: '46px' } }, p1(ref))),
             (r.rolNote || r.altLbl) ? el('div', { class: 'text-[10px]', style: muted }, [r.rol == null && r.altLbl ? r.altLbl + ' shown' : null, r.rolNote].filter(Boolean).join(' · ')) : null),
           el('td', { class: 'px-3 py-2', style: { width: '30%' } }, el('div', { class: 'flex items-center gap-2' }, el('div', { style: { flex: '1' } }, bBar(r.ridd, 'var(--accent)')),
             el('span', { class: 'tabular-nums font-black', style: { minWidth: '46px', color: r.ridd == null ? 'var(--text-subtle)' : 'var(--accent)' } }, r.ridd == null ? (r.k === 'Customer retention' ? '—' : pPct('gp') === 'admin only' ? 'admin only' : !P ? '…' : '—') : p1(r.ridd)))),
           el('td', { class: 'px-3 py-2 whitespace-nowrap' }, gap == null ? el('span', { style: { color: 'var(--text-subtle)' } }, '—')
-            : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: good ? 'rgba(21,128,61,.12)' : 'rgba(220,38,38,.12)', color: good ? '#15803D' : '#DC2626' } }, (gap >= 0 ? '+' : '−') + Math.abs(gap * 100).toFixed(1) + ' pts')));
+            : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: good ? 'rgba(95,108,91,.12)' : 'rgba(220,38,38,.12)', color: good ? '#5F6C5B' : '#DC2626' } }, (gap >= 0 ? '+' : '−') + Math.abs(gap * 100).toFixed(1) + ' pts')));
       })))),
     el('div', { class: 'px-5 py-2 text-[10px] flex flex-wrap gap-x-4 gap-y-1', style: { color: 'var(--text-subtle)' } },
       el('span', {}, 'Green = RIDD ahead of Rollins on that line. Hover a measure for how each side is counted. Book growth (recurring ARR, last 12 months): ' + (R.growth == null ? '—' : pc(R.growth)) + '.'), src('rolQ3')));
@@ -281,7 +281,7 @@ function reportingMarketWatch() {
       el('thead', {}, el('tr', {}, th(''), th(''), th('Rollins', 1), th('RIDD' + (pOn ? ' · ' + pSpan : ''), 1))),
       el('tbody', {}, ...K.rows.map(([n, v, strong, rk, how]) => el('tr', { title: how || '', class: 'border-t', style: { borderColor: 'var(--border)', background: strong ? 'var(--card-2)' : undefined } },
         td(n, { b: !!strong }),
-        el('td', { class: 'px-3 py-1.5', style: { width: '45%' } }, el('div', { style: { height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', border: strong ? '1px solid var(--border)' : '0' } }, el('div', { style: { width: Math.min(100, parseFloat(v) || 0) + '%', height: '100%', background: strong ? '#2F5D62' : '#8F9A8C', borderRadius: '999px' } }))),
+        el('td', { class: 'px-3 py-1.5', style: { width: '45%' } }, el('div', { style: { height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', border: strong ? '1px solid var(--border)' : '0' } }, el('div', { style: { width: Math.min(100, parseFloat(v) || 0) + '%', height: '100%', background: strong ? '#5F6C5B' : '#8F9A8C', borderRadius: '999px' } }))),
         td(v, { r: 1, b: !!strong }),
         el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap' + (strong ? ' font-bold' : ''), style: { color: rk && pOn && P[rk] != null ? 'var(--accent)' : 'var(--text-subtle)', cursor: how ? 'help' : undefined } }, rk ? pPct(rk) : '—')))))),
     el('div', { class: 'px-5 pt-2 text-[10px]', style: { color: 'var(--text-subtle)' } }, 'RIDD is % of QuickBooks revenue. Hover a row for the QuickBooks groups behind it. The companies sort costs differently (insurance, card fees, branch overhead), so compare the bold lines first.'),

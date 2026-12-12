@@ -110,7 +110,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const muted = { color: 'var(--text-muted)' };
   const depts = isAllDepts ? SCORECARD_DEPTS : SCORECARD_DEPTS.filter(d => d.id === dept);
   const leadsOf = (d) => (allProfiles || []).filter(p => p.is_active !== false && typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role) && scorecardDeptOf(p) === d);
-  const C = { done: '#3E5A3A', late: '#B91C1C', missed: '#B91C1C', due: '#B45309', upcoming: 'var(--text-muted)' };
+  const C = { done: '#3E5A3A', late: '#DC2626', missed: '#DC2626', due: '#A9441F', upcoming: 'var(--text-muted)' };
   const COLS = 'minmax(170px, 1.2fr) minmax(206px, 1.1fr) minmax(206px, 1.1fr) minmax(120px, 1fr) minmax(150px, 1.5fr) 70px';   // Rep · Review · Coaching · Focus areas · Rep goals · Score
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
   const thenActive = (p) => !!p && p.is_active === false && !!p.inactive_at && ym < String(p.inactive_at).slice(0, 7);   // inactive now, but still active in the month shown
@@ -145,7 +145,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
       onclick: canScoreRoster || x.m ? stop(open) : (e) => e.stopPropagation() }, txt);
     const overdue = x.st === 'late' || x.st === 'missed';
     const writeUp = x.m ? pill('✓', { color: C.done, border: '1px solid ' + C.done }, k.label + ' done ' + _mtgFmt(x.m.meeting_date) + ' · open the scorecard')
-      : overdue ? pill(x.st === 'late' ? x.daysLate + 'd late' : 'Missed', { background: 'rgba(185,28,28,.12)', color: C.late }, canScoreRoster ? 'Write up the ' + k.label.toLowerCase() + ' now' : k.desc)
+      : overdue ? pill(x.st === 'late' ? x.daysLate + 'd late' : 'Missed', { background: 'rgba(220,38,38,.12)', color: C.late }, canScoreRoster ? 'Write up the ' + k.label.toLowerCase() + ' now' : k.desc)
       : canScoreRoster ? pill('+ Log', { border: '1px solid var(--border-2)', color: 'var(--text-muted)', fontWeight: '600' }, 'Write up the ' + k.label.toLowerCase())
       : el('span', { class: 'text-[11px]', style: muted }, 'Not yet');
     const met = canScoreRoster

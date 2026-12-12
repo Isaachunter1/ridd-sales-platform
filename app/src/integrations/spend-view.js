@@ -43,7 +43,7 @@ function mktgSpendView() {
     el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Spend · ' + year), el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'Wages by rep and incentives by month for the year — the month picked is highlighted. QuickBooks lines for that month sit at the bottom.')),
     el('span', { class: 'ml-auto' }));
   const authGone = state._authExpired ? el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap', style: { borderColor: 'rgba(220,38,38,.5)' } },
-    el('div', { class: 'text-sm' }, el('span', { class: 'font-bold', style: { color: '#B91C1C' } }, 'Your sign-in has expired. '), 'QuickBooks and Windsor data can’t load until you sign in again.'),
+    el('div', { class: 'text-sm' }, el('span', { class: 'font-bold', style: { color: '#DC2626' } }, 'Your sign-in has expired. '), 'QuickBooks and Windsor data can’t load until you sign in again.'),
     el('button', { class: 'ml-auto rounded-lg px-3 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => location.reload() }, 'Reload & sign in')) : null;
   if (!P) return el('div', { class: 'flex flex-col gap-4' }, head(), authGone, el('div', { class: 'card p-6 text-sm text-center', style: muted }, state._isSpendLoading ? 'Pulling QuickBooks…' : state._authExpired ? 'Reload the app to sign in again.' : 'QuickBooks isn’t connected or hasn’t been pulled yet — Settings → Connections.'));
   if (!P.lines) return el('div', { class: 'flex flex-col gap-4' }, head(), el('div', { class: 'card p-6 text-sm text-center', style: muted }, 'QuickBooks is connected, but the line-by-line detail hasn’t been pulled yet. It arrives with the next QuickBooks refresh.'));
@@ -106,8 +106,8 @@ function mktgSpendView() {
   const chRow = (ch) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     stickyTd(spqLabel(ch)), ...MON.map((_, i) => td(chanAmt(ch, i) ? usd0(chanAmt(ch, i)) : '—', chanAmt(ch, i) ? null : muted, true)), td(usd0(chanYear(ch)), { fontWeight: '700' }, true));
   const unRow = (g) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: 'rgba(220,38,38,.06)' } },
-    stickyTd(el('div', { class: 'flex items-center gap-2' }, el('span', { style: { color: '#B91C1C' } }, g.L.payee || '(no name)'), admin ? vendorPick(g.ym, g.L) : null), { background: 'transparent' }),
-    ...g.months.map(v => td(v ? usd0(v) : '—', v ? { color: '#B91C1C' } : muted, true)), td(usd0(g.months.reduce((x, y) => x + y, 0)), { fontWeight: '700', color: '#B91C1C' }, true));
+    stickyTd(el('div', { class: 'flex items-center gap-2' }, el('span', { style: { color: '#DC2626' } }, g.L.payee || '(no name)'), admin ? vendorPick(g.ym, g.L) : null), { background: 'transparent' }),
+    ...g.months.map(v => td(v ? usd0(v) : '—', v ? { color: '#DC2626' } : muted, true)), td(usd0(g.months.reduce((x, y) => x + y, 0)), { fontWeight: '700', color: '#DC2626' }, true));
   const yearTotal = MON.reduce((a, _, i) => a + monthTotal(i), 0);
   // Agency, split by agency under the one Agency row (per Isaac, Nov 24). The Agency row is the batch total; these
   // rows only say who it went to, so they are not added to the table total again.
@@ -115,7 +115,7 @@ function mktgSpendView() {
   AY.forEach((X, i) => { if (!X) return; for (const L of X.lines) { if (L.prov !== SPQ_TOOLS) continue; const a = spqAgencyOf(ymOf(i), L); (agBy[a] || (agBy[a] = Array(12).fill(0)))[i] += L.amt; } });
   const agNames = Object.keys(agBy).sort((a, b) => agBy[b].reduce((x, y) => x + y, 0) - agBy[a].reduce((x, y) => x + y, 0));
   const agRow = (a) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-    stickyTd(el('span', { style: Object.assign({ paddingLeft: '16px' }, a === SPQ_AG_NONE ? { color: '#B45309' } : muted) }, '↳ ' + (a === SPQ_AG_NONE ? 'Not named yet — pick the agency on the QuickBooks tab' : a)), { fontWeight: '500' }),
+    stickyTd(el('span', { style: Object.assign({ paddingLeft: '16px' }, a === SPQ_AG_NONE ? { color: '#A9441F' } : muted) }, '↳ ' + (a === SPQ_AG_NONE ? 'Not named yet — pick the agency on the QuickBooks tab' : a)), { fontWeight: '500' }),
     ...agBy[a].map(v => td(v ? usd0(v) : '—', muted, true)), td(usd0(agBy[a].reduce((x, y) => x + y, 0)), muted, true));
   const chRows = (ch) => ch === SPQ_TOOLS && (agNames.length > 1 || (agNames.length === 1 && agNames[0] !== SPQ_AG_NONE)) ? [chRow(ch), ...agNames.map(agRow)] : [chRow(ch)];
   // Backed out of marketing, by where it belongs — under the total, so the table still shows what QuickBooks holds
@@ -132,7 +132,7 @@ function mktgSpendView() {
   const chanCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Marketing spend · ' + year),
-        unRows.length ? el('div', { class: 'text-[11px] mt-0.5 font-semibold', style: { color: '#B45309' } }, usd0(unYear) + ' from ' + unRows.length + (unRows.length === 1 ? ' payee is' : ' payees are') + ' not assigned yet and not shown here. ',
+        unRows.length ? el('div', { class: 'text-[11px] mt-0.5 font-semibold', style: { color: '#A9441F' } }, usd0(unYear) + ' from ' + unRows.length + (unRows.length === 1 ? ' payee is' : ' payees are') + ' not assigned yet and not shown here. ',
           admin ? el('button', { class: 'underline', style: { color: 'var(--accent)' }, onclick: () => { state._spl = Object.assign(state._spl || {}, { year: String(year), month: '', grp: 'none', label: '', q: '' }); state._mktSub = 'ledger'; mountApp(); } }, 'Assign on the QuickBooks tab →') : null) : null)),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel', false, { position: 'sticky', left: 0, zIndex: 2 }), ...MON.map(thM), th('Total', true))),
@@ -162,7 +162,7 @@ function mktgSpendView() {
   const mkRow = (b) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     stickyTd(_mktgTC(b)), ...MON.map((_, i) => td(mktAmt(b, i) ? usd0(mktAmt(b, i)) : '—', mktAmt(b, i) ? null : muted, true)), td(usd0(mktYear(b)), { fontWeight: '700' }, true));
   const npRow = npYear > 0.5 ? el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: 'rgba(220,38,38,.06)' } },
-    stickyTd(el('span', { style: { color: '#B91C1C' } }, 'Not placed yet'), { background: 'transparent' }), ...MON.map((_, i) => td(notPlaced(i) > 0.5 ? usd0(notPlaced(i)) : '—', notPlaced(i) > 0.5 ? { color: '#B91C1C' } : muted, true)), td(usd0(npYear), { fontWeight: '700', color: '#B91C1C' }, true)) : null;
+    stickyTd(el('span', { style: { color: '#DC2626' } }, 'Not placed yet'), { background: 'transparent' }), ...MON.map((_, i) => td(notPlaced(i) > 0.5 ? usd0(notPlaced(i)) : '—', notPlaced(i) > 0.5 ? { color: '#DC2626' } : muted, true)), td(usd0(npYear), { fontWeight: '700', color: '#DC2626' }, true)) : null;
   const mktCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Spend by market · ' + year),
@@ -269,7 +269,7 @@ function mktgSpendView() {
       el('thead', {}, el('tr', {}, th('Date'), th('Type'), th('Payee'), th('Memo'), th('Account'), th('Amount', true), th('Channel'))),
       el('tbody', {}, ...lines.map(L => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: L.prov ? '' : 'rgba(220,38,38,.06)' } },
         td(ym.slice(5, 7) + '/' + String(L.day || '').padStart(2, '0') + '/' + ym.slice(0, 4), { fontFamily: 'ui-monospace, monospace' }), td(L.journal ? 'Journal' : 'Expense', muted), td(L.payee, { fontWeight: '600' }),
-        td(L.memo, Object.assign({}, muted, { maxWidth: '360px', overflow: 'hidden', textOverflow: 'ellipsis' })), td(L.acctLeaf || 'Advertising & Marketing', muted), td(usd(L.amt), L.amt < 0 ? { color: '#B91C1C' } : {}, true),
+        td(L.memo, Object.assign({}, muted, { maxWidth: '360px', overflow: 'hidden', textOverflow: 'ellipsis' })), td(L.acctLeaf || 'Advertising & Marketing', muted), td(usd(L.amt), L.amt < 0 ? { color: '#DC2626' } : {}, true),
         el('td', { class: 'px-3 py-1' }, admin ? vendorPick(ym, L, L.how === 'this charge only') : (spqLabel(L.prov) || '—'), L.how && !/^(your pick|payee|this charge only)$/.test(L.how) ? el('span', { class: 'ml-2 text-[10px]', style: muted }, L.how) : null))))))) : null;
 
   // Marketing spend leads the page, laid out like Wages and Incentives (per Isaac, Nov 19 — channels × months, payees with
@@ -291,7 +291,7 @@ function mktgSpendView() {
         c.forEach((x, k) => { if (k !== 0 && k !== pm + 1 && k !== 13) x.remove(); });
         c[0].style.position = 'static'; c[0].style.whiteSpace = 'normal'; c[0].style.paddingLeft = '14px'; c[pm + 1].style.width = '104px'; c[13].style.paddingRight = '14px';
         if (tr.parentElement && tr.parentElement.tagName === 'TBODY' && !c[0].style.fontWeight && !/220,\s*38,\s*38/.test(tr.style.background || '')) live.push([c[0], Number(String(c[pm + 1].textContent || '').replace(/[^0-9.-]/g, '')) || 0]); });
-      if (bars) { const mx = Math.max(1, ...live.map(x => x[1])); live.forEach(([cell, v]) => cell.appendChild(el('div', { 'data-sp-bar': '1', style: { height: '5px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', marginTop: '4px' } }, el('div', { style: { width: Math.round(v / mx * 100) + '%', height: '100%', borderRadius: '999px', background: '#2F5D62' } })))); }
+      if (bars) { const mx = Math.max(1, ...live.map(x => x[1])); live.forEach(([cell, v]) => cell.appendChild(el('div', { 'data-sp-bar': '1', style: { height: '5px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', marginTop: '4px' } }, el('div', { style: { width: Math.round(v / mx * 100) + '%', height: '100%', borderRadius: '999px', background: '#5F6C5B' } })))); }
       card.setAttribute('data-sp-ph', String(pm)); };
     trim(chanCard, true); trim(wagesCard, false); trim(incCard, false);
     const show = el('div', { class: 'card', 'data-sp-showing': String(pm), style: { padding: '12px' } },

@@ -24,7 +24,7 @@ function retenRenewalCohortCard(pop, opts) {
   const noContract = (r) => r.agreement_length != null && r.agreement_length !== '' && Number(r.agreement_length) === 0;
   const KEYS = ['first', 'renCon', 'renM2M', 'm2m', 'none'];
   const LABEL = { first: 'On first contract', renCon: 'Renewed · under contract', renM2M: 'Renewed · now month-to-month', m2m: 'Month-to-month · never renewed', none: 'No contract (by design)' };
-  const COLOR = { first: 'var(--text)', renCon: '#15803D', renM2M: '#B45309', m2m: '#DC2626', none: '#6B7280' };
+  const COLOR = { first: 'var(--text)', renCon: '#5F6C5B', renM2M: '#A9441F', m2m: '#DC2626', none: '#6B7280' };
   const by = new Map();
   for (const c of lives.values()) {
     if (!c.alive || c.start == null) continue;

@@ -692,12 +692,12 @@ function openAdoptionDrill(kind, allRows, o = {}) {
         box.append(slot);
         try {
           const { data, error } = await supabase.storage.from('feedback').createSignedUrl(a.path, 3600);
-          if (error || !data || !data.signedUrl) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#B91C1C' } }, 'file unavailable')); return; }
+          if (error || !data || !data.signedUrl) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#DC2626' } }, 'file unavailable')); return; }
           const url = data.signedUrl;
           if (/^image\//.test(a.type || '')) slot.prepend(el('a', { href: url, target: '_blank', rel: 'noopener' }, el('img', { src: url, style: { display: 'block', maxWidth: '260px', maxHeight: '180px', objectFit: 'cover' } })));
           else if (/^video\//.test(a.type || '')) slot.prepend(el('video', { src: url, controls: true, preload: 'metadata', style: { display: 'block', maxWidth: '260px', maxHeight: '180px', background: '#000' } }));
           else slot.append(el('a', { href: url, target: '_blank', rel: 'noopener', class: 'text-[11px] font-semibold px-2 pb-1 block', style: { color: 'var(--accent)' } }, 'Open \u2192'));
-        } catch (e) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#B91C1C' } }, 'file unavailable')); }
+        } catch (e) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#DC2626' } }, 'file unavailable')); }
       });
       return box;
     };
@@ -835,7 +835,7 @@ async function openUsageUserDrill(userId, o = {}) {
       : ((ACTION_LABEL[r.name] || String(r.name || '').replace(/_/g, ' ')) + (r.sub ? ' \u00b7 ' + r.sub : ''));
     return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
       td(el('span', { class: 'whitespace-nowrap', style: { color: 'var(--text-muted)' }, title: t.toLocaleString() }, t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + t.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))),
-      td(el('span', { class: r.event === 'view' ? 'font-semibold' : '', style: r.event === 'error' ? { color: '#B91C1C' } : r.event === 'action' ? { color: 'var(--text-muted)' } : {} }, what)),
+      td(el('span', { class: r.event === 'view' ? 'font-semibold' : '', style: r.event === 'error' ? { color: '#DC2626' } : r.event === 'action' ? { color: 'var(--text-muted)' } : {} }, what)),
       td(el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.device || ''), false, 'whitespace-nowrap'));
   };
 
@@ -1214,8 +1214,8 @@ function adminReps() {
   // (Tier filter is applied a few lines down, once repKeyForPerson exists.)
 
   const statusChip = (active) => el('span', { class: 'chip', style: active
-    ? { background: 'rgba(21,128,61,.10)', color: '#15803D', border: '1px solid rgba(21,128,61,.30)' }   // light green (per Isaac, Oct 16)
-    : { background: 'rgba(220,38,38,.08)', color: '#B91C1C', border: '1px solid rgba(220,38,38,.25)' } }, active ? 'Active' : 'Inactive');
+    ? { background: 'rgba(95,108,91,.10)', color: '#5F6C5B', border: '1px solid rgba(95,108,91,.30)' }   // light green (per Isaac, Oct 16)
+    : { background: 'rgba(220,38,38,.08)', color: '#DC2626', border: '1px solid rgba(220,38,38,.25)' } }, active ? 'Active' : 'Inactive');
 
   // Readable last-login from the CRM string ("YYYY-MM-DD HH:MM:SS" or blank).
   const fmtLogin = (s) => {

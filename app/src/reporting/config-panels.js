@@ -1474,7 +1474,7 @@ function _mktgControllerTable() {
         el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } }, td(_mktgTC(x.b) + ' total', { b: true }), td(''), td(usd2(x.tot), { r: true, b: true }))]),
         el('tr', { style: { borderTop: '2px solid var(--text)' } }, td('Total', { b: true }), td(''), td(usd2(grand), { r: true, b: true }))))),
     AD.loading ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: AD.error ? '#DC2626' : 'var(--text-muted)' } }, AD.error ? 'Couldn’t pull Facebook / Google: ' + AD.error : 'Pulling Facebook and Google spend…') : null,
-    dupUploads.length ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#B45309' } }, 'Uploaded ' + dupUploads.join(', ') + ' spend for this month is left out — the platform numbers are used instead, so it isn’t counted twice.') : null,
+    dupUploads.length ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#A9441F' } }, 'Uploaded ' + dupUploads.join(', ') + ' spend for this month is left out — the platform numbers are used instead, so it isn’t counted twice.') : null,
     // Spend that points at no branch yet: pick one per campaign (remembered).
     AD.open.length ? el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } },
       el('div', { class: 'px-5 pt-3 pb-1 text-[11px] font-bold', style: { color: '#DC2626' } }, 'Needs an office · ' + usd2(openAmt) + ' across ' + AD.open.length + ' campaign' + (AD.open.length === 1 ? '' : 's')),
