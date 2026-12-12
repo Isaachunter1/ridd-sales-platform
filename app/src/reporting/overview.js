@@ -863,15 +863,34 @@ function reportingOverview() {
       // Same numbers, same click for the accounts.
       let _gPhone = false; try { _gPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _gPhone = false; }
       if (_gPhone) {
+        // Phones (per Isaac, Dec 12 2026, from the "Daily Pulse on a phone" mockups: "do option b"): one number first,
+        // the book today, with what moved it over the window picked (7 days, 30 days, 12 months): the book at the
+        // start, plus new serviced, minus churned. Those are the same figures the three boxes showed. The book today is
+        // read the same way as the starting book (serviced, recurring, not cancelled, as of today); when it differs
+        // from start + new − churned the difference is shown as its own line, never folded into another, so the lines
+        // always add up to the headline. New serviced and Churned open their accounts.
         const short = (v) => unitSubs ? fmt.int(v) : (Math.abs(v) >= 1e6 ? '$' + (Math.round(v / 1e4) / 100).toFixed(2) + 'M' : Math.abs(v) >= 1e4 ? '$' + Math.round(v / 1e3) + 'K' : fmt.usd0(v));
-        return el('div', { 'data-pulse-net': 'phone', style: { width: '100%', flex: '1 1 100%', minWidth: '0' } },
-          el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', marginBottom: '6px' } }, 'Net growth'),
-          el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } }, ...wins.map(w => { const net = w.addV - w.cxlV, color = net < 0 ? C.cxl : C.sold, sign = net < 0 ? '\u2212' : '+';
-            return el('button', { type: 'button', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', textAlign: 'left', cursor: 'pointer', background: 'var(--card-2)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', padding: '8px', minWidth: '0', overflow: 'hidden' },
-                onclick: () => openPulseDayDrill('Last ' + w.label, 'Last ' + w.label + ' \u00b7 ' + w.start + ' \u2192 ' + end, { sold: [], svc: w.add, cxl: w.cxl }, net < 0 ? 'cxl' : 'svc') },
-              el('span', { class: 'text-[9px] uppercase tracking-widest font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, w.label),
-              el('span', { class: 'font-black tabular-nums whitespace-nowrap', style: { color, fontSize: '15px', lineHeight: '1.15' } }, sign + short(Math.abs(net))),
-              el('span', { class: 'tabular-nums whitespace-nowrap', style: { color, fontSize: '11px', fontWeight: 700 } }, w.book > 0 ? sign + pct(Math.abs(net), w.book) : '\u2014')); })));
+        const wi = [0, 1, 2].includes(Number(state._pulseWin)) && state._pulseWin != null ? Number(state._pulseWin) : 1, w = wins[wi];
+        const bookNow = measure(end, end).book, net = w.addV - w.cxlV, other = bookNow - (w.book + net), color = net < 0 ? C.cxl : C.sold, sign = net < 0 ? '−' : '+';
+        const mx = Math.max(1, w.book, bookNow);
+        const open = (kind) => () => openPulseDayDrill('Last ' + w.label, 'Last ' + w.label + ' · ' + w.start + ' → ' + end, { sold: [], svc: w.add, cxl: w.cxl }, kind);
+        const line = (label, val, o) => { o = o || {}; return el(o.go ? 'button' : 'div', Object.assign({ 'data-pulse-line': o.id || label, title: o.tip || '', style: { display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 0', borderTop: (o.bold ? '2px solid var(--text)' : '1px solid var(--border)'), background: 'none', textAlign: 'left', cursor: o.go ? 'pointer' : 'default' } }, o.go ? { type: 'button', onclick: o.go } : {}),
+          el('span', { style: { width: '112px', flexShrink: '0', fontSize: '12px', fontWeight: o.bold ? '800' : '600', color: o.bold ? 'var(--text)' : 'var(--text-muted)', textDecoration: o.go ? 'underline' : 'none', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '3px' } }, label),
+          el('div', { style: { flex: '1 1 0', minWidth: '0', height: '8px', borderRadius: '3px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, Math.round(Math.abs(o.v) / mx * 100))) + '%', height: '100%', background: o.color || 'var(--text-muted)' } })),
+          el('span', { class: 'tabular-nums', style: { width: '78px', flexShrink: '0', textAlign: 'right', fontSize: '13px', fontWeight: o.bold ? '800' : '700', color: o.color && !o.bold ? o.color : 'var(--text)' } }, val)); };
+        return el('div', { 'data-pulse-net': 'phone', 'data-pulse-win': String(wi), style: { width: '100%', flex: '1 1 100%', minWidth: '0' } },
+          el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, unitSubs ? 'Active subscriptions today' : 'The book today'),
+          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' } },
+            el('span', { class: 'font-display tabular-nums', 'data-pulse-book': '1', style: { fontSize: '36px', lineHeight: '1.1' } }, short(bookNow)),
+            el('span', { class: 'tabular-nums', style: { fontSize: '14px', fontWeight: '700', color } }, sign + short(Math.abs(net)))),
+          el('div', { class: 'tabular-nums', style: { fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' } }, 'net in the last ' + w.label + (w.book > 0 ? ' · ' + sign + pct(Math.abs(net), w.book) + ' of the book on ' + w.start : '')),
+          el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px', marginBottom: '6px' } }, ...wins.map((x, k) => el('button', { type: 'button', 'data-pulse-pick': String(k), 'aria-pressed': k === wi ? 'true' : 'false',
+            style: { minHeight: '34px', borderRadius: 'var(--r-ctl)', fontSize: '12px', fontWeight: '700', border: '1px solid ' + (k === wi ? 'var(--text)' : 'var(--border)'), background: k === wi ? 'var(--text)' : 'var(--card)', color: k === wi ? 'var(--bg, #fff)' : 'var(--text)' }, onclick: () => { state._pulseWin = k; mountApp(); } }, x.label))),
+          line('Book on ' + w.start.slice(5).replace('-', '/'), short(w.book), { id: 'start', v: w.book }),
+          line('+ New serviced', '+' + short(w.addV), { id: 'new', v: w.addV, color: C.sold, go: open('svc') }),
+          line('− Churned', '−' + short(w.cxlV), { id: 'churn', v: w.cxlV, color: C.cxl, go: open('cxl') }),
+          Math.abs(other) >= (unitSubs ? 0.5 : 0.5) ? line('Other changes', (other < 0 ? '−' : '+') + short(Math.abs(other)), { id: 'other', v: other, tip: 'The book today less (starting book + new serviced − churned): accounts that moved for another reason, such as renewals, a changed annual value, or a cancel that is not counted as churn.' }) : null,
+          line(unitSubs ? 'Active today' : 'Book today', short(bookNow), { id: 'now', v: bookNow, bold: true, color: 'var(--text)' }));
       }
       return el('div', { style: { display: 'grid', gridTemplateColumns: 'auto repeat(3, minmax(96px, auto))', columnGap: '14px', rowGap: '2px', alignItems: 'baseline' } },
         el('div', {}), ...wins.map(w => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', textAlign: 'right' } }, w.label)),
