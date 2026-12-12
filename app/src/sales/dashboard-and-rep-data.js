@@ -4878,6 +4878,7 @@ function openIndicatorRepCard(rep, allReps = []) {
   }
 
   function header() {
+    const _hPh = (() => { try { return !window.matchMedia('(min-width: 640px)').matches; } catch (e) { return false; } })();
     const tierMeta = rep.tier === 'na' ? null : repTierMeta(rep.tier);   // no N/A chip by the name (per Isaac, Oct 17)
     const teamColor = rep.team ? getTeamColor(rep.team) : null;
     const officeName = (rep.office || '').split(' ').map(w => w[0]?.toUpperCase() + w.slice(1).toLowerCase()).join(' ');
@@ -4925,21 +4926,23 @@ function openIndicatorRepCard(rep, allReps = []) {
         }, '×'),
       ),
       // Sales | Retention on the left, Year to date + its date range on the right (per Isaac, Oct 18).
-      el('div', { class: 'flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0', style: { flexWrap: 'nowrap' } },
+      // Phone (per Isaac, Dec 12 2026): the switch takes its own full row and the date controls wrap under it, so the
+      // header no longer runs off the right edge on the Retention view.
+      el('div', { class: 'flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0', 'data-pc-controls': '1', style: { flexWrap: _hPh ? 'wrap' : 'nowrap' } },
         // Sales ↔ Retention view toggle — Retention mirrors the Auditing
         // player card (audits, serviced/active/cancelled revenue, attrition)
         // computed from this rep's sales in the shared dataset, so reps can
         // see it without the admin-only Reporting snapshot.
-        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: { borderColor: 'var(--border-2)' } },
+        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: Object.assign({ borderColor: 'var(--border-2)' }, _hPh ? { width: '100%' } : {}) },
           ...[['sales', 'Sales'], ['retention', 'Retention']].map(([vid, lab]) => el('button', {
-            class: 'px-2.5 py-1 text-[11px] font-semibold transition',
+            class: 'px-2.5 py-1 text-[11px] font-semibold transition' + (_hPh ? ' flex-1' : ''),
             style: cardView === vid
               ? { background: 'var(--accent)', color: 'var(--accent-text)' }
               : { background: 'transparent', color: 'var(--text)' },
             onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } },
           }, lab)),
         ) : el('span', {}),
-        el('div', { class: 'flex items-center gap-2 shrink-0' },
+        el('div', { class: 'flex items-center gap-2 ' + (_hPh ? 'flex-wrap' : 'shrink-0'), style: _hPh ? { minWidth: '0', flex: '1 1 100%' } : {} },
         // Scope dropdown — every stat / chart in the modal recomputes to
         // this window. Anchored to the dataset's latest sale date so
         // "Today" means the data's latest, not the system clock. The
