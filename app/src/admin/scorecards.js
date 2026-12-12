@@ -376,14 +376,14 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
         el('div', { class: 'flex items-center gap-3 shrink-0' },
           // The month's score sits here, top right (per Isaac, Dec 4), where the "1:1 history" button was. A rep looking at
           // their own card does not get the "Intervene" label; team leads and admins still do.
-          el('div', { class: 'text-3xl font-black tabular-nums', style: { color: band.color, lineHeight: '1' }, title: periodLabel + ' score' }, score.coverage > 0 ? fmtScore(score.final) : '\u2014'),
+          el('div', { class: 'font-display tabular-nums', 'data-sc-score': '1', style: { fontSize: '48px', color: band.color, lineHeight: '1' }, title: periodLabel + ' score' }, score.coverage > 0 ? fmtScore(score.final) : '\u2014'),
           score.coverage > 0 && (canEdit || band.label !== 'Intervene') ? el('span', { class: 'text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded', style: { background: band.bg, color: band.color } }, band.label) : null,
           el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: close }, '×')),
       ),
     );
 
     if (locked) modal.append(
-      el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-4', style: { borderColor: '#DF643A', background: 'rgba(223,100,58,.08)', color: '#DF643A' } },
+      el('div', { class: 'px-1 py-2 text-[11px] mb-4', style: { borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)' } },   // a quiet line, not a banner (scorecard mockup A)
         '\ud83d\udd12 Locked' + (draft.finalized.by ? ' by ' + draft.finalized.by : '') + (draft.finalized.on ? ' \u00b7 ' + fmt.dateShort(draft.finalized.on) : '') + (canEdit ? ' \u2014 unlock below to edit.' : ' \u2014 this scorecard is locked.')));
     else if (!canEdit) modal.append(
       el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-4', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)', color: 'var(--text-muted)' } },
@@ -406,7 +406,9 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
     const num = (attrs) => el('input', Object.assign({ type: 'number', min: '0', disabled: canEditNow ? null : true,
       class: 'rounded-lg border px-2 py-1 text-[12px] tabular-nums text-right w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)' } }, attrs));
     const tag = (b) => !canEdit && b.label === 'Intervene' ? null : el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: b.bg, color: b.color } }, b.label);
-    const line = (label, basis, control, weight, v, b, key) => el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t' + (key ? ' cursor-pointer' : ''), 'data-sc-metric': key || null, 'aria-expanded': key ? (openM[key] ? 'true' : 'false') : null, title: key ? 'Click for what is behind this number' : '',
+    const TILES = [];
+    const line = (label, basis, control, weight, v, b, key) => { TILES.push({ label, control, weight: Number(weight) || 0, v, b, key }); return _line(label, basis, control, weight, v, b, key); };
+    const _line = (label, basis, control, weight, v, b, key) => el('div', { class: 'grid items-center gap-3 px-3 py-2 border-t' + (key ? ' cursor-pointer' : ''), 'data-sc-metric': key || null, 'aria-expanded': key ? (openM[key] ? 'true' : 'false') : null, title: key ? 'Click for what is behind this number' : '',
       onclick: key ? (e) => { if (e.target.closest('button, input, select, a')) return; openM[key] = !openM[key]; if (key === 'attendance') attOpen = !!openM[key]; render(); } : null, style: { gridTemplateColumns: COLS, borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' }, el('div', { class: 'text-xs font-bold' }, key ? el('span', { style: { display: 'inline-block', width: '12px', color: 'var(--text-muted)' } }, openM[key] ? '\u25be' : '\u25b8') : null, label), b ? el('div', { class: 'mt-0.5', style: { marginLeft: key ? '12px' : '0' } }, tag(b)) : null),
       el('div', { class: 'text-[11px] min-w-0', style: quiet }, basis),
@@ -498,6 +500,18 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
       }
       return out;
     });
+    // Four metric tiles above the table (per Isaac, Dec 12 2026, scorecard mockup A: "i like scorecard a"): each
+    // metric's value, its zone, and a bar of the points it earned out of its weight. A tile opens the same detail its
+    // row does. The table stays under them: it carries the "based on" lines, the drill-downs and the boxes that are
+    // typed into when the card is unlocked. Same numbers as the rows (points = score × weight).
+    modal.append(el('div', { 'data-sc-tiles': String(TILES.length), class: 'mb-4', style: { display: 'grid', gridTemplateColumns: 'repeat(' + ((() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })() ? 2 : Math.max(1, Math.min(TILES.length, 4))) + ', minmax(0, 1fr))', gap: '10px' } }, ...TILES.map(t => { const ok = Number.isFinite(t.v), of = t.weight * 100, pts = ok ? t.v * t.weight : 0, col = t.b ? t.b.color : 'var(--text-muted)';
+      const shown = (t.control && t.control.querySelector && !t.control.querySelector('input, select') && String(t.control.textContent || '').trim()) || (ok ? fmtScore(t.v, 1) : '—');
+      return el(t.key ? 'button' : 'div', Object.assign({ 'data-sc-tile': t.key || t.label, class: 'rounded-xl border text-left', style: { borderColor: 'var(--border)', borderTop: '4px solid ' + col, background: 'var(--card)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '5px', minWidth: '0', cursor: t.key ? 'pointer' : 'default' } },
+          t.key ? { type: 'button', title: 'Click for what is behind this number', onclick: () => { openM[t.key] = !openM[t.key]; if (t.key === 'attendance') attOpen = !!openM[t.key]; render(); } } : {}),
+        el('div', { class: 'flex items-center justify-between gap-2 min-w-0' }, el('span', { class: 'text-xs font-bold truncate' }, t.label), t.b ? tag(t.b) : null),
+        el('div', { class: 'font-display tabular-nums', style: { fontSize: '30px', lineHeight: '1' } }, shown),
+        el('div', { style: { height: '7px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: (of > 0 ? Math.max(0, Math.min(100, Math.round(pts / of * 100))) : 0) + '%', height: '100%', borderRadius: '999px', background: col } })),
+        el('div', { class: 'text-[10px] tabular-nums', style: quiet }, el('b', { style: { color: 'var(--text)' } }, ok ? pts.toFixed(1) : '—'), ' of ' + Math.round(of) + ' points')); })));
     modal.append(el('div', { class: 'mb-5 rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
       el('div', { class: 'grid items-center gap-3 px-3 py-1.5', style: { gridTemplateColumns: COLS, background: 'var(--card-2)' } },
         ...['Metric', 'Based on', '', 'Weight', 'Points'].map((t, i) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold' + (i >= 3 ? ' text-right' : ''), style: quiet }, t))),
