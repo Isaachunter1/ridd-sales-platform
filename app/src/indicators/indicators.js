@@ -2549,8 +2549,12 @@ function viewIndicators() {
         // The picker lives IN the first column's header now (per Isaac, Oct 18) — the column name + ▾, with an
         // invisible native <select> over it so a tap opens the phone's picker. No separate Office row on top.
         const _opts = [['ridd', 'RIDD'], ...sortedBranches.map(b => [b, _lblB(b) + (b === homeBranch ? ' \u00b7 mine' : '')])];
-        _branchSel = { chosen, pick: (label) => el('span', { class: 'inline-flex items-center gap-1', style: { position: 'relative' } },
-          label, el('span', { style: { fontSize: '9px', opacity: '.8' } }, '\u25BE'),
+        // It reads as a dropdown now: a bordered box, 14px bold, a full-size arrow (per Isaac, Dec 12 2026, on his phone:
+        // "can you do a different or just larger font on the dropdown? its kind of hard to tell"). It was the column's
+        // small heading text with a 9px arrow.
+        _branchSel = { chosen, pick: (label) => el('span', { class: 'inline-flex items-center', 'data-ind-branch-pick': '1',
+          style: { position: 'relative', gap: '6px', padding: '6px 10px', border: '1px solid var(--border-2)', borderRadius: 'var(--r-ctl)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontWeight: '700', lineHeight: '1.2', textTransform: 'none', letterSpacing: 'normal', whiteSpace: 'nowrap' } },
+          label, el('span', { 'aria-hidden': 'true', style: { fontSize: '12px' } }, '\u25BE'),
           el('select', {
             'aria-label': groupBy === 'teams' ? 'Team' : 'Office',
             style: { position: 'absolute', inset: '-8px -10px', opacity: '0', width: 'calc(100% + 20px)', height: 'calc(100% + 16px)', cursor: 'pointer', fontSize: '16px' },

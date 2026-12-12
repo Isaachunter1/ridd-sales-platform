@@ -3360,3 +3360,7 @@ still have the dropdown. if we do that, you can now have the cards fit to their 
 - Power Ranking is folded by default on the Office Staff dashboard for every role ("for office staff, lets hide the
   power ranking as a default across all rep types"): one line with a Show button, remembered on the device. Sales Rep
   and Technician dashboards are unchanged. NOT run in a browser: the demo harness does not load that part of the page.
+
+## 2026-12-12 — Indicators table on phones: the office picker looks like a dropdown
+
+Isaac, on his phone: "can you do a different or just larger font on the dropdown? its kind of hard to tell". The picker in the Indicators table heading was the column name in small heading text with a 9px arrow. It is now a bordered box, 14px bold, with a 12px arrow. Not run in a browser (the demo harness does not load that table).
