@@ -470,6 +470,7 @@ function mktgCalendarView() {
   const canEdit = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
   const saved = mccCal(year), C = saved || _mccNorm(MCC_DEFAULT);
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
+  const PH = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();   // phone layout: see phParts
   const N = MCC_PERIODS.length, PER = Array.from({ length: N }, (_, i) => mccPeriod(i, year));
   // The period that is running today, on this year's calendar only: its column is marked on the grid and the
   // Promotions card opens on the deal that is live (per Isaac, Dec 9).
@@ -635,6 +636,58 @@ function mktgCalendarView() {
       el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', 'data-mcc-buildadd': '1', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: add }, 'Add'),
       el('button', { class: 'text-[11px] underline', 'data-mcc-own': '1', style: muted, title: 'A promotion with its own name and words, typed by hand', onclick: () => { state._mccBuild = null; addPromo(); } }, 'Write my own'),
       el('button', { class: 'text-[11px] underline', style: muted, onclick: () => { state._mccBuild = null; mountApp(); } }, 'Cancel')); })();
+  // ── Phone layout (per Isaac, Dec 12 2026, from the "Content Calendar on a phone" mockups: "lets do option A").
+  // Pick a period, see every market: the grid's column for that period as a list, the two promotion rows under it,
+  // the prices folded to one line. Same fields and the same saves as the grid; the desktop page is untouched.
+  const phP = (() => { const v = Number(state._mccPhP); return state._mccPhP != null && v >= 0 && v < N ? v : nowP >= 0 ? nowP : 0; })();
+  const phParts = !PH ? null : (() => { const i = phP, editM = canEdit && state._mccPhEdit === true;
+    const SEL = { height: '36px', minHeight: '36px', padding: '0 8px', fontSize: '12px', fontWeight: '700', borderColor: 'var(--border)', color: 'var(--text)', maxWidth: '100%' };
+    const lnk = (label, attrs) => el('button', Object.assign({ type: 'button', style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)', minHeight: '28px', flexShrink: '0' } }, attrs), label);
+    const hd = (title, right) => el('div', { class: 'flex items-baseline gap-3', style: { padding: '12px 14px 10px' } }, el('h3', { class: 'text-base font-bold', style: { flex: '1 1 0', minWidth: '0' } }, title), right || null);
+    const show = el('div', { class: 'card', 'data-mcc-showing': String(i), style: { padding: '12px' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Showing'),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px', marginTop: '8px' } }, ...PER.map((p, k) => { const on = k === i, now = k === nowP;
+        return el('button', { type: 'button', 'data-mcc-per': String(k), 'aria-pressed': on ? 'true' : 'false', title: now ? 'Running now' : '', style: { minHeight: '36px', minWidth: '0', padding: '0 2px', borderRadius: 'var(--r-ctl)', border: '1px solid ' + (on ? 'var(--text)' : now ? 'var(--accent)' : 'var(--border)'), background: on ? 'var(--text)' : 'var(--card)', color: on ? 'var(--bg, #fff)' : 'var(--text)', fontSize: '12px', fontWeight: '700', whiteSpace: 'nowrap' },
+          onclick: () => { state._mccPhP = k; mountApp(); } }, p[0]); })));
+    const fsel = (m, j) => { const code = m.f[i], F = MCC_FOCUS.find(f => f[0] === code);
+      if (!canEdit) return el('span', { class: 'rounded-md font-semibold', style: { padding: '6px 10px', fontSize: '12px', whiteSpace: 'nowrap', flexShrink: '0', background: F ? F[2] : 'transparent' } }, F ? F[1] : '—');
+      return tint(el('select', { 'data-mcc': 'f' + j + '_' + i, title: m.n + ' · ' + PER[i][0], class: 'rounded-md border cursor-pointer', style: Object.assign({ flexShrink: '0' }, SEL), onchange: (e) => edit(n => { n.markets[j].f[i] = e.target.value; }) },
+        ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '— none')), F ? F[2] : ''); };
+    const mrow = (m, j) => el('div', { 'data-mcc-mrow': String(j), style: { padding: '10px 14px', borderTop: '1px solid var(--border)' } },
+      el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
+        el('div', { style: { flex: '1 1 0', minWidth: '0' } },
+          el('div', { style: { fontSize: '13px', fontWeight: '700', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, m.n || 'New market', m.sats.length ? el('span', { style: Object.assign({ fontSize: '11px', fontWeight: '400' }, muted) }, ' + ' + m.sats.join(', ')) : null),
+          el('div', { style: Object.assign({ fontSize: '10px' }, muted) }, m.warm ? 'Warm' : 'Standard')),
+        fsel(m, j)),
+      editM ? el('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' } },
+        el('div', { style: { display: 'flex', gap: '6px' } }, (() => { const b = txt('mn' + j, m.n, (v) => edit(n => { n.markets[j].n = v; }), '100%', 'Market'); b.style.flex = '1 1 0'; b.style.minWidth = '0'; return b; })(),
+          el('select', { 'data-mcc': 'mw' + j, class: 'rounded-md border cursor-pointer', style: Object.assign({ background: 'var(--card)' }, SEL), title: 'Warm markets get the Warm promotions. Switching also sets this market to that climate’s usual focus.',
+            onchange: (e) => edit(n => { const w = e.target.value === 'warm'; n.markets[j].warm = w; n.markets[j].f = (w ? MCC_WARM : MCC_STD).slice(); }) }, el('option', { value: 'std', selected: !m.warm }, 'Standard'), el('option', { value: 'warm', selected: m.warm }, 'Warm'))),
+        el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' } },
+          ...m.sats.map((t, k) => txt('ms' + j + '_' + k, t, (v) => edit(n => { if (v) n.markets[j].sats[k] = v; else n.markets[j].sats.splice(k, 1); }), 130, 'Satellite', 'A nearby area that follows this market. Clear it to remove it.')),
+          txt('msn' + j, '', (v) => { if (v) edit(n => { n.markets[j].sats.push(v); }); }, 130, '+ satellite', 'Add a nearby area that follows this market'),
+          el('span', { class: 'flex-1' }),
+          el('button', { type: 'button', 'data-mcc-rm': String(j), style: { fontSize: '12px', fontWeight: '700', color: '#B91C1C', minHeight: '28px' }, onclick: () => { if (window.confirm('Remove ' + (m.n || 'this market') + ' from the ' + year + ' calendar?')) edit(n => { n.markets.splice(j, 1); }); } }, 'Remove'))) : null);
+    const markets = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-phmarkets': '1' }, hd('Markets · ' + PER[i][0], canEdit ? lnk(editM ? 'Done' : 'Edit markets', { 'data-mcc-phedit': '1', onclick: () => { state._mccPhEdit = !editM; mountApp(); } }) : null),
+      ...C.markets.map(mrow),
+      editM ? el('div', { style: { padding: '10px 14px', borderTop: '1px solid var(--border)' } }, lnk('+ Add a market', { onclick: () => edit(n => { n.markets.push(_mccMk('')); }) })) : null);
+    const prow = (key, label) => { const row = C.promo[key], id = row[i], r = mccRuns(row).find(x => x.from <= i && x.to >= i), d = r ? deals.find(x => x.id === r.id + ':' + r.from + ':' + r.to) : null;
+      return el('div', { 'data-mcc-prow': key, style: { padding: '10px 14px', borderTop: '1px solid var(--border)' } },
+        el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, el('span', { style: { flex: '1 1 0', minWidth: '0', fontSize: '13px', fontWeight: '700' } }, label),
+          canEdit ? el('select', { 'data-mcc': 'p' + key + i, title: label + ' · ' + PER[i][0], class: 'rounded-md border cursor-pointer', style: Object.assign({ background: id ? 'var(--card-2)' : 'var(--card)', maxWidth: '58%' }, SEL), onchange: (e) => edit(n => { n.promo[key][i] = e.target.value; }) },
+            el('option', { value: '', selected: !id }, '— no offer'), ...promoCodes.map(c => el('option', { value: c, selected: c === id }, mccPromoLabel(c))), ...(C.custom || []).map(x => el('option', { value: 'c:' + x.id, selected: 'c:' + x.id === id }, x.name || 'New promotion')))
+            : el('span', { style: { fontSize: '12px', fontWeight: '700' } }, d ? d.name : '— no offer')),
+        d ? el('button', { type: 'button', 'data-mcc-open': d.id, style: { display: 'block', textAlign: 'left', marginTop: '6px', fontSize: '12px' }, title: 'Open this promotion in the builder',
+          onclick: () => { state._mccDeal = d.id; state._mccRename = null; mountApp(); setTimeout(() => { const c = document.querySelector('[data-mcc-copy]'); if (c) try { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* old browser */ } }, 60); } },
+          el('b', { style: { textDecoration: 'underline', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '3px' } }, d.name), el('span', { style: muted }, [' · ' + whenOf(d), sumOf(d)].filter(Boolean).join(' · '))) : null); };
+    const running = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-phrun': '1' }, hd('Running in ' + PER[i][0]), prow('std', 'Standard markets'), prow('warm', 'Warm markets'));
+    const open = state._mccPhPrices === true;
+    const prices = open ? head : el('div', { class: 'card', 'data-mcc-phprices': '1', style: { padding: '12px 14px' } },
+      el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'text-base font-bold', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
+      el('div', { class: 'text-[12px]', style: Object.assign({ marginTop: '6px' }, muted) }, 'Offer ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.price)), ...MCC_SERVICES.filter(x => C.reg[x[0]]).flatMap(x => [' · ' + String(x[1]).toLowerCase() + ' ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.reg[x[0]]))])),
+      saved ? null : el('div', { class: 'text-[11px]', style: Object.assign({ marginTop: '6px' }, subtle) }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.'));
+    if (open) head.appendChild(el('div', {}, lnk('Done', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = false; mountApp(); } })));
+    return [show, markets, running, prices]; })();
   const libCard = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-mcc-lib': '1' },
     el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Promotion library'), el('span', { class: 'flex-1' }), addBtn),
     buildRow,
@@ -857,16 +910,23 @@ function mktgCalendarView() {
         el('td', { class: 'py-2 text-[11px]', style: { paddingRight: '12px' } }, says),
         demandCell, changeCell,
         el('td', { class: 'py-2 text-[11px]', 'data-mcc-suggest': k, style: { paddingRight: '16px', minWidth: '240px' } }, B && B.any && B.rel != null ? mccSuggest(m.f[nowIdx], w, B, 'Bookings') : mccSuggest(m.f[nowIdx], w, T && T.any ? T : null, 'Leads'))); };
+    // On a phone each market is a block instead of a table row (per Isaac, Dec 12 2026): the same cells, restacked.
+    const phWx = (tr) => { const c = [...tr.children].map(td => [...td.childNodes]);
+      return el('div', { 'data-mcc-wxrow': '1', style: { padding: '10px 14px', borderTop: '1px solid var(--border)' } },
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' } }, el('span', { class: 'text-xs font-bold' }, ...c[0]), el('span', {}, ...c[2])),
+        el('div', { class: 'text-[11px] tabular-nums', style: { marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'center' } }, el('span', {}, ...c[1]), el('span', {}, ...c[3])),
+        el('div', { class: 'text-[11px] tabular-nums', style: { marginTop: '4px', color: 'var(--text-muted)' } }, 'Bookings · ' + MCC_LEAD_DAYS + ' days ', ...c[4], ' ', ...c[5]),
+        c[6].length ? el('div', { class: 'text-[11px]', style: { marginTop: '4px' } }, ...c[6]) : null); };
     return el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-wx': '1' },
       el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Weather and demand'),
         el('span', { class: 'flex-1' }),
         last ? el('span', { class: 'text-[10px] tabular-nums', style: subtle }, 'National Weather Service \u00b7 ' + last.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null,
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Pull the forecasts again', onclick: () => { mccWxLoad(named.map(m => m.n), true); mountApp(); } }, 'Refresh')),
-      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
+      PH ? el('div', { 'data-mcc-wxlist': '1' }, ...named.map(m => phWx(rowOf(m)))) : el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
         el('thead', {}, el('tr', {}, ...[['Market'], ['Next 7 days'], ['Template', 'The focus the calendar has for ' + PER[nowIdx][0]], ['Weather says', MCC_WX_RULES.map(r => r.label + ' \u2192 Pest + ' + bName(r.bundle) + ': ' + r.why).join('\n') + '\nNeither \u2192 Pest'], ['Bookings \u00b7 ' + MCC_LEAD_DAYS + ' days', 'FieldRoutes new sales (Office Staff, initial booked or done) sold in this market over the last ' + MCC_LEAD_DAYS + ' days, Click the number for where they came from.'], ['vs prior ' + MCC_LEAD_DAYS, 'Bookings in the last ' + MCC_LEAD_DAYS + ' days against the ' + MCC_LEAD_DAYS + ' days before. Blank when the earlier count is too small to compare.'], ['Suggestion']].map((h, i) =>
           el('th', { class: TH, title: h[1] || '', style: Object.assign(i === 0 ? { paddingLeft: '16px' } : { paddingLeft: '0' }, muted) }, h[0])))),
         el('tbody', {}, ...named.map(rowOf)))));
   })();
 
-  return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, head, grid, libCard, builderCard, wxCard);
+  return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, ...(phParts || [head, grid]), libCard, builderCard, wxCard);
 }
