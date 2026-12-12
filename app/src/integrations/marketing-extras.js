@@ -482,7 +482,9 @@ function mkxSummaryCard(ym, cur, RNG) {
   const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'ch';
   const viewSel = mkxTableSwitch('sum');
   const rowsSel = mkxPick([['ch', 'Rows: channels'], ['br', 'Rows: offices'], ['month', 'Rows: months'], ['rep', 'Rows: reps']], by, (k) => { state._mkxSumBy = k; }, 'What each row is');
-  if (by === 'ch') { let card = null; try { card = mkxPulseBlock(ym, cur, RNG, [viewSel, rowsSel]); } catch (e) { card = null; } if (card) return card; }
+  let _sPhone = false; try { _sPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _sPhone = false; }
+  // Desktop keeps the fuller Channel metrics table for channels; a phone gets the ranked list below for every kind of row.
+  if (by === 'ch' && !_sPhone) { let card = null; try { card = mkxPulseBlock(ym, cur, RNG, [viewSel, rowsSel]); } catch (e) { card = null; } if (card) return card; }
   const year = Number(ym.slice(0, 4)), mi = Number(ym.slice(5, 7)) - 1, fixed = !!cur.range;
   const span = state._mkxSumSpan === 'ytd' ? 'ytd' : 'month';
   const D = fixed || by === 'month' ? cur : span === 'ytd' && typeof mklRange === 'function' ? mklRange(year, mi, 0) : cur;
@@ -515,12 +517,54 @@ function mkxSummaryCard(ym, cur, RNG) {
   const val = (col, c) => { let v = null; try { v = col[1](c); } catch (e) { v = null; } return v == null || !isFinite(v) || v === 0 ? '\u2014' : col[2](v); };
   const td = (t, strong, soft) => el('td', { class: 'px-3 py-1.5 text-left tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', fontFamily: 'ui-monospace, monospace', fontWeight: strong ? '800' : undefined, color: t === '\u2014' || soft ? 'var(--text-subtle)' : undefined } }, t);
   const what = by === 'br' ? 'office' : by === 'rep' ? 'rep' : by === 'month' ? 'month' : 'channel';
+  // ── Phones: one measure at a time, ranked (per Isaac, Dec 12 2026, from the "Channel metrics on a phone" mockups:
+  // "i like channel metrics option B just include CAC $ AND CAC % just with a / inbetween"). The table has eight
+  // measures and slid sideways. Here a row of chips picks the measure; the rows are listed best first with a bar
+  // (lowest first for a cost; months stay in calendar order); a tap on a row opens its other measures. Same cells and
+  // the same arithmetic as the table: nothing is computed differently.
+  const phoneList = () => {
+    const numOf = (col, c) => { let v = null; try { v = col[1](c); } catch (e) { v = null; } return v == null || !isFinite(v) || v === 0 ? null : v; };
+    const M = [];
+    const cacD = cols.find(c => c[0] === 'CAC $'), cacP = cols.find(c => c[0] === 'CAC %');
+    for (const c of cols) {
+      if (c === cacP && cacD) continue;
+      if (c === cacD && cacP) M.push({ label: 'CAC $ / CAC %', num: (x) => numOf(cacD, x), text: (x) => val(cacD, x) + ' / ' + val(cacP, x), low: true });
+      else M.push({ label: c[0], num: (x) => numOf(c, x), text: (x) => val(c, x), low: /^CAC|cost per job|CPL/i.test(c[0]) });
+    }
+    if (!M.length) return null;
+    const pick = M.find(m => m.label === state._mkxPhM) || (hasSpend && M.find(m => m.label === 'ROAS')) || M.find(m => m.label === 'New revenue') || M[0];
+    const live = rows.filter(r => !r.future);
+    const list = by === 'month' ? live : live.slice().sort((a, b) => { const x = pick.num(a.c), y = pick.num(b.c); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return pick.low ? x - y : y - x; });
+    const max = Math.max(0, ...list.map(r => pick.num(r.c) || 0));
+    const MONO = { fontFamily: 'ui-monospace, monospace' };
+    const chips = el('div', { 'data-mkx-chips': '1', class: 'flex flex-wrap', style: { gap: '6px', padding: '0 14px 10px' } }, ...M.map(m => el('button', { type: 'button', 'data-mkx-chip': m.label,
+      style: { borderRadius: '999px', padding: '7px 12px', fontSize: '12px', fontWeight: '700', whiteSpace: 'nowrap', minHeight: '36px', border: '1px solid ' + (m === pick ? 'var(--text)' : 'var(--border-2)'), background: m === pick ? 'var(--text)' : 'var(--card)', color: m === pick ? 'var(--bg, #fff)' : 'var(--text)' },
+      onclick: () => { state._mkxPhM = m.label; mountApp(); } }, m.label)));
+    const row = (r, i) => { const v = pick.num(r.c), open = state._mkxPhOpen === r.n, others = M.filter(m => m !== pick);
+      return el('div', { 'data-mkx-row': r.n, style: { borderTop: '1px solid var(--border)' } },
+        el('button', { type: 'button', style: { display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: 'transparent', border: '0', cursor: 'pointer' }, onclick: () => { state._mkxPhOpen = open ? null : r.n; mountApp(); } },
+          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } },
+            by === 'month' ? null : el('span', { class: 'tabular-nums', style: Object.assign({ width: '16px', fontSize: '11px', color: 'var(--text-subtle)' }, MONO) }, String(i + 1)),
+            el('span', { style: { flex: '1 1 0', minWidth: '0', fontSize: '13px', fontWeight: '700', color: r.cur ? 'var(--accent)' : 'var(--text)', overflowWrap: 'anywhere' } }, r.n),
+            el('span', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '14px', fontWeight: '700', color: v == null ? 'var(--text-subtle)' : 'var(--text)' }, MONO) }, pick.text(r.c)),
+            el('span', { 'aria-hidden': 'true', style: { fontSize: '10px', color: 'var(--text-subtle)' } }, open ? '▴' : '▾')),
+          el('div', { style: { height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '6px 0 0 ' + (by === 'month' ? '0' : '24px') } }, el('div', { style: { width: (v != null && max > 0 ? Math.max(2, Math.round(v / max * 100)) : 0) + '%', height: '100%', borderRadius: '999px', background: 'var(--text)' } }))),
+        open ? el('div', { 'data-mkx-open': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px 12px', margin: '0 14px 12px ' + (by === 'month' ? '14px' : '38px'), padding: '10px 12px', background: 'var(--card-2)', borderRadius: 'var(--r-ctl)' } },
+          ...others.map(m => el('div', { style: { minWidth: '0' } }, el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, m.label), el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '12px', fontWeight: '600' }, MONO) }, m.text(r.c))))) : null); };
+    return el('div', { 'data-mkx-phone': by, style: { borderTop: '1px solid var(--border)', paddingTop: '10px' } }, chips,
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', padding: '0 14px 8px' } }, pick.label + (by === 'month' ? '' : pick.low ? ' · lowest first' : ' · highest first')),
+      ...list.map(row),
+      el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px', padding: '11px 14px', borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
+        el('span', { style: { flex: '1 1 0', fontSize: '13px', fontWeight: '800' } }, by === 'month' ? 'Year to date' : 'RIDD'),
+        el('span', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '14px', fontWeight: '800' }, MONO) }, pick.text(total || {}))));
+  };
   const lbl = by === 'month' ? String(year) : fixed ? ((RNG && RNG.label) || 'range') : span === 'ytd' ? 'Jan\u2013' + MON[mi] + ' ' + year : new Date(year, mi, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
       el('h3', { class: 'text-base font-bold' }, 'All measures by ' + what + ' \u00b7 ' + lbl), el('span', { class: 'ml-auto' }), viewSel, rowsSel,
       by === 'month' || fixed ? null : mkxPick([['month', 'Month'], ['ytd', 'Year to date']], span, (k) => { state._mkxSumSpan = k; })),
     by !== 'rep' && !hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#B45309' } }, 'QuickBooks spend has not loaded, so Spend, CAC $ and CAC % are blank.') : null,
+    rows.length && _sPhone ? phoneList() :
     rows.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th(what[0].toUpperCase() + what.slice(1)), ...cols.map(c => th(c[0], false, c[3])))),   // everything left-justified on All measures (per Isaac, Dec 1)
       el('tbody', {},

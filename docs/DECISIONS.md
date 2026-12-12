@@ -3419,3 +3419,16 @@ Isaac: "top tabs here on marketing need to be fitted a bit better". Six tabs did
 ## 2026-12-12 — Marketing dashboard on phones: no Revenue per lead tile
 
 Isaac: "on mobile you can hide the revenue per lead card we dont need that one really". Hidden at phone width only (CSS); desktop keeps it. Mockups for a phone layout of the channel metrics table were sent the same day ("Channel metrics on a phone" canvas: A a card per channel, B one measure ranked, C three columns that fit with tap for the rest); nothing built from them yet.
+
+## 2026-12-12 — Channel metrics on phones: one measure at a time, ranked (mockup B)
+
+Isaac: "i like channel metrics option B just include CAC $ AND CAC % just with a / inbetween". On a phone the
+All measures table (Marketing → Dashboard) is a ranked list: chips pick the measure (Spend, New revenue, ROAS, Leads,
+Bookings, CAC $ / CAC %, Lead → Booked), rows are listed highest first (lowest first for a cost; months stay in
+calendar order) with a bar, a tap opens a row's other measures, and the RIDD total sits at the foot. CAC is one chip
+and one cell, "$ / %", ranked on the dollars. Opens on ROAS when QuickBooks spend is loaded, else New revenue.
+- For channels a phone uses this list in place of the fuller Channel metrics table (budget share, plan vs actual,
+  the unassigned-spend line), which stays on desktop.
+- Bars are one colour. The mockup coloured them against a 2.50x target; no target is wired here, so none is implied.
+- Same cells and arithmetic as the table. Checked at 390px on demo data for layout only (chips, rows, open row, no
+  sideways scroll): the demo has no channel figures, so no numbers were checked.
