@@ -857,6 +857,22 @@ function reportingOverview() {
           el('span', { class: 'tabular-nums', style: { color, fontSize: '11px', fontWeight: 700, marginLeft: '6px' } }, w.book > 0 ? sign + pct(Math.abs(net), w.book) : '\u2014'));
       };
       const lab = (t, color) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color, alignSelf: 'center' } }, t);
+      // Phones (per Isaac, Dec 12 2026: "on mobile daily pulse we need to fix those numbers above the graph"): the four
+      // columns did not fit, so the minus sign and the dollars broke onto two lines. Three equal boxes instead, each
+      // one window: its label, the net with its sign on one line (thousands as K), and the % of the book under it.
+      // Same numbers, same click for the accounts.
+      let _gPhone = false; try { _gPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _gPhone = false; }
+      if (_gPhone) {
+        const short = (v) => unitSubs ? fmt.int(v) : (Math.abs(v) >= 1e6 ? '$' + (Math.round(v / 1e4) / 100).toFixed(2) + 'M' : Math.abs(v) >= 1e4 ? '$' + Math.round(v / 1e3) + 'K' : fmt.usd0(v));
+        return el('div', { 'data-pulse-net': 'phone', style: { width: '100%', flex: '1 1 100%', minWidth: '0' } },
+          el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', marginBottom: '6px' } }, 'Net growth'),
+          el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } }, ...wins.map(w => { const net = w.addV - w.cxlV, color = net < 0 ? C.cxl : C.sold, sign = net < 0 ? '\u2212' : '+';
+            return el('button', { type: 'button', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', textAlign: 'left', cursor: 'pointer', background: 'var(--card-2)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', padding: '8px', minWidth: '0', overflow: 'hidden' },
+                onclick: () => openPulseDayDrill('Last ' + w.label, 'Last ' + w.label + ' \u00b7 ' + w.start + ' \u2192 ' + end, { sold: [], svc: w.add, cxl: w.cxl }, net < 0 ? 'cxl' : 'svc') },
+              el('span', { class: 'text-[9px] uppercase tracking-widest font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, w.label),
+              el('span', { class: 'font-black tabular-nums whitespace-nowrap', style: { color, fontSize: '15px', lineHeight: '1.15' } }, sign + short(Math.abs(net))),
+              el('span', { class: 'tabular-nums whitespace-nowrap', style: { color, fontSize: '11px', fontWeight: 700 } }, w.book > 0 ? sign + pct(Math.abs(net), w.book) : '\u2014')); })));
+      }
       return el('div', { style: { display: 'grid', gridTemplateColumns: 'auto repeat(3, minmax(96px, auto))', columnGap: '14px', rowGap: '2px', alignItems: 'baseline' } },
         el('div', {}), ...wins.map(w => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', textAlign: 'right' } }, w.label)),
         lab('Net growth', 'var(--text-subtle)'), ...wins.map(netCell));

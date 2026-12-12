@@ -3403,3 +3403,11 @@ fixe the card with the copy link button."
   phone number and its copy button ran into the numbers panel. At 88% of the screen the left side has room.
 - The tab's outer card has 10px padding on a phone (was 16px), so the cards get the width.
 NOT rendered here: the demo has no Proactive Outreach snapshot. Check on the phone.
+
+## 2026-12-12 — Daily Pulse on phones: the net growth numbers
+
+Isaac: "on mobile daily pulse we need to fix those numbers above the graph." The header grid (a label column and
+three windows) was wider than a phone, so the minus sign and the dollars broke onto two lines. On a phone it is now
+three equal boxes (7 days, 30 days, 12 months): the net with its sign on one line, thousands shown as K, the % of the
+book under it. Same numbers and the same click for the accounts; desktop unchanged. NOT rendered here: the demo has no
+reporting snapshot. He also asked what the first numbers on this card should be; ideas sent, nothing else changed.
