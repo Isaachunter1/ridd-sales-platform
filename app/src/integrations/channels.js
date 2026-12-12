@@ -134,7 +134,7 @@ function channelsView() {
     ...cols.map((c, i) => { const v = val(c.id, name, s); const txt = fmtV(c.id, name, s);
       const color = c.id === 'ret' && v >= 0 ? (v >= 1 ? good : red) : c.id === 'cancelledRev' && v > 0 ? red : null;
       return el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap' + (i === 0 ? ' font-bold' : ' text-right'), style: Object.assign({ fontWeight: total ? '800' : undefined, color: txt === '—' ? 'var(--text-muted)' : color || undefined }, i === 0 ? { position: 'sticky', left: 0, zIndex: 1, background: total ? 'var(--card-2)' : 'var(--card)' } : {}) },
-        txt, i === 0 && s.spendWaiting ? el('span', { class: 'ml-1 text-[9px] font-normal', style: { color: '#B45309' }, title: fmt.usd0(s.spendWaiting) + ' of this vendor’s QuickBooks spend is still waiting on its report (not in any branch yet)' }, '· waiting') : null); }));
+        txt, i === 0 && s.spendWaiting ? el('span', { class: 'ml-1 text-[9px] font-normal', style: { color: '#A9441F' }, title: fmt.usd0(s.spendWaiting) + ' of this vendor’s QuickBooks spend is still waiting on its report (not in any branch yet)' }, '· waiting') : null); }));
 
   const sel = (value, opts, onChange) => el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => onChange(e.target.value) }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === value }, l)));
   const dateIn = (v, on) => el('input', { type: 'date', value: v || '', class: 'rounded-lg border px-2 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => on(e.target.value) });
@@ -159,12 +159,12 @@ function channelsView() {
     const line = (...kids) => el('div', { class: 'flex items-start gap-2 text-[11px] flex-wrap' }, ...kids);
     const lk8 = lk.slice(0, 10), more = lk.length - lk8.length, unN = lk.reduce((t, [, n]) => t + n, 0);
     const openRows = (title, rows) => () => openReportingDrillModal({ chartTitle: 'Channels · ' + title, sliceLabel: rows.length + ' sale' + (rows.length === 1 ? '' : 's') + ' · ' + from + ' → ' + to, rows, formatValue: fmt.usd0 });
-    return el('div', { class: 'card p-4 flex flex-col gap-2', style: { borderColor: 'rgba(217,119,6,.5)' } },
-      el('div', { class: 'text-[11px] uppercase tracking-widest font-bold', style: { color: '#B45309' } }, 'Not in a channel yet — fix these'),
-      ...sk.map(k => { const g = aside.sales[k]; return line(el('span', { class: 'font-bold', style: { color: '#B91C1C' } }, fmt.int(g.n) + ' sale' + (g.n === 1 ? '' : 's') + ' · ' + fmt.usd0(g.cv)),
+    return el('div', { class: 'card p-4 flex flex-col gap-2', style: { borderColor: 'rgba(169,68,31,.5)' } },
+      el('div', { class: 'text-[11px] uppercase tracking-widest font-bold', style: { color: '#A9441F' } }, 'Not in a channel yet — fix these'),
+      ...sk.map(k => { const g = aside.sales[k]; return line(el('span', { class: 'font-bold', style: { color: '#DC2626' } }, fmt.int(g.n) + ' sale' + (g.n === 1 ? '' : 's') + ' · ' + fmt.usd0(g.cv)),
         el('span', {}, k === '(no source)' ? 'with no source on the FieldRoutes account — set the source on each account.' : 'sourced “' + k + '” by Office Staff — not a lead channel; re-source them in FieldRoutes (Auditing → Source lists them too).'),
         el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: openRows(k, g.rows) }, 'See them →')); }),
-      lk.length ? line(el('span', { class: 'font-bold', style: { color: '#B91C1C' } }, fmt.int(unN) + ' lead' + (unN === 1 ? '' : 's')),
+      lk.length ? line(el('span', { class: 'font-bold', style: { color: '#DC2626' } }, fmt.int(unN) + ' lead' + (unN === 1 ? '' : 's')),
         el('span', {}, 'on GoHighLevel labels with no channel — map each in Settings → Configurations → GoHighLevel sources: ' + lk8.map(([l, n]) => l + ' (' + n + ')').join(' · ') + (more > 0 ? ' · +' + more + ' more' : ''))) : null);
   })();
   const audit = (() => { try { return chAttributionAudit(subsAll.filter(s => { if (String(s.sold_by_type || '').trim() !== 'Office Staff') return false; const d = String(s.sold_date || '').slice(0, 10); if (!d || d < from || d > to) return false; if (!notRen(s)) return false; if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(s.subscription)) return false; return off === 'all' || TC(s.office_name) === off; }), from, to); } catch (e) { console.warn('[channels] audit', e); return null; } })();
@@ -213,7 +213,7 @@ function chAttributionAudit(sales, from, to) {
   const stamp = (o) => o[0] + (o[1] ? ' ' + o[1] + ' UTC' : '');
   const tr = (r) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     td('#' + (r.s.customer_id || '—')), td(r.sold), td(typeof _mktgTC === 'function' ? _mktgTC(r.s.office_name) : r.s.office_name || '—'),
-    td(r.frSrc + (r.frCh !== r.frSrc ? ' → ' + r.frCh : ''), { color: '#B91C1C', fontWeight: '700' }),
+    td(r.frSrc + (r.frCh !== r.frSrc ? ' → ' + r.frCh : ''), { color: '#DC2626', fontWeight: '700' }),
     td(r.last[2] + (r.last[3] && r.last[3] !== r.last[2] ? ' (' + r.last[3] + ')' : ''), { color: 'var(--ok)', fontWeight: '700' }), td(stamp(r.last), muted),
     td(r.others.length ? r.others.join(' · ') : '—', muted), td(r.after ? String(r.after) : '—', muted), td(fmt.usd0(Number(r.s.subscription_contract_value) || 0)));
   const csv = () => {

@@ -470,8 +470,8 @@ function reportingOverview() {
   // series that was clicked, switches without closing.
   const openPulseDayDrill = (dayLabel, longDate, sets, initialKind) => {
     const KINDS = {
-      sold: { label: 'Sold',     unit: 'contract value', col: 'Sold', color: '#16A34A', valOf: (r) => Number(r.subscription_contract_value) || 0, extra: 'Sold by \u00b7 D2D / Office / Tech' },
-      svc:  { label: 'Serviced', unit: 'ARR',            col: 'ARR',  color: '#2F5D62',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Sold by \u00b7 D2D / Office / Tech' },
+      sold: { label: 'Sold',     unit: 'contract value', col: 'Sold', color: '#5F6C5B', valOf: (r) => Number(r.subscription_contract_value) || 0, extra: 'Sold by \u00b7 D2D / Office / Tech' },
+      svc:  { label: 'Serviced', unit: 'ARR',            col: 'ARR',  color: '#5F6C5B',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Sold by \u00b7 D2D / Office / Tech' },
       cxl:  { label: 'Churned',  unit: 'ARR',            col: 'ARR',  color: '#DC2626',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Top reason' },
     };
     const totalOf = (k) => (sets[k] || []).reduce((a, r) => a + KINDS[k].valOf(r), 0);
@@ -489,7 +489,7 @@ function reportingOverview() {
     const top = (m) => { let k = null, n = 0; for (const [kk, v] of m) if (v > n) { k = kk; n = v; } return k ? k + ' (' + n + ')' : '—'; };
     // Who sold the accounts (per Isaac): share of accounts by seller type —
     // Sales Rep (D2D) / Office Staff / Technician — as a 3-segment bar + %.
-    const TYPE_COLORS = { 'Sales Rep': '#DF643A', 'Office Staff': '#5F6C5B', 'Technician': '#2F5D62' };
+    const TYPE_COLORS = { 'Sales Rep': '#DF643A', 'Office Staff': '#5F6C5B', 'Technician': '#8E9C8A' };
     const TYPE_SHORT = { 'Sales Rep': 'D2D', 'Office Staff': 'Office', 'Technician': 'Tech' };
     const typeMix = (rows) => {
       const n = rows.length; if (!n) return el('span', { style: { color: 'var(--text-subtle)' } }, '\u2014');
@@ -543,7 +543,7 @@ function reportingOverview() {
       const net = totalOf('svc') - totalOf('cxl');
       const netTile = el('div', { class: 'text-left rounded-lg px-3 py-2 flex-1', style: { minWidth: '140px', border: '1px dashed var(--border-2)' }, title: 'ARR that started service today minus ARR that cancelled today' },
         el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Net ARR · serviced − churned'),
-        el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: { color: net >= 0 ? '#16A34A' : '#DC2626' } }, (net < 0 ? '−' : '+') + fmt.usd0(Math.abs(net))),
+        el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: { color: net >= 0 ? '#5F6C5B' : '#DC2626' } }, (net < 0 ? '−' : '+') + fmt.usd0(Math.abs(net))),
         el('div', { class: 'text-[10px] text-muted-' }, 'for the day'));
       // Churn view (per Isaac): WHERE the churn came from — reason, lead
       // source and service — plus the accounts themselves, right here.
@@ -690,7 +690,7 @@ function reportingOverview() {
     const cvsWrap = el('div', { style: { position: 'relative', height: '260px', width: '100%' } }, el('canvas', { id }));
     const isDark = state.theme === 'dark';
     // Sold is a positive number, so it reads green (per Isaac); serviced is the deep teal so the two don't blur.
-    const C = { sold: '#16A34A', svc: '#2F5D62', cxl: '#DC2626' };
+    const C = { sold: '#5F6C5B', svc: '#8E9C8A', cxl: '#DC2626' };
     setTimeout(() => {
       if (typeof Chart === 'undefined') return;
       const cvsEl = document.getElementById(id); if (!cvsEl) return;
@@ -724,7 +724,7 @@ function reportingOverview() {
           // the two lines is shaded green where Sold leads, red where it trails.
           // (Dataset order stays sold / serviced / churned for the click drill.)
           { type: 'line', label: 'Sold', data: sold, borderColor: C.sold, backgroundColor: C.sold, borderWidth: 2.5, tension: 0.3, pointRadius: 2, order: 1,
-            fill: { target: 2, above: 'rgba(22,163,74,.10)', below: 'rgba(220,38,38,.12)' } },
+            fill: { target: 2, above: 'rgba(95,108,91,.10)', below: 'rgba(220,38,38,.12)' } },
           { type: 'bar', label: unitSubs ? 'Serviced' : 'Serviced (new ARR)', data: serviced, backgroundColor: C.svc, borderWidth: 0, order: 3 },
           { type: 'line', label: unitSubs ? 'Churned' : 'Churned (ARR)', data: churned, borderColor: C.cxl, backgroundColor: C.cxl, borderWidth: 2.5, tension: 0.3, pointRadius: 2, order: 2, fill: false },
           // Net book change (per Isaac, Nov 24): serviced − churned for each bar — above zero the book grew that
@@ -972,10 +972,10 @@ function reportingOverview() {
     const S = state._brSort || { k: 'arr', dir: -1 };
     rows.sort((a, b) => ((a[S.k] == null ? -Infinity : a[S.k]) - (b[S.k] == null ? -Infinity : b[S.k])) * S.dir);
     const tone = {}; for (const c of COLS) { if (c.up == null) continue; const v = rows.map(r => r[c.k]).filter(x => x != null && isFinite(x)).sort((a, b) => a - b); if (v.length < 6) continue; tone[c.k] = { lo: v[2], hi: v[v.length - 3] }; }
-    const colorOf = (c, v) => { const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#15803D' : bad ? '#B91C1C' : undefined; };
+    const colorOf = (c, v) => { const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#5F6C5B' : bad ? '#DC2626' : undefined; };
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     // Each branch's bar colour, as a swatch beside its name (per Isaac, Nov 24 — it replaces the legend under the bar).
-    const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#2F5D62', '#D9480F', '#4D574A', '#B45309', '#6B7280'];
+    const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
     const _brColor = new Map(sl.filter(x => x.value > 0).map((x, i) => [x.label, _brPal[i % _brPal.length]]));
     const th = (c) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left cursor-pointer', title: (c.tip ? c.tip + ' · ' : '') + 'click to sort' + (canOrder ? ' \u00b7 drag onto another column to move it' : ''), style: { color: S.k === c.k ? 'var(--accent)' : 'var(--text-muted)', background: 'var(--card-2)' },
       ...(canOrder ? { draggable: 'true',
@@ -998,7 +998,7 @@ function reportingOverview() {
   const branchArrBar = (() => {
     const sl = ((dataA.slices && dataA.slices.rarrOffice) || []).filter(x => x.value > 0);
     const tot = sl.reduce((a, x) => a + x.value, 0); if (!tot || sl.length < 2) return null;
-    const pal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#2F5D62', '#D9480F', '#4D574A', '#B45309', '#6B7280'];
+    const pal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     const pc = (v) => (v / tot * 100).toFixed(1) + '%';
     const drill = typeof openReportingDrillModal === 'function' && dataA.drill && dataA.drill.rarrOffice
@@ -1135,6 +1135,6 @@ function openArrStepsModal(scope, dataA) {
     totalRow('Active ARR', active, zeroArr.length ? n(zeroArr.length) + ' of these active subs carry $0 ARR in FieldRoutes and add nothing — click to see them' : 'Sum of ARR across serviced, active recurring subscriptions.', true),
     totalRow('Pending ARR', pending, reportingArrServicedOnly() ? 'Sold and active, initial service not completed yet \u2014 what Active ARR grows by once these are serviced (net of any that cancel first).' : 'Sold, not yet serviced \u2014 already INCLUDED in Active ARR above (step 8 is off).', false),
     zeroArr.length ? clickable(el('div', { class: 'text-[10px] font-semibold text-right', style: { color: 'var(--text-muted)' } }, n(zeroArr.length) + ' active subs at $0 ARV →'), drill('Active subs with $0 ARV', zeroArr, 'active but contributing no ARR')) : null,
-    (dataA && Math.abs(total - headline) > 1) ? el('div', { class: 'text-[10px] font-semibold', style: { color: '#B45309' } }, 'Note: the card shows ' + fmt.usd0(headline) + '; these steps total ' + fmt.usd0(total) + '. The difference means a rule changed since the page rendered — reload the tab.') : null));
+    (dataA && Math.abs(total - headline) > 1) ? el('div', { class: 'text-[10px] font-semibold', style: { color: '#A9441F' } }, 'Note: the card shows ' + fmt.usd0(headline) + '; these steps total ' + fmt.usd0(total) + '. The difference means a rule changed since the page rendered — reload the tab.') : null));
   document.body.append(overlay);
 }

@@ -478,7 +478,7 @@ function manageTeamsPanel(opts) {
       // auto-tagged Rookie/Vet; Unconfirmed is the one that needs a look.
       tierCounts.na       ? tierChip('na',       'N/A',      '#8A8A88', tierCounts.na)       : null,
       tierCounts.untagged ? tierChip('untagged', 'Untagged', '#9B6B2C', tierCounts.untagged) : null,
-      tierChip('auto',     'Unconfirmed', '#B45309', tierCounts.auto),
+      tierChip('auto',     'Unconfirmed', '#A9441F', tierCounts.auto),
     );
 
     // ── Active / Inactive status chips ──

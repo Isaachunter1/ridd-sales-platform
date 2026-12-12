@@ -4042,7 +4042,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       ),
       highCount > 0 && el('span', {
         class: 'text-[10px] font-bold px-1.5 py-0.5 rounded',
-        style: { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+        style: { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
       }, highCount + ' high'),
       medCount > 0 && el('span', {
         class: 'text-[10px] font-bold px-1.5 py-0.5 rounded',
@@ -4063,7 +4063,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       return el('span', {
         class: 'text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 whitespace-nowrap',
         style: isHigh
-          ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' }
+          ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' }
           : { background: 'rgba(223,100,58,.15)', color: '#A9441F' },
       }, issue.label);
     }
@@ -4111,7 +4111,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
                 ...flagged.slice(0, 8).map(({ rep, worstSeverity }) => el('span', {
                   class: 'rounded-full px-2 py-0.5 font-semibold cursor-pointer hover:brightness-95 transition',
                   style: worstSeverity === 'high'
-                    ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' }
+                    ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' }
                     : { background: 'rgba(223,100,58,.15)', color: '#A9441F' },
                   onclick: () => openIndicatorRepCard(rep, allReps),
                 }, rep.name)),
@@ -5165,7 +5165,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     // Off by default on every board (per Isaac, Oct 15) — tick it on under Columns.
     { key: 'peakRevenue', label: 'Peak Rev', align: 'left', defaultDir: 'desc', defaultHidden: true, title: 'Peak revenue \u2014 every account as the rep sold it, plus anything the rep added later and the $4.87 service fee. Office and tech changes (saves, downgrades, upsells) don\u2019t count',
       cell: r => { const cut = (r.peakRevenue || 0) - (r.revenue || 0); return el('td', { class: 'px-2 py-2 text-left tabular-nums', title: cut > 0.5 ? fmt.usd0(cut) + ' lowered since the rep sold it' : 'No reductions' },
-        fmt.usd0(r.peakRevenue || r.revenue || 0), cut > 0.5 ? el('div', { class: 'text-[10px]', style: { color: '#B91C1C' } }, '\u2212' + fmt.usd0(cut)) : null); } },
+        fmt.usd0(r.peakRevenue || r.revenue || 0), cut > 0.5 ? el('div', { class: 'text-[10px]', style: { color: '#DC2626' } }, '\u2212' + fmt.usd0(cut)) : null); } },
     // 12-week revenue sparkline with WoW slope. Sort key = trendSlope so
     // clicking surfaces reps with the biggest week-over-week jump (or drop).
     { key: 'avgInitial', label: 'Avg Initial', title: 'Every new sale, one-time services included — renewals out',      align: 'left', defaultDir: 'desc', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, r.avgInitial > 0 ? fmt.usd(r.avgInitial) : '—') },
@@ -6337,7 +6337,7 @@ function auditBucketOf(s) {
   return (typeof scAuditPassed === 'function' && scAuditPassed(f)) ? 'passed' : 'pending';
 }
 // Audit % font colour (per Isaac, Oct 9): above 80% green, 60–80% black, below 60% red.
-function auditPctColor(p) { return p == null ? 'var(--text-subtle)' : p > 0.8 ? '#15803D' : p >= 0.6 ? 'var(--text)' : '#DC2626'; }
+function auditPctColor(p) { return p == null ? 'var(--text-subtle)' : p > 0.8 ? '#5F6C5B' : p >= 0.6 ? 'var(--text)' : '#DC2626'; }
 function indicatorSubscriptionMixCard(subSales, opts = {}) {
   const keyOf = opts.keyOf || ((s) => s.subscription || 'Unknown');
   const subMix = {};
@@ -8983,7 +8983,7 @@ function buildRookieVetReportNode(allReps, opts = {}) {
             // to the best value in the table (lowest for Attrition %).
             ..._pdfCols.map(c => {
               let txt = '\u2014'; try { const n = c.cell(r); txt = String((n && n.textContent) || '').trim() || '\u2014'; } catch (e) { /* column without a value */ }
-              return td(txt, 'left', { leader: _pdfLead[c.key] === r.name, bold: c.key === 'revenue', color: c.key === 'attrPct' && (r.attrPct || 0) > 0.1 ? '#B91C1C' : undefined });
+              return td(txt, 'left', { leader: _pdfLead[c.key] === r.name, bold: c.key === 'revenue', color: c.key === 'attrPct' && (r.attrPct || 0) > 0.1 ? '#DC2626' : undefined });
             }),
             // Personal records — dollar amount with the date it happened
             // tucked underneath in small gray type.
@@ -12732,8 +12732,8 @@ const SCORECARD_AUDITS_PER_MONTH = 5;   // calls audited per rep per month (per 
 const SCORECARD_ZONES = [
   { min: 60, label: 'Platinum', color: '#475569', bg: 'rgba(71,85,105,.16)' },
   { min: 50, label: 'Green',    color: '#3E5A3A', bg: 'rgba(62,90,58,.14)' },
-  { min: 40, label: 'Yellow',   color: '#B45309', bg: 'rgba(180,83,9,.14)' },
-  { min: -Infinity, label: 'Red', color: '#B91C1C', bg: 'rgba(185,28,28,.12)' },
+  { min: 40, label: 'Yellow',   color: '#A9441F', bg: 'rgba(169,68,31,.14)' },
+  { min: -Infinity, label: 'Red', color: '#DC2626', bg: 'rgba(220,38,38,.12)' },
 ];
 function scorecardIsRateMetric(metricId, periodKey) { return SCORECARD_RATE_METRICS.has(metricId) && String(periodKey || '') >= SCORECARD_RATE_FROM; }
 function scorecardRateZone(ratePct) { const r = Number(ratePct); return Number.isFinite(r) ? SCORECARD_ZONES.find(z => r >= z.min) : null; }
@@ -13023,7 +13023,7 @@ function scorecardBand(score) {
   if (score >= 90) return { color: '#2F6B3C', bg: 'rgba(63,125,74,.18)', label: 'Strong' };
   if (score >= 80) return { color: '#8A6100', bg: 'rgba(202,138,4,.20)', label: 'Watch' };
   if (score >= 70) return { color: '#A9441F', bg: 'rgba(223,100,58,.18)', label: 'Watch' };
-  return { color: '#B91C1C', bg: 'rgba(220,38,38,.14)', label: 'Intervene' };
+  return { color: '#DC2626', bg: 'rgba(220,38,38,.14)', label: 'Intervene' };
 }
 
 

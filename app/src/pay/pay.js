@@ -347,7 +347,7 @@ function viewPayClassic() {
         row('Other Pay', $(otherPayTotal), { tone: 'green' }),
         ...periodAdjustments.map(a => row('   · ' + (a.label || 'Other'), isAdmin
           ? el('span', { class: 'inline-flex items-center gap-2 tabular-nums' }, $(Number(a.amount || 0)),
-              el('button', { class: 'text-[10px] font-bold', style: { color: '#B91C1C', background: 'none', border: 'none', cursor: 'pointer' }, title: 'Remove this line', onclick: async () => { if (await removePayAdjustment(a.id)) mountApp(); } }, '✕'))
+              el('button', { class: 'text-[10px] font-bold', style: { color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer' }, title: 'Remove this line', onclick: async () => { if (await removePayAdjustment(a.id)) mountApp(); } }, '✕'))
           : $(Number(a.amount || 0)))),
         isAdmin ? (() => {
           const lab = el('input', { type: 'text', placeholder: 'Bonus, comp winnings…', class: 'rounded-lg border px-2 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', width: '150px' } });
@@ -894,7 +894,7 @@ function payExplainCard(title, lines, meta) {
     lines.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-[11px] frozen-table', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Account'), th('Sold'), th('Contract'), th('Revenue', true), th('Rate', true), th('Base', true), th('Tier', true), th('Pay', true), th('Backend', true))),
       el('tbody', {}, ...lines.map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        el('td', { class: 'px-2 py-1 whitespace-nowrap font-semibold' }, l.customer || ('#' + l.customer_number), l.status === 'below_minimums' ? el('span', { class: 'ml-1 text-[9px] font-bold', style: { color: '#B45309' } }, 'below min') : null),
+        el('td', { class: 'px-2 py-1 whitespace-nowrap font-semibold' }, l.customer || ('#' + l.customer_number), l.status === 'below_minimums' ? el('span', { class: 'ml-1 text-[9px] font-bold', style: { color: '#A9441F' } }, 'below min') : null),
         td(l.sold_date), td(l.contract + (l.pif ? ' · PIF' : '') + (l.commercial ? ' · COMM' : '') + (l.renewal ? ' · renewal' : '')),
         td(fmt.usd(l.revenue), true), td(l.rate == null ? 'flat' : (l.rate * 100).toFixed(2) + '%', true), td(fmt.usd(l.base), true),
         td(l.tier_mult === 1 ? '—' : Math.round(l.tier_mult * 100) + '%', true), td(fmt.usd(l.amount), true), td(l.backend ? fmt.usd(l.backend) : '—', true))),
@@ -987,7 +987,7 @@ function payAddOnsCard(repId) {
         td(fmtDate(a.added_at)),
         td(a.removed_at ? fmtDate(a.removed_at) + (a.removed_reason === 'subscription_cancelled' ? ' · cancelled' : a.removed_reason === 'item_removed' ? ' · removed' : '') : null, a.removed_at ? { color: '#A9441F' } : {}),
         td(daysOf(a)),
-        td(addOnLockLabel(a), addOnDropped(a) ? { color: '#B91C1C', fontWeight: '600' } : (a.streak_status === 'locked' ? { color: '#5F6C5B', fontWeight: '600' } : {}))))))) :
+        td(addOnLockLabel(a), addOnDropped(a) ? { color: '#DC2626', fontWeight: '600' } : (a.streak_status === 'locked' ? { color: '#5F6C5B', fontWeight: '600' } : {}))))))) :
       el('div', { class: 'px-4 py-6 text-[11px] text-center', style: { color: 'var(--text-muted)' } }, all == null ? '' : 'No add-ons credited ' + (scopeAll ? 'to anyone' : 'to this user') + ' yet.'),
     rows.length > 50 && !state._payAddOnsMore ? el('button', { class: 'w-full px-4 py-2 text-[11px] font-semibold border-t', style: { borderColor: 'var(--border)', color: 'var(--accent)' }, onclick: () => { state._payAddOnsMore = true; mountApp(); } }, 'Show all ' + rows.length) : null);
 }

@@ -152,7 +152,7 @@ function asPick(i) {
   const when = m && m.at ? fmt.dateShort(String(m.at).slice(0, 10)) : '';
   const moved = m && m.count != null && i.count != null && Number(m.count) !== Number(i.count);
   const tip = m ? 'Reviewed by ' + m.name + ' on ' + when + (m.setBy ? ' (entered by ' + m.setBy + ')' : '') + (m.count != null ? ' · ' + Number(m.count).toLocaleString() + ' on the list then' + (moved ? ', ' + Number(i.count).toLocaleString() + ' now' : '') : '') : 'Nobody has signed this off yet';
-  const note = m ? el('span', { class: 'text-[10px] whitespace-nowrap', style: { color: moved ? '#B45309' : 'var(--text-muted)' } }, when + (moved ? ' · was ' + Number(m.count).toLocaleString() : '')) : null;
+  const note = m ? el('span', { class: 'text-[10px] whitespace-nowrap', style: { color: moved ? '#A9441F' : 'var(--text-muted)' } }, when + (moved ? ' · was ' + Number(m.count).toLocaleString() : '')) : null;
   if (!asCanSign()) return el('span', { class: 'inline-flex items-center gap-1.5 shrink-0 text-[11px]', title: tip, style: { color: m ? 'var(--text)' : 'var(--text-subtle)' } }, m ? '✓ ' + m.name : 'Not reviewed', note);
   const people = asReviewers(), known = !m || people.some(p => String(p.id) === String(m.id));
   return el('span', { class: 'inline-flex items-center gap-1.5 shrink-0', title: tip, onclick: (e) => e.stopPropagation() },

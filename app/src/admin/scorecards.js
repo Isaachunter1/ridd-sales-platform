@@ -874,7 +874,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               el('span', { class: 'text-sm font-black tabular-nums', style: { color: v ? 'var(--text)' : 'var(--text-subtle)' } }, v || '—'),
               noted ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, 'noted') : null)); }));
       // What goes into the step (per Isaac, Dec 3 — like the zones on close rate): a row of chips under each number.
-      const pill = (t, tone, tip) => el('span', { class: 'rounded px-1.5 py-0.5 font-semibold shrink-0', title: tip || '', style: tone === 'bad' ? { background: 'rgba(185,28,28,.12)', color: '#B91C1C' } : tone === 'good' ? { background: 'rgba(62,90,58,.14)', color: '#3E5A3A' } : { background: 'var(--card-2)', color: 'var(--text)' } }, t);
+      const pill = (t, tone, tip) => el('span', { class: 'rounded px-1.5 py-0.5 font-semibold shrink-0', title: tip || '', style: tone === 'bad' ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : tone === 'good' ? { background: 'rgba(62,90,58,.14)', color: '#3E5A3A' } : { background: 'var(--card-2)', color: 'var(--text)' } }, t);
       const inputs = (...kids) => el('div', { class: 'flex items-center gap-1.5 flex-wrap text-[10px]' }, ...kids.filter(Boolean));
       const hint = (t) => el('span', { class: 'text-muted-' }, t);
       // One row when it fits; when it does not, it wraps to a second line. It never scrolls sideways (per Isaac, Dec 4).
@@ -894,7 +894,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         const lines = isAcc ? rub.accuracy.flatMap(sec => sec.criteria.map(c => ({ sec, c }))) : [];
         const cols = '20px 52px minmax(76px, 1fr) ' + (isAcc ? lines.map(() => 'minmax(40px, .7fr)').join(' ') : 'minmax(80px, 1.3fr) minmax(80px, 1.2fr)') + ' 44px 104px';
         const hd = (t, tip) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold truncate text-muted-', title: tip || t }, t);
-        const mark = (g) => g == null ? el('span', { class: 'text-muted-' }, '\u2014') : Number(g) === 2 ? el('span', { style: { color: '#3E5A3A', fontWeight: '800' } }, '\u2713') : Number(g) === 1 ? el('span', { style: { color: '#B45309', fontWeight: '700' } }, 'half') : el('span', { style: { color: '#B91C1C', fontWeight: '800' } }, '\u2717');
+        const mark = (g) => g == null ? el('span', { class: 'text-muted-' }, '\u2014') : Number(g) === 2 ? el('span', { style: { color: '#3E5A3A', fontWeight: '800' } }, '\u2713') : Number(g) === 1 ? el('span', { style: { color: '#A9441F', fontWeight: '700' } }, 'half') : el('span', { style: { color: '#DC2626', fontWeight: '800' } }, '\u2717');
         const open = (a) => openCallAuditModal(profile, m.period, dept, () => render(), a || undefined, a ? !canEdit : false, kd);
         const n = Math.max(SCORECARD_AUDITS_PER_MONTH, list.length);
         const rowsEl = [];
@@ -944,7 +944,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         el('div', {}, lab('Focus Area Specifics'), noteBox('_other', 'Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc.', 4)),
         el('div', {}, lab('Rep Goals'), noteBox('Rep Goals', 'Specific goals for the rep to hit before the next review\u2026', 3))];
       else if (S.ind) { const I = scorecardIndicators(profile.id, m.period) || { items: [], score: null, n: 0, loaded: false };
-        const TONE = { green: '#3E5A3A', yellow: '#B45309', red: '#B91C1C' };
+        const TONE = { green: '#3E5A3A', yellow: '#A9441F', red: '#DC2626' };
         const fv = (x, v) => v == null ? '\u2014' : x.unit === '$' ? '$' + Math.round(v).toLocaleString('en-US') : (Math.round(v * 10) / 10) + '%';
         const cols = 'minmax(0, 1.4fr) minmax(0, 1.6fr) 84px 56px';
         const hd = (t, r) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' + (r ? ' text-right' : '') }, t);
@@ -977,7 +977,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           return (att.penalties || []).map(pn0 => attendancePenaltyAt(pn0, m.period)).map(pn => { const v = card.attendance ? card.attendance[pn.id] : undefined, n = Number(v || 0);
             const each = pn.unit === 'percent' ? Number(pn.weight || 0) : (wd ? Number(pn.weightDays || 0) / wd * 100 : 0), r1 = (x) => Math.round(x * 10) / 10;
             return el('div', { class: 'flex items-center gap-3' }, el('span', { class: 'flex-1 text-xs' }, pn.label),
-              el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: n ? { color: '#B91C1C', fontWeight: '700' } : { color: 'var(--text-muted)' } }, '\u2212' + r1(each) + ' each' + (n ? ' \u00b7 \u2212' + r1(each * n) + ' this month' : '')),
+              el('span', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: n ? { color: '#DC2626', fontWeight: '700' } : { color: 'var(--text-muted)' } }, '\u2212' + r1(each) + ' each' + (n ? ' \u00b7 \u2212' + r1(each * n) + ' this month' : '')),
               numBox(Number.isFinite(Number(v)) && v !== '' && v != null ? String(v) : '', { step: '1', placeholder: '0',
                 onchange: (e) => { const a2 = { ...(card.attendance || {}) }; a2[pn.id] = e.target.value === '' ? 0 : Number(e.target.value); scorecardUpsertCard(profile.id, m.period, { attendance: a2 }); render(); } })); }); })(),
         // Days worked: counted from the calendar (Mon-Sat). The lead changes it when the rep's month really was different:
@@ -1008,7 +1008,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           el('div', { class: 'flex items-center gap-3 flex-wrap' },
             el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, what), el('div', { class: 'text-[11px] text-muted-' }, Math.round(S.w * 100) + '% of the scorecard · '
               + (pb ? 'Plaibook: ' + pb.sold + ' sold of ' + pb.qualified + ' qualified leads' : sv ? 'RevHawk: ' + sv.saves + ' saves, ' + sv.cancels + ' cancels' : S.key === 'close_pct' ? 'No Plaibook close rate for this rep and month — enter it' : 'No calculated save rate for this rep and month — enter it (saves ÷ saves + cancels)')),
-              ov != null ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#B45309' } }, 'Manual override' + (ovBy ? ' by ' + ovBy : '') + ' \u00b7 calculated is ' + auto + '%') : null),
+              ov != null ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#A9441F' } }, 'Manual override' + (ovBy ? ' by ' + ovBy : '') + ' \u00b7 calculated is ' + auto + '%') : null),
             // Manual override sits left of the rate (per Isaac, Dec 3), for when the calculated number is off or behind.
             auto != null && canEdit ? (overriding ? linkBtn('Use the calculated ' + auto + '%', () => { if (ov != null) setOverride(S.key, null); rvOvOpen = null; render(); })
               : linkBtn('Override this number', () => { rvOvOpen = S.key; render(); }, 'For when the calculated rate is off or not up to date')) : null,
@@ -1036,7 +1036,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         const nAud = _roll ? (S.key === 'accuracy' ? _roll.nAcc : _roll.nCall) : 0;
         body = [
         el('div', { class: 'flex items-center gap-3' },
-          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px]', style: { color: fromCalls && nAud < SCORECARD_AUDITS_PER_MONTH ? '#B45309' : 'var(--text-muted)' } }, Math.round(S.w * 100) + '% of the scorecard · '
+          el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px]', style: { color: fromCalls && nAud < SCORECARD_AUDITS_PER_MONTH ? '#A9441F' : 'var(--text-muted)' } }, Math.round(S.w * 100) + '% of the scorecard · '
             + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (merged && S.key === 'audit' && _roll ? ' \u00b7 ' + _roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked' : '') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
           numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: auto != null ? String(auto) : '0–100',
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
@@ -1145,7 +1145,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
               on0 && s0.coverage < 0.999 ? el('span', { class: 'text-[10px] text-muted-' }, Math.round(s0.coverage * 100) + '% filled') : null,
               el('span', { class: 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: b0.bg, color: b0.color } }, on0 ? b0.label : 'not scored')]; })(),
           el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))),
-      state._scorecardMeetingsMissing ? el('div', { class: 'card p-3 text-xs mb-3', style: { background: 'rgba(220,38,38,.08)', color: '#B91C1C' } }, 'The scorecard_meetings table isn’t in Supabase yet — run scorecard_meetings.sql. Meetings logged now stay on this device only.') : null,
+      state._scorecardMeetingsMissing ? el('div', { class: 'card p-3 text-xs mb-3', style: { background: 'rgba(220,38,38,.08)', color: '#DC2626' } }, 'The scorecard_meetings table isn’t in Supabase yet — run scorecard_meetings.sql. Meetings logged now stay on this device only.') : null,
       canEdit && !editing ? el('div', { class: 'flex items-center gap-2 flex-wrap mb-4' },
         ...Object.entries(MEETING_KINDS).map(([kk, kv]) => el('button', {
           class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
@@ -1178,7 +1178,7 @@ function adminScorecardTemplates() {
         el('div', { class: 'flex items-center justify-between gap-3 mb-2' },
           el('div', {}, el('div', { class: 'text-sm font-bold' }, d.label),
             // Only speaks up when the weights are off: they should add to 100%.
-            Math.abs(tot - 1) > 0.005 && Math.abs(tot - 100) > 0.5 ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#B91C1C' } }, 'Weights do not add to 100%') : null),
+            Math.abs(tot - 1) > 0.005 && Math.abs(tot - 100) > 0.5 ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' } }, 'Weights do not add to 100%') : null),
           el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openScorecardTemplateModal(d.id) }, 'Edit template')),
         ms.length ? el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...ms.map(m => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           el('td', { class: 'py-1.5 pr-3' }, m.label || m.id), el('td', { class: 'py-1.5 text-right tabular-nums font-semibold', style: { width: '70px' } }, (Number(m.weight) || 0) + '%'))))) : null); }));

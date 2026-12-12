@@ -96,10 +96,10 @@ function intelLeaversCard() {
     ents.length ? el('div', { style: { overflow: 'auto', maxHeight: '420px' } }, el('table', { class: 'w-full text-xs' },
       el('thead', {}, el('tr', {}, th(dim === 'seller' ? 'Rep' : dim === 'source' ? 'Source' : dim === 'office' ? 'Office' : 'Rep type'), th('Sold', true), th('Cancelled ≤' + N + 'd', true), th('Cancel %', true), th('vs company', true), th('ARR lost', true))),
       el('tbody', {}, ...ents.map(e => el('tr', { class: 'border-t cursor-pointer hover:brightness-95', style: { borderColor: 'var(--border)', background: flag(e) ? 'rgba(220,38,38,.06)' : 'transparent' }, onclick: () => drill(e.k + ' · cancelled ≤' + N + 'd', e.list.filter(x => x.cxl && x.days != null && x.days <= N)) },
-        td(el('span', { class: 'inline-flex items-center gap-1.5' }, flag(e) ? el('span', { class: 'text-[10px] font-bold px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.12)', color: '#B91C1C' } }, '2×') : null, e.k), { bold: true }),
+        td(el('span', { class: 'inline-flex items-center gap-1.5' }, flag(e) ? el('span', { class: 'text-[10px] font-bold px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.12)', color: '#DC2626' } }, '2×') : null, e.k), { bold: true }),
         td(e.r.eligible.toLocaleString(), { right: true }),
         td((e.r.eligible - e.r.kept).toLocaleString(), { right: true }),
-        td(pct(e.cxl), { right: true, bold: true, style: flag(e) ? { color: '#B91C1C' } : {} }),
+        td(pct(e.cxl), { right: true, bold: true, style: flag(e) ? { color: '#DC2626' } : {} }),
         td(e.cxl == null || !baseCxl ? '—' : (e.cxl / baseCxl).toFixed(1) + '×', { right: true, style: { color: 'var(--text-muted)' } }),
         td(fmt.usd0(e.arvLost), { right: true }))))))
     : el('div', { class: 'text-xs text-muted- py-4 text-center' }, 'Not enough accounts old enough to judge yet.'));

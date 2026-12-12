@@ -157,7 +157,7 @@ function closeRatesCard() {
   const rows = reps.map(p => { const r = repCloseRate(p); const k = S && _crMatchKey(S.reps, S.aliases, p.full_name); const viaAlias = k && (S.aliases || {})[_crKey(p.full_name)] === k; const loose = k && !viaAlias && k !== _crKey(p.full_name);
     return el('tr', { style: { borderTop: '1px solid var(--border)' } },
     td(p.full_name || '—'),
-    td(r ? Math.round(r.rate * 1000) / 10 + '%' : 'No Close Rate', true, r ? { fontWeight: '700' } : { color: '#B91C1C', fontWeight: '600' }),
+    td(r ? Math.round(r.rate * 1000) / 10 + '%' : 'No Close Rate', true, r ? { fontWeight: '700' } : { color: '#DC2626', fontWeight: '600' }),
     td(r ? r.sold + ' / ' + r.qualified : '—', true, muted),
     td(r ? el('span', {}, 'close-rate bonus on' + (loose ? ' · Plaibook: ' + ((S.reps[k] || {}).name || k) + ' (matched by name)' : viaAlias ? ' · Plaibook: ' + ((S.reps[k] || {}).name || k) + ' (matched by hand · ' : ''),
           viaAlias ? el('button', { class: 'underline', style: muted, onclick: () => saveAlias(p, '') }, 'clear') : null, viaAlias ? ')' : '')

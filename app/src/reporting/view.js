@@ -838,10 +838,10 @@ function _healthQueueView(scored) {
         el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map((d, di) => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
           style: Object.assign({}, pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty, di === DISPOS.length - 1 && DISPOS.length % 2 ? { gridColumn: '1 / -1' } : {}),
           onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; } if (!open || pick !== d.k) { state._healthDispVm = false; state._healthDispReason = ''; } state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
-        pick === 'resolved' ? el('select', { class: 'rounded-lg border px-1.5 py-1 text-[11px] cursor-pointer', 'aria-label': 'What the concern was', style: Object.assign({ width: '100%' }, inSty, reason ? {} : { borderColor: '#B45309' }), onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispReason = e.target.value; mountApp(); } },
+        pick === 'resolved' ? el('select', { class: 'rounded-lg border px-1.5 py-1 text-[11px] cursor-pointer', 'aria-label': 'What the concern was', style: Object.assign({ width: '100%' }, inSty, reason ? {} : { borderColor: '#A9441F' }), onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispReason = e.target.value; mountApp(); } },
           el('option', { value: '' }, 'What was the concern? (FieldRoutes cancellation reasons)\u2026'), ..._fieldRoutesCancelReasons().map(t => el('option', { value: t, selected: reason === t }, t))) : null,
-        pick === 'noanswer' ? el('label', { class: 'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[12px] font-bold cursor-pointer', role: 'status', style: { width: '100%', borderColor: '#B45309', background: 'rgba(180,83,9,.10)', color: '#7C3A06' } },
-          el('input', { type: 'checkbox', checked: !!state._healthDispVm, style: { width: '16px', height: '16px', accentColor: '#B45309', flexShrink: '0' }, onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispVm = e.target.checked; mountApp(); } }),
+        pick === 'noanswer' ? el('label', { class: 'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[12px] font-bold cursor-pointer', role: 'status', style: { width: '100%', borderColor: '#A9441F', background: 'rgba(169,68,31,.10)', color: '#7C3A06' } },
+          el('input', { type: 'checkbox', checked: !!state._healthDispVm, style: { width: '16px', height: '16px', accentColor: '#A9441F', flexShrink: '0' }, onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispVm = e.target.checked; mountApp(); } }),
           el('span', {}, 'Left a voicemail', el('span', { class: 'block text-[10px] font-normal' }, 'Leave one on every no-answer, then tick this before you save.'))) : null,
         pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispDate = e.target.value; mountApp(); } }) : null,
         pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispTime = e.target.value; mountApp(); } }) : null,
@@ -866,8 +866,8 @@ function _healthQueueView(scored) {
   const phoneA = (c, big) => c.phone ? phoneCopyEl(c.phone, (big ? 'text-base' : 'text-[12px]') + ' font-black')
     : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file');
   const notesIn = (c) => el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes (optional)…', value: logOf(c).notes || '', onclick: (e) => e.stopPropagation(), onchange: (e) => _renewalLogSave(_healthKey(c.id), { notes: e.target.value }) });
-  const G = '#15803D';
-  const nextUp = (c) => el('div', { class: 'rounded-2xl border p-4 flex flex-col gap-2', style: { borderColor: 'rgba(22,163,74,.55)', background: 'rgba(22,163,74,.08)' } },
+  const G = '#5F6C5B';
+  const nextUp = (c) => el('div', { class: 'rounded-2xl border p-4 flex flex-col gap-2', style: { borderColor: 'rgba(95,108,91,.55)', background: 'rgba(95,108,91,.08)' } },
     el('div', { class: 'flex items-center justify-end gap-2 flex-wrap' },
       c._band === 0 ? el('span', { class: 'text-[10px] font-bold', style: { color: G, marginRight: 'auto' } }, '📅 Callback due today' + (_renewalCallbackTime(logOf(c)) ? ' at ' + _renewalTime12(_renewalCallbackTime(logOf(c))) : '')) : null,
       el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, lastTouch(c))),
@@ -917,7 +917,7 @@ function _healthQueueView(scored) {
   const H_STAGES = [
     { key: 'tocall',   label: 'To call',         emoji: '🟢', color: '#5F6C5B' },
     { key: 'followup', label: 'Needs follow up', emoji: '⏰', color: '#0F766E' },
-    { key: 'hard',     label: 'Hard to Reach',   emoji: '📵', color: '#B45309' },
+    { key: 'hard',     label: 'Hard to Reach',   emoji: '📵', color: '#A9441F' },
     { key: 'done',     label: 'Checked in',      emoji: '✅', color: 'var(--ok)' },
   ];
   const H_DONE = [[/^No Concerns/, '👍 No concerns', 'var(--ok)'], [/^Resolved Concerns/, '🛠 Resolved concerns', '#2563EB'], [/^Transferred to Loyalty/, '🔁 Transferred to Loyalty', '#7C3AED']];
@@ -1356,8 +1356,8 @@ function reportingRenewals(srcRows, opts) {
     // much type stage"). A card with RENEWAL_HARD_AT or more call attempts and no follow-up booked sits here instead of
     // going back into Eligible, so fresh customers are not buried under repeat tries. Still callable: ready-to-retry
     // (oldest attempt) on top. The 5th no answer still moves it to Not Interested.
-    { key: 'Hard to Reach',  label: 'Hard to Reach',  emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: RENEWAL_HARD_AT + ' or more call attempts with no result. Out of the main list so new customers get worked first; still worth a try now and then. Oldest attempt on top. Back to Eligible with a clean count 3 months after the last try. The ' + RENEWAL_NOANSWER_MAX + 'th no answer moves them to Not Interested' },
-    { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
+    { key: 'Hard to Reach',  label: 'Hard to Reach',  emoji: '📵', color: '#A9441F', bg: 'rgba(169,68,31,.10)',   blurb: RENEWAL_HARD_AT + ' or more call attempts with no result. Out of the main list so new customers get worked first; still worth a try now and then. Oldest attempt on top. Back to Eligible with a clean count 3 months after the last try. The ' + RENEWAL_NOANSWER_MAX + 'th no answer moves them to Not Interested' },
+    { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(95,108,91,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
     { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
   ];
   const stageOf = (x) => {
@@ -1416,7 +1416,7 @@ function reportingRenewals(srcRows, opts) {
     const days = g.updated_at ? Math.floor((Date.now() - Date.parse(g.updated_at)) / 86400000) : 0;
     const late = days >= RENEW_VERIFY_DAYS;
     return el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap',
-      style: late ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : { background: 'rgba(217,119,6,.14)', color: '#B45309' },
+      style: late ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : { background: 'rgba(169,68,31,.14)', color: '#A9441F' },
       title: late ? 'Marked renewed ' + days + ' days ago and FieldRoutes still has no renewal on this customer — check it was entered (Renewal source)' : 'Marked renewed — waiting for the renewal to show up in FieldRoutes' },
       late ? '⚠ Not in FieldRoutes · ' + days + 'd' : '⏳ Awaiting FieldRoutes');
   };
@@ -1459,14 +1459,14 @@ function reportingRenewals(srcRows, opts) {
     const c = el('div', {
       class: 'rounded-xl border p-2.5 flex flex-col gap-1.5 transition' + (x.crm ? '' : ' cursor-grab'),
       draggable: x.crm ? 'false' : 'true',
-      style: { borderColor: taken ? '#D97706' : 'var(--text)', borderWidth: '1.5px', background: 'var(--card)', opacity: x.crm ? '.85' : taken && !open ? '.55' : '1' },
+      style: { borderColor: taken ? '#A9441F' : 'var(--text)', borderWidth: '1.5px', background: 'var(--card)', opacity: x.crm ? '.85' : taken && !open ? '.55' : '1' },
       ondragstart: (e) => { if (x.crm) { e.preventDefault(); return; } dragKey.cur = x; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(x.id)); } catch { /* ignore */ } c.style.opacity = '.5'; },
       ondragend: () => { c.style.opacity = '1'; dragKey.cur = null; },
       onclick: () => { state._renewalOpenCard = open ? null : String(x.id); mountApp(); },
     },
       // Two reps on one branch (per Isaac, Dec 3): a card another rep has open is dimmed on everyone else's board, and
       // opening it anyway says so at the top, so nobody dials a customer who is already on the phone with RIDD.
-      taken && open ? el('div', { class: 'text-[11px] font-bold rounded-md px-2 py-1', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' } }, taken + ' has this customer open right now \u2014 pick another so they are not called twice') : null,
+      taken && open ? el('div', { class: 'text-[11px] font-bold rounded-md px-2 py-1', style: { background: 'rgba(220,38,38,.10)', color: '#DC2626' } }, taken + ' has this customer open right now \u2014 pick another so they are not called twice') : null,
       // Two sides (per Isaac, Dec 4, picked from the mockups): left is who to call (name, customer #, office, plan,
       // phone with its copy button); right is a fixed panel with the three numbers that say why it matters, each with
       // its own label and always in the same place: term end, tenure, ACV.
@@ -1478,7 +1478,7 @@ function reportingRenewals(srcRows, opts) {
             el('div', { class: 'text-xs font-bold', style: { flex: '1 1 96px', minWidth: '96px', overflowWrap: 'break-word' } }, x.name),
             x.crm ? null : _renewalClaimChip(x.id),
             verifyChip(x, g),
-            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? { background: 'rgba(22,163,74,.12)', color: 'var(--ok)', border: '1px solid transparent' } : { background: 'transparent', color: 'var(--ok)', border: '1px solid var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + _renewalFirstName(x.soldBy) : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
+            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? { background: 'rgba(95,108,91,.12)', color: 'var(--ok)', border: '1px solid transparent' } : { background: 'transparent', color: 'var(--ok)', border: '1px solid var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + _renewalFirstName(x.soldBy) : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
               : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
           el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + x.id + ' \u00b7 ' + _titleCaseWords(x.office) + (x.svc ? ' \u00b7 ' + x.svc : '')),
           _custAddressEl(x.id),
@@ -1628,7 +1628,7 @@ const RENEWAL_TIERS = [
   { key: 0, label: 'Callback due',             short: 'Callback',    color: '#7C3AED', bg: 'rgba(124,58,237,.10)', blurb: 'Promised a callback for today or earlier' },
   { key: 1, label: 'First contract ending',    short: 'Month 11–12', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Final 2 months of the first agreement — the churn spike at months 11–12 of customer life' },
   { key: 2, label: 'Contract ending',          short: 'Ending',      color: '#A9441F', bg: 'rgba(169,68,31,.10)',  blurb: 'Final 2 months of a longer or later agreement' },
-  { key: 3, label: 'Just out of contract',     short: 'Just M2M',    color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: 'Term ended in the last 3 months — now month-to-month' },
+  { key: 3, label: 'Just out of contract',     short: 'Just M2M',    color: '#A9441F', bg: 'rgba(169,68,31,.10)',   blurb: 'Term ended in the last 3 months — now month-to-month' },
   { key: 4, label: 'Long-term month-to-month', short: 'Long M2M',    color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Out of contract 3+ months — usually loyal; call once the list above is clear' },
 ];
 const RENEWAL_FIRST_LIFE_MAX = 14;   // months of customer life that still count as the first contract
@@ -1974,7 +1974,7 @@ function _renewalClaimTrack(cid) {
 // The "someone's on it" flag (per Isaac, Oct 28): amber pill on any card another rep has open right now.
 function _renewalClaimChip(id) {
   const who = (state._renewalClaims || {})[String(id)];
-  return who ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(217,119,6,.14)', color: '#B45309' }, title: who + ' has this customer open right now' }, '📞 ' + who + ' on it') : null;
+  return who ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(169,68,31,.14)', color: '#A9441F' }, title: who + ' has this customer open right now' }, '📞 ' + who + ' on it') : null;
 }
 // (The renewal call-queue view was retired Nov 4 2026 — the board's Eligible column carries its order.)
 

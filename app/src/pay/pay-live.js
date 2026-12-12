@@ -70,7 +70,7 @@ function viewPayLive() {
       : tile('Paid ' + period.label, money(x.total), n(paidHere), C('serviced'), 'Accounts paid in this period’s payroll run (recomputed with today’s settings).'),
     tile('Pending approval', money(pendingPay), n(pending), C('pending'), 'Initial booked, waiting on the audit (or auto-approve). Estimated at the Commissionable rate.'),
     tile('No initial yet', money(noInitialPay), n(noInitial), 'var(--text-muted)', 'Sold, but no initial appointment booked after the sale — not on the Sales tab until one is.'),
-    tile('NSF', money(nsfPay), n(nsf), nsf.length ? '#B91C1C' : undefined, 'Card declined since the sale and nothing has gone through. Pays once the customer pays.'),
+    tile('NSF', money(nsfPay), n(nsf), nsf.length ? '#DC2626' : undefined, 'Card declined since the sale and nothing has gone through. Pays once the customer pays.'),
     tile('Re-Audit', money(reAuditPay), n(reAudit), reAudit.length ? C('re_audit') : undefined, 'Held for a second look by an auditor.'),
     isCurrent ? tile('Paid this period', money(paidPay), n(paidHere), undefined, 'Already paid in a payroll run for ' + period.label + '.') : null,
     tile('Backend waiting', money(backendPay), n(backend), undefined, 'Paid upfront, waiting on the backend lock (4 paid invoices). Multi-year / renewal backend pays at the lock.'));
@@ -117,7 +117,7 @@ function viewPayLive() {
       el('tbody', {}, ...backend.map(s => { const inv = Number(s.crm_paid_invoices) || 0; return el('tr', { class: 'border-t border-' },
         td(el('span', {}, el('span', { class: 'text-muted-' }, '#' + (s.customer_number || '')), ' ', s.customer_name || '')),
         td(plan(s)), td(fmt.dateShortYear(String(s.payroll_processed_at).slice(0, 10))),
-        td(inv + ' / 4 paid', 0, { color: inv >= 4 ? '#15803D' : 'var(--text)', fontWeight: '600' }),
+        td(inv + ' / 4 paid', 0, { color: inv >= 4 ? '#5F6C5B' : 'var(--text)', fontWeight: '600' }),
         td((Number(s.crm_days_past_due) || 0) + 'd', 1, { color: Number(s.crm_days_past_due) > 0 ? '#DC2626' : 'var(--text-muted)' }),
         td(money(typeof getBackendAmount === 'function' ? getBackendAmount(s) : 0), 1, { fontWeight: '700' })); }))))) : null;
 
@@ -131,9 +131,9 @@ function viewPayLive() {
   const onWay = [
     pending.length ? ['+ ' + money(pendingPay), n(pending) + ' pending approval', C('pending')] : null,
     noInitial.length ? ['+ ' + money(noInitialPay), n(noInitial) + ' with no initial yet', 'var(--text-muted)'] : null,
-    (nsf.length || reAudit.length) ? [money(nsfPay + reAuditPay), n([...nsf, ...reAudit]) + ' on hold (NSF / re-audit)', '#B91C1C'] : null,
+    (nsf.length || reAudit.length) ? [money(nsfPay + reAuditPay), n([...nsf, ...reAudit]) + ' on hold (NSF / re-audit)', '#DC2626'] : null,
     backend.length && B ? ['+ ' + money(B.pending), n(backend) + ' building backend · pays at the lock', '#3E5A3A'] : null,
-    B && !B.closeRateInfo && backend.length ? ['No Close Rate', 'no Plaibook seat · no close-rate bonus', '#B91C1C'] : null,
+    B && !B.closeRateInfo && backend.length ? ['No Close Rate', 'no Plaibook seat · no close-rate bonus', '#DC2626'] : null,
   ].filter(Boolean);
   const hero = el('div', { class: 'card p-5 flex items-start gap-6 flex-wrap' },
     el('div', { class: 'min-w-0' },

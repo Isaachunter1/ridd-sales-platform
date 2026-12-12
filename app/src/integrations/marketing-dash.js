@@ -63,7 +63,7 @@ function mktgDashGridCard(D, lbl) {
     // No red any more (per Isaac, Nov 24): sales with no lead are fixed from Auditing (No GHL lead / Source check), so
     // this table only reads performance — leads, booked, booking rate. The cell's click-through still lists them.
     const r = rateL(c), has = c.leads || c.s, red = false; void orphan;
-    return el('td', { class: 'px-1.5 py-1 text-center align-middle' + (has ? ' cursor-pointer' : ''), style: { background: red ? 'rgba(220,38,38,.14)' : has ? shade(r) : 'transparent', color: red ? '#B91C1C' : has ? fg(r) : 'var(--text-subtle)', minWidth: '84px', borderLeft: '1px solid var(--border)' },
+    return el('td', { class: 'px-1.5 py-1 text-center align-middle' + (has ? ' cursor-pointer' : ''), style: { background: red ? 'rgba(220,38,38,.14)' : has ? shade(r) : 'transparent', color: red ? '#DC2626' : has ? fg(r) : 'var(--text-subtle)', minWidth: '84px', borderLeft: '1px solid var(--border)' },
       title: red ? unl(c) + ' sale' + (unl(c) === 1 ? '' : 's') + ' with no GoHighLevel lead on the phone or email — click for the list' : has ? 'Click for the leads and sales behind this cell' : '', onclick: has ? () => _mkdOpenCell(title, c, D) : null },
       has ? el('div', { class: 'leading-tight' },
         el('div', { class: 'text-[11px] tabular-nums' + (strong ? ' font-bold' : '') }, fmt.int(c.leads || 0) + ' · ' + fmt.int(linkedOf(c))),
@@ -123,7 +123,7 @@ function _mkdOpenCell(title, c, D) {
     el('div', { class: 'flex items-start justify-between gap-3' },
       el('div', {}, el('h3', { class: 'text-base font-bold' }, title),
         el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, fmt.int(c.leads || 0) + ' leads · ' + fmt.int(linkedN) + ' booked from a lead · ' + (r == null ? '—' : (r * 100).toFixed(1) + '%') + ' booking rate' + (c.cv ? ' · ' + fmt.usd0(c.cv) + ' contracted' : '')),
-        unlinked.length ? el('div', { class: 'text-xs font-semibold', style: { color: '#B91C1C' } }, fmt.int(unlinked.length) + ' sale' + (unlinked.length === 1 ? '' : 's') + ' with no GoHighLevel lead on the phone or email') : null),
+        unlinked.length ? el('div', { class: 'text-xs font-semibold', style: { color: '#DC2626' } }, fmt.int(unlinked.length) + ' sale' + (unlinked.length === 1 ? '' : 's') + ' with no GoHighLevel lead on the phone or email') : null),
       el('button', { class: 'text-2xl leading-none text-muted- px-1', 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
       btn('Leads (' + fmt.int(leads.length) + ')', leads.length ? () => { close(); _mkdOpenLeads(title + ' · leads', leads); } : null),
@@ -241,7 +241,7 @@ function mkdOpenNoLead(title, rows, fixKey) {
               onchange: (e) => { const me = state.profile || {}; rvSetId(fx, fxId(d.r), e.target.checked, { id: me.id, n: me.full_name || '' }); _ticked = true; draw(); sub(); } })))] : []),
         ...view.map(c => { const cellTd = c[0] === 'What to change'
           ? td(w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' ' + fxDay(s2.at) + ' \u00b7 waiting on the sync' : (s2 && s2.stale ? 'Marked fixed ' + fxDay(s2.at) + ' but still showing after the sync \u2014 ' : '') + d.x.fix,
-              { whiteSpace: 'normal', width: '34%', minWidth: '220px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#B91C1C' })
+              { whiteSpace: 'normal', width: '34%', minWidth: '220px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#DC2626' })
           : td(c[1](d), c[2]);
           if (w2) cellTd.style.opacity = c[0] === 'What to change' ? '1' : '.45'; return cellTd; }));
     };

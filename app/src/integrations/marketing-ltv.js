@@ -154,7 +154,7 @@ function mklLtvSection(D, ym, cap) {
   const ltv = M && M.ltv ? M.ltv : null;
   const r = (c) => ltv && c ? ltv / c : null;
   const x = (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1) + 'x', usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), pct = (v) => v == null ? '—' : Math.round(v * 100) + '%';
-  const col = (v) => v == null ? 'var(--text)' : v >= 3 ? '#16A34A' : v >= 2 ? '#B45309' : '#DC2626';
+  const col = (v) => v == null ? 'var(--text)' : v >= 3 ? '#5F6C5B' : v >= 2 ? '#A9441F' : '#DC2626';
   const when = D && D.range ? 'this range' : _mklLblS(ym) + (cap ? ' to date' : '');
   const stat = (label, value, sub, color, big) => el('div', { class: 'px-4 py-3 min-w-0', style: { borderRight: '1px solid var(--border)' } },
     el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, label),
@@ -207,7 +207,7 @@ function mklLtvPop(D, ym, cap) {
   const when = _mklLbl(ym) + (cap ? ' to date' : '');
   const usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), pct = (v) => v == null ? '—' : Math.round(v * 100) + '%', x = (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1) + 'x';
   const tilde = (M2, hh) => M2 && M2.observedTo < hh ? '~' : '';
-  const ratioColor = (v) => v == null ? 'var(--text)' : v >= 3 ? '#16A34A' : v >= 2 ? '#B45309' : '#DC2626';
+  const ratioColor = (v) => v == null ? 'var(--text)' : v >= 3 ? '#5F6C5B' : v >= 2 ? '#A9441F' : '#DC2626';
 
   // ── Header stats ──
   const stat = (label, value, sub, color) => el('div', { class: 'rounded-xl border p-3 min-w-0', style: { borderColor: 'var(--border)' } },

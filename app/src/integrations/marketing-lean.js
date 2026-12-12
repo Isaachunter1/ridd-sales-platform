@@ -373,7 +373,7 @@ function _mktgLeanView() {
     const a = o.get(cur), b = o.get(prev);
     const dv = a != null && b != null && isFinite(a) && isFinite(b) && b !== 0 ? (a - b) / Math.abs(b) : null;
     const good = dv == null ? null : o.upGood == null ? null : (dv >= 0) === o.upGood;
-    const col = good == null ? 'var(--text-muted)' : good ? '#16A34A' : '#DC2626';
+    const col = good == null ? 'var(--text-muted)' : good ? '#5F6C5B' : '#DC2626';
     const vals = series(o.get);
     const noPrior = b == null || !isFinite(b);
     // The change sits to the RIGHT of the big number, a size smaller, stacked: % on top, the comparison under it
@@ -389,7 +389,7 @@ function _mktgLeanView() {
       el('div', { class: 'flex items-end justify-between gap-2 flex-wrap' },
         el('div', { class: 'leading-none font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace', fontSize: '28px' } }, a == null || !isFinite(a) ? '—' : o.fmt(a),
           // * = a cost input isn't in for this month yet (per Isaac, Nov 16), so the number will move when it is.
-          o.star ? el('span', { class: 'ml-1', style: { color: '#B45309', fontSize: '18px', verticalAlign: 'top' }, title: o.star }, '*') : null),
+          o.star ? el('span', { class: 'ml-1', style: { color: '#A9441F', fontSize: '18px', verticalAlign: 'top' }, title: o.star }, '*') : null),
         cmp === 'none' ? null : cmpLine),
       sparkPop(o, el('div', {}, spark(vals, o.color || 'var(--accent)'))),
       o.note ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' }, title: o.note }, o.note) : null);
@@ -455,11 +455,11 @@ function _mktgLeanView() {
   const td = (t, st, r) => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap ' + (r ? 'text-right' : ''), style: Object.assign({ fontFamily: 'ui-monospace, monospace' }, st || {}) }, t);
   const row = (name, c, bold, note) => { const _cac = c.s && c.spend ? c.spend / c.s : null, _ret = c.spend ? c.cv / c.spend : null, _cpl = c.leads && c.spend ? c.spend / c.leads : null, _close = c.leads ? c.s / c.leads : null, _lab = c.labor || 0, _fcac = c.s && (c.spend || _lab) ? (c.spend + _lab) / c.s : null;
     return el('tr', { class: 'border-t', style: Object.assign({ borderColor: 'var(--border)' }, bold ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)' } : {}) },
-      el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: { fontWeight: bold ? '800' : '700', fontFamily: 'inherit' } }, name, note ? el('span', { class: 'text-[10px] ml-2 font-normal', style: { color: '#B45309' } }, note) : null),
+      el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: { fontWeight: bold ? '800' : '700', fontFamily: 'inherit' } }, name, note ? el('span', { class: 'text-[10px] ml-2 font-normal', style: { color: '#A9441F' } }, note) : null),
       td(c.spend ? _mklUsd(c.spend) : '—', c.spend ? null : muted, true), td(c.leads ? _mklNum(c.leads) : '—', c.leads ? null : muted, true), td(c.s ? _mklNum(c.s) : '—', c.s ? null : muted, true), td(c.cv ? _mklUsd(c.cv) : '—', c.cv ? null : muted, true),
       td(_mklPct(_close), _close == null ? muted : null, true), td(_mklUsd(_cpl), _cpl == null ? muted : null, true), td(_mklUsd(_cac), _cac == null ? muted : null, true),
       ...(showLabor ? [td(_lab ? _mklUsd(_lab) : '—', _lab ? null : muted, true), td(_mklUsd(_fcac), _fcac == null ? muted : null, true)] : []),
-      td(_mklX(_ret), _ret == null ? muted : { fontWeight: '700', color: _ret >= 1 ? '#3E5A3A' : '#B91C1C' }, true)); };
+      td(_mklX(_ret), _ret == null ? muted : { fontWeight: '700', color: _ret >= 1 ? '#3E5A3A' : '#DC2626' }, true)); };
   let showLabor = false;   // set per table: the branch table shows wages + fully-loaded CAC when any are entered
   const head = () => el('tr', {}, th('', false, { background: 'var(--card-2)' }), th('Spend', true), th('Leads', true), th('New sales', true), th('New revenue', true), th('Lead → Booked', true), th('Cost / lead', true), th('Marketing CAC', true), ...(showLabor ? [th('Wages', true), th('CAC', true)] : []), th('Return', true));
   const sumOf = (o, keys) => keys.reduce((t, k) => { const c = o[k]; t.spend += c.spend; t.leads += c.leads; t.s += c.s; t.cv += c.cv; t.labor += c.labor || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, labor: 0 });
@@ -694,7 +694,7 @@ function mklYearGrid(ym) {
   const _shadeAll = M.get(totYtd());
   const _shade = (v, band, future) => { if (band) return { background: 'var(--card-2)' }; if (v == null || !isFinite(v) || future) return {};
     const up = UP_GOOD[M.k];
-    if (up === false) return _shadeAll ? { color: v <= _shadeAll * 0.75 ? '#15803D' : v >= _shadeAll * 1.25 ? '#DC2626' : 'var(--text)', fontWeight: v <= _shadeAll * 0.75 || v >= _shadeAll * 1.25 ? '800' : '500' } : {};
+    if (up === false) return _shadeAll ? { color: v <= _shadeAll * 0.75 ? '#5F6C5B' : v >= _shadeAll * 1.25 ? '#DC2626' : 'var(--text)', fontWeight: v <= _shadeAll * 0.75 || v >= _shadeAll * 1.25 ? '800' : '500' } : {};
     if (up == null || !(_shadeMax > 0) || !(v > 0)) return {};
     const r = Math.min(1, v / _shadeMax); return { background: 'rgba(95,108,91,' + (0.06 + 0.6 * r).toFixed(2) + ')', color: r > 0.55 ? '#fff' : 'var(--text)' }; };
   const _td = (c, bold, future, base, band) => {
@@ -768,7 +768,7 @@ function mklCellPop(p) {
     el('thead', {}, el('tr', {}, th(otherLbl.replace('By ', '')), th('Spend', true), th('Leads', true), th('Sales', true), th('Revenue', true), th('CPL', true), th('Mkt CAC', true), th('ROAS', true))),
     el('tbody', {}, ...rows.map(([k, c]) => { const sl = salesOf(k); return el('tr', { class: 'border-t' + (sl.length ? ' cursor-pointer hover:brightness-95' : ''), style: { borderColor: 'var(--border)' }, title: sl.length ? 'Click for the accounts' : '', onclick: sl.length ? () => openReportingDrillModal({ chartTitle: who + ' · ' + k + ' · ' + when, sliceLabel: sl.length + ' new sale' + (sl.length === 1 ? '' : 's') + ' · ' + fmt.usd0(c.cv), rows: sl, formatValue: fmt.usd0 }) : null },
       td(k, false, { fontWeight: '700' }), td(c.spend ? fmt.usd0(c.spend) : '—', true), td(c.leads ? fmt.int(c.leads) : '—', true), td(c.s ? fmt.int(c.s) : '—', true), td(c.cv ? fmt.usd0(c.cv) : '—', true),
-      td(c.spend && c.leads ? fmt.usd0(c.spend / c.leads) : '—', true), td(c.spend && c.s ? fmt.usd0(c.spend / c.s) : '—', true), td(c.spend ? (c.cv / c.spend).toFixed(2) + 'x' : '—', true, c.spend ? { fontWeight: '700', color: c.cv / c.spend >= 1 ? '#3E5A3A' : '#B91C1C' } : {})); })))
+      td(c.spend && c.leads ? fmt.usd0(c.spend / c.leads) : '—', true), td(c.spend && c.s ? fmt.usd0(c.spend / c.s) : '—', true), td(c.spend ? (c.cv / c.spend).toFixed(2) + 'x' : '—', true, c.spend ? { fontWeight: '700', color: c.cv / c.spend >= 1 ? '#3E5A3A' : '#DC2626' } : {})); })))
     : el('div', { class: 'text-[11px] py-2', style: muted }, 'Nothing to break down here.');
   const card = el('div', { class: 'card', style: { width: 'min(820px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },

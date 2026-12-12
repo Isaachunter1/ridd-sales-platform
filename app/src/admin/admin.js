@@ -121,7 +121,7 @@ function adminPermissions() {
         el('span', { class: 'flex-1' }, 'Admin'), el('span', { class: 'text-[9px]', style: { color: 'var(--text-subtle)' } }, 'always')));
     const text = shortLabel || d.label;
     const label = d.sensitive
-      ? el('span', { class: 'inline-flex items-center gap-1.5 flex-wrap' }, text, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' }, title: 'Sensitive — ' + d.sensitive }, 'sensitive'))
+      ? el('span', { class: 'inline-flex items-center gap-1.5 flex-wrap' }, text, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.10)', color: '#DC2626' }, title: 'Sensitive — ' + d.sensitive }, 'sensitive'))
       : text;
     return row(label, dropdown('p:' + d.id, parentId ? on.filter(inPool).length + '/' + pool.length + ' users' : summarize(on), changed, body, describe(on)), !!parentId);
   };
@@ -171,7 +171,7 @@ function adminPermissions() {
     // Sales has no switch of its own: a user type has it when it has any of the tabs inside.
     const anyOn = PERM_ROLES.filter(r => S.kids.some(d => !!effOf(r)[d.id]));
     const head = P ? (() => { const on = PERM_ROLES.filter(r => !!effOf(r)[P.id]), changed = PERM_ROLES.some(r => overrides[r] && overrides[r][P.id] !== undefined);
-        const lab = P.sensitive ? el('span', { class: 'inline-flex items-center gap-1.5 flex-wrap' }, name, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' }, title: 'Sensitive \u2014 ' + P.sensitive }, 'sensitive')) : name;
+        const lab = P.sensitive ? el('span', { class: 'inline-flex items-center gap-1.5 flex-wrap' }, name, el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.10)', color: '#DC2626' }, title: 'Sensitive \u2014 ' + P.sensitive }, 'sensitive')) : name;
         const r0 = permRow(P); r0.firstChild.replaceChildren(lab); return r0; })()
       : row(name, el('span', { class: 'text-[11px] font-semibold tabular-nums', style: { color: 'var(--text-muted)', width: '240px', paddingLeft: '11px' } }, anyOn.length + '/' + PERM_ROLES.length + ' users'));
     head.setAttribute('data-perm-section', S.k);
@@ -1816,7 +1816,7 @@ function adminPricingSimple() {
       else { try { logActivity('pay_override', { detail: rep.full_name + ': ' + k + ' = ' + rep[k] }); } catch (e) { /* optional */ } }
     };
     // Close rate comes from Plaibook now (per Isaac, Nov 7) — read-only here; Configurations → Close rates to refresh.
-    const closeIn = el('span', { class: 'text-[11px] tabular-nums', style: typeof repCloseRate === 'function' && repCloseRate(rep) ? { fontWeight: '600' } : { color: '#B91C1C' }, title: 'Plaibook\u2019s close rate for this rep (sold \u00f7 qualified). No seat in Plaibook = No Close Rate, no close-rate bonus.' },
+    const closeIn = el('span', { class: 'text-[11px] tabular-nums', style: typeof repCloseRate === 'function' && repCloseRate(rep) ? { fontWeight: '600' } : { color: '#DC2626' }, title: 'Plaibook\u2019s close rate for this rep (sold \u00f7 qualified). No seat in Plaibook = No Close Rate, no close-rate bonus.' },
       typeof closeRateLabel === 'function' ? closeRateLabel(rep) : '\u2014');
     return el('div', { class: 'card overflow-hidden' }, el('table', { class: 'w-full' },
       el('thead', {}, el('tr', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } },
@@ -2109,7 +2109,7 @@ function adminDataSources() {
   const cfg = fr.config || {}, fst = fr.status || {}, set = fr.secrets_set || {};
   const when = (iso) => iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   const ago = (iso) => { if (!iso) return 'never'; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
-  const pill = (ok, txt) => el('span', { class: 'text-[10px] font-bold px-2 py-0.5 rounded-full', style: ok === true ? { background: 'rgba(95,108,91,.16)', color: '#5F6C5B' } : ok === false ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' } : { background: 'var(--card-2)', color: 'var(--text-muted)' } }, txt);
+  const pill = (ok, txt) => el('span', { class: 'text-[10px] font-bold px-2 py-0.5 rounded-full', style: ok === true ? { background: 'rgba(95,108,91,.16)', color: '#5F6C5B' } : ok === false ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : { background: 'var(--card-2)', color: 'var(--text-muted)' } }, txt);
   const field = (label, node, hint) => el('label', { class: 'block' },
     el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold block mb-1', style: { color: 'var(--text-subtle)' } }, label), node,
     hint ? el('span', { class: 'text-[10px] block mt-0.5', style: { color: 'var(--text-subtle)' } }, hint) : null);
@@ -2210,7 +2210,7 @@ function adminDataSources() {
       el('div', {}, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, desc)), status),
     ...rows.filter(Boolean), actions ? el('div', { class: 'flex items-center gap-2 mt-3 flex-wrap' }, ...actions) : null);
   const authNote = state._authExpired ? el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap', style: { borderColor: 'rgba(220,38,38,.5)' } },
-    el('div', { class: 'text-sm' }, el('span', { class: 'font-bold', style: { color: '#B91C1C' } }, 'Your sign-in has expired (HTTP ' + state._authExpired + '). '), 'Every API feed below will fail until you sign in again.'),
+    el('div', { class: 'text-sm' }, el('span', { class: 'font-bold', style: { color: '#DC2626' } }, 'Your sign-in has expired (HTTP ' + state._authExpired + '). '), 'Every API feed below will fail until you sign in again.'),
     el('button', { class: 'ml-auto rounded-lg px-3 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => location.reload() }, 'Reload & sign in')) : null;
   const P = state.reportingIsSpendPayee, qboMonths = P && P.lines ? Object.keys(P.lines).sort() : [];
   const qboOk = state._isSpendSource === 'QuickBooks';

@@ -382,7 +382,7 @@ function exceptionFeedCard() {
   const open = state._excOpen === true;
   const reds = items.filter(i => i.sev === 'red').length;
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._excOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: !items.length ? 'var(--ok)' : reds ? '#DC2626' : '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: !items.length ? 'var(--ok)' : reds ? '#DC2626' : '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Needs attention'),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, !items.length ? 'Nothing flagged — data feeds are healthy and the CRM checks (location, source, cancel reason) are clean.' : items.length + ' item' + (items.length === 1 ? '' : 's') + (open ? '' : ' · ' + items.slice(0, 2).map(i => i.tag).join(', ') + (items.length > 2 ? '…' : ''))),
     el('span', { class: 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, open ? '▴' : '▾'));
@@ -390,7 +390,7 @@ function exceptionFeedCard() {
   const rows = open && items.length ? el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...items.map((i, idx) => el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs', style: { borderColor: 'var(--border)' } },
     typeof rvBox === 'function' ? rvBox(i) : null,
     el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '18px', textAlign: 'right' } }, String(idx + 1) + '.'),
-    el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: { background: i.sev === 'red' ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: i.sev === 'red' ? '#DC2626' : '#B45309', minWidth: '58px', textAlign: 'center' } }, i.tag),
+    el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: { background: i.sev === 'red' ? 'rgba(220,38,38,.12)' : 'rgba(169,68,31,.14)', color: i.sev === 'red' ? '#DC2626' : '#A9441F', minWidth: '58px', textAlign: 'center' } }, i.tag),
     i.count != null ? el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { minWidth: '52px', textAlign: 'right', color: i.sev === 'red' ? '#DC2626' : 'var(--text)' } }, Number(i.count).toLocaleString()) : null,
     el('span', { class: 'flex-1 min-w-0', style: { overflowWrap: 'anywhere' } }, i.text),
     el('button', { class: 'text-[11px] font-bold whitespace-nowrap shrink-0', style: { color: 'var(--accent)' }, onclick: i.onClick }, i.action + ' →')))) : null;
@@ -478,7 +478,7 @@ function saveAttemptChip(customerId) {
   const lbl = (SAVE_OUTCOMES.find(([v]) => v === last.outcome) || [])[1] || last.outcome;
   const who = ((state.allProfiles || []).find(p => p.id === last.attempted_by) || {}).full_name || '';
   const saved = last.outcome === 'saved';
-  return el('span', { class: 'inline-block text-[9px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: saved ? 'rgba(22,163,74,.14)' : 'var(--card-2)', color: saved ? 'var(--ok)' : 'var(--text-muted)' },
+  return el('span', { class: 'inline-block text-[9px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: saved ? 'rgba(95,108,91,.14)' : 'var(--card-2)', color: saved ? 'var(--ok)' : 'var(--text-muted)' },
     title: list.length + ' attempt' + (list.length === 1 ? '' : 's') + (who ? ' · last by ' + who : '') + (last.note ? ' · ' + last.note : '') }, lbl + (list.length > 1 ? ' ×' + list.length : ''));
 }
 function openSaveAttemptModal(r, onDone) {

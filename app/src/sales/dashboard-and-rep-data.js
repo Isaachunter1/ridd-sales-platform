@@ -1885,7 +1885,7 @@ function openCoachModeModal() {
     return el('span', {
       class: 'text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 whitespace-nowrap',
       style: isHigh
-        ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' }
+        ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' }
         : { background: 'rgba(223,100,58,.15)', color: '#A9441F' },
     }, issue.label);
   }
@@ -1920,7 +1920,7 @@ function openCoachModeModal() {
           flagged.length > 0
             ? el('span', { class: 'text-xs text-muted-' }, flagged.length + ' rep' + (flagged.length === 1 ? '' : 's') + ' need attention')
             : el('span', { class: 'text-xs text-muted-' }, 'no reps flagged'),
-          highCount > 0 && el('span', { class: 'text-[10px] font-bold px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.12)', color: '#B91C1C' } }, highCount + ' high'),
+          highCount > 0 && el('span', { class: 'text-[10px] font-bold px-1.5 py-0.5 rounded', style: { background: 'rgba(220,38,38,.12)', color: '#DC2626' } }, highCount + ' high'),
           medCount > 0 && el('span', { class: 'text-[10px] font-bold px-1.5 py-0.5 rounded', style: { background: 'rgba(223,100,58,.15)', color: '#A9441F' } }, medCount + ' med'),
         ),
         el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'),
@@ -3479,14 +3479,14 @@ const showRep = !!(opts && opts.showRep);
                 class: 'text-[10px] font-semibold px-1.5 py-0.5 rounded',
                 style: on
                   ? { background: 'rgba(223,100,58,.16)', color: '#DF643A' }
-                  : { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+                  : { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
               }, on ? 'On' : 'Off'),
             ),
             el('td', { class: 'px-2 py-1.5 text-center' },
               el('span', {
                 class: 'text-[10px] font-semibold px-1.5 py-0.5 rounded',
                 style: cancelled
-                  ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' }
+                  ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' }
                   : otsDone ? { background: 'var(--card-2)', color: 'var(--text-muted)' }
                   : { background: 'rgba(223,100,58,.16)', color: '#DF643A' },
               }, cancelled ? 'Cancelled' : otsDone ? 'Completed' : 'Active'),
@@ -3508,14 +3508,14 @@ const showRep = !!(opts && opts.showRep);
                 const tip = 'Reactivated — the account is active again. Earlier cancel' + (s.cancelDate ? ' on ' + s.cancelDate : '') + (s.cancelReason ? ' (' + s.cancelReason + ')' : '') + ' no longer applies.';
                 return [el('td', { class: 'px-2 py-1.5 text-muted- tabular-nums whitespace-nowrap', title: tip }, '—'),
                   el('td', { class: 'px-2 py-1.5', style: { minWidth: '150px', maxWidth: '260px' }, title: tip },
-                    el('span', { class: 'text-[10px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: 'rgba(21,128,61,.10)', color: '#15803D' } }, 'Reactivated'))];
+                    el('span', { class: 'text-[10px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap', style: { background: 'rgba(95,108,91,.10)', color: '#5F6C5B' } }, 'Reactivated'))];
               }
               return [el('td', { class: 'px-2 py-1.5 text-muted- tabular-nums whitespace-nowrap' }, s.cancelDate || '—'),
                 el('td', { class: 'px-2 py-1.5 text-muted-', style: { minWidth: '150px', maxWidth: '260px', whiteSpace: 'normal', lineHeight: '1.35' }, title: s.cancelReason || '' }, s.cancelReason || '—')];
             })(),
             showAudit ? (() => { const a = _aud(s);
               return el('td', { class: 'px-2 py-1.5 text-center' }, el('span', { class: 'text-[10px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap',
-                style: a === 'failed' ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' } : a === 'passed' ? { background: 'rgba(21,128,61,.12)', color: '#15803D' } : { background: 'var(--card-2)', color: 'var(--text-muted)' } },
+                style: a === 'failed' ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : a === 'passed' ? { background: 'rgba(95,108,91,.12)', color: '#5F6C5B' } : { background: 'var(--card-2)', color: 'var(--text-muted)' } },
                 a === 'failed' ? 'Failed' : a === 'passed' ? 'Passed' : 'Not audited')); })() : null,
             showAudit ? el('td', { class: 'px-2 py-1.5 text-muted-', style: { minWidth: '160px', maxWidth: '280px', whiteSpace: 'normal', lineHeight: '1.35' }, title: s.customerFlags || '' }, s.customerFlags || '—') : null,
           );
@@ -4070,7 +4070,7 @@ function openIndicatorRepCard(rep, allReps = []) {
                   }, 'Audit · ' + _audit[0]),
                   // Account status beside it (per Isaac, Oct 13) so audit and account state read separately.
                   x.status ? el('span', { class: 'text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full', title: 'Account status in FieldRoutes',
-                    style: /cancel|inactive|frozen/i.test(String(x.status)) ? { color: '#B91C1C', background: 'rgba(220,38,38,.12)' } : { color: 'var(--text-muted)', background: 'var(--card-2)' } }, String(x.status)) : null,
+                    style: /cancel|inactive|frozen/i.test(String(x.status)) ? { color: '#DC2626', background: 'rgba(220,38,38,.12)' } : { color: 'var(--text-muted)', background: 'var(--card-2)' } }, String(x.status)) : null,
                   el('span', { class: 'font-bold' }, fmt.usd0(x.contractValue))));
             }));
         })());
@@ -4589,7 +4589,7 @@ function openIndicatorRepCard(rep, allReps = []) {
             sub.cancels > 0
               ? el('span', {
                   class: 'text-[10px] font-semibold px-1.5 py-0.5 rounded tabular-nums text-center',
-                  style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C', justifySelf: 'end' },
+                  style: { background: 'rgba(220,38,38,.10)', color: '#DC2626', justifySelf: 'end' },
                   title: sub.cancels + ' cancelled · ' + (cancelRate * 100).toFixed(1) + '% cancel rate',
                 }, sub.cancels + ' cncl · ' + (cancelRate * 100).toFixed(1) + '%')
               : el('span', { class: 'text-[10px] text-muted- text-right', style: { justifySelf: 'end' } }, '0 cncl'),
@@ -4677,14 +4677,14 @@ function openIndicatorRepCard(rep, allReps = []) {
                       ? el('td', { class: 'px-2 py-2 text-muted-' }, s.cancelReason || '—')
                       : drillKey === 'audit' ? (() => { const b = auditBucketOf(s);
                           return el('td', { class: 'px-2 py-2 text-center', title: s.customerFlags || 'No flags on the account' }, el('span', { class: 'text-[10px] font-semibold px-2 py-0.5 rounded whitespace-nowrap',
-                            style: b === 'failed' ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' } : b === 'pending' ? { background: 'rgba(180,83,9,.14)', color: '#B45309' } : { background: 'rgba(95,108,91,.16)', color: '#5F6C5B' } },
+                            style: b === 'failed' ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : b === 'pending' ? { background: 'rgba(169,68,31,.14)', color: '#A9441F' } : { background: 'rgba(95,108,91,.16)', color: '#5F6C5B' } },
                             b === 'failed' ? 'Failed' : b === 'pending' ? 'Awaiting' : 'Passed')); })()
                       : el('td', { class: 'px-2 py-2 text-center' },
                           el('span', {
                             class: 'text-[10px] font-semibold px-2 py-0.5 rounded',
                             style: on
                               ? { background: 'rgba(223,100,58,.16)', color: '#DF643A' }
-                              : { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+                              : { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
                           }, on ? 'On' : 'Off'),
                         ),
                   );
@@ -5101,7 +5101,7 @@ function openIndicatorRepCard(rep, allReps = []) {
       el('div', { class: 'flex items-baseline justify-between gap-3 flex-wrap px-3 pt-3 pb-2' },
         el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Peak vs current \u00b7 ' + rows.length + ' account' + (rows.length === 1 ? '' : 's') + ' reduced'),
         el('div', { class: 'text-[11px] tabular-nums text-muted-' }, rows.length ? 'Peak ' + fmt.usd0(T.pk) + ' \u2192 now ' + fmt.usd0(T.now) + ' \u00b7 ' : '',
-          rows.length ? el('span', { style: { color: '#B91C1C', fontWeight: '700' } }, '\u2212' + fmt.usd0(T.cut) + ' (' + pctS(T.cut, T.pk) + ')') : 'No reductions in this range')),
+          rows.length ? el('span', { style: { color: '#DC2626', fontWeight: '700' } }, '\u2212' + fmt.usd0(T.cut) + ' (' + pctS(T.cut, T.pk) + ')') : 'No reductions in this range')),
       rows.length ? el('div', { class: 'scroll-x', style: { maxHeight: '360px', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs' },
         el('thead', {}, el('tr', {}, th('Customer'), th('Plan now'), th('Sold'), th('Peak', 1), th('Current', 1), th('Reduction', 1), th('%', 1))),
         el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t border-' },
@@ -5110,10 +5110,10 @@ function openIndicatorRepCard(rep, allReps = []) {
           td(dateSoldToIso(r.x.dateSold) ? fmt.dateShortYear(dateSoldToIso(r.x.dateSold)) : '\u2014'),
           td(fmt.usd0(r.pk), 1),
           td(fmt.usd0(r.now), 1),
-          td('\u2212' + fmt.usd0(r.cut), 1, { color: '#B91C1C', fontWeight: '700' }),
+          td('\u2212' + fmt.usd0(r.cut), 1, { color: '#DC2626', fontWeight: '700' }),
           td(pctS(r.cut, r.pk), 1, { color: 'var(--text-muted)' }))),
           el('tr', { class: 'border-t', style: { borderColor: 'var(--text)' } }, td('Total', 0, { fontWeight: '800' }), td(''), td(''),
-            td(fmt.usd0(T.pk), 1, { fontWeight: '800' }), td(fmt.usd0(T.now), 1, { fontWeight: '800' }), td('\u2212' + fmt.usd0(T.cut), 1, { fontWeight: '800', color: '#B91C1C' }), td(pctS(T.cut, T.pk), 1))))) : null,
+            td(fmt.usd0(T.pk), 1, { fontWeight: '800' }), td(fmt.usd0(T.now), 1, { fontWeight: '800' }), td('\u2212' + fmt.usd0(T.cut), 1, { fontWeight: '800', color: '#DC2626' }), td(pctS(T.cut, T.pk), 1))))) : null,
       /* (description line removed per Isaac, Oct 15) */ null);
   }
   function renderBody() {

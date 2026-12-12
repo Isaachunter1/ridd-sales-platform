@@ -126,14 +126,14 @@ function mktgBudgetView() {
   }).filter(r => r.b || r.spend || r.c.leads || r.c.s).sort((a, b2) => (b2.b || 0) - (a.b || 0) || (b2.spend || 0) - (a.spend || 0) || b2.c.leads - a.c.leads);
   const td = (...kids) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap align-top' }, ...kids);
   const sub = (t, color) => t ? el('div', { class: 'text-[10px]', style: { color: color || 'var(--text-subtle)' } }, t) : null;
-  const vs = (act, due) => due == null || !(due > 0) ? null : sub('should be ' + fmt.int(Math.round(due)) + ' by now', act >= due * 0.9 ? '#15803D' : '#B91C1C');
+  const vs = (act, due) => due == null || !(due > 0) ? null : sub('should be ' + fmt.int(Math.round(due)) + ' by now', act >= due * 0.9 ? '#5F6C5B' : '#DC2626');
   const verdict = (r) => {
     if (r.spend == null) return ['No QuickBooks spend yet', 'var(--card-2)', 'var(--text-muted)', 'QuickBooks has no marketing lines for this month yet.'];
     if (!r.base.cac) return ['No record to compare', 'var(--card-2)', 'var(--text-muted)', 'No spend with bookings in its last three closed months, so there is nothing to expect yet.'];
     if (r.ratio == null) return ['Too early', 'var(--card-2)', 'var(--text-muted)', 'The spend so far should have bought under 3 bookings — too little to judge.'];
     const t = fmt.int(r.c.s) + ' bookings against ' + fmt.int(Math.round(r.due.s)) + ' expected for ' + usd(r.spend) + ' spent (' + Math.round(r.ratio * 100) + '%).';
-    return r.ratio >= 1.1 ? ['Ahead of plan', 'rgba(21,128,61,.12)', '#15803D', t + ' More budget is buying at better than its usual cost.']
-      : r.ratio >= 0.9 ? ['On plan', 'rgba(47,93,98,.12)', '#2F5D62', t] : ['Behind plan', 'rgba(220,38,38,.12)', '#DC2626', t + ' More budget would buy at worse than its usual cost.'];
+    return r.ratio >= 1.1 ? ['Ahead of plan', 'rgba(95,108,91,.12)', '#5F6C5B', t + ' More budget is buying at better than its usual cost.']
+      : r.ratio >= 0.9 ? ['On plan', 'rgba(95,108,91,.12)', '#5F6C5B', t] : ['Behind plan', 'rgba(220,38,38,.12)', '#DC2626', t + ' More budget would buy at worse than its usual cost.'];
   };
   const lbl = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const monthSel = el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._mkbMonth = e.target.value; mountApp(); } },
@@ -152,12 +152,12 @@ function mktgBudgetView() {
           td(r.exp.s != null ? el('div', { class: 'font-semibold' }, fmt.int(Math.round(r.exp.s)) + ' bookings') : el('span', { style: muted }, r.b ? 'no record yet' : '—'),
             sub(r.exp.leads != null ? fmt.int(Math.round(r.exp.leads)) + ' leads' + (r.exp.cv != null ? ' · ' + usd(r.exp.cv) + ' revenue' : '') : ''), sub(r.base.cac ? 'usual CAC ' + usd(r.base.cac) + (r.base.cpl ? ' · ' + usd(r.base.cpl) + ' a lead' : '') : '')),
           td(el('div', { class: 'font-semibold' }, r.spend == null ? '—' : usd(r.spend)),
-            used != null ? el('div', { style: { width: '110px', height: '6px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '3px 0' } }, el('div', { style: { width: Math.min(100, used * 100) + '%', height: '100%', borderRadius: '999px', background: used >= 1 ? '#DC2626' : late ? '#D97706' : '#2F5D62' } })) : null,
-            used != null ? sub(Math.round(used * 100) + '% of budget' + (used >= 1 ? ' · used up' : late ? ' · runs out about day ' + r.runOut : ''), used >= 1 ? '#DC2626' : late ? '#B45309' : undefined) : null),
+            used != null ? el('div', { style: { width: '110px', height: '6px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '3px 0' } }, el('div', { style: { width: Math.min(100, used * 100) + '%', height: '100%', borderRadius: '999px', background: used >= 1 ? '#DC2626' : late ? '#A9441F' : '#5F6C5B' } })) : null,
+            used != null ? sub(Math.round(used * 100) + '% of budget' + (used >= 1 ? ' · used up' : late ? ' · runs out about day ' + r.runOut : ''), used >= 1 ? '#DC2626' : late ? '#A9441F' : undefined) : null),
           td(el('div', { class: 'font-semibold' }, fmt.int(r.c.leads)), vs(r.c.leads, r.due.leads)),
           td(el('div', { class: 'font-black' }, fmt.int(r.c.s)), vs(r.c.s, r.due.s)),
           td(el('div', { class: 'font-semibold' }, r.c.cv ? usd(r.c.cv) : '—'), sub(r.exp.cv != null ? 'plan ' + usd(r.exp.cv) : '')),
-          td(el('div', { class: 'font-semibold' }, usd(r.cac)), sub(r.base.cac ? 'usual ' + usd(r.base.cac) : '', r.cac && r.base.cac ? (r.cac <= r.base.cac ? '#15803D' : '#B91C1C') : undefined)),
+          td(el('div', { class: 'font-semibold' }, usd(r.cac)), sub(r.base.cac ? 'usual ' + usd(r.base.cac) : '', r.cac && r.base.cac ? (r.cac <= r.base.cac ? '#5F6C5B' : '#DC2626') : undefined)),
           el('td', { class: 'px-3 py-2 align-top' }, el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap', style: { background: V[1], color: V[2] } }, V[0]),
             el('div', { class: 'text-[10px] mt-1', style: { color: 'var(--text-subtle)', whiteSpace: 'normal', maxWidth: '250px' } }, V[3]))); }),
         el('tr', { class: 'border-t-2', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)' } },

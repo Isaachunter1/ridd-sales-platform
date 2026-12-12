@@ -574,7 +574,7 @@ function salesCardsMobile(rows, { isAdmin = false, queueFilter = 'upfront' } = {
           rptM
             ? el('span', {
                 class: 'inline-block px-2 py-0.5 rounded-full text-[10px] font-bold',
-                style: rptM.isActive ? { background: 'rgba(223,100,58,.15)', color: '#DF643A' } : { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+                style: rptM.isActive ? { background: 'rgba(223,100,58,.15)', color: '#DF643A' } : { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
               }, rptM.status)
             : el('span', { style: { color: 'var(--text-subtle)' } }, 'No CSV match'),
           rptM && el('span', { class: 'text-muted-', style: (rptM.daysPastDue > 0) ? { color: '#DC2626', fontWeight: '600' } : {} },
@@ -845,7 +845,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                 const svc = s.crm_serviced_at ? String(s.crm_serviced_at).slice(0, 10) : null;
                 const sched = s.crm_initial_appt_at ? String(s.crm_initial_appt_at).slice(0, 10) : null;
                 if (svc) return el('span', { class: 'tabular-nums whitespace-nowrap font-medium', title: 'Initial service completed ' + svc + ' \u00b7 ' + c.why, style: { color: 'var(--ok)' } }, '\u2713 ' + fmt.dateShortYear(svc));
-                if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: 'tabular-nums whitespace-nowrap font-medium', title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' \u00b7 ' + c.why, style: past ? { color: '#B45309' } : {} }, (past ? '\u26a0 ' : '') + fmt.dateShortYear(sched)); }
+                if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: 'tabular-nums whitespace-nowrap font-medium', title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' \u00b7 ' + c.why, style: past ? { color: '#A9441F' } : {} }, (past ? '\u26a0 ' : '') + fmt.dateShortYear(sched)); }
                 return el('span', { class: 'tabular-nums whitespace-nowrap text-muted-', title: 'No initial appointment on the subscription yet \u00b7 ' + c.why, style: { color: 'var(--text-subtle)' } }, 'not scheduled');
               })()),
               el('td', { class: 'px-2 py-2 text-center' }, saleFlagBox(s, 'paid_in_full', isAdmin, 'Paid in Full — the "Paid In Full" button on the FieldRoutes customer card')),
@@ -873,7 +873,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                 const lcChips = [];
                 // Seller risk (per Isaac): this rep's 90-day cancel rate is ≥ 2× their
                 // office's — flag the sale for a second-touch call before it churns.
-                (() => { try { if (!isAdmin || typeof intelSellerRisk !== 'function') return; const m = intelSellerRisk(); const rk = m && m.get(String(rep?.full_name || '').toLowerCase()); if (rk) lcChips.push(chip('⚠ 2× cancels', 'rgba(220,38,38,.12)', '#B91C1C', 'Sold by a rep whose 90-day cancel rate (' + Math.round(rk.cxl * 100) + '%) is ≥ 2× their office (' + Math.round(rk.base * 100) + '%) over the last 12 months · ' + rk.n + ' accounts judged · worth a second-touch call')); } catch (e) {} })();
+                (() => { try { if (!isAdmin || typeof intelSellerRisk !== 'function') return; const m = intelSellerRisk(); const rk = m && m.get(String(rep?.full_name || '').toLowerCase()); if (rk) lcChips.push(chip('⚠ 2× cancels', 'rgba(220,38,38,.12)', '#DC2626', 'Sold by a rep whose 90-day cancel rate (' + Math.round(rk.cxl * 100) + '%) is ≥ 2× their office (' + Math.round(rk.base * 100) + '%) over the last 12 months · ' + rk.n + ' accounts judged · worth a second-touch call')); } catch (e) {} })();
                 // Inside Sales backend lock (per Isaac, Oct 14): N paid invoices, initial included — counted daily by the sync.
                 if (s.crm_paid_invoices != null && (s.queue_type || 'office') === 'office') { const _N = Math.max(1, parseInt((((state._autolog || {}).backend || {}).office || {}).paid_invoices, 10) || 4); const _n = Number(s.crm_paid_invoices) || 0;
                   lcChips.push(_n >= _N ? chip('🧾 ' + _n + ' of ' + _N + ' paid', 'rgba(95,108,91,.16)', '#5F6C5B', 'Paid invoices on the plan since the sale (initial included) — backend lock reached' + (s.crm_paid_invoices_at ? ' · counted ' + String(s.crm_paid_invoices_at).slice(0, 10) : ''))
@@ -886,7 +886,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                   const n = Number(a.invoices_paid) || 0, st = a.streak_status || 'accruing';
                   const tip = (a.service_name || 'Add-on') + ' · added ' + (a.added_at || '?') + ' · ' + n + ' of 5 invoices paid' + (st === 'locked' ? ' · locked ' + (a.locked_at || '') : st === 'broken' || st === 'clawback' ? ' · streak broke ' + (a.broke_at || '') + (a.break_reason ? ' (' + a.break_reason.replace(/_/g, ' ') + ')' : '') : '') + (a.last_reconciled_at ? ' · checked ' + String(a.last_reconciled_at).slice(0, 10) : ' · not reconciled yet');
                   if (st === 'locked') lcChips.push(chip('🔒 5 of 5 paid', 'rgba(95,108,91,.16)', '#5F6C5B', tip));
-                  else if (st === 'broken' || st === 'clawback') lcChips.push(chip('✗ Streak broke · ' + n + ' of 5', 'rgba(220,38,38,.12)', '#B91C1C', tip));
+                  else if (st === 'broken' || st === 'clawback') lcChips.push(chip('✗ Streak broke · ' + n + ' of 5', 'rgba(220,38,38,.12)', '#DC2626', tip));
                   else lcChips.push(chip(n + ' of 5 paid', 'rgba(156,63,30,.14)', '#9C3F1E', tip)); })();
                 // Eligibility (per Isaac): appointment + billing stamped by the
                 // sync (20260916_sales_eligibility.sql). Every subscription is
@@ -895,13 +895,13 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                   const st = String(s.crm_initial_status || '').toLowerCase();
                   const ok = st === 'pending' || st === 'completed';
                   lcChips.push(ok ? chip('✓ Appt', 'rgba(95,108,91,.16)', '#5F6C5B', 'Initial appointment ' + st)
-                                  : chip('✗ No appt', 'rgba(220,38,38,.12)', '#B91C1C', 'No initial appointment on the books (' + (s.crm_initial_status || 'none') + ')'));
+                                  : chip('✗ No appt', 'rgba(220,38,38,.12)', '#DC2626', 'No initial appointment on the books (' + (s.crm_initial_status || 'none') + ')'));
                 }
                 if (s.crm_autopay != null) {
                   const pf = salePayFlag(s);
                   lcChips.push(s.crm_autopay ? chip('\u2713 Autopay', 'rgba(95,108,91,.16)', '#5F6C5B', 'Autopay on file in FieldRoutes')
                     : pf ? chip(pf.label, pf.bg, pf.fg, pf.tip)
-                    : chip('\u2717 No autopay', 'rgba(220,38,38,.12)', '#B91C1C', 'No autopay on file'));
+                    : chip('\u2717 No autopay', 'rgba(220,38,38,.12)', '#DC2626', 'No autopay on file'));
                 }
                 if (s.crm_serviced_at) lcChips.push(chip('✓ Svc', 'rgba(95,108,91,.16)', '#5F6C5B',
                   'Initial service completed ' + s.crm_serviced_at + (s.crm_completed_services ? ' · ' + s.crm_completed_services + ' service(s) run' : '')));
@@ -912,16 +912,16 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                   'Agreement e-signed' + (s.crm_contract_signed_at ? ' ' + s.crm_contract_signed_at : '')));
                 else if (s.crm_contract_state === 'sent') lcChips.push(chip('✉ Sent', 'rgba(223,100,58,.14)', '#A9441F',
                   'Agreement sent for e-signature but not signed yet'));
-                else if (s.crm_contract_state === 'none' && s.crm_checked_at) lcChips.push(chip('✗ No agreement', 'rgba(220,38,38,.12)', '#B91C1C',
+                else if (s.crm_contract_state === 'none' && s.crm_checked_at) lcChips.push(chip('✗ No agreement', 'rgba(220,38,38,.12)', '#DC2626',
                   'No e-sign document on this subscription or customer in FieldRoutes'));
                 // Office audit (FieldRoutes customer flag, per Isaac Sep 17 2026):
                 // Passed feeds the Charge Upfront % tier; Failed holds
                 // auto-approval for manual review until the office re-flags.
                 if (saleAuditFlag(s) === 'passed') lcChips.push(chip('✓ Audit', 'rgba(95,108,91,.16)', '#5F6C5B', 'Passed Audit flag in FieldRoutes — counts toward the Passed Audit % pay tier'));
-                else if (saleAuditFlag(s) === 'failed') lcChips.push(chip('✗ Audit', 'rgba(220,38,38,.12)', '#B91C1C', 'Failed Audit flag in FieldRoutes — auto-approval is on hold. Review it here, or fix it in the CRM and the next sync resumes the flow.'));
+                else if (saleAuditFlag(s) === 'failed') lcChips.push(chip('✗ Audit', 'rgba(220,38,38,.12)', '#DC2626', 'Failed Audit flag in FieldRoutes — auto-approval is on hold. Review it here, or fix it in the CRM and the next sync resumes the flow.'));
                 if (s.crm_days_past_due != null) {
                   lcChips.push(Number(s.crm_days_past_due) > 0
-                    ? chip('⚠ ' + s.crm_days_past_due + 'd', 'rgba(220,38,38,.12)', '#B91C1C', 'Customer is ' + s.crm_days_past_due + ' day(s) past due' + (s.crm_balance != null ? ' · balance ' + fmt.usd(s.crm_balance) : ''))
+                    ? chip('⚠ ' + s.crm_days_past_due + 'd', 'rgba(220,38,38,.12)', '#DC2626', 'Customer is ' + s.crm_days_past_due + ' day(s) past due' + (s.crm_balance != null ? ' · balance ' + fmt.usd(s.crm_balance) : ''))
                     : chip('✓ Paid', 'rgba(95,108,91,.16)', '#5F6C5B', 'Account is current' + (s.crm_balance != null ? ' · balance ' + fmt.usd(s.crm_balance) : '')));
                 }
                 // $2k+ annualized value → auditor must confirm whether the
@@ -946,14 +946,14 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                 // ↩ CRM copy cancelled AFTER this sale cleared audit — the
                 // commission may need a clawback; don't let it hide.
                 if (v.crmCancelled && !['cancelled', 'nsf', 'not_payable', 'rejected'].includes(s.audit_status)) {
-                  lcChips.push(chip('↩ CRM cancelled', 'rgba(220,38,38,.14)', '#B91C1C',
+                  lcChips.push(chip('↩ CRM cancelled', 'rgba(220,38,38,.14)', '#DC2626',
                     'The CRM subscription behind this sale was cancelled ' + String(v.crmCancelled).slice(0, 10)
                     + (v.crmCancelReason ? ' (' + v.crmCancelReason + ')' : '') + ' — review the commission on this row.'));
                 }
                 // ⏱ Queue aging — how long this row has waited for an audit.
                 if (s.audit_status === 'pending') {
                   const _ageD = Math.floor((Date.now() - (Date.parse(s.created_at || s.sold_date) || Date.now())) / 86400000);
-                  if (_ageD >= 3) lcChips.push(chip('⏱ ' + _ageD + 'd', _ageD >= 10 ? 'rgba(220,38,38,.12)' : 'rgba(223,100,58,.14)', _ageD >= 10 ? '#B91C1C' : '#A9441F',
+                  if (_ageD >= 3) lcChips.push(chip('⏱ ' + _ageD + 'd', _ageD >= 10 ? 'rgba(220,38,38,.12)' : 'rgba(223,100,58,.14)', _ageD >= 10 ? '#DC2626' : '#A9441F',
                     'Waiting on audit for ' + _ageD + ' days'));
                 }
                 const withLc = (node) => lcChips.length ? el('span', { class: 'inline-flex items-center gap-1 flex-wrap' }, node, ...lcChips) : node;
@@ -968,7 +968,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                     'Off by ' + fmt.usd(d) + ' — logged ' + fmt.usd(s.revenue_amount) + ' vs ' + fmt.usd(v.cv) + ' in the CRM. Values must be exact so commissions never over/under-pay.'));
                 }
                 if (v.status === 'revenue_mismatch') {
-                  return withLc(chip('⚠ CRM ' + fmt.usd(v.cv), 'rgba(220,38,38,.12)', '#B91C1C',
+                  return withLc(chip('⚠ CRM ' + fmt.usd(v.cv), 'rgba(220,38,38,.12)', '#DC2626',
                     'Revenue differs: logged ' + fmt.usd(s.revenue_amount) + ' vs ' + fmt.usd(v.cv) + ' in the CRM'
                     + (v.sub ? ' (' + v.sub + ')' : '')
                     + ' — upsells can legitimately differ; worth a manual look.' + (v.live ? ' · live check' : '')));
@@ -994,7 +994,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                       class: 'inline-block px-2 py-0.5 rounded-full text-[10px] font-bold',
                       style: rpt.isActive
                         ? { background: 'rgba(223,100,58,.15)', color: '#DF643A' }
-                        : { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+                        : { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
                       title: (rpt.subscription ? 'Live sub: ' + rpt.subscription : '')
                         + (rpt.cancelDate ? ' \u00b7 canceled ' + fmt.dateShortYear(rpt.cancelDate) + (rpt.cancelReason ? ' (' + rpt.cancelReason + ')' : '') : '')
                         + (rpt.matchedCount > 1 ? ' \u00b7 ' + rpt.matchedCount + ' subs on file' : ''),
@@ -1108,7 +1108,7 @@ function saleAuditChip(sale) {
   const v = sale.crm_audit;
   const mk = (txt, bg, colr, tip) => el('span', { title: tip, class: 'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap', style: { background: bg, color: colr } }, txt);
   if (v === 'passed') return mk('\u2713 Passed', 'rgba(95,108,91,.16)', '#5F6C5B', 'Passed Audit flag on the customer card in FieldRoutes');
-  if (v === 'failed') return mk('\u2717 Failed', 'rgba(220,38,38,.12)', '#B91C1C', 'Failed Audit flag on the customer card in FieldRoutes — fix it in the CRM and the next sync clears it');
+  if (v === 'failed') return mk('\u2717 Failed', 'rgba(220,38,38,.12)', '#DC2626', 'Failed Audit flag on the customer card in FieldRoutes — fix it in the CRM and the next sync clears it');
   return el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' }, title: 'No audit flag on the customer card yet' }, 'not yet');
 }
 // Sale statuses, in the order of RIDD's status list (per Isaac, Oct 15). 'serviced' stays
@@ -1137,7 +1137,7 @@ function salePayFlag(s) {
   if (onFile) return { tone: 'warn', short: '\u26a0 Autopay', label: 'On file \u00b7 no autopay', bg: 'rgba(184,134,43,.16)', fg: '#8A5F12',
     tip: (s.crm_card_on_file === true ? 'Payment method on file' : 'A payment has gone through since the sale') + ' but the account is NOT on autopay \u2014 turn autopay on in FieldRoutes' };
   const known = s.crm_card_on_file === false;
-  return { tone: 'bad', short: '\u2717 Payment', label: known ? 'No payment on file' : 'No autopay \u00b7 not paid', bg: 'rgba(220,38,38,.12)', fg: '#B91C1C',
+  return { tone: 'bad', short: '\u2717 Payment', label: known ? 'No payment on file' : 'No autopay \u00b7 not paid', bg: 'rgba(220,38,38,.12)', fg: '#DC2626',
     tip: known ? 'Initial on the books with no autopay and no payment method on file' : 'Initial on the books, no autopay, and no payment since the sale \u2014 check for a card on file in FieldRoutes' };
 }
 // ⚑ what an auditor should look at (sales.audit_flag — the pricing-floors job, or a rep's own status pick).
@@ -1308,7 +1308,7 @@ function assignAuditor2(saleId, auditorId) {
 const LOCK_STATUSES = [
   { id: 'pending',    label: 'Pending',    bg: 'rgba(95,108,91,.18)', fg: 'var(--text-muted)' },
   { id: 'lock',       label: 'Lock',       bg: 'rgba(223,100,58,.20)',  fg: '#4F8E1C' },
-  { id: 'chargeback', label: 'Chargeback', bg: 'rgba(220,38,38,.15)',   fg: '#B91C1C' },
+  { id: 'chargeback', label: 'Chargeback', bg: 'rgba(220,38,38,.15)',   fg: '#DC2626' },
 ];
 function lockStatusChip(status) {
   const s = LOCK_STATUSES.find(x => x.id === status) || LOCK_STATUSES[0];
@@ -2171,7 +2171,7 @@ function saleBasePlanName(s, ao) {
   return r ? (r.subscription || '') : '';
 }
 function saleServiceWithAddOns(s, svcName, ao, opts) {
-  const o = Object.assign({ size: '13px', weight: '600', ok: '#15803D', bad: '#DC2626', muted: 'var(--text-muted)' }, opts || {});
+  const o = Object.assign({ size: '13px', weight: '600', ok: '#5F6C5B', bad: '#DC2626', muted: 'var(--text-muted)' }, opts || {});
   const addOnOnly = s.sale_kind === 'upsell';
   const base = addOnOnly ? saleBasePlanName(s, ao) : svcName;
   const list = (ao || []).length ? ao : (addOnOnly && s.crm_subscription ? [{ service_name: s.crm_subscription, credited_profile_id: s.rep_id || null, credited_employee_id: s.crm_seller_id || (s.rep_id ? 'x' : null) }] : []);
@@ -2287,7 +2287,7 @@ function saleInitialDateNode(s, small) {
   if (svc) return el('span', { class: cls, title: 'Initial service completed ' + svc + ' · ' + c.why, style: { color: 'var(--ok)' } }, (small ? 'INITIAL ' : '') + '✓ ' + fmt.dateShortYear(svc));
   // Scheduled date + FieldRoutes says Completed (the completion date lags in RevHawk) → ✓ that date (per Isaac, Oct 15 — #183686).
   if (sched && s.sale_kind !== 'upsell' && String(s.crm_initial_status || '').toLowerCase() === 'completed') return el('span', { class: cls, title: 'Initial service completed (FieldRoutes) · ' + c.why, style: { color: 'var(--ok)' } }, (small ? 'INITIAL ' : '') + '\u2713 ' + fmt.dateShortYear(sched));
-  if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: cls, title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' · ' + c.why, style: past ? { color: '#B45309' } : {} }, (small ? 'INITIAL ' : '') + (past ? '⚠ ' : '') + fmt.dateShortYear(sched)); }
+  if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: cls, title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' · ' + c.why, style: past ? { color: '#A9441F' } : {} }, (small ? 'INITIAL ' : '') + (past ? '⚠ ' : '') + fmt.dateShortYear(sched)); }
   // No date stamped yet, but FieldRoutes' own initial status says it's done / booked (per Isaac, Oct 15 — #183711).
   const _ist = String(s.crm_initial_status || '').toLowerCase();
   if (s.sale_kind !== 'upsell' && _ist === 'completed') return el('span', { class: cls, title: 'FieldRoutes shows the initial appointment Completed · ' + c.why, style: { color: 'var(--ok)' } }, (small ? 'INITIAL ' : '') + '\u2713 done');
@@ -2348,7 +2348,7 @@ function backendKey() {
 function salesFeed(rows, { isAdmin = false, title = '', mode = 'upfront' } = {}) {
   const _bk = mode === 'backend';
   salesFeedAddOnsPull();
-  const ok = '#15803D', bad = '#DC2626';
+  const ok = '#5F6C5B', bad = '#DC2626';
   // Column table (per Isaac, Oct 15): headers + key frozen while scrolling; every header sorts (click again flips).
   const S = state._salesFeedSort || (state._salesFeedSort = { key: 'sold', dir: 'desc' });
   const repOf = (s) => (state.allProfiles || []).find(p => p.id === s.rep_id);
@@ -2460,7 +2460,7 @@ function salesFeed(rows, { isAdmin = false, title = '', mode = 'upfront' } = {})
       const tracked = s.crm_paid_invoices != null || s.payroll_processed_at;
       return el('div', {
         class: 'px-4 py-2.5 cursor-pointer transition hover:brightness-95',
-        style: gridRow({ borderTop: i ? '1px solid var(--border)' : '0', background: _bk ? backendTint(s.lock_status) : saleStatusTint(s.audit_status), ...(!_bk && saleAuditFlag(s) === 'passed' ? { boxShadow: 'inset 3px 0 0 #15803D' } : {}), }),
+        style: gridRow({ borderTop: i ? '1px solid var(--border)' : '0', background: _bk ? backendTint(s.lock_status) : saleStatusTint(s.audit_status), ...(!_bk && saleAuditFlag(s) === 'passed' ? { boxShadow: 'inset 3px 0 0 #5F6C5B' } : {}), }),
         title: saleAuditFlag(s) === 'passed' ? 'Passed Audit flag on the customer card in FieldRoutes' : undefined,   // never on renewals (Oct 28)
         onclick: (e) => { if (e.target.closest('select, button, input, textarea, a')) return; openSaleCommissionCard(s, { isAdmin, backend: _bk }); },   // small commission card, not the edit form (per Isaac, Oct 15)
       },
@@ -2664,7 +2664,7 @@ function paystubPdfBytes(x, period, saleById) {
     .replace(/–/g, '\x96').replace(/—/g, '\x97').replace(/•/g, '\x95')
     .replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => v.toFixed(3)).join(' '); };
-  const INK = '#2A2A2A', MUTED = '#6B6B6B', LINE = '#E3DED5', BAND = '#F3EFE8', ACC = '#E0613A', GREEN = '#15803D', RED = '#DC2626';
+  const INK = '#2A2A2A', MUTED = '#6B6B6B', LINE = '#E3DED5', BAND = '#F3EFE8', ACC = '#E0613A', GREEN = '#5F6C5B', RED = '#DC2626';
   const pages = []; let ops = [];
   const rect = (x0, y0, w, h, fill) => ops.push(rgb(fill) + ' rg ' + x0 + ' ' + (H - y0 - h) + ' ' + w + ' ' + h + ' re f');
   const line = (x0, y0, x1, y1, col, wd) => ops.push(rgb(col) + ' RG ' + (wd || 0.6) + ' w ' + x0 + ' ' + (H - y0) + ' m ' + x1 + ' ' + (H - y1) + ' l S');
@@ -2706,7 +2706,7 @@ function paystubPdfBytes(x, period, saleById) {
     const addOnOnly = s.sale_kind === 'upsell' || (!s.service_type_id && ao.length > 0);
     const base = addOnOnly ? String((ao[0] && ao[0].base_service) || '') : svc;   // an add-on alone shows the plan it was added to
     const plan = base + (ao.length ? (base ? ' ' : '') + '+ ' + ao.map(a => a.service_name || 'Add-on').join(' + ') : '');
-    text(fit(plan + (l.status === 'below_minimums' ? '  (below min, half)' : ''), 42), C.plan, y + 12, 8.5, 'F3', l.status === 'below_minimums' ? '#B45309' : INK);
+    text(fit(plan + (l.status === 'below_minimums' ? '  (below min, half)' : ''), 42), C.plan, y + 12, 8.5, 'F3', l.status === 'below_minimums' ? '#A9441F' : INK);
     text(s.sale_kind === 'upsell' ? 'Add on' : l.months > 1 ? l.months + ' mo' : 'One-time', C.term, y + 12, 8.5, 'F3');
     text(fmt.dateShortYear(l.sold_date), C.sold, y + 12, 8.5, 'F3');
     text(money(l.revenue), C.rev, y + 12, 8.5, 'F3', INK, true);
@@ -2846,7 +2846,7 @@ function payStubCard(x, period, saleById, opts = {}) {
         el('tbody', {}, ...ownLines.map(({ l, s }) => el('tr', { class: 'border-t border-' },
           td(el('span', {}, el('span', { class: 'text-muted-' }, '#' + (l.customer_number || '')), ' ', l.customer || '')),
           td(el('span', { style: { fontSize: '12px' } }, saleServiceWithAddOns(s, (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, s.service_type_id) : '') || s.crm_subscription || '—', saleAddOnsFor(s), { size: '12px', weight: '600' })),
-            (l.status === 'below_minimums' ? el('span', { class: 'text-[9px] font-bold ml-1.5', style: { color: '#B45309' } }, 'BELOW MIN · HALF') : null)),
+            (l.status === 'below_minimums' ? el('span', { class: 'text-[9px] font-bold ml-1.5', style: { color: '#A9441F' } }, 'BELOW MIN · HALF') : null)),
           td(s.sale_kind === 'upsell' ? 'Add on' : l.months > 1 ? l.months + ' mo' : 'One-time'),
           td(fmt.dateShortYear(l.sold_date)),
           td(money(l.revenue), 1),
@@ -2865,14 +2865,14 @@ function payStubCard(x, period, saleById, opts = {}) {
               td(sb.sale_kind === 'upsell' ? 'Add on' : l.months > 1 ? l.months + ' mo' : 'One-time'),
               td(fmt.dateShortYear(l.sold_date)),
               td(money(l.revenue), 1),
-              td(l.kind === 'chargeback' ? 'Chargeback \u00b7 upfront back' + (l.est ? ' (est.)' : '') : 'Lock \u00b7 ' + l.invoices + '/4 paid', 0, { color: l.kind === 'chargeback' ? '#B91C1C' : '#3E5A3A', fontWeight: '700' }),
+              td(l.kind === 'chargeback' ? 'Chargeback \u00b7 upfront back' + (l.est ? ' (est.)' : '') : 'Lock \u00b7 ' + l.invoices + '/4 paid', 0, { color: l.kind === 'chargeback' ? '#DC2626' : '#3E5A3A', fontWeight: '700' }),
               td(''),
-              td(money(l.amount), 1, { fontWeight: '700', color: l.amount < 0 ? '#B91C1C' : 'var(--text)' }), ...blank()); }),
+              td(money(l.amount), 1, { fontWeight: '700', color: l.amount < 0 ? '#DC2626' : 'var(--text)' }), ...blank()); }),
             x.closeBonus ? el('tr', { class: 'border-t border-' },
               td(el('div', {}, el('div', { style: { fontWeight: '700' } }, 'Close rate bonus'),
                 el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', whiteSpace: 'normal' } }, (x.closeBonus.rate == null ? 'No Close Rate (no Plaibook seat)' : Math.round(x.closeBonus.rate * 100) + '% close rate \u00b7 Plaibook') + ' \u2192 ' + (x.closeBonus.tierPct == null ? '\u2014' : x.closeBonus.tierPct + '%') + ' of locked subscription revenue'))),
               td(''), td(''), td(''), td(money(x.closeBonus.subRev), 1), td(''), td(''), td(money(x.closeBonus.amount), 1, { fontWeight: '700' }), ...blank()) : null,
-            el('tr', { class: 'border-t', style: { borderColor: 'var(--text)' } }, td('Backend pay', 0, { fontWeight: '700' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.backendPay), 1, { fontWeight: '800', color: x.backendPay < 0 ? '#B91C1C' : 'var(--text)' }), ...blank()),
+            el('tr', { class: 'border-t', style: { borderColor: 'var(--text)' } }, td('Backend pay', 0, { fontWeight: '700' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.backendPay), 1, { fontWeight: '800', color: x.backendPay < 0 ? '#DC2626' : 'var(--text)' }), ...blank()),
           ] : []),
           ...x.extras.map(([k, v]) => el('tr', { class: 'border-t border-' }, td(k), td(''), td(''), td(''), td(''), td(''), td(''), td(money(v), 1), ...blank())),
           el('tr', { style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, td('Total pay', 0, { fontWeight: '800' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.total), 1, { fontWeight: '800' }), ...blank())))),
@@ -2948,7 +2948,7 @@ function openPayrollRun(rows, opts = {}) {
       el('div', { class: 'flex items-center gap-2' },
         el('button', { class: 'rounded-lg border px-4 py-2 text-sm font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: close }, 'Cancel'), confirmBtn)),
     backendToggle,
-    held.length ? el('div', { class: 'card px-4 py-2.5 text-xs', style: { borderColor: '#B45309' } }, held.length + ' commissionable sale' + (held.length === 1 ? '' : 's') + ' held: the FieldRoutes seller has no app account yet. They pay on the next run once the account is linked. ' + (() => { const m = new Map(); for (const x of held) { const raw = String(x.crm_seller_name || '').trim(), n = raw.includes(',') ? raw.split(',').map(t => t.trim()).reverse().join(' ') : (raw || 'No seller in FieldRoutes'); m.set(n, (m.get(n) || 0) + 1); } return 'Sellers: ' + [...m].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' (' + c + ')').join(', ') + '.'; })()) : null,   // named on every run (per Isaac, Nov 24)
+    held.length ? el('div', { class: 'card px-4 py-2.5 text-xs', style: { borderColor: '#A9441F' } }, held.length + ' commissionable sale' + (held.length === 1 ? '' : 's') + ' held: the FieldRoutes seller has no app account yet. They pay on the next run once the account is linked. ' + (() => { const m = new Map(); for (const x of held) { const raw = String(x.crm_seller_name || '').trim(), n = raw.includes(',') ? raw.split(',').map(t => t.trim()).reverse().join(' ') : (raw || 'No seller in FieldRoutes'); m.set(n, (m.get(n) || 0) + 1); } return 'Sellers: ' + [...m].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' (' + c + ')').join(', ') + '.'; })()) : null,   // named on every run (per Isaac, Nov 24)
     !stubs.length ? el('div', { class: 'card p-10 text-center text-sm text-muted-' }, 'Nothing commissionable yet — approve sales (Commissionable) on Upfront Sales first.') : null,
     // One stub at a time, picked from a rep dropdown (per Isaac, Oct 15) + its PDF (what Slack sends on Confirm).
     stubs.length ? (() => {

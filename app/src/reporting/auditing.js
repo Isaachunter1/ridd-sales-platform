@@ -212,7 +212,7 @@ function reportingAuditing() {
   const repTeamOf = (rep) => (repMeta[rep] || {}).team || 'Unassigned';
 
   const rate = (pair) => pair[1] > 0 ? pair[0] / pair[1] : null;
-  const GOOD = 'rgba(21,128,61,.14)', BAD = 'rgba(220,38,38,.14)';
+  const GOOD = 'rgba(95,108,91,.14)', BAD = 'rgba(220,38,38,.14)';
   const passShade = (p) => p == null ? '' : (p >= 0.85 ? GOOD : p < 0.65 ? BAD : '');
 
   // ── UI bits ──
@@ -760,10 +760,10 @@ function addOnNoRepAuditCard(opts) {
       + needsN + ' with no visit booked since the add-on went on' + (bothN ? ' (' + bothN + ' of them also have no rep)' : '') + ' — book the service.'
       + (noApptN ? ' Not listed: ' + noApptN + ' more with no rep on plans that are frozen, cancelled or never started (no service, signed agreement or autopay).' : '');
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._aoNoRepOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (likelyN ? '#DC2626' : rows.length ? '#D97706' : 'var(--ok)') : '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (likelyN ? '#DC2626' : rows.length ? '#A9441F' : 'var(--ok)') : '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'To do · Add-ons: no rep or no visit booked'),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, status),
-    rows.length ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: likelyN ? '#DC2626' : '#D97706' } }, String(rows.length)) : null,
+    rows.length ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: likelyN ? '#DC2626' : '#A9441F' } }, String(rows.length)) : null,
     el('span', { class: rows.length ? 'text-[11px]' : 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, open ? '▴' : '▾'));
   const list = open && rows.length ? el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...rows.slice(0, 500).map((r, i) =>
     el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs', style: { borderColor: 'var(--border)' } },
@@ -771,7 +771,7 @@ function addOnNoRepAuditCard(opts) {
       el('span', { class: 'font-semibold shrink-0', style: { minWidth: '70px' } }, '#' + r.a.customer_id),
       el('span', { class: 'shrink-0', style: { minWidth: '150px', color: 'var(--text-muted)' } }, (r.a.base_service || '') + ' · sub ' + r.a.subscription_id),
       el('span', { class: 'shrink-0 font-semibold', style: { minWidth: '170px' } }, r.a.service_name + ' ' + fmt.usd(Number(r.a.recurring_amount) || 0) + ' / service'),
-      el('span', { class: 'shrink-0 text-[10px] font-black uppercase tracking-widest', style: { minWidth: '118px', color: r.isNoRep ? '#DC2626' : '#B45309' } }, r.isNoRep && r.needsAppt ? 'No rep · no visit' : r.isNoRep ? 'No rep' : 'No visit'),
+      el('span', { class: 'shrink-0 text-[10px] font-black uppercase tracking-widest', style: { minWidth: '118px', color: r.isNoRep ? '#DC2626' : '#A9441F' } }, r.isNoRep && r.needsAppt ? 'No rep · no visit' : r.isNoRep ? 'No rep' : 'No visit'),
       el('span', { class: 'flex-1 min-w-0', style: { color: r.likely ? '#DC2626' : 'var(--text-muted)' } },
         'added ' + String(r.a.added_at || '').slice(0, 10) + (r.days == null ? ' · sale date not found' : r.days <= 0 ? ' · the same day as the sale' : ' · ' + r.days + ' day' + (r.days === 1 ? '' : 's') + ' after the sale') + (!r.isNoRep ? ' · credited to ' + (r.rep || 'a rep') : r.likely && r.seller ? ' · sold by ' + r.seller + ', probably theirs' : r.seller ? ' · account sold by ' + r.seller : '') + (r.apptNote ? ' · ' + r.apptNote : ''))))) : null;
   if (opts && opts.item) return { rvIds: rows.map(r => String(r.a.id)), key: 'addon', tag: 'Add-ons', sev: !Array.isArray(d) ? 'amber' : likelyN ? 'red' : rows.length ? 'amber' : 'ok', count: Array.isArray(d) ? rows.length : null, text: status, detail: list, title: 'Add-ons: no rep or no visit booked' };
@@ -801,7 +801,7 @@ function feeCreditAuditCard(opts) {
     : !rows.length ? 'All clear — no service fee is credited to a person.'
     : rows.length + ' account' + (rows.length === 1 ? '' : 's') + ' with a service fee credited to a person — set Commission To back to N/A (or a FieldRoutes account) on the fee line';
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._feeAuditOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (rows.length ? '#DC2626' : 'var(--ok)') : '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (rows.length ? '#DC2626' : 'var(--ok)') : '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'To do · Service fees'),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, status),
     rows.length ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: '#DC2626' } }, String(rows.length)) : null,
@@ -825,17 +825,17 @@ function feeCreditAuditCard(opts) {
 function auditTaskCard(t) {
   // A task that cannot run yet (a setting is missing) says so in amber instead of showing a misleading zero.
   if (t.warn) return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'w-full flex items-center gap-2 px-4 py-2.5' },
-    el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold shrink-0' }, 'To do · ' + t.title),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, t.warn)));
   const n = t.rows.length;
   const open = n ? () => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: n.toLocaleString() + ' ' + (n === 1 ? t.noun : t.noun + 's'), rows: t.rows, formatValue: fmt.usd0 }) : null;
   return el('div', { class: 'card overflow-hidden' },
     el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', style: { cursor: open ? 'pointer' : 'default' }, title: open ? 'Click for the accounts' : '', onclick: () => { if (open) open(); } },
-      el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: n ? (t.tone === 'check' ? '#D97706' : '#DC2626') : 'var(--ok)' } }),
+      el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: n ? (t.tone === 'check' ? '#A9441F' : '#DC2626') : 'var(--ok)' } }),
       el('span', { class: 'text-[11px] uppercase tracking-widest font-bold shrink-0' }, 'To do · ' + t.title),
       el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, n ? t.todo(n) : t.ok),
-      n ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: t.tone === 'check' ? '#D97706' : '#DC2626' } }, n.toLocaleString()) : null,
+      n ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: t.tone === 'check' ? '#A9441F' : '#DC2626' } }, n.toLocaleString()) : null,
       n ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, '→') : null));
 }
 // ── Auditing tasks as one dropdown list (per Isaac, Oct 13 — same look as Needs attention on Marketing) ──
@@ -952,7 +952,7 @@ function crmDelReviewItem() {
       el('span', { class: 'font-bold tabular-nums' }, '#' + c.id),
       el('span', { class: 'font-semibold' }, c.name || '—'),
       el('span', { style: { color: 'var(--text-muted)' } }, [c.office, c.subs.join(', '), c.rep].filter(Boolean).join(' · ')),
-      el('span', { class: 'tabular-nums', style: { color: '#B45309' } }, 'initial ' + c.appt + ' · ' + Math.round((today - Date.parse(c.appt)) / 86400000) + 'd ago, still Pending'),
+      el('span', { class: 'tabular-nums', style: { color: '#A9441F' } }, 'initial ' + c.appt + ' · ' + Math.round((today - Date.parse(c.appt)) / 86400000) + 'd ago, still Pending'),
       el('span', { class: 'tabular-nums font-semibold' }, fmt.usd0(c.value)),
       el('span', { class: 'ml-auto inline-flex gap-1.5' },
         btn('🗑 Deleted', { borderColor: '#DC2626', color: '#DC2626' }, () => crmDelReviewMark(c.id, 'deleted')),
@@ -1189,7 +1189,7 @@ function auditTasksCard() {
   const open = state._auditTasksOpen !== false;
   const reds = todo.filter(i => i.sev === 'red').length;
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._auditTasksOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: !todo.length ? 'var(--ok)' : reds ? '#DC2626' : '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: !todo.length ? 'var(--ok)' : reds ? '#DC2626' : '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Auditing tasks'),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, !todo.length ? 'All clear — nothing to fix in FieldRoutes.' : entries.length + ' to do' + (open ? '' : ' · ' + entries.slice(0, 3).map(e => e.item ? e.item.tag : e.label).join(', ') + (entries.length > 3 ? '…' : '')) + (clear.length ? ' · ' + clear.length + ' clear' : '')),
     el('span', { class: 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, open ? '▴' : '▾'));
@@ -1201,7 +1201,7 @@ function auditTasksCard() {
     const red = i.sev === 'red';
     return [el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs audit-task-row', style: { borderColor: 'var(--border)', background: sub ? 'var(--card-2)' : undefined }, title: i.title || '' },
       el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '18px', textAlign: 'right' } }, sub ? '\u21b3' : String(idx + 1) + '.'),
-      el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: i._fixed ? 'rgba(22,163,74,.14)' : red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : '#B45309' }, AUDIT_TAG_BOX) }, i.tag),
+      el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: i._fixed ? 'rgba(95,108,91,.14)' : red ? 'rgba(220,38,38,.12)' : 'rgba(169,68,31,.14)', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : '#A9441F' }, AUDIT_TAG_BOX) }, i.tag),
       el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { width: '52px', textAlign: 'right', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : 'var(--text)' } }, i._fixed ? '\u2713' : i.count != null ? Number(i.count).toLocaleString() : '…'),
       el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere', color: i._fixed ? 'var(--text-muted)' : undefined } }, i.text),
       // (Reviewed by left the task row per Isaac, Dec 1 — "we just need it inside of the tables": it is picked row by row in the Review table.)
@@ -1216,7 +1216,7 @@ function auditTasksCard() {
         const total = e.members.reduce((t, m) => t + (Number(m.count) || 0), 0), pend = e.members.some(m => m.count == null);
         const head2 = el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs audit-task-row cursor-pointer', style: { borderColor: 'var(--border)' }, onclick: () => { state._auditFamOpen = Object.assign({}, state._auditFamOpen || {}, { [e.fam]: !isOpen }); mountApp(); } },
           el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '18px', textAlign: 'right' } }, String(idx + 1) + '.'),
-          el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: red ? '#DC2626' : '#B45309' }, AUDIT_TAG_BOX) }, e.label),
+          el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: red ? 'rgba(220,38,38,.12)' : 'rgba(169,68,31,.14)', color: red ? '#DC2626' : '#A9441F' }, AUDIT_TAG_BOX) }, e.label),
           el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { width: '52px', textAlign: 'right', color: red ? '#DC2626' : 'var(--text)' } }, total.toLocaleString() + (pend ? '+' : '')),
           el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere' } }, e.members.map(m => (m.title && m.title.length < 46 ? m.title : m.tag) + ' ' + (m._fixed ? '\u2713' : m.count != null ? Number(m.count).toLocaleString() : '…')).join(' · ')),
           el('span', { class: 'text-[11px] font-bold whitespace-nowrap shrink-0', style: { color: 'var(--accent)' } }, (isOpen ? 'Hide' : 'Show ' + e.members.length) + ' →'));

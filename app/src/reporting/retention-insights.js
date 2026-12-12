@@ -144,7 +144,7 @@ function retenInsightsCard() {
   const pct = (v, d) => v == null ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
   const pts = (v) => v == null ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + ' pts';
   const n = (v) => Number(v || 0).toLocaleString();
-  const bad = '#DC2626', good = '#15803D';
+  const bad = '#DC2626', good = '#5F6C5B';
   const tc = (s) => (typeof _titleCaseWords === 'function' ? _titleCaseWords(s) : s);
   const focus = _riFocusName(D);
   const B = focus ? D.branches.find(b => b.name === focus) : null;
@@ -215,7 +215,7 @@ function retenInsightsCard() {
   const insightsBlock = (() => {
     const RK = D.ranked; if (!RK.length) return null;
     const P = (v, d) => pct(v, d == null ? 1 : d);
-    const dotOf = { bad, good, warn: '#D97706', mute: 'var(--border-2)' };
+    const dotOf = { bad, good, warn: '#A9441F', mute: 'var(--border-2)' };
     const item = (tone, head, text, rows, title) => el('div', { class: 'flex items-start gap-2 text-[12px]' + (rows && rows.length ? ' cursor-pointer hover:brightness-95' : ''), onclick: rows && rows.length ? drill(title || head, rows) : null, title: rows && rows.length ? 'Click for the accounts' : '' },
       el('span', { style: { width: '8px', height: '8px', borderRadius: '50%', marginTop: '5px', flexShrink: 0, background: dotOf[tone] || dotOf.warn } }),
       el('span', {}, head ? el('b', {}, head) : null, head ? ' ' : '', text));
@@ -313,7 +313,7 @@ function retenInsightsCard() {
     const trait = (label, bv, cv, higherIsWorse, fmtv) => {
       const worse = bv != null && cv != null && (higherIsWorse ? bv > cv * 1.05 : bv < cv * 0.95);
       const better = bv != null && cv != null && (higherIsWorse ? bv < cv * 0.95 : bv > cv * 1.05);
-      return el('div', { class: 'rounded-xl border px-3 py-2', style: { borderColor: worse ? 'rgba(220,38,38,.4)' : better ? 'rgba(22,163,74,.4)' : 'var(--border)' } },
+      return el('div', { class: 'rounded-xl border px-3 py-2', style: { borderColor: worse ? 'rgba(220,38,38,.4)' : better ? 'rgba(95,108,91,.4)' : 'var(--border)' } },
         el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
         el('div', { class: 'text-base font-black tabular-nums', style: { color: worse ? bad : better ? good : 'var(--text)' } }, fmtv(bv)),
         el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, 'other offices ' + fmtv(cv)));
@@ -328,7 +328,7 @@ function retenInsightsCard() {
     if (worstLife && worstLife.d > 0.005) say.push('By timing, the excess sits in ' + worstLife.L.label.toLowerCase() + ' (' + worstLife.L.note + '): ' + pts(worstLife.d) + ' above the other offices.');
     if (B.apPct != null && R.apPct != null && Math.abs(B.apPct - R.apPct) >= 0.05) say.push((B.apPct < R.apPct ? 'Autopay is lower' : 'Autopay is higher') + ' than the other offices (' + pct(B.apPct, 0) + ' vs ' + pct(R.apPct, 0) + ')' + (D.rels.find(x => x.k === 'ap' && x.r < -0.45) ? ' — and across offices, lower autopay goes with higher attrition.' : '.'));
     focusBlock = el('div', { class: 'flex flex-col gap-4' },
-      el('div', { class: 'rounded-xl p-3 flex flex-col gap-1', style: { background: gap > 0 ? 'rgba(220,38,38,.06)' : 'rgba(22,163,74,.07)' } },
+      el('div', { class: 'rounded-xl p-3 flex flex-col gap-1', style: { background: gap > 0 ? 'rgba(220,38,38,.06)' : 'rgba(95,108,91,.07)' } },
         el('div', { class: 'text-sm font-black' }, tc(B.name) + ' vs the other offices'),
         ...say.map(t => el('div', { class: 'text-[12px]' }, t))),
       el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' } },

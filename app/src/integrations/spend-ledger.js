@@ -97,7 +97,7 @@ function mktgSpendLedgerView() {
       el('optgroup', { label: 'Not an acquisition cost (left out)' }, el('option', { value: SPQ_SKIP + ':Technology', selected: cur === SPQ_SKIP + ':Technology' }, 'Technology'), el('option', { value: SPQ_SKIP + ':Other', selected: cur === SPQ_SKIP + ':Other' }, 'Other'))); };
 
   const th = (t, right, w) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0, width: w || '' } }, t);
-  const tone = { ch: 'var(--text)', agency: 'var(--text)', wages: '#B45309', incent: '#B45309', wait: '#DC2626', none: '#DC2626', out: 'var(--text-muted)' };
+  const tone = { ch: 'var(--text)', agency: 'var(--text)', wages: '#A9441F', incent: '#A9441F', wait: '#DC2626', none: '#DC2626', out: 'var(--text-muted)' };
   const offText = (o) => !o ? '' : o.slice(0, 3).map(([b, f]) => tc(b) + ' ' + Math.round(f * 100) + '%').join(' · ') + (o.length > 3 ? ' · +' + (o.length - 3) : '');
   const offTip = (r) => !r.offices ? '' : 'This channel’s dollars for ' + mon(r.ym) + ' go to: ' + r.offices.map(([b, f]) => tc(b) + ' ' + (f * 100).toFixed(1) + '% (' + usd0(r.L.amt * f) + ' of this charge)').join(', ');
   const MAX = 500;
@@ -110,7 +110,7 @@ function mktgSpendLedgerView() {
             el('td', { class: 'px-3 py-1.5 font-semibold', style: { maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: L.payee }, L.payee || '—', L.journal ? el('span', { class: 'ml-1 text-[9px] uppercase', style: subtle, title: 'A journal entry, not a card or bill' }, 'journal') : null),
             el('td', { class: 'px-3 py-1.5', style: Object.assign({ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, muted), title: L.memo }, L.memo || ''),
             el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: muted }, L.acctLeaf || ''),
-            el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap font-semibold', style: { color: L.amt < 0 ? '#15803D' : undefined } }, usd(L.amt)),
+            el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap font-semibold', style: { color: L.amt < 0 ? '#5F6C5B' : undefined } }, usd(L.amt)),
             el('td', { class: 'px-3 py-1.5 whitespace-nowrap' }, admin ? pick(r) : el('span', { class: 'font-semibold', style: { color: tone[r.grp] } }, r.label), admin && r.L.gpool ? el('div', { class: 'text-[10px]', style: muted }, 'Google pool') : null),
             el('td', { class: 'px-3 py-1.5 text-[11px]', style: Object.assign({ maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, muted), title: L.how || '' }, L.how || (r.grp === 'none' ? 'Nothing recognised the payee' : '')),
             el('td', { class: 'px-3 py-1.5 text-[11px] whitespace-nowrap', style: muted, title: offTip(r) }, offText(r.offices) || (r.grp === 'ch' || r.grp === 'agency' ? '—' : ''))); };
@@ -123,8 +123,8 @@ function mktgSpendLedgerView() {
     const p = admin ? pick(r) : null; if (p) { p.style.maxWidth = 'none'; p.style.width = '100%'; }
     return el('div', { 'data-spl-row': r.grp, style: { padding: '10px 14px', borderTop: '1px solid var(--border)', background: open ? 'rgba(220,38,38,.05)' : undefined } },
       el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '10px' } },
-        el('span', { style: { fontSize: '13px', fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: open ? '#B91C1C' : undefined }, title: L.payee }, L.payee || '—', L.journal ? el('span', { class: 'ml-1 text-[9px] uppercase', style: subtle }, 'journal') : null),
-        el('span', { class: 'tabular-nums', style: { fontSize: '13px', fontWeight: '700', flexShrink: '0', color: L.amt < 0 ? '#15803D' : undefined } }, usd(L.amt))),
+        el('span', { style: { fontSize: '13px', fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: open ? '#DC2626' : undefined }, title: L.payee }, L.payee || '—', L.journal ? el('span', { class: 'ml-1 text-[9px] uppercase', style: subtle }, 'journal') : null),
+        el('span', { class: 'tabular-nums', style: { fontSize: '13px', fontWeight: '700', flexShrink: '0', color: L.amt < 0 ? '#5F6C5B' : undefined } }, usd(L.amt))),
       el('div', { style: Object.assign({ fontSize: '11px', margin: '2px 0 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, muted), title: L.memo || '' }, [mon(r.ym) + ' ' + (L.day || ''), L.memo, L.acctLeaf].filter(Boolean).join(' · ')),
       p || el('div', { class: 'font-semibold', style: { fontSize: '12px', color: tone[r.grp] } }, r.label),
       why || offs || (admin && L.gpool) ? el('div', { style: Object.assign({ fontSize: '10px', marginTop: '4px' }, muted), title: offTip(r) }, [admin && L.gpool ? 'Google pool' : '', why, offs].filter(Boolean).join(' · ')) : null); };
@@ -175,6 +175,6 @@ function mktgSpendLedgerView() {
   const need = shown.filter(isOpen), done = shown.filter(r => !isOpen(r));
   const anyOpen = rows.some(isOpen);
   const needCard = need.length || anyOpen ? section('Not assigned yet', 'Missing from channel spend and CAC until you pick what each one is — or, for a channel waiting on an office, until its split is set on the Spend tab', need, true)
-    : el('div', { class: 'card px-5 py-3 text-[11px] font-semibold', style: { color: '#15803D' } }, 'Every charge in this view is assigned.');
+    : el('div', { class: 'card px-5 py-3 text-[11px] font-semibold', style: { color: '#5F6C5B' } }, 'Every charge in this view is assigned.');
   return el('div', { class: 'flex flex-col gap-4' }, tiles, phToolbar || toolbar, needCard, section('Assigned', PH ? '' : 'Counted where the Counted as column says', done, false));
 }

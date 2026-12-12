@@ -14,7 +14,7 @@
 const MCC_PERIODS = [['Jan', 'Jan 1', 'Jan 31'], ['Feb 1-14', 'Feb 1', 'Feb 14'], ['Feb 15-28', 'Feb 15', 'Feb 28'], ['Mar', 'Mar 1', 'Mar 31'], ['Apr', 'Apr 1', 'Apr 30'], ['May', 'May 1', 'May 31'],
   ['Jun', 'Jun 1', 'Jun 30'], ['Jul', 'Jul 1', 'Jul 31'], ['Aug', 'Aug 1', 'Aug 31'], ['Sep', 'Sep 1', 'Sep 30'], ['Oct', 'Oct 1', 'Oct 31'], ['Nov', 'Nov 1', 'Nov 30'], ['Dec', 'Dec 1', 'Dec 31']];
 // code, label, tint
-const MCC_FOCUS = [['PR', 'Pest + Rodent', 'rgba(217,119,6,.18)'], ['PM', 'Pest + Mosquito', 'rgba(13,148,136,.18)'], ['P', 'Pest', 'rgba(22,163,74,.16)'], ['PT', 'Pest + Termite', 'rgba(124,58,237,.16)']];
+const MCC_FOCUS = [['PR', 'Pest + Rodent', 'rgba(169,68,31,.18)'], ['PM', 'Pest + Mosquito', 'rgba(13,148,136,.18)'], ['P', 'Pest', 'rgba(95,108,91,.16)'], ['PT', 'Pest + Termite', 'rgba(124,58,237,.16)']];
 const MCC_STD = ['PR', 'PR', 'PM', 'PM', 'PM', 'P', 'P', 'P', 'P', 'P', 'P', 'PR', 'PR'];
 const MCC_WARM = ['PT', 'PT', 'PM', 'PM', 'PM', 'P', 'P', 'P', 'P', 'P', 'P', 'PT', 'PT'];
 // A market can have several satellites (per Isaac, Dec 8): nearby areas that follow it.
@@ -667,7 +667,7 @@ function mktgCalendarView() {
           ...m.sats.map((t, k) => txt('ms' + j + '_' + k, t, (v) => edit(n => { if (v) n.markets[j].sats[k] = v; else n.markets[j].sats.splice(k, 1); }), 130, 'Satellite', 'A nearby area that follows this market. Clear it to remove it.')),
           txt('msn' + j, '', (v) => { if (v) edit(n => { n.markets[j].sats.push(v); }); }, 130, '+ satellite', 'Add a nearby area that follows this market'),
           el('span', { class: 'flex-1' }),
-          el('button', { type: 'button', 'data-mcc-rm': String(j), style: { fontSize: '12px', fontWeight: '700', color: '#B91C1C', minHeight: '28px' }, onclick: () => { if (window.confirm('Remove ' + (m.n || 'this market') + ' from the ' + year + ' calendar?')) edit(n => { n.markets.splice(j, 1); }); } }, 'Remove'))) : null);
+          el('button', { type: 'button', 'data-mcc-rm': String(j), style: { fontSize: '12px', fontWeight: '700', color: '#DC2626', minHeight: '28px' }, onclick: () => { if (window.confirm('Remove ' + (m.n || 'this market') + ' from the ' + year + ' calendar?')) edit(n => { n.markets.splice(j, 1); }); } }, 'Remove'))) : null);
     const markets = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-phmarkets': '1' }, hd('Markets · ' + PER[i][0], canEdit ? lnk(editM ? 'Done' : 'Edit markets', { 'data-mcc-phedit': '1', onclick: () => { state._mccPhEdit = !editM; mountApp(); } }) : null),
       ...C.markets.map(mrow),
       editM ? el('div', { style: { padding: '10px 14px', borderTop: '1px solid var(--border)' } }, lnk('+ Add a market', { onclick: () => edit(n => { n.markets.push(_mccMk('')); }) })) : null);

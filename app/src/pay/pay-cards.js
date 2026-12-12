@@ -71,14 +71,14 @@ function payCommissionCards(repId, prof, period, x, ctx) {
       _payTile('Below Minimums %', lines.length ? Math.round(below.length / lines.length * 100) + '%' : '—', 'of accounts on the stub', undefined, 'Share of this period’s accounts sold under Standard pricing.'),
       B.closeRateInfo
         ? _payTile('Close rate · Plaibook', pct(B.closeRate), B.closeRateInfo.sold + ' sold / ' + B.closeRateInfo.qualified + ' qualified' + (B.closeRateInfo.window && B.closeRateInfo.window.label ? ' · ' + B.closeRateInfo.window.label : ''), undefined, 'Plaibook’s Sales team page close rate for this rep (sold ÷ qualified) — picks the close-rate bonus tier paid at the backend lock.')
-        : _payTile('Close rate', 'No Close Rate', 'no seat in Plaibook · no close-rate bonus', '#B91C1C', 'This rep has no seat in Plaibook, so there is no close rate to read and the close-rate bonus does not pay. Configurations → Commission rules → Close rates.'));
+        : _payTile('Close rate', 'No Close Rate', 'no seat in Plaibook · no close-rate bonus', '#DC2626', 'This rep has no seat in Plaibook, so there is no close rate to read and the close-rate bonus does not pay. Configurations → Commission rules → Close rates.'));
   const backendGrid = ctx.part === 'upfront' ? null : _payGrid(
       _payTile('Eligible subscriptions', String(B.eligible), money(B.revenue) + ' eligible revenue', undefined, 'Paid upfront, waiting on the backend lock (4 paid invoices); chargebacks left out.'),
       _payTile('Est. multi-year pay', money(B.multiYear), '18 / 24-month plans', undefined, 'Backend on 18- and 24-month plans at the multi-year rates.'),
       _payTile('Est. renewal pay', money(B.renewal), 'renewal-source plans', undefined, 'Backend on renewals at the renewal backend rate.'),
-      _payTile('Est. close rate % pay', money(B.closeBonus), B.closeRateInfo ? 'on ' + money(B.subRev) + ' subscription revenue' : 'No Close Rate — nothing pays', B.closeRateInfo ? undefined : '#B91C1C', 'Close-rate bonus tier × the subscription revenue (12/18/24-month + PIF base plans) of the accounts waiting to lock.'),
+      _payTile('Est. close rate % pay', money(B.closeBonus), B.closeRateInfo ? 'on ' + money(B.subRev) + ' subscription revenue' : 'No Close Rate — nothing pays', B.closeRateInfo ? undefined : '#DC2626', 'Close-rate bonus tier × the subscription revenue (12/18/24-month + PIF base plans) of the accounts waiting to lock.'),
       _payTile('Pending backend pay', money(B.pending), 'multi-year + renewal + close rate', '#3E5A3A', 'What the ' + (typeof backendCadenceWord === 'function' ? backendCadenceWord() : 'quarterly') + ' backend run would pay if every waiting account locked today.'),
-      _payTile('Chargebacks', money(B.chargebacks), (ctx.backend || []).filter(s => s.lock_status === 'chargeback').length + ' to recoup', B.chargebacks ? '#B91C1C' : undefined, 'Upfront pay to recoup on accounts marked Chargeback, taken off the next backend run.'),
+      _payTile('Chargebacks', money(B.chargebacks), (ctx.backend || []).filter(s => s.lock_status === 'chargeback').length + ' to recoup', B.chargebacks ? '#DC2626' : undefined, 'Upfront pay to recoup on accounts marked Chargeback, taken off the next backend run.'),
       ctx.backendPaidYear != null ? _payTile('Backend paid · ' + ctx.year, money(ctx.backendPaidYear), (typeof backendCadenceWord === 'function' ? backendCadenceWord() : 'quarterly') + ' runs this year') : null);
   return el('div', { class: 'flex flex-col gap-3' },
     upfrontGrid ? head((ctx.isCurrent ? 'Upfront · if payroll ran now · ' : 'Upfront · paid · ') + period.label) : null, upfrontGrid,
@@ -99,7 +99,7 @@ function backendSummaryStrip(rows) {
     _payTile('Eligible subscriptions', String(T.eligible), money(T.revenue) + ' eligible revenue · ' + n(reps.length, 'rep'), undefined, 'Paid upfront, waiting on the backend lock; chargebacks left out.'),
     _payTile('Est. multi-year pay', money(T.multiYear), '18 / 24-month plans'),
     _payTile('Est. renewal pay', money(T.renewal), 'renewal-source plans'),
-    _payTile('Est. close rate % pay', money(T.closeBonus), 'per rep’s Plaibook close rate' + (T.noCloseRate ? ' · ' + T.noCloseRate + ' rep' + (T.noCloseRate === 1 ? '' : 's') + ' with No Close Rate' : ''), T.noCloseRate ? '#B45309' : undefined, 'Each rep’s Plaibook close rate picks their tier; a rep with no Plaibook seat has No Close Rate and earns no close-rate bonus.'),
+    _payTile('Est. close rate % pay', money(T.closeBonus), 'per rep’s Plaibook close rate' + (T.noCloseRate ? ' · ' + T.noCloseRate + ' rep' + (T.noCloseRate === 1 ? '' : 's') + ' with No Close Rate' : ''), T.noCloseRate ? '#A9441F' : undefined, 'Each rep’s Plaibook close rate picks their tier; a rep with no Plaibook seat has No Close Rate and earns no close-rate bonus.'),
     _payTile('Pending backend pay', money(T.pending), 'if every account locked today', '#3E5A3A'),
-    _payTile('Chargebacks', money(T.chargebacks), list.filter(s => s.lock_status === 'chargeback').length + ' to recoup', T.chargebacks ? '#B91C1C' : undefined)));
+    _payTile('Chargebacks', money(T.chargebacks), list.filter(s => s.lock_status === 'chargeback').length + ' to recoup', T.chargebacks ? '#DC2626' : undefined)));
 }

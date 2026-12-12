@@ -55,7 +55,7 @@ const AI_WEIGHT = {
   shared_contact: { red: 2, amber: 1 },
 };
 const AI_SHORT = { phone_one_digit: 'Phone 1-digit', email_small_edit: 'Email edit', autopay_off: 'Autopay off', rep_own_contact: 'Rep’s own contact', shared_contact: 'Shared contact', shared_card: 'Shared card' };
-const AI_TIER = (s) => s >= 8 ? ['High', '#DC2626'] : s >= 4 ? ['Medium', '#D97706'] : ['Low', '#64748B'];
+const AI_TIER = (s) => s >= 8 ? ['High', '#DC2626'] : s >= 4 ? ['Medium', '#A9441F'] : ['Low', '#64748B'];
 const _aiW = (f) => ((AI_WEIGHT[f.kind] || {})[f.severity]) || 1;
 const _aiNorm = (s) => { s = String(s || '').trim(); const m = s.match(/^([^,]+),\s*(.+)$/); if (m) s = m[2] + ' ' + m[1]; return s.toLowerCase().replace(/\s+/g, ' '); };
 
@@ -140,7 +140,7 @@ function accountIntegrityView() {
     class: 'rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition',
     style: on ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
   }, label);
-  const pill = (f) => el('span', { class: 'inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap mr-1 mb-1', title: f.detail || '', style: { background: f.severity === 'red' ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.12)', color: f.severity === 'red' ? '#B91C1C' : '#B45309' } }, AI_SHORT[f.kind] || f.kind);
+  const pill = (f) => el('span', { class: 'inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap mr-1 mb-1', title: f.detail || '', style: { background: f.severity === 'red' ? 'rgba(220,38,38,.12)' : 'rgba(169,68,31,.12)', color: f.severity === 'red' ? '#DC2626' : '#A9441F' } }, AI_SHORT[f.kind] || f.kind);
   const th = (t, help) => el('th', { class: 'text-left px-2.5 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', title: help || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
   const td = (v, cls, o = {}) => el('td', { class: 'px-2.5 py-2 align-top ' + (cls || ''), title: o.title || '', onclick: o.onclick, style: Object.assign({ cursor: o.onclick ? 'pointer' : undefined }, o.style || {}) }, v == null || v === '' ? '—' : v);
   const table = (head, body, foot) => el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x', style: { maxHeight: '72vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs' }, el('thead', {}, el('tr', {}, ...head)), el('tbody', {}, ...body)), foot || null));
@@ -166,7 +166,7 @@ function accountIntegrityView() {
           style: on ? { borderColor: 'var(--accent)', background: 'var(--card-2)', boxShadow: 'inset 0 0 0 1px var(--accent)' } : { borderColor: 'var(--border-2)', background: 'var(--card)' } },
           el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, k === 'red' ? 'All red flags' : (AI_SHORT[k] || l)),
           el('div', { class: 'text-lg font-black tabular-nums' }, n != null ? Number(n).toLocaleString() : '—'),
-          el('div', { class: 'text-[10px]', style: { color: red ? '#B91C1C' : 'var(--text-subtle)' } }, k === 'red' ? 'every signal' : red != null ? Number(red).toLocaleString() + ' red' : ''));
+          el('div', { class: 'text-[10px]', style: { color: red ? '#DC2626' : 'var(--text-subtle)' } }, k === 'red' ? 'every signal' : red != null ? Number(red).toLocaleString() + ' red' : ''));
       })),
     el('div', { class: 'flex flex-wrap items-center gap-1.5' },
       ...[['cases', 'Cases'], ['reps', 'Reps'], ['editors', 'Edited by'], ['linked', 'Linked accounts'], ['flags', 'All flags']].map(([v, l]) => chip(view === v, l, '', set('_aiView', v))),
@@ -177,7 +177,7 @@ function accountIntegrityView() {
       editor ? chip(true, '× Edited by: ' + editor, 'Clear', set('_aiEditor', '')) : null));
 
   if (C.loading && !C.rows) return el('div', { class: 'flex flex-col gap-4' }, head, el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'Loading flags…'));
-  if (C.error) return el('div', { class: 'flex flex-col gap-4' }, head, el('div', { class: 'card p-4 text-xs', style: { color: '#B91C1C' } }, C.error));
+  if (C.error) return el('div', { class: 'flex flex-col gap-4' }, head, el('div', { class: 'card p-4 text-xs', style: { color: '#DC2626' } }, C.error));
   if (!D) return el('div', { class: 'flex flex-col gap-4' }, head, el('div', { class: 'card p-6 text-center text-xs text-muted-' }, C.run ? 'Nothing flagged.' : 'No flags yet — they appear after the first nightly run.'));
 
   // The filters, applied the same way everywhere.
@@ -216,8 +216,8 @@ function accountIntegrityView() {
       list.slice(0, limit).map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', cursor: 'pointer' }, title: 'Open this rep’s cases', onclick: () => { state._aiRep = r.name; state._aiView = 'cases'; state._aiLimit = 0; mountApp(); } },
         td(r.name, 'font-semibold whitespace-nowrap'), td(r.office, 'whitespace-nowrap'), td(r.sold != null ? r.sold.toLocaleString() : '—', 'tabular-nums'),
         td(r.cust.toLocaleString(), 'tabular-nums font-semibold'),
-        td(r.sold ? (r.cust / r.sold * 100).toFixed(1) + '%' : '—', 'tabular-nums font-black', { title: r.sold && r.sold < 20 ? 'Under 20 sales in 12 months — flags on older accounts can push this past 100%' : '', style: { color: r.sold >= 20 && r.cust / r.sold >= 0.25 ? '#B91C1C' : r.sold && r.sold < 20 ? 'var(--text-subtle)' : undefined } }),
-        td(r.high ? r.high.toLocaleString() : '—', 'tabular-nums font-black', { style: { color: r.high ? '#B91C1C' : undefined } }),
+        td(r.sold ? (r.cust / r.sold * 100).toFixed(1) + '%' : '—', 'tabular-nums font-black', { title: r.sold && r.sold < 20 ? 'Under 20 sales in 12 months — flags on older accounts can push this past 100%' : '', style: { color: r.sold >= 20 && r.cust / r.sold >= 0.25 ? '#DC2626' : r.sold && r.sold < 20 ? 'var(--text-subtle)' : undefined } }),
+        td(r.high ? r.high.toLocaleString() : '—', 'tabular-nums font-black', { style: { color: r.high ? '#DC2626' : undefined } }),
         ...ks.map(k => td(r.by[k] ? r.by[k].toLocaleString() : '', 'tabular-nums text-center', { style: heat(r.by[k], mx[k]) })))), more(list.length));
   } else if (view === 'editors') {
     // Who made the edits behind the change-log flags (phone, email, autopay).
@@ -228,7 +228,7 @@ function accountIntegrityView() {
     const ks = ['phone_one_digit', 'email_small_edit', 'autopay_off']; const mx = Object.fromEntries(ks.map(k => [k, Math.max(0, ...list.map(r => r.by[k] || 0))]));
     body = list.length ? table([th('Edited by'), th('Edits'), th('Red'), th('Customers'), th('Reps’ accounts', 'Distinct selling reps whose customers were edited'), ...ks.map(k => th(AI_SHORT[k]))],
       list.slice(0, limit).map(e => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', cursor: 'pointer' }, title: 'Open the cases this person edited', onclick: () => { state._aiEditor = e.name; state._aiView = 'cases'; state._aiLimit = 0; mountApp(); } },
-        td(e.name, 'font-semibold whitespace-nowrap'), td(e.n.toLocaleString(), 'tabular-nums'), td(e.red ? e.red.toLocaleString() : '—', 'tabular-nums font-black', { style: { color: e.red ? '#B91C1C' : undefined } }),
+        td(e.name, 'font-semibold whitespace-nowrap'), td(e.n.toLocaleString(), 'tabular-nums'), td(e.red ? e.red.toLocaleString() : '—', 'tabular-nums font-black', { style: { color: e.red ? '#DC2626' : undefined } }),
         td(e.cust.size.toLocaleString(), 'tabular-nums'), td(e.reps.size.toLocaleString(), 'tabular-nums'),
         ...ks.map(k => td(e.by[k] ? e.by[k].toLocaleString() : '', 'tabular-nums text-center', { style: heat(e.by[k], mx[k]) })))), more(list.length))
       : el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'No edits under these filters — Edited by covers the phone, email and autopay checks.');
@@ -242,13 +242,13 @@ function accountIntegrityView() {
         const oneRep = g.reps.size === 1;
         return [el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', cursor: 'pointer' }, onclick: toggle },
           td(pill(g.flags.find(f => f.severity === 'red') || g.flags[0])), td(g.ids.size.toLocaleString(), 'tabular-nums font-black'), td(g.names.size.toLocaleString(), 'tabular-nums'),
-          td(oneRep ? el('span', { class: 'font-semibold', style: { color: '#B91C1C' } }, [...g.reps][0] + ' (all)') : g.reps.size + ' reps', 'whitespace-nowrap'),
+          td(oneRep ? el('span', { class: 'font-semibold', style: { color: '#DC2626' } }, [...g.reps][0] + ' (all)') : g.reps.size + ' reps', 'whitespace-nowrap'),
           td([...g.offices].join(', '), 'whitespace-nowrap'), td(g.detail), td(isOpen ? '▴' : '▾', 'text-muted-'))].concat(isOpen ? flagRows(g.flags) : []);
       }), more(list.length))
       : el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'No linked accounts under these filters — this view covers shared card and shared phone / email / address.');
   } else {
     const list = C.rows.filter(fOk).sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'red' ? -1 : 1) || String(b.changed_at || '').localeCompare(String(a.changed_at || '')));
-    const dot = (sev) => el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: sev === 'red' ? '#DC2626' : '#D97706' } });
+    const dot = (sev) => el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: sev === 'red' ? '#DC2626' : '#A9441F' } });
     body = table([th(''), th('Customer'), th('Office'), th('Sold by'), th('What happened'), th('Change'), th('Changed by'), th('When')],
       list.slice(0, limit).map(f => el('tr', { class: 'border-t border-' },
         td(dot(f.severity)),

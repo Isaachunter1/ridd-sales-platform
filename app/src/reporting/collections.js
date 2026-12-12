@@ -46,7 +46,7 @@ function reportingCollectionsView() {
   const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { set(k); mountApp(); } }, l)));
   const total = sumBal(list);
   // Bucket tiles: customers, dollars, share of the dollars past due.
-  const tone = ['#2F5D62', '#2F5D62', '#B45309', '#B45309', '#DC2626', '#DC2626', '#991B1B'];
+  const tone = ['#5F6C5B', '#5F6C5B', '#A9441F', '#A9441F', '#DC2626', '#DC2626', '#991B1B'];
   const tiles = el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' } },
     ...COLLECTION_BUCKETS.map((b, i) => { const a = inB(list, b.k), v = sumBal(a);
       return el('div', { class: 'card p-3 flex flex-col gap-0.5' + (a.length ? ' cursor-pointer' : ''), title: a.length ? 'Click for the customers' : '', style: { borderTop: '3px solid ' + tone[i] }, onclick: open(b.t + ' days past due', a) },

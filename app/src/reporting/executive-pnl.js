@@ -418,7 +418,7 @@ function openRetenReconcileModal(res) {
       el('div', { class: 'text-[9px] uppercase tracking-widest', style: { color: 'var(--text-subtle)' } }, 'Cohort sizes · start year'),
       el('table', { class: 'w-full text-xs' }, el('thead', {}, el('tr', {}, ...['Year', 'Your file', 'App', 'Difference'].map((t, i) => el('th', { class: 'py-1 text-[10px] uppercase tracking-wider ' + (i ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)' } }, t)))),
         el('tbody', {}, ...res.years.map(([y, o]) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'py-1' }, String(y)), el('td', { class: 'py-1 text-right tabular-nums' }, n(o.file)), el('td', { class: 'py-1 text-right tabular-nums' }, n(o.app)),
-          el('td', { class: 'py-1 text-right tabular-nums font-semibold', style: { color: o.app === o.file ? 'var(--text-muted)' : '#B45309' } }, (o.app - o.file > 0 ? '+' : '') + n(o.app - o.file)))))),
+          el('td', { class: 'py-1 text-right tabular-nums font-semibold', style: { color: o.app === o.file ? 'var(--text-muted)' : '#A9441F' } }, (o.app - o.file > 0 ? '+' : '') + n(o.app - o.file)))))),
       groupTable('Same subscription, different start year', res.yearShift || [], 'In both, but counted in another cohort year. "Renewal folded…" rows are the app counting a renewal in the year the customer was acquired — your sheet would need the original start date to match.')) : null,
     res.fillN ? el('div', { class: 'flex items-center justify-between gap-3 p-3 rounded-xl', style: { background: 'rgba(42,120,194,.08)' } },
       el('div', { class: 'text-[11px]' }, el('div', { class: 'font-bold text-xs' }, n(res.fillN) + ' cancellation reasons your file has that the app doesn\u2019t'),

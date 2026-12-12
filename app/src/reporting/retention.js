@@ -583,7 +583,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
         : '⚑ Does not tie out: ' + n(g0.length) + ' in FieldRoutes − ' + n(removedN) + ' removed by the steps = ' + n(g0.length - removedN) + ', but the book has ' + n(book.length) + '.'
           + (unaccounted.length ? ' ' + n(unaccounted.length) + ' subscription' + (unaccounted.length === 1 ? '' : 's') + ' left the book without a step — click to see them.' : '')
           + (extra.length ? ' ' + n(extra.length) + ' in the book are not in FieldRoutes.' : '');
-      const node = el('div', { class: 'text-[11px] font-semibold py-1.5', style: { color: ok ? '#16A34A' : '#DC2626' } }, msg);
+      const node = el('div', { class: 'text-[11px] font-semibold py-1.5', style: { color: ok ? '#5F6C5B' : '#DC2626' } }, msg);
       if (unaccounted.length) clickable(node, drill('Left the book without a step', unaccounted, 'not removed by any step above'));
       return node;
     })(),
@@ -785,7 +785,7 @@ function reportingWaterfall() {
                   title: stepTitle,
                 }, fmtCell(v),
                   stepPct != null && v > 0
-                    ? el('span', { style: { fontSize: '9px', marginLeft: '4px', fontWeight: '700', color: stepPct > 0 ? '#B91C1C' : '#DF643A', opacity: '.85' } },
+                    ? el('span', { style: { fontSize: '9px', marginLeft: '4px', fontWeight: '700', color: stepPct > 0 ? '#DC2626' : '#DF643A', opacity: '.85' } },
                         (stepPct >= 0 ? '−' : '+') + Math.abs(stepPct).toFixed(1) + '%')
                     : (cohortBase > 0 && v > 0) ? el('span', { style: { fontSize: '9px', opacity: '.65', marginLeft: '4px' } }, Math.round(v / cohortBase * 100) + '%') : null);
               }),
@@ -1059,7 +1059,7 @@ function reportingWaterfall() {
     if (!series.length) return null;
     const W = 920, H = 300, L = 44, R = 64, T = 12, B = 30;
     const sx = (m) => L + (W - L - R) * m / MAXM, sy = (v) => T + (H - T - B) * (1 - v);
-    const PAL = ['#DF643A', '#2F5D62', '#5F6C5B', '#B45309', '#7C3AED', '#0E7490', '#9A988F', '#323230'];
+    const PAL = ['#DF643A', '#5F6C5B', '#8E9C8A', '#A9441F', '#7C3AED', '#0E7490', '#9A988F', '#323230'];
     const NS = 'http://www.w3.org/2000/svg';
     const svgEl = document.createElementNS(NS, 'svg'); svgEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svgEl.setAttribute('width', '100%'); svgEl.style.display = 'block'; svgEl.style.minWidth = '560px';
     const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svgEl.append(e); return e; };
@@ -1218,8 +1218,8 @@ function reportingWaterfall() {
           el('span', {}, num(val(all))),
           wfCohort != null
             ? (() => { const pv = prevCohortBy.get(g.label) || 0, gr = pv > 0 ? val(all) / pv - 1 : null; const ytd = wfCohort >= thisYear;
-                return el('span', { class: 'text-[10px] font-semibold', title: gr == null ? 'Nothing in the ' + (wfCohort - 1) + ' cohort to compare with' : num(val(all)) + ' vs ' + num(pv) + ' in the ' + (wfCohort - 1) + ' cohort', style: { color: gr == null ? 'var(--text-subtle)' : gr >= 0 ? '#15803D' : '#B91C1C' } }, gr == null ? '\u2014' : (gr >= 0 ? '+' : '\u2212') + Math.abs(gr * 100).toFixed(1) + '%' + (ytd ? ' YTD' : '')); })()
-            : el('span', { class: 'text-[10px] font-semibold', style: { color: A.value == null ? 'var(--text-subtle)' : A.value >= 0.15 ? '#B91C1C' : 'var(--text-subtle)' } }, A.value == null ? '\u2014' : '\u2212' + (A.value * 100).toFixed(1) + '%')),
+                return el('span', { class: 'text-[10px] font-semibold', title: gr == null ? 'Nothing in the ' + (wfCohort - 1) + ' cohort to compare with' : num(val(all)) + ' vs ' + num(pv) + ' in the ' + (wfCohort - 1) + ' cohort', style: { color: gr == null ? 'var(--text-subtle)' : gr >= 0 ? '#5F6C5B' : '#DC2626' } }, gr == null ? '\u2014' : (gr >= 0 ? '+' : '\u2212') + Math.abs(gr * 100).toFixed(1) + '%' + (ytd ? ' YTD' : '')); })()
+            : el('span', { class: 'text-[10px] font-semibold', style: { color: A.value == null ? 'var(--text-subtle)' : A.value >= 0.15 ? '#DC2626' : 'var(--text-subtle)' } }, A.value == null ? '\u2014' : '\u2212' + (A.value * 100).toFixed(1) + '%')),
           { bold: true, onclick: all.length ? () => openReportingDrillModal({ chartTitle: 'Cohort waterfall \u00b7 ' + SEM_DIMENSIONS[wfDim].label + ' \u00b7 ' + g.label, sliceLabel: cxl.length.toLocaleString() + ' counted cancels of ' + all.length.toLocaleString(), rows: cxl, formatValue: fmt.usd0, summary: summary() }) : undefined }),
         ...years.map(y => { const en = endOf(y);
           const alive = all.filter(r => r.initial_service <= en && (!r._effCancel || r._effCancel > en));
@@ -1230,13 +1230,13 @@ function reportingWaterfall() {
             const prevRs = y === wfCohort ? all : all.filter(r => r.initial_service <= pen && (!r._effCancel || r._effCancel > pen));
             const lost = prevRs.filter(r => r._effCancel && r._effCancel <= en && (y === wfCohort || r._effCancel > pen));
             const a = val(prevRs) > 0 ? 1 - val(alive) / val(prevRs) : null;
-            return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#B91C1C' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
+            return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
               { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(alive)) + ' still active', onclick: lost.length ? drillRows(g.label + ' \u00b7 ' + wfCohort + ' cohort \u00b7 cancelled in ' + y, lost) : undefined, bg: ageBg(y) });
           }
           const Y = semMetric('annual_attrition')(all, y);
           if (!alive.length && !Y.d) return td('', {});
           const a = val(Y.rows.boy) > 0 ? val(Y.rows.counted) / val(Y.rows.boy) : null;
-          return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#B91C1C' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
+          return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
             { title: a == null ? num(val(alive)) + ' active at the end of ' + y + ' \u00b7 nothing in the book on Jan 1 to measure' : num(val(Y.rows.counted)) + ' of the ' + num(val(Y.rows.boy)) + ' in the book on Jan 1 left in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(alive)) + ' active at year-end',
               onclick: Y.rows.counted.length ? drillRows(g.label + ' \u00b7 lost in ' + y, Y.rows.counted) : undefined, bg: ageBg(y) }); }));
     });
@@ -1275,7 +1275,7 @@ function reportingWaterfall() {
               const ytd = c >= thisYear;
               return td(el('div', { class: 'flex flex-col items-end leading-tight', title: g == null ? 'No cohort the year before to compare with' : (num(cv) + ' vs ' + num(pv) + ' in ' + (c - 1) + (ytd ? ' \u2014 ' + c + ' is year to date against a full ' + (c - 1) : '')) },
                 el('span', {}, num(cv)),
-                el('span', { class: 'text-[10px] font-semibold', style: { color: g == null ? 'var(--text-subtle)' : g >= 0 ? '#15803D' : '#B91C1C' } },
+                el('span', { class: 'text-[10px] font-semibold', style: { color: g == null ? 'var(--text-subtle)' : g >= 0 ? '#5F6C5B' : '#DC2626' } },
                   g == null ? '\u2014' : (g >= 0 ? '+' : '\u2212') + Math.abs(g * 100).toFixed(1) + '%' + (ytd ? ' YTD' : ''))),
                 { bold: true, onclick: drillRows(c + ' cohort', all, () => exclTable(c)) });
             })(),
@@ -1288,7 +1288,7 @@ function reportingWaterfall() {
               const lost = prevRs.filter(r => r._effCancel && r._effCancel <= en && (y === c || r._effCancel > (y - 1) + '-12-31'));
               const a = val(prevRs) > 0 ? 1 - val(rs) / val(prevRs) : null;
               // Both reads in the cell (per Isaac): what's still active, and the % lost that year underneath.
-              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#B91C1C' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
+              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
           el('tr', { class: 'border-t-2 font-black', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)' } },
             td(wfCohort != null ? wfCohort + ' cohort' : 'Total', { left: true, sticky: true, bg: 'var(--card-2)' }), wfCohort != null ? td(num(val(wfBase)), { bold: true, onclick: drillRows(wfCohort + ' cohort', wfBase, () => exclTable(wfCohort)) }) : td(num(val(rows)), { bold: true, onclick: drillRows('all cohorts', rows, () => exclTable(null)) }),
             ...years.map(y => wfCohort != null ? td(y < wfCohort ? '' : num(val(cell(wfCohort, y))), { bold: true }) : td(num(colTotal(y)), { bold: true }))),
@@ -2482,14 +2482,14 @@ function reportingWaterfall() {
       if (i >= 11 && i <= 13) say.push('Contract-end window: customers whose first agreement just ran out are free to leave.');
       if (!say.length) say.push('No reason or trait stands out much here \u2014 this month looks like the rest of the book.');
       const H = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-bold mt-3 mb-1', style: { color: 'var(--text-muted)' } }, t);
-      const bar = (d) => el('span', { style: { display: 'inline-block', height: '6px', width: Math.min(60, Math.abs(d) * 300) + 'px', background: d > 0 ? '#DC2626' : '#15803D', verticalAlign: 'middle', marginLeft: '6px' } });
+      const bar = (d) => el('span', { style: { display: 'inline-block', height: '6px', width: Math.min(60, Math.abs(d) * 300) + 'px', background: d > 0 ? '#DC2626' : '#5F6C5B', verticalAlign: 'middle', marginLeft: '6px' } });
       const rowT = (cells, bold) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', fontWeight: bold ? '700' : '' } }, ...cells.map((c, j) => el('td', { class: 'px-2 py-1 tabular-nums' + (j ? ' text-right whitespace-nowrap' : ''), style: j === 3 ? { color: 'var(--text-muted)' } : {} }, c)));
       const tbl = (head, rows) => el('div', { class: 'overflow-x-auto' }, el('table', { class: 'w-full text-[11px]' },
         el('thead', {}, el('tr', { class: 'text-[9px] uppercase tracking-wider', style: { color: 'var(--text-muted)' } }, ...head.map((h, j) => el('th', { class: 'px-2 py-1 font-semibold ' + (j ? 'text-right' : 'text-left') }, h)))),
         el('tbody', {}, ...rows)));
       const reasonRows = rs.filter(x => Math.abs(x.d) >= 0.01).slice(0, 6).concat(rs.filter(x => x.d <= -0.02).slice(-2)).filter((x, k, a) => a.indexOf(x) === k)
-        .map(x => rowT([x.k, fmt.int(x.n), P(x.sa), P(x.so), el('span', { style: { color: x.d > 0 ? '#DC2626' : '#15803D', fontWeight: '700' } }, pts(x.d), bar(x.d))]));
-      const traitRows = traits.map(t => rowT([t.label, P(t.a), P(t.o), '', el('span', { style: { color: Math.abs(t.d) < 0.02 ? 'var(--text-muted)' : t.d > 0 ? '#B45309' : '#1D4ED8', fontWeight: '700' } }, pts(t.d))]))
+        .map(x => rowT([x.k, fmt.int(x.n), P(x.sa), P(x.so), el('span', { style: { color: x.d > 0 ? '#DC2626' : '#5F6C5B', fontWeight: '700' } }, pts(x.d), bar(x.d))]));
+      const traitRows = traits.map(t => rowT([t.label, P(t.a), P(t.o), '', el('span', { style: { color: Math.abs(t.d) < 0.02 ? 'var(--text-muted)' : t.d > 0 ? '#A9441F' : '#1D4ED8', fontWeight: '700' } }, pts(t.d))]))
         .concat([rowT(['Average ARR', fmt.usd0(arv(b)), fmt.usd0(arv(rest)), '', ''])]);
       // ── The story (per Isaac, Nov 24 — "what decisions do I need to make for the months where we have drop-off, and
       // are there trends"): what is driving this month, whether it is getting better or worse by start year, the plays
@@ -2510,7 +2510,7 @@ function reportingWaterfall() {
       const trend = [...byYear.values()].filter(g => g.risk >= 200).sort((a, b2) => a.y - b2.y).slice(-4).map(g => Object.assign(g, { rate: g.lost / g.risk }));
       const tFirst = trend[0], tLast = trend[trend.length - 1];
       const tDelta = trend.length >= 2 ? tLast.rate - trend[trend.length - 2].rate : null;
-      const verdict = tDelta == null ? null : Math.abs(tDelta) < 0.002 ? ['Holding steady', 'var(--text-muted)'] : tDelta > 0 ? ['Getting worse', '#DC2626'] : ['Getting better', '#15803D'];
+      const verdict = tDelta == null ? null : Math.abs(tDelta) < 0.002 ? ['Holding steady', 'var(--text-muted)'] : tDelta > 0 ? ['Getting worse', '#DC2626'] : ['Getting better', '#5F6C5B'];
       // Walking into this month now: active customers whose life is in the month before it or in it.
       const nowIn = bookAll.filter(r => !r._effCancel && r.sold_date && /active/i.test(String(r.subscription_status || '')) && (() => { const d = dayOf(r); return d >= (i - 1) * 30 && d < (i + 1) * 30; })());
       const owes = (r) => (Number(r.responsible_balance) || 0) > 0;
@@ -2955,14 +2955,14 @@ function reportingWaterfall() {
     const sep = { borderLeft: '1px solid var(--border)' };
     const mix = typeof retenRenewalCohortCard === 'function' ? (() => { try { return retenRenewalCohortCard(popA, { dataOnly: true }); } catch (e) { return null; } })() : null;
     const mixOf = (y) => mix && !selType ? (y === 'All years' ? mix.tot : mix.years.find(g => String(g.yr) === String(y)) || null) : null;
-    const C_REN = '#15803D', C_M2M = '#DC2626', C_IC = '#4B5563', C_RM = '#B45309';   // same colours as the Today bar
+    const C_REN = '#5F6C5B', C_M2M = '#DC2626', C_IC = '#4B5563', C_RM = '#A9441F';   // same colours as the Today bar
     const bar = (v, color, label, n, d, onclick, dim) => el('div', { class: 'flex items-center gap-2', style: { cursor: onclick ? 'pointer' : 'default', opacity: dim ? '.45' : '1' }, onclick, title: label + (d ? ' · ' + fmt.int(n) + ' of ' + fmt.int(d) : '') + (onclick ? ' · click for them' : '') },
       el('span', { class: 'text-[9px] font-bold whitespace-nowrap', style: { color, width: '70px' } }, label === 'Month-to-month' ? 'M2M' : label.toUpperCase()),
       el('span', { style: { position: 'relative', display: 'inline-block', width: '110px', height: '8px', background: 'var(--card-2)', borderRadius: '4px', overflow: 'hidden' } },
         v == null ? null : el('span', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.max(1, Math.min(100, v * 100)) + '%', background: color, borderRadius: '4px' } })),
       el('span', { class: 'tabular-nums text-[11px] font-semibold', style: { minWidth: '44px' } }, v == null ? '—' : (v * 100).toFixed(1) + '%'));
     const gapChip = (d) => d == null ? el('span', { style: { color: 'var(--text-subtle)' } }, '—')
-      : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: d <= 0 ? 'rgba(21,128,61,.12)' : 'rgba(220,38,38,.12)', color: d <= 0 ? '#15803D' : '#DC2626' }, title: 'Renewed churn minus month-to-month churn — green = renewers churn less' }, (d <= 0 ? '−' : '+') + Math.abs(d * 100).toFixed(1) + ' pts');
+      : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: d <= 0 ? 'rgba(95,108,91,.12)' : 'rgba(220,38,38,.12)', color: d <= 0 ? '#5F6C5B' : '#DC2626' }, title: 'Renewed churn minus month-to-month churn — green = renewers churn less' }, (d <= 0 ? '−' : '+') + Math.abs(d * 100).toFixed(1) + ' pts');
     const todayBar = (g, label) => {
       if (!g || !g.n) return el('span', { style: { color: 'var(--text-subtle)' } }, '—');
       return el('div', { class: 'flex items-center gap-2' },
