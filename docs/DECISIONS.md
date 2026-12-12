@@ -3444,3 +3444,6 @@ Per Isaac ("content calendar on mobile also needs a sweep", then "lets do option
 
 ## 2026-12-12 — Spend on a phone: one month drives the tab (mockup A)
 Per Isaac ("spend tab also needs some mobile mockups", then "do a"). At phone width a Showing card picks the month, and Marketing spend, Wages and Incentives each keep three columns: the name, that month, the year's total. The tables are the desktop's own with the other eleven month cells removed, so wage and incentive boxes save exactly as before; channels get a bar for their share of the month. The mockup also drew Spend by market and the QuickBooks lines; those are not on this tab (by market is parked since Nov 16, the lines moved to the QuickBooks tab Nov 30), so they were not added. Desktop unchanged.
+
+## 2026-12-12 — QuickBooks tab on a phone: each charge as a block (mockup A)
+Per Isaac ("quickbooks lastly also needs new mockups on mobile", then "do a again"). At phone width each charge is a block: payee and amount, date · memo · account, the same Counted as picker full width, then why it landed there and its offices. Not assigned yet still comes first in red. The toolbar stacks: search on its own row, year and month, bucket and sort, CSV. The first 100 charges of each section show, with a button for the rest (up to the desktop's 500). Same picker and the same saved rules; desktop unchanged.

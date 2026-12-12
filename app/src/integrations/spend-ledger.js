@@ -114,6 +114,20 @@ function mktgSpendLedgerView() {
             el('td', { class: 'px-3 py-1.5 whitespace-nowrap' }, admin ? pick(r) : el('span', { class: 'font-semibold', style: { color: tone[r.grp] } }, r.label), admin && r.L.gpool ? el('div', { class: 'text-[10px]', style: muted }, 'Google pool') : null),
             el('td', { class: 'px-3 py-1.5 text-[11px]', style: Object.assign({ maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, muted), title: L.how || '' }, L.how || (r.grp === 'none' ? 'Nothing recognised the payee' : '')),
             el('td', { class: 'px-3 py-1.5 text-[11px] whitespace-nowrap', style: muted, title: offTip(r) }, offText(r.offices) || (r.grp === 'ch' || r.grp === 'agency' ? '—' : ''))); };
+  // ── Phone layout (per Isaac, Dec 12 2026, from the "QuickBooks tab on a phone" mockups: "do a again"). Each charge
+  // is a block instead of an eight-column row: payee and amount, date · memo · account, the same Counted as picker
+  // full width, then why it landed there and its offices. Same picker, same saved rules; desktop is untouched.
+  const PH = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
+  const PH_MAX = 100;
+  const phRow = r => { const L = r.L, open = r.grp === 'none' || r.grp === 'wait', why = L.how || (r.grp === 'none' ? 'Nothing recognised the payee' : ''), offs = offText(r.offices);
+    const p = admin ? pick(r) : null; if (p) { p.style.maxWidth = 'none'; p.style.width = '100%'; }
+    return el('div', { 'data-spl-row': r.grp, style: { padding: '10px 14px', borderTop: '1px solid var(--border)', background: open ? 'rgba(220,38,38,.05)' : undefined } },
+      el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '10px' } },
+        el('span', { style: { fontSize: '13px', fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: open ? '#B91C1C' : undefined }, title: L.payee }, L.payee || '—', L.journal ? el('span', { class: 'ml-1 text-[9px] uppercase', style: subtle }, 'journal') : null),
+        el('span', { class: 'tabular-nums', style: { fontSize: '13px', fontWeight: '700', flexShrink: '0', color: L.amt < 0 ? '#15803D' : undefined } }, usd(L.amt))),
+      el('div', { style: Object.assign({ fontSize: '11px', margin: '2px 0 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, muted), title: L.memo || '' }, [mon(r.ym) + ' ' + (L.day || ''), L.memo, L.acctLeaf].filter(Boolean).join(' · ')),
+      p || el('div', { class: 'font-semibold', style: { fontSize: '12px', color: tone[r.grp] } }, r.label),
+      why || offs || (admin && L.gpool) ? el('div', { style: Object.assign({ fontSize: '10px', marginTop: '4px' }, muted), title: offTip(r) }, [admin && L.gpool ? 'Google pool' : '', why, offs].filter(Boolean).join(' · ')) : null); };
   // Two tables, not one (per Isaac, Nov 30 — "under quickbooks lets make sure we separate out the differences"): what
   // still needs a pick sits on top in red — no channel yet, or on a channel with nothing saying which offices — and
   // everything already counted somewhere sits below. Search and the pickers narrow both.
@@ -129,13 +143,28 @@ function mktgSpendLedgerView() {
       sel(S.label, [['', 'Every bucket'], ...labels.map(l => [l, l])], (v) => { S.label = v; }, 'Show one channel or bucket'),
       sel(S.sort || 'date', [['date', 'Newest first'], ['amt', 'Largest first']], (v) => { S.sort = v; }),
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV')));
+  const phToolbar = !PH ? null : (() => { const full = (n) => { n.style.width = '100%'; n.style.minWidth = '0'; return n; };
+    return el('div', { class: 'card', 'data-spl-phtool': '1', style: { padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+      el('div', { class: 'flex items-baseline gap-2 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'QuickBooks · ' + (S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : S.year)),
+        el('span', { class: 'text-[11px]', style: muted }, fmt.int(shown.length) + ' of ' + fmt.int(rows.length) + ' charges · ' + usd0(sumOf(shown)))),
+      full(el('input', { type: 'search', placeholder: 'Search payee, memo, channel…', value: S.q || '', 'data-spl': 'q', class: 'rounded-lg border px-2 py-1 text-[11px]', style: Object.assign({}, selSt),
+        oninput: (e) => { S.q = e.target.value; clearTimeout(mktgSpendLedgerView._t); mktgSpendLedgerView._t = setTimeout(() => { mountApp(); const b = document.querySelector('[data-spl="q"]'); if (b) { b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (err) { /* fine */ } } }, 250); } })),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' } },
+        full(sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; })),
+        full(sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; })),
+        full(sel(S.label, [['', 'Every bucket'], ...labels.map(l => [l, l])], (v) => { S.label = v; }, 'Show one channel or bucket')),
+        full(sel(S.sort || 'date', [['date', 'Newest first'], ['amt', 'Largest first']], (v) => { S.sort = v; }))),
+      el('div', {}, el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'))); })();
   const section = (title, note, list, bad) => el('div', { class: 'card overflow-hidden', style: bad ? { borderTop: '3px solid #DC2626' } : {} },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' },
       el('h3', { class: 'text-sm font-bold', style: bad ? { color: '#DC2626' } : {} }, title),
       el('span', { class: 'text-[11px] font-semibold tabular-nums' }, fmt.int(list.length) + ' charge' + (list.length === 1 ? '' : 's') + ' · ' + usd0(sumOf(list))),
       el('span', { class: 'text-[11px]', style: muted }, note),
       bad && list.some(r => r.grp === 'wait') ? el('button', { class: 'text-[11px] underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'spend'; mountApp(); } }, 'Set office splits on Spend →') : null),
-    list.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', maxHeight: '60vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+    list.length && PH ? el('div', { 'data-spl-phlist': '1' }, ...list.slice(0, S.phAll ? MAX : PH_MAX).map(phRow),
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderTop: '2px solid var(--text)', background: 'var(--card-2)', fontWeight: '900', fontSize: '13px' } }, 'Total', el('span', { class: 'tabular-nums' }, usd(sumOf(list)))),
+        list.length > PH_MAX && !S.phAll ? el('button', { type: 'button', 'data-spl-more': '1', style: { display: 'block', width: '100%', padding: '10px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: 'var(--accent)', borderTop: '1px solid var(--border)' }, onclick: () => { S.phAll = true; mountApp(); } }, 'Show ' + fmt.int(Math.min(list.length, MAX) - PH_MAX) + ' more') : null)
+    : list.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', maxHeight: '60vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Date'), th('Payee'), th('Memo'), th('QuickBooks account'), th('Amount', true), th('Counted as'), th('Why it landed there'), th('Offices'))),
       el('tbody', {}, ...list.slice(0, MAX).map(rowOf),
         el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
@@ -147,5 +176,5 @@ function mktgSpendLedgerView() {
   const anyOpen = rows.some(isOpen);
   const needCard = need.length || anyOpen ? section('Not assigned yet', 'Missing from channel spend and CAC until you pick what each one is — or, for a channel waiting on an office, until its split is set on the Spend tab', need, true)
     : el('div', { class: 'card px-5 py-3 text-[11px] font-semibold', style: { color: '#15803D' } }, 'Every charge in this view is assigned.');
-  return el('div', { class: 'flex flex-col gap-4' }, tiles, toolbar, needCard, section('Assigned', 'Counted where the Counted as column says', done, false));
+  return el('div', { class: 'flex flex-col gap-4' }, tiles, phToolbar || toolbar, needCard, section('Assigned', PH ? '' : 'Counted where the Counted as column says', done, false));
 }
