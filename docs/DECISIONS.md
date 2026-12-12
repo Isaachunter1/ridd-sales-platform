@@ -3392,3 +3392,14 @@ the right of assign reps button."
 - Renewals header on a phone: first row "Reps: … · Assign reps · office picker", then the search across the full row.
 Checked at 390px with a stand-in board (four stages: 329px each, snaps to the second stage, page does not overflow).
 The real Renewals board was NOT rendered here: the demo has no renewals snapshot.
+
+## 2026-12-12 — Proactive Outreach on phones
+
+Isaac, from his phone: "proactive outreach needs some help. atlanta dropdown moves up, search bar takes up whole row,
+fixe the card with the copy link button."
+- Top row on a phone: How this list is built · Results · the office picker. The search has the row below to itself.
+- The board swipes one stage to a screen, as Renewals does (it now carries the `renewal-board` class; its tablet
+  layout is left as it was). Its stages were 230px wide on a phone, so the left side of a card was about 75px: the
+  phone number and its copy button ran into the numbers panel. At 88% of the screen the left side has room.
+- The tab's outer card has 10px padding on a phone (was 16px), so the cards get the width.
+NOT rendered here: the demo has no Proactive Outreach snapshot. Check on the phone.

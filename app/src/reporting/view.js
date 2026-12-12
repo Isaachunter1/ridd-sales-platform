@@ -896,14 +896,18 @@ function _healthQueueView(scored) {
   };
   const undo = state._healthUndo;
   const selSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  // Phones (per Isaac, Dec 12 2026: "atlanta dropdown moves up, search bar takes up whole row"): the office picker
+  // joins the two buttons on the top row and the search has the row under them to itself.
+  let _hPhone = false; try { _hPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _hPhone = false; }
+  const _hBranchSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
+    ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b))));
   const header = el('div', { class: 'flex items-center gap-2 flex-wrap' },
-    el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign({ minWidth: '200px' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
+    el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign(_hPhone ? { flex: '1 1 100%', width: '100%', minWidth: '0', boxSizing: 'border-box' } : { minWidth: '200px' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
       oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } }),
     undo ? btn('↶ Undo last', 'Put your last disposition back the way it was', () => { _renewalLogSave(_healthKey(undo.id), Object.assign({ result: '', attempts: 0, notes: '' }, undo.prev)); state._healthUndo = null; toast('Undone', 'success'); mountApp(); }) : null,
     // (Per Isaac, Dec 4: the "N to call / checked in / today" line is gone and the office picker sits on the right.)
-    el('span', { style: { marginLeft: 'auto' } }),
-    el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
-      ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b)))));
+    _hPhone ? null : el('span', { style: { marginLeft: 'auto' } }),
+    _hPhone ? null : _hBranchSel);
   // ── Board view (per Isaac, Oct 29 — same as Renewals): one column per stage; drag a card (or use its stage
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
   // Four stages (per Isaac, Dec 4 — the same shape as Renewals). "Contacting" is gone: it was where a no-answer went and
@@ -1006,7 +1010,9 @@ function _healthQueueView(scored) {
           !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null));
       return colEl;
     };
-    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(230px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
+    // renewal-board: on a phone the stages swipe one to a screen, as on Renewals (Dec 12 2026). The columns were 230px wide
+    // there, which left the card's left side too narrow for the phone number and its copy button: they ran into the numbers panel.
+    return el('div', { class: 'grid gap-3 renewal-board', 'data-health-board': '1', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(230px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
   };
   state._healthBoard = true;   // board only (per Isaac, Nov 4) — the call list below is kept for reference, never shown
   const body = state._healthBoard ? boardBody() : first ? el('div', { class: 'flex flex-col gap-2' },
@@ -1016,13 +1022,13 @@ function _healthQueueView(scored) {
       ...rest.slice(0, LIMIT).map((c, i) => row(c, i + 1)),
       rest.length > LIMIT ? btn('Show all ' + rest.length.toLocaleString(), '', () => { state._healthMore = true; mountApp(); }) : null)
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
-  return el('div', { class: 'card p-4 flex flex-col gap-3' },
+  return el('div', { class: 'card p-4 flex flex-col gap-3', style: _hPhone ? { padding: '10px' } : {} },   // less padding on a phone: the cards get the width
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
       // (The "Proactive Outreach" headline is gone, per Isaac Dec 4: the tab already says it. The two buttons sit top right.)
       el('span', { style: { marginRight: 'auto' } }),
       // Top right (per Isaac, Dec 4): who is put on this tab and in what order; leads and admins can reorder the rules there.
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built'),
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results')),   // (description under the header removed, per Isaac Dec 4)
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results'), _hPhone ? _hBranchSel : null),   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 
