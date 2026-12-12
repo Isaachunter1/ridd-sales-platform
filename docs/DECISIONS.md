@@ -3334,3 +3334,29 @@ To build, with the initial-ticket work in the add-ons sync (netlify/, Isaac's re
   only; if it is worth the same or less, nothing more is paid.
 - The backend count carries over from the old add-on; the swap is listed in Auditing with both names and amounts.
 - The same-day window is a first setting, to be reviewed once there is data.
+
+## 2026-12-12 — Sales dashboard competition card: a live dated competition comes first; cards fit their content
+
+Isaac, from his phone: "the comp cards look good but they take up the entire first screen. I think if theres a date
+calendar comp, lets just have that supercede the annual or recurring comps like inside sales or golden phone but lets
+still have the dropdown. if we do that, you can now have the cards fit to their individual sizes too."
+- Order on the card's dropdown: the live dated competition (RIDDMAS …), then the Inside Sales League, then the annual
+  prize. The first one is what shows. This replaces Dec 10's "the League is the default that almost always shows".
+- A pick from the dropdown is remembered only for the dated competition it was made under, so an old pick of the
+  League no longer hides RIDDMAS, and the next dated competition shows by itself when it starts.
+- The fixed card height from Dec 11 is gone: a card is as tall as its content. Side by side they still match.
+
+## 2026-12-12 — Phone dashboard fixes after the tap-target pass (Isaac, from his phone)
+
+- Revenue Pacer: the New / Total / Renewal dropdown sits in the top right corner of the card ("the dropdown box needs
+  to sit in the top right of the box"). The stream's own title row is gone when the dropdown is there.
+- Me / All and the date button: their joined box was still 28px high while the buttons inside had grown to 36px on
+  phones (Dec 11 tap targets), so the words sat low and the top-row boxes were different heights ("the me and all isnt
+  justified right, and then the boxes at the top are like different sizes"). The box is 36px on phones and its
+  contents are centred. Checked with a copy of those controls at 390px: all 36px, text centred.
+- Header: solid on phones. It was frosted glass (see-through with a blur); Isaac saw "this weird fade thats happening
+  at the top of the screen". Not reproduced here (no iPhone to test on); the solid header removes the only
+  see-through layer at the top.
+- Power Ranking is folded by default on the Office Staff dashboard for every role ("for office staff, lets hide the
+  power ranking as a default across all rep types"): one line with a Show button, remembered on the device. Sales Rep
+  and Technician dashboards are unchanged. NOT run in a browser: the demo harness does not load that part of the page.

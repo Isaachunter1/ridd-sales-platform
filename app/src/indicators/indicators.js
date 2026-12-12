@@ -810,10 +810,31 @@ function indRepAvatar(name, px) {
 // Leaderboard, the Indicators table, Power Ranking, company Records, Class Metrics (and, for admins, the
 // company Trends mini-grid; reps' own mini-grid is already personal). Pacer, player card, Trends and Sales Mix stay — they already scope to the lens.
 const IND_ME_HIDE = ['rep-leaderboard', 'ind-table', 'power-charts', 'agg-records', 'class-metrics'];
+// Power Ranking is folded away by default on the Office Staff dashboard, for every role that sees it (per Isaac,
+// Dec 12 2026: "for office staff, lets hide the power ranking as a default across all rep types"). One line with a
+// Show button stays in its place; the choice is remembered on the device. Other departments are unchanged.
+const IND_POWER_FOLDED = { office: true };
+function indPowerShown() {
+  if (!IND_POWER_FOLDED[state.indicatorDept]) return true;
+  if (state._indPowerShow == null) { try { state._indPowerShow = localStorage.getItem('ridd_power_show') === '1'; } catch (e) { state._indPowerShow = false; } }
+  return !!state._indPowerShow;
+}
+function _indPowerFold(page, keyOf) {
+  if (!IND_POWER_FOLDED[state.indicatorDept] || state._editMode) return;
+  const n = [...page.children].find(c => keyOf(c) === 'power-charts'); if (!n) return;
+  const shown = indPowerShown();
+  const set = (v) => { state._indPowerShow = v; try { localStorage.setItem('ridd_power_show', v ? '1' : '0'); } catch (e) { /* private mode */ } mountApp(); };
+  const btn = el('button', { type: 'button', 'data-power-toggle': shown ? 'hide' : 'show', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => set(!shown) }, shown ? 'Hide' : 'Show');
+  const row = el('div', { class: 'flex items-center justify-between gap-2' }, el('span', { class: 'uppercase font-bold', style: { fontSize: '10px', letterSpacing: '.1em', color: 'var(--text)' } }, 'Power Ranking'), btn);
+  if (!shown) { n.replaceWith(el('div', { class: 'card', 'data-section': 'power-charts', 'data-power-folded': '1', style: { padding: '10px 14px' } }, row)); return; }
+  const wrap = el('div', { 'data-section': 'power-charts', class: 'flex flex-col', style: { gap: '6px' } });
+  n.replaceWith(wrap); wrap.append(el('div', { class: 'flex justify-end' }, btn), n);
+}
 function indApplySectionOrder(page) {
   try {
     if (!page || !page.children) return page;
     const keyOf = (n) => (n.getAttribute && (n.getAttribute('data-section') || n.getAttribute('data-lazykey') || n.getAttribute('data-indsection'))) || '';
+    _indPowerFold(page, keyOf);
     if (typeof dashLensOn === 'function' && dashLensOn() && dashLens() === 'me' && dashLensOptions().length > 1) {
       const hide = new Set(IND_ME_HIDE);
       if (isAdminRole(state.profile?.role)) hide.add('repTrend');

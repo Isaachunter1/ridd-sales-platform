@@ -1360,6 +1360,14 @@ input[type=checkbox] { border-radius: 4px; }
 @media (max-width: 640px) {
   select.text-\[11px\], input.text-\[11px\], button.text-\[11px\] { height: 36px !important; min-height: 36px !important; }
   .pricing-layout button, .pricing-layout [role="radio"], .pricing-layout select { min-height: 36px; }
+  /* A joined toggle (Me / All, the date button) is a 28px-high box holding those buttons. The buttons grew to 36px and
+     the box did not, so the words sat low and were cut (Isaac, Dec 12 2026: "the me and all isnt justified right").
+     The box grows with them, and whatever is inside is centred. */
+  div.inline-flex[style*="height: 28px"] { height: 36px !important; }
+  div.inline-flex[style*="height: 28px"] > button, div.inline-flex[style*="height: 28px"] > span { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 100% !important; min-height: 0 !important; }
+  /* The header is solid on a phone. It was frosted glass (see-through with a blur), which on an iPhone smeared
+     whatever was behind the status bar into a grey fade at the top of the screen (Isaac, Dec 12 2026). */
+  .page-header, :root[data-theme="light"] .page-header { background: var(--header-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 
 /* Phone pass (Dec 11 2026): the name column of a wide grid stays put while the rest slides under the thumb. */
