@@ -3438,7 +3438,7 @@ const showRep = !!(opts && opts.showRep);
     },
   }, label);
   return el('div', { class: 'overflow-x-auto rounded border', style: { borderColor: 'var(--border)', background: 'var(--card)' } },
-    el('table', { class: 'w-full text-[11px]', style: { minWidth: '880px' } },
+    el('table', { class: 'w-full text-[11px] ph-stack', style: { minWidth: '880px' } },   // ph-stack: one card per account on phones (Dec 12 review)
       el('thead', { class: 'text-[9px] uppercase tracking-wider text-muted-' },
         el('tr', { style: { background: 'var(--card-2)' } },
           showRep ? hSort('rep', 'Rep', 'text-left px-2 py-1.5 whitespace-nowrap') : null,

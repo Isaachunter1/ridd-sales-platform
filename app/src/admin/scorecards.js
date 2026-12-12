@@ -2256,8 +2256,7 @@ function _retenOneSvcExempt(r) {
   const name = String(r.subscription || '').toLowerCase();
   if (_retenWhatIf('oneSvcExempt', true) && retenOneSvcExemptTerms().some(t => name.includes(t))) return true;
   // Step 4: current-year accounts are exempt - they are just young, not dead.
-  const _sd = r.sold_date ? new Date(r.sold_date) : (r.initial_service ? new Date(r.initial_service) : null);
-  const _yr = _sd && !isNaN(_sd) ? _sd.getFullYear() : null;
+  const _yr = ymdYear(r.sold_date || r.initial_service);
   return _yr != null && _yr >= new Date().getFullYear();
 }
 // One test, shared by the Retention tab prep + its population export.

@@ -54,7 +54,7 @@ function manageTeamsPanel(opts) {
     const crmExtra = [];
     (state.reportingSubscriptions || []).forEach(r => {
       const sd = Date.parse(r.sold_date || String(r.sold_at || '').slice(0, 10));
-      if (isNaN(sd) || new Date(sd).getFullYear() !== teamYear) return;
+      if (isNaN(sd) || ymdYear(r.sold_date || String(r.sold_at || '').slice(0, 10)) !== teamYear) return;
       const src = (typeof reportingSourceOf === 'function') ? reportingSourceOf(r) : (r.source || '');
       if (!/door/i.test(String(src))) return;  // D2D sellers only
       const e = _empByIdRoster.get(String(r.sold_by_id || '').trim());

@@ -3251,3 +3251,28 @@ Two of the nine were old plans closed because the customer renewed (cancellation
   expired ones gives, but RevHawk's formula is not documented and Isaac has ruled on renewals only.
 - Checked against RevHawk's data for Dec 7: Javier 12 saves, 7 cancels = 63.2%. The numbers on the board change after
   this is merged and the hourly save-rate job next runs. Code-owner paths (server/, netlify/): Isaac's review.
+
+## 2026-12-12 — From the Dec 12 build review (a second Claude session's patch, pasted in by Isaac)
+
+Isaac pasted the six-commit patch from the review session. Read against the code before anything was taken:
+
+Taken now:
+- `db/migrations/20261212_profiles_self_update_guard.sql` (NOT RUN; Isaac pastes it). The claim holds: "profiles: self
+  update" (20260429_schema.sql:540) lets a signed-in user update any column of their own row, and every direct
+  profile write in the app is in an admin screen (admin/user-editor.js, settings-panels.js, admin.js) except the
+  photo, which the guard allows. Goals and Slack ID go through definer functions. An UNDO block was added.
+- `ymdYear()` (core/state.js) in Retention, team rosters and the scorecard one-service exemption: a bare
+  'YYYY-MM-DD' was read as UTC midnight, so a Jan 1 sale counted in the year before. Test: app/test/ymd-year.test.js.
+- The dashboard accounts table gets `ph-stack` (stacks on phones).
+
+Held for Isaac's approval, because each changes how Office Staff pay is worked out ("Do not modify production
+commission calculations until I approve the architecture"):
+- Add-on price floors compared per service (stored value ÷ 12) — server/services/pay/functions/pricingFloors.js.
+- Run payroll leaving out sales sold before Jan 1 2027, and one-time services going straight to History by name —
+  app/src/sales/sales-queue.js. Note: this would also leave every December sale out of a parallel payroll run in the
+  app before Jan 1.
+- A manual Commissionable pick not being moved to Below Minimums by the sync — server/services/sync/functions/stageRules.js.
+
+Also ruled by Isaac the same day: expired-subscription cancels DO count against save rate ("That is a audit task if we
+have those we dont use that cancel reason so if there are some we need to fix those"); RIDDMAS counts a sale on its
+sold date ("sold date is the day to count it he needed to fix that account").
