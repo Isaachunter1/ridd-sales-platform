@@ -277,5 +277,28 @@ function mktgSpendView() {
   // Metrics, Channels and CAC read. Spend by market stays parked (Nov 16). QuickBooks lines stay folded below for one-off fixes.
   void mktCard;
   void linesCard; void unRow;   // the line list and the unassigned payees moved to the QuickBooks tab (per Isaac, Nov 30)
+  // ── Phone layout (per Isaac, Dec 12 2026, from the "Spend on a phone" mockups: "do a"). One month drives the tab:
+  // a Showing card picks the month and each table keeps three columns (the name, that month, the year's total), so
+  // nothing slides sideways. The tables are the desktop's own, with the other eleven month cells taken out, so the
+  // wage and incentive boxes save exactly as they do there. Channels get a bar for their share of the month.
+  const PH = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
+  if (PH) { const pm = (() => { const v = Number(state._spPhMo); return state._spPhMo != null && v >= 0 && v < 12 ? v : curMi; })();
+    const trim = (card, bars) => { const t = card && card.querySelector('table'); if (!t) return;
+      t.style.minWidth = '0'; t.style.tableLayout = 'auto'; t.querySelectorAll('colgroup').forEach(c => c.remove());
+      const live = [];
+      t.querySelectorAll('tr').forEach(tr => { const c = [...tr.children];
+        if (c.length !== 14) { c.forEach(x => { if (x.colSpan > 3) x.colSpan = 3; }); return; }
+        c.forEach((x, k) => { if (k !== 0 && k !== pm + 1 && k !== 13) x.remove(); });
+        c[0].style.position = 'static'; c[0].style.whiteSpace = 'normal'; c[0].style.paddingLeft = '14px'; c[pm + 1].style.width = '104px'; c[13].style.paddingRight = '14px';
+        if (tr.parentElement && tr.parentElement.tagName === 'TBODY' && !c[0].style.fontWeight && !/220,\s*38,\s*38/.test(tr.style.background || '')) live.push([c[0], Number(String(c[pm + 1].textContent || '').replace(/[^0-9.-]/g, '')) || 0]); });
+      if (bars) { const mx = Math.max(1, ...live.map(x => x[1])); live.forEach(([cell, v]) => cell.appendChild(el('div', { 'data-sp-bar': '1', style: { height: '5px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', marginTop: '4px' } }, el('div', { style: { width: Math.round(v / mx * 100) + '%', height: '100%', borderRadius: '999px', background: '#2F5D62' } })))); }
+      card.setAttribute('data-sp-ph', String(pm)); };
+    trim(chanCard, true); trim(wagesCard, false); trim(incCard, false);
+    const show = el('div', { class: 'card', 'data-sp-showing': String(pm), style: { padding: '12px' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Showing'),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '6px', marginTop: '8px' } }, ...MON.map((mo, k) => { const on = k === pm;
+        return el('button', { type: 'button', 'data-sp-mo': String(k), 'aria-pressed': on ? 'true' : 'false', style: { minHeight: '36px', minWidth: '0', padding: '0', borderRadius: 'var(--r-ctl)', border: '1px solid ' + (on ? 'var(--text)' : 'var(--border)'), background: on ? 'var(--text)' : 'var(--card)', color: on ? 'var(--bg, #fff)' : AY[k] ? 'var(--text)' : 'var(--text-subtle)', fontSize: '13px', fontWeight: '700' },
+          onclick: () => { state._spPhMo = k; mountApp(); } }, mo); })));
+    return el('div', { class: 'flex flex-col gap-4' }, show, chanCard, wagesCard, incCard); }
   return el('div', { class: 'flex flex-col gap-4' }, chanCard, wagesCard, incCard);
 }

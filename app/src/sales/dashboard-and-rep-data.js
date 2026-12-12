@@ -3438,7 +3438,7 @@ const showRep = !!(opts && opts.showRep);
     },
   }, label);
   return el('div', { class: 'overflow-x-auto rounded border', style: { borderColor: 'var(--border)', background: 'var(--card)' } },
-    el('table', { class: 'w-full text-[11px]', style: { minWidth: '880px' } },
+    el('table', { class: 'w-full text-[11px] ph-stack', style: { minWidth: '880px' } },   // ph-stack: one card per account on phones (Dec 12 review)
       el('thead', { class: 'text-[9px] uppercase tracking-wider text-muted-' },
         el('tr', { style: { background: 'var(--card-2)' } },
           showRep ? hSort('rep', 'Rep', 'text-left px-2 py-1.5 whitespace-nowrap') : null,
@@ -3896,6 +3896,20 @@ function openIndicatorRepCard(rep, allReps = []) {
     let _wide = false; try { _wide = window.matchMedia('(min-width: 640px)').matches; } catch (e) { /* phones */ }
     const _maxLen = Math.max(0, ...scopedStats.map(x => String(x.value).length));
     const _valCls = _wide ? (_maxLen > 13 ? 'text-sm' : 'text-lg') : (_maxLen > 11 ? 'text-xs' : _maxLen > 7 ? 'text-sm' : 'text-lg');   // phones step down a size sooner ("$986 / 1" clipped)
+    // Phone (per Isaac, Dec 12 2026, from the "Player card on a phone" mockups: the headline-then-rows layout, "I want
+    // to make sure we still bring in all the same data"): revenue with its switch across the top, Subscriptions and
+    // Audit % under it, then every other stat as a row, label left and value right, sub line kept. Same stats, same order.
+    if (!_wide) { const byKey = (k) => scopedStats.find(x => x.key === k) || null, rev = byKey('revenue'), two = [byKey('sales'), byKey('audit')].filter(Boolean), used = new Set([rev].concat(two).filter(Boolean));
+      const big = (stat, full) => el('div', { class: 'rounded-lg border p-3 text-center', 'data-pc-hero': stat.key || '', title: stat.title || '', style: Object.assign({ borderColor: 'var(--border)', background: 'var(--card-2)', minWidth: '0' }, full ? { gridColumn: 'span 2' } : {}) },
+        el('div', { class: 'text-[9px] uppercase tracking-widest text-muted- font-semibold whitespace-nowrap' }, stat.label),
+        el('div', { class: 'text-lg font-bold tabular-nums mt-1 whitespace-nowrap overflow-hidden', style: stat.color ? { color: stat.color } : {} }, stat.value),
+        stat.sub ? el('div', { class: 'text-[9px] whitespace-nowrap overflow-hidden', style: { color: 'var(--text-subtle)' } }, stat.sub) : null);
+      const row = (stat) => el('div', { 'data-pc-row': stat.key || stat.label, title: stat.title || '', style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', padding: '9px 2px', borderTop: '1px solid var(--border)' } },
+        el('span', { style: { fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' } }, stat.label),
+        el('span', { style: { textAlign: 'right', flexShrink: '0' } }, el('span', { class: 'font-bold tabular-nums', style: { fontSize: '14px', color: stat.color || undefined } }, stat.value), stat.sub ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, stat.sub) : null));
+      return el('div', { class: 'mb-5', 'data-pc-stats-ph': '1', 'data-tip-below': '1' },
+        el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginBottom: '6px' } }, rev ? big(rev, true) : null, ...two.map((x, i) => big(x, two.length === 1))),
+        ...scopedStats.filter(x => !used.has(x)).map(row)); }
     return el('div', { class: 'grid gap-2 sm:gap-3 mb-5 rep-stats-grid', 'data-tip-below': '1', style: (_wide && scopedStats.length === 11) ? { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' } : {} },
       ...(_wide ? scopedStats : [...scopedStats.filter(x => x.key === 'revenue'), ...scopedStats.filter(x => x.key !== 'revenue')]).map(stat => {
         // Not clickable any more (per Isaac, Oct 16): the Sales table under the card has every account and exports.
@@ -4762,7 +4776,12 @@ function openIndicatorRepCard(rep, allReps = []) {
     const money = (v) => v ? '$' + Math.round(v).toLocaleString() : '—';
     const good = '#DF643A', bad = '#DC2626';
     const drill = (label, pred) => () => { retDrill = (retDrill && retDrill.label === label) ? null : { label, pred }; renderBody(); };
-    const tile = (label, val, sub, color, onClick) => el('div', {
+    const _retPh = (() => { try { return !window.matchMedia('(min-width: 640px)').matches; } catch (e) { return false; } })();
+    const tile = (label, val, sub, color, onClick) => _retPh ? el('div', { 'data-ret-row': label, class: onClick ? 'cursor-pointer' : '', onclick: onClick || undefined, title: onClick ? 'Click to see these accounts' : undefined,
+        style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', padding: '9px 2px', borderTop: '1px solid var(--border)', outline: onClick && retDrill && retDrill.label === label ? '2px solid var(--accent)' : 'none' } },
+      el('span', { style: { minWidth: '0' } }, el('div', { style: { fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' } }, label), sub ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, sub) : null),
+      el('span', { class: 'font-black tabular-nums', style: Object.assign({ fontSize: '15px', flexShrink: '0' }, color ? { color } : {}) }, val))
+    : el('div', {
         class: 'rounded-xl p-3' + (onClick ? ' cursor-pointer hover:brightness-95 transition' : ''),
         style: { background: 'var(--card-2)', ...(onClick && retDrill && retDrill.label === label ? { outline: '2px solid var(--accent)' } : {}) },
         onclick: onClick || undefined,
@@ -4773,7 +4792,7 @@ function openIndicatorRepCard(rep, allReps = []) {
       sub ? el('div', { class: 'text-[10px] text-muted- mt-0.5' }, sub) : null);
     const group = (title, tiles) => el('div', {},
       el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-2' }, title),
-      el('div', { class: 'grid grid-cols-2 sm:grid-cols-3 gap-2' }, ...tiles));
+      el('div', { class: _retPh ? 'flex flex-col' : 'grid grid-cols-2 sm:grid-cols-3 gap-2' }, ...tiles));
     // Attrition pair in ONE tile — excl. ROR + OTS on the left, incl. on the
     // right — so the group is two cards wide and fills a phone row.
     // Two columns wide on desktop (per Isaac, Sep 22) so 'If aging churns' sits on the right of the row.
@@ -4800,7 +4819,30 @@ function openIndicatorRepCard(rep, allReps = []) {
           ? el('div', { class: 'p-4 text-center text-xs text-muted- italic' }, 'No accounts in this bucket.')
           : el('div', { style: { maxHeight: '420px', overflowY: 'auto' } }, accountsTable(rows)));
     };
+    // ── Cancellation reasons (per Isaac, Dec 12 2026: "under retention with any of the attrition numbers ... another
+    // little table on the retention card showing their cancellation reason breakdown just super simply"). The same
+    // accounts as the Cancelled tile (serviced, then cancelled), grouped by the FieldRoutes cancellation reason, so the
+    // dollars add up to that tile. A row opens its accounts in the same panel the tiles use.
+    const _rsn = (x) => String(x.cancelReason || '').trim() || 'No reason given';
+    const reasonRows = (() => { const by = new Map(); for (const x of all) { if (!_svcR(x) || !_cxlR(x)) continue; const k = _rsn(x), o = by.get(k) || by.set(k, { k, n: 0, rev: 0 }).get(k); o.n++; o.rev += Number(x.contractValue) || 0; }
+      return [...by.values()].sort((a, b) => b.rev - a.rev || b.n - a.n); })();
+    const reasonsCard = !reasonRows.length ? null : (() => { const mx = Math.max(1, ...reasonRows.map(r => r.rev)), nT = reasonRows.reduce((t, r) => t + r.n, 0);
+      return el('div', { 'data-ret-reasons': '1' },
+        el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-2' }, 'Cancellation reasons · ' + fmt.int(nT) + ' account' + (nT === 1 ? '' : 's') + ' · ' + money(cancelledRev)),
+        el('div', { class: 'rounded-xl', style: { background: 'var(--card-2)', padding: '2px 12px' } }, ...reasonRows.map((r, i) => { const label = 'Cancelled · ' + r.k, on = retDrill && retDrill.label === label;
+          return el('div', { 'data-ret-reason': r.k, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click to see these accounts', onclick: drill(label, x => _svcR(x) && _cxlR(x) && _rsn(x) === r.k),
+            style: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none', outline: on ? '2px solid var(--accent)' : 'none' } },
+            el('span', { style: { flex: '1 1 0', minWidth: '0', fontSize: '12px', fontWeight: '700' } }, r.k),
+            el('div', { style: { width: '72px', height: '6px', borderRadius: '999px', background: 'var(--border)', overflow: 'hidden', flexShrink: '0' } }, el('div', { style: { width: Math.round(r.rev / mx * 100) + '%', height: '100%', background: bad, borderRadius: '999px' } })),
+            el('span', { class: 'tabular-nums', style: { fontSize: '12px', width: '24px', textAlign: 'right', flexShrink: '0' } }, fmt.int(r.n)),
+            el('span', { class: 'tabular-nums font-bold', style: { fontSize: '12px', width: '64px', textAlign: 'right', flexShrink: '0' } }, money(r.rev))); }))); })();
+    // Phone: three headline numbers on top, the reasons under them, then every tile as a row (label and note left,
+    // value right). Nothing is dropped: the same tiles, in the same groups and order, each still opening its accounts.
+    const phHero = !_retPh ? null : el('div', { 'data-ret-hero': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px' } },
+      ...[['Attrition', pctS(attrExclRor), good], ['Active', fmt.int(activeN) + ' of ' + fmt.int(serviced), null], ['Cancelled', money(cancelledRev), cancelledRev > 0 ? bad : null]].map(([l, v, c]) => el('div', { class: 'rounded-xl p-3', style: { background: 'var(--card-2)', minWidth: '0' } },
+        el('div', { class: 'text-[9px] uppercase tracking-widest', style: { color: 'var(--text-subtle)' } }, l), el('div', { class: 'font-black tabular-nums mt-0.5 whitespace-nowrap', style: Object.assign({ fontSize: '17px' }, c ? { color: c } : {}) }, v))));
     return el('div', { class: 'flex flex-col gap-4' },
+      phHero, _retPh ? reasonsCard : null,
       group('Production', [
         tile('Sold', fmt.int(sold), null, null, drill('Sold', () => true)),
         tile('Serviced', fmt.int(serviced), null, null, drill('Serviced', _svcR)),
@@ -4830,11 +4872,13 @@ function openIndicatorRepCard(rep, allReps = []) {
         tile('3-day ROR + aging', pctS(cancelIfAging), '(cancelled + aging) ÷ serviced', '#A9441F'),
         tile('Retention', pctS(activeRetention), 'active ÷ serviced', activeRetention == null ? null : (activeRetention >= 0.85 ? good : activeRetention < 0.65 ? bad : null)),
       ]),
+      _retPh ? null : reasonsCard,
       drillPanel() || el('div', {}),
     );
   }
 
   function header() {
+    const _hPh = (() => { try { return !window.matchMedia('(min-width: 640px)').matches; } catch (e) { return false; } })();
     const tierMeta = rep.tier === 'na' ? null : repTierMeta(rep.tier);   // no N/A chip by the name (per Isaac, Oct 17)
     const teamColor = rep.team ? getTeamColor(rep.team) : null;
     const officeName = (rep.office || '').split(' ').map(w => w[0]?.toUpperCase() + w.slice(1).toLowerCase()).join(' ');
@@ -4882,21 +4926,23 @@ function openIndicatorRepCard(rep, allReps = []) {
         }, '×'),
       ),
       // Sales | Retention on the left, Year to date + its date range on the right (per Isaac, Oct 18).
-      el('div', { class: 'flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0', style: { flexWrap: 'nowrap' } },
+      // Phone (per Isaac, Dec 12 2026): the switch takes its own full row and the date controls wrap under it, so the
+      // header no longer runs off the right edge on the Retention view.
+      el('div', { class: 'flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0', 'data-pc-controls': '1', style: { flexWrap: _hPh ? 'wrap' : 'nowrap' } },
         // Sales ↔ Retention view toggle — Retention mirrors the Auditing
         // player card (audits, serviced/active/cancelled revenue, attrition)
         // computed from this rep's sales in the shared dataset, so reps can
         // see it without the admin-only Reporting snapshot.
-        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: { borderColor: 'var(--border-2)' } },
+        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: Object.assign({ borderColor: 'var(--border-2)' }, _hPh ? { width: '100%' } : {}) },
           ...[['sales', 'Sales'], ['retention', 'Retention']].map(([vid, lab]) => el('button', {
-            class: 'px-2.5 py-1 text-[11px] font-semibold transition',
+            class: 'px-2.5 py-1 text-[11px] font-semibold transition' + (_hPh ? ' flex-1' : ''),
             style: cardView === vid
               ? { background: 'var(--accent)', color: 'var(--accent-text)' }
               : { background: 'transparent', color: 'var(--text)' },
             onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } },
           }, lab)),
         ) : el('span', {}),
-        el('div', { class: 'flex items-center gap-2 shrink-0' },
+        el('div', { class: 'flex items-center gap-2 ' + (_hPh ? 'flex-wrap' : 'shrink-0'), style: _hPh ? { minWidth: '0', flex: '1 1 100%' } : {} },
         // Scope dropdown — every stat / chart in the modal recomputes to
         // this window. Anchored to the dataset's latest sale date so
         // "Today" means the data's latest, not the system clock. The

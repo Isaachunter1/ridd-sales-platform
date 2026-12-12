@@ -155,10 +155,11 @@ function _pacerStream(s, o) {
         proj != null ? el('span', { class: 'font-semibold', style: { color: projOk ? PACER_SAGE : '#A9441F' } }, (phone ? '' : '· ') + (projOk ? 'on track for' : 'tracking to') + ' ~' + _pacerShort(proj)) : null));
   }
   return el('div', { class: 'flex flex-col min-w-0', style: { gap: '10px' } },
-    el('div', { class: 'flex items-center justify-between gap-2 min-w-0' },
+    // With the New / Total / Renewal dropdown (now in the card's top right corner) the stream has no title row of its own.
+    o.pick && !s.sub ? null : el('div', { class: 'flex items-center justify-between gap-2 min-w-0' },
       el('div', { class: 'flex items-center gap-2 min-w-0' },
         el('span', { style: { width: '9px', height: '9px', background: barColor, flexShrink: 0 }, 'aria-hidden': 'true' }),
-        o.pick ? o.pick : el('span', { class: 'font-bold whitespace-nowrap', style: { fontSize: phone ? '13px' : '14px' } }, s.label),   // the picker is the title when the card can switch streams
+        o.pick ? null : el('span', { class: 'font-bold whitespace-nowrap', style: { fontSize: phone ? '13px' : '14px' } }, s.label),   // the picker is the title when the card can switch streams
         s.sub ? el('span', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, s.sub) : null),
       // "% of goal" sits left of the verdict chip (per Isaac, Nov 18), not under the bar.
       o.pick ? null : el('div', { class: 'flex items-center gap-2 shrink-0', style: o.office ? { position: 'relative', top: '-8px' } : {} },   // Office Staff only: on the other pacers the raised chip ran into the Today / Week / Year buttons on a phone (audit, Dec 11)   // the verdict and the words beside it sit a little higher, together (per Isaac, Dec 10-11 2026)
@@ -250,7 +251,14 @@ function pacerCard(opts) {
   const wide = (() => { try { return window.matchMedia('(min-width: 900px)').matches; } catch (e) { return false; } })();
   const o = { phone, rangeLabel: opts.rangeLabel, projection: !!opts.projection, office: !!opts.office };   // office = the Office Staff layout; door-to-door, technician and team pacers are unchanged
   let _list = opts.streams || [];
-  if (opts.office && _list.length === 2 && _list[0].key === 'new' && _list[1].key === 'renewal') { const pick = pacerPick();
+  // The Me pacer hands over its three views ready-made (opts.pickStreams: { new, total, renewal }), because a rep has
+  // ONE goal and it belongs to one of them; the same dropdown picks which is shown (per Isaac, Dec 12 2026: "just match
+  // the all pacer with the dropdown so reps can see how they are doing across multiple revenue fronts"). Until the
+  // rep picks, it opens on the view that carries their goal (opts.pickDefault).
+  if (opts.office && opts.pickStreams) { let stored = state._pacerPick; if (!stored) { try { stored = localStorage.getItem('ridd_pacer_pick'); } catch (e) { stored = null; } }
+    const pick = (stored === 'new' || stored === 'total' || stored === 'renewal') ? stored : (opts.pickDefault || pacerPick());
+    o.pick = _pacerPickSelect(pick); _list = [opts.pickStreams[pick] || _list[0]].filter(Boolean); }
+  else if (opts.office && _list.length === 2 && _list[0].key === 'new' && _list[1].key === 'renewal') { const pick = pacerPick();
     o.pick = _pacerPickSelect(pick); _list = [pick === 'total' ? pacerTotalStream(_list[0], _list[1]) : pick === 'renewal' ? _list[1] : _list[0]]; }
   const streams = _list.map(s => _pacerStream(s, o));
   const side = _pacerSide(opts.side, o);
@@ -264,6 +272,7 @@ function pacerCard(opts) {
       // subtitle and the goal formula live in the card's tooltip instead.
       el('div', { class: 'flex items-baseline gap-2 min-w-0 flex-wrap', title: [opts.subtitle, opts.note].filter(Boolean).join(' \u00b7 ') },
         el('span', { class: 'uppercase font-bold', style: { fontSize: '10px', letterSpacing: '.1em', color: 'var(--text)' } }, opts.title || 'Revenue Pacer')),
-      opts.rangeToggle ? _pacerRangeToggle(opts.rangeToggle) : null),
+      // The New / Total / Renewal dropdown sits in the top right corner of the card (per Isaac, Dec 12 2026).
+      o.pick || opts.rangeToggle ? el('div', { class: 'flex items-center gap-2 flex-wrap justify-end', 'data-pacer-corner': '1', style: { marginLeft: 'auto' } }, opts.rangeToggle ? _pacerRangeToggle(opts.rangeToggle) : null, o.pick || null) : null),
     body);
 }

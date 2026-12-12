@@ -1375,7 +1375,7 @@ function _mountAppRender() {
           // TV Display (per Isaac, Sep 2026): the inside-sales floor board.
           // Admins + office-staff reps only (per Isaac) — it is the inside-sales floor board.
           // Desktop only (per Isaac) — a wall board has no business on a phone.
-          (typeof openTvBoard === 'function' && !(() => { try { return window.matchMedia('(max-width: 900px)').matches; } catch (e) { return false; } })() && (isAdmin || userCan('view_tv'))) ? item('tv', 'TV Display', () => openTvBoard()) : null,   // Settings → Permissions (default: office staff)
+          (typeof openTvBoard === 'function' && !(() => { try { return window.matchMedia('(max-width: 900px)').matches; } catch (e) { return false; } })() && (isAdmin || userCan('view_tv'))) ? item('tv', 'TV Display', () => { state._tvRange = 'today'; openTvBoard(); }) : null,   // always opens on Today, whatever it was left on and whatever the dashboard's date range is (per Isaac, Dec 12 2026); its own range picker still changes it   // Settings → Permissions (default: office staff)
           item('settings', (isAdmin || canOpenSettings()) ? 'Settings' : 'My Settings', () => {
             if (isAdmin || canOpenSettings()) { state.view = 'admin'; history.replaceState(null, '', VIEW_TO_HASH['admin'] || '#admin'); mountApp(); }
             else openMySettingsModal();

@@ -1518,12 +1518,14 @@ function officeCompsLiveCard() {
   // Every competition's card is the same height, so picking another one in the corner does not move the page (per
   // Isaac, Dec 11 2026: "i want to make sure theyre the same size in height. Inside sales league is larger than RIDDMAS").
   // The height is the tallest card's (the League); the last line of a shorter card sits at the foot.
-  const CARD_H = (typeof window !== 'undefined' && window.innerWidth < 640 ? 232 : 208) + 'px';
+  // Dec 12 2026, Isaac, from his phone: the two cards "take up the entire first screen ... you can now have the cards
+  // fit to their individual sizes too". So no fixed height any more: a card is as tall as what is on it. Side by side
+  // on a wide screen the two still line up, because the row stretches them to the taller one.
   const shell = (d, key, color, title, onclick, kids, picker) => { kids = kids.filter(Boolean); const last = kids[kids.length - 1]; if (last && kids.length > 2 && last.style) last.style.marginTop = 'auto';
     return _shell(d, key, color, title, onclick, kids, picker); };
   const _shell = (d, key, color, title, onclick, kids, picker) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex' } },
     el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', title, onclick,
-      style: { flex: '1 1 auto', minHeight: CARD_H, padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
+      style: { flex: '1 1 auto', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
     picker);
   const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: '26px' } }, ...left,
     admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, d === 'loy' ? 'Loyalty' : 'Inside Sales') : null);
@@ -1599,18 +1601,24 @@ function officeCompsLiveCard() {
     return shell('is', 'isl', '#1F3B8B', 'Open the Inside Sales League', () => go('is', 'isl', false), kids, picker); };
   const cards = depts.map(d => {
     let L = null; if (d === 'is' && typeof islLiveStandings === 'function') { try { L = islLiveStandings(); } catch (e) { console.warn('[ridd] league card skipped', e); L = null; } }
-    const opts = [];
+    // A dated competition that is live comes first and is what the card shows (per Isaac, Dec 12 2026: "if theres a
+    // date calendar comp, lets just have that supercede the annual or recurring comps like inside sales or golden
+    // phone but lets still have the dropdown"). Then the League, then the annual prize. A pick from the dropdown is
+    // remembered only for the dated competition it was made under ('pick@riddmas'), so the next dated competition
+    // shows by itself when it starts, and a pick made while nothing dated was live does not hide one.
+    const opts = [], mine = live.filter(v => v.dept === d), liveKey = mine.map(x => x.c.k).join('+');
+    for (const x of mine) opts.push({ k: 'oc:' + x.c.k, label: x.c.n, build: (pk) => calCard(x, pk) });
     if (L) opts.push({ k: 'isl', label: 'Inside Sales League', build: (pk) => leagueCard(L, pk) });
-    for (const x of live.filter(v => v.dept === d)) opts.push({ k: 'oc:' + x.c.k, label: x.c.n, build: (pk) => calCard(x, pk) });
     if (!opts.length) return null;   // nothing running for this department: no card, as before
     opts.push({ k: 'annual', label: OFFICE_COMP_ANNUAL[d].n, build: (pk) => annualCard(d, pk) });
-    const cur = opts.find(o => o.k === picks[d]) || opts[0];
+    const _pk = String(picks[d] || '').split('@'), picked = (_pk[1] || '') === liveKey ? _pk[0] : '';
+    const cur = opts.find(o => o.k === picked) || opts[0];
     // The picker is the shown competition's name with a small arrow, no box (per Isaac, Dec 10 2026: "instead of these
     // white cards you can just have a little arrow with the names"). The real select sits invisibly over it, so it
     // still opens the device's own list and works from the keyboard.
     const sel = el('select', { 'data-dash-comp': d, 'aria-label': 'Competition shown on this card', title: 'Show another competition here',
       style: { position: 'absolute', inset: '0', width: '100%', height: '100%', opacity: '0', cursor: 'pointer', margin: '0', padding: '0', border: '0' },
-      onchange: (e) => { const next = Object.assign({}, picks, { [d]: e.target.value }); state._dashComp = next; try { localStorage.setItem('ridd_dash_comp', JSON.stringify(next)); } catch (err) { /* private mode */ } mountApp(); } },
+      onchange: (e) => { const next = Object.assign({}, picks, { [d]: e.target.value + '@' + liveKey }); state._dashComp = next; try { localStorage.setItem('ridd_dash_comp', JSON.stringify(next)); } catch (err) { /* private mode */ } mountApp(); } },
       ...opts.map(o => el('option', { value: o.k, selected: o.k === cur.k }, o.label)));
     const picker = el('div', { 'data-dash-pick': d, style: { position: 'absolute', top: '16px', right: '18px', maxWidth: '200px', display: 'flex', alignItems: 'center', gap: '6px', color: '#FFFFFF' } },
       el('span', { class: 'truncate uppercase font-bold', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em' }, MONO) }, cur.label),

@@ -2999,7 +2999,10 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
   const { error } = await supabase.from('sales').update({ staged_for_payroll: false, payroll_processed_at: now, payroll_period_id: period.id }).in('id', ids);
   if (error) throw error;
   // One-time services have no backend: straight to History. Add-ons and plans wait for 4 paid invoices.
-  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && !(Number(s.contract_months) > 0)).map(s => s.id);
+  // The sync writes contract_months = agreement length || 12, so a one-time service with no agreement length arrives
+  // as 12 months and waited on a backend it does not have. Its service name says one-time, so go by that too (from
+  // the Dec 12 review; per Isaac, Dec 12 2026: "yeah one time services can just go straight to history").
+  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && (!(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')))).map(s => s.id);
   if (oneTime.length) {
     const { error: e2 } = await supabase.from('sales').update({ lock_status: 'lock', audit_2_at: now, backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', oneTime);
     if (e2) toast('Paid, but one-time services did not move to History (' + e2.message + ')', 'warn');

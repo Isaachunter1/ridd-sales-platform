@@ -351,7 +351,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
     const step2 = stepZ.filter(r => !retenTakePayOut(r));                          // minus take-and-pay (customer < 2 services)   // (a per-visit charge counts as paying)
     const svcOf = (r) => Number(r.subscription_completed_services) || 0;
     const sentricon = (r) => retenOneSvcExemptTerms().some(t => String(r.subscription || '').toLowerCase().includes(t));
-    const soldThisYear = (r) => { const d = r.sold_date ? new Date(r.sold_date) : (r.initial_service ? new Date(r.initial_service) : null); return d && !isNaN(d) && d.getFullYear() >= year; };
+    const soldThisYear = (r) => { const y = ymdYear(r.sold_date || r.initial_service); return y != null && y >= year; };
     const oneSvcAll = step2.filter(r => svcOf(r) <= 1);
     const oneSvcKept = oneSvcAll.filter(r => _retenOneSvcExempt(r));
     // 7: never got a 2nd treatment — prior-year one-service subs (Sentricon exempt)
@@ -2409,7 +2409,7 @@ function reportingWaterfall() {
     // Reads the retention book and its COUNTED cancels (per Isaac) — the
     // steps card decides what is in; no card-level chips.
     const _yrL = state._rtAttrYear || 'all';
-    const _yOfL = (r) => { const d = r.sold_date ? new Date(r.sold_date) : null; return d && !isNaN(d) ? d.getFullYear() : null; };
+    const _yOfL = (r) => ymdYear(r.sold_date);
     const _isRenewL = (r) => reportingSourceClass(r.subscription_source) === 'renewal'
       || /^renewal\b/i.test(_normCancelReason(r.subscription_cancellation_reason));
     const _isOneL = (r) => /^\s*one[\s-]?time/i.test(String(r.subscription || ''))
@@ -2501,7 +2501,7 @@ function reportingWaterfall() {
       // Trend: of the customers from each start year who REACHED this month of life, the share who cancelled in it.
       const byYear = new Map();
       for (const r of bookAll) {
-        if (!r.sold_date) continue; const y = new Date(r.sold_date).getFullYear(); if (!(y > 2000)) continue;
+        if (!r.sold_date) continue; const y = ymdYear(r.sold_date); if (!(y > 2000)) continue;
         const d = dayOf(r); if (d == null || d < 0) continue;
         const g = byYear.get(y) || byYear.set(y, { y, risk: 0, lost: 0 }).get(y);
         if (r._effCancel) { if (d >= i * 30) { g.risk++; if (d < (i + 1) * 30) g.lost++; } }
@@ -2832,7 +2832,7 @@ function reportingWaterfall() {
             opts.cxlOnly ? td(t.cancelled ? (g.cxl / t.cancelled * 100).toFixed(0) + '%' : '—') : td(fmt.int(g.cxl)),
             opts.cxlOnly ? td(fmt.usd0(g.arvCxl)) : td(a == null ? '—' : (a * 100).toFixed(1) + '%', { bold: true, style: a != null && a >= 0.35 ? { color: '#DC2626' } : a != null && a < 0.2 ? { color: 'var(--ok)' } : {} })); }))));
     };
-    const yearOf = (r) => { const d = r.sold_date ? new Date(r.sold_date) : null; return d && !isNaN(d) ? String(d.getFullYear()) : '—'; };
+    const yearOf = (r) => { const y = ymdYear(r.sold_date); return y != null ? String(y) : '—'; };
     const reasonOf = (r) => reportingCancelReasonOf(r) || 'Unspecified';
     const byReason = group(reasonOf).filter(([, g]) => g.cxl > 0).map(([k, g]) => [k, { ...g, subs: g.cxl }]);
     return el('div', { class: 'flex flex-col gap-3' },

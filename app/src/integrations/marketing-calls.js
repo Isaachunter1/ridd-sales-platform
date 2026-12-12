@@ -114,7 +114,7 @@ function mktgCallsView() {
   const pulled = S.pulled_at ? new Date(S.pulled_at) : null;
   const head = el('div', { class: 'card px-5 py-3 flex items-center gap-3 flex-wrap' },
     el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Calls · ' + lbl(ym)),
-      el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'From Plaibook, which brings in the Five9 and GoHighLevel calls' + (pulled && !isNaN(pulled) ? ' · updated ' + pulled.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''))),
+      el('div', { class: 'text-[11px] mt-0.5', style: muted }, (M.lines === 'sales' ? 'Calls: the ' + ((S.queues || []).join(' and ') || 'sales') + ' queues only, from Plaibook' : 'From Plaibook, every inbound line (this month was saved before the sales-queue rule)') + (pulled && !isNaN(pulled) ? ' · updated ' + pulled.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''))),
     el('span', { class: 'ml-auto' }),
     seg([[false, 'FieldRoutes sources', 'Each name read as the FieldRoutes source it maps to'], [true, 'As named', 'The names Five9 and GoHighLevel gave the calls and leads']], state._mkcRaw === true, (v) => { state._mkcRaw = v; }),
     seg([[true, 'Lead lines', 'Leaves out the lines customers call in on: Existing Customer, Loyalty, Service Pro or Sales Rep'], [false, 'Every line', 'Every inbound call, customers included']], hideCust, (v) => { state._mkcLeads = v; }),
@@ -124,7 +124,7 @@ function mktgCallsView() {
     el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-lg font-black tabular-nums', style: { color: color || 'var(--text)' } }, big), el('div', { class: 'text-[11px] tabular-nums', style: muted }, sub));
   const U = (S.unreturned && S.unreturned.week) || null, isOpen = ym === yms[0];
   const tiles = el('div', { class: 'card p-4 flex gap-3 flex-wrap' },
-    tile('Inbound calls', int(tot.calls), int(tot.answered) + ' answered · ' + int(tot.missed) + ' missed'),
+    tile(M.lines === 'sales' ? 'Inbound sales calls' : 'Inbound calls', int(tot.calls), int(tot.answered) + ' answered · ' + int(tot.missed) + ' missed'),
     tile('Answered', pct(tot.answered, tot.answered + tot.missed), 'of the calls Plaibook could place either way', tone(tot.answered, tot.answered + tot.missed, 0.9, 0.75)),
     tile('Leads reached', pct(sp.contacted, sp.leads), int(sp.contacted) + ' of ' + int(sp.leads) + ' leads had someone reach them', tone(sp.contacted, sp.leads, 0.8, 0.6)),
     tile('First response in 5 min', pct(sp.w5, sp.timed), sp.timed > 0 ? int(sp.w5) + ' of the ' + int(sp.timed) + ' leads Plaibook could time · ' + pct(sp.w60, sp.timed) + ' inside an hour' : 'no timed leads this month', tone(sp.w5, sp.timed, 0.5, 0.25)),

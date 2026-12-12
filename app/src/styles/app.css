@@ -180,8 +180,14 @@
     .sales-mode-btn { flex: 1 1 0; }
     .sales-mode-toggle > select { flex: 1 1 auto; min-width: 0; }   /* the Rep type picker fills its phone row (Oct 28) */
     /* Trends controls on their own phone row (Oct 28): the rep search takes the room left beside Compare + metric. */
-    .yoy-ctl-phone > div:first-child { flex: 1 1 auto; min-width: 0; }
+    .yoy-ctl-phone { flex-wrap: wrap; }
+    .yoy-ctl-phone > div:first-child:not(.yoy-search):not(.yoy-metric) { flex: 1 1 auto; min-width: 0; }
     .yoy-ctl-phone > div:first-child input { width: 100%; min-width: 0 !important; }
+    /* Dec 12 2026: Compare and the metric on the first row, the same size; the rep search on a row of its own below. */
+    .yoy-ctl-phone > .yoy-compare, .yoy-ctl-phone > .yoy-metric { order: 1; flex: 0 0 calc(50% - 4px); width: calc(50% - 4px); min-width: 0; box-sizing: border-box; justify-content: center; }
+    .yoy-ctl-phone > .yoy-metric > span { width: 100%; height: 36px; box-sizing: border-box; justify-content: center; }
+    .yoy-ctl-phone > .yoy-search { order: 2; flex: 1 1 100%; min-width: 0; }
+    .yoy-ctl-phone > .yoy-search input { width: 100%; min-width: 0 !important; }
     /* The content column is the horizontal scroller on desktop (wide tables);
        on phones it must never pan — anything wide scrolls inside its own
        .scroll-x. This is the "I can still slightly scroll sideways" fix (Sep 23). */
@@ -1151,8 +1157,16 @@
   .rounded-t-2xl { border-top-left-radius: 1rem; border-top-right-radius: 1rem; }
   /* Renewals pipeline board: 4 stages on desktop, 2 on tablets, 1 per row on phones */
   .renewal-board { display: grid; }
-  @media (min-width: 641px) and (max-width: 1023px) { .renewal-board { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
-  @media (max-width: 640px) { .renewal-board { grid-template-columns: 1fr !important; } .renewal-board > div > div:last-child { max-height: 50vh !important; } }
+  @media (min-width: 641px) and (max-width: 1023px) { .renewal-board:not([data-health-board]) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+  /* Phones: the stages sit side by side and swipe left to right, one stage to a screen with the edge of the next one
+     showing (per Isaac, Dec 12 2026: "turn the pipeline stages into a swipe left to right"). They were stacked, one
+     under the other. This is the one place a phone scrolls sideways on purpose. */
+  @media (max-width: 640px) {
+    .renewal-board { display: flex !important; grid-template-columns: none !important; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 4px; }
+    .renewal-board::-webkit-scrollbar { display: none; }
+    .renewal-board > div { flex: 0 0 88%; min-width: 0; scroll-snap-align: start; }
+    .renewal-board > div > div:last-child { max-height: 68vh !important; }
+  }
   @media (min-width:640px){ .sm\:py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; } }
   .-mx-2 { margin-left: -0.5rem; margin-right: -0.5rem; }
   .align-middle { vertical-align: middle; }
@@ -1360,6 +1374,16 @@ input[type=checkbox] { border-radius: 4px; }
 @media (max-width: 640px) {
   select.text-\[11px\], input.text-\[11px\], button.text-\[11px\] { height: 36px !important; min-height: 36px !important; }
   .pricing-layout button, .pricing-layout [role="radio"], .pricing-layout select { min-height: 36px; }
+  /* A joined toggle (Me / All, the date button) is a 28px-high box holding those buttons. The buttons grew to 36px and
+     the box did not, so the words sat low and were cut (Isaac, Dec 12 2026: "the me and all isnt justified right").
+     The box grows with them, and whatever is inside is centred. */
+  div.inline-flex[style*="height: 28px"] { height: 36px !important; }
+  div.inline-flex[style*="height: 28px"] > button, div.inline-flex[style*="height: 28px"] > span { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 100% !important; min-height: 0 !important; }
+  /* Marketing dashboard: no Revenue per lead tile on a phone (per Isaac, Dec 12 2026: "we dont need that one really"). */
+  .mkl-tiles [data-tile="rpl"] { display: none !important; }
+  /* The header is solid on a phone. It was frosted glass (see-through with a blur), which on an iPhone smeared
+     whatever was behind the status bar into a grey fade at the top of the screen (Isaac, Dec 12 2026). */
+  .page-header, :root[data-theme="light"] .page-header { background: var(--header-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 
 /* Phone pass (Dec 11 2026): the name column of a wide grid stays put while the rest slides under the thumb. */

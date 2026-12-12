@@ -3251,3 +3251,202 @@ Two of the nine were old plans closed because the customer renewed (cancellation
   expired ones gives, but RevHawk's formula is not documented and Isaac has ruled on renewals only.
 - Checked against RevHawk's data for Dec 7: Javier 12 saves, 7 cancels = 63.2%. The numbers on the board change after
   this is merged and the hourly save-rate job next runs. Code-owner paths (server/, netlify/): Isaac's review.
+
+## 2026-12-12 — From the Dec 12 build review (a second Claude session's patch, pasted in by Isaac)
+
+Isaac pasted the six-commit patch from the review session. Read against the code before anything was taken:
+
+Taken now:
+- `db/migrations/20261212_profiles_self_update_guard.sql` (NOT RUN; Isaac pastes it). The claim holds: "profiles: self
+  update" (20260429_schema.sql:540) lets a signed-in user update any column of their own row, and every direct
+  profile write in the app is in an admin screen (admin/user-editor.js, settings-panels.js, admin.js) except the
+  photo, which the guard allows. Goals and Slack ID go through definer functions. An UNDO block was added.
+- `ymdYear()` (core/state.js) in Retention, team rosters and the scorecard one-service exemption: a bare
+  'YYYY-MM-DD' was read as UTC midnight, so a Jan 1 sale counted in the year before. Test: app/test/ymd-year.test.js.
+- The dashboard accounts table gets `ph-stack` (stacks on phones).
+
+Held for Isaac's approval, because each changes how Office Staff pay is worked out ("Do not modify production
+commission calculations until I approve the architecture"):
+- Add-on price floors compared per service (stored value ÷ 12) — server/services/pay/functions/pricingFloors.js.
+- Run payroll leaving out sales sold before Jan 1 2027, and one-time services going straight to History by name —
+  app/src/sales/sales-queue.js. Note: this would also leave every December sale out of a parallel payroll run in the
+  app before Jan 1.
+- A manual Commissionable pick not being moved to Below Minimums by the sync — server/services/sync/functions/stageRules.js.
+
+Also ruled by Isaac the same day: expired-subscription cancels DO count against save rate ("That is a audit task if we
+have those we dont use that cancel reason so if there are some we need to fix those"); RIDDMAS counts a sale on its
+sold date ("sold date is the day to count it he needed to fix that account").
+
+## 2026-12-12 — Isaac's rulings on the held pay items from the Dec 12 review
+
+- One-time services go straight to History when payroll is run, also when FieldRoutes gives no agreement length
+  ("yeah one time services can just go straight to history"). Applied in confirmPayrollRun (sales-queue.js): a sale
+  whose service name starts "One-Time" is treated as one-time even though the sync stored it as 12 months.
+  Not built: charging a one-time service back when its only invoice is refunded ("we could charge it back if you
+  are able to capture that"). That needs refunds read from FieldRoutes payments.
+- Run payroll is NOT limited to sales sold from Jan 1 2027. Isaac runs payroll in the app on Monday Dec 14 and matches
+  it against the Sheets for the same period, then swaps around Jan 1. The double-pay risk at the swap (app run paying
+  an upfront the Sheets already paid) is still open and has to be settled before the first real app run.
+- Backend pay is moving to a monthly payment; Isaac will send the accounts that are pending a backend. Not started.
+- Add-on value is to become initial + recurring × 11, and recurring × 11 when nothing is charged on the initial
+  (replaces "per-service charge × 12", Sep 29). NOT built yet: it changes the sync's account split and the app's
+  add-on value, and one point is open (whether the add-on's initial charge comes out of the base plan's value so the
+  account still adds up to the FieldRoutes contract value). The review's add-on floor fix (÷ 12) is dropped: floors
+  will compare the stored per-service price once this is in.
+- The manual Commissionable pick fix (stageRules.js) is still held: no ruling yet.
+
+## 2026-12-12 — Pay sheets vs app, pilot (Sean Hernandez, sold Nov 11 – Dec 11) and the service fee on the initial
+
+Isaac shared the Office Staff pay sheets (Drive folder "Pay Sheets": Inside Sales and Loyalty) to migrate onto the app.
+Pilot on one rep's SALES tab, 45 rows, all found in the app: 8 pay on the same amount, 30 have the same contract value
+but a different commissionable amount, 7 differ in contract value. The sheets value every sale and add-on as
+initial + monthly × 11. Repeating causes:
+- $4.87: the sheet pays on the service fee charged on the initial visit; the app pays the fee on the recurring
+  services only (43 of 124 app sales in the window).
+- $220 / $224.87: an add-on with no Commission To pays nobody in the app (Oct 6 ruling); the sheet pays the plan's rep.
+- Upsells: $269 on the sheet ($49 initial + $20 × 11), $240 in the app ($20 × 12; the add-on's initial is never read).
+
+Ruling (Isaac): "we pay the 4.87 currently IF the ticket items are added on the account. If they forget, they dont
+get paid on it." So the fee on the initial visit is paid when the fee item is on the initial ticket, and not otherwise.
+NOT built yet. The sync only knows the initial's extras as one number (contract value − initial − services × recurring),
+which mixes the fee with add-on initial charges, so paying it from that number would be a guess. Both this and the
+add-on formula (initial + recurring × 11) need the initial ticket's own lines read in the sync; to be built together.
+Open: whether an add-on with no Commission To should pay the plan's rep as the sheet does.
+
+## 2026-12-12 — Add-on with no Commission To: unchanged
+
+Isaac: "when an add on has no commission to, they wont get paid that pay period. If we eventually fix it, youll need to
+catch that that account has not already received a commission." The Oct 6 ruling stands; no code change. Read in
+netlify/functions/fieldroutes-addons-sync-background.js (not re-tested on live): an add-on assigned later folds into
+the base sale if that sale is still unpaid, otherwise it gets its own upsell row (`lateAssigned`); either way the
+add_ons row carries one `sale_id`, so it is paid once. The pay-sheet match will list the sheet rows that paid a rep on
+an add-on the app credits to nobody.
+
+## 2026-12-12 — Add-on swaps must not pay twice (ruled, not built)
+
+Isaac: "if a rep swaps an add on from one name to another, if commissions were already paid, can you catch that to make
+sure we dont RE pay commission again?" Today it is NOT caught: an add-on is keyed by subscription + name, so a swap
+reads as one removed and one brand-new add-on with its own upsell row and upfront.
+Rulings: "yes a rep can be paid on the difference. lets say same day i guess for now and just see how this goes."
+To build, with the initial-ticket work in the add-ons sync (netlify/, Isaac's review):
+- A swap = an add-on comes off a subscription and a different one goes on the SAME DAY for the same credited rep.
+- The new add-on does not pay a second upfront. If it is worth more than the old one, the rep is paid the difference
+  only; if it is worth the same or less, nothing more is paid.
+- The backend count carries over from the old add-on; the swap is listed in Auditing with both names and amounts.
+- The same-day window is a first setting, to be reviewed once there is data.
+
+## 2026-12-12 — Sales dashboard competition card: a live dated competition comes first; cards fit their content
+
+Isaac, from his phone: "the comp cards look good but they take up the entire first screen. I think if theres a date
+calendar comp, lets just have that supercede the annual or recurring comps like inside sales or golden phone but lets
+still have the dropdown. if we do that, you can now have the cards fit to their individual sizes too."
+- Order on the card's dropdown: the live dated competition (RIDDMAS …), then the Inside Sales League, then the annual
+  prize. The first one is what shows. This replaces Dec 10's "the League is the default that almost always shows".
+- A pick from the dropdown is remembered only for the dated competition it was made under, so an old pick of the
+  League no longer hides RIDDMAS, and the next dated competition shows by itself when it starts.
+- The fixed card height from Dec 11 is gone: a card is as tall as its content. Side by side they still match.
+
+## 2026-12-12 — Phone dashboard fixes after the tap-target pass (Isaac, from his phone)
+
+- Revenue Pacer: the New / Total / Renewal dropdown sits in the top right corner of the card ("the dropdown box needs
+  to sit in the top right of the box"). The stream's own title row is gone when the dropdown is there.
+- Me / All and the date button: their joined box was still 28px high while the buttons inside had grown to 36px on
+  phones (Dec 11 tap targets), so the words sat low and the top-row boxes were different heights ("the me and all isnt
+  justified right, and then the boxes at the top are like different sizes"). The box is 36px on phones and its
+  contents are centred. Checked with a copy of those controls at 390px: all 36px, text centred.
+- Header: solid on phones. It was frosted glass (see-through with a blur); Isaac saw "this weird fade thats happening
+  at the top of the screen". Not reproduced here (no iPhone to test on); the solid header removes the only
+  see-through layer at the top.
+- Power Ranking is folded by default on the Office Staff dashboard for every role ("for office staff, lets hide the
+  power ranking as a default across all rep types"): one line with a Show button, remembered on the device. Sales Rep
+  and Technician dashboards are unchanged. NOT run in a browser: the demo harness does not load that part of the page.
+
+## 2026-12-12 — Indicators table on phones: the office picker looks like a dropdown
+
+Isaac, on his phone: "can you do a different or just larger font on the dropdown? its kind of hard to tell". The picker in the Indicators table heading was the column name in small heading text with a 9px arrow. It is now a bordered box, 14px bold, with a 12px arrow. Not run in a browser (the demo harness does not load that table).
+
+## 2026-12-12 — More phone fixes from Isaac's walk-through (Trends controls, Me pacer, TV range)
+
+- Trends on phones: Compare and the metric button share the first row at the same size (the metric was a 28px label
+  beside a 36px button), and the rep search has the row below to itself ("move the compare and new revenue up and
+  then make the search rep bar span the whole row below").
+- Me pacer, Office Staff: the New / Total / Renewal dropdown, as on the department's pacer; the "N more at" words and
+  the Behind chip are gone ("just match the all pacer with the dropdown so reps can see how they are doing across
+  multiple revenue fronts"). A rep has one goal, and it stays on the revenue it is set against: New for Inside Sales,
+  Total for Loyalty (Nov 6). That view keeps the goal bar and the year line and is what the card opens on; the other
+  two show the dollars for the range with no goal. NOT decided by Isaac: whether the other views should be measured
+  against a goal too. Checked on demo data as an Inside Sales and a Loyalty rep at 390px.
+- TV Display opens on Today every time it is opened from the menu, whatever it was left on ("TV display should be
+  independent and always default to today when its opened but it DOES have its own date range filter"). The board's
+  range was already its own setting (state._tvRange, not the dashboard's); it kept the last range used in the session.
+
+## 2026-12-12 — Loyalty tab on phones: stages swipe, header reordered
+
+Isaac, from his phone: "on loyalty tab on mobile we need to turn the pipeline stages into a swipe left to right. We
+also need to swap atlanta up above the search bar, have the search bar span the whole row, and then put the branch to
+the right of assign reps button."
+- The pipeline boards (class `renewal-board`: Renewals, and the other Loyalty board that shares it) lay their stages
+  side by side on a phone and swipe left to right, one stage to a screen (88% wide, so the edge of the next stage
+  shows), snapping to each stage. They were stacked. This is the one deliberate exception to "on mobile we shouldnt
+  be able to scroll horizontally": the page itself still does not move sideways.
+- Renewals header on a phone: first row "Reps: … · Assign reps · office picker", then the search across the full row.
+Checked at 390px with a stand-in board (four stages: 329px each, snaps to the second stage, page does not overflow).
+The real Renewals board was NOT rendered here: the demo has no renewals snapshot.
+
+## 2026-12-12 — Proactive Outreach on phones
+
+Isaac, from his phone: "proactive outreach needs some help. atlanta dropdown moves up, search bar takes up whole row,
+fixe the card with the copy link button."
+- Top row on a phone: How this list is built · Results · the office picker. The search has the row below to itself.
+- The board swipes one stage to a screen, as Renewals does (it now carries the `renewal-board` class; its tablet
+  layout is left as it was). Its stages were 230px wide on a phone, so the left side of a card was about 75px: the
+  phone number and its copy button ran into the numbers panel. At 88% of the screen the left side has room.
+- The tab's outer card has 10px padding on a phone (was 16px), so the cards get the width.
+NOT rendered here: the demo has no Proactive Outreach snapshot. Check on the phone.
+
+## 2026-12-12 — Daily Pulse on phones: the net growth numbers
+
+Isaac: "on mobile daily pulse we need to fix those numbers above the graph." The header grid (a label column and
+three windows) was wider than a phone, so the minus sign and the dollars broke onto two lines. On a phone it is now
+three equal boxes (7 days, 30 days, 12 months): the net with its sign on one line, thousands shown as K, the % of the
+book under it. Same numbers and the same click for the accounts; desktop unchanged. NOT rendered here: the demo has no
+reporting snapshot. He also asked what the first numbers on this card should be; ideas sent, nothing else changed.
+
+## 2026-12-12 — Marketing tabs on phones
+
+Isaac: "top tabs here on marketing need to be fitted a bit better". Six tabs did not fit across a phone: "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. On a phone the six are one full-width dropdown, like the other tab bars there; desktop keeps the tabs. Checked at 390px on demo data: 348x36 dropdown with all six, switches to Media Plan, no sideways overflow.
+
+## 2026-12-12 — Marketing dashboard on phones: no Revenue per lead tile
+
+Isaac: "on mobile you can hide the revenue per lead card we dont need that one really". Hidden at phone width only (CSS); desktop keeps it. Mockups for a phone layout of the channel metrics table were sent the same day ("Channel metrics on a phone" canvas: A a card per channel, B one measure ranked, C three columns that fit with tap for the rest); nothing built from them yet.
+
+## 2026-12-12 — Channel metrics on phones: one measure at a time, ranked (mockup B)
+
+Isaac: "i like channel metrics option B just include CAC $ AND CAC % just with a / inbetween". On a phone the
+All measures table (Marketing → Dashboard) is a ranked list: chips pick the measure (Spend, New revenue, ROAS, Leads,
+Bookings, CAC $ / CAC %, Lead → Booked), rows are listed highest first (lowest first for a cost; months stay in
+calendar order) with a bar, a tap opens a row's other measures, and the RIDD total sits at the foot. CAC is one chip
+and one cell, "$ / %", ranked on the dollars. Opens on ROAS when QuickBooks spend is loaded, else New revenue.
+- For channels a phone uses this list in place of the fuller Channel metrics table (budget share, plan vs actual,
+  the unassigned-spend line), which stays on desktop.
+- Bars are one colour. The mockup coloured them against a 2.50x target; no target is wired here, so none is implied.
+- Same cells and arithmetic as the table. Checked at 390px on demo data for layout only (chips, rows, open row, no
+  sideways scroll): the demo has no channel figures, so no numbers were checked.
+
+## 2026-12-12 — Media Plan on a phone: one month drives the tab (mockup A)
+Per Isaac ("media plan tab needs some major help for mobile ... lots of tables that slide horizontally", then "we can do plan a for media plan"). At phone width, on Projections, a Showing card picks a month or the whole year and every card reads it as a list: Media calendar (budget, left to place, channels cheapest job first with the month's dollars typed in place, ceilings and Fill the cheapest first behind a Ceilings button), What it buys (four figures, channels under "By channel"), Wages & incentives (one column), Seasonal curve (share of the year plus that month's goal, spend, wages, incentives). The levers fold to one line with Edit. Whole year is read only for the channel dollars. Same numbers and the same saves as the desktop; the desktop page is unchanged. Not done: Actuals, and the Offices tables, still slide on a phone.
+
+## 2026-12-12 — Marketing → Calls counts sales calls only
+Per Isaac ("this should be for sales only", then "premiere league and division 1 are the 2 that matter"). The hourly Plaibook pull now counts only inbound calls Five9 put in the Premiere League or Division 1 queue, for calls by source, by queue and by hour. Before, it pulled every inbound line and the page hid customer lines by name, which let customer and Loyalty calls that carried a marketing source through, and kept the test queues. Dec 1–11 2026 read from Plaibook: 4,867 inbound calls on every line, 516 in the two queues. Left out by this rule: calls with no queue (1,489, of which Plaibook marks 26 as sales calls) and Spanish - New Customer (3). Months saved before the rule are read again on the next run (each month now carries lines: 'sales'). Unchanged: "Missed, not returned" is Plaibook's own report and still covers every line; the lead tables (reached, first response, lead sources) count leads, not calls.
+
+## 2026-12-12 — Content Calendar on a phone: pick a period, see every market (mockup A)
+Per Isaac ("content calendar on mobile also needs a sweep", then "lets do option A"). At phone width a Showing card picks one of the calendar's 13 periods (it opens on the one running now) and the grid's column for that period becomes a list: each market with its focus dropdown; "Edit markets" opens the name, satellites, climate and Remove for each; "Running in <period>" holds the Standard and Warm promotion dropdowns, and the promotion's name opens it in the builder. Prices fold to one line with Edit. Weather and demand is one block per market instead of a table. Same fields and the same saves as the grid; the desktop page is unchanged. Not changed: the Promotion library and the builder.
+
+## 2026-12-12 — Spend on a phone: one month drives the tab (mockup A)
+Per Isaac ("spend tab also needs some mobile mockups", then "do a"). At phone width a Showing card picks the month, and Marketing spend, Wages and Incentives each keep three columns: the name, that month, the year's total. The tables are the desktop's own with the other eleven month cells removed, so wage and incentive boxes save exactly as before; channels get a bar for their share of the month. The mockup also drew Spend by market and the QuickBooks lines; those are not on this tab (by market is parked since Nov 16, the lines moved to the QuickBooks tab Nov 30), so they were not added. Desktop unchanged.
+
+## 2026-12-12 — QuickBooks tab on a phone: each charge as a block (mockup A)
+Per Isaac ("quickbooks lastly also needs new mockups on mobile", then "do a again"). At phone width each charge is a block: payee and amount, date · memo · account, the same Counted as picker full width, then why it landed there and its offices. Not assigned yet still comes first in red. The toolbar stacks: search on its own row, year and month, bucket and sort, CSV. The first 100 charges of each section show, with a button for the rest (up to the desktop's 500). Same picker and the same saved rules; desktop unchanged.
+
+## 2026-12-12 — Player card on a phone, and cancellation reasons on the Retention view
+Per Isaac (the headline-then-rows mockup, "I want to make sure we still bring in all the same data ... I dont want anything to be missing"; and "under retention with any of the attrition numbers ... a little table on the retention card showing their cancellation reason breakdown"). Phone width only: Sales shows revenue with its switch, Subscriptions and Audit % on top, then every other stat as a row; Retention shows Attrition (excl. 3-day ROR), Active of serviced and Cancelled on top, then every tile as a row in the same groups and order, each still opening its accounts. Records, the calendar and the charts are unchanged. All widths: a Cancellation reasons table on Retention, the Cancelled tile's own accounts (serviced, then cancelled) grouped by the FieldRoutes cancellation reason, so it adds up to that tile; an account with no reason reads "No reason given"; a row opens its accounts. The card is shared by every rep type, so Sales Reps and Technicians get the same change. No number is computed differently.

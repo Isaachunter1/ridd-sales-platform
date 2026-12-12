@@ -61,7 +61,11 @@ export function callMonths(now, back = 5) {
 }
 
 const CALLS = { calls: { count: true }, answered: { countWhere: [{ field: 'connection', is: 'connected' }] }, notAnswered: { countWhere: [{ field: 'connection', is: 'not_connected' }] } };
-const INBOUND = [{ field: 'direction', is: 'inbound' }];
+// Sales calls only (per Isaac, Dec 12 2026: "this should be for sales only ... premiere league and division 1 are the
+// 2 that matter"): inbound calls Five9 put in one of the two sales queues. Customer, Loyalty, Service Pro, Spanish,
+// test and no-queue calls are left out of every call count here (by source, by queue, by hour).
+export const SALES_QUEUES = ['Premiere League', 'Division 1'];
+const INBOUND = [{ field: 'direction', is: 'inbound' }, { field: 'queue', in: SALES_QUEUES }];
 const SPEED = { leads: { count: true }, contacted: { countWhere: [{ fact: 'contacted' }] }, timed: { countWhere: [{ field: 'speedToLeadSeconds', known: true }] },
   within5: { countWhere: [{ field: 'speedToLeadSeconds', atMost: 300 }] }, within60: { countWhere: [{ field: 'speedToLeadSeconds', atMost: 3600 }] } };
 const FUNNEL = { leads: { figure: 'leads' }, qualified: { figure: 'qualified_leads' }, sold: { figure: 'deals_won' }, closeRate: { figure: 'close_rate' }, revenue: { figure: 'total_revenue' } };
@@ -73,8 +77,9 @@ export async function pullPlaibookCalls(mcp, now, prev, log) {
   const held = (prev && prev.months) || {}, list = callMonths(now), months = {};
   for (let i = 0; i < list.length; i++) {
     const M = list[i], recent = i >= list.length - 2;
-    if (!recent && held[M.ym] && Array.isArray(held[M.ym].sources) && held[M.ym].sources.length) { months[M.ym] = held[M.ym]; continue; }
-    const win = { start: M.start, end: M.end }, out = { start: M.start, end: M.end, sources: [], queues: [], speed: [], funnel: [] };
+    if (!recent && held[M.ym] && held[M.ym].lines === 'sales' && Array.isArray(held[M.ym].sources) && held[M.ym].sources.length) {   // a month saved before the sales-queue rule is read again
+      months[M.ym] = held[M.ym]; continue; }
+    const win = { start: M.start, end: M.end }, out = { start: M.start, end: M.end, lines: 'sales', sources: [], queues: [], speed: [], funnel: [] };
     try { out.sources = shapeCalls(await mcp.call('aggregate', { record: 'call', where: INBOUND, groupBy: ['marketingSource'], measures: CALLS, window: win, sort: [{ by: 'calls', desc: true }], limit: 300 }), 'marketingSource'); } catch (e) { warn(M.ym + ' calls by source', e); }
     try { out.queues = shapeCalls(await mcp.call('aggregate', { record: 'call', where: INBOUND, groupBy: ['queue'], measures: CALLS, window: win, sort: [{ by: 'calls', desc: true }], limit: 300 }), 'queue'); } catch (e) { warn(M.ym + ' calls by queue', e); }
     try { out.speed = shapeSpeed(await mcp.call('aggregate', { record: 'sale', where: [{ fact: 'countsAsLead' }], groupBy: ['leadSource'], measures: SPEED, window: { start: M.start, end: M.end, on: 'arrived' }, sort: [{ by: 'leads', desc: true }], limit: 300 })); } catch (e) { warn(M.ym + ' speed to lead', e); }
@@ -92,5 +97,5 @@ export async function pullPlaibookCalls(mcp, now, prev, log) {
   for (const [k, start, end] of [['week', isoOf(y, m, d - 6), isoOf(y, m, d)], ['month', isoOf(y, m, 1), isoOf(y, m, d)]]) {
     try { const v = reportValue(await mcp.call('read_report', { report: 'callAnalytics.getUnreturnedMissedCalls', input: { startDate: start, endDate: end } })); if (v != null) unreturned[k] = { start, end, value: v }; } catch (e) { warn('unreturned missed calls (' + k + ')', e); }
   }
-  return { source: 'plaibook', tz: BOARD_TZ, pulled_at: new Date(now).toISOString(), months, hours, unreturned, errors };
+  return { source: 'plaibook', tz: BOARD_TZ, pulled_at: new Date(now).toISOString(), queues: SALES_QUEUES, months, hours, unreturned, errors };
 }
