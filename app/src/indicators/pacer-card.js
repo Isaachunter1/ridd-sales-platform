@@ -119,7 +119,7 @@ function _pacerWeekStrip(W, o) {
 }
 function _pacerStream(s, o) {
   const v = pacerVerdict(s);
-  const phone = o.phone, big = phone ? '34px' : '36px';
+  const phone = o.phone, scoreboard = !!o.office && !phone, big = phone ? '34px' : scoreboard ? '60px' : '36px';
   const pct = s.target > 0 ? s.actual / s.target : 0;
   const barColor = v.kind === 'none' ? 'var(--text-subtle)' : v.color;
   // Second number + what it means.
@@ -139,7 +139,7 @@ function _pacerStream(s, o) {
     else if (s.left === 0) rightTxt = 'No work days left';
   }
   // The year strip: ytd of the annual goal, with the projection where the caller allows it.
-  let annual = null;
+  let annual = null, annualA = null;
   const A = s.annual;
   if (A && A.target > 0) {
     const ap = A.actual / A.target;
@@ -153,6 +153,20 @@ function _pacerStream(s, o) {
         el('strong', { style: { color: 'var(--text)' } }, phone ? _pacerShort(A.actual) : _pacerUsd(A.actual)),
         el('span', {}, 'of ' + _pacerShort(A.target) + ' · ' + Math.round(ap * 100) + '%'),
         proj != null ? el('span', { class: 'font-semibold', style: { color: projOk ? PACER_SAGE : '#A9441F' } }, (phone ? '' : '· ') + (projOk ? 'on track for' : 'tracking to') + ' ~' + _pacerShort(proj)) : null));
+    // Office Staff on desktop (per Isaac, Dec 12 2026, from the "Revenue pacer header" mockups: "i like option a"):
+    // the year reads as three labelled figures on the right (Year, Goal, Tracking to) with a thin year bar under
+    // them whose tick is where the year lands at this pace. Same figures the one-line strip carried; "to go" and
+    // "short / over" are the goal less the year so far and less the projection.
+    if (scoreboard) { const blk = (label, val, sub, color) => el('div', { 'data-pacer-stat': label, style: { minWidth: '0' } },
+        el('div', { class: 'uppercase font-bold whitespace-nowrap', style: { fontSize: '9px', letterSpacing: '.12em', color: 'var(--text-subtle)' } }, label),
+        el('div', { class: 'font-display tabular-nums whitespace-nowrap', style: { fontSize: '26px', lineHeight: '1.1', color: color || 'var(--text)' } }, val),
+        el('div', { class: 'text-[11px] tabular-nums whitespace-nowrap', style: { color: 'var(--text-muted)' } }, sub));
+      annualA = el('div', { 'data-pacer-year': 'scoreboard', class: 'flex flex-col shrink-0', style: { gap: '6px', marginLeft: 'auto' }, title: annual.title },
+        el('div', { class: 'flex items-end', style: { gap: '26px' } },
+          blk('Year', _pacerShort(A.actual), _pacerUsd(A.actual)),
+          blk('Goal', _pacerShort(A.target), Math.round(ap * 100) + '% there' + (A.target > A.actual ? ' · ' + _pacerShort(A.target - A.actual) + ' to go' : '')),
+          proj != null ? blk(projOk ? 'On track for' : 'Tracking to', '~' + _pacerShort(proj), projOk ? _pacerShort(proj - A.target) + ' over' : _pacerShort(A.target - proj) + ' short', projOk ? PACER_SAGE : '#A9441F') : null),
+        _pacerBar(ap, proj != null ? Math.min(1, proj / A.target) : null, 'var(--text)', 6, proj != null ? 'Where the year lands at this pace: ' + _pacerUsd(proj) : '')); }
   }
   return el('div', { class: 'flex flex-col min-w-0', style: { gap: '10px' } },
     // With the New / Total / Renewal dropdown (now in the card's top right corner) the stream has no title row of its own.
@@ -169,10 +183,12 @@ function _pacerStream(s, o) {
     // "$X to go today" / "need $/day" sits up here beside the big number (per Isaac, Nov 16), not under the bar.
     el('div', { class: 'flex items-end justify-between gap-3 min-w-0' },
       el('div', { class: 'flex items-baseline gap-3 flex-wrap min-w-0' },
-        el('span', { class: 'font-black tabular-nums', style: { fontSize: big, lineHeight: '1', letterSpacing: '-.01em' } }, _pacerUsd(s.actual)),
-        gapEl ? el('span', { class: 'font-bold tabular-nums', style: { fontSize: '15px', color: v.color } }, gapEl) : null,
+        el('span', { class: (scoreboard ? 'font-display' : 'font-black') + ' tabular-nums', 'data-pacer-big': '1', style: { fontSize: big, lineHeight: '1', letterSpacing: scoreboard ? '0' : '-.01em' } }, _pacerUsd(s.actual)),
+        gapEl && scoreboard ? el('span', { class: 'font-bold tabular-nums whitespace-nowrap', 'data-pacer-pill': v.kind, style: { alignSelf: 'center', fontSize: '13px', color: '#fff', background: v.color, borderRadius: '999px', padding: '5px 12px' } }, gapEl, v.kind === 'hit' ? ' over goal' : v.kind === 'missed' ? ' to goal' : v.gap >= 0 ? ' ahead of pace' : ' behind pace')
+          : gapEl ? el('span', { class: 'font-bold tabular-nums', style: { fontSize: '15px', color: v.color } }, gapEl) : null,
         gapNote ? el('span', { class: 'text-[12px]', style: { color: 'var(--text-muted)' } }, gapNote) : null,
-        o.office ? annual : null),
+        o.office && !annualA ? annual : null),
+      annualA,
       rightTxt && !o.office ? el('span', { class: 'shrink-0 text-[11px] tabular-nums font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)' } }, rightTxt) : null),
     el('div', { class: 'flex flex-col', style: { gap: '5px' }, title: s.tip || '' },
       _pacerBar(pct, s.target > 0 && v.kind !== 'hit' && v.kind !== 'missed' ? s.sp : null, barColor, phone ? 14 : 12, s.target > 0 ? 'Where you should be by now: ' + _pacerUsd(v.expected) : '', s.parts && s.actual > 0 ? (Number(s.parts[0].value) || 0) / s.actual : null),
