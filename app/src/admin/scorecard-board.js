@@ -111,7 +111,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const depts = isAllDepts ? SCORECARD_DEPTS : SCORECARD_DEPTS.filter(d => d.id === dept);
   const leadsOf = (d) => (allProfiles || []).filter(p => p.is_active !== false && typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role) && scorecardDeptOf(p) === d);
   const C = { done: '#3E5A3A', late: '#DC2626', missed: '#DC2626', due: '#A9441F', upcoming: 'var(--text-muted)' };
-  const COLS = 'minmax(170px, 1.2fr) minmax(206px, 1.1fr) minmax(206px, 1.1fr) minmax(120px, 1fr) minmax(150px, 1.5fr) 70px';   // Rep · Review · Coaching · Focus areas · Rep goals · Score
+  const COLS = 'minmax(170px, 1.2fr) minmax(216px, 1.1fr) minmax(216px, 1.1fr) minmax(120px, 1fr) minmax(150px, 1.5fr) 70px';   // Rep · Review · Coaching · Focus areas · Rep goals · Score
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
   const thenActive = (p) => !!p && p.is_active === false && !!p.inactive_at && ym < String(p.inactive_at).slice(0, 7);   // inactive now, but still active in the month shown
   // "Reviewed with agent" stamps live on the month's scorecard: the review's as { on, by } (as it always was), the
@@ -144,9 +144,9 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     const pill = (txt, style, tip) => el('button', { class: 'rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap' + (canScoreRoster || x.m ? '' : ' cursor-default'), style: Object.assign({ background: 'transparent' }, style), title: tip,
       onclick: canScoreRoster || x.m ? stop(open) : (e) => e.stopPropagation() }, txt);
     const overdue = x.st === 'late' || x.st === 'missed';
-    const writeUp = x.m ? pill('✓', { color: C.done, border: '1px solid ' + C.done }, k.label + ' done ' + _mtgFmt(x.m.meeting_date) + ' · open the scorecard')
+    const writeUp = x.m ? pill('✓ Done', { color: C.done, background: 'color-mix(in srgb, ' + C.done + ' 16%, transparent)' }, k.label + ' done ' + _mtgFmt(x.m.meeting_date) + ' · open the scorecard')
       : overdue ? pill(x.st === 'late' ? x.daysLate + 'd late' : 'Missed', { background: 'rgba(220,38,38,.12)', color: C.late }, canScoreRoster ? 'Write up the ' + k.label.toLowerCase() + ' now' : k.desc)
-      : canScoreRoster ? pill('+ Log', { border: '1px solid var(--border-2)', color: 'var(--text-muted)', fontWeight: '600' }, 'Write up the ' + k.label.toLowerCase())
+      : canScoreRoster ? pill('+ Log', { border: '1.5px solid var(--text)', color: 'var(--text)', fontWeight: '700' }, 'Write up the ' + k.label.toLowerCase())
       : el('span', { class: 'text-[11px]', style: muted }, 'Not yet');
     const met = canScoreRoster
       ? el('input', { type: 'date', value: rv && rv.on ? String(rv.on).slice(0, 10) : '', 'aria-label': 'Date the ' + k.label.toLowerCase() + ' was held with ' + who,
@@ -156,16 +156,17 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
       : el('span', { class: 'text-[11px] font-semibold whitespace-nowrap', style: rv ? { color: C.done } : muted }, rv && rv.on ? 'Met ' + new Date(String(rv.on).slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) : 'Not met yet');
     // The write-up mark sits in a fixed-width slot so the date boxes line up down the column whatever the mark says
     // (a tick, "+ Log", "12d late", "Missed"). Per Isaac, Dec 4: a tick alone, no "Done".
-    return el('div', { class: 'flex items-center gap-1.5', style: { justifySelf: 'start' } }, el('div', { class: 'flex items-center', style: { width: '66px', flexShrink: '0' } }, writeUp), met);
+    return el('div', { class: 'flex items-center gap-1.5', style: { justifySelf: 'start' } }, el('div', { class: 'flex items-center', style: { width: '76px', flexShrink: '0' } }, writeUp), met);   // 76px: room for "✓ Done" (per Isaac, Dec 12 2026, board mockup A; the date box beside it stays, since the meeting and its write-up happen on different days)
   };
   const streak = (ids) => {
     // Six months ending at the selected one: full dot = every meeting logged, half = at least half, hollow = less.
     const months = []; for (let i = 5; i >= 0; i--) months.push(_scbShift(ym, -i));
     return el('div', { class: 'flex items-center gap-1', title: 'Last six months — filled = every 1:1 logged, half = at least half, empty = less than half' },
       ...months.map(m => { const c = meetingCompletion(ids, m); const future = m > curYm; const full = c.pct != null && c.pct >= 0.999, half = c.pct != null && c.pct >= 0.5;
-        return el('span', { title: _scbLbl(m) + ': ' + c.done + ' of ' + c.owed, class: 'inline-flex flex-col items-center gap-0.5' },
-          el('span', { class: 'inline-block rounded-full', style: { width: '10px', height: '10px', border: '2px solid ' + (future ? 'var(--border-2)' : full ? C.done : half ? C.due : C.late), background: future ? 'transparent' : full ? C.done : half ? 'linear-gradient(90deg, ' + C.due + ' 50%, transparent 50%)' : 'transparent' } }),
-          el('span', { class: 'text-[8px] uppercase', style: muted }, _scbLbl(m))); }));
+        // A strip of month pills (per Isaac, Dec 12 2026, board mockup A) in place of the dots: same three readings by
+        // colour (every 1:1 logged, at least half, less), the selected month outlined.
+        const col = future ? 'var(--text-subtle)' : full ? C.done : half ? C.due : C.late;
+        return el('span', { title: _scbLbl(m) + ': ' + c.done + ' of ' + c.owed, 'data-scb-month': m, class: 'uppercase tabular-nums', style: { padding: '3px 7px', borderRadius: '6px', fontSize: '9px', fontWeight: '700', letterSpacing: '.06em', color: col, background: future ? 'var(--card-2)' : 'color-mix(in srgb, ' + col + ' 14%, transparent)', boxShadow: m === ym ? 'inset 0 0 0 1.5px var(--text)' : 'none' } }, _scbLbl(m)); }));
   };
   const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + sm]; const s = c ? computeScorecardScore(c, tplFor(profile), sm, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };   // the month being reviewed
   const th = (t, sub) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, t, sub ? el('span', { class: 'normal-case tracking-normal font-normal' }, ' · ' + sub) : null);
@@ -196,7 +197,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
         const t0 = tplFor(profile) || {}, labels = [...(t0.metrics || []).filter(x => x.source === 'manual').map(x => x.label), 'Attendance', 'Rep Goals'];
         const g = String(_mtgNotesParse(rv.notes, labels)['Rep Goals'] || '').trim(); if (!g) return el('span', {});
         return el('div', { class: 'text-[11px] min-w-0', title: g, style: { display: '-webkit-box', WebkitLineClamp: '2', WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: '1.3' } }, g); })(),
-      sc != null ? el('div', { class: 'text-[12px] font-bold tabular-nums text-right', style: { color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + sm }, fmtScore(sc, 1)) : el('span', {})];
+      sc != null ? el('div', { class: 'font-display tabular-nums text-right', 'data-scb-score': '1', style: { fontSize: '22px', lineHeight: '1', color: scorecardBand(sc).color }, title: 'Scorecard composite for ' + sm }, fmtScore(sc, 1)) : el('span', {})];
     // Phone: one stacked block per rep, nothing to scroll sideways (phone pass, Dec 11 2026). Same cells, same clicks.
     if (_scPhone) { const lab = (t) => el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: Object.assign({ width: '70px', flexShrink: '0' }, muted) }, t);
       _kids[0].style.flex = '1 1 0';
@@ -205,14 +206,15 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
         el('div', { class: 'flex items-center gap-2' }, lab('Review'), _kids[1]),
         el('div', { class: 'flex items-center gap-2' }, lab(meetingIsAnnualMonth(ym) ? 'Annual' : 'Coaching'), _kids[2]),
         _kids[3].childNodes.length ? _kids[3] : null, _kids[4].childNodes.length ? _kids[4] : null); }
-    return el('div', { class: 'grid items-center gap-3 px-4 py-2 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
+    return el('div', { class: 'grid items-center gap-3 px-4 py-3 border-t cursor-pointer transition hover:brightness-95', style: { gridTemplateColumns: COLS, borderColor: 'var(--border)', background: 'var(--card)' },
       title: 'Open ' + (profile.full_name || 'this rep') + '’s scorecard', onclick: _open }, ..._kids);
   };
   const table = (reps, deptOf) => _scPhone ? el('div', {}, ...reps.map(p => row(p, deptOf(p)))) : el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: '1040px' } }, head(), ...reps.map(p => row(p, deptOf(p)))));
   const blockHead = (title, sub, ids) => { const c = meetingCompletion(ids, ym);
     return el('div', { class: 'px-4 py-2.5 flex items-center gap-3 flex-wrap' },
-      el('div', { class: 'min-w-0' }, el('div', { class: 'text-base font-bold' }, title), sub ? el('div', { class: 'text-[11px]', style: muted }, sub) : null),
+      el('div', { class: 'min-w-0' }, el('div', { class: 'font-display uppercase', style: { fontSize: '22px', lineHeight: '1.1' } }, title), sub ? el('div', { class: 'text-[11px]', style: muted }, sub) : null),
       el('div', { class: 'ml-auto flex items-center gap-3 flex-wrap' },
+        c.owed > 0 ? el('div', { 'data-scb-prog': '1', style: { width: '140px', height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.round(Math.min(1, c.done / c.owed) * 100) + '%', height: '100%', borderRadius: '999px', background: c.pct >= 0.999 ? C.done : c.late ? C.late : C.due } })) : null,
         el('div', { class: 'text-[12px] font-bold tabular-nums whitespace-nowrap', style: { color: c.pct == null ? 'var(--text)' : c.pct >= 0.999 ? C.done : c.late ? C.late : C.due }, title: '1:1s done this month (written up and met), of the two each rep owes' }, c.done + ' of ' + c.owed + ' done'),
         streak(ids))); };
 
