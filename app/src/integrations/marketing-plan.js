@@ -502,6 +502,8 @@ function mktgPlanView() {
   // (the plan's own lines, with everything you type) or what actually happened (QuickBooks spend, Pest AI leads,
   // FieldRoutes sales and revenue, Spend-tab wages and incentives), coloured by pace against the projection.
   const actMode = state._mkpMode === 'act';
+  const PH = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
+  const PHP = PH && !actMode, phYear = PHP && state._mkpPhoneYear === true;   // phone layout: see phShow
   // A year with no plan saved still shows the whole page, on the built-in levers (per Isaac, Dec 8: "don't show
   // this, still show all the tables... this media plan is just all assumptions"). Nothing is saved for that year
   // until a lever is changed, and the rest of the app (budgets, pace) still treats it as having no plan.
@@ -742,9 +744,33 @@ function mktgPlanView() {
   const spendOff = started && !Ds.some(D => D && D.hasSpend);
   // Year | Month (per Isaac, Dec 10 2026: "do part b as a toggle"). Month = one month on its own, with the months either
   // side, to set that month's dollars channel by channel. Projections only; Actuals stays the year.
-  const monthMode = !actMode && state._mkpCalView === 'month';
+  const monthMode = !actMode && (PH ? !phYear : state._mkpCalView === 'month');
   const calMonth = (() => { const v = Number(state._mkpCalMonth); if (v >= 0 && v < 12 && state._mkpCalMonth != null) return v; return year === today.getFullYear() ? today.getMonth() : 0; })();
-  const calTog = actMode ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-caltog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['year', 'Year'], ['month', 'Month']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'month') === monthMode ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpCalView = k; mountApp(); } }, l)));
+  // ── Phone layout (per Isaac, Dec 12 2026, from the "Media Plan on a phone" mockups: "we can do plan a for media
+  // plan"). One month drives the tab: a Showing card picks the month (or the whole year) and every card under it reads
+  // that month as a list, so nothing slides sideways. Projections only; the desktop page is untouched.
+  const phPk = (a) => phYear ? sum((a || []).map(v => v || 0)) : ((a || [])[calMonth] || 0);
+  const phLbl = phYear ? String(year) : MON[calMonth];
+  const phRow = (label, val, o) => { o = o || {}; return el('div', { 'data-mkp-prow': label, title: o.tip || '', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: (o.sub ? '7px' : '10px') + ' 0', paddingLeft: o.sub ? '14px' : '0', borderTop: o.total ? '2px solid var(--text)' : '1px solid var(--border)' } },
+    el('span', { style: { fontSize: o.sub ? '12px' : '13px', fontWeight: o.sub ? '500' : '700', color: o.sub ? 'var(--text-muted)' : 'var(--text)', minWidth: '0' } }, label),
+    el('span', { class: 'tabular-nums', style: { fontSize: o.sub ? '12px' : '13px', fontWeight: o.sub ? '500' : '800', textAlign: 'right', flexShrink: '0', color: o.color || undefined } }, ...[].concat(val))); };
+  const phBody = (...kids) => el('div', { 'data-mkp-pbody': '1', style: { padding: '0 14px 10px', borderTop: '1px solid var(--border)' } }, ...kids.filter(Boolean));
+  const phTile = (label, val, sub2, color) => el('div', { 'data-mkp-ptile': label, style: { minWidth: '0', borderRadius: 'var(--r-ctl)', padding: '10px 12px', border: '1px solid var(--border)', background: 'var(--card)' } },
+    el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label),
+    el('div', { class: 'tabular-nums font-black', style: { fontSize: '20px', lineHeight: '1.2', marginTop: '2px', color: color || 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, val),
+    sub2 ? el('div', { class: 'text-[11px]', style: muted }, sub2) : null);
+  const phTiles = (...t) => el('div', { 'data-mkp-ptiles': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', padding: '10px 0' } }, ...t);
+  const phBtn = (label, attrs, strong, off) => el('button', Object.assign({ type: 'button', class: 'rounded-lg px-3 text-[12px] font-bold', style: { minHeight: '36px', border: '1px solid ' + (strong && !off ? 'var(--accent)' : 'var(--border-2)'), background: strong ? (off ? 'var(--card-2)' : 'var(--accent)') : 'var(--card)', color: strong ? (off ? 'var(--text-muted)' : 'var(--accent-text)') : 'var(--text)' } }, attrs), label);
+  const phShow = !PHP ? null : el('div', { class: 'card', 'data-mkp-showing': phYear ? 'year' : String(calMonth), style: { padding: '12px' } },
+    el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Showing'),
+    el('div', { 'data-mkp-months': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '6px', marginTop: '8px' } }, ...MON.map((m, k) => { const on = !phYear && k === calMonth;
+      return el('button', { type: 'button', 'data-mkp-mo': String(k), 'aria-pressed': on ? 'true' : 'false', style: { minHeight: '36px', minWidth: '0', padding: '0', borderRadius: 'var(--r-ctl)', border: '1px solid ' + (on ? 'var(--text)' : 'var(--border)'), background: on ? 'var(--text)' : 'var(--card)', color: on ? 'var(--bg, #fff)' : 'var(--text)', fontSize: '13px', fontWeight: '700' },
+        onclick: () => { state._mkpPhoneYear = false; state._mkpCalMonth = k; mountApp(); } }, m); })),
+    el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '10px', fontSize: '12px' } },
+      el('button', { type: 'button', 'data-mkp-wholeyear': '1', 'aria-pressed': phYear ? 'true' : 'false', style: Object.assign({ fontSize: '12px', fontWeight: '700', minHeight: '28px', padding: '0 10px', borderRadius: '999px', border: '1px solid ' + (phYear ? 'var(--text)' : 'var(--border-2)') }, phYear ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { background: 'var(--card)', color: 'var(--text)' }),
+        onclick: () => { state._mkpPhoneYear = !phYear; mountApp(); } }, 'Whole year'),
+      el('span', { class: 'tabular-nums', style: muted }, phYear ? 'All of ' + year : MON[calMonth] + ' is ' + pct(C.curveSum > 0 ? C.curve[calMonth] / C.curveSum : 0, 0) + ' of the year')));
+  const calTog = actMode || PH ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-caltog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['year', 'Year'], ['month', 'Month']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'month') === monthMode ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpCalView = k; mountApp(); } }, l)));
   const calHead = el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' },
     calTog,
     // Only the warning is left here (per Isaac, Dec 8): the "coloured by pace" note is gone.
@@ -847,7 +873,7 @@ function mktgPlanView() {
   const dropCols = (rows, idx) => { rows.forEach(tr => { if (!tr || !tr.cells) return; if (tr.cells.length === 16) idx.forEach(k => tr.deleteCell(k)); else if (tr.cells.length === 1 && tr.cells[0].colSpan === 16) tr.cells[0].colSpan = 16 - idx.length; }); return rows; };
   const noCost = (rows) => dropCols(rows, [3]);
   // ── One month at a time ──
-  const monthBody = !monthMode ? null : (() => { const i = calMonth, pv = i > 0 ? i - 1 : null, nx = i < 11 ? i + 1 : null, bud = budgetM[i] || 0, acv = Number(P.acv) || 0;
+  const monthBody = !monthMode || PHP ? null : (() => { const i = calMonth, pv = i > 0 ? i - 1 : null, nx = i < 11 ? i + 1 : null, bud = budgetM[i] || 0, acv = Number(P.acv) || 0;
     // ── One board for the month (per Isaac, Dec 11 2026, from the "allocating by what the spend buys" mockups:
     // "lets go with Option A i like it"). What the spend buys and the Media calendar in one place: four tiles (budget,
     // placed, what it buys, blended cost per job), then each channel cheapest job first with the dollars you type, its
@@ -918,7 +944,42 @@ function mktgPlanView() {
         el('thead', {}, el('tr', {}, mth('Channel'), mth('Cost/job', 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales'), mth(MON[i] + ' budget', 'Type this month\u2019s dollars. Only this month changes'), mth('Share of ' + MON[i], 'Of this month\u2019s whole marketing budget'),
           mth('Most / mo', 'The most this channel can take in a month. \u201cFill the cheapest first\u201d stops there'), mth('Jobs', 'This month\u2019s dollars \u00f7 the channel\u2019s cost per job', true), mth('New revenue', 'Jobs \u00d7 the plan\u2019s contract value', true), mth('Return', 'Contract value \u00f7 cost per job', true))),
         el('tbody', {}, ...rows, feeRow)))); })();
-  const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ monthBody || cTable(heads, [...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [162, 106, 94, 70]));   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
+  // The Media calendar on a phone: the same month board as the desktop's Month view (cheapest job first, the dollars
+  // typed per channel, ceilings and "Fill the cheapest first"), as a list. Whole year is the year's dollars, read only.
+  const phCal = !PHP ? null : (() => { const i = phYear ? null : calMonth, acv = Number(P.acv) || 0;
+    const putD = (get, put) => (n2, x) => { const cur = get(n2), d = Array.isArray(cur) && cur.length === 12 ? cur.slice() : Array(12).fill(null); d[i] = x; put(n2, d); };
+    const items = [{ name: 'Google Local Services', ch: MKP_LSA_CH, m: C.lsa, d: C.lsaD, id: 'mlsa', cap: Number(P.lsaCap) || 0, put: putD(n2 => n2.lsaD, (n2, d) => { n2.lsaD = d; }), putCap: (n2, x) => { if (x > 0) n2.lsaCap = x; else delete n2.lsaCap; } },
+      ...C.rows.map((r, j) => ({ name: r.n, ch: r.ch, m: r.m, d: r.d, id: 'mcd' + j, cap: Number(((P.mix || [])[j] || {}).cap) || 0, put: putD(n2 => n2.mix[j].d, (n2, d) => { n2.mix[j].d = d; }), putCap: (n2, x) => { if (x > 0) n2.mix[j].cap = x; else delete n2.mix[j].cap; } }))]
+      .map(x => Object.assign(x, { cpj: cpjOf(x.ch), w: sum(x.m), v: phPk(x.m), set: (v) => edit(n2 => x.put(n2, v)) })).sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
+    const bud = phPk(budgetM), placed = phPk(C.total), left = bud - placed, fee = phPk(C.fee), maxV = Math.max(1, fee, ...items.map(x => x.v));
+    const colOf = (cpj) => cpj == null || _cpjTarget == null ? undefined : cpj <= _cpjTarget ? '#15803D' : cpj <= _cpjTarget * 1.25 ? '#B45309' : '#B91C1C';
+    const capsOpen = canEdit && i != null && state._mkpPhCaps === true;
+    const bar = (v) => el('div', { style: { height: '6px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', marginTop: '6px' } }, el('div', { style: { width: Math.round(v / maxV * 100) + '%', height: '100%', borderRadius: '999px', background: '#2F5D62' } }));
+    const rows = items.map(x => { const typed = i != null && !!(x.d && x.d[i] != null);
+      const capBox = capsOpen ? inp(x.id + '_cap', x.cap > 0 ? fmt.usd0(x.cap) : '', (c) => edit(n2 => x.putCap(n2, c)), 96, 'The most ' + x.name + ' can take in a month') : null;
+      if (capBox && capBox.tagName === 'INPUT') capBox.placeholder = 'no ceiling';
+      return el('div', { 'data-mkp-pch': x.name, style: { padding: '10px 0', borderTop: '1px solid var(--border)' } },
+        el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+          el('div', { style: { flex: '1 1 0', minWidth: '0' } },
+            el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '6px' } }, el('span', { class: 'font-bold', style: { fontSize: '13px', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, x.name),
+              x.cpj != null ? el('span', { class: 'tabular-nums', style: { fontSize: '11px', fontWeight: '700', flexShrink: '0', color: colOf(x.cpj) || 'var(--text-muted)' } }, usd(x.cpj) + ' / job') : null),
+            bar(x.v)),
+          i != null && canEdit ? el('span', { style: Object.assign({ flexShrink: '0' }, typed ? { boxShadow: '0 2px 0 var(--accent)' } : {}) }, inp(x.id + '_' + i, fmt.usd0(x.v), x.set, 96, MON[i] + ' ' + year + (typed ? ' · typed' : ' · on the curve')))
+            : el('span', { class: 'tabular-nums font-black', style: { fontSize: '13px', flexShrink: '0' } }, usd(x.v))),
+        capBox ? el('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginTop: '6px', fontSize: '11px', color: 'var(--text-muted)' } }, 'Most a month', capBox) : null); });
+    const anyCap = items.some(x => x.cap > 0 && x.cpj > 0), anyTyped = i != null && items.some(x => x.d && x.d[i] != null);
+    const doFill = () => { const out = mkpFillCheapest(items.map(x => ({ key: x.id, cpj: x.cpj, cur: x.m[i] || 0, cap: x.cap })), bud - fee);
+      edit(n2 => { for (const x of items) if (out.amounts[x.id] != null && Math.abs(out.amounts[x.id] - (x.m[i] || 0)) > 0.5) x.put(n2, Math.round(out.amounts[x.id])); }); };
+    const doReset = () => edit(n2 => { for (const x of items) if (x.d && x.d[i] != null) x.put(n2, null); });
+    const btns = canEdit && i != null ? el('div', { 'data-mkp-pbar': '1', style: { display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border)' } },
+      phBtn(capsOpen ? 'Hide ceilings' : 'Ceilings', { 'data-mkp-capstog': '1', onclick: () => { state._mkpPhCaps = !capsOpen; mountApp(); } }),
+      anyTyped ? phBtn('Back to the plan’s shares', { 'data-mkp-resetmo': '1', onclick: doReset }) : null,
+      phBtn('Fill the cheapest first', { 'data-mkp-fill': anyCap ? '1' : '0', disabled: anyCap ? null : true, onclick: anyCap ? doFill : null }, true, !anyCap)) : null;
+    return el('div', { 'data-mkp-phcal': i == null ? 'year' : String(i) }, phBody(
+      phTiles(phTile('Budget', usd(bud), i != null ? 'goal ' + usd(C.goal[i]) : 'goal ' + usd(sum(C.goal))),
+        phTile(left < -0.5 ? 'Over budget' : 'Left to place', usd(Math.abs(left)), bud > 0 ? Math.round(Math.abs(left) / bud * 100) + '% ' + (left < -0.5 ? 'over' : 'unplaced') : '', left < -0.5 ? '#DC2626' : '#15803D')),
+      ...rows, phRow('Fixed costs', usd(fee)), phRow('Placed in ' + phLbl, usd(placed), { total: true }), btns)); })();
+  const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || cTable(heads, [...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [162, 106, 94, 70]));   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
   // 1 · Revenue plan
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
@@ -929,7 +990,12 @@ function mktgPlanView() {
   // Same table as the Media calendar (per Isaac, Dec 9: "fit the seasonal curve table so it doesn't have a horizontal
   // slider"): the year sits on the left and there is no extra column at the far right, so it is the calendar's width
   // and its months line up with the calendar's.
-  const curveCard = actMode ? null : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
+  const curveCard = actMode ? null : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
+    phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
+    curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
+    phRow('New-revenue goal', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
+    canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
+    canEdit ? phRow('Total acquisition cost', usd(phPk(C.total) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
     // ones are taken out and their width goes to the names.
     cTable([th('Line'), th(String(year), true)], dropCols([
@@ -1023,7 +1089,7 @@ function mktgPlanView() {
       seg([['chain', 'Channels'], ['month', 'By month']], bView, (k) => { state._mkpBuysView = k; }, 'data-mkp-buystog'),
       bView === 'month' ? seg([['leads', 'Leads'], ['jobs', 'Jobs'], ['rev', 'New revenue']], bMetric, (k) => { state._mkpBuysMetric = k; }, 'data-mkp-buysmetric') : null,
       el('span', {}, int(sum(C.buys)) + ' of ' + int(sum(leadsBuy)) + ' leads needed'));
-    if (bView === 'month') return block('What the spend buys · ' + year, '', right,
+    if (bView === 'month' && !PHP) return block('What the spend buys · ' + year, '', right,
       cTable([th('Channel'), th('Cost', true, 'The cost per lead (or per job) each channel is read at. Type it here.'), th(String(year), true), th('ROAS', true, 'Revenue the channel should produce ÷ its spend')], rowsB, [176, 106, 90, 60]));
     const cpjT = acv > 0 && roas > 0 ? acv / roas : null, toneCpj = (v) => v == null || cpjT == null ? undefined : v <= cpjT ? '#15803D' : v <= cpjT * 1.25 ? '#B45309' : '#B91C1C';
     const list = ents.map(e => { const bud = sum(e.m), leads = e.per === 'lead' && e.q ? sum(e.q) : null, jobs = e.jobsM ? sum(e.jobsM) : null;
@@ -1047,6 +1113,27 @@ function mktgPlanView() {
         el('span', { class: strong ? 'font-black' : 'font-bold', style: { color: col[0], fontSize: '12px', width: '44px', textAlign: 'right', flex: '0 0 auto' } }, x.toFixed(2) + 'x')); };
     const rateCell = (x) => { if (x.per === 'job') return '—'; const tag = x.clT ? 'typed' : x.clA ? 'actual' : 'plan', v = ((x.cl || 0) * 100);
       return el('span', { class: 'inline-flex items-center', style: { gap: '6px' } }, canEdit ? inp(x.crId, (Math.round(v * 10) / 10) + '%', x.setCl, 52, 'This channel’s Lead → Booked rate. ' + (x.clT ? 'Typed here; clear it to go back to the channel’s own record.' : x.clA ? 'Its own record over ' + _histLbl + '. Type a rate to use yours.' : 'No record yet, so the plan’s ' + pct(close, 1) + '. Type a rate to use yours.')) : (Math.round(v * 10) / 10) + '%', el('span', { class: 'text-[10px]', style: muted }, tag)); };
+    // On a phone (per Isaac, Dec 12 2026): the chosen month (or the year) as four figures, the channels under "By channel".
+    if (PHP) { const pkB = (a) => a ? phPk(a) : null;
+      const L2 = ents.map(e => { const bud = pkB(e.m) || 0, leads = e.per === 'lead' && e.q ? pkB(e.q) : null, jobs = e.jobsM ? pkB(e.jobsM) : null;
+        return Object.assign({}, e, { bud, leads, jobs, cpj: jobs > 0 ? bud / jobs : null, rev: jobs != null ? jobs * acv : null }); })
+        .sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.bud - a.bud);
+      const lT = phPk(C.buys), lN = phPk(leadsBuy), jP = phPk(C.buysSales), oJ = org && acv > 0 ? phPk(orgM) / acv : 0, jN = phPk(C.subs), rT = phPk(revAll), gT = phPk(C.goal);
+      const lJobs = L2.reduce((t, x) => t + (x.leads != null && x.jobs ? x.jobs : 0), 0), bl = lT > 0 ? lJobs / lT : null;
+      const tone3 = (a, b) => b > 0 ? (a >= b ? GR : a >= b * 0.9 ? AMB : RD) : undefined;
+      const open = state._mkpPhBuys === true;
+      const rowsP = !open ? [] : L2.map(x => el('div', { 'data-mkp-pbrow': x.n, style: { padding: '10px 0', borderTop: '1px solid var(--border)' } },
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'baseline' } }, el('span', { class: 'font-bold', style: { fontSize: '13px', minWidth: '0' } }, x.n), el('span', { class: 'tabular-nums font-black', style: { fontSize: '13px', flexShrink: '0' } }, x.rev != null ? usd(x.rev) : '—')),
+        el('div', { class: 'tabular-nums', style: { fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' } }, usd(x.bud) + (x.leads != null ? ' · ' + int(x.leads) + ' leads' : '') + (x.jobs != null ? ' · ' + int(x.jobs) + ' jobs' : ''), x.cpj != null ? el('span', { style: { color: toneCpj(x.cpj) || 'inherit', fontWeight: '700' } }, ' · ' + usd(x.cpj) + ' / job') : null),
+        canEdit ? el('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', marginTop: '6px', fontSize: '11px', color: 'var(--text-muted)' } },
+          el('span', { class: 'inline-flex items-center', style: { gap: '6px' } }, x.per === 'job' ? 'Cost / job' : 'Cost / lead', x.box()),
+          x.per === 'job' ? null : el('span', { class: 'inline-flex items-center', style: { gap: '6px' } }, 'Booked', rateCell(x))) : null));
+      return block('What it buys · ' + phLbl, '', null, el('div', { 'data-mkp-phbuys': '1' }, phBody(
+        phTiles(phTile('Leads bought', int(lT), 'of ' + int(lN) + ' needed', tone3(lT, lN)), phTile('Jobs', int(jP + oJ), 'of ' + int(jN) + ' needed', tone3(jP + oJ, jN)),
+          phTile('New revenue', usd(rT), 'goal ' + usd(gT), tone3(rT, gT)), phTile('Lead → Booked', bl != null ? pct(bl, 1) : '—', 'plan ' + pct(close, 1), bl != null ? tone3(bl, close) : undefined)),
+        el('button', { type: 'button', 'data-mkp-pbuystog': '1', 'aria-expanded': String(open), style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)', minHeight: '32px', padding: '0' }, onclick: () => { state._mkpPhBuys = !open; mountApp(); } }, 'By channel ' + (open ? '▴' : '▾')),
+        ...rowsP, open ? phRow('Organic', org ? int(oJ) + ' jobs · ' + usd(phPk(orgM)) : '—', { sub: true, tip: orgTip }) : null,
+        open && C.noCpl.length ? el('div', { class: 'text-[10px]', style: { color: '#B45309', paddingTop: '6px' } }, 'Not counted, no cost: ' + C.noCpl.join(', ')) : null))); }
     let rk = 0;
     const cRows = list.map(x => el('tr', { class: 'border-t', 'data-mkp-brow': x.n, style: { borderColor: 'var(--border)' } },
       el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap' }, x.cpj != null ? el('span', { style: { display: 'inline-block', width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', background: 'var(--text)', color: 'var(--bg, #fff)', fontSize: '10px', fontWeight: '700', marginRight: '6px' } }, String(++rk)) : null, x.n, x.per === 'job' ? el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px', fontWeight: '400' }, muted) }, 'paid per job') : null),
@@ -1200,14 +1287,14 @@ function mktgPlanView() {
       const trow = (label, yearV, vals, o) => { o = o || {};
         return el('tr', { 'data-mkp-labrow': label, class: 'border-t', title: o.tip || '', style: Object.assign({ borderColor: 'var(--border)' }, o.total ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)' } : {}) },
           el('td', { class: 'px-4 whitespace-nowrap', style: { paddingTop: o.sub ? '6px' : '10px', paddingBottom: o.sub ? '6px' : '10px', paddingLeft: o.sub ? '30px' : '16px', fontSize: o.sub ? '12px' : '13px', fontWeight: o.sub ? '500' : '800', color: o.sub ? 'var(--text-muted)' : 'var(--text)' } }, label),
-          el('td', { class: TD3, style: { textAlign: 'left', fontWeight: o.sub ? '500' : '800', fontSize: o.sub ? '12px' : '13px' } }, yearV),
-          ...vals.map((v, k) => el('td', { class: TD3, style: { fontSize: '12px', fontWeight: o.sub ? '400' : '700', color: o.color && v ? o.color : undefined, verticalAlign: 'top', paddingTop: o.sub ? '6px' : '10px', paddingBottom: o.sub ? '6px' : '10px' } }, cellV(v, o.f), o.under ? o.under(k) : null))); };
+          PHP && !phYear ? null : el('td', { class: TD3, style: { textAlign: PHP ? 'right' : 'left', fontWeight: o.sub ? '500' : '800', fontSize: o.sub ? '12px' : '13px' } }, yearV),
+          ...(PHP ? (phYear ? [] : [calMonth]) : vals.map((_, k) => k)).map((k) => { const v = vals[k]; return el('td', { class: TD3, style: { fontSize: '12px', fontWeight: o.sub ? '400' : '700', color: o.color && v ? o.color : undefined, verticalAlign: 'top', paddingTop: o.sub ? '6px' : '10px', paddingBottom: o.sub ? '6px' : '10px' } }, cellV(v, o.f), o.under ? o.under(k) : null); })); };
       const compUnder = (k) => { const _seen = new Set(), cs = CC.list.filter(c => c.mo.includes(k)).filter(c => !_seen.has(c.short) && _seen.add(c.short)); if (!cs.length) return null;   // one name per competition a month (Riddmania runs for Inside Sales and Loyalty, and read twice)
         return el('div', { class: 'flex flex-col items-end', style: { gap: '1px', marginTop: '2px' } }, ...cs.map(c => el('button', { type: 'button', 'data-mkp-comp': c.k, class: 'underline', title: c.n + ': ' + usd(c.cost) + '. Click to change its prize or hit rate.',
           style: { fontSize: '10px', fontWeight: '400', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '2px', color: c.typed ? 'var(--accent)' : 'var(--text-muted)' }, onclick: () => { state._mkpComps = c.k; mountApp(); } }, c.short))); };
-      const tableB = el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full', 'data-mkp-labtable': '1', style: { borderCollapse: 'collapse', minWidth: '1080px' } },
-        el('thead', {}, el('tr', { style: { background: 'var(--card-2)' } }, el('th', { class: TH3 + ' text-left', style: { color: 'var(--text-muted)', paddingLeft: '16px' } }, ''), el('th', { class: TH3 + ' text-left', style: { color: 'var(--text-muted)' } }, String(year)),
-          ...MON.map(m => el('th', { class: TH3 + ' text-right', style: { color: 'var(--text-muted)' } }, m)))),
+      const tableB = el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full', 'data-mkp-labtable': '1', style: { borderCollapse: 'collapse', minWidth: PHP ? '0' : '1080px' } },
+        el('thead', {}, el('tr', { style: { background: 'var(--card-2)' } }, el('th', { class: TH3 + ' text-left', style: { color: 'var(--text-muted)', paddingLeft: '16px' } }, ''), PHP && !phYear ? null : el('th', { class: TH3 + (PHP ? ' text-right' : ' text-left'), style: { color: 'var(--text-muted)' } }, String(year)),
+          ...(PHP ? (phYear ? [] : [MON[calMonth]]) : MON).map(m => el('th', { class: TH3 + ' text-right', style: { color: 'var(--text-muted)' } }, m)))),
         el('tbody', {},
           trow('Wages', usd(sum(LB.wagesP)), LB.wagesP, { tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal' }),
           started ? trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { sub: true, tip: 'Spend → Wages' }) : null,
@@ -1220,7 +1307,7 @@ function mktgPlanView() {
           trow('Golden Phone', usd(gpAmt * 12), MON.map(() => gpAmt), { sub: true }),
           trow('Loyalty Royalty', usd(lrAmt * 12), MON.map(() => lrAmt), { sub: true }),
           trow('Total', usd(sum(laborP)), laborP, { total: true }))));
-      return block('Wages & incentives · ' + year, '', usd(sum(laborP)), el('div', {}, strip, tableB));
+      return block('Wages & incentives · ' + (PHP ? phLbl : year), '', usd(PHP ? phPk(laborP) : sum(laborP)), el('div', {}, strip, tableB));
     }
     return block('Wages & incentives \u00b7 ' + year + (actMode ? ' \u00b7 actuals' : ''), '', actMode ? usd(Ds.reduce((a, D) => a + (D ? (D.labor || 0) : 0), 0) || null) : usd(sum(laborP)),
       cTable([th('Cost'), th(''), th(String(year), true)], noCost(rows.filter(Boolean)), [190, 136, 106]));
@@ -1420,8 +1507,15 @@ function mktgPlanView() {
     levers.firstChild.appendChild(tog);
     if (actMode) { const lr = levers.querySelector('[data-mkp-part="levers"]'); if (lr) lr.replaceWith(el('div', { class: 'text-[12px]', style: muted }, started ? 'What actually happened in ' + year + ': spend from QuickBooks, leads from Pest AI, sales and revenue from FieldRoutes (last-touch source), wages and incentives from the Spend tab. Same layout as Projections.' : year + ' has not started yet, so there are no actuals. Switch back to Projections to see the plan.')); }
   } catch (e) { /* no switch */ }
-  if (slider && !actMode) levers.appendChild(slider);
+  // On a phone the levers fold to one line with Edit (per Isaac, Dec 12 2026, mockup A).
+  const phLevOpen = !PHP || state._mkpPhLevers === true;
+  if (slider && !actMode && phLevOpen) levers.appendChild(slider);
+  if (PHP) { try { const lr = levers.querySelector('[data-mkp-part="levers"]'), b = (t) => el('b', { class: 'tabular-nums', style: { color: 'var(--text)' } }, t);
+    const line = el('div', { 'data-mkp-levline': '1', style: { display: 'flex', alignItems: 'baseline', gap: '10px' } },
+      el('div', { class: 'text-[12px]', style: Object.assign({ flex: '1 1 0', minWidth: '0' }, muted) }, 'Goal ', b(fmt.usd0(P.target)), ' · spend ', b(pct(P.ratio, 0)), ' · contract ', b(fmt.usd0(P.acv)), ' · booked ', b(pct(P.close, 0))),
+      canEdit ? el('button', { type: 'button', 'data-mkp-levedit': '1', 'aria-expanded': String(phLevOpen), style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)', flexShrink: '0', minHeight: '28px' }, onclick: () => { state._mkpPhLevers = !phLevOpen; mountApp(); } }, phLevOpen ? 'Done' : 'Edit ▸') : null);
+    if (lr) { lr.parentNode.insertBefore(line, lr); if (!phLevOpen) lr.remove(); } } catch (e) { /* levers stay as they are */ } }
   const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
-  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, levers, curveCard, calendar, budgets);
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, phShow, levers, PHP ? null : curveCard, calendar, PHP ? curveCard : null, budgets);
 
 }

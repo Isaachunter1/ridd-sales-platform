@@ -3432,3 +3432,6 @@ and one cell, "$ / %", ranked on the dollars. Opens on ROAS when QuickBooks spen
 - Bars are one colour. The mockup coloured them against a 2.50x target; no target is wired here, so none is implied.
 - Same cells and arithmetic as the table. Checked at 390px on demo data for layout only (chips, rows, open row, no
   sideways scroll): the demo has no channel figures, so no numbers were checked.
+
+## 2026-12-12 — Media Plan on a phone: one month drives the tab (mockup A)
+Per Isaac ("media plan tab needs some major help for mobile ... lots of tables that slide horizontally", then "we can do plan a for media plan"). At phone width, on Projections, a Showing card picks a month or the whole year and every card reads it as a list: Media calendar (budget, left to place, channels cheapest job first with the month's dollars typed in place, ceilings and Fill the cheapest first behind a Ceilings button), What it buys (four figures, channels under "By channel"), Wages & incentives (one column), Seasonal curve (share of the year plus that month's goal, spend, wages, incentives). The levers fold to one line with Edit. Whole year is read only for the channel dollars. Same numbers and the same saves as the desktop; the desktop page is unchanged. Not done: Actuals, and the Offices tables, still slide on a phone.
