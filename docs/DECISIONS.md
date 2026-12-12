@@ -3153,3 +3153,101 @@ Per Isaac: "can you clean up the settings we have for the source logic? Im looki
 - The column "Reporting" is now "Counts in the app"; its button reads "✓ Counts" / "✕ Left out". The hover text and the ⓘ text say what it does: the source's sales drop from the TV board, the Sales dashboard, Indicators and every Reporting tab, and are gated out of Sales Rep commission eligibility; the sale stays in the Sales Log.
 - The three-line legend under the title is gone (the column groups are labelled on the table).
 No rule changed: `reporting_source_config.included` is read exactly as before. Checked on demo data: leave a source out, it is named at the top; search narrows the rows; put back clears it. Not checked on live data.
+
+## 2026-12-11 — Media calendar month cards
+Per Isaac: "we need to clean these top media calendar cards up." The month buttons carried the app's 11px control class, which pins a button to 28px tall, so the budget line under each month was cut off (Jan's "$90K" was half hidden).
+Now twelve equal cards across the full width (six across on a phone): month, budget in thousands, and a thin bar for its share of the biggest month. The picked month is dark. A red dot marks a month with more placed than its budget. Same click, same numbers (`budgetM`, `C.total`).
+Checked on demo data at 1500 and 390: 12 cards, 55px tall, nothing clipped, clicking Jul opens July. Not checked on live data.
+
+## 2026-12-11 — Wages & incentives: inputs in a strip, read-only table (Projections)
+Per Isaac, from the "Wages & incentives redo" mockups: "i like option b table you built for now we can roll with that for now."
+- Projections: one Inputs strip (wages % of goal, sales per rep, weeks to ramp, Golden Phone / mo, Loyalty Royalty / mo, and a Competition budgets link) above a read-only table: Wages, Reps needed, Reps to start, Incentives, Competitions (each competition's name under its month, one name per competition), Golden Phone, Loyalty Royalty, Total. Once the year has started, an Actual line sits under Wages and under Incentives, and Reps selling is shown.
+- The Incentives row now includes the two annual stipends, so Wages + Incentives = Total (the header figure is unchanged).
+- No longer on the table: typing one month's incentives by hand, and the per-month hit-rate boxes. Hit rate and prize per competition are in Competition budgets. Months already typed by hand still apply; the strip says how many and has a "clear" link.
+- Actuals mode keeps the plan / Actual / Difference table as it was.
+No number is computed differently. Checked on demo data: Incentives = Competitions + stipends and Total = Wages + Incentives in every month; Competition budgets opens. Not checked on the live plan.
+
+## 2026-12-11 — Media calendar month view: one board, cheapest job first (allocation Option A)
+
+Isaac picked mockup A from "Media plan: allocating by what the spend buys" ("lets go with Option A i like it").
+The month view of the Media calendar is now one board:
+
+- Four tiles: Budget (and the month's goal), Placed (left to place / over), It buys (jobs and new revenue), Blended
+  cost per job against the target (contract value ÷ target return).
+- Channels ranked by their own cost per job (last three closed months, the same figure the year view shows), with
+  the month's dollars (typed, as before), share of the month, jobs (dollars ÷ cost per job), new revenue
+  (jobs × the plan's contract value) and return (contract value ÷ cost per job). Channels with no cost per job
+  yet sit at the bottom and show dashes; they are left out of "It buys" and the blended cost.
+- New typed input per channel: "Most / mo", the most the channel can take in a month. Stored on the plan
+  (`mix[j].cap`, `lsaCap`). Nothing fills it in; the app has no data that says where a channel saturates.
+- "Fill the cheapest first" (`mkpFillCheapest`, pure, tested in app/test/media-fill.test.js): takes the month's
+  budget less fixed costs, leaves every channel without a ceiling or without a cost per job at what it has, then
+  fills the rest cheapest first up to each ceiling. It can lower a channel that sits above its ceiling. What does
+  not fit stays "left to place". The button is off until at least one ceiling is typed, because without ceilings
+  the only honest answer is "all of it in the cheapest channel". Only that month changes.
+- "Back to the plan's shares" clears what was typed for that month.
+- Removed from this view: the previous/next month columns, the "Placed in <month>" foot row and the goal note
+  (the tiles carry those numbers).
+
+The jobs and revenue are straight-line: they assume a channel's cost per job holds at any spend up to its ceiling.
+Checked on demo data with stand-in costs per job; not checked on live data.
+
+## 2026-12-11 — League: a locked rep sits at the top, out of the rank
+
+Per Isaac ("put a locked rep at the top of the division and just pull them out of the rank"). On the Inside Sales
+League page a locked rep is listed first in their division with a lock where the position number was, and the reps
+who can move are numbered 1, 2, 3 below. Display only: who goes up and down, the saved divisions and the frozen
+round snapshots are unchanged (locked reps were already skipped when picking who moves).
+
+## 2026-12-11 — League roster list keeps its place
+
+Clicking a rep in the League roster window redrew the list and sent it back to the top (Isaac). The list now keeps its scroll position across the redraw. Not run in a browser: the change is two lines that read and restore scrollTop.
+
+## 2026-12-11 — Inside Sales League: a second format, swaps after Wednesday and Saturday on the last 14 days
+
+Per Isaac: "we are still wanting to look at everything on a trailing 2 week period but we want to have the
+relegations and promotions happen every 3 days. Wednesday after shift ends so it changes on Thursday and then
+Satruday after shift ends so it changes for the top of the week. build this out but KEEP the 2 week comp option we
+have right now. We are going to transition to this at some point though".
+
+- The League has two formats, picked by an admin in the Comp Window bar. "2-week rounds" is the default and is
+  unchanged. "Swaps Wed & Sat · last 14 days" (`cfg.mode = 'rolling'`, `cfg.rollStart`).
+- One calendar function, `islSchedule(cfg, now)` (pure, tested in app/test/isl-schedule.test.js), is used by the
+  League page and the dashboard's league card.
+- In the new format the divisions swap after every Wednesday and every Saturday. A swap counts the 14 days ending on
+  its day (Wednesday or Saturday inclusive). The live board counts the 14 days ending today. Stretches are
+  Sunday–Wednesday and Thursday–Saturday.
+- What counts, ties, locks, one up and one down per pair of divisions, division sizes: all unchanged.
+- "After shift ends" is implemented as the end of that calendar day, the same way the 2-week rounds close at
+  midnight. As before, the swap is applied the first time an admin opens the League page after that.
+- Records: 2-week rounds stay in `cfg.history` by round number; the new swaps are kept in `cfg.historyR` by swap
+  date. The divisions (`cfg.divs`) are one list and carry from one format to the other.
+- Switching to the new format starts it that day: nothing swaps until the next Wednesday or Saturday, and the 2-week
+  round in progress is not closed. Switching back sets `cfg.halfFrom`, so 2-week rounds that passed in the meantime
+  are not swapped afterwards.
+- Add-on figures kept for other logins (`cfg.ao`) are keyed by the counted dates in the new format, so they refresh
+  each day an admin opens the page.
+- The dashboard card shows "NEXT SWAP · N DAYS LEFT" and drops the pace projection in the new format (a moving
+  14-day window does not fill up).
+
+Assumptions to confirm with Isaac: the swap day's own sales count in that swap; one rep up and one down per swap.
+Checked on demo data (format switch, a past swap applied, switch back without an extra swap). Not checked on live.
+
+## 2026-12-11 — Loyalty save rate: a renewal is not a cancel
+
+Javier Baptista asked why RevHawk showed him about 66% for Monday Dec 7 (RIDDMAS Day 1, "Save % > 60%") while the app
+showed 57%. That day he had 12 qualified RevHawk saves and cancelled 9 subscriptions in FieldRoutes: 12 ÷ 21 = 57.1%.
+Two of the nine were old plans closed because the customer renewed (cancellation reasons "Renewal - Outbound" and
+"Renewal - Service Pro Upsell"). Isaac: "yeah that logic is correct renewals do NOT count against their save rate."
+
+- A subscription whose latest FieldRoutes cancellation note has a reason starting "Renewal" is no longer counted as a
+  cancel, in both the by-day figures (RIDDMAS) and the monthly Save % (scorecards).
+  Files: server/services/pay/functions/fetchSaveDays.sql, fetchSaveRates.sql, and their copy in
+  netlify/lib/save-rates.js (the parity test passes).
+- Applies to cancels dated Dec 1 2026 or later. October and November keep the numbers their scorecards were written
+  with (November would otherwise move: for example 17 of Javier's 98 November cancels were renewals). Isaac can ask
+  for earlier months to be restated.
+- "Expired Subscription" cancels still count. RevHawk's own 66.7% equals 12 ÷ 18, which is what leaving out the three
+  expired ones gives, but RevHawk's formula is not documented and Isaac has ruled on renewals only.
+- Checked against RevHawk's data for Dec 7: Javier 12 saves, 7 cancels = 63.2%. The numbers on the board change after
+  this is merged and the hourly save-rate job next runs. Code-owner paths (server/, netlify/): Isaac's review.

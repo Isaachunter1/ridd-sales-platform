@@ -3162,10 +3162,7 @@ function islLiveStandings() {
   const cfg = state._compExtras && state._compExtras.isl; if (!cfg || !cfg.start) return null;
   const raw = state._indicatorRawSales || [];
   const role = String((state.profile && state.profile.role) || ''), isAdmin = typeof isAdminRole === 'function' && isAdminRole(role);
-  const half = (d) => (d.getFullYear() * 12 + d.getMonth()) * 2 + (d.getDate() > 15 ? 1 : 0);
-  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), h0 = half(new Date(cfg.start + 'T00:00')), idx = Math.max(0, half(now) - h0);
-  const h = h0 + idx, hy = Math.floor(h / 24), hr = h % 24, hm = Math.floor(hr / 2);
-  const rS = new Date(hy, hm, hr % 2 === 0 ? 1 : 16), rE = hr % 2 === 0 ? new Date(hy, hm, 15) : new Date(hy, hm + 1, 0);
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), S = islSchedule(cfg, now), idx = S.curIdx, B = S.bounds(idx), rS = B.rS, rE = B.rE;
   const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const lo = iso(rS), hi = iso(rE), tally = new Map(), season = new Set();
   const blank = () => ({ fr: 0, up: 0, ao: 0, fail: 0, multi: 0, twelve: 0 });
@@ -3183,7 +3180,7 @@ function islLiveStandings() {
   }
   // Add-ons: an admin's own rows are complete; every other login reads the figures an admin's League page last kept.
   let ao = {};
-  if (!isAdmin && cfg.ao && cfg.ao.idx === idx && cfg.ao.reps && typeof cfg.ao.reps === 'object') ao = cfg.ao.reps;
+  if (!isAdmin && cfg.ao && cfg.ao.idx === S.aoKey(idx) && cfg.ao.reps && typeof cfg.ao.reps === 'object') ao = cfg.ao.reps;
   else for (const r of islAddOnRecs(raw, lo, hi)) { if (r.noAutoPay) continue; const b = ao[r.nm] || (ao[r.nm] = { ao: 0, fail: 0 }); b.ao += r.cv; if (r.failed) b.fail += r.cv; }
   for (const nm of Object.keys(ao)) { const t = tally.get(nm) || blank(); t.ao = Number(ao[nm].ao) || 0; t.fail += Number(ao[nm].fail) || 0; tally.set(nm, t); }
   const passed = (nm) => { const t = tally.get(nm); return t ? t.fr + t.up + t.ao - t.fail : 0; };
@@ -3202,9 +3199,36 @@ function islLiveStandings() {
   const sorted = divs.map(d => d.slice().sort(cmp));
   const downIdx = sorted.map((rows, di) => { if (di >= sorted.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && locks[rows[k]]) k--; return k; });
   const upIdx = sorted.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && locks[rows[k]]) k++; return k < rows.length ? k : -1; });
-  const len = Math.round((rE - rS) / 864e5) + 1;
-  return { idx, rS, rE, len, dayN: Math.max(1, Math.min(len, Math.round((today - rS) / 864e5) + 1)), left: Math.max(0, Math.round((rE - today) / 864e5)),
+  const len = Math.round((B.pE - B.pS) / 864e5) + 1;
+  return { idx, rolling: S.rolling, rS, rE, len, dayN: Math.max(1, Math.min(len, Math.round((today - B.pS) / 864e5) + 1)), left: Math.max(0, Math.round((B.pE - today) / 864e5)),
     divs: sorted.map((rows, di) => ({ name: di === 0 ? 'Premier League' : 'Division ' + di, rows: rows.map((nm, i) => ({ nm, passed: passed(nm), kind: locks[nm] ? 'lk' : i === upIdx[di] ? 'up' : i === downIdx[di] ? 'dn' : 'st' })) })) };
+}
+// The League's calendar, for both formats (per Isaac, Dec 11 2026: "we are still wanting to look at everything on a
+// trailing 2 week period but we want to have the relegations and promotions happen every 3 days. Wednesday after shift
+// ends so it changes on Thursday and then Satruday after shift ends so it changes for the top of the week ... KEEP the
+// 2 week comp option we have right now").
+//   'half'    (the default): rounds are the 1st–15th and the 16th–month-end; the round's own dates are counted and the
+//             divisions swap when it ends.
+//   'rolling' (cfg.mode === 'rolling', from cfg.rollStart): the divisions swap after every Wednesday and every
+//             Saturday. A swap counts the 14 days ending on its day; the live board counts the 14 days ending today.
+// bounds(idx) → { pS, pE: the stretch between swaps, rS, rE: the dates that are counted }. key(idx) names that stretch
+// in the saved history; aoKey(idx) names its counted dates for the saved add-on figures. Pure: no state.
+function islSchedule(cfg, now) {
+  const D = (y, m, d) => new Date(y, m, d), add = (d, n) => D(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const today = D(now.getFullYear(), now.getMonth(), now.getDate());
+  if (cfg && cfg.mode === 'rolling' && /^\d{4}-\d\d-\d\d$/.test(String(cfg.rollStart || ''))) {
+    const s0 = new Date(cfg.rollStart + 'T00:00');
+    let e = s0; while (e.getDay() !== 3 && e.getDay() !== 6) e = add(e, 1);
+    const ends = [e]; while (ends[ends.length - 1] < today && ends.length < 2000) { const l = ends[ends.length - 1]; ends.push(add(l, l.getDay() === 3 ? 3 : 4)); }
+    const curIdx = ends.length - 1;
+    const bounds = (idx) => { const i = Math.max(0, Math.min(curIdx, idx)), pE = ends[i], pS = i === 0 ? s0 : add(ends[i - 1], 1), rE = i === curIdx && today < pE ? today : pE; return { pS, pE, rS: add(rE, -13), rE }; };
+    return { rolling: true, curIdx, today, bounds, key: (idx) => iso(bounds(idx).pE), aoKey: (idx) => 'r' + iso(bounds(idx).rE) };
+  }
+  const half = (d) => (d.getFullYear() * 12 + d.getMonth()) * 2 + (d.getDate() > 15 ? 1 : 0);
+  const h0 = half(new Date(((cfg && cfg.start) || iso(today)) + 'T00:00')), curIdx = Math.max(0, half(now) - h0);
+  const bounds = (idx) => { const h = h0 + idx, hy = Math.floor(h / 24), hr = h % 24, hm = Math.floor(hr / 2), rS = D(hy, hm, hr % 2 === 0 ? 1 : 16), rE = hr % 2 === 0 ? D(hy, hm, 15) : D(hy, hm + 1, 0); return { pS: rS, pE: rE, rS, rE }; };
+  return { rolling: false, curIdx, today, bounds, key: (idx) => idx, aoKey: (idx) => idx };
 }
 function islQualifies(s) {
   if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(s) !== 'office') return false;
@@ -3262,6 +3286,7 @@ function openIslHelpModal() {
     el('div', { class: 'overflow-auto px-5 py-4' },
       block('\u26bd The format', 'Football is life \u2014 and so is inside sales. Premier League on top, then Division 1, Division 2, \u2026 competing in semi-monthly rounds \u2014 always the 1st\u201315th, then the 16th through month-end \u2014 ranked by Passed Revenue.'),
       block('\ud83d\udd03 Promotion & relegation', 'When a round ends (midnight after the 15th / month-end), its tables FREEZE automatically as the permanent record, the BOTTOM rep of each division drops a division (\u25bc), and the TOP rep of the division below moves up (\u25b2). Ties break to the higher MY %. A team lead or an admin can lock a rep, in the division they are in or in the Premier League: a locked rep does not move, and the top and bottom unlocked reps move instead.'),
+      block('\ud83d\uddd3 Two formats', 'An admin picks the format. 2-week rounds: each round counts its own dates and the divisions swap when it ends. Swaps Wed & Sat: the divisions swap after Wednesday\u2019s shift (new tables Thursday) and after Saturday\u2019s shift (new tables for the new week), and every swap counts the 14 days ending that day. The live board then shows the 14 days ending today.'),
       block('\ud83d\udcde The stakes', 'Premier League takes MORE inbound calls. Get relegated to a Division and you take fewer \u2014 climb back up to earn the call volume back.'),
       block('\ud83d\udcb0 What counts', 'Pending/Serviced accounts only (the same gate every sales-rep comp uses \u2014 pre-service cancels never count), sold by Office Staff, with AutoPay ON. One-time jobs count. Add-ons count in the round they are added, for the rep FieldRoutes credits (one sold with the account is already in that sale).'),
       block('\ud83e\uddfe The columns', 'Pending/Serviced Rev = CRM-synced subscription revenue passing the P/S gate. Upsells = upsell-source revenue. Add-ons = yearly value of add-ons added in the round. Failed = failed-audit revenue, which is DEDUCTED. Passed Revenue = Pending/Serviced + Upsells + Add-ons \u2212 Failed \u2014 that\u2019s the ranking number.'))));
@@ -3277,6 +3302,7 @@ function openIslRosterModal(cfg, repRows, onSave) {
   const card = el('div', { class: 'card w-full max-w-md my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } });
   overlay.append(card);
   const render = () => {
+    const _was = card.querySelector('[data-isl-rosterlist]'), _top = _was ? _was.scrollTop : 0;   // keep the list where it was: a click redraws it (per Isaac, Dec 11 2026: it jumped back to the top)
     card.innerHTML = '';
     const isIn = (n) => (!Array.isArray(cfg.roster) || !cfg.roster.length) ? true : cfg.roster.includes(n);
     const toggle = (n) => {
@@ -3292,7 +3318,7 @@ function openIslRosterModal(cfg, repRows, onSave) {
           el('h2', { class: 'text-base font-bold', style: { color: '#fff' } }, 'League roster'),
           el('div', { class: 'text-[11px]', style: { color: '#F6C915' } }, 'Toggle who\u2019s competing \u2014 revenue from non-roster reps never enters the divisions')),
         el('button', { class: 'text-2xl leading-none cursor-pointer', style: { color: '#fff' }, onclick: close }, '\u00d7')),
-      el('div', { class: 'overflow-auto p-2' },
+      el('div', { 'data-isl-rosterlist': '1', class: 'overflow-auto p-2' },
         ...repRows.map(r => el('button', {
           class: 'w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] cursor-pointer text-left transition hover:brightness-95',
           style: { background: isIn(r.name) ? 'var(--card-2)' : 'transparent', opacity: isIn(r.name) ? '1' : '.55' },
@@ -3301,6 +3327,7 @@ function openIslRosterModal(cfg, repRows, onSave) {
           el('span', { style: { fontSize: '14px' } }, isIn(r.name) ? '\u2611' : '\u2610'),
           el('span', { class: 'font-semibold flex-1 min-w-0 truncate', style: isIn(r.name) ? {} : { textDecoration: 'line-through' } }, r.name),
           el('span', { class: 'text-xs tabular-nums', style: { color: 'var(--text-muted)' } }, fmt.usd0(r.rev) + ' season')))));
+    const _now = card.querySelector('[data-isl-rosterlist]'); if (_now && _top) _now.scrollTop = _top;
   };
   render();
   document.body.append(overlay);
@@ -3374,20 +3401,17 @@ function islSection(raw, cfg, isAdmin) {
   // through the end of the month. Round 1 = whichever half the season
   // start lands in.
   const dayMs = 86400000;
-  const _startD = new Date(cfg.start + 'T00:00');
-  const _halfIdxOf = (d) => (d.getFullYear() * 12 + d.getMonth()) * 2 + (d.getDate() > 15 ? 1 : 0);
-  const _startHalf = _halfIdxOf(_startD);
-  const curIdx = Math.max(0, _halfIdxOf(new Date()) - _startHalf);
+  const _S = islSchedule(cfg, new Date()), _rolling = _S.rolling;
+  const curIdx = _S.curIdx;
   const selIdx = (state._islRoundSel == null || state._islRoundSel < 0) ? curIdx : Math.min(state._islRoundSel, curIdx);
-  const _roundBounds = (idx) => {
-    const h = _startHalf + idx;
-    const hy = Math.floor(h / 24), hrem = h % 24, hm = Math.floor(hrem / 2), hh = hrem % 2;
-    return { rS: new Date(hy, hm, hh === 0 ? 1 : 16), rE: hh === 0 ? new Date(hy, hm, 15) : new Date(hy, hm + 1, 0) };
-  };
+  const _roundBounds = (idx) => _S.bounds(idx);
+  const _aoKey = (idx) => _S.aoKey(idx);
+  const _DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const _pS = _roundBounds(selIdx).pS, _pE = _roundBounds(selIdx).pE;
   const { rS, rE } = _roundBounds(selIdx);
   const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const mmdd = (d) => (d.getMonth() + 1) + '/' + d.getDate();
-  const roundOver = Date.now() > rE.getTime() + dayMs;
+  const roundOver = Date.now() > _pE.getTime() + dayMs;
   // Qualifying tallies for ANY round — used by the selected-round board and
   // by the auto-freeze below.
   const _computeRoundTally = (idx) => {
@@ -3423,6 +3447,10 @@ function islSection(raw, cfg, isAdmin) {
   // relegation forward — because CRM upsells keep moving live numbers, the
   // snapshot is the truth for finished rounds.
   cfg.history = (cfg.history && typeof cfg.history === 'object') ? cfg.history : {};
+  // The two formats keep separate records: 2-week rounds by round number (cfg.history), Wednesday/Saturday swaps by the
+  // swap's date (cfg.historyR). The divisions themselves (cfg.divs) are one list, carried from one format to the other.
+  if (_rolling) cfg.historyR = (cfg.historyR && typeof cfg.historyR === 'object') ? cfg.historyR : {};
+  const _hist = _rolling ? cfg.historyR : cfg.history, _hGet = (i) => _hist[_S.key(i)] || null;
   // Locks (per Isaac, Dec 10 2026: "Pere is a TL so he is also locked in Premier League", then "instead of doing it by
   // role, allow for TLs to lock a position on a rep"). A team lead or an admin locks a rep from the rep's row: "here"
   // keeps the rep in the division they are in, "premier" keeps them in the Premier League. A locked rep is never the one
@@ -3438,8 +3466,8 @@ function islSection(raw, cfg, isAdmin) {
     return out.filter((d, i) => i === 0 || d.length); };
   if (isAdmin) {
     let _froze = 0;
-    for (let ri = 0; ri < curIdx; ri++) {
-      if (cfg.history[ri]) continue;
+    for (let ri = _rolling ? 0 : Math.max(0, Number(cfg.halfFrom) || 0); ri < curIdx; ri++) {   // halfFrom: 2-week rounds that passed while the league ran on Wednesday/Saturday swaps are not swapped again afterwards
+      if (_hGet(ri)) continue;
       const rt = _computeRoundTally(ri);
       const _p = (nm) => { const t = rt.get(nm) || { fr: 0, up: 0, fail: 0 }; return t.fr + t.up + (t.ao || 0) - t.fail; };
       const _m = (nm) => { const t = rt.get(nm); if (!t) return 0; const d = t.multi + t.twelve; return d > 0 ? t.multi / d : 0; };
@@ -3459,7 +3487,7 @@ function islSection(raw, cfg, isAdmin) {
       if (!dd.length) continue;   // nothing to freeze yet
       dd = _lockFix(dd);
       const sorted = dd.map(d => d.slice().sort(_cmp));
-      cfg.history[ri] = { at: new Date().toISOString(), divs: sorted.map(d => d.map(_statR)) };
+      _hist[_S.key(ri)] = { at: new Date().toISOString(), divs: sorted.map(d => d.map(_statR)) };
       for (let i = 0; i < sorted.length - 1; i++) {
         let _k = sorted[i].length - 1; while (_k >= 0 && _isLocked(sorted[i][_k])) _k--;   // the bottom UNLOCKED rep drops
         if (_k < 0) continue;
@@ -3532,8 +3560,8 @@ function islSection(raw, cfg, isAdmin) {
       const b = by[r.nm] || (by[r.nm] = { ao: 0, fail: 0 }); b.ao = Math.round((b.ao + r.cv) * 100) / 100; if (r.failed) b.fail = Math.round((b.fail + r.cv) * 100) / 100;
     }
     let use = by;
-    if (isAdmin) { if (selIdx === curIdx && !cfg.history[selIdx] && JSON.stringify((cfg.ao && cfg.ao.idx === curIdx && cfg.ao.reps) || {}) !== JSON.stringify(by) && !(cfg.ao && cfg.ao.idx === curIdx && Date.now() - Date.parse(cfg.ao.at || 0) < 30 * 60000)) { cfg.ao = { idx: curIdx, at: new Date().toISOString(), reps: by }; _islDirty = true; } }
-    else if (cfg.ao && cfg.ao.idx === selIdx && cfg.ao.reps && typeof cfg.ao.reps === 'object') use = cfg.ao.reps;
+    if (isAdmin) { if (selIdx === curIdx && !_hGet(selIdx) && JSON.stringify((cfg.ao && cfg.ao.idx === _aoKey(curIdx) && cfg.ao.reps) || {}) !== JSON.stringify(by) && !(cfg.ao && cfg.ao.idx === _aoKey(curIdx) && Date.now() - Date.parse(cfg.ao.at || 0) < 30 * 60000)) { cfg.ao = { idx: _aoKey(curIdx), at: new Date().toISOString(), reps: by }; _islDirty = true; } }
+    else if (cfg.ao && cfg.ao.idx === _aoKey(selIdx) && cfg.ao.reps && typeof cfg.ao.reps === 'object') use = cfg.ao.reps;
     for (const nm of Object.keys(use)) { const t = tally.get(nm) || { fr: 0, up: 0, fail: 0, n: 0, multi: 0, twelve: 0, pend: 0, apN: 0, apOn: 0 }; t.ao = Number(use[nm].ao) || 0; t.fail += Number(use[nm].fail) || 0; tally.set(nm, t); } }
   const passedOf = (nm) => { const t = tally.get(nm) || { fr: 0, up: 0, fail: 0 }; return t.fr + t.up + (t.ao || 0) - t.fail; };
   const myOf = (nm) => { const t = tally.get(nm); if (!t) return 0; const d = t.multi + t.twelve; return d > 0 ? t.multi / d : 0; };
@@ -3576,9 +3604,18 @@ function islSection(raw, cfg, isAdmin) {
   }, ...Array.from({ length: curIdx + 1 }, (_, i) => {
     const b = _roundBounds(i);
     return el('option', { value: String(i), selected: i === selIdx },
-      'Round ' + (i + 1) + ' \u00b7 ' + mmdd(b.rS) + '\u2013' + mmdd(b.rE) +
-      (cfg.history[i] ? ' \ud83d\udd12' : (i === curIdx && !roundOver) ? ' \u00b7 live' : ''));
+      (_rolling ? _DOW[b.pE.getDay()].slice(0, 3) + ' ' + mmdd(b.pE) + ' swap' : 'Round ' + (i + 1) + ' \u00b7 ' + mmdd(b.rS) + '\u2013' + mmdd(b.rE)) +
+      (_hGet(i) ? ' \ud83d\udd12' : (i === curIdx && !roundOver) ? ' \u00b7 live' : ''));
   })));
+  // Format (admins): the 2-week rounds, or a swap after every Wednesday and Saturday on the last 14 days. Turning the
+  // swaps on starts them today; going back to rounds skips the rounds that passed meanwhile. The divisions carry over.
+  if (isAdmin) bar.append(el('select', { 'data-isl-mode-sel': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', title: 'How often reps move between divisions',
+    style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+    onchange: (e) => { const to = e.target.value, t = new Date(), ti = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate()));
+      if (to === 'rolling') { cfg.mode = 'rolling'; cfg.rollStart = ti; }
+      else { cfg.mode = 'half'; cfg.halfFrom = islSchedule({ start: cfg.start }, t).curIdx; }
+      state._islRoundSel = null; save(to === 'rolling' ? 'format \u2192 swaps after Wednesday and Saturday, last 14 days (from ' + ti + ')' : 'format \u2192 2-week rounds'); } },
+    el('option', { value: 'half', selected: !_rolling }, '2-week rounds'), el('option', { value: 'rolling', selected: _rolling }, 'Swaps Wed & Sat \u00b7 last 14 days')));
   ctl.append(
     isAdmin ? el('button', {
       class: 'cursor-pointer transition hover:brightness-95 border rounded-full',
@@ -3613,19 +3650,20 @@ function islSection(raw, cfg, isAdmin) {
   const _islPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
   const BLUE = '#1F3B8B', YEL = '#F6C915', INK = '#21221F', GRN = '#3F7D4A', RED = '#B4443C';   // going down is red (per Isaac, Dec 10, after trying black and blue on the mockups)
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace", letterSpacing: '.1em', textTransform: 'uppercase' };
-  const _snap = (cfg.history && cfg.history[selIdx]) || null;
+  const _snap = _hGet(selIdx);
+  const _roundLabel = (_rolling ? '14 days' : 'Round ' + (selIdx + 1)) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE);
   const _today0 = new Date(); _today0.setHours(0, 0, 0, 0);
-  const _len = Math.round((rE - rS) / dayMs) + 1, _dayN = Math.max(1, Math.min(_len, Math.round((_today0 - rS) / dayMs) + 1)), _left = Math.max(0, Math.round((rE - _today0) / dayMs));
+  const _len = Math.round((_pE - _pS) / dayMs) + 1, _dayN = Math.max(1, Math.min(_len, Math.round((_today0 - _pS) / dayMs) + 1)), _left = Math.max(0, Math.round((_pE - _today0) / dayMs));
   const _liveRound = selIdx === curIdx && !roundOver && !_snap;
   wrap.append(el('div', { 'data-isl-hero': '1', class: 'cb overflow-hidden', style: { display: 'flex', flexWrap: 'wrap', borderRadius: 'var(--r-card)', background: BLUE, color: '#FFFFFF' } },
     el('div', { style: { flex: '1 1 320px', minWidth: '0', padding: '20px 26px', display: 'flex', flexDirection: 'column', gap: '4px' } },
-      el('span', { style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONO) }, 'RIDD Inside Sales League · Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)),
+      el('span', { style: Object.assign({ fontSize: '11px', opacity: '.85' }, MONO) }, 'RIDD Inside Sales League · ' + _roundLabel),
       el('span', { class: 'font-display', style: { fontSize: 'clamp(48px, 7vw, 76px)', lineHeight: '.92', color: YEL, textTransform: 'uppercase' } }, 'Believe')),
     el('div', { style: { flex: '0 1 300px', minWidth: '220px', padding: '20px 26px', background: 'rgba(0,0,0,.22)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '8px' } },
-      el('span', { style: Object.assign({ fontSize: '10px', opacity: '.85' }, MONO) }, _liveRound ? 'Final whistle' : 'Round ' + (selIdx + 1)),
+      el('span', { style: Object.assign({ fontSize: '10px', opacity: '.85' }, MONO) }, _liveRound ? (_rolling ? 'Next swap' : 'Final whistle') : _rolling ? _DOW[_pE.getDay()] + ' swap' : 'Round ' + (selIdx + 1)),
       el('span', { class: 'font-display', style: { fontSize: '40px', lineHeight: '1', textTransform: 'uppercase' } }, _liveRound ? (_left > 0 ? _left + ' day' + (_left === 1 ? '' : 's') + ' left' : 'Last day') : 'Final'),
       _liveRound ? el('div', { style: { height: '8px', borderRadius: '999px', background: 'rgba(255,255,255,.25)', overflow: 'hidden' } }, el('div', { style: { width: Math.round(_dayN / _len * 100) + '%', height: '100%', background: YEL } })) : null,
-      el('span', { style: { fontSize: '12px', opacity: '.9' } }, _liveRound ? 'Day ' + _dayN + ' of ' + _len + ' · tables freeze at midnight on ' + mmdd(rE) : 'Closed ' + mmdd(rE)))));
+      el('span', { style: { fontSize: '12px', opacity: '.9' } }, _liveRound ? (_rolling ? 'After ' + _DOW[_pE.getDay()] + '’s shift, ' + mmdd(_pE) + ' · counts the 14 days to then' : 'Day ' + _dayN + ' of ' + _len + ' · tables freeze at midnight on ' + mmdd(rE)) : 'Closed ' + mmdd(_pE)))));
   if (!divs.length) {
     wrap.append(el('div', { class: 'card p-8 text-center text-sm', style: { color: 'var(--text-muted)' } },
       'No qualifying Office Staff production yet this season — the divisions seed from the first accounts that land.'));
@@ -3637,9 +3675,13 @@ function islSection(raw, cfg, isAdmin) {
   const _renderDivs = _snap ? _snap.divs.map(d => d.map(r => r.name)) : divs;
   const _snapStat = _snap ? new Map(_snap.divs.flat().map(r => [r.name, r])) : null;
   const statFor = (nm) => (_snapStat && _snapStat.get(nm)) || statOf(nm);
-  const sortedDivs = _renderDivs.map(names => _snap ? names.slice() : names.slice().sort(cmpReps));
+  // A locked rep sits at the top of the division and is out of the rank: the reps who can move are numbered 1, 2, 3
+  // below them (per Isaac, Dec 11 2026: "put a locked rep at the top of the division and just pull them out of the rank").
+  const _lkName = (nm) => _snap ? !!(statFor(nm) || {}).lk : _isLocked(nm);
+  const sortedDivs = _renderDivs.map(names => { const r = _snap ? names.slice() : names.slice().sort(cmpReps); return [...r.filter(_lkName), ...r.filter(n => !_lkName(n))]; });
   const stats = sortedDivs.map(rows => rows.map(statFor));
   const lockedAt = (di, i) => _snap ? !!stats[di][i].lk : _isLocked(sortedDivs[di][i]);
+  const rankAt = (di, i) => { if (lockedAt(di, i)) return '\ud83d\udd12'; let n = 0; for (let k = 0; k <= i; k++) if (!lockedAt(di, k)) n++; return String(n); };
   const maxPassed = Math.max(1, ...stats.flat().map(x => Number(x.passed) || 0));
   const downIdx = sortedDivs.map((rows, di) => { if (di >= sortedDivs.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && lockedAt(di, k)) k--; return k; });
   const upIdx = sortedDivs.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && lockedAt(di, k)) k++; return k < rows.length ? k : -1; });
@@ -3675,8 +3717,8 @@ function islSection(raw, cfg, isAdmin) {
       // Phone: the same row stacked, so the passed number is never cut off and nothing scrolls sideways (phone pass, Dec 11 2026).
       if (_islPhone) return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer',
         style: { display: 'flex', alignItems: 'stretch', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden' },
-        onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
-        el('div', { style: { flex: '0 0 38px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: '22px' } }, String(i + 1))),
+        onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], _roundLabel) },
+        el('div', { style: { flex: '0 0 38px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: lk ? '15px' : '22px' } }, rankAt(di, i))),
         el('div', { style: { flex: '1 1 0', minWidth: '0', padding: '9px 10px', display: 'flex', flexDirection: 'column', gap: '5px' } },
           el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } }, el('div', { class: 'font-bold truncate', style: { fontSize: '14px', flex: '1 1 0', minWidth: '0' } }, disp(nm)),
             el('span', { class: 'font-display tabular-nums', style: { fontSize: '24px', lineHeight: '1' } }, fmt.usd0(st.passed || 0))),
@@ -3688,8 +3730,8 @@ function islSection(raw, cfg, isAdmin) {
           lockBtn));
       return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click for ' + disp(nm) + '’s accounts: counted, failed and left out',
         style: { display: 'flex', alignItems: 'center', gap: '14px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-ctl)', overflow: 'hidden', minHeight: '54px', minWidth: '820px' },
-        onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], 'Round ' + (selIdx + 1) + ' · ' + mmdd(rS) + ' – ' + mmdd(rE)) },
-        el('div', { style: { flex: '0 0 44px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: '24px' } }, String(i + 1))),
+        onclick: () => openIslRepModal(nm, _repRecs.get(nm) || [], _roundLabel) },
+        el('div', { style: { flex: '0 0 44px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', background: blk[0], color: blk[1] } }, el('span', { class: 'font-display', style: { fontSize: lk ? '16px' : '24px' } }, rankAt(di, i))),
         el('div', { style: { flex: '0 0 240px', minWidth: '0' } }, el('div', { class: 'font-bold truncate', style: { fontSize: '14px' } }, disp(nm)), extra ? el('div', { class: 'truncate', title: extra, style: { fontSize: '11px', color: 'var(--text-muted)' } }, extra) : null),
         el('span', { class: 'font-display tabular-nums', style: { flex: '0 0 112px', fontSize: '28px', lineHeight: '1' } }, fmt.usd0(st.passed || 0)),
         el('div', { style: { flex: '1 1 60px', minWidth: '40px', height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, (Number(st.passed) || 0) / maxPassed * 100)) + '%', height: '100%', background: YEL } })),

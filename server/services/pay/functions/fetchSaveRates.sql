@@ -3,7 +3,7 @@
 --
 -- Save rate = saves ÷ (saves + cancels):
 --   saves   = RevHawk save records marked qualified, by the day of the call (Mountain time);
---   cancels = FieldRoutes subscriptions that same rep cancelled in the month.
+--   cancels = FieldRoutes subscriptions that same rep cancelled in the month, renewals left out (see `renew`).
 --
 -- RevHawk names the rep by its own user id and this dataset has no RevHawk user table, so the id is matched
 -- to a FieldRoutes employee by who left notes on the saved customers the same day (`matched` of `all_saves`
@@ -45,9 +45,22 @@ subs AS (
   WHERE LEFT(fieldRoutes_dateCancelled, 10) >= @start
   QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_subscriptionID ORDER BY updatedAt DESC) = 1
 ),
+-- A subscription cancelled as part of a renewal is not a lost customer, so it is not a cancel (per Isaac, Dec 11 2026:
+-- "renewals do NOT count against their save rate"). It is one whose latest FieldRoutes cancellation note has a reason
+-- starting "Renewal" ("Renewal - Outbound", "Renewal - Service Pro Upsell", ...). From December 2026 on: earlier
+-- months keep the numbers their scorecards were written with.
+renew AS (
+  SELECT CAST(fieldRoutes_referenceID AS STRING) AS sid
+  FROM {{T:FieldRoutesCancellationNote}}
+  WHERE IFNULL(CAST(fieldRoutes_referenceID AS STRING), '') NOT IN ('', '0')
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_referenceID ORDER BY fieldRoutes_dateUpdated DESC, fieldRoutes_date DESC) = 1
+    AND STARTS_WITH(LOWER(TRIM(IFNULL(fieldRoutes_cancellationReason, ''))), 'renewal')
+),
 cancels AS (
   SELECT e.emp, LEFT(s.d, 7) AS ym, COUNT(*) AS cancels
   FROM subs s JOIN emps e ON e.eid = s.eid
+  LEFT JOIN renew r ON r.sid = CAST(s.sid AS STRING)
+  WHERE NOT (r.sid IS NOT NULL AND s.d >= '2026-12-01')
   GROUP BY 1, 2
 )
 SELECT n.ym, n.userId AS user_id, w.emp AS rep, n.saves, IFNULL(c.cancels, 0) AS cancels, w.c AS matched, t.all_saves
