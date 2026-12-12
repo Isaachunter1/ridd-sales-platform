@@ -699,7 +699,7 @@ function officeCompDates(c, dept, year) {
 //   4     "1 new sale > $1,000 ACV"     a non-renewal sale with contract value over $1,000
 //   5     pest or rodent + mosquito     a recurring plan named Pest or Rodent, with a Mosquito add-on (ticket item) on
 //                                       the same customer dated the same day
-//   6     "Sell a RIDD Package"         a sale whose service name has "RIDD Package"
+//   6     "2 add-ons"                   two add-ons (ticket items) on the day (was "Sell a RIDD Package" until Dec 10 2026)
 //   7     "2 sales > $850 ACV"          contract value over $850, any sale
 //   8     "PCI initial > $179"          read as a pest initial: a non-renewal sale that is not one of the high-ticket
 //                                       services left out of Avg Pest Initial, with an initial over $179
@@ -1331,7 +1331,7 @@ function officeCompsCalendar() {
           : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')]))))); };
   const rmTable = (() => { if (!rmShow) return null; if (dept === 'loy') return rmLoyTable(); const B = riddmasBoard(dept, year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45';
-    const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', 'RIDD Package', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
+    const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', '2 add-ons', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
     // The marks are drawn (per Isaac, Dec 9: the typed x "looks a little janky"), so they are the same in every font.
     const mark = (kind, col, size) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), z = size || 14; sv.setAttribute('viewBox', '0 0 16 16'); sv.setAttribute('width', z); sv.setAttribute('height', z); sv.setAttribute('aria-hidden', 'true'); sv.style.display = 'inline-block'; sv.style.verticalAlign = 'middle';
       const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
