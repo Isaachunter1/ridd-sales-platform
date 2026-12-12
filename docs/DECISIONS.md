@@ -3411,3 +3411,7 @@ three windows) was wider than a phone, so the minus sign and the dollars broke o
 three equal boxes (7 days, 30 days, 12 months): the net with its sign on one line, thousands shown as K, the % of the
 book under it. Same numbers and the same click for the accounts; desktop unchanged. NOT rendered here: the demo has no
 reporting snapshot. He also asked what the first numbers on this card should be; ideas sent, nothing else changed.
+
+## 2026-12-12 — Marketing tabs on phones
+
+Isaac: "top tabs here on marketing need to be fitted a bit better". Six tabs did not fit across a phone: "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. On a phone the six are one full-width dropdown, like the other tab bars there; desktop keeps the tabs. Checked at 390px on demo data: 348x36 dropdown with all six, switches to Media Plan, no sideways overflow.

@@ -976,7 +976,15 @@ function _mktgYearBar(sub) {
   // Attribution (lead reconciliation) is a tab of its own (per Isaac, Oct 2) — it lived behind a button on the right.
   const SUBS = [['providers', 'Dashboard'], ['plan', 'Media Plan'], ['calendar', 'Content Calendar'], ['spend', 'Spend'], ['calls', 'Calls'], ['ledger', 'QuickBooks']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
   const _recon = sub === 'providers' && state._mktProvView === 'recon';
+  // Phones (per Isaac, Dec 12 2026: "top tabs here on marketing need to be fitted a bit better"): six tabs do not fit
+  // across a phone, so "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. One full-width
+  // dropdown there, like the other tab bars on a phone.
+  let _mPhone = false; try { _mPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _mPhone = false; }
   return el('div', { class: 'card p-3 flex items-center gap-2 flex-wrap mktg-bar' },
+    _mPhone ? el('select', { 'data-mktg-tabs': 'phone', 'aria-label': 'Marketing section', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer',
+      style: { flex: '1 1 100%', width: '100%', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+      onchange: (e) => { state._mktSub = e.target.value; state._mktProvView = 'cac'; mountApp(); } },
+      ...SUBS.map(([v, l]) => el('option', { value: v, selected: sub === v && !_recon }, l))) :
     el('div', { class: 'inline-flex rounded-lg border overflow-hidden mktg-bar-tabs', style: { borderColor: 'var(--border-2)' } },
       ...SUBS.map(([v, l]) => el('button', {
         class: 'px-2.5 py-1 text-[11px] font-semibold transition',
