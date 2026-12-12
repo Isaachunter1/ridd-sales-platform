@@ -3321,3 +3321,16 @@ netlify/functions/fieldroutes-addons-sync-background.js (not re-tested on live):
 the base sale if that sale is still unpaid, otherwise it gets its own upsell row (`lateAssigned`); either way the
 add_ons row carries one `sale_id`, so it is paid once. The pay-sheet match will list the sheet rows that paid a rep on
 an add-on the app credits to nobody.
+
+## 2026-12-12 — Add-on swaps must not pay twice (ruled, not built)
+
+Isaac: "if a rep swaps an add on from one name to another, if commissions were already paid, can you catch that to make
+sure we dont RE pay commission again?" Today it is NOT caught: an add-on is keyed by subscription + name, so a swap
+reads as one removed and one brand-new add-on with its own upsell row and upfront.
+Rulings: "yes a rep can be paid on the difference. lets say same day i guess for now and just see how this goes."
+To build, with the initial-ticket work in the add-ons sync (netlify/, Isaac's review):
+- A swap = an add-on comes off a subscription and a different one goes on the SAME DAY for the same credited rep.
+- The new add-on does not pay a second upfront. If it is worth more than the old one, the rep is paid the difference
+  only; if it is worth the same or less, nothing more is paid.
+- The backend count carries over from the old add-on; the swap is listed in Auditing with both names and amounts.
+- The same-day window is a first setting, to be reviewed once there is data.
