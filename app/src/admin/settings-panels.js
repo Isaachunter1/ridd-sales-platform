@@ -997,7 +997,7 @@ function adminReps() {
   const _actionsRow = el('div', { class: 'flex items-center gap-2' });
   host.append(el('div', { class: 'flex items-center justify-between flex-wrap gap-3' },
     el('div', { class: 'flex items-center gap-4 flex-wrap' + (_phoneU ? ' w-full' : '') },
-      el('h3', { class: 'text-lg font-bold' }, 'Users'), _typeTabs),
+      el('h3', { 'data-users-title': '1', class: 'text-lg font-bold' }, 'Users'), _typeTabs),
     _actionsRow));
   _actionsRow.append(
       // 👁 View-as — icon only; the hover tip explains it, the click opens
@@ -1197,9 +1197,14 @@ function adminReps() {
         }, 200);
       },
     });
-  if (_phoneU) host.append(el('div', { class: 'flex flex-col gap-2' },
-    el('div', { class: 'flex items-center gap-2' }, _statusToggle, el('div', { class: 'ml-auto shrink-0' }, _newUserBtn)),
-    el('div', { class: 'flex items-center gap-2 w-full' }, _searchInp, _eyeWrap)));
+  // Phones (per Isaac, Dec 14 2026: "bump the eye up to the right of users, have user take up the rest of the white space
+  // on that row, and then make search all take the full row"): the eye sits at the right end of the Users title row and
+  // the search has its row to itself.
+  if (_phoneU) { const _ttl = host.querySelector('[data-users-title]'); _searchInp.style.marginRight = '0';
+    if (_ttl && _eyeWrap) { _ttl.style.flex = '1 1 0'; _ttl.style.minWidth = '0'; _ttl.after(_eyeWrap); }
+    host.append(el('div', { class: 'flex flex-col gap-2' },
+      el('div', { class: 'flex items-center gap-2' }, _statusToggle, el('div', { class: 'ml-auto shrink-0' }, _newUserBtn)),
+      el('div', { class: 'flex items-center gap-2 w-full' }, _searchInp, _ttl && _eyeWrap ? null : _eyeWrap))); }
   else host.append(el('div', { class: 'flex items-center flex-wrap gap-2' }, _statusToggle, _searchInp,
     // Right-hand cluster (per Isaac): search sits left, actions pinned right.
     el('div', { class: 'flex items-center gap-2 shrink-0 ml-auto' }, _newUserBtn, _eyeWrap)));

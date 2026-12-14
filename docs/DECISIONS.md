@@ -3516,3 +3516,7 @@ Per Isaac: "Lets make this indicators table default to show another branch. I do
 ## 2026-12-14 — Player card on a phone: the range picker sits beside the name
 
 Per Isaac: "can you have the year to date and date above and to the right of the name? We SHOULD have room there". On a phone the range picker (Year to date ▾) and its dates sit in the name's row at the right, one over the other, instead of on a row of their own under Sales | Retention. Retention's "as of" date keeps that row. Desktop is unchanged.
+
+## 2026-12-14 — Settings → Users on a phone: the eye sits by the title, the search takes its row
+
+Per Isaac: "bump the eye up to the right of users, have user take up the rest of the white space on that row, and then make search all take the full row". On a phone the view-as eye is at the right end of the Users title row and the search box spans its row. Desktop is unchanged. Not run in a browser.
