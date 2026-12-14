@@ -413,7 +413,7 @@ function viewPayClassic() {
         row('Upfront Pay %', pctS(upfrontMult * 100, 2)),
         row('PIF Modifier', signedPct(Number(s.pif_modifier ?? 5))),
         row('Commercial Modifier', signedPct(commercialRate - BASE_PCT)),
-        row('OTS Modifier', otsRate == null ? '—' : signedPct(otsRate - BASE_PCT)),
+        row('OTS Modifier', signedPct(BASE_PCT * (Number(s.one_time_multiplier ?? 50) / 100) - BASE_PCT)),   // half the upfront %, like commercial (Dec 14 2026)
         row('Upsell Modifier', upsellRate == null ? '—' : signedPct(upsellRate - BASE_PCT)),
         row('Add-on Upfront %', pctS(Number(addonPayRules().office_rate), 2)),
         row('Below Min Pay Modifier', pctS(Number(s.below_min_multiplier ?? 50), 2)),

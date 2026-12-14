@@ -25,9 +25,8 @@ function getCommissionRate(repId, sale) {
   let baseRate = BASE;
   if (sale?.paid_in_full) {
     // Paid-in-Full (sheet O32): the contract base + a flat +5pt modifier —
-    // 7% + 5% = 12% on ANY term. PIF accounts still earn the multi-year and
-    // close-rate backend at quarter end like any other subscription (their
-    // revenue sits in the same sheet columns those formulas sum).
+    // 7% + 5% = 12% on ANY term, all of it upfront. No backend and no
+    // close-rate bonus (per Isaac, Dec 14 2026).
     baseRate = contractRate() + (Number(s.pif_modifier ?? 5) / 100);
   } else if (sale?.is_commercial) {
     // Commercial (per Isaac): HALF of whatever THIS rep's upfront % is —
@@ -37,7 +36,15 @@ function getCommissionRate(repId, sale) {
     let rate = rate0;
     if (sale?.audit_status === 'below_minimums') rate *= (s.below_min_multiplier ?? 50) / 100;
     return Math.round(rate * 10000) / 10000;
-  } else if (sale?.contract_type_id && s.contract_commissions) {
+  } else if (isOneTimeSale(sale)) {
+    // One-time service (per Isaac, Dec 14 2026): HALF of the rep's upfront %, no backend. The same shape as
+    // commercial. It used to be the upfront % less 2 points, and the sync writes a one-time service as a 12-month
+    // plan, so in practice it was paying the full rate.
+    const repUpfront = Number(profile?.upfront_commission_rate || BASE);
+    let rate = repUpfront * ((Number(s.one_time_multiplier ?? 50)) / 100);
+    if (sale?.audit_status === 'below_minimums') rate *= (s.below_min_multiplier ?? 50) / 100;
+    return Math.round(rate * 10000) / 10000;
+  } else {
     baseRate = contractRate();
   }
 
@@ -99,8 +106,8 @@ function ensurePaySettings() {
   ];
 
   // PIF modifier (sheet O32): Paid-in-Full pays the contract base + a flat
-  // +5 points (7% + 5% = 12% on any term). PIF accounts STILL earn the
-  // multi-year + close-rate backend like any other subscription.
+  // +5 points (7% + 5% = 12% on any term), all upfront. No backend and no
+  // close-rate bonus on a PIF account (per Isaac, Dec 14 2026).
   s.pif_modifier = s.pif_modifier ?? 5.0;
 
   // Charge-upfront tier (sheet O29-O31): % of commissionable accounts
@@ -198,18 +205,22 @@ function effectivePaySettings(repId) {
   return e;
 }
 
+// A one-time service, however the sync wrote its term: no term, or a service name that says one-time.
+function isOneTimeSale(s) {
+  return !!s && s.sale_kind !== 'upsell' && (!(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')));
+}
 // Flat renewal pay for a sale by contract term (sheet: $25/12mo, $30/18mo,
 // $35/24mo, $35/PIF). Terms outside those buckets pay $0 — same as the
 // sheet, which has no renewal column for upsell/commercial/OTS.
 function renewalFlatFor(sale, s) {
   const flat = (s || effectivePaySettings(sale && sale.rep_id)).renewal_flat;
-  // Sheet pays renewals BY TERM ($25/$30/$35) — a PIF renewal earns its
-  // term's flat, not a special rate. flat.pif only covers term-less PIFs.
+  // A paid-in-full renewal pays the PIF amount whatever its term, the same as the Commission Calculator, which
+  // checks the PIF box before the term (per Isaac, Dec 14 2026: paid in full is full commission upfront, no backend).
+  if (sale?.paid_in_full) return Number(flat.pif || 0);
   const m = Number(sale?.contract_months);
   if (m === 12) return Number(flat.m12 || 0);
   if (m === 18) return Number(flat.m18 || 0);
   if (m === 24) return Number(flat.m24 || 0);
-  if (sale?.paid_in_full) return Number(flat.pif || 0);
   return 0;
 }
 
@@ -259,11 +270,25 @@ function saleAddonSplit(sale) {
   const lines = Array.isArray(sale.commission_split) ? sale.commission_split : null;
   if (lines && lines.some(l => l && l.kind === 'base') && lines.some(l => l && l.kind === 'addon')) {
     // Service fees paid to the seller (per Isaac, Oct 17 — the sync marks them paid) count as PLAN revenue, not add-on.
-    const baseV = lines.filter(l => l && (l.kind === 'base' || (l.kind === 'fee' && l.paid))).reduce((a, l) => a + (Number(l.kind === 'fee' ? l.paid_value : l.value) || 0), 0);
+    const baseV = lines.filter(l => l && (l.kind === 'base' || (l.kind === 'fee' && l.paid) || addonLineIsPlan(l, sale))).reduce((a, l) => a + (Number(l.kind === 'fee' ? l.paid_value : l.value) || 0), 0);
     const base = Math.max(0, Math.min(rev, baseV));
     return { base, addon: Math.max(0, Math.round((rev - base) * 100) / 100) };
   }
   return { base: rev, addon: 0 };
+}
+// A ticket item that is part of the plan, not an add-on sale (per Isaac, Dec 14 2026). Two cases count as the plan:
+//   - the customer already had the item on an earlier plan (the sync marks the line prior_plan). A renewal writes
+//     the subscription again, so the old plan's items come across and look new;
+//   - the item went on the day the account was sold or before. On a renewal it came with the renewal; on a new
+//     account it is one sale ("an add on with a new account is upfront commission, not add on commission").
+// Only an item added on a later day, that was not on the earlier plan, is an upsell paid at the add-on rate. A plan
+// item's value stays in the row's revenue as plan revenue: it pays the rep's upfront rate (or sits inside the flat
+// renewal amount) and counts toward the backend like the rest of the sale, the same as a row on the sheet.
+function addonLineIsPlan(l, sale) {
+  if (!l || l.kind !== 'addon') return false;
+  if (l.prior_plan) return true;
+  const added = String(l.added_at || '').slice(0, 10), sold = String((sale && sale.sold_date) || '').slice(0, 10);
+  return !!added && !!sold && added <= sold;
 }
 // Inside Sales add-on pay for one row: add-on revenue × the flat upfront %.
 function getAddonCommission(repId, sale) {
@@ -277,7 +302,14 @@ function getAddonCommission(repId, sale) {
   }
   // Below Minimums halves whatever the rule would pay — the add-on slice included (per Isaac, Oct 6).
   const _bm = (sale && sale.audit_status === 'below_minimums') ? (Number(effectivePaySettings(repId).below_min_multiplier ?? 50) / 100) : 1;
-  return a * (Number(addonPayRules().office_rate) || 0) / 100 * _bm;
+  // The add-on rate rides the rep's own upfront rate (per Isaac, Dec 14 2026: "upsell rates are correct on the
+  // sheet", which pays the rep's Upfront % + the upsell modifier). office_rate is the rate at the standard upfront
+  // rate (10% at 7%), so a rep on 8.5% earns 11.5%.
+  const _ps = effectivePaySettings(repId);
+  const _std = (() => { const c = (_ps.contract_commissions || []).find(cc => /month/i.test(cc.name) && !/upsell|one\s*time/i.test(cc.name)); return c ? Number(c.rate) : 7; })();
+  const _prof = ((typeof state !== 'undefined' && state.allProfiles) || []).find(p => p.id === repId) || null;
+  const _bump = _prof && Number(_prof.upfront_commission_rate) > 0 ? Math.max(0, Number(_prof.upfront_commission_rate) * 100 - _std) : 0;
+  return a * ((Number(addonPayRules().office_rate) || 0) + _bump) / 100 * _bm;
 }
 // Where an add-on stands on the stay-on rule.
 function addOnDropped(a) { return !!a && a.streak_status !== 'locked' && (a.streak_status === 'broken' || a.streak_status === 'clawback' || !!a.removed_at); }
@@ -315,8 +347,11 @@ function addOnsBySubscription() {
 function getBackendAmount(sale) {
   const s = effectivePaySettings(sale && sale.rep_id);
   const rev = saleAddonSplit(sale).base;   // backend is earned on the base plan only — add-ons are upfront-only (Oct 2026)
-  // (PIF used to skip backend — the sheet's multi-year sums include PIF
-  // rows, so PIF earns 18/24-month backend like everything else now.)
+  // Paid in full: the whole commission is paid upfront and there is no backend (per Isaac, Dec 14 2026). The
+  // Commission Calculator leaves PIF rows out of every backend formula. An upsell row carries the flag too, and
+  // an add-on never had a backend.
+  if (sale?.paid_in_full) return 0;
+  if (isOneTimeSale(sale)) return 0;   // one-time services have no backend
   if (isRenewalSource(sale)) return rev * (Number(s.renewal_backend_rate) / 100);
   const m = Number(sale?.contract_months);
   if (m === 18) return rev * (Number(s.multi_year_rate_18) / 100);
@@ -420,8 +455,10 @@ function upfrontTierPayPct(pct, repId) {
 function subscriptionRevenueOf(sales) {
   return sales.reduce((a, s) => {
     if (isRenewalSource(s)) return a;   // (commercial rows COUNT — sheet's E:G sums include them)
+    if (s.paid_in_full) return a;       // paid in full has no backend, so no close-rate bonus (per Isaac, Dec 14 2026)
+    if (isOneTimeSale(s)) return a;     // nor has a one-time service
     const m = Number(s.contract_months);
-    if (s.paid_in_full || m === 12 || m === 18 || m === 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons
+    if (m === 12 || m === 18 || m === 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons
     return a;
   }, 0);
 }

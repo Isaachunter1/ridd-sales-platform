@@ -124,7 +124,48 @@ function repCloseRate(repOrId, rangeId) {
   if (!hit || !Number.isFinite(Number(hit.rate))) return null;
   return { rate: Number(hit.rate), sold: Number(hit.sold) || 0, qualified: Number(hit.qualified) || 0, name: hit.name || prof.full_name, window: S.window || null, pulledAt: S.pulled_at || null, lists: hit };
 }
-const repCloseRateValue = (repOrId) => { const r = repCloseRate(repOrId); return r ? r.rate : null; };
+// ── Loyalty reps: the backend bonus reads their SAVE rate, not a close rate (per Isaac, Dec 14 2026: "for loyalty
+// reps, lets pay out their backend on save rate instead of close rate. Same metrics. > 50% is 2%. 60% is 3%. Pull
+// this automatically from revhawk"). The rate is RevHawk's saves ÷ (saves + cancels), the same number the scorecard
+// shows, from app_settings.save_rates (the save job writes it by month). The tiers are the close-rate tiers.
+// Window: the months the backend run covers. Until the backend goes monthly that is this quarter to date; from then
+// on, the last full month. Saves and cancels are added across the months, then divided (not an average of rates).
+function _bonusRateMonths(now) {
+  const n = now || new Date(), ym = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  if (typeof backendIsMonthly === 'function' && backendIsMonthly(n)) {
+    const d = new Date(n.getFullYear(), n.getMonth() - 1, 1);
+    return { months: [ym(d)], label: d.toLocaleString('en-US', { month: 'long', year: 'numeric' }) };
+  }
+  const q0 = Math.floor(n.getMonth() / 3) * 3, months = [];
+  for (let m = q0; m <= n.getMonth(); m++) months.push(ym(new Date(n.getFullYear(), m, 1)));
+  return { months, label: 'Q' + (q0 / 3 + 1) + ' ' + n.getFullYear() + ' to date' };
+}
+function repSaveRate(repOrId, now) {
+  const prof = typeof repOrId === 'string' ? ((state.allProfiles || []).find(p => p.id === repOrId) || (state.profile && state.profile.id === repOrId ? state.profile : null)) : repOrId;
+  const S = _saveRatesStore();
+  if (!prof || !S || !S.months) return null;
+  const W = _bonusRateMonths(now);
+  let saves = 0, cancels = 0, seen = 0;
+  for (const m of W.months) {
+    const M = S.months[m]; if (!M || !M.reps) continue;
+    const k = _crMatchKey(M.reps, {}, prof.full_name), hit = k ? M.reps[k] : null;
+    if (!hit) continue;
+    saves += Number(hit.saves) || 0; cancels += Number(hit.cancels) || 0; seen++;
+  }
+  if (!seen || !(saves + cancels > 0)) return null;   // nothing on record in the window → no rate, and no bonus
+  return { kind: 'save', rate: Math.round(saves / (saves + cancels) * 10000) / 10000, sold: saves, qualified: saves + cancels, saves, cancels,
+    name: prof.full_name, window: { label: W.label, months: W.months }, pulledAt: S.pulled_at || null };
+}
+// The rate that picks a rep's backend bonus tier: a Loyalty rep's save rate, anyone else's Plaibook close rate.
+function repBonusRate(repOrId, now) {
+  const prof = typeof repOrId === 'string' ? ((state.allProfiles || []).find(p => p.id === repOrId) || (state.profile && state.profile.id === repOrId ? state.profile : null)) : repOrId;
+  if (prof && typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(prof)) return repSaveRate(prof, now);
+  const r = repCloseRate(prof || repOrId);
+  return r ? Object.assign({ kind: 'close' }, r) : null;
+}
+const repBonusRateIsSave = (repOrId) => { const prof = typeof repOrId === 'string' ? (state.allProfiles || []).find(p => p.id === repOrId) : repOrId; return !!prof && typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(prof); };
+// Used by every pay path (stub, pay run, commission view): the value of the rate above, or null = no bonus.
+const repCloseRateValue = (repOrId) => { const r = repBonusRate(repOrId); return r ? r.rate : null; };
 function closeRateLabel(repOrId) {
   const r = repCloseRate(repOrId);
   return r ? Math.round(r.rate * 1000) / 10 + '%' : 'No Close Rate';

@@ -2658,7 +2658,7 @@ function payrollRunStub(repId, sales, period, backendSales) {
     const rate = typeof repCloseRateValue === 'function' ? repCloseRateValue(prof) : null;   // Plaibook's close rate; null = No Close Rate → $0 (per Isaac, Nov 7)
     const subRev = subscriptionRevenueOf(lockedB);
     const tierPct = typeof closeRateTierPct === 'function' ? closeRateTierPct(rate, effectivePaySettings(repId)) : null;
-    closeBonus = { rate, subRev: Math.round(subRev * 100) / 100, tierPct, amount: Math.round(closeRateBonusFor(rate, subRev, repId) * 100) / 100 };
+    closeBonus = { rate, isSave: typeof repBonusRateIsSave === 'function' && repBonusRateIsSave(prof), subRev: Math.round(subRev * 100) / 100, tierPct, amount: Math.round(closeRateBonusFor(rate, subRev, repId) * 100) / 100 };
   }
   const backendPay = backendLines.reduce((a, l) => a + l.amount, 0) + (closeBonus ? closeBonus.amount : 0);
   const total = salesPay + backendPay + extras.reduce((a, x) => a + x[1], 0);
@@ -2749,8 +2749,8 @@ function paystubPdfBytes(x, period, saleById) {
       y += ROW; line(M, y, W - M, y, LINE, 0.4);
     }
     if (x.closeBonus) {
-      text('Close rate bonus', C.cust, y + 12, 8.5, 'F4');
-      text((x.closeBonus.rate == null ? 'No Close Rate (not in Plaibook)' : Math.round(x.closeBonus.rate * 100) + '% close rate') + ' -> ' + (x.closeBonus.tierPct == null ? '-' : x.closeBonus.tierPct + '%') + ' of subscription revenue', C.plan, y + 12, 8.5, 'F3', MUTED);
+      text(x.closeBonus.isSave ? 'Save rate bonus' : 'Close rate bonus', C.cust, y + 12, 8.5, 'F4');
+      text((x.closeBonus.isSave ? (x.closeBonus.rate == null ? 'No save rate (nothing from RevHawk)' : Math.round(x.closeBonus.rate * 100) + '% save rate') : x.closeBonus.rate == null ? 'No Close Rate (not in Plaibook)' : Math.round(x.closeBonus.rate * 100) + '% close rate') + ' -> ' + (x.closeBonus.tierPct == null ? '-' : x.closeBonus.tierPct + '%') + ' of subscription revenue', C.plan, y + 12, 8.5, 'F3', MUTED);
       text(money(x.closeBonus.subRev), C.rev, y + 12, 8.5, 'F3', INK, true);
       text(money(x.closeBonus.amount), C.pay, y + 12, 8.5, 'F4', INK, true);
       y += ROW; line(M, y, W - M, y, LINE, 0.4);
@@ -2881,8 +2881,8 @@ function payStubCard(x, period, saleById, opts = {}) {
               td(''),
               td(money(l.amount), 1, { fontWeight: '700', color: l.amount < 0 ? '#DC2626' : 'var(--text)' }), ...blank()); }),
             x.closeBonus ? el('tr', { class: 'border-t border-' },
-              td(el('div', {}, el('div', { style: { fontWeight: '700' } }, 'Close rate bonus'),
-                el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', whiteSpace: 'normal' } }, (x.closeBonus.rate == null ? 'No Close Rate (no Plaibook seat)' : Math.round(x.closeBonus.rate * 100) + '% close rate \u00b7 Plaibook') + ' \u2192 ' + (x.closeBonus.tierPct == null ? '\u2014' : x.closeBonus.tierPct + '%') + ' of locked subscription revenue'))),
+              td(el('div', {}, el('div', { style: { fontWeight: '700' } }, x.closeBonus.isSave ? 'Save rate bonus' : 'Close rate bonus'),
+                el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', whiteSpace: 'normal' } }, (x.closeBonus.isSave ? (x.closeBonus.rate == null ? 'No save rate (nothing from RevHawk)' : Math.round(x.closeBonus.rate * 100) + '% save rate \u00b7 RevHawk') : x.closeBonus.rate == null ? 'No Close Rate (no Plaibook seat)' : Math.round(x.closeBonus.rate * 100) + '% close rate \u00b7 Plaibook') + ' \u2192 ' + (x.closeBonus.tierPct == null ? '\u2014' : x.closeBonus.tierPct + '%') + ' of locked subscription revenue'))),
               td(''), td(''), td(''), td(money(x.closeBonus.subRev), 1), td(''), td(''), td(money(x.closeBonus.amount), 1, { fontWeight: '700' }), ...blank()) : null,
             el('tr', { class: 'border-t', style: { borderColor: 'var(--text)' } }, td('Backend pay', 0, { fontWeight: '700' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.backendPay), 1, { fontWeight: '800', color: x.backendPay < 0 ? '#DC2626' : 'var(--text)' }), ...blank()),
           ] : []),
@@ -3103,10 +3103,11 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
   // The sync writes contract_months = agreement length || 12, so a one-time service with no agreement length arrives
   // as 12 months and waited on a backend it does not have. Its service name says one-time, so go by that too (from
   // the Dec 12 review; per Isaac, Dec 12 2026: "yeah one time services can just go straight to history").
-  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && (!(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')))).map(s => s.id);
+  // Paid in full has no backend either (per Isaac, Dec 14 2026), so it goes straight to History the same way.
+  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && (!!s.paid_in_full || !(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')))).map(s => s.id);
   if (oneTime.length) {
     const { error: e2 } = await supabase.from('sales').update({ lock_status: 'lock', audit_2_at: now, backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', oneTime);
-    if (e2) toast('Paid, but one-time services did not move to History (' + e2.message + ')', 'warn');
+    if (e2) toast('Paid, but one-time and paid-in-full accounts did not move to History (' + e2.message + ')', 'warn');
   }
   for (const [rid, list, totals, inputs] of snaps) await recordPayRun('upfront', rid, period, list, totals, inputs);
   // (Slack: the PDF pay stub goes out from openPayrollRun after this — no separate text DM.)

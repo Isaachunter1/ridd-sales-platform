@@ -133,7 +133,7 @@ function viewPayLive() {
     noInitial.length ? ['+ ' + money(noInitialPay), n(noInitial) + ' with no initial yet', 'var(--text-muted)'] : null,
     (nsf.length || reAudit.length) ? [money(nsfPay + reAuditPay), n([...nsf, ...reAudit]) + ' on hold (NSF / re-audit)', '#DC2626'] : null,
     backend.length && B ? ['+ ' + money(B.pending), n(backend) + ' building backend · pays at the lock', '#3E5A3A'] : null,
-    B && !B.closeRateInfo && backend.length ? ['No Close Rate', 'no Plaibook seat · no close-rate bonus', '#DC2626'] : null,
+    B && !B.closeRateInfo && backend.length ? (B.rateIsSave ? ['No save rate', 'nothing from RevHawk · no bonus', '#DC2626'] : ['No Close Rate', 'no Plaibook seat · no close-rate bonus', '#DC2626']) : null,
   ].filter(Boolean);
   const hero = el('div', { class: 'card p-5 flex items-start gap-6 flex-wrap' },
     el('div', { class: 'min-w-0' },
