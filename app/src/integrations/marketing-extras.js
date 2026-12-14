@@ -466,12 +466,17 @@ function mkxPick(opts, cur, set, tip) {
   return el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', title: tip || '', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
     onchange: (e) => { set(e.target.value); mountApp(); } }, ...opts.map(([k, l]) => el('option', { value: k, selected: cur === k }, l)));
 }
+// One dropdown picks the table (per Isaac, Dec 14 2026: "we need to simplify the dropdowns. Its a bit confusing and
+// theres a bunch of options in there it gets convoluted"). It was two that overlapped: a table picker (All measures /
+// By office & channel / By month / By rep) and a rows picker (channels / offices / months / reps). Now one list: the
+// four row choices, then the two cross tables. Every table that was reachable still is.
 function mkxTableSwitch(cur) {
-  // By rep is its own choice (per Isaac, Nov 30); All measures is the old Channel metrics table, folded in (Dec 1).
-  const val = cur === 'month' && state._mklGridBy === 'rep' ? 'rep' : cur;
-  return mkxPick([['sum', 'All measures'], ['oc', 'By office & channel'], ['month', 'By month'], ['rep', 'By rep']], val, (k) => {
-    if (k === 'rep') { state._mkxTblView = 'month'; state._mklGridBy = 'rep'; state._mklGridMetric = null; }
-    else { state._mkxTblView = k; if (state._mklGridBy === 'rep') { state._mklGridBy = 'br'; state._mklGridMetric = null; } } }, 'Which table to show');
+  const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'ch';
+  const val = cur === 'oc' ? 'oc' : cur === 'month' ? 'trend' : by;
+  return mkxPick([['ch', 'By channel'], ['br', 'By office'], ['month', 'By month'], ['rep', 'By rep'], ['oc', 'Office × channel'], ['trend', 'Trend by month']], val, (k) => {
+    if (k === 'oc') state._mkxTblView = 'oc';
+    else if (k === 'trend') state._mkxTblView = 'month';
+    else { state._mkxTblView = 'sum'; state._mkxSumBy = k; } }, 'Which table to show');
 }
 
 // ── All measures (per Isaac, Dec 1 — Channel metrics folded into the table card: "the bottom one IS a more holistic
@@ -483,12 +488,11 @@ function mkxSummaryCard(ym, cur, RNG) {
   if (typeof mklMonth !== 'function' || !cur) return null;
   const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'ch';
   const viewSel = mkxTableSwitch('sum');
-  const rowsSel = mkxPick([['ch', 'Rows: channels'], ['br', 'Rows: offices'], ['month', 'Rows: months'], ['rep', 'Rows: reps']], by, (k) => { state._mkxSumBy = k; }, 'What each row is');
   let _sPhone = false; try { _sPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _sPhone = false; }
   // Desktop keeps the fuller Channel metrics table for channels; a phone gets the ranked list below for every kind of row.
-  if (by === 'ch' && !_sPhone) { let card = null; try { card = mkxPulseBlock(ym, cur, RNG, [viewSel, rowsSel]); } catch (e) { card = null; } if (card) return card; }
+  if (by === 'ch' && !_sPhone) { let card = null; try { card = mkxPulseBlock(ym, cur, RNG, [viewSel]); } catch (e) { card = null; } if (card) return card; }
   const year = Number(ym.slice(0, 4)), mi = Number(ym.slice(5, 7)) - 1, fixed = !!cur.range;
-  const span = state._mkxSumSpan === 'ytd' ? 'ytd' : 'month';
+  const span = state._mkxPulseSpan === 'ytd' ? 'ytd' : 'month';   // one Month / Year to date choice for every row kind
   const D = fixed || by === 'month' ? cur : span === 'ytd' && typeof mklRange === 'function' ? mklRange(year, mi, 0) : cur;
   if (!D) return null;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -563,8 +567,8 @@ function mkxSummaryCard(ym, cur, RNG) {
   const lbl = by === 'month' ? String(year) : fixed ? ((RNG && RNG.label) || 'range') : span === 'ytd' ? 'Jan\u2013' + MON[mi] + ' ' + year : new Date(year, mi, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, 'All measures by ' + what + ' \u00b7 ' + lbl), el('span', { class: 'ml-auto' }), viewSel, rowsSel,
-      by === 'month' || fixed ? null : mkxPick([['month', 'Month'], ['ytd', 'Year to date']], span, (k) => { state._mkxSumSpan = k; })),
+      el('h3', { class: 'text-base font-bold' }, what.charAt(0).toUpperCase() + what.slice(1) + ' metrics \u00b7 ' + lbl), el('span', { class: 'ml-auto' }), viewSel,
+      by === 'month' || fixed ? null : mkxPick([['month', 'Month'], ['ytd', 'Year to date']], span, (k) => { state._mkxPulseSpan = k; })),
     by !== 'rep' && !hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#A9441F' } }, 'QuickBooks spend has not loaded, so Spend, CAC $ and CAC % are blank.') : null,
     rows.length && _sPhone ? phoneList() :
     rows.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
