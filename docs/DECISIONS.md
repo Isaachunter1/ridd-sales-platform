@@ -3481,3 +3481,7 @@ Per Isaac ("honestly just get rid of the pricing tab for now on the app we dont 
 ## 2026-12-14 — Channel metrics: one dropdown picks the table
 
 Per Isaac: "on the channel metrics table, i think we need to simplify the dropdowns. Its a bit confusing and theres a bunch of options in there it gets convoluted." The card had a table picker (All measures / By office & channel / By month / By rep) and a rows picker (Rows: channels / offices / months / reps) that overlapped. They are now one list: By channel, By office, By month, By rep, Office × channel, Trend by month. Month / Year to date stays beside it and is now one choice shared by every row kind. Titles read "Channel metrics", "Office metrics", "Month metrics", "Rep metrics". No table was removed and no figure changed.
+
+## 2026-12-14 — Media Plan Pulse: projected on top, actual under it
+
+Per Isaac: "for current year, I think the best thing here is to still display the projected numbers cause thats what the media plan is trying to do, but then just like we have in the media plan table, display actuals there too." Once a year had started the four Pulse tiles switched to year-to-date actuals and the plan moved to hover text. Now the big figure is always the plan for the whole year (new revenue goal, marketing budget, ROAS, CAC % · cost per job, the same figures shown before the year starts), and a started year adds an "Actual" line under each with the year to date, coloured by pace against the plan to date (hover gives the pace). No figure is computed differently.
