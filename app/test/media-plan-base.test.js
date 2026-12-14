@@ -59,3 +59,9 @@ test('in fixed dollars a flat amount sets every month, and a line with no dollar
   const N = JSON.parse(JSON.stringify(PD.mkpToDollars(plan()))); N.mix[0].d = Array(12).fill(20000); N.mix.push({ n: 'Yelp', ch: 'Yelp', p: 0 }); delete N.mix[1].d;
   const C = PD.mkpCalc(N); assert.deepEqual(C.rows[0].m, Array(12).fill(20000)); assert.equal(sum(C.rows[1].m), 0); assert.equal(sum(C.rows[C.rows.length - 1].m), 0);
 });
+test('a curve a hair off 100% still adds up to the goal; one that is really off is left as typed', () => {
+  const p = plan({ target: 6000000 }); p.curve = p.curve.slice(); p.curve[11] -= 0.047;
+  near(sum(PD.mkpCalc(p).goal), 6000000, 0.01);
+  const q = plan({ target: 6000000 }); q.curve = q.curve.slice(); q.curve[11] -= 1;
+  near(sum(PD.mkpCalc(q).goal), 6000000 * 0.99, 1);
+});

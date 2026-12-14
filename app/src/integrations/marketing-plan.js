@@ -131,7 +131,11 @@ function mkpCalc(P, B, L, K) {
   if (!P) return null;
   B = B || null; L = L || null; K = K || null; if (mkpCalc._m && mkpCalc._m.P === P && mkpCalc._m.B === B && mkpCalc._m.L === L && mkpCalc._m.K === K) return mkpCalc._m.v;
   const n = (v) => Number(v) || 0, M = Array.from({ length: 12 }, (_, i) => i);
-  const curve = M.map(i => n((P.curve || [])[i]) / 100), curveSum = curve.reduce((a, b) => a + b, 0);
+  // A curve within 0.2 points of 100% is read as 100% (per Isaac, Dec 14 2026: a $6M goal showed $5,997,180 because the
+  // twelve shares, kept to a tenth of a point, added to 99.95%). Further off than that it is left as typed and the
+  // Seasonal curve card says so.
+  const curve0 = M.map(i => n((P.curve || [])[i]) / 100), curveSum0 = curve0.reduce((a, b) => a + b, 0), curveOk = curveSum0 > 0 && Math.abs(curveSum0 - 1) <= 0.002;
+  const curve = curveOk ? curve0.map(v => v / curveSum0) : curve0, curveSum = curveOk ? 1 : curveSum0;
   // Google Local Services is a percent of each month's media pool (per Isaac, Dec 1 — "back the $ by month into a %";
   // the dollars were estimates too). The month's media pool = (budget − fixed costs) × that month's share of the curve;
   // Local Services takes lsaPct[i] of it and the channels share the rest. A plan that only holds the old dollars by
