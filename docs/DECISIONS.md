@@ -3520,3 +3520,7 @@ Per Isaac: "can you have the year to date and date above and to the right of the
 ## 2026-12-14 — Settings → Users on a phone: the eye sits by the title, the search takes its row
 
 Per Isaac: "bump the eye up to the right of users, have user take up the rest of the white space on that row, and then make search all take the full row". On a phone the view-as eye is at the right end of the Users title row and the search box spans its row. Desktop is unchanged. Not run in a browser.
+
+## 2026-12-14 — Settings → Users on a phone: one line a person, tap to open (mockup B)
+
+Per Isaac, from the "Users on a phone" mockups: "we can go with option B i like the condensed button options". On a phone each person is one line (photo, name, access profile, a dot for active); a tap opens ID, user name, phone, status, tier and the Edit (or + Add to app) button. Same people, order, paging and actions as the table, which stays on desktop. The "+ Add to app" pre-fill moved into one function both layouts call.

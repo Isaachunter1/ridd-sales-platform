@@ -1347,14 +1347,16 @@ function adminReps() {
       el('td', { class: 'px-3 py-3 text-center' }, statusChip(false)),
       el('td', { class: 'px-3 py-3 text-right' },
         el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg font-bold transition hover:brightness-95 whitespace-nowrap', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
-          onclick: () => openUserEditor(null, {
-            // REAL first+last (matches CRM sold_by), never the nickname —
-            // a nickname profile can't match its own sales rows.
-            full_name: _frRealName(e).replace(/\b\w/g, c => c.toUpperCase()) || x.name,
-            email: e.email || '', phone: e.phone || '',
-            role: crmSellerIs('office_staff', e.type_label || '') ? 'rep_office' : crmSellerIs('technician', e.type_label || '') ? 'tech_pro' : 'rep_sales',
-            fieldroutes_employee_id: e.employee_id }) }, '+ Add to app')));
+          onclick: () => _addCrmUser(x) }, '+ Add to app')));
   };
+  // "+ Add to app" for a CRM-only person: the same pre-filled editor from the table row and the phone row.
+  function _addCrmUser(x) { const e = x.emp; openUserEditor(null, {
+    // REAL first+last (matches CRM sold_by), never the nickname —
+    // a nickname profile can't match its own sales rows.
+    full_name: _frRealName(e).replace(/\b\w/g, c => c.toUpperCase()) || x.name,
+    email: e.email || '', phone: e.phone || '',
+    role: crmSellerIs('office_staff', e.type_label || '') ? 'rep_office' : crmSellerIs('technician', e.type_label || '') ? 'tech_pro' : 'rep_sales',
+    fieldroutes_employee_id: e.employee_id }); }
 
   const th = (label, align, key) => key
     ? el('th', {
@@ -1364,6 +1366,35 @@ function adminReps() {
         onclick: () => { if (_us.key === key) { _us.asc = !_us.asc; } else { _us.key = key; _us.asc = true; } mountApp(); },
       }, label)
     : el('th', { class: (align || 'text-left') + ' px-3 py-3' }, label);
+  // ── Phones: one line a person, tap to open (per Isaac, Dec 14 2026, from the "Users on a phone" mockups: "we can go
+  // with option B i like the condensed button options"). Closed: photo, name, access profile, a dot for active. Open:
+  // ID, user name, phone, status, tier and the same Edit / + Add to app button. Same people, same order, same actions
+  // as the table; the table drew seven labelled lines for every person.
+  const _phKey = (x) => x.isApp ? 'p:' + x.profile.id : 'e:' + x.emp.employee_id;
+  const _phCell = (label, node) => el('div', { style: { minWidth: '0' } }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'text-[13px] font-semibold', style: { marginTop: '2px', overflowWrap: 'anywhere' } }, node == null || node === '' ? '—' : node));
+  const phRow = (x) => { const p = x.profile, e = x.isApp ? x.frEmp : x.emp, key = _phKey(x), open = state._adminUserOpen === key, active = x.isApp ? x.active : false;
+    const initials = x.isApp ? null : (e.fname || '?')[0] + (e.lname || '')[0];
+    const head = el('div', { 'data-user-row': key, role: 'button', tabindex: '0', 'aria-expanded': open ? 'true' : 'false', class: 'flex items-center', style: { gap: '10px', padding: '10px 12px', cursor: 'pointer', opacity: active ? '1' : '.7' },
+      onclick: () => { state._adminUserOpen = open ? null : key; mountApp(); } },
+      x.isApp ? clickableAvatar(p) : avatarNode(null, initials, 'w-9 h-9 text-[10px]'),
+      el('div', { style: { flex: '1 1 0', minWidth: '0' } },
+        el('div', { class: 'text-sm font-bold truncate' }, x.isApp ? p.full_name : x.name),
+        el('div', { class: 'text-[11px] text-muted- truncate' }, x.isApp ? roleLabelOf(p) : 'In CRM')),
+      el('span', { title: active ? 'Active' : 'Inactive', style: { width: '8px', height: '8px', borderRadius: '999px', flexShrink: '0', background: active ? 'var(--ok)' : 'var(--border-2)' } }),
+      el('span', { 'aria-hidden': 'true', class: 'text-[11px] text-muted-' }, open ? '▴' : '▾'));
+    const more = !open ? null : el('div', { 'data-user-open': key, style: { margin: '0 12px 12px 58px', padding: '10px 12px', background: 'var(--card-2)', borderRadius: 'var(--r-ctl)', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px 12px' } },
+      _phCell('ID', e ? el('span', { class: 'tabular-nums' }, String(e.employee_id || '—')) : null), _phCell('User name', e ? e.username : null),
+      _phCell('Phone', (p && p.phone) || (e ? e.phone : null)),
+      _phCell('Status', x.isApp ? el('button', { title: active ? 'Tap to deactivate' : 'Tap to activate (offers a reset-link email)', onclick: () => setProfileActive(p, !active) }, statusChip(active)) : statusChip(false)),
+      _phCell('Tier', repTierSelect(repKeyForPerson(x), mountApp)),
+      el('div', { class: 'flex items-end justify-end' }, x.isApp
+        ? el('button', { class: 'text-[12px] font-bold rounded-lg border', style: { padding: '7px 14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => openUserEditor(p) }, 'Edit')
+        : el('button', { class: 'text-[12px] font-bold rounded-lg whitespace-nowrap', style: { padding: '7px 12px', background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => _addCrmUser(x) }, '+ Add to app')));
+    return el('div', { style: { borderTop: '1px solid var(--border)' } }, head, more); };
+  if (_phoneU) host.append(el('div', { class: 'card overflow-hidden', 'data-users-phone': '1' },
+    (appPeople.length + rosterShown.length) === 0 ? el('div', { class: 'px-4 py-8 text-center text-xs text-muted- italic' }, q ? 'No ' + REP_TYPE_TAB_LABEL[typeTab] + ' match “' + state._adminUserSearch + '”.' : 'No ' + REP_TYPE_TAB_LABEL[typeTab] + ' in this view.') : null,
+    ...appPeople.map(phRow), ...rosterShown.map(phRow)));
+  else
   host.append(el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' },
     // Fixed column widths (per Isaac, Oct 16): Active, Inactive and All line up the same whatever the names are.
     (() => { if (!document.getElementById('users-tbl-css')) { const st = document.createElement('style'); st.id = 'users-tbl-css';
