@@ -285,30 +285,35 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       isRange ? null : tdR(budget ? el('div', { 'data-cm-proj': '1', class: 'font-semibold' }, fmt.usd0(budget))
         : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'set on Media Plan') : el('div', { class: 'font-semibold' }, '—'))),
       tdR(el('div', { 'data-cm-actual': '1', class: 'font-semibold', style: over ? { color: '#DC2626' } : {} }, c.spend ? fmt.usd0(c.spend) : '—')),
-      tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(fmt.int(c.s || 0) + ' sales' + (c.s && c.cv ? ' · ' + fmt.usd0(c.cv / c.s) + ' each' : ''))),
-      tdR(roasBar(c.spend > 0 && c.cv > 0 ? c.cv / c.spend : null, strong)),
+      // New sales, New revenue, ACV and ROAS each in a column of their own, ROAS as a number with no bar (per Isaac, Dec 14 2026).
+      tdR(el('div', { 'data-cm-sales': '1', class: 'font-semibold' }, fmt.int(c.s || 0))),
+      tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—')),
+      tdR(el('div', { 'data-cm-acv': '1', class: 'font-semibold' }, c.s > 0 && c.cv > 0 ? fmt.usd0(c.cv / c.s) : '—')),
+      tdR((() => { const x = c.spend > 0 && c.cv > 0 ? c.cv / c.spend : null, col = _roasCol(x); return el('div', { 'data-cm-roas': x == null ? '' : x.toFixed(2), class: strong ? 'font-black' : 'font-bold', title: x == null ? '' : x.toFixed(2) + 'x against the ' + _tgt.toFixed(2) + 'x target', style: col ? { color: col[0] } : {} }, x == null ? '—' : x.toFixed(2) + 'x'); })()),
       tdR(el('div', { class: 'font-black' }, cac != null ? fmt.usd0(cac) : '—')),
       tdR(el('div', { class: 'font-black' }, pctT(cacp(c))))); };
   // Agencies inside a channel (per Isaac, Dec 14 2026: ROR and Gravitate both run Facebook campaigns): one line each
   // under the channel, from the Pest AI tag. Spend is not split: QuickBooks holds the channel's spend as one figure.
-  const agLines = (r) => { const ag = r.c.ag || {}, ks = Object.keys(ag).sort((a, b) => (ag[b].leads - ag[a].leads) || a.localeCompare(b)); if (!ks.length) return [];
+  const agLines = (r) => { if (r.k !== 'Facebook') return [];   // the two agencies run Facebook campaigns; a stray tag on another channel's lead is not a line
+    const ag = r.c.ag || {}, ks = Object.keys(ag).sort((a, b) => (ag[b].leads - ag[a].leads) || a.localeCompare(b)); if (!ks.length) return [];
     const tg = ks.reduce((t, g) => { t.leads += ag[g].leads; t.s += ag[g].s; t.cv += ag[g].cv; return t; }, { leads: 0, s: 0, cv: 0 });
     const rest = { leads: Math.max(0, (r.c.leads || 0) - tg.leads), s: Math.max(0, (r.c.s || 0) - tg.s), cv: Math.max(0, (r.c.cv || 0) - tg.cv) };
     const one = (name, a, tip) => el('tr', { 'data-cm-agency': name, style: { borderTop: '1px dotted var(--border)' } },
       el('td', { class: 'px-3 py-1.5 whitespace-nowrap align-top font-semibold', title: tip, style: { paddingLeft: '28px', color: 'var(--text-muted)' } }, name,
         sub(fmt.int(a.leads) + ' leads' + (a.leads > 0 ? ' \u00b7 ' + (a.s / a.leads * 100).toFixed(0) + '% Lead \u2192 Booked' : ''))),
       isRange ? null : tdR('\u2014'), tdR('\u2014'),
-      tdR(el('div', { class: 'font-semibold' }, a.cv ? fmt.usd0(a.cv) : '\u2014'), sub(fmt.int(a.s) + ' sales' + (a.s && a.cv ? ' \u00b7 ' + fmt.usd0(a.cv / a.s) + ' each' : ''))),
+      tdR(el('div', { class: 'font-semibold' }, fmt.int(a.s))), tdR(el('div', { class: 'font-semibold' }, a.cv ? fmt.usd0(a.cv) : '\u2014')), tdR(el('div', { class: 'font-semibold' }, a.s > 0 && a.cv > 0 ? fmt.usd0(a.cv / a.s) : '\u2014')),
       tdR('\u2014'), tdR('\u2014'), tdR('\u2014'));
     return [...ks.map(g => one(g, ag[g], r.k + ' leads tagged ' + g + ' in Pest AI, and the ' + r.k + ' sales linked to one of those leads')),
       rest.leads || rest.s ? one('No agency tag', rest, r.k + ' leads with neither tag, and ' + r.k + ' sales not linked to a tagged lead') : null].filter(Boolean); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
-    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '860px' } },
+    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '940px' } },
       el('thead', {}, el('tr', {}, th('Channel', 'Pest AI leads, Lead → Booked (new sales ÷ all leads) and spend ÷ leads sit under the name'), isRange ? null : thR('Projected spend', 'This channel’s budget for the month on the Media Plan'), thR('Actual spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : '. Red = over the projected spend')),
-        thR('New revenue', 'Contract value of the new sales, from FieldRoutes. New sales = initial appointment scheduled or done, by the FieldRoutes source (last touch)'),
-        thR('ROAS · line = ' + _tgt.toFixed(2) + 'x target', 'New revenue ÷ spend, on a 0 to ' + Math.max(4, _tgt * 1.6).toFixed(0) + 'x scale. The line is the Media Plan target. Green = at or above it, amber = within 20% of it, red = below'),
+        thR('New sales', 'Booked jobs: initial appointment scheduled or done, from FieldRoutes, by source (last touch)'),
+        thR('New revenue', 'Contract value of the new sales, from FieldRoutes'), thR('ACV', 'New revenue \u00f7 new sales'),
+        thR('ROAS', 'New revenue \u00f7 spend. Green = at or above the Media Plan\u2019s ' + _tgt.toFixed(2) + 'x target, amber = within 20% of it, red = below'),
         thR('Cost per job', 'Marketing spend ÷ new sales'), thR('Marketing CAC %', 'Marketing spend ÷ new revenue'))),
       el('tbody', {}, ...rows.flatMap(r => [line(r.k, r.c, r.budget, r, false), ...agLines(r)]), line('RIDD · these channels', T, isRange ? null : T.budget || null, null, true)))));
 }
