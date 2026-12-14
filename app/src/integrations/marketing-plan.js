@@ -932,8 +932,8 @@ function mktgPlanView() {
       ...(() => { const V = C.total.map((t, k) => t - (C.fee[k] || 0)), a = started ? actOf(paidKeys, false) : null;
         return cgroup('Total variable costs', null, null, [{ label: actMode ? 'plan' : '', vals: V, both: true }, ...(a ? [{ label: 'Actual', vals: a, act: true }, { label: 'Difference', vals: a.map((v, k) => v == null ? null : v - V[k] * part[k]), act: true, diff: V }] : [])],
           { strong: true, band: true, tip: 'Google Local Services plus every channel in the plan' }); })(),
-      // Placed = every line above, fixed and variable; Left to place = the month's budget less that (per Isaac, Dec 10 2026).
-      ...(actMode ? [] : cgroup('Placed', null, null, [{ label: '', vals: C.total }], { strong: true, band: true, blank: true, tip: 'Fixed costs plus every channel, month by month' })),
+      // Total spend (was "Placed" until Dec 14 2026, per Isaac) = every line above, fixed and variable; Left to place = the month's budget less that (per Isaac, Dec 10 2026).
+      ...(actMode ? [] : cgroup('Total spend', null, null, [{ label: '', vals: C.total }], { strong: true, band: true, blank: true, tip: 'Fixed costs plus every channel, month by month' })),
       ...cgroup(over ? 'Over budget' : 'Left to place', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, tip: 'What the channels have not taken, month by month' }),   // one row (per Isaac, Dec 9); the Pool used row is gone
       started && otherKeys.length ? cgroup('Not in the plan', null, null, [{ label: 'actual', vals: actOf(otherKeys, false), act: true }, { label: 'Actual revenue', vals: actOf(otherKeys, true), act: true, rev: true }], { indent: true, tip: otherTip }) : [],
       ].flat();
@@ -1001,7 +1001,7 @@ function mktgPlanView() {
       el('div', { class: 'text-[11px]', style: { opacity: dark ? '.8' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, sub2));
     const tiles = el('div', { 'data-mkp-tiles': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '2px 16px 12px' } },
       tileB('Budget', usd(bud), 'for ' + MON[i] + ' · goal ' + usd(C.goal[i]), true),
-      tileB('Placed', usd(placed), left < -0.5 ? usd(-left) + ' over budget' : usd(left) + ' left to place', false, left < -0.5 ? '#DC2626' : undefined),
+      tileB('Total spend', usd(placed), left < -0.5 ? usd(-left) + ' over budget' : usd(left) + ' left to place', false, left < -0.5 ? '#DC2626' : undefined),
       tileB('It buys', jobsT > 0 ? int(jobsT) + ' jobs' : '—', jobsT > 0 ? usd(revT) + ' new revenue at ' + usd(acv) + ' a job' : 'fills in once the channels have a cost per job'),
       tileB('Blended cost / job', blended != null ? usd(blended) : '—', _cpjTarget != null ? 'target ' + usd(_cpjTarget) : '', false, colOf(blended)));
     // Fill and reset. One save each.
@@ -1066,7 +1066,7 @@ function mktgPlanView() {
     return el('div', { 'data-mkp-phcal': i == null ? 'year' : String(i) }, phBody(
       phTiles(phTile('Budget', usd(bud), i != null ? 'goal ' + usd(C.goal[i]) : 'goal ' + usd(sum(C.goal))),
         phTile(left < -0.5 ? 'Over budget' : 'Left to place', usd(Math.abs(left)), bud > 0 ? Math.round(Math.abs(left) / bud * 100) + '% ' + (left < -0.5 ? 'over' : 'unplaced') : '', left < -0.5 ? '#DC2626' : '#5F6C5B')),
-      ...rows, phRow('Fixed costs', usd(fee)), phRow('Placed in ' + phLbl, usd(placed), { total: true }), btns)); })();
+      ...rows, phRow('Fixed costs', usd(fee)), phRow('Total spend \u00b7 ' + phLbl, usd(placed), { total: true }), btns)); })();
   const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || cTable(heads.filter((_, k) => k !== 1), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [1]), [190, 94, 70]));   // the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
   // 1 · Revenue plan
