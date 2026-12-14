@@ -3739,3 +3739,7 @@ Per Isaac ("google local services can also have an x. I also dont love having th
 ## 2026-12-14 — Pulse gains Booked jobs; the ROAS box leaves the Media Plan
 
 Per Isaac ("Since we have ROAS up above you can get rid of ROAS in the media plan. On the Pulse, add the amount of booked jobs we should complete"). The Media Plan box no longer shows ROAS (the Pulse tile does; it still follows the spend percent). The Pulse has a Booked jobs tile after New revenue: the new-revenue goal ÷ the contract value for the year, and once the year has started the actual new sales under it, paced against the jobs needed to date.
+
+## 2026-12-14 — Seasonal curve card: goal row not bold, rule under the curve, "CAC $"
+
+Per Isaac. On the Seasonal curve card the New-revenue goal row is no longer bold, a heavy rule sits under the Seasonal curve row (the curve dictates every line below it), and "Total acquisition cost" is labelled "CAC $". The figure is unchanged: the year's marketing budget + wages + incentives. Note that "CAC $" on the Month metrics table means cost per booking, a different figure with the same label.

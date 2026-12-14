@@ -1084,7 +1084,7 @@ function mktgPlanView() {
     phRow('New-revenue goal', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
     Math.abs(phPk(C.left)) > 0.5 ? phRow('Left to place', (phPk(C.left) < 0 ? '\u2212' : '') + usd(Math.abs(phPk(C.left)))) : null,
-    canEdit ? phRow('Total acquisition cost', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
+    canEdit ? phRow('CAC $', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
     canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
     // ones are taken out and their width goes to the names.
@@ -1094,7 +1094,8 @@ function mktgPlanView() {
       // The year's goals in one place (per Isaac, Dec 9: "move the totals rows ... under the seasonal curve table so we
       // can see total new revenue goal, spend goal, wages goal, incentives goal there"). Wages and incentives are the
       // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
-      ...cgroup('New-revenue goal', null, null, [{ label: '', vals: C.goal }], { strong: true, blank: true }),
+      // Not bold, and a heavy rule above it (per Isaac, Dec 14 2026): the curve dictates every line under it.
+      ...(() => { const r = cgroup('New-revenue goal', null, null, [{ label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
       ...cgroup('Marketing spend', null, null, [{ label: '', vals: C.total }], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
@@ -1112,7 +1113,7 @@ function mktgPlanView() {
           // the channels are given, not the whole budget; the difference is the calendar's Left over.)
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
-          return [...cgroup('Total acquisition cost', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'The marketing budget (placed + left to place) + wages + incentives' }),
+          return [...cgroup('CAC $', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'The marketing budget (placed + left to place) + wages + incentives' }),
             ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, band: true, blank: true, tip: 'Total acquisition cost \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [300, 132])));
 
   // 3 · What the spend buys
