@@ -45,3 +45,7 @@ test('the Renewals check\'s own rows are included once, Office Staff and recent 
   const out = rowsFn(m)([old({}), sub({ subscription_id: 'new', sold_date: day(10) })]);
   assert.deepStrictEqual(out.map(r => r.subscription_id).sort(), ['m1', 'new']);
 });
+test('a new Sentricon plan is never held, even beside a cancelled old plan', () => {
+  assert.strictEqual(rowsFn([])([old({ subscription: 'Sentricon Florida - Retreat' }), sub({ subscription_id: 'new', sold_date: day(10), subscription: 'Sentricon Florida - Retreat', subscription_source: 'Organic' })]).length, 0);
+  assert.strictEqual(rowsFn([sub({ subscription_id: 'm3', customer_id: 'c7', sold_date: day(5), subscription: 'Sentricon - Retreat', _flagReason: 'x' })])([]).length, 0);
+});

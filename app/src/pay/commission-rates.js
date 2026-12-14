@@ -220,7 +220,9 @@ function renewalFlatFor(sale, s) {
   const m = Number(sale?.contract_months);
   if (m === 12) return Number(flat.m12 || 0);
   if (m === 18) return Number(flat.m18 || 0);
-  if (m === 24) return Number(flat.m24 || 0);
+  // Longer than 24 months pays as 24 months (per Isaac, Dec 14 2026: "sales reps CAN do longer than 24 months, but
+  // anything longer than 24 months only receives 24 month pay"). A 36-month renewal used to pay $0.
+  if (m >= 24) return Number(flat.m24 || 0);
   return 0;
 }
 
@@ -355,7 +357,7 @@ function getBackendAmount(sale) {
   if (isRenewalSource(sale)) return rev * (Number(s.renewal_backend_rate) / 100);
   const m = Number(sale?.contract_months);
   if (m === 18) return rev * (Number(s.multi_year_rate_18) / 100);
-  if (m === 24) return rev * (Number(s.multi_year_rate_24) / 100);
+  if (m >= 24) return rev * (Number(s.multi_year_rate_24) / 100);   // longer than 24 months pays the 24-month rate
   return 0;
 }
 
@@ -410,7 +412,15 @@ function _isUpsellContract(sale) {
 // (A failed-audit account is held out of staging for review, so a staged-only
 // pool quietly left it out and inflated the %.) Pre-service cancels are out.
 // The numerator stays the FieldRoutes Passed Audit flag (upfront_collected).
+// Dec 14 2026 (per Isaac: "lets release the audit flag actually. just do the $39 initial for now"): the pool is now the
+// accounts being PAID, not every account sold in the period. An account is payable once $39 has been paid, so one
+// sold two days ago that has not been charged yet is simply not on the stub; counting it as "not passed" docked reps
+// to 85% for sales that were only waiting on their first charge (found reconciling against the sheet, which works
+// the tier out over the accounts it is paying). Returning nothing here makes every caller use the stub's own list.
+// Set adminRules.auditPoolBySold to bring the sold-in-period pool back along with the audit flag.
 function passedAuditPool(repId, period) {
+  const _r = (typeof _adminRules === 'function') ? _adminRules() : null;
+  if (!(_r && _r.auditPoolBySold)) return [];
   if (!period) return [];
   return (state.allSales || []).filter(s => {
     if (String(s.rep_id) !== String(repId) || s.audit_status === 'cancelled') return false;
@@ -461,7 +471,7 @@ function subscriptionRevenueOf(sales) {
     if (s.paid_in_full) return a;       // paid in full has no backend, so no close-rate bonus (per Isaac, Dec 14 2026)
     if (isOneTimeSale(s)) return a;     // nor has a one-time service
     const m = Number(s.contract_months);
-    if (m === 12 || m === 18 || m === 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons
+    if (m === 12 || m === 18 || m >= 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons
     return a;
   }, 0);
 }

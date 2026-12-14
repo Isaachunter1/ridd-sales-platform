@@ -3634,3 +3634,26 @@ Found reconciling the Commission Calculator against the Commissions page: renewa
 - **Pay checks on the Commissions tab** (per Isaac: "pull those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is where the auditors will work out of"). `payAuditTasksCard()` shows Auditing's pay tasks on Commissions → Office Staff for admins and auditors: add-ons, the new renewal task, renewal source, seller type, service fees, passed audit, term. Same rows and Review tables as Auditing; `auditTasksCard` takes a filter and a title.
 - Tests: `server/test/stage-rules.test.js` (rewritten for the $39 line), `app/test/renewal-gate.test.js` (6).
 - NOT checked in a browser or against live data. Needs Isaac: review (`server/`, `netlify/`) and merge.
+
+## 2026-12-14 — A sale's rep follows FieldRoutes' Sold By until it is paid
+
+Customer #186263 (subscription 198510) is Mckay Hansen's in FieldRoutes (Sold By), added by Andrew Peterson. The app had it on Andrew's stub: the sale row took its rep when it was first read and never looked again, the same fault as the source (entry above). Per Isaac: "186263 was sold by mckay you can see he is the sales rep on the subscription".
+
+- `netlify/functions/revhawk-sync-background.js`: in the same pass, an unpaid sale tied to that exact subscription moves to the FieldRoutes Sold By when that person has an app account (any of their per-office FieldRoutes ids). Upsell rows are left alone (their credit is the add-on's Commission To). A rep changed by hand in the app is overwritten by FieldRoutes on the next sync: FieldRoutes is the record.
+- Not run against live data. Needs Isaac: review (`netlify/`) and merge.
+
+## 2026-12-14 — Office Staff: a term longer than 24 months pays as 24 months
+
+Per Isaac: "sales reps CAN do longer than 24 months, but anything longer than 24 months only receives 24 month pay". A 36-month renewal paid $0 upfront (no 36-month amount), no multi-year backend and no close-rate bonus. Now any term of 24 months or more uses the 24-month renewal amount, the 24-month backend rate and counts toward the close-rate bonus. `app/src/pay/commission-rates.js`, `app/src/pay/pay.js`; test added to `app/test/office-pay-rules.test.js`.
+
+## 2026-12-14 — Renewal gate: Sentricon is never held
+
+Per Isaac: "115413 is a sentricon account that should be payable". The gate flagged it because the customer's 2025 Sentricon and package plans were cancelled two weeks before a new Sentricon plan was sold under Organic. A new Sentricon plan is now left out of the gate whatever closed beside it (`renewalPaidAsNewRows`); it pays as a new account. This also releases the Sentricon plan on #138656. Test added to `app/test/renewal-gate.test.js`.
+
+## 2026-12-14 — Office Staff upfront tier is worked out over the accounts being paid
+
+Full reconciliation against the Commission Calculator, after the $39 rule went live: 63 of the 117 accounts both sides were paying differed only by the tier (57 at 85%, 6 at 95%; the sheet had every rep at 100%). The Passed Audit % pool was every account the rep SOLD in the pay period, so accounts sold in the last few days and not charged yet counted as "not passed". The pool is now the accounts on the stub (`passedAuditPool` returns nothing unless `adminRules.auditPoolBySold` is set, so callers use the stub's list; the Pay tab does the same when it has staged accounts). The sheet works the tier out the same way.
+
+## 2026-12-14 — Media calendar holds fixed dollars by month, not a percent share
+
+Per Isaac ("id rather do fixed dollar amounts month over month instead of the % share that we have in the second column"). Every line of the Media calendar (Google Local Services and each channel) now carries its twelve months as dollars (`fix: 'dollars'`, `mix[].d`, `lsaD`). The second column is "Per month": typing an amount sets every month to it; a month is still typed in its own cell; when the months differ the box is empty and shows their average. A saved plan is restated dollar for dollar when the page shows it (`mkpToDollars`) and stored that way on the next change, so no number moves on the switch. What changes afterwards: a channel's dollars no longer follow the goal, the spend ratio or the seasonal curve; raising the goal only raises what is left to place. "Back to curve" and "Back to the plan's shares" are gone, since there is no share to go back to. Plans not yet restated are read as before.

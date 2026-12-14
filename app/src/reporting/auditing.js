@@ -1185,7 +1185,9 @@ function renewalPaidAsNewRows(rows) {
   const since = Date.now() - 120 * DAY, out = new Map();
   const isRen = (r) => typeof reportingSourceClass === 'function' ? reportingSourceClass(r.subscription_source) === 'renewal' : /^renewal/i.test(String(r.subscription_source || ''));
   const office = (r) => String(r.sold_by_type || '').trim() === 'Office Staff';
-  const add = (n, why) => { const k = String(n.subscription_id); if (!out.has(k)) out.set(k, { ...n, _flagReason: why }); };
+  // Sentricon is never held (per Isaac, Dec 14 2026: "115413 is a sentricon account that should be payable"). A new
+  // Sentricon plan on a customer whose old plans just closed is a sale in its own right, paid as a new account.
+  const add = (n, why) => { if (/sentricon/i.test(String(n.subscription || ''))) return; const k = String(n.subscription_id); if (!out.has(k)) out.set(k, { ...n, _flagReason: why }); };
   try { for (const n of (typeof renewalMisSourcedRows === 'function' ? renewalMisSourcedRows(rows) : [])) if (office(n) && tt(n.sold_date) >= since && !n.subscription_date_canceled) add(n, n._flagReason); } catch (e) { console.warn('[auditing] renewal-source rows skipped', e); }
   const byCust = new Map();
   for (const r of rows || []) { if (!r.customer_id) continue; (byCust.get(r.customer_id) || byCust.set(r.customer_id, []).get(r.customer_id)).push(r); }

@@ -86,7 +86,7 @@ function viewPayClassic() {
   // Charge-upfront tier (sheet O29-O31): the share of this period's staged
   // accounts where payment was collected upfront sets a multiplier on the
   // WHOLE upfront commission (100 / 95 / 90 / 85%).
-  const upfrontPct  = upfrontCollectedPct(_pv ? [...servicedStaged, ...belowStaged] : periodSales.filter(s => s.audit_status !== 'cancelled'));   // Passed Audit %: every account sold this period (passed / failed / no flag)
+  const upfrontPct  = upfrontCollectedPct((_pv || servicedStaged.length + belowStaged.length) ? [...servicedStaged, ...belowStaged] : periodSales.filter(s => s.audit_status !== 'cancelled'));   // Passed Audit %: every account sold this period (passed / failed / no flag)
   const upfrontMult = upfrontTierPayPct(upfrontPct, repId);
   const salesPay   = sumUpfrontPay(repId, servicedStaged, upfrontMult);  // base commission × upfront tier + flat add-on pay
   const belowPay   = sumUpfrontPay(repId, belowStaged, upfrontMult);     // half commission × upfront tier + flat add-on pay
@@ -235,7 +235,7 @@ function viewPayClassic() {
     for (const t of tiers) if (upfrontPct * 100 >= Number(t.min)) return Number(t.min) > 0 ? Number(t.min) + '% +' : '< ' + (tiers[tiers.length - 2] ? Number(tiers[tiers.length - 2].min) : 35) + '%';
     return '—';
   })();
-  const hasSub = (x) => { const m = Number(x.contract_months); return !!x.paid_in_full || m === 12 || m === 18 || m === 24; };
+  const hasSub = (x) => { const m = Number(x.contract_months); return !!x.paid_in_full || m === 12 || m === 18 || m >= 24; };
   const eligibleBackendRevPeriod = servicedStaged.filter(x => hasBackend(x) || (!isRenewalSource(x) && hasSub(x))).reduce((a, x) => a + Number(x.revenue_amount || 0), 0);
   const otherPayTotal = upfrontTotal - upfrontSalesPay;
   // Cancels clawback: quarter sales cancelled after they'd been paid out —
@@ -473,7 +473,7 @@ function paySourceBreakdown(repId, salesByStatus) {
     if (/upsell.*office/i.test(ctName)) return 'upsellOffice';
     const m = Number(s.contract_months);
     if (m === 18) return 'm18';
-    if (m === 24) return 'm24';
+    if (m >= 24) return 'm24';   // longer terms pay as 24 months (Dec 14 2026)
     if (!m)       return 'ots';
     return 'm12';
   };

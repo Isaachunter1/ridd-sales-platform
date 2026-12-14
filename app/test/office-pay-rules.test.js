@@ -55,7 +55,10 @@ test('a line with no date keeps the old behaviour', () => {
 test('paid-in-full renewal pays the PIF amount whatever the term', () => {
   assert.strictEqual(api.renewalFlatFor({ paid_in_full: true, contract_months: 18 }, S), 35);
   assert.strictEqual(api.renewalFlatFor({ paid_in_full: false, contract_months: 18 }, S), 25);
-  assert.strictEqual(api.renewalFlatFor({ paid_in_full: false, contract_months: 36 }, S), 0);
+  assert.strictEqual(api.renewalFlatFor({ paid_in_full: false, contract_months: 36 }, S), 30);   // longer than 24 months pays as 24
+  assert.strictEqual(api.renewalFlatFor({ paid_in_full: false, contract_months: 6 }, S), 0);
+  assert.strictEqual(api.getBackendAmount({ contract_months: 36, revenue_amount: 1000 }), 30);
+  assert.strictEqual(api.subscriptionRevenueOf([{ contract_months: 36, revenue_amount: 900 }]), 900);
 });
 test('paid in full has no backend and no close-rate revenue', () => {
   assert.strictEqual(api.getBackendAmount({ paid_in_full: true, contract_months: 24, revenue_amount: 1000 }), 0);
