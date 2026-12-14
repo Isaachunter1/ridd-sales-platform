@@ -3743,3 +3743,7 @@ Per Isaac ("Since we have ROAS up above you can get rid of ROAS in the media pla
 ## 2026-12-14 — Seasonal curve card: goal row not bold, rule under the curve, "CAC $"
 
 Per Isaac. On the Seasonal curve card the New-revenue goal row is no longer bold, a heavy rule sits under the Seasonal curve row (the curve dictates every line below it), and "Total acquisition cost" is labelled "CAC $". The figure is unchanged: the year's marketing budget + wages + incentives. Note that "CAC $" on the Month metrics table means cost per booking, a different figure with the same label.
+
+## 2026-12-14 — Media Plan labels: Total spend, Left to spend, Total CAC $
+
+Per Isaac. Labels only, no figure changed. "Placed" → "Total spend" (Media calendar row, month tile, phone). The Seasonal curve card's "Marketing spend" row is the same figure and is now "Total spend" too. "Left to place" → "Left to spend" everywhere it shows. "Total acquisition cost" / "CAC $" → "Total CAC $" on the Seasonal curve card and the Wages & incentives table, so it is not confused with the per-booking "CAC $" on Month metrics.
