@@ -277,7 +277,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   // just change cost per sale to cost per job and then its marketing spend / revenue"). Six columns: Channel (leads and
   // close % under the name), Spend (bar of the budget used), New revenue (sales under it), ROAS (a bar on a 0 to 4x scale
   // with the Media Plan's target drawn on it), Cost per job, Marketing spend ÷ revenue. Best ROAS first.
-  const _tgt = (() => { try { const P = typeof mkpPlan === 'function' ? mkpPlan(Number(ym.slice(0, 4))) : null; return P && Number(P.roas) > 0 ? Number(P.roas) : 2.5; } catch (e) { return 2.5; } })();
+  const _tgt = (() => { try { const P = typeof mkpPlan === 'function' ? mkpPlan(Number(ym.slice(0, 4))) : null; return P && typeof mkpRoasOf === 'function' ? mkpRoasOf(P) : 2.5; } catch (e) { return 2.5; } })();
   const _roasCol = (x) => x == null ? null : x >= _tgt ? ['#5F6C5B', 'rgba(95,108,91,.22)'] : x >= _tgt * 0.8 ? ['#A9441F', 'rgba(169,68,31,.22)'] : ['#DC2626', 'rgba(220,38,38,.2)'];
   const roasBar = (x, strong) => { if (x == null) return el('div', { class: 'font-black' }, '—');
     const SC = Math.max(4, _tgt * 1.6), w = Math.max(0, Math.min(100, x / SC * 100)), tk = Math.min(100, _tgt / SC * 100), col = _roasCol(x);

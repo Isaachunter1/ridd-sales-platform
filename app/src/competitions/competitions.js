@@ -954,7 +954,7 @@ function officeCompExpectedRevenue(fromIso, toIso) {
     let P = null, C = null; try { P = mkpPlan(d.getFullYear()); C = P ? mkpCalc(P) : null; } catch (e) { C = null; }
     if (!P || !C || !Array.isArray(C.mediaM)) return null;
     spend += (Number(C.mediaM[d.getMonth()]) || 0) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    if (roas == null) roas = Number(P.roas) > 0 ? Number(P.roas) : 2.5; }
+    if (roas == null) roas = typeof mkpRoasOf === 'function' ? mkpRoasOf(P) : (Number(P.roas) > 0 ? Number(P.roas) : 2.5); }
   return spend > 0 ? { expected: spend * roas, spend, roas } : null;
 }
 // Inside Sales climbs toward the expected revenue: the tiers are shares of it, 100% being the goal. Dollar tiers are

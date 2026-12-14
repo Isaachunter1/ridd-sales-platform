@@ -81,3 +81,18 @@ test('rounding: a month that would go over is stepped back under, and with no sh
   R.lsaD.forEach((v, k) => near(v, C0.lsa[k]));
   for (let k = 0; k < 12; k++) assert.ok(sum(R.d.map(m => m[k])) + R.lsaD[k] <= C0.mediaM[k] + 0.5, 'month ' + k);
 });
+
+// ROAS follows the spend percent; Fit to budget (per Isaac, Dec 14 2026).
+const PF = new Function(src.slice(i, j) + ';return { mkpCalc, mkpToDollars, mkpFitPlan, mkpRoasOf, MKP_DEFAULT_2027 };')();
+test('the plan\'s ROAS is 1 over its spend percent, whatever ROAS was saved', () => {
+  near(PF.mkpRoasOf({ ratio: 0.45, roas: 2.5 }), 1 / 0.45, 1e-9); near(PF.mkpRoasOf({ ratio: 0.4 }), 2.5, 1e-9);
+  assert.equal(PF.mkpRoasOf({ roas: 3 }), 3); assert.equal(PF.mkpRoasOf({}), 2.5);
+});
+test('fit to budget: after the goal moves, every month is placed to within the rounding, never over, shares kept', () => {
+  const F = JSON.parse(JSON.stringify(PF.mkpToDollars(plan()))); F.target = F.target * 1.5;   // dollars stay put, budget grows
+  const before = PF.mkpCalc(F), R = PF.mkpFitPlan(F, 500);
+  assert.ok(before.leftYear > 100000);
+  R.lsaD.forEach((v, k) => near(v, before.lsa[k]));                               // Local Services untouched
+  for (let k = 0; k < 12; k++) { const cap = before.mediaM[k] - before.lsa[k], tot = sum(R.d.map(m => m[k])); assert.ok(tot <= cap + 0.5 && cap - tot < 500 * R.d.length, 'month ' + k); }
+  const a = before.rows[0].m[6] / sum(before.rows.map(r => r.m[6])), b = R.d[0][6] / sum(R.d.map(m => m[6])); near(a, b, 0.01);
+});

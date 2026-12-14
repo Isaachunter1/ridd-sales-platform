@@ -276,6 +276,21 @@ function mkpToDollars(P) {
   N.lsaD = C.lsa.map(c2); N.mix = (N.mix || []).map((r, j) => Object.assign({}, r, { d: C.rows[j].m.map(c2) }));
   N.fix = 'dollars'; _mkpFixMemo.set(P, N); return N;
 }
+// The plan's ROAS follows its spend percent (per Isaac, Dec 14 2026: "make it follow the Spend %"): new revenue \u00f7
+// marketing spend = 1 \u00f7 the Marketing spend \u00f7 new revenue lever (45% is 2.22x). It is no longer typed, so the two
+// cannot disagree. A plan with no spend percent falls back to the ROAS it has saved, then 2.5x.
+function mkpRoasOf(P) { const r = Number(P && P.ratio); return r > 0 ? 1 / r : (Number(P && P.roas) > 0 ? Number(P.roas) : 2.5); }
+// Fit to budget (per Isaac, Dec 14 2026): after the goal or the spend percent moves, scale every channel's months so
+// each month's channels take exactly that month's media pool less Google Local Services (which is left as it is),
+// then round to `step` without going over (mkpRoundPlan). Each channel keeps its share of the month. A month with
+// nothing on any channel is left empty. Returns { lsaD, d }. Pure.
+function mkpFitPlan(P, step) {
+  const F = mkpToDollars(P), C = mkpCalc(F); if (!C) return null;
+  const N = JSON.parse(JSON.stringify(F)), cur = Array.from({ length: 12 }, (_, i) => C.rows.reduce((a, r) => a + r.m[i], 0));
+  (N.mix || []).forEach((t, j) => { t.d = C.rows[j].m.map((v, i) => { const cap = C.mediaM[i] - C.lsa[i]; return cap <= 0 ? 0 : cur[i] > 0 ? v * cap / cur[i] : v; }); });
+  N.lsaD = C.lsa.slice(); N.fix = 'dollars';
+  return mkpRoundPlan(N, step || 500, null);
+}
 // Google Local Services by month from the RIDD 2027 Media & Spend Calendar sheet (the dollars the plan was first built on).
 const MKP_LSA_SHEET_2027 = [12708, 12263, 22565, 46428, 52655, 71550, 105217, 91744, 64054, 53375, 31625, 15250];
 // Round every channel's months to the nearest `step` dollars without going over budget (per Isaac, Dec 14 2026: "round
@@ -432,7 +447,7 @@ function mkpProgressCard(year) {
     // too"): Channel (leads, close % and cost a lead under the name), Spend (bar of the plan to date used), New revenue
     // (sales under it), ROAS on a bar with the plan's target drawn on it, Cost per job, Marketing spend ÷ revenue. Best
     // ROAS first; the channels outside the plan and the fixed costs close the list.
-    const _tgt = Number(P.roas) > 0 ? Number(P.roas) : 2.5, _SC = Math.max(4, _tgt * 1.6);
+    const _tgt = mkpRoasOf(P), _SC = Math.max(4, _tgt * 1.6);
     const roasBar = (x, strong) => { if (x == null) return el('div', { class: 'font-black' }, '—');
       const w = Math.max(0, Math.min(100, x / _SC * 100)), tk = Math.min(100, _tgt / _SC * 100), col = x >= _tgt ? ['#5F6C5B', 'rgba(95,108,91,.22)'] : x >= _tgt * 0.8 ? ['#A9441F', 'rgba(169,68,31,.22)'] : ['#DC2626', 'rgba(220,38,38,.2)'];
       return el('div', { 'data-cm-roas': x.toFixed(2), class: 'flex items-center', title: x.toFixed(2) + 'x against the ' + _tgt.toFixed(2) + 'x target', style: { gap: '8px', minWidth: '210px' } },
@@ -576,7 +591,7 @@ function mktgPlanView() {
     : el('span', { class: 'text-[11px] tabular-nums font-semibold' }, val);
 
   // Return benchmark (per Isaac, Nov 25): new revenue expected per dollar of planned spend; 2.5x unless the plan says otherwise.
-  const roas = Number(P.roas) > 0 ? Number(P.roas) : 2.5;
+  const roas = mkpRoasOf(P);
   // ── 1. Levers ──
   // Under each box: last year's actual for that assumption. What used to be written there is on the hover.
   const PA = mkpPriorActuals(year), paYr = PA ? PA.year : year - 1, paPart = PA && PA.months < 12 ? ' \u00b7 through ' + new Date(Number(PA.through.slice(0, 4)), Number(PA.through.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'short' }) : '';
@@ -592,7 +607,7 @@ function mktgPlanView() {
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), pa(PA && PA.rev, fmt.usd0) + paPart, 'Office Staff new sales, contract value'),
       // (Fixed costs / month removed per Isaac, Dec 9 — the fixed lines and their total are in the Media calendar.)
-      lever('ROAS benchmark', inp('roas', roas.toFixed(2).replace(/0$/, '') + 'x', (v) => edit(n => { n.roas = v > 0 ? v : 2.5; }), 60, 'New revenue expected for each dollar of planned spend'), pa(PA && PA.roas, (v) => v.toFixed(2) + 'x'), 'For channels with no cost typed'),
+      lever('ROAS', el('span', { 'data-mp-roas': roas.toFixed(2), class: 'text-[13px] tabular-nums font-black', title: 'Follows Marketing spend \u00f7 new revenue: 1 \u00f7 ' + pct(Number(P.ratio) || 0, 1), style: { display: 'inline-block', padding: '4px 0' } }, roas.toFixed(2) + 'x'), pa(PA && PA.roas, (v) => v.toFixed(2) + 'x'), 'For channels with no cost typed'),
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), pa(PA && PA.acv, fmt.usd0), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → Booked', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), pa(PA && PA.close, pct1), int(sum(C.leads)) + ' leads needed'),
       lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), pa(PA && PA.ratio, pct1), 'Fixed + variable. Budget ' + usd(C.budget)),
@@ -757,7 +772,7 @@ function mktgPlanView() {
   // cost per job is the metric to sort by"). A channel's cost per job is its own last three closed months of QuickBooks
   // spend ÷ new sales (mkbBaseline, the record the Budget tab reads). Green = at or under the plan's own cost per job
   // (contract value ÷ the ROAS target), amber = within 25% over it, red = beyond. No record yet = a dash, listed last.
-  const _cpjTarget = (Number(P.acv) || 0) > 0 ? Number(P.acv) / (Number(P.roas) > 0 ? Number(P.roas) : 2.5) : null;
+  const _cpjTarget = (Number(P.acv) || 0) > 0 ? Number(P.acv) / mkpRoasOf(P) : null;
   const cpjOf = (ch) => { try { const b = ch && typeof mkbBaseline === 'function' ? mkbBaseline(openYm, ch) : null; return b && b.cac > 0 ? b.cac : null; } catch (e) { return null; } };
   const costCell = (ch, yearDollars) => { const v = cpjOf(ch), col = v == null || _cpjTarget == null ? undefined : v <= _cpjTarget ? '#5F6C5B' : v <= _cpjTarget * 1.25 ? '#A9441F' : '#DC2626';
     return cCell(el('div', { 'data-mkp-cpj': v == null ? '' : String(Math.round(v)), title: v == null ? 'No QuickBooks spend with new sales in its last three closed months yet' : 'Last three closed months: marketing spend \u00f7 new sales' + (_cpjTarget != null ? '. The plan\u2019s own cost per job is ' + usd(_cpjTarget) : '') },
@@ -821,7 +836,9 @@ function mktgPlanView() {
     title: 'Round every channel\u2019s months to the nearest $500 without going over any month\u2019s budget.' + (Number(year) === 2027 ? ' Google Local Services is set to the media sheet\u2019s dollars by month first.' : ' Google Local Services is left as it is.'),
     onclick: () => { const R2 = mkpRoundPlan(P0, 500, Number(year) === 2027 ? MKP_LSA_SHEET_2027 : null); if (!R2) return; edit(n2 => { n2.lsaD = R2.lsaD; (n2.mix || []).forEach((t, j) => { if (R2.d[j]) t.d = R2.d[j]; }); }); } }, 'Round to $500') : null;
   const calHead = el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' },
-    calTog, roundBtn,
+    calTog, canEdit && !actMode ? el('button', { type: 'button', 'data-mkp-fit': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+      title: 'Scale every channel\u2019s months to the budget the levers give: each month\u2019s channels take that month\u2019s media pool less Google Local Services, in the shares they have now, rounded to $500 without going over. Google Local Services is left as it is.',
+      onclick: () => { const R2 = mkpFitPlan(P0, 500); if (!R2) return; edit(n2 => { n2.lsaD = R2.lsaD; (n2.mix || []).forEach((t, j) => { if (R2.d[j]) t.d = R2.d[j]; }); }); } }, 'Fit to budget') : null, roundBtn,
     // Only the warning is left here (per Isaac, Dec 8): the "coloured by pace" note is gone.
     started && spendOff ? el('span', { class: 'text-[10px] font-normal', style: muted }, 'QuickBooks spend isn’t loaded, so actual spend is blank') : null,
     el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#5F6C5B' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left to place')));
