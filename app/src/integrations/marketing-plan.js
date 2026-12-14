@@ -1553,7 +1553,7 @@ function mktgPlanView() {
         else if (capPct && cv > 0 && all / cv > capPct) items.push({ gap: all - capPct * cv, tone: RD, text: [el('b', {}, o.n), ' acquisition cost is ' + pct(all / cv, 0) + ' of its revenue, over the ' + pct(capPct, 0) + ' guardrail'] }); });
     }
     items.sort((a, b) => b.gap - a.gap);
-    const SHOW = 6, list = !started ? el('div', { class: 'text-[12px]', style: muted }, year + ' has not started. The pulse fills in from January: revenue from FieldRoutes, spend from QuickBooks, wages and incentives from the Spend tab.')
+    const SHOW = 6, list = !started ? null   /* the "has not started" line is gone (per Isaac, Dec 14 2026) */
       : !items.length ? el('div', { class: 'text-[12px] font-semibold', style: { color: G } }, 'Nothing is more than 10% off pace.')
       : el('div', { class: 'flex flex-col', style: { gap: '3px' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Off pace, biggest first'),
           ...items.slice(0, SHOW).map(it => el('div', { class: 'text-[12px] flex items-baseline gap-2' }, el('span', { style: { color: it.tone, fontWeight: '900' } }, '●'), el('span', {}, ...it.text))),
