@@ -66,7 +66,10 @@ function dashpView() {
     return el('div', { class: 'flex flex-col gap-1 no-arrange' },
       el('div', { class: 'text-[10px] uppercase tracking-widest font-black', style: { color: '#DC2626' } }, 'Fix first \u00b7 add-ons with no rep or no visit booked'), card);
   })();
-  if (_aud) return el('div', { class: 'flex flex-col gap-4' }, addOnFirst, salesSection(true));
+  // The pay checks an Office Staff auditor works from (per Isaac, Dec 14 2026: "This commissions tab is where the
+  // auditors will work out of"): the Affects-pay tasks from Auditing, the same rows and Review tables.
+  const payChecks = () => { try { return (isAdminRole(_r) || _aud) && typeof payAuditTasksCard === 'function' ? payAuditTasksCard() : null; } catch (e) { return null; } };
+  if (_aud) return el('div', { class: 'flex flex-col gap-4' }, addOnFirst, payChecks(), salesSection(true));
   const thisYear = new Date().getFullYear();
   const years = []; for (let y = thisYear; y >= 2024; y--) years.push([y, String(y)]);   // DASHP has no "which years exist" list; an empty year just shows an empty table
 
@@ -88,6 +91,7 @@ function dashpView() {
   const body = S.tab === 'tech' ? dashpTechList(S) : S.tab === 'office' ? dashpOfficeList(S) : dashpD2dList(S);
   return el('div', { class: 'flex flex-col gap-4' },
     addOnFirst,
+    S.tab === 'office' ? payChecks() : null,
     el('div', { class: 'card p-3 flex items-center gap-3 flex-wrap' },
       dashpTabs(_tabs, S.tab, (v) => { S.tab = v; S.detail = null; mountApp(); }),
       dashpSelect('Year', S.year, years, (v) => { S.year = Number(v); S.techQuarter = null; mountApp(); }),

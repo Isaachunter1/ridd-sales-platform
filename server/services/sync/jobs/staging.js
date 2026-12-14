@@ -128,7 +128,10 @@ export default job('staging', {
     if (pe) throw new Error(pe.message);
     const RECHECK = 20 * 60000;   // unpaid-yet sales re-checked every 20 min (was 3h — per Isaac, Oct 15: as fast as we can)
     // Declined / NSF rows are re-checked every run so they flip back as soon as the customer pays.
-    const due = (pc || []).filter(x => x.customer_number && x.crm_paid_since_sale !== true
+    // A paid Office Staff sale still waiting is read again, for HOW MUCH was paid: the $39 line needs the amount, and only
+    // "paid, yes or no" is stored on the row (Dec 14 2026).
+    const _needsPaidSum = (x) => x.audit_status === 'pending' && (x.queue_type || 'office') === 'office';
+    const due = (pc || []).filter(x => x.customer_number && (x.crm_paid_since_sale !== true || _needsPaidSum(x))
       && (x.audit_status === 'nsf' || x.crm_paid_since_sale === false || !x.crm_payment_checked_at || (today - Date.parse(x.crm_payment_checked_at)) > RECHECK));
     if (due.length) {
       const tokPay = await ctx.bq.getAccessToken();

@@ -2896,8 +2896,15 @@ function payStubCard(x, period, saleById, opts = {}) {
 function openPayrollRun(rows, opts = {}) {
   const today = new Date();
   const period = getPayPeriods(today.getFullYear()).find(p => p.id === currentPayPeriodId(today.getFullYear())) || getPayPeriods(today.getFullYear())[0];
-  const sales = payrollRunCandidates(rows);
-  const held = (rows || []).filter(s => (s.audit_status === 'serviced' || s.audit_status === 'below_minimums') && !s.payroll_processed_at && !s.rep_id);
+  const sales0 = payrollRunCandidates(rows);
+  // Renewal gate (per Isaac, Dec 14 2026): a sale that looks like a renewal but is under another source would pay the
+  // full percentage where a renewal pays the flat amount. It is held out of the run until the source is fixed in
+  // FieldRoutes or an admin clears it. The check reads the FieldRoutes snapshot; until that is loaded the run is locked.
+  const _ren = typeof renewalPaidAsNew === 'function' ? renewalPaidAsNew() : { ready: true, ids: new Set(), why: new Map() };
+  const renHeld = sales0.filter(s => s.crm_subscription_id && _ren.ids.has(String(s.crm_subscription_id)) && (typeof isRenewalSource !== 'function' || !isRenewalSource(s)));
+  const sales = renHeld.length ? sales0.filter(s => !renHeld.includes(s)) : sales0;
+  const noRepHeld = (rows || []).filter(s => (s.audit_status === 'serviced' || s.audit_status === 'below_minimums') && !s.payroll_processed_at && !s.rep_id);
+  const held = [...noRepHeld, ...renHeld];
   // Quarterly backend (per Isaac, Oct 15): tick to add the decided Pending Backend Lock accounts to this run.
   // Monthly from Feb 2027 (per Isaac, Nov 23): the box carries every account decided (Lock / Chargeback) BEFORE this
   // month began — last month's locks plus any straggler — and anything that locked this month waits for next month's.
@@ -2952,7 +2959,15 @@ function openPayrollRun(rows, opts = {}) {
         else if (r.skipped) toast('Pay stubs not Slacked — ' + r.skipped + ' rep' + (r.skipped === 1 ? '' : 's') + ' without a Slack member ID', 'warn');
       } catch (e) { busy = false; confirmBtn.textContent = 'Confirm payroll'; toast(e.message || 'Payroll failed', 'error'); }
     } }, 'Confirm payroll');
-  const heldNote = held.length ? el('div', { class: 'card px-4 py-2.5 text-xs', style: { borderColor: '#A9441F' } }, held.length + ' commissionable sale' + (held.length === 1 ? '' : 's') + ' held: the FieldRoutes seller has no app account yet. They pay on the next run once the account is linked. ' + (() => { const m = new Map(); for (const x of held) { const raw = String(x.crm_seller_name || '').trim(), n = raw.includes(',') ? raw.split(',').map(t => t.trim()).reverse().join(' ') : (raw || 'No seller in FieldRoutes'); m.set(n, (m.get(n) || 0) + 1); } return 'Sellers: ' + [...m].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' (' + c + ')').join(', ') + '.'; })()) : null;
+  const renNote = !_ren.ready
+    ? el('div', { class: 'card px-4 py-2.5 text-xs font-bold', 'data-payrun-rengate': 'loading', style: { borderColor: '#DC2626', color: '#DC2626' } }, 'The renewal check is still loading, so payroll is locked. Close this and open it again in a moment.')
+    : renHeld.length ? el('div', { class: 'card px-4 py-2.5 text-xs flex flex-col gap-1.5', 'data-payrun-rengate': String(renHeld.length), style: { borderColor: '#DC2626' } },
+        el('div', { class: 'font-bold', style: { color: '#DC2626' } }, renHeld.length + ' sale' + (renHeld.length === 1 ? '' : 's') + ' held: looks like a renewal under a non-Renewal source'),
+        ...renHeld.map(s => el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('span', { class: 'flex-1 min-w-0', style: { overflowWrap: 'anywhere' } }, _ren.why.get(String(s.crm_subscription_id)) || ('Customer #' + (s.customer_number || ''))),
+          isAdminRole(state.profile?.role) ? el('button', { class: 'text-[11px] font-bold whitespace-nowrap', style: { color: 'var(--accent)' }, 'data-payrun-renok': String(s.crm_subscription_id),
+            onclick: () => { if (typeof renewalOkAdd === 'function') renewalOkAdd(s.crm_subscription_id); back.remove(); openPayrollRun(rows, opts); } }, 'It is a new sale \u2192') : null))) : null;
+  const heldNote = noRepHeld.length ? el('div', { class: 'card px-4 py-2.5 text-xs', style: { borderColor: '#A9441F' } }, noRepHeld.length + ' commissionable sale' + (noRepHeld.length === 1 ? '' : 's') + ' held: the FieldRoutes seller has no app account yet. They pay on the next run once the account is linked. ' + (() => { const m = new Map(); for (const x of held) { const raw = String(x.crm_seller_name || '').trim(), n = raw.includes(',') ? raw.split(',').map(t => t.trim()).reverse().join(' ') : (raw || 'No seller in FieldRoutes'); m.set(n, (m.get(n) || 0) + 1); } return 'Sellers: ' + [...m].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' (' + c + ')').join(', ') + '.'; })()) : null;
   // ── The run as one page (per Isaac, Dec 14 2026, from RevHawk's pay-run screen: "I want to incorporate a similar view
   // for pay runs. You can essentially see all the sales commissionable by rep in a dropdown but it shows condensed
   // initially ... The only thing missing here is a mass approve button that checks off all commissions are being paid
@@ -2966,7 +2981,7 @@ function openPayrollRun(rows, opts = {}) {
   const AP = state._payrunApproved.ids;
   const notPayable = (rows || []).filter(s => s.audit_status === 'not_payable' && !s.payroll_processed_at && !s.payroll_skipped_at);
   const nLines = stubs.reduce((a, x) => a + x.lines.length + x.backendLines.length, 0);
-  const allOk = () => stubs.length > 0 && stubs.every(x => AP[x.prof.id]);
+  const allOk = () => _ren.ready && stubs.length > 0 && stubs.every(x => AP[x.prof.id]);
   confirmBtn.textContent = 'Run payroll'; confirmBtn.setAttribute('data-payrun-run', '1');
   const _confirmClick = confirmBtn.onclick;
   confirmBtn.onclick = async (e) => { if (!allOk()) { toast('Approve every rep first', 'warn'); return; } await _confirmClick.call(confirmBtn, e); if (!busy) confirmBtn.textContent = 'Run payroll'; };
@@ -3005,7 +3020,7 @@ function openPayrollRun(rows, opts = {}) {
       backendToggle,
       el('div', { class: 'inline-flex items-center gap-1 flex-wrap self-start rounded-xl border p-1', style: { borderColor: 'var(--border-2)' } }, chip('all', 'All', nLines + held.length + notPayable.length), chip('ready', 'Ready to pay', nLines), chip('hold', 'On hold', held.length), chip('np', 'Not payable', notPayable.length)),
       (tab === 'all' || tab === 'hold') && heldNote ? heldNote : null,
-      tab === 'hold' ? (held.length ? saleList(held, 'Seller in FieldRoutes') : el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'Nothing on hold.')) : null,
+      tab === 'hold' ? (held.length ? saleList(held, 'Seller in FieldRoutes / renewal check') : el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'Nothing on hold.')) : null,
       tab === 'np' ? (notPayable.length ? saleList(notPayable, 'Rep') : el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'Nothing marked Not Payable.')) : null,
       tab === 'all' || tab === 'ready' ? (stubs.length ? el('div', { class: 'card overflow-hidden' },
         el('div', { class: 'flex items-center gap-3 px-4 py-2 text-[10px] uppercase tracking-widest font-semibold text-muted-', style: { background: 'var(--card-2)' } }, el('span', { class: 'flex-1' }, 'Rep'), el('span', {}, 'Amount'), el('span', { style: { width: '84px', textAlign: 'right' } }, 'Approved')),

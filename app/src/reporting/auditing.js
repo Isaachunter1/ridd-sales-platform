@@ -971,7 +971,7 @@ function crmDelReviewItem() {
 const AUDIT_SECTIONS = [['rep', 'Affects reporting'], ['pay', 'Affects pay'], ['cust', 'Affects billing or the customer']];   // reporting first (per Isaac, Nov 25)
 const AUDIT_PLACE = [
   // [tag (lower-case), section, family key, family label, order inside the family]
-  ['add-ons', 'pay'], ['term', 'pay'], ['commission', 'pay'], ['seller type', 'pay'], ['seller', 'pay'], ['service fees', 'pay'], ['passed audit', 'pay'],
+  ['add-ons', 'pay'], ['renewal · paid as new', 'pay'], ['term', 'pay'], ['commission', 'pay'], ['seller type', 'pay'], ['seller', 'pay'], ['service fees', 'pay'], ['passed audit', 'pay'],
   ['below minimum', 'pay', 'belowmin', 'Below minimum'],
   ['duplicates', 'cust'], ['agreement', 'cust'], ['one-time', 'cust'], ['autopay', 'cust'], ['not serviced', 'cust'], ['contract', 'cust'], ['sentricon', 'cust'], ['status', 'cust'],
   ['renewal', 'cust', 'renewals', 'Renewals', 0], ['renewal · not renewed', 'cust', 'renewals', 'Renewals', 1], ['renewal source', 'cust', 'renewals', 'Renewals', 2], ['renewal · not coded', 'cust', 'renewals', 'Renewals', 3],
@@ -1172,14 +1172,71 @@ function auditLeadDataItems() {
 }
 // Every tag pill is the same width so the counts line up in one column down the list (per Isaac, Dec 2).
 const AUDIT_TAG_BOX = { width: '136px', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' };
-function auditTasksCard() {
-  const _items0 = auditTaskItems();
+// ── Renewal paid as a new sale (per Isaac, Dec 14 2026: "lets add that gate so we make sure we are paying out renewals
+// as renewals and not new accounts ... okay to have this be a bit manual at first"). A renewal pays a flat amount; the
+// same plan under any other source pays the rep's full percentage, so a renewal saved under the wrong source overpays.
+// Flagged when an Office Staff sale from the last 120 days is not under a Renewal source and either
+//   - the customer's old plan was closed with a Renewal reason right beside it (the Renewals check already found it), or
+//   - the customer had a plan more than 60 days old that was cancelled within 14 days of the new one being sold.
+// A flagged sale is held out of the pay run until the source is fixed in FieldRoutes (the sale follows the fix on the
+// next sync) or an admin says it really is a new sale (cleared ids are kept in adminRules.renewalOk).
+function renewalPaidAsNewRows(rows) {
+  const DAY = 86400000, tt = (d) => { const x = new Date(String(d || '').slice(0, 10) + 'T00:00'); return isNaN(x) ? NaN : x.getTime(); };
+  const since = Date.now() - 120 * DAY, out = new Map();
+  const isRen = (r) => typeof reportingSourceClass === 'function' ? reportingSourceClass(r.subscription_source) === 'renewal' : /^renewal/i.test(String(r.subscription_source || ''));
+  const office = (r) => String(r.sold_by_type || '').trim() === 'Office Staff';
+  const add = (n, why) => { const k = String(n.subscription_id); if (!out.has(k)) out.set(k, { ...n, _flagReason: why }); };
+  try { for (const n of (typeof renewalMisSourcedRows === 'function' ? renewalMisSourcedRows(rows) : [])) if (office(n) && tt(n.sold_date) >= since && !n.subscription_date_canceled) add(n, n._flagReason); } catch (e) { console.warn('[auditing] renewal-source rows skipped', e); }
+  const byCust = new Map();
+  for (const r of rows || []) { if (!r.customer_id) continue; (byCust.get(r.customer_id) || byCust.set(r.customer_id, []).get(r.customer_id)).push(r); }
+  byCust.forEach((subs, cid) => {
+    if (subs.length < 2) return;
+    for (const n of subs) {
+      const ns = tt(n.sold_date);
+      if (isNaN(ns) || ns < since || !office(n) || isRen(n) || n.subscription_date_canceled) continue;
+      const o = subs.find(x => x !== n && x.subscription_date_canceled && !isNaN(tt(x.sold_date)) && ns - tt(x.sold_date) > 60 * DAY && Math.abs(tt(x.subscription_date_canceled) - ns) <= 14 * DAY);
+      if (o) add(n, 'Customer #' + cid + ' · ' + (o.subscription || 'old plan') + ' (sold ' + String(o.sold_date).slice(0, 10) + ') was cancelled ' + String(o.subscription_date_canceled).slice(0, 10) + ' · ' + (n.subscription || 'new plan') + ' sold ' + String(n.sold_date).slice(0, 10) + ' as “' + (n.subscription_source || 'no source') + '” — if it is a renewal, set a Renewal source in FieldRoutes');
+    }
+  });
+  return [...out.values()].sort((a, b) => String(b.sold_date).localeCompare(String(a.sold_date)));
+}
+function renewalOkIds() { const r = (typeof _adminRules === 'function') ? _adminRules() : null; return new Set(((r && r.renewalOk) || []).map(String)); }
+function renewalOkAdd(subId) { if (typeof _setAdminRule !== 'function') return; const s = renewalOkIds(); s.add(String(subId)); _setAdminRule('renewalOk', [...s]); }
+// For the pay run: { ready, ids, why }. ready = the FieldRoutes snapshot is loaded, so the check could be made.
+// When it is not, this asks for it; the pay run stays locked until it is in, so the gate cannot be skipped by timing.
+function renewalPaidAsNew() {
+  const rows = state.reportingSubscriptions || [];
+  if (!rows.length) {
+    try {
+      const aid = state.reportingActiveUploadId, K = renewalPaidAsNew;
+      if (!aid) { if (!K._meta && typeof loadReportingMetadata === 'function') { K._meta = true; loadReportingMetadata().then(() => { K._meta = false; }).catch(() => {}); } }
+      else if (K._subs !== aid && typeof loadReportingSubscriptions === 'function') { K._subs = aid; loadReportingSubscriptions(aid).then(rs => { if (rs && state.reportingActiveUploadId === aid) { state.reportingSubscriptions = rs; state.reportingSubscriptionsLoadedFor = aid; } }).catch(() => {}); }
+    } catch (e) { /* stays not ready */ }
+    return { ready: false, ids: new Set(), why: new Map() };
+  }
+  const M = renewalPaidAsNew._m, ok = renewalOkIds(), key = rows.length + '|' + [...ok].join(',');
+  if (M && M.src === rows && M.key === key) return M.out;
+  const why = new Map();
+  for (const r of renewalPaidAsNewRows(rows)) if (!ok.has(String(r.subscription_id))) why.set(String(r.subscription_id), r._flagReason);
+  const out = { ready: true, ids: new Set(why.keys()), why };
+  renewalPaidAsNew._m = { src: rows, key, out };
+  return out;
+}
+// The Affects-pay tasks an Office Staff auditor works from, for the Commissions tab (per Isaac, Dec 14 2026: "pull
+// those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is
+// where the auditors will work out of"). The same rows and the same Review tables as Auditing, nothing separate.
+const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term']);
+function payAuditTasksCard() { return auditTasksCard({ title: 'Pay checks · Office Staff', only: (i) => PAY_TASK_TAGS.has(String((i && i.tag) || '').trim().toLowerCase()) }); }
+function auditTasksCard(opts) {
+  const _only = opts && opts.only, _title = (opts && opts.title) || 'Auditing tasks';
+  const _itemsAll = auditTaskItems();
+  const _items0 = _itemsAll == null || !_only ? _itemsAll : _itemsAll.filter(_only);
   // The deleted-customer review is built live (its buttons change it), not in the memo.
   // Fix ticks (Dec 2) are applied here, outside the memo, so a tick shows on the count straight away.
-  const _items = _items0 == null ? null : [..._items0, crmDelReviewItem(), ...auditLeadDataItems()].map(i => typeof rvFixApply === 'function' ? rvFixApply(i) : i);
+  const _items = _items0 == null ? null : (_only ? _items0 : [..._items0, crmDelReviewItem(), ...auditLeadDataItems()]).map(i => typeof rvFixApply === 'function' ? rvFixApply(i) : i);
   if (_items == null) return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'w-full flex items-center gap-2 px-4 py-2.5' },
     el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: 'var(--border-2)' } }),
-    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Auditing tasks'), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'checking…')));
+    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, _title), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'checking…')));
   // No check-off boxes (per Isaac, Nov 19): every task shows while it has rows, and leaves when it's clear.
   const all = _items;
   const RANK = { red: 0, amber: 1, ok: 2 };
@@ -1190,7 +1247,7 @@ function auditTasksCard() {
   const reds = todo.filter(i => i.sev === 'red').length;
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._auditTasksOpen = !open; mountApp(); } },
     el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: !todo.length ? 'var(--ok)' : reds ? '#DC2626' : '#A9441F' } }),
-    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Auditing tasks'),
+    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, _title),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, !todo.length ? 'All clear — nothing to fix in FieldRoutes.' : entries.length + ' to do' + (open ? '' : ' · ' + entries.slice(0, 3).map(e => e.item ? e.item.tag : e.label).join(', ') + (entries.length > 3 ? '…' : '')) + (clear.length ? ' · ' + clear.length + ' clear' : '')),
     el('span', { class: 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, open ? '▴' : '▾'));
   if (!open) return el('div', { class: 'card overflow-hidden' }, head);
@@ -1318,6 +1375,11 @@ function auditSubTasks() {
   tasks.push({ tag: 'Renewal source', title: 'Renewals sold under a non-Renewal source', noun: 'subscription', tone: 'check', rows: misSrc,
     ok: 'All clear — every renewal carries a Renewal source.',
     todo: (n) => n + ' renewal' + s(n) + ' sold under a non-Renewal source (the old plan closed as Renewal, the new one sold right beside it) — set the source to the right Renewal source in FieldRoutes.' });
+  // 6b. Looks like a renewal but would pay as a new sale (per Isaac, Dec 14 2026). The pay run holds these.
+  const asNew = renewalPaidAsNewRows(rows).filter(r => !renewalOkIds().has(String(r.subscription_id)));
+  tasks.push({ tag: 'Renewal · paid as new', title: 'Looks like a renewal, sourced as a new sale', noun: 'subscription', rows: asNew,
+    ok: 'All clear — no Office Staff sale looks like a renewal under another source.',
+    todo: (n) => n + ' Office Staff sale' + s(n) + ' on a customer whose old plan was just cancelled, under a non-Renewal source. Held out of the pay run: a renewal pays the flat amount, a new sale the full percentage. Set the Renewal source in FieldRoutes, or clear it on the pay run if it really is a new sale.' });
   // 6c. Active recurring plan, paying, but no contract length (per Isaac, Oct 13): it can't come up for renewal, so
   //     it's kept off the Renewals queue and listed here. Sentricon, one-time and $0 plans are left out.
   const noLen = rows.filter(r => isActive(r) && !notSale(r.subscription) && !/sentricon|one[\s-]?time/i.test(String(r.subscription || ''))
