@@ -3641,3 +3641,7 @@ Customer #186263 (subscription 198510) is Mckay Hansen's in FieldRoutes (Sold By
 
 - `netlify/functions/revhawk-sync-background.js`: in the same pass, an unpaid sale tied to that exact subscription moves to the FieldRoutes Sold By when that person has an app account (any of their per-office FieldRoutes ids). Upsell rows are left alone (their credit is the add-on's Commission To). A rep changed by hand in the app is overwritten by FieldRoutes on the next sync: FieldRoutes is the record.
 - Not run against live data. Needs Isaac: review (`netlify/`) and merge.
+
+## 2026-12-14 — Office Staff: a term longer than 24 months pays as 24 months
+
+Per Isaac: "sales reps CAN do longer than 24 months, but anything longer than 24 months only receives 24 month pay". A 36-month renewal paid $0 upfront (no 36-month amount), no multi-year backend and no close-rate bonus. Now any term of 24 months or more uses the 24-month renewal amount, the 24-month backend rate and counts toward the close-rate bonus. `app/src/pay/commission-rates.js`, `app/src/pay/pay.js`; test added to `app/test/office-pay-rules.test.js`.

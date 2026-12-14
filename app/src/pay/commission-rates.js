@@ -220,7 +220,9 @@ function renewalFlatFor(sale, s) {
   const m = Number(sale?.contract_months);
   if (m === 12) return Number(flat.m12 || 0);
   if (m === 18) return Number(flat.m18 || 0);
-  if (m === 24) return Number(flat.m24 || 0);
+  // Longer than 24 months pays as 24 months (per Isaac, Dec 14 2026: "sales reps CAN do longer than 24 months, but
+  // anything longer than 24 months only receives 24 month pay"). A 36-month renewal used to pay $0.
+  if (m >= 24) return Number(flat.m24 || 0);
   return 0;
 }
 
@@ -355,7 +357,7 @@ function getBackendAmount(sale) {
   if (isRenewalSource(sale)) return rev * (Number(s.renewal_backend_rate) / 100);
   const m = Number(sale?.contract_months);
   if (m === 18) return rev * (Number(s.multi_year_rate_18) / 100);
-  if (m === 24) return rev * (Number(s.multi_year_rate_24) / 100);
+  if (m >= 24) return rev * (Number(s.multi_year_rate_24) / 100);   // longer than 24 months pays the 24-month rate
   return 0;
 }
 
@@ -461,7 +463,7 @@ function subscriptionRevenueOf(sales) {
     if (s.paid_in_full) return a;       // paid in full has no backend, so no close-rate bonus (per Isaac, Dec 14 2026)
     if (isOneTimeSale(s)) return a;     // nor has a one-time service
     const m = Number(s.contract_months);
-    if (m === 12 || m === 18 || m === 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons
+    if (m === 12 || m === 18 || m >= 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons
     return a;
   }, 0);
 }
