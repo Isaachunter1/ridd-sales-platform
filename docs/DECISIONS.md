@@ -3512,3 +3512,7 @@ Per Isaac: "Lets make this indicators table default to show another branch. I do
   - Week view on a phone is a strip of the seven days (each with how many reps are on) and, under it, the day picked: one block per shift with its hours and every rep on it by full name, partial shifts with their own hours. A tap on a block opens the same shift box the grid opens; the day's heading opens the full day; admins get "+ Shift" for that day. The seven-column hour grid left each shift two letters wide. Desktop and the month view are unchanged.
   - The toolbar on a phone is three rows of two, every control the same height: Department | Week-Month, the arrows and Today | the dates, New shift | Settings.
 - Per Isaac (Daily Pulse on a phone): "get rid of the descriptions next to the 38.41m ... Get rid of the book today description too and then just add an ARR to the right of the M." The headline is the figure and "ARR" (or "SUBS"). The net change beside it, the "net in the last …" line and the "The book today" label are gone; the lines below still show the start, new serviced, churned, other changes and today.
+
+## 2026-12-14 — Player card on a phone: the range picker sits beside the name
+
+Per Isaac: "can you have the year to date and date above and to the right of the name? We SHOULD have room there". On a phone the range picker (Year to date ▾) and its dates sit in the name's row at the right, one over the other, instead of on a row of their own under Sales | Retention. Retention's "as of" date keeps that row. Desktop is unchanged.
