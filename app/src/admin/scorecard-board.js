@@ -537,4 +537,10 @@ function openAnnualReviewModal(profile, year, canEdit) {
   };
   render();
   document.body.append(overlay);
+  // The year's scorecards are only loaded by the Annual view (per Isaac, Dec 14 2026: the review opened from the monthly
+  // table showed no scores although the Annual view had them). Opened from anywhere else, load them and draw again
+  // when they land. What has been typed is kept: the boxes write to N and m as they are typed.
+  if ((state._scorecardYearData || {})[year] == null) { try { loadScorecardYearCloud(year); } catch (e) { /* drawn without scores */ }
+    let _tries = 0; const _t = setInterval(() => { if (!document.body.contains(overlay) || ++_tries > 100) { clearInterval(_t); return; }
+      if ((state._scorecardYearData || {})[year] != null) { clearInterval(_t); render(); } }, 300); }
 }
