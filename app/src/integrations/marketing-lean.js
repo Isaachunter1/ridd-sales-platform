@@ -50,7 +50,7 @@ function mklWindow() {
 function mklRange(year, last, cap) {
   const parts = []; for (let i = 0; i <= last; i++) parts.push(mklMonth(year + '-' + String(i + 1).padStart(2, '0'), i === last ? cap : 0));
   const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
-  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
+  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0 }); a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
   const br = {}, ch = {}, x = {}, rep = {};
   const out = { ym: year + '-range', cap, A: null, spend: 0, spendWaiting: 0, spendUnassigned: 0, spendLines: 0, s: 0, svc: 0, cv: 0, sales: [], leads: 0, linked: 0, unlinked: [], br, ch, x, rep, labor: 0, wages: 0, incentives: 0, hasLabor: false, hasSpend: false, hasLeads: false, hasSubs: false, range: true };
   for (const D of parts) {
@@ -114,6 +114,9 @@ function mklMonth(ym, cap) {
   const br = {}, ch = {}, x = {}, rep = {};   // rep = Office Staff rep → cell (per Isaac, Nov 19 — By rep on the year grid); x = office → channel → cell (per Isaac, Nov 16: the grid's cell pop-up breaks an office down by channel and a channel by office)
   const xcell = (b, c) => { const o = x[b] || (x[b] = {}); return cell(o, c); };
   const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
+  // Agency inside a channel (per Isaac, Dec 14 2026): Pest AI tags a contact "ROR" or "Gravitate" (both run Facebook
+  // campaigns). A lead counts for the agency on its contact; a sale counts for the agency on the Pest AI lead it links to.
+  const agc = (c, t) => { const a = c.ag || (c.ag = {}); return a[t] || (a[t] = { leads: 0, s: 0, cv: 0 }); };
   const TC = (b) => typeof _mktgTC === 'function' ? _mktgTC(b) : String(b || '');
   // Spend (QuickBooks, allocated).
   let spend = null, spendWaiting = 0, spendUnassigned = 0, spendLines = 0;
@@ -150,7 +153,7 @@ function mklMonth(ym, cap) {
   let leads = null;
   if (AL) {
     leads = 0;
-    for (const l of AL.leads) { if (String(l.d).slice(0, 7) !== ym || !inCap(l.d)) continue; leads++; cell(br, l.market || 'No branch').leads++; cell(ch, l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov).leads++; const xl = xcell(l.market || 'No branch', l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov); xl.leads++; (xl.leadRows || (xl.leadRows = [])).push(l); }
+    for (const l of AL.leads) { if (String(l.d).slice(0, 7) !== ym || !inCap(l.d)) continue; leads++; cell(br, l.market || 'No branch').leads++; { const cc = cell(ch, l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov); cc.leads++; if (l.tag) agc(cc, l.tag).leads++; } const xl = xcell(l.market || 'No branch', l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov); xl.leads++; (xl.leadRows || (xl.leadRows = [])).push(l); }
   }
   // Wages (Spend tab → Wages, per rep per month; per Isaac, Nov 16 — part of CAC), spread to offices by their share
   // of the month's new revenue (mktgWagesMonth); Nov 9's by-office entries still count for months that only have those.
@@ -188,6 +191,7 @@ function mklMonth(ym, cap) {
       let best = null; for (const l of cands) if (l.d >= floor && l.d <= ceil && (!best || l.d > best.d)) best = l;
       r._mklLead = best || null;
       if (best) linked++; else unlinked.push(r);
+      if (best && best.tag) { const a = agc(cell(ch, _mklSaleChannel(r)), best.tag); a.s++; a.cv += Number(r.subscription_contract_value) || 0; }
       const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r));
       if (best) xc.linked = (xc.linked || 0) + 1; else (xc.unlinked || (xc.unlinked = [])).push(r);
     }
@@ -349,7 +353,12 @@ function _mktgLeanView() {
             el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(tot, ptot))),
             el('td', {})))));
     node.style.position = 'relative'; node.style.cursor = 'default';
-    node.addEventListener('mouseenter', () => { pop.style.display = 'block'; });
+    // Opens above the tile when there is room there, else below it (per Isaac, Dec 14 2026: on the top row the table was
+    // cut off by the top of the page). 140px is kept clear for the bars pinned at the top.
+    node.addEventListener('mouseenter', () => { pop.style.display = 'block';
+      const nr = node.getBoundingClientRect(), h = pop.offsetHeight + 6, above = nr.top - 140, below = window.innerHeight - nr.bottom;
+      const up = h <= above || (h > below && above >= below);
+      pop.style.bottom = up ? '100%' : 'auto'; pop.style.top = up ? 'auto' : '100%'; pop.style.marginBottom = up ? '6px' : '0'; pop.style.marginTop = up ? '0' : '6px'; });
     node.addEventListener('mouseleave', () => { pop.style.display = 'none'; });
     node.append(pop);
     return node;
