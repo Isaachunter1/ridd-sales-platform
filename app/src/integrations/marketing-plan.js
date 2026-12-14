@@ -169,7 +169,8 @@ function mkpCalc(P, B, L, K) {
   const nb = P.base === 'budget', mediaSum = mediaM.reduce((a, b) => a + b, 0), wM = M.map(i => mediaSum > 0 ? mediaM[i] / mediaSum : 0);
   const d12 = (d) => Array.isArray(d) && d.length === 12 ? d.map(v => v == null || v === '' ? null : n(v)) : null;
   const lsaP = n(P.lsaP), lsaD = nb ? d12(P.lsaD) : null;
-  const lsa = nb ? M.map(i => lsaD && lsaD[i] != null ? lsaD[i] : fx ? 0 : budget * lsaP / 100 * wM[i]) : M.map(i => mediaM[i] * (lsaBm ? n(P.lsaSm[i]) : lsaS) / 100), lsaYear = lsa.reduce((a, b) => a + b, 0);
+  // Google Local Services can be taken off the plan like any channel (per Isaac, Dec 14 2026): lsaOff = no dollars, no line.
+  const lsa0 = nb ? M.map(i => lsaD && lsaD[i] != null ? lsaD[i] : fx ? 0 : budget * lsaP / 100 * wM[i]) : M.map(i => mediaM[i] * (lsaBm ? n(P.lsaSm[i]) : lsaS) / 100), lsa = P.lsaOff === true ? M.map(() => 0) : lsa0, lsaYear = lsa.reduce((a, b) => a + b, 0);
   const lsaPct = nb ? M.map(i => mediaM[i] > 0 ? lsa[i] / mediaM[i] * 100 : 0) : (lsaBm ? P.lsaSm.map(n) : M.map(() => lsaS));
   const poolM = M.map(i => mediaM[i] - lsa[i]), pool = poolM.reduce((a, b) => a + b, 0);
   const mixSum = (P.mix || []).reduce((a, r) => a + (Array.isArray(r.sm) && r.sm.length === 12 ? 0 : n(r.s)), 0);
@@ -790,6 +791,11 @@ function mktgPlanView() {
     return el('input', { type: 'text', inputmode: 'decimal', value: flat ? fmt.usd0(m[0] || 0) : '', placeholder: 'avg ' + fmt.usd0(avg), 'data-mp': id, 'data-mkp-permo': flat ? '1' : '0', title: flat ? 'Dollars a month. Type an amount to set every month to it' : 'The months differ; their average is ' + usd(avg) + '. Type an amount to set every month to it',
       class: 'rounded-md border px-1.5 py-1 text-[11px] tabular-nums text-left', style: { width: '88px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' },
       onchange: (e) => { if (String(e.target.value || '').trim() === '') return; const x = Math.max(0, num(e.target.value)); edit(n2 => setAll(n2, Array(12).fill(x))); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }); };
+  // A line's name with its remove button after it, at the far side of the cell from the move arrows (per Isaac,
+  // Dec 14 2026: "i dont love having this next to the arrow").
+  const nameX = (label, onRemove) => el('span', { class: 'inline-flex items-center', style: { width: 'calc(100% - 26px)', verticalAlign: 'middle', gap: '6px' } },
+    el('span', { style: { flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: '0' } }, label),
+    el('button', { 'data-mkp-remove': label, class: 'text-[13px] leading-none', style: Object.assign({ flex: '0 0 auto', padding: '0 2px' }, subtle), title: 'Remove ' + label + ' from the plan', 'aria-label': 'Remove ' + label, onclick: onRemove }, '\u00d7'));
   const chanRows = C.rows.map((r, j) => { const lead = r.ch && firstOf.get(r.ch) === j, shared = r.ch && C.rows.filter(x => x.ch === r.ch).length > 1;
     const p1 = (v) => (Math.round(v * 10) / 10) + '%', yrPct = C.budget > 0 ? sum(r.m) / C.budget * 100 : 0, typed = !!(r.d && r.d.some(v => v != null));
     // Every month can be typed over in dollars (per Isaac, Dec 10 2026); a typed month keeps those dollars and is underlined.
@@ -797,8 +803,7 @@ function mktgPlanView() {
     // Share cell: the year's percent of the whole marketing budget. Once a month is typed the percent is what the months
     // add up to, and "back to curve" puts every month back on the curve at that percent.
     const shareNode = perMonthBox('mix' + j, r.m, (n2, d) => { n2.mix[j].d = d; });
-    return { w: sum(r.m), cpj: cpjOf(r.ch), key: j, rows: cgroup(canEdit ? el('span', { class: 'inline-flex items-center gap-1.5', style: { maxWidth: 'calc(100% - 44px)', verticalAlign: 'middle' } },
-        el('button', { class: 'text-[13px] leading-none', style: subtle, title: 'Remove ' + r.n + ' from the plan', 'aria-label': 'Remove ' + r.n, onclick: () => edit(n2 => { n2.mix.splice(j, 1); }) }, '×'), el('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', minWidth: '0' } }, r.n)) : r.n,
+    return { w: sum(r.m), cpj: cpjOf(r.ch), key: j, rows: cgroup(canEdit ? nameX(r.n, () => edit(n2 => { n2.mix.splice(j, 1); })) : r.n,
       cCell(shareNode, n),
       costCell(r.ch, sum(r.m)), lines,   // cost per job and the share of the whole budget
       { indent: true, heat: true, plain: r.n, tip: !r.ch ? r.n + ' — not one of the app’s channels, so it has no actuals' : shared ? (lead ? r.n + ' — actuals are all of ' + r.ch + ', paced against every ' + r.ch + ' line in the plan' : r.n + ' — actuals for ' + r.ch + ' are on its first line') : r.n }) }; });   // ranked with Google Local Services just below (rankedRows)
@@ -885,7 +890,7 @@ function mktgPlanView() {
   // first arrow keeps the order on screen and moves the one line; from then on the order is the plan's own (mix order,
   // with Google Local Services at lsaPos) and the rank numbers are gone.
   const _manual = P.manual === true;
-  const _entries = [{ key: 'lsa', w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: cgroup('Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true }) }, ...chanRows].filter(x => x.rows.length);
+  const _entries = [{ key: 'lsa', w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: P.lsaOff === true ? [] : cgroup(canEdit && !actMode ? nameX('Google Local Services', () => edit(n2 => { n2.lsaOff = true; })) : 'Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true, plain: 'Google Local Services', tip: 'Google Local Services' }) }, ...chanRows].filter(x => x.rows.length);
   const _ordered = _manual ? (() => { const ch = _entries.filter(x => x.key !== 'lsa'), l = _entries.find(x => x.key === 'lsa'); if (!l) return ch; const at = Math.max(0, Math.min(ch.length, Number(P.lsaPos) >= 0 ? Number(P.lsaPos) : 0)); return [...ch.slice(0, at), l, ...ch.slice(at)]; })()
     : _entries.slice().sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
   const _move = (i, dir) => { const keys = _ordered.map(x => x.key), k = i + dir; if (k < 0 || k >= keys.length) return; const t = keys[i]; keys[i] = keys[k]; keys[k] = t;
@@ -913,9 +918,9 @@ function mktgPlanView() {
       ...rankedRows,
       // Add a channel (per Isaac, Nov 25): pick one of the app's channels or type a new name; it joins at 0% and takes
       // its share out of Left over.
-      canEdit && !actMode ? (() => { const have = new Set(C.rows.map(r => r.ch).filter(Boolean)); const opts = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []).filter(c => c !== MKP_LSA_CH && !have.has(c));
+      canEdit && !actMode ? (() => { const have = new Set(C.rows.map(r => r.ch).filter(Boolean)); const opts = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []).filter(c => (c !== MKP_LSA_CH || P.lsaOff === true) && !have.has(c));
         // From the app's own channel list only (per Isaac, Nov 30 — nothing added by hand): the list is the FieldRoutes sources.
-        const add = (name) => { const ch = opts.find(c => c === name); if (!ch) return; edit(n => { n.mix = (n.mix || []).concat([{ n: ch, ch, p: 0 }]); }); };
+        const add = (name) => { const ch = opts.find(c => c === name); if (!ch) return; if (ch === MKP_LSA_CH) { edit(n => { delete n.lsaOff; }); return; } edit(n => { n.mix = (n.mix || []).concat([{ n: ch, ch, p: 0 }]); }); };
         const box = el('select', { 'data-mp': 'addCh', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } },
           el('option', { value: '' }, opts.length ? 'Pick a channel…' : 'Every channel is in the plan'), ...opts.map(c => el('option', { value: c }, c)));
         return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5', style: { paddingLeft: '14px' } }, el('span', { class: 'inline-flex items-center gap-2' },

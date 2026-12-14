@@ -96,3 +96,9 @@ test('fit to budget: after the goal moves, every month is placed to within the r
   for (let k = 0; k < 12; k++) { const cap = before.mediaM[k] - before.lsa[k], tot = sum(R.d.map(m => m[k])); assert.ok(tot <= cap + 0.5 && cap - tot < 500 * R.d.length, 'month ' + k); }
   const a = before.rows[0].m[6] / sum(before.rows.map(r => r.m[6])), b = R.d[0][6] / sum(R.d.map(m => m[6])); near(a, b, 0.01);
 });
+test('Google Local Services taken off the plan carries no dollars, and its dollars come back when it is put back', () => {
+  const N = JSON.parse(JSON.stringify(PF.mkpToDollars(plan()))), A = PF.mkpCalc(N);
+  const Off = Object.assign(JSON.parse(JSON.stringify(N)), { lsaOff: true }), B = PF.mkpCalc(Off);
+  assert.equal(B.lsaYear, 0); near(B.leftYear - A.leftYear, A.lsaYear, 0.5);
+  delete Off.lsaOff; near(PF.mkpCalc(JSON.parse(JSON.stringify(Off))).lsaYear, A.lsaYear, 0.5);
+});
