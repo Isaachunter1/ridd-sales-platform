@@ -3524,3 +3524,13 @@ Per Isaac: "bump the eye up to the right of users, have user take up the rest of
 ## 2026-12-14 — Settings → Users on a phone: one line a person, tap to open (mockup B)
 
 Per Isaac, from the "Users on a phone" mockups: "we can go with option B i like the condensed button options". On a phone each person is one line (photo, name, access profile, a dot for active); a tap opens ID, user name, phone, status, tier and the Edit (or + Add to app) button. Same people, order, paging and actions as the table, which stays on desktop. The "+ Add to app" pre-fill moved into one function both layouts call.
+
+## 2026-12-14 — Run payroll as a pay-run page: reps condensed, Approve all, Run payroll, and Payments history
+
+Per Isaac, from RevHawk's save-commission pay-run screen: "I want to incorporate a similar view for pay runs. You can essentially see all the sales commissionable by rep in a dropdown but it shows condensed initially. You can see the amount, etc. The only thing missing here is a mass approve button that checks off all commissions are being paid and then in the top right there is also a run payroll button that initials the commissions. We need to also keep a history of the pay runs that happen as well."
+
+- The Run payroll screen (Sales → Run payroll, Office Staff) is now one page: a summary (To pay, Reps approved N of M, counts), tabs (All / Ready to pay / On hold / Not payable), and one line per rep with the number of commissions, the amount and an Approved box. A click on a rep opens that rep's stub (the same stub card as before, with Download PDF). It was one stub at a time from a dropdown.
+- **Approve all** ticks every rep (and clears them again). **Run payroll**, top right, is the old Confirm payroll and does exactly what it did (stamps the accounts paid, saves the run, Slacks the stubs). New: it stays locked until every rep is approved. Approvals are a check on the screen for this pay period; they are not saved to the database.
+- On hold = commissionable sales whose FieldRoutes seller has no app account (the existing held rule). Not payable = the accounts the run stamps as skipped (existing rule). Both tabs list the accounts.
+- **Payments** under the run lists every stored pay run, newest first: day, period, upfront or backend, reps, commissions, who ran it, amount; a click shows the reps, CSV downloads every line. It reads the `pay_runs` rows the app has saved on every run since Sep 2026 (one per rep; grouped by day, period, kind and who ran it). Nothing new is stored and no migration is needed.
+- No amount is computed differently: stubs are `payrollRunStub`, the run is `confirmPayrollRun`.
