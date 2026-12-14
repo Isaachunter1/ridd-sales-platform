@@ -3485,3 +3485,7 @@ Per Isaac: "on the channel metrics table, i think we need to simplify the dropdo
 ## 2026-12-14 — Media Plan Pulse: projected on top, actual under it
 
 Per Isaac: "for current year, I think the best thing here is to still display the projected numbers cause thats what the media plan is trying to do, but then just like we have in the media plan table, display actuals there too." Once a year had started the four Pulse tiles switched to year-to-date actuals and the plan moved to hover text. Now the big figure is always the plan for the whole year (new revenue goal, marketing budget, ROAS, CAC % · cost per job, the same figures shown before the year starts), and a started year adds an "Actual" line under each with the year to date, coloured by pace against the plan to date (hover gives the pace). No figure is computed differently.
+
+## 2026-12-14 — One loading message at a time
+
+Per Isaac (phone screenshot of Reporting): "it looks like theres 2 downloading pop ups for mobile. Which one is needed?" The "Downloading snapshot… 7%" bar is the real download progress. The dark "Checking for new data…" pill belongs to the saved copy of the page shown while the live page loads; on a phone the bar sat on top of it. The pill is now hidden while the download bar is up and returns if the bar goes away before the live page is ready. Both still exist; only one shows.

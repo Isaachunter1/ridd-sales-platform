@@ -185,6 +185,9 @@ function pageKeepNav() {
 // Lift the copy once the live page underneath has finished building.
 function _pkTick() {
   if (!PK.el) { clearInterval(PK.poll); return; }
+  // One loading message at a time (per Isaac, Dec 14 2026: "it looks like theres 2 downloading pop ups for mobile").
+  // While the download bar is up it says more than this pill does, so the pill steps aside; it comes back if the bar goes.
+  try { if (PK.pill) PK.pill.style.display = document.getElementById('rptUploadProg') && !PK.pending ? 'none' : 'flex'; } catch (e) { /* keep the pill */ }
   const now = Date.now(), age = now - PK.shownAt, root = document.getElementById('app');
   const seq = window._riddSeq || 0;
   if (seq !== PK.lastSeq) { PK.lastSeq = seq; PK.lastSeqAt = now; }
