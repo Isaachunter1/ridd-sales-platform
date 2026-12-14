@@ -1536,7 +1536,7 @@ exports.handler = async (event) => {
       const _failV = String(((_alV.data && _alV.data.value) || {}).audit_fail_flag ?? 'Failed Audit').trim().toLowerCase();
       const _auditV = (r) => { if (!r) return null; const fl = String(r.customer_flags || '').split(',').map(f => f.trim().toLowerCase()); return fl.includes(_flagV) ? 'passed' : (_failV && fl.includes(_failV)) ? 'failed' : null; };
       let { data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
+        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
         .gte('sold_date', since));
       // Scheduled initial appointment (20260921_sales_initial_appt.sql) — read
       // separately so the select chain above stays as it is; off if the column
@@ -1557,27 +1557,27 @@ exports.handler = async (event) => {
         _paidCol = false;
         console.warn('[revhawk-sync] crm_first_paid_at missing — run migrations/20260917_sales_first_paid.sql to enable the commissionable-date rule');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_initial_status|crm_autopay/i.test(asErr.message || '')) {
         _eligCols = false;
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_contract_signed_at|crm_contract_state/i.test(asErr.message || '')) {
         _agreementCols = false;
         console.warn('[revhawk-sync] agreement columns missing - run sales_crm_agreement.sql to enable signed-agreement stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
           .gte('sold_date', since)));
       }
       if (asErr && /column|schema cache/i.test(asErr.message || '')) {
         _lifecycleCols = false;
         console.warn('[revhawk-sync] lifecycle columns missing - run sales_crm_lifecycle.sql to enable serviced/paid stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value')
           .gte('sold_date', since)));
       }
       if (asErr) throw new Error(asErr.message);
@@ -1597,6 +1597,22 @@ exports.handler = async (event) => {
         let _srcIdByName = null, _srcFollowed = 0;
         try { const { data: _sr } = await supabase.from('sources').select('id, name'); _srcIdByName = new Map((_sr || []).map(o => [String(o.name || '').trim().toLowerCase(), o.id])); }
         catch (e) { console.warn('[revhawk-sync] source list not read; sources left as they are:', e.message); }
+        // The rep follows FieldRoutes' Sold By the same way (Dec 14 2026): #186263 was entered under the person who keyed
+        // it and corrected to the seller days later, and the app kept paying the first name. Only when the new Sold By
+        // is someone with an app account, on a row tied to that exact subscription, and never once it is paid.
+        let _profIdByEmp = null, _repFollowed = 0;
+        try {
+          const { data: _pf } = await supabase.from('profiles').select('id, fieldroutes_employee_id').not('fieldroutes_employee_id', 'is', null);
+          const m = new Map((_pf || []).map(o => [String(o.fieldroutes_employee_id).trim(), o.id]));
+          // One person can hold a FieldRoutes id per office: every id on their roster row points at the same account.
+          for (let from = 0; from < 50000; from += 1000) {
+            const { data: _ro, error: _re } = await supabase.from('fieldroutes_employees').select('employee_id, employee_ids').order('employee_id', { ascending: true }).range(from, from + 999);
+            if (_re) throw _re;
+            for (const e of (_ro || [])) { const all = String(e.employee_ids || e.employee_id || '').split(',').map(x => x.trim()).filter(Boolean); const hit = all.map(id => m.get(id)).find(Boolean); if (hit) all.forEach(id => { if (!m.has(id)) m.set(id, hit); }); }
+            if (!_ro || _ro.length < 1000) break;
+          }
+          _profIdByEmp = m;
+        } catch (e) { console.warn('[revhawk-sync] seller list not read; reps left as they are:', e.message || e); }
         for (const s of appSales) {
           const cust = s.customer_number != null ? String(s.customer_number).trim() : '';
           const rev = Number(s.revenue_amount) || 0;
@@ -1660,6 +1676,13 @@ exports.handler = async (event) => {
               if (want != null && want !== s.source_id) {
                 const { error: _se } = await supabase.from('sales').update({ source_id: want }).eq('id', s.id).is('payroll_processed_at', null);
                 if (_se) console.warn('[revhawk-sync] source follow failed', s.id, _se.message); else { s.source_id = want; _srcFollowed++; }
+              }
+            }
+            if (_profIdByEmp && s.payroll_processed_at === null && s.rep_id && s.sale_kind !== 'upsell' && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
+              const wantRep = _profIdByEmp.get(String(best.sold_by_id || '').trim());
+              if (wantRep && wantRep !== s.rep_id) {
+                const { error: _rpe } = await supabase.from('sales').update({ rep_id: wantRep }).eq('id', s.id).is('payroll_processed_at', null);
+                if (_rpe) console.warn('[revhawk-sync] rep follow failed', s.id, _rpe.message); else { console.log('[revhawk-sync] rep followed FieldRoutes Sold By on sale ' + s.id); s.rep_id = wantRep; _repFollowed++; }
               }
             }
           }

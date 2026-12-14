@@ -3634,3 +3634,10 @@ Found reconciling the Commission Calculator against the Commissions page: renewa
 - **Pay checks on the Commissions tab** (per Isaac: "pull those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is where the auditors will work out of"). `payAuditTasksCard()` shows Auditing's pay tasks on Commissions → Office Staff for admins and auditors: add-ons, the new renewal task, renewal source, seller type, service fees, passed audit, term. Same rows and Review tables as Auditing; `auditTasksCard` takes a filter and a title.
 - Tests: `server/test/stage-rules.test.js` (rewritten for the $39 line), `app/test/renewal-gate.test.js` (6).
 - NOT checked in a browser or against live data. Needs Isaac: review (`server/`, `netlify/`) and merge.
+
+## 2026-12-14 — A sale's rep follows FieldRoutes' Sold By until it is paid
+
+Customer #186263 (subscription 198510) is Mckay Hansen's in FieldRoutes (Sold By), added by Andrew Peterson. The app had it on Andrew's stub: the sale row took its rep when it was first read and never looked again, the same fault as the source (entry above). Per Isaac: "186263 was sold by mckay you can see he is the sales rep on the subscription".
+
+- `netlify/functions/revhawk-sync-background.js`: in the same pass, an unpaid sale tied to that exact subscription moves to the FieldRoutes Sold By when that person has an app account (any of their per-office FieldRoutes ids). Upsell rows are left alone (their credit is the add-on's Commission To). A rep changed by hand in the app is overwritten by FieldRoutes on the next sync: FieldRoutes is the record.
+- Not run against live data. Needs Isaac: review (`netlify/`) and merge.
