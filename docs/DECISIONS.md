@@ -3534,3 +3534,14 @@ Per Isaac, from RevHawk's save-commission pay-run screen: "I want to incorporate
 - On hold = commissionable sales whose FieldRoutes seller has no app account (the existing held rule). Not payable = the accounts the run stamps as skipped (existing rule). Both tabs list the accounts.
 - **Payments** under the run lists every stored pay run, newest first: day, period, upfront or backend, reps, commissions, who ran it, amount; a click shows the reps, CSV downloads every line. It reads the `pay_runs` rows the app has saved on every run since Sep 2026 (one per rep; grouped by day, period, kind and who ran it). Nothing new is stored and no migration is needed.
 - No amount is computed differently: stubs are `payrollRunStub`, the run is `confirmPayrollRun`.
+
+## 2026-12-14 — Office Staff backend lock: 2 paid invoices for renewals and for plans billed per service; 4 for everything else
+
+Per Isaac: "lets move the renewal logic. For new accounts, including upsells, lets do 4 paid invoices. For pay per service accounts, its 2 paid invoices. For renewals, lets move the line to 2 paid invoices. Rework that logic for the commissions rules."
+
+- Before: every Office Staff sale locked at 4 paid invoices on the plan since the sale (initial included), renewals too.
+- Now (`officePaidNeeded` in `server/services/sync/functions/stageRules.js`): a renewal (subscription or lead source says Renewal) locks at 2; a plan FieldRoutes bills per service (`billingFrequency` 0 or -1) locks at 2; everything else, new accounts and add-ons / upsells, stays at 4. A renewal that is also billed per service is 2.
+- How an invoice is counted is unchanged (paid, on the plan, dated on/after the sale, not voided, over $0). A cancelled account is still a chargeback. Sales Reps and Technicians are untouched. No commission amount changes: this only moves WHEN an account locks.
+- Effect on accounts already waiting: on the first sync after this is deployed, renewals and per-service accounts sitting at 2 or 3 paid invoices will lock. Nothing already locked or paid is changed.
+- The three counts are in Configurations → Commission Rules → Backend lock (two new rows, 2 unless changed). The pages that show "n / 4 paid" show the right number for the account (`backendLockInvoicesFor`); billed-per-service is read from the reporting snapshot, so a screen without it shows 4 for those accounts while the server still locks them at 2.
+- Server tests: 5 added (100 pass). `server/` is a code-owner path: Isaac reviews before merge.

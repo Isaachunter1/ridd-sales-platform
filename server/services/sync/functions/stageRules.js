@@ -59,6 +59,21 @@ export function makePricing(AL2, priorDone = new Set()) {
   return { PR, belowMinReason, oneTimeMin };
 }
 
+// How many paid invoices an Inside Sales sale needs before its backend locks (per Isaac, Dec 14 2026: "For new
+// accounts, including upsells, lets do 4 paid invoices. For pay per service accounts, its 2 paid invoices. For
+// renewals, lets move the line to 2 paid invoices."). Renewals were 4 like everything else.
+//   renewal (the subscription or lead source says Renewal)        → 2   (backend.office.paid_invoices_renewal)
+//   billed per service (FieldRoutes billingFrequency 0 or -1)     → 2   (backend.office.paid_invoices_per_service)
+//   everything else: new accounts and add-ons / upsells           → 4   (backend.office.paid_invoices, as before)
+// The count itself is unchanged: paid invoices on the plan dated on/after the sale, the initial's included.
+export function officePaidNeeded(AL2, s, r) {
+  const o = ((AL2 && AL2.backend) || {}).office || {}, n = (v, d) => Math.max(1, parseInt(v, 10) || d);
+  const renewal = /renew/i.test(String((r && r.subscription_source) || '') + ' ' + String((r && r.lead_source) || ''));
+  if (renewal) return n(o.paid_invoices_renewal, 2);
+  if (['-1', '0'].includes(String((r && r.billing_frequency) ?? '').trim())) return n(o.paid_invoices_per_service, 2);
+  return n(o.paid_invoices, 4);
+}
+
 // The settings the decisions read, worked out once per run (verbatim).
 export function stageSettings(AL2) {
   const _aaQ = Array.isArray(AL2.auto_approve_queues) ? new Set(AL2.auto_approve_queues.map(String)) : null;
@@ -190,8 +205,9 @@ export function decideStage(s, r, d) {
     }
     else if ((s.queue_type || 'office') === 'office') {
       // Inside Sales (per Isaac, Oct 14): locks at N paid invoices (initial included), nothing else.
-      const n = paidBySale.get(s.id);
-      if (n != null && n >= OFFICE_PAID_N) { upd.lock_status = 'lock'; upd.audit_2_at = stamp; }
+      // N by the kind of sale (Dec 14 2026): 2 for a renewal or a plan billed per service, 4 otherwise (officePaidNeeded).
+      const n = paidBySale.get(s.id), need = officePaidNeeded(AL2, s, r);
+      if (n != null && n >= need) { upd.lock_status = 'lock'; upd.audit_2_at = stamp; }
     }
     else {
       // Technicians backend (per Isaac, Sep 23 — Inside Sales moved to paid invoices Oct 14): the
