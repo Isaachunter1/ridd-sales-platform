@@ -1577,8 +1577,8 @@ function officeCompsLiveCard() {
     el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', title, onclick,
       style: { flex: '1 1 auto', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
     picker);
-  const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: '26px' } }, ...left,
-    admin ? el('span', { class: 'uppercase whitespace-nowrap', style: Object.assign({ fontSize: '10px', letterSpacing: '.16em', opacity: '.9' }, MONO) }, d === 'loy' ? 'Loyalty' : 'Inside Sales') : null);
+  // (The department's name beside the pill is gone for admins: the department is the dropdown in the corner now.)
+  const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: admin ? '38px' : '26px' } }, ...left);
   const name = (t) => el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, t);
   const calCard = (x, picker) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
     const m = /^Day (\d+) of (\d+)/.exec(String(x.at || '')), dayN = m ? Number(m[1]) : 0, days = Number(x.c.days) || (m ? Number(m[2]) : 0);
@@ -1649,7 +1649,17 @@ function officeCompsLiveCard() {
         capLine(up1 && dn0 ? '▲ ' + shortNm(up1.nm) + ' up · ▼ ' + shortNm(dn0.nm) + ' down at the whistle' : ''),
         el('div', { 'aria-hidden': 'true', style: { height: '6px', borderRadius: '3px', background: 'rgba(255,255,255,.28)', overflow: 'hidden', marginTop: '2px' } }, el('div', { style: { width: Math.round(L.dayN / L.len * 100) + '%', height: '100%', background: YEL } }))]; }
     return shell('is', 'isl', '#1F3B8B', 'Open the Inside Sales League', () => go('is', 'isl', false), kids, picker); };
-  const cards = depts.map(d => {
+  // One department at a time for an admin (per Isaac, Dec 14 2026: "for admins instead of displaying both departments
+  // for office staff, lets do a dropdown ... above the dropdown for the comp selector, a department selector"). The
+  // pick is remembered on the device. A rep still sees only their own department, with no department dropdown.
+  const DEPT_LBL = { is: 'Inside Sales', loy: 'Loyalty' };
+  let deptPick = state._dashDept; if (!deptPick) { try { deptPick = localStorage.getItem('ridd_dash_dept') || ''; } catch (e) { deptPick = ''; } }
+  deptPick = deptPick === 'loy' ? 'loy' : 'is';
+  const pickRow = (attr, d, label, selEl) => el('div', { [attr]: d, style: { position: 'relative', maxWidth: '200px', display: 'flex', alignItems: 'center', gap: '6px' } },
+    el('span', { class: 'truncate uppercase font-bold', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em' }, MONO) }, label),
+    el('span', { 'aria-hidden': 'true', style: { fontSize: '10px', lineHeight: '1' } }, '\u25be'), selEl);
+  const SEL_ST = { position: 'absolute', inset: '0', width: '100%', height: '100%', opacity: '0', cursor: 'pointer', margin: '0', padding: '0', border: '0' };
+  const cardFor = (d) => {
     let L = null; if (d === 'is' && typeof islLiveStandings === 'function') { try { L = islLiveStandings(); } catch (e) { console.warn('[ridd] league card skipped', e); L = null; } }
     // A dated competition that is live comes first and is what the card shows (per Isaac, Dec 12 2026: "if theres a
     // date calendar comp, lets just have that supercede the annual or recurring comps like inside sales or golden
@@ -1670,11 +1680,15 @@ function officeCompsLiveCard() {
       style: { position: 'absolute', inset: '0', width: '100%', height: '100%', opacity: '0', cursor: 'pointer', margin: '0', padding: '0', border: '0' },
       onchange: (e) => { const next = Object.assign({}, picks, { [d]: e.target.value + '@' + liveKey }); state._dashComp = next; try { localStorage.setItem('ridd_dash_comp', JSON.stringify(next)); } catch (err) { /* private mode */ } mountApp(); } },
       ...opts.map(o => el('option', { value: o.k, selected: o.k === cur.k }, o.label)));
-    const picker = el('div', { 'data-dash-pick': d, style: { position: 'absolute', top: '16px', right: '18px', maxWidth: '200px', display: 'flex', alignItems: 'center', gap: '6px', color: '#FFFFFF' } },
-      el('span', { class: 'truncate uppercase font-bold', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em' }, MONO) }, cur.label),
-      el('span', { 'aria-hidden': 'true', style: { fontSize: '10px', lineHeight: '1' } }, '\u25be'), sel);
+    const deptSel = admin ? el('select', { 'data-dash-dept-sel': '1', 'aria-label': 'Department shown on this card', title: 'Show the other department', style: SEL_ST,
+      onchange: (e) => { state._dashDept = e.target.value; try { localStorage.setItem('ridd_dash_dept', e.target.value); } catch (err) { /* private mode */ } mountApp(); } },
+      ...depts.map(x => el('option', { value: x, selected: x === d }, DEPT_LBL[x]))) : null;
+    const picker = el('div', { 'data-dash-pick': d, style: { position: 'absolute', top: admin ? '12px' : '16px', right: '18px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', color: '#FFFFFF' } },
+      admin ? pickRow('data-dash-dept', d, DEPT_LBL[d], deptSel) : null, pickRow('data-dash-comp-row', d, cur.label, sel));
     return cur.build(picker);
-  }).filter(Boolean);
+  };
+  // An admin's pick with nothing running falls back to the other department, so the card never just disappears.
+  const cards = (admin ? [cardFor(deptPick) || cardFor(deptPick === 'loy' ? 'is' : 'loy')] : depts.map(cardFor)).filter(Boolean);
   return cards.length ? el('div', { class: 'flex flex-wrap', style: { gap: '12px' } }, ...cards) : null;
 }
 function officeCompsLanding() {
