@@ -952,7 +952,12 @@ function reportingOverview() {
     const tot = sl.reduce((a, x) => a + x.value, 0);
     const rows = sl.filter(x => x.value > 0).map(x => { const g = B.get(x.label) || { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0 };
       return { label: x.label, arr: x.value, share: tot ? x.value / tot : null, cust: custBy.get(x.label) || null, add: g.add, churn: retOf(x.label), net: g.add - g.cxlAll,
-        growth: g.book > 0 ? (g.add - g.cxlAll) / g.book : null, office: g.office, tech: g.tech, d2d: g.d2d }; });
+        growth: g.book > 0 ? (g.add - g.cxlAll) / g.book : null, office: g.office, tech: g.tech, d2d: g.d2d, book: g.book }; });
+    // The total line that closes the table (per Isaac, Dec 14 2026: "can you add a total column on this Active ARR table").
+    // Dollars and counts are the branches added up; Book growth is the summed net ÷ the summed book of 12 months ago.
+    // Attrition is left blank: a rate does not add up, and the company-wide one is on the Retention tab.
+    const _sumK = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0), _bookT = _sumK('book');
+    const TOT = { arr: _sumK('arr'), share: tot ? _sumK('arr') / tot : null, cust: rows.some(r => r.cust != null) ? _sumK('cust') : null, add: _sumK('add'), churn: null, net: _sumK('net'), growth: _bookT > 0 ? _sumK('net') / _bookT : null, office: _sumK('office'), tech: _sumK('tech'), d2d: _sumK('d2d') };
     const usd = (v) => v == null ? '—' : fmt.usd0(v), pc = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
     const COLS = [
       { k: 'arr', t: 'Active ARR', f: usd, up: true }, { k: 'share', t: 'Share', f: pc, up: null }, { k: 'cust', t: 'Customers', f: (v) => v == null ? '—' : fmt.int(v), up: true },
@@ -990,7 +995,10 @@ function reportingOverview() {
       el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap' }, el('span', { class: 'inline-flex items-center gap-2' },
           el('span', { style: { width: '10px', height: '10px', borderRadius: '2px', background: _brColor.get(r.label) || 'var(--border-2)', display: 'inline-block', flexShrink: '0' } }), nm(r.label))),
-        ...COLS.map(c => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap', style: { color: colorOf(c, r[c.k]), fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))))))));
+        ...COLS.map(c => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap', style: { color: colorOf(c, r[c.k]), fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))))),
+        el('tr', { 'data-br-total': '1', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
+          el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'Total'),
+          ...COLS.map(c => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap font-black' }, c.f(TOT[c.k])))))));
   });
 
   // ARR by branch (per Isaac, Nov 24): one bar, each branch a segment sized by its share of Active ARR; click a segment

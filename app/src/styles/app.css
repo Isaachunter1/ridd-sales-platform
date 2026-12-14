@@ -176,8 +176,14 @@
     .pill-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
     /* Sales header (per Isaac): Inside/D2D/Techs toggle spans the whole row,
        the tab dropdown ("Dashboard") drops to its own row underneath. */
-    .sales-mode-toggle { display: flex !important; width: 100%; margin-right: 0 !important; }
+    /* Dec 14 2026 (per Isaac: "Move office staff with the star to the right"): the rep type picker sits at the right of
+       the tab dropdown's row instead of on a row of its own. */
+    .sales-mode-toggle { display: flex !important; width: auto; flex: 0 0 auto; margin-left: 8px !important; margin-right: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
     .sales-mode-btn { flex: 1 1 0; }
+    /* Scorecards: the three controls share one row at the top of the strip (Dec 14 2026). */
+    [data-scb-controls] > div { flex-wrap: nowrap !important; gap: 6px !important; }
+    [data-scb-controls] > div > select { flex: 1 1 0; min-width: 0; padding-left: 8px !important; padding-right: 4px !important; }
+    [data-scb-controls] > div > div, [data-scb-controls] > div > span { flex: 0 0 auto; }
     .sales-mode-toggle > select { flex: 1 1 auto; min-width: 0; }   /* the Rep type picker fills its phone row (Oct 28) */
     /* Trends controls on their own phone row (Oct 28): the rep search takes the room left beside Compare + metric. */
     .yoy-ctl-phone { flex-wrap: wrap; }
