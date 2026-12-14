@@ -3767,3 +3767,7 @@ Per Isaac ("for admins instead of displaying both departments for office staff, 
 ## 2026-12-14 — TV board: an add-on with no source is not flagged
 
 Per Isaac ("add ons dont need a source"). On the TV board's sales feed an add-on sale with no source no longer shows the red NO SOURCE tag (the cell is empty), and in the by-source list those add-ons sit under "Add-on" instead of the red "No source" line. New sales and renewals with no source are still flagged.
+
+## 2026-12-14 — Competitions: one bar on the Inside Sales League, tabs without boxes
+
+Per Isaac. On the Inside Sales League page the "Comp Window" label is gone; "← Competitions" now sits inside that bar on the left, and the round and format dropdowns sit on the right with the roster and rules buttons. The Sales Reps / Office Staff / Technicians tabs on Competitions were drawn as outlined boxes because the plain-mode button rule in `app.css` outranked the rule meant to keep them as tabs; the tab rules now carry the same `:not()` chain, so they read as tabs with an underline on the active one. Other competitions' "Comp Window" bars are unchanged.

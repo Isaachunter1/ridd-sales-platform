@@ -3366,7 +3366,7 @@ function openIslRepModal(nm, recs, roundLabel) {
       !recs.length ? el('div', { class: 'p-6 text-center text-xs', style: { color: 'var(--text-muted)' } }, 'No accounts in this round.') : null)));
   document.body.append(overlay);
 }
-function islSection(raw, cfg, isAdmin) {
+function islSection(raw, cfg, isAdmin, backBtn) {
   const wrap = el('div', { class: 'flex flex-col gap-4' });
   const save = (detail) => {
     logActivity('comp_change', { detail: 'Inside Sales League: ' + detail });
@@ -3379,8 +3379,9 @@ function islSection(raw, cfg, isAdmin) {
   // The round selector IS the comp window (per Isaac) — no separate date
   // box. The season-start input only shows while no season is set (and
   // again after a ↺ Reset).
-  const bar = el('div', { class: 'card p-2.5 flex items-center gap-2 flex-wrap', style: { borderLeft: '3px solid var(--text)' } },
-    el('span', { class: 'text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, 'Comp Window'));
+  // The "Comp Window" label is gone (per Isaac, Dec 14 2026): "\u2190 Competitions" sits in this box on the left and the
+  // round and format dropdowns on the right, so the page has one bar instead of a button and a bar.
+  const bar = el('div', { class: 'card p-2.5 flex items-center gap-2 flex-wrap', style: { borderLeft: '3px solid var(--text)' } }, backBtn || null);
   wrap.append(bar);
   if (!cfg.start) {
     bar.append(
@@ -3594,10 +3595,10 @@ function islSection(raw, cfg, isAdmin) {
   divs = _lockFix(divs);
   if (_islDirty && isAdmin) { try { saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); } catch (e) { /* saved on the next change */ } }
   // ── Bar controls: round picker + rotation + reset + \u24d8 ──
-  const ctl = el('div', { class: 'ml-auto flex items-center gap-2' });
+  const ctl = el('div', { class: 'ml-auto flex items-center gap-2 flex-wrap justify-end' });
   // Round DROPDOWN (per Isaac) — pick any round; finished ones show 🔒
   // (their frozen snapshot renders, immune to later CRM movement).
-  bar.append(el('select', {
+  ctl.append(el('select', {
     class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer',
     style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
     onchange: (e) => { state._islRoundSel = Number(e.target.value); mountApp(); },
@@ -3609,7 +3610,7 @@ function islSection(raw, cfg, isAdmin) {
   })));
   // Format (admins): the 2-week rounds, or a swap after every Wednesday and Saturday on the last 14 days. Turning the
   // swaps on starts them today; going back to rounds skips the rounds that passed meanwhile. The divisions carry over.
-  if (isAdmin) bar.append(el('select', { 'data-isl-mode-sel': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', title: 'How often reps move between divisions',
+  if (isAdmin) ctl.append(el('select', { 'data-isl-mode-sel': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', title: 'How often reps move between divisions',
     style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
     onchange: (e) => { const to = e.target.value, t = new Date(), ti = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate()));
       if (to === 'rolling') { cfg.mode = 'rolling'; cfg.rollStart = ti; }
@@ -4029,7 +4030,9 @@ function _viewNrlaPublicPage() {
     // (per Isaac). Config rides the synced _compExtras map under 'isl'.
     // The page's own blue hero (BELIEVE, the round, the days left) replaced the generic poster here (Dec 10 2026).
     const _islCfg = (_cXtra.isl && typeof _cXtra.isl === 'object') ? _cXtra.isl : (_cXtra.isl = { start: '2026-07-01' });
-    wrap.append(islSection(raw, _islCfg, isAdmin));
+    if (!_embed && backBtn.parentNode === wrap) backBtn.remove();   // it rides in the league's own bar
+    backBtn.classList.remove('self-start');
+    wrap.append(islSection(raw, _islCfg, isAdmin, _embed ? null : backBtn));
     return wrap;
   }
   // Selection order: this session's pick → the ★ DEFAULT comp (admin-set,
