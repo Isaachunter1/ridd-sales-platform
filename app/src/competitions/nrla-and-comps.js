@@ -3197,8 +3197,8 @@ function islLiveStandings() {
   if (prem.length && divs.length && !prem.every(n => divs[0].includes(n))) { divs = divs.map((d, i) => d.filter(n => i === 0 || locks[n] !== 'premier')); for (const n of prem) if (!divs[0].includes(n)) divs[0].push(n); divs = divs.filter((d, i) => i === 0 || d.length); }
   if (!divs.length) return null;
   const sorted = divs.map(d => d.slice().sort(cmp));
-  const downIdx = sorted.map((rows, di) => { if (di >= sorted.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && locks[rows[k]]) k--; return k; });
-  const upIdx = sorted.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && locks[rows[k]]) k++; return k < rows.length ? k : -1; });
+  const downIdx = sorted.map((rows, di) => { if (di >= Math.min(sorted.length, ISL_SWAP_DIVS) - 1) return -1; let k = rows.length - 1; while (k >= 0 && locks[rows[k]]) k--; return k; });
+  const upIdx = sorted.map((rows, di) => { if (di === 0 || di >= ISL_SWAP_DIVS) return -1; let k = 0; while (k < rows.length && locks[rows[k]]) k++; return k < rows.length ? k : -1; });
   const len = Math.round((B.pE - B.pS) / 864e5) + 1;
   return { idx, rolling: S.rolling, rS, rE, len, dayN: Math.max(1, Math.min(len, Math.round((today - B.pS) / 864e5) + 1)), left: Math.max(0, Math.round((B.pE - today) / 864e5)),
     divs: sorted.map((rows, di) => ({ name: di === 0 ? 'Premier League' : 'Division ' + di, rows: rows.map((nm, i) => ({ nm, passed: passed(nm), kind: locks[nm] ? 'lk' : i === upIdx[di] ? 'up' : i === downIdx[di] ? 'dn' : 'st' })) })) };
@@ -3270,6 +3270,11 @@ function islAddOnRecs(raw, lo, hi) {
   }
   return out;
 }
+// Who swaps (per Isaac, Dec 14 2026: "division 2 doesnt compete for premier league as of right now, only premier league
+// and division 1 compete ... so division 1 doesnt relegate to division 2"). Only this many divisions, counted from the
+// top, take part in promotion and relegation: 2 = the Premier League and Division 1 swap with each other and nobody
+// moves in or out of Division 2 or below. Raise it to bring Division 2 back in. Rounds already locked keep their record.
+const ISL_SWAP_DIVS = 2;
 function openIslHelpModal() {
   const overlay = el('div', { class: 'modal-overlay' });
   const close = () => overlay.remove();
@@ -3286,6 +3291,7 @@ function openIslHelpModal() {
     el('div', { class: 'overflow-auto px-5 py-4' },
       block('\u26bd The format', 'Football is life \u2014 and so is inside sales. Premier League on top, then Division 1, Division 2, \u2026 competing in semi-monthly rounds \u2014 always the 1st\u201315th, then the 16th through month-end \u2014 ranked by Passed Revenue.'),
       block('\ud83d\udd03 Promotion & relegation', 'When a round ends (midnight after the 15th / month-end), its tables FREEZE automatically as the permanent record, the BOTTOM rep of each division drops a division (\u25bc), and the TOP rep of the division below moves up (\u25b2). Ties break to the higher MY %. A team lead or an admin can lock a rep, in the division they are in or in the Premier League: a locked rep does not move, and the top and bottom unlocked reps move instead.'),
+      block('\u2194 Who swaps', 'Only the Premier League and Division 1 swap with each other. Division 2 does not move up for now, and nobody drops into it from Division 1.'),
       block('\ud83d\uddd3 Two formats', 'An admin picks the format. 2-week rounds: each round counts its own dates and the divisions swap when it ends. Swaps Wed & Sat: the divisions swap after Wednesday\u2019s shift (new tables Thursday) and after Saturday\u2019s shift (new tables for the new week), and every swap counts the 14 days ending that day. The live board then shows the 14 days ending today.'),
       block('\ud83d\udcde The stakes', 'Premier League takes MORE inbound calls. Get relegated to a Division and you take fewer \u2014 climb back up to earn the call volume back.'),
       block('\ud83d\udcb0 What counts', 'Pending/Serviced accounts only (the same gate every sales-rep comp uses \u2014 pre-service cancels never count), sold by Office Staff, with AutoPay ON. One-time jobs count. Add-ons count in the round they are added, for the rep FieldRoutes credits (one sold with the account is already in that sale).'),
@@ -3489,7 +3495,7 @@ function islSection(raw, cfg, isAdmin, backBtn) {
       dd = _lockFix(dd);
       const sorted = dd.map(d => d.slice().sort(_cmp));
       _hist[_S.key(ri)] = { at: new Date().toISOString(), divs: sorted.map(d => d.map(_statR)) };
-      for (let i = 0; i < sorted.length - 1; i++) {
+      for (let i = 0; i < Math.min(sorted.length, ISL_SWAP_DIVS) - 1; i++) {   // only the divisions that swap (ISL_SWAP_DIVS)
         let _k = sorted[i].length - 1; while (_k >= 0 && _isLocked(sorted[i][_k])) _k--;   // the bottom UNLOCKED rep drops
         if (_k < 0) continue;
         const down = sorted[i].splice(_k, 1)[0];
@@ -3684,8 +3690,8 @@ function islSection(raw, cfg, isAdmin, backBtn) {
   const lockedAt = (di, i) => _snap ? !!stats[di][i].lk : _isLocked(sortedDivs[di][i]);
   const rankAt = (di, i) => { if (lockedAt(di, i)) return '\ud83d\udd12'; let n = 0; for (let k = 0; k <= i; k++) if (!lockedAt(di, k)) n++; return String(n); };
   const maxPassed = Math.max(1, ...stats.flat().map(x => Number(x.passed) || 0));
-  const downIdx = sortedDivs.map((rows, di) => { if (di >= sortedDivs.length - 1) return -1; let k = rows.length - 1; while (k >= 0 && lockedAt(di, k)) k--; return k; });
-  const upIdx = sortedDivs.map((rows, di) => { if (di === 0) return -1; let k = 0; while (k < rows.length && lockedAt(di, k)) k++; return k < rows.length ? k : -1; });
+  const downIdx = sortedDivs.map((rows, di) => { if (di >= Math.min(sortedDivs.length, ISL_SWAP_DIVS) - 1) return -1; let k = rows.length - 1; while (k >= 0 && lockedAt(di, k)) k--; return k; });
+  const upIdx = sortedDivs.map((rows, di) => { if (di === 0 || di >= ISL_SWAP_DIVS) return -1; let k = 0; while (k < rows.length && lockedAt(di, k)) k++; return k < rows.length ? k : -1; });
   const chip = (text, bg, fg) => el('span', { style: Object.assign({ display: 'inline-block', borderRadius: '999px', padding: '3px 10px', fontSize: '10px', fontWeight: '700', background: bg, color: fg, whiteSpace: 'nowrap' }, MONO) }, text);
   const _szBtn = (glyph, title, onclick, disabled) => el('button', { type: 'button', class: 'cursor-pointer font-black', title, onclick: disabled ? undefined : onclick,
     style: { width: '22px', height: '22px', borderRadius: 'var(--r-ctl)', border: '1px solid currentColor', background: 'transparent', color: 'inherit', fontSize: '13px', lineHeight: '1', padding: '0', opacity: disabled ? '.35' : '.85' } }, glyph);
