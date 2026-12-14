@@ -1384,19 +1384,25 @@ function mktgPlanView() {
       const lrBox = inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 56, 'Monthly stipend paid this year to LAST year’s Loyalty Royalty winner. $0 if nobody earned it.');
       perBox.style.width = '52px'; rampBox.style.width = '44px';
       const typedN = LB.incTyped.filter(v => v != null).length;
-      const strip = el('div', { 'data-mkp-labstrip': '1', class: 'flex items-center flex-wrap px-4 py-2.5', style: { gap: '8px 20px', borderTop: '1px solid var(--border)' } },
-        el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Inputs'),
-        sbox(commBox, 'of goal goes to wages'), sbox(perBox, 'sales per rep a month'), sbox(rampBox, 'weeks to ramp a new rep'), sbox(gpBox, 'Golden Phone / mo'), sbox(lrBox, 'Loyalty Royalty / mo'),
-        typedN ? el('span', { class: 'text-[11px]', style: { color: '#A9441F' } }, typedN + ' month' + (typedN === 1 ? '' : 's') + ' of incentives typed by hand · ',
-          el('button', { type: 'button', class: 'underline', 'data-mkp-labclear': '1', title: 'Go back to the competitions’ own cost in every month', onclick: () => setLab(L => { L.inc = Array(12).fill(null); }) }, 'clear')) : null,
-        CC.list.length ? el('button', { type: 'button', 'data-mkp-compsbtn': '1', class: 'ml-auto text-[12px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { state._mkpComps = CC.list[0].k; mountApp(); } }, 'Competition budgets') : null);
+      // The inputs row is gone on the desktop (per Isaac, Dec 14 2026: "Do we even need inputs here? I dont think so"). The
+      // wages percent is in the Media Plan box; Golden Phone, Loyalty Royalty and sales per rep are typed in the year
+      // column of their own rows. A phone showing one month has no year column, so it keeps a short strip for them.
+      const inRow = !(PHP && !phYear);
+      const compsBtn = CC.list.length ? el('button', { type: 'button', 'data-mkp-compsbtn': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px', marginLeft: '8px' }, onclick: () => { state._mkpComps = CC.list[0].k; mountApp(); } }, 'budgets') : null;
+      const typedNote = typedN ? el('div', { class: 'px-4 py-2 text-[11px]', style: { color: '#A9441F', borderTop: '1px solid var(--border)' } }, typedN + ' month' + (typedN === 1 ? '' : 's') + ' of incentives typed by hand \u00b7 ',
+        el('button', { type: 'button', class: 'underline', 'data-mkp-labclear': '1', title: 'Go back to the competitions\u2019 own cost in every month', onclick: () => setLab(L => { L.inc = Array(12).fill(null); }) }, 'clear')) : null;
+      const strip = inRow ? null : el('div', { 'data-mkp-labstrip': '1', class: 'flex items-center flex-wrap px-4 py-2.5', style: { gap: '8px 20px', borderTop: '1px solid var(--border)' } },
+        sbox(perBox, 'sales per rep a month'), sbox(gpBox, 'Golden Phone / mo'), sbox(lrBox, 'Loyalty Royalty / mo'));
+      void commBox; void rampBox;
       const TH3 = 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', TD3 = 'px-3 tabular-nums whitespace-nowrap text-right';
       const cellV = (v, f) => v == null || v === '' || (typeof v === 'number' && !isFinite(v)) ? el('span', { style: { color: 'var(--border-2)' } }, '·') : (f ? f(v) : usd(v));
       const trow = (label, yearV, vals, o) => { o = o || {};
-        return el('tr', { 'data-mkp-labrow': label, class: 'border-t', title: o.tip || '', style: Object.assign({ borderColor: 'var(--border)' }, o.total ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)' } : {}) },
+        return el('tr', { 'data-mkp-labrow': o.key || (typeof label === 'string' ? label : ''), class: 'border-t', title: o.tip || '', style: Object.assign({ borderColor: 'var(--border)' }, o.total ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)' } : o.gap ? { borderTop: '8px solid var(--bg, var(--card-2))' } : {}) },
           el('td', { class: 'px-4 whitespace-nowrap', style: { paddingTop: o.sub ? '6px' : '10px', paddingBottom: o.sub ? '6px' : '10px', paddingLeft: o.sub ? '30px' : '16px', fontSize: o.sub ? '12px' : '13px', fontWeight: o.sub ? '500' : '800', color: o.sub ? 'var(--text-muted)' : 'var(--text)' } }, label),
           PHP && !phYear ? null : el('td', { class: TD3, style: { textAlign: PHP ? 'right' : 'left', fontWeight: o.sub ? '500' : '800', fontSize: o.sub ? '12px' : '13px' } }, yearV),
           ...(PHP ? (phYear ? [] : [calMonth]) : vals.map((_, k) => k)).map((k) => { const v = vals[k]; return el('td', { class: TD3, style: { fontSize: '12px', fontWeight: o.sub ? '400' : '700', color: o.color && v ? o.color : undefined, verticalAlign: 'top', paddingTop: o.sub ? '6px' : '10px', paddingBottom: o.sub ? '6px' : '10px' } }, cellV(v, o.f), o.under ? o.under(k) : null); })); };
+      const incBud = MON.map((_, k) => (C.goal[k] || 0) * LB.incPct / 100);
+      const leftF2 = (v) => el('span', { style: { color: v < -0.5 ? '#DC2626' : '#5F6C5B', fontWeight: '700' } }, (v < -0.5 ? '\u2212' : '') + usd(Math.abs(v)));
       const compUnder = (k) => { const _seen = new Set(), cs = CC.list.filter(c => c.mo.includes(k)).filter(c => !_seen.has(c.short) && _seen.add(c.short)); if (!cs.length) return null;   // one name per competition a month (Riddmania runs for Inside Sales and Loyalty, and read twice)
         return el('div', { class: 'flex flex-col items-end', style: { gap: '1px', marginTop: '2px' } }, ...cs.map(c => el('button', { type: 'button', 'data-mkp-comp': c.k, class: 'underline', title: c.n + ': ' + usd(c.cost) + '. Click to change its prize or hit rate.',
           style: { fontSize: '10px', fontWeight: '400', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '2px', color: c.typed ? 'var(--accent)' : 'var(--text-muted)' }, onclick: () => { state._mkpComps = c.k; mountApp(); } }, c.short))); };
@@ -1404,18 +1410,24 @@ function mktgPlanView() {
         el('thead', {}, el('tr', { style: { background: 'var(--card-2)' } }, el('th', { class: TH3 + ' text-left', style: { color: 'var(--text-muted)', paddingLeft: '16px' } }, ''), PHP && !phYear ? null : el('th', { class: TH3 + (PHP ? ' text-right' : ' text-left'), style: { color: 'var(--text-muted)' } }, String(year)),
           ...(PHP ? (phYear ? [] : [MON[calMonth]]) : MON).map(m => el('th', { class: TH3 + ' text-right', style: { color: 'var(--text-muted)' } }, m)))),
         el('tbody', {},
+          // Layout from the Dec 14 2026 mockups (per Isaac: "i like option C i think but i like to see the projected budget
+          // competitions so i know how much i can allocate to those comps plus team activities"): the money first, with
+          // the incentives budget (the Incentives percent of each month's goal), what is planned against it and what is
+          // left to allocate; the reps the plan needs in a row of their own at the foot. No figure is computed differently.
           trow('Wages', usd(sum(LB.wagesP)), LB.wagesP, { tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal' }),
-          started ? trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { sub: true, tip: 'Spend → Wages' }) : null,
-          trow('Reps needed', repsPeak != null ? plain(repsPeak) + ' peak' : '—', repsNeed, { sub: true, f: (v) => plain(v), tip: 'Sales needed ÷ ' + (perRep > 0 ? plain(perRep) : '—') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') }),
-          trow('Reps to start', perRep > 0 ? '+' + hiresTotal : '—', hires.map(v => v > 0 ? v : null), { sub: true, color: '#A9441F', f: (v) => el('b', {}, '+' + v), tip: 'Reps who must start that month to be selling when the plan needs them, on top of the ' + isN + ' Inside Sales reps active in the app today' }),
-          started ? trow('Reps selling', String(Math.max(0, ...repsAct.map(v => v || 0))), repsAct, { sub: true, f: (v) => plain(v), tip: 'Reps with 10 or more sales that month' }) : null,
-          trow('Incentives', usd(sum(incAll)), incAll, { tip: 'The competitions plus the Golden Phone and Loyalty Royalty stipends' }),
-          started ? trow('Actual', usd(actI.reduce((a, v) => a + (v || 0), 0)), actI, { sub: true, tip: 'Spend → Incentives' }) : null,
-          trow('Competitions', usd(sum(incProj)), incProj.map(v => v > 0 ? v : null), { sub: true, under: compUnder, tip: 'Prize pools at face value, per-rep prizes × ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app × each competition’s hit rate' }),
-          trow('Golden Phone', usd(gpAmt * 12), MON.map(() => gpAmt), { sub: true }),
-          trow('Loyalty Royalty', usd(lrAmt * 12), MON.map(() => lrAmt), { sub: true }),
-          trow('Total', usd(sum(laborP)), laborP, { total: true }))));
-      return block('Wages & incentives · ' + (PHP ? phLbl : year), '', usd(PHP ? phPk(laborP) : sum(laborP)), el('div', {}, strip, tableB));
+          started ? trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { sub: true, tip: 'Spend \u2192 Wages' }) : null,
+          trow('Incentives budget', usd(sum(incBud)), incBud, { tip: plain(LB.incPct) + '% of each month\u2019s new-revenue goal: what there is for competitions and team activities' }),
+          started ? trow('Actual', usd(actI.reduce((a, v) => a + (v || 0), 0)), actI, { sub: true, tip: 'Spend \u2192 Incentives' }) : null,
+          trow(el('span', {}, 'Competitions', compsBtn), usd(sum(incProj)), incProj.map(v => v > 0 ? v : null), { sub: true, key: 'Competitions', under: compUnder, tip: 'Prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 each competition\u2019s hit rate' }),
+          trow('Golden Phone', inRow ? sbox(gpBox, '/ mo') : usd(gpAmt * 12), MON.map(() => gpAmt), { sub: true }),
+          trow('Loyalty Royalty', inRow ? sbox(lrBox, '/ mo') : usd(lrAmt * 12), MON.map(() => lrAmt), { sub: true }),
+          trow('Left to allocate', leftF2(sum(incBud) - sum(incAll)), incBud.map((v, k) => v - incAll[k]), { sub: true, f: leftF2, tip: 'The incentives budget less the competitions and the two stipends. Red = that month is planned over its budget' }),
+          trow('Total', usd(sum(laborP)), laborP, { total: true, tip: 'Wages plus the incentives planned (competitions and stipends)' }),
+          trow('Reps needed', inRow ? el('span', { class: 'inline-flex items-center gap-2' }, sbox(perBox, 'sales / rep'), el('span', { class: 'text-[11px]', style: Object.assign({ fontWeight: '500' }, muted) }, (repsPeak != null ? plain(repsPeak) + ' peak' : '') + (perRep > 0 ? ' \u00b7 +' + hiresTotal : ''))) : (repsPeak != null ? plain(repsPeak) + ' peak' : '\u2014'),
+            repsNeed, { f: (v) => plain(v), gap: true, under: (k) => hires[k] > 0 ? el('div', { 'data-mkp-hire': String(hires[k]), style: { fontSize: '10px', fontWeight: '800', color: '#A9441F' } }, 'hire ' + hires[k]) : null,
+              tip: 'Sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. \u201chire\u201d = reps who must start that month, on top of the ' + isN + ' Inside Sales reps active in the app today' }),
+          started ? trow('Reps selling', String(Math.max(0, ...repsAct.map(v => v || 0))), repsAct, { sub: true, f: (v) => plain(v), tip: 'Reps with 10 or more sales that month' }) : null)));
+      return block('Wages & incentives \u00b7 ' + (PHP ? phLbl : year), '', usd(PHP ? phPk(laborP) : sum(laborP)), el('div', {}, strip, tableB, typedNote));
     }
     return block('Wages & incentives \u00b7 ' + year + (actMode ? ' \u00b7 actuals' : ''), '', actMode ? usd(Ds.reduce((a, D) => a + (D ? (D.labor || 0) : 0), 0) || null) : usd(sum(laborP)),
       cTable([th('Cost'), th(''), th(String(year), true)], noCost(rows.filter(Boolean)), [190, 136, 106]));
