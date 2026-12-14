@@ -298,14 +298,19 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     const ag = r.c.ag || {}, ks = Object.keys(ag).sort((a, b) => (ag[b].leads - ag[a].leads) || a.localeCompare(b)); if (!ks.length) return [];
     const tg = ks.reduce((t, g) => { t.leads += ag[g].leads; t.s += ag[g].s; t.cv += ag[g].cv; return t; }, { leads: 0, s: 0, cv: 0 });
     const rest = { leads: Math.max(0, (r.c.leads || 0) - tg.leads), s: Math.max(0, (r.c.s || 0) - tg.s), cv: Math.max(0, (r.c.cv || 0) - tg.cv) };
-    const one = (name, a, tip) => el('tr', { 'data-cm-agency': name, style: { borderTop: '1px dotted var(--border)' } },
+    // Each agency line opens its own leads and booked sales (per Isaac, Dec 14 2026: "make those all drilldowns with
+    // tables so i can see the leads associated to each agency"). g = the tag, or '' for the leads and sales with neither.
+    const openAg = (name, g) => { if (typeof _mkdOpenCell !== 'function' || typeof _mkdLeadsOf !== 'function') return;
+      const leads = _mkdLeadsOf(D, null, r.k).filter(l => g ? l.tag === g : !ag[l.tag || '']), sales = _mkdSalesOf(D, null, r.k).filter(s => { const t = (s._mklLead && s._mklLead.tag) || ''; return g ? t === g : !ag[t]; });
+      _mkdOpenCell(r.k + ' \u00b7 ' + name + ' \u00b7 ' + (isRange ? rangeLbl : lbl), { leads: leads.length, leadRows: leads, sales, cv: sales.reduce((t, s) => t + (Number(s.subscription_contract_value) || 0), 0) }, D); };
+    const one = (name, a, tip, g) => el('tr', { 'data-cm-agency': name, class: 'cursor-pointer transition hover:brightness-95', title: 'Open the leads and booked sales', onclick: () => openAg(name, g), style: { borderTop: '1px dotted var(--border)' } },
       el('td', { class: 'px-3 py-1.5 whitespace-nowrap align-top font-semibold', title: tip, style: { paddingLeft: '28px', color: 'var(--text-muted)' } }, name,
         sub(fmt.int(a.leads) + ' leads' + (a.leads > 0 ? ' \u00b7 ' + (a.s / a.leads * 100).toFixed(0) + '% Lead \u2192 Booked' : ''))),
       isRange ? null : tdR('\u2014'), tdR('\u2014'),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(a.s))), tdR(el('div', { class: 'font-semibold' }, a.cv ? fmt.usd0(a.cv) : '\u2014')), tdR(el('div', { class: 'font-semibold' }, a.s > 0 && a.cv > 0 ? fmt.usd0(a.cv / a.s) : '\u2014')),
       tdR('\u2014'), tdR('\u2014'), tdR('\u2014'));
-    return [...ks.map(g => one(g, ag[g], r.k + ' leads tagged ' + g + ' in Pest AI, and the ' + r.k + ' sales linked to one of those leads')),
-      rest.leads || rest.s ? one('No agency tag', rest, r.k + ' leads with neither tag, and ' + r.k + ' sales not linked to a tagged lead') : null].filter(Boolean); };
+    return [...ks.map(g => one(g, ag[g], r.k + ' leads tagged ' + g + ' in Pest AI, and the ' + r.k + ' sales linked to one of those leads', g)),
+      rest.leads || rest.s ? one('No agency tag', rest, r.k + ' leads with neither tag, and ' + r.k + ' sales not linked to a tagged lead', '') : null].filter(Boolean); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,

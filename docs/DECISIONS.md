@@ -3684,3 +3684,7 @@ Per Isaac: the agency (Incline/ROR, the plan's fixed cost) runs SEO, website hos
 ## 2026-12-14 — Channel metrics columns: New sales, New revenue, ACV, ROAS as a number
 
 Per Isaac ("change ROAS back a column we dont need that bar. Bring sales out and do a New Sales Column and these are booked jobs. Also include ACV in a column"). Columns are now Channel, Projected spend, Actual spend, New sales (booked jobs), New revenue, ACV (revenue ÷ sales), ROAS (a number, coloured against the Media Plan target, no bar), Cost per job, Marketing CAC %. No figure changed. The agency lines (ROR, Gravitate, No agency tag) now show only under Facebook; a stray tag on another channel's lead no longer makes a line there.
+
+## 2026-12-14 — Agency lines open their leads
+
+Per Isaac ("make those all drilldowns with tables so i can see the leads associated to each agency"). On Channel metrics, clicking Gravitate, ROR or No agency tag under Facebook opens the existing lead and booked-sale drill for that slice: the Facebook leads carrying that tag (or neither), and the Facebook sales linked to one of them. A range (year to date, full year) now carries its lead rows too, so the drill works there. Facebook only.
