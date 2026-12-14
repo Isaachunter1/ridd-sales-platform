@@ -3788,3 +3788,7 @@ Isaac showed the Annual view with Andrew Peterson's Aug, Sep and Nov scores whil
 ## 2026-12-14 — "No 1:1 in N days" counts the met-on dates
 
 Isaac: a rep marked Done with 12/04 in the date box still read "No 1:1 in 43 days". The count only looked at written-up meetings (`scorecard_meetings`); the date typed in the Done box is kept on the month's scorecard and was ignored. Days since the last 1:1 is now measured from the latest of the last written-up meeting and the month's met-on dates (review and coaching).
+
+## 2026-12-14 — User managers need to read the FieldRoutes roster (migration written, not run)
+
+Cameron Prymak (Office Staff - Office) saw 50 users on Settings → Users where an admin sees 196, with no ID, user name or phone and nobody under Technicians or Sales Reps. The 146 missing rows are FieldRoutes employees with no app account, the people a user manager is there to add; `fieldroutes_employees` is readable by admins and auditors only, and the limited `profiles_roster` view carries no CRM link. `db/migrations/20261214b_user_managers_roster.sql` adds a read-only policy on the roster for `is_user_manager()` and appends `fieldroutes_employee_id` to `profiles_roster`. This widens who can read employee contact details (to that one user type), so it waits on Isaac running it. No app code changed: the Users screen already loads the roster for whoever is allowed to read it. Parse-checked only.
