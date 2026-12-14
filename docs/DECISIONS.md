@@ -3614,3 +3614,23 @@ Per Isaac: "for loyalty reps, lets pay out their backend on save rate instead of
 - Window: the months the backend run covers. This quarter to date until the backend goes monthly on Jan 1 2027, then the last full month. Saves and cancels are added across the months and then divided.
 - ASSUMPTION to confirm: "> 50%" is read as the existing tier, which starts AT 50%.
 - `app/src/pay/close-rates.js` (`repSaveRate`, `repBonusRate`; `repCloseRateValue`, which every pay path calls, now goes through it), labels in `pay-cards.js`, `pay-live.js`, `sales-queue.js`. Tests: `app/test/bonus-rate.test.js` (4).
+
+## 2026-12-14 — A sale's source follows FieldRoutes until it is paid
+
+Found reconciling the Commission Calculator against the Commissions page: renewals #115086, #118986 and #139126 were paying 7% in the app although FieldRoutes had them as "Renewal - Outbound". The office had corrected the source in FieldRoutes after the sale was first saved as "Door to Door"; the app wrote `sales.source_id` once, when the row was made, and never looked again.
+
+- `netlify/functions/revhawk-sync-background.js`: in the pass that already follows the Paid In Full and Commercial boxes, the source now follows too. Only a row tied to that exact subscription (`crm_subscription_id`), only a source the app knows by name, and never a row payroll has paid.
+- Not tested against live data (it needs the sync to run). No unit test: the pass is database reads and writes.
+- Needs Isaac: review (`netlify/`) and merge.
+- Still open: flagging a renewal that is NOT corrected in FieldRoutes. A RevHawk check (an old plan more than 60 days old cancelled within 14 days of a new, non-renewal plan sold by Office Staff) found 120225, 128348, 118968, 115413 and 138656 since 11/12. To be built as a hold on the Commissions page once Isaac agrees the rule.
+
+## 2026-12-14 — Office Staff: payable on $39 paid, a renewal gate on the pay run, pay checks on the Commissions tab
+
+- **Payable = at least $39 paid since the sale** (per Isaac: "lets release the audit flag actually. just do the $39 initial for now"; "we dont have to wait until appointments are scheduled ... if they cancel, theyll just charge back"). A new Office Staff account used to need the Passed Audit flag in FieldRoutes. Now it is Commissionable once FieldRoutes shows $39 or more paid since the sale, before or after the service. `AL2.office_min_paid` (default 39). Renewals, Sales Reps and Technicians are unchanged.
+  - `server/services/sync/functions/stageRules.js` and the same rule in `netlify/functions/revhawk-sync-background.js`. The payment check now keeps the amount (`paidSum`) and re-reads a paid sale that is still waiting, because the row only stores paid yes/no.
+  - Upfront tier: an account that has paid since the sale counts as passed (`upfrontCollectedPct`), so reps are not docked to 85% for flags that were never set. In effect the tier is 100% for accounts approved this way.
+  - An Office Staff upsell row goes through the same line: it waits until $39 has been paid on the account since the add-on went on.
+- **Renewal gate** (per Isaac: "lets add that gate so we make sure we are paying out renewals as renewals and not new accounts. Im okay to have this be a bit manual at first"). An Office Staff sale from the last 120 days under a non-Renewal source is flagged when the Renewals check already has it (old plan closed with a Renewal reason) or the customer had a plan more than 60 days old cancelled within 14 days of the new sale. Flagged sales are held out of the pay run (`openPayrollRun`), listed with the reason, and an admin can clear one as a real new sale (`adminRules.renewalOk`). The run stays locked until the FieldRoutes snapshot the check reads has loaded. Fixing the source in FieldRoutes releases it on the next sync (see the entry above).
+- **Pay checks on the Commissions tab** (per Isaac: "pull those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is where the auditors will work out of"). `payAuditTasksCard()` shows Auditing's pay tasks on Commissions → Office Staff for admins and auditors: add-ons, the new renewal task, renewal source, seller type, service fees, passed audit, term. Same rows and Review tables as Auditing; `auditTasksCard` takes a filter and a title.
+- Tests: `server/test/stage-rules.test.js` (rewritten for the $39 line), `app/test/renewal-gate.test.js` (6).
+- NOT checked in a browser or against live data. Needs Isaac: review (`server/`, `netlify/`) and merge.

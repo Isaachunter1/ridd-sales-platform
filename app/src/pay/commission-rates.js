@@ -440,7 +440,10 @@ function upfrontCollectedPct(sales) {
   // 'upsell'), and Sentricon is also read off the CRM plan name.
   const eligible = (sales || []).filter(x => !passedAuditExempt(x));
   if (!eligible.length) return null;   // nothing eligible — no tier penalty
-  return eligible.filter(x => !!x.upfront_collected).length / eligible.length;
+  // An account that has paid since the sale counts as passed (per Isaac, Dec 14 2026: "lets release the audit flag
+  // actually. just do the $39 initial for now"). A new account is now payable on its $39, not on the flag, so a rep
+  // whose accounts were never flagged in FieldRoutes is no longer docked to the bottom tier for it.
+  return eligible.filter(x => !!x.upfront_collected || x.crm_paid_since_sale === true).length / eligible.length;
 }
 function upfrontTierPayPct(pct, repId) {
   if (pct == null) return 1;

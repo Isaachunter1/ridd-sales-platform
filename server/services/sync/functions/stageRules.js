@@ -100,8 +100,9 @@ export function paidSinceDecision(x, byCust, { stamp, _autoApproveOn, nsfNow }) 
   const day = String(x.sold_date || '').slice(0, 10);
   const mine = (byCust.get(String(x.customer_number).replace(/[^0-9]/g, '')) || []).filter(t => String(t.d || '') >= day);
   const ok = mine.filter(isOk).map(t => t.d).sort();
+  const paidSum = Math.round(mine.filter(isOk).reduce((a, t) => a + (Number(t.amt) || 0), 0) * 100) / 100;   // what has been paid since the sale (the $39 line reads it)
   const dec = mine.filter(isDecl).map(t => t.d).sort();
-  const v = { paid: ok.length > 0, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
+  const v = { paid: ok.length > 0, paidSum, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
   const upd = { crm_paid_since_sale: v.paid ? true : (v.declinedAt ? false : null), crm_paid_at: v.paidAt, crm_declined_at: v.declinedAt, crm_payment_checked_at: stamp };
   const inScope = _autoApproveOn(x);
   const autoNsf = /Auto: NSF/.test(String(x.notes || ''));
@@ -161,10 +162,16 @@ export function decideStage(s, r, d) {
   // their own rules (per Isaac, Nov 24: another developer owns those). No waiting on the service or a payment. Renewals keep
   // their own rule (next service or next paid bill — the flag on the account is from the original sale).
   if (s.audit_status === 'pending' && !s.payroll_processed_at) {
+    // Office Staff, new accounts (per Isaac, Dec 14 2026: "lets release the audit flag actually. just do the $39 initial
+    // for now" and "accounts can be paid out as long as they charge at least $39 upfront we dont have to wait until
+    // appointments are scheduled ... if they cancel, theyll just charge back"). Payable once at least $39 has been paid
+    // since the sale, before or after the service. The Passed Audit flag no longer decides it. The amount is
+    // AL2.office_min_paid (default 39). Renewals, Sales Reps and Technicians keep their own rules, untouched.
+    const _officeMinPaid = Math.max(0, Number(AL2.office_min_paid ?? 39) || 0);
     if (cancelled && (!serviced || upfront)) { upd.audit_status = 'cancelled'; upd.audited_at = stamp; upd.notes = ((s.notes || '') + (upfront && serviced ? ' · Auto: cancelled in CRM (charged upfront)' : ' · Auto: cancelled in CRM before service')).trim(); }
     // Renewals are exempt from the audit flag (per Isaac, Oct 28): a Passed / Failed Audit flag on the account is
     // from the ORIGINAL sale, never the renewal — a renewal is approved on its next treatment or next paid bill.
-    else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : _upfrontOf(r))) {
+    else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : (((paidSince.get(s.id) || {}).paidSum || 0) >= _officeMinPaid))) {
       // Below the pricing minimum → approved as Below Minimums (when that switch is on).
       const bm = belowMin.get(s.id);
       upd.audit_status = (PR.auto && bm) ? 'below_minimums' : 'serviced'; upd.audited_at = stamp;

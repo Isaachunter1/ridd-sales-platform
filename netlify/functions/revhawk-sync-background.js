@@ -1536,7 +1536,7 @@ exports.handler = async (event) => {
       const _failV = String(((_alV.data && _alV.data.value) || {}).audit_fail_flag ?? 'Failed Audit').trim().toLowerCase();
       const _auditV = (r) => { if (!r) return null; const fl = String(r.customer_flags || '').split(',').map(f => f.trim().toLowerCase()); return fl.includes(_flagV) ? 'passed' : (_failV && fl.includes(_failV)) ? 'failed' : null; };
       let { data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
+        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
         .gte('sold_date', since));
       // Scheduled initial appointment (20260921_sales_initial_appt.sql) — read
       // separately so the select chain above stays as it is; off if the column
@@ -1557,27 +1557,27 @@ exports.handler = async (event) => {
         _paidCol = false;
         console.warn('[revhawk-sync] crm_first_paid_at missing — run migrations/20260917_sales_first_paid.sql to enable the commissionable-date rule');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_initial_status|crm_autopay/i.test(asErr.message || '')) {
         _eligCols = false;
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_contract_signed_at|crm_contract_state/i.test(asErr.message || '')) {
         _agreementCols = false;
         console.warn('[revhawk-sync] agreement columns missing - run sales_crm_agreement.sql to enable signed-agreement stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
           .gte('sold_date', since)));
       }
       if (asErr && /column|schema cache/i.test(asErr.message || '')) {
         _lifecycleCols = false;
         console.warn('[revhawk-sync] lifecycle columns missing - run sales_crm_lifecycle.sql to enable serviced/paid stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value')
           .gte('sold_date', since)));
       }
       if (asErr) throw new Error(asErr.message);
@@ -1590,6 +1590,13 @@ exports.handler = async (event) => {
           byCust.get(id).push(r);
         }
         const stamp = new Date().toISOString();
+        // The source follows FieldRoutes until the sale is paid (Dec 14 2026). A sale's source was written once, when
+        // the row was made, so a renewal first saved as "Door to Door" kept paying 7% after the office corrected it to
+        // "Renewal - Outbound" in FieldRoutes (#115086, #118986, #139126). Only a row tied to that exact subscription,
+        // only a source the app knows by name, and never a row payroll has already paid.
+        let _srcIdByName = null, _srcFollowed = 0;
+        try { const { data: _sr } = await supabase.from('sources').select('id, name'); _srcIdByName = new Map((_sr || []).map(o => [String(o.name || '').trim().toLowerCase(), o.id])); }
+        catch (e) { console.warn('[revhawk-sync] source list not read; sources left as they are:', e.message); }
         for (const s of appSales) {
           const cust = s.customer_number != null ? String(s.customer_number).trim() : '';
           const rev = Number(s.revenue_amount) || 0;
@@ -1648,6 +1655,13 @@ exports.handler = async (event) => {
             lc.pif = String(best.customer_paid_in_full || '') === '1';
             lc.commercial = String(best.customer_commercial || '') === '1';
             lc.cardKnown = true;
+            if (_srcIdByName && s.payroll_processed_at === null && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
+              const want = _srcIdByName.get(String(best.subscription_source || '').trim().toLowerCase());
+              if (want != null && want !== s.source_id) {
+                const { error: _se } = await supabase.from('sales').update({ source_id: want }).eq('id', s.id).is('payroll_processed_at', null);
+                if (_se) console.warn('[revhawk-sync] source follow failed', s.id, _se.message); else { s.source_id = want; _srcFollowed++; }
+              }
+            }
           }
           // Only write rows whose verdict OR lifecycle actually changed —
           // keeps the pass near-free once things settle.
@@ -1799,7 +1813,10 @@ exports.handler = async (event) => {
           if (pe) throw new Error(pe.message);
           const RECHECK = 20 * 60000;   // unpaid-yet sales re-checked every 20 min (was 3h — per Isaac, Oct 15: as fast as we can)
           // Declined / NSF rows are re-checked every run so they flip back as soon as the customer pays.
-          const due = (pc || []).filter(x => x.customer_number && x.crm_paid_since_sale !== true
+          // A paid Office Staff sale still waiting is read again, for HOW MUCH was paid: the $39 line needs the amount, and only
+          // "paid, yes or no" is stored on the row (Dec 14 2026).
+          const _needsPaidSum = (x) => x.audit_status === 'pending' && (x.queue_type || 'office') === 'office';
+          const due = (pc || []).filter(x => x.customer_number && (x.crm_paid_since_sale !== true || _needsPaidSum(x))
             && (x.audit_status === 'nsf' || x.crm_paid_since_sale === false || !x.crm_payment_checked_at || (today - Date.parse(x.crm_payment_checked_at)) > RECHECK));
           if (due.length) {
             const tokPay = await getAccessToken();
@@ -1823,8 +1840,9 @@ QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_paymentID ORDER BY updatedAt
               const day = String(x.sold_date || '').slice(0, 10);
               const mine = (byCust.get(String(x.customer_number).replace(/[^0-9]/g, '')) || []).filter(t => String(t.d || '') >= day);
               const ok = mine.filter(isOk).map(t => t.d).sort();
+              const paidSum = Math.round(mine.filter(isOk).reduce((a2, t) => a2 + (Number(t.amt) || 0), 0) * 100) / 100;
               const dec = mine.filter(isDecl).map(t => t.d).sort();
-              const v = { paid: ok.length > 0, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
+              const v = { paid: ok.length > 0, paidSum, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
               paidSince.set(x.id, v);
               const upd = { crm_paid_since_sale: v.paid ? true : (v.declinedAt ? false : null), crm_paid_at: v.paidAt, crm_declined_at: v.declinedAt, crm_payment_checked_at: stamp };
               const inScope = _autoApproveOn(x);
@@ -1959,8 +1977,14 @@ WHERE a.fieldRoutes_statusText = 'Completed' AND a.fieldRoutes_dateCompleted NOT
           // their own rules (per Isaac, Nov 24: another developer owns those). No waiting on the service or a payment. Renewals keep
           // their own rule (next service or next paid bill — the flag on the account is from the original sale).
           if (s.audit_status === 'pending' && !s.payroll_processed_at) {
+            // Office Staff, new accounts (per Isaac, Dec 14 2026: "lets release the audit flag actually. just do the $39 initial
+            // for now" and "accounts can be paid out as long as they charge at least $39 upfront we dont have to wait until
+            // appointments are scheduled ... if they cancel, theyll just charge back"). Payable once at least $39 has been paid
+            // since the sale, before or after the service. The Passed Audit flag no longer decides it. The amount is
+            // AL2.office_min_paid (default 39). Renewals, Sales Reps and Technicians keep their own rules, untouched.
+            const _officeMinPaid = Math.max(0, Number(AL2.office_min_paid ?? 39) || 0);
             if (cancelled && (!serviced || upfront)) { upd.audit_status = 'cancelled'; upd.audited_at = stamp; upd.notes = ((s.notes || '') + (upfront && serviced ? ' · Auto: cancelled in CRM (charged upfront)' : ' · Auto: cancelled in CRM before service')).trim(); }
-            else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : _upfrontOf(r))) {
+            else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : (((paidSince.get(s.id) || {}).paidSum || 0) >= _officeMinPaid))) {
               // Below the pricing minimum → approved as Below Minimums (when that switch is on).
               const bm = belowMin.get(s.id);
               upd.audit_status = (PR.auto && bm) ? 'below_minimums' : 'serviced'; upd.audited_at = stamp;

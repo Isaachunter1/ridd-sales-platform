@@ -43,8 +43,8 @@ test('backend lock: the three counts can be set in Configurations', () => {
   assert.equal(officePaidNeeded(AL3, {}, { billing_frequency: '-1' }), 1);
 });
 
-test('Passed Audit flag on the account → Commissionable', () => {
-  assert.deepEqual(decideStage(sale({}), row({ customer_flags: 'Passed Audit' }), ctx()), { audit_status: 'serviced', audited_at: '2026-10-28T12:00:00Z' });
+test('$39 paid since the sale → Commissionable (per Isaac, Dec 14 2026: the audit flag no longer decides it)', () => {
+  assert.deepEqual(decideStage(sale({}), row({}), ctx({ paidSince: new Map([['s1', { paid: true, paidSum: 39 }]]) })), { audit_status: 'serviced', audited_at: '2026-10-28T12:00:00Z' });
 });
 
 test('a Failed Audit flag holds a new sale', () => {
@@ -68,7 +68,7 @@ test('cancelled in the CRM before service → Cancelled', () => {
 
 test('under the recurring minimum → Below Minimums, with the reason', () => {
   // $44.87 carries the $4.87 service fee → plan price $40 < Pest 4's $49.
-  const u = decideStage(sale({}), row({ recurring_charge: 44.87, customer_flags: 'Passed Audit' }), ctx());
+  const u = decideStage(sale({}), row({ recurring_charge: 44.87 }), ctx({ paidSince: new Map([['s1', { paid: true, paidSum: 39 }]]) }));
   assert.equal(u.audit_status, 'below_minimums');
   assert.match(u.notes, /Recurring \$40 < \$49/);
 });
@@ -111,16 +111,20 @@ test('approved, serviced, then cancels before payroll → left alone (not a pre-
 });
 
 test('a seller with no app account (rep_id null) still moves to Commissionable', () => {
-  assert.equal(decideStage(sale({ rep_id: null }), row({ customer_flags: 'Passed Audit' }), ctx()).audit_status, 'serviced');
+  assert.equal(decideStage(sale({ rep_id: null }), row({}), ctx({ paidSince: new Map([['s1', { paid: true, paidSum: 39 }]]) })).audit_status, 'serviced');
 });
 
-test('serviced and paid but no Passed Audit flag yet → stays Pending (accounts are checked by hand)', () => {
+test('paid, but less than $39 or an amount not read yet → stays Pending; the Passed Audit flag alone does not pay', () => {
   assert.deepEqual(decideStage(sale({}), row({}), ctx({ paidSince: new Map([['s1', { paid: true }]]) })), {});
+  assert.deepEqual(decideStage(sale({}), row({}), ctx({ paidSince: new Map([['s1', { paid: true, paidSum: 38.99 }]]) })), {});
+  assert.deepEqual(decideStage(sale({}), row({ customer_flags: 'Passed Audit' }), ctx()), {});
+  assert.equal(decideStage(sale({}), row({}), ctx({ paidSince: new Map([['s1', { paid: true, paidSum: 20 }]]), AL2: { ...AL2, office_min_paid: 20 } })).audit_status, 'serviced');
 });
 
-test('Passed Audit flag before the appointment → payable right away', () => {
-  const r = row({ customer_flags: 'Passed Audit', initial_status: 'Pending', initial_serviced_date: null });
-  assert.equal(decideStage(sale({}), r, ctx()).audit_status, 'serviced');
+test('$39 paid before the appointment, or with none booked → payable right away', () => {
+  const paid = { paidSince: new Map([['s1', { paid: true, paidSum: 43.87 }]]) };
+  assert.equal(decideStage(sale({}), row({ initial_status: 'Pending', initial_serviced_date: null }), ctx(paid)).audit_status, 'serviced');
+  assert.equal(decideStage(sale({}), row({ initial_status: '', initial_serviced_date: null }), ctx(paid)).audit_status, 'serviced');
 });
 
 test('Sales Rep (D2D) sale keeps its old rule — the Passed Audit change is Office Staff only', () => {
