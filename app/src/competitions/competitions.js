@@ -746,10 +746,42 @@ function riddmasBuildTarget(d) {
   return { need: num(d.need, 1), money: d.kind === 'revenue', hit, label: String(d.label || ''), rc: num(d.rc, 0), kind: d.kind || 'sales' };
 }
 // The saved days (ten of them), or the defaults.
-function riddmasDayConfig() { const x = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.riddmas_days) || null, def = riddmasDayDefaults();
+// Each year keeps its own ten days (per Isaac, Dec 14 2026: "in the settings, i want to be able to adjust metrics up or
+// down OR edit so i can change them from year over year"). A year reads its own saved days; a year with none starts
+// from the last year before it that has them, then the days saved before years existed (2026's), then the defaults.
+// So changing next year's targets never rewrites a year that is finished.
+function _riddmasYear(year) { const y = Number(year); return Number.isFinite(y) && y > 2000 ? y : new Date().getFullYear(); }
+function _riddmasSaved(dept, year) {
+  const X = (typeof state !== 'undefined' && state && state._compExtras) || null; if (!X) return null;
+  const L = dept === 'loy', BY = X[L ? 'riddmas_days_loy_y' : 'riddmas_days_y'] || {}, y = _riddmasYear(year);
+  if (Array.isArray(BY[y])) return BY[y];
+  const prev = Object.keys(BY).map(Number).filter(k => k < y && Array.isArray(BY[k])).sort((a, b) => b - a)[0];
+  if (prev) return BY[prev];
+  const legacy = X[L ? 'riddmas_days_loy' : 'riddmas_days']; return Array.isArray(legacy) ? legacy : null;
+}
+function riddmasDayConfig(year) { const x = _riddmasSaved('is', year), def = riddmasDayDefaults();
   return Array.isArray(x) && x.length === def.length ? x.map((d, i) => Object.assign({}, def[i], d || {})) : def; }
-function riddmasTargets() { const x = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.riddmas_days) || null; return Array.isArray(x) ? riddmasDayConfig().map(riddmasBuildTarget) : RIDDMAS_IS_TARGETS; }
-function riddmasRuleLines() { return riddmasTargets().map((T, i) => 'Day ' + (i + 1) + ' · ' + (T.label || riddmasDayDefaults()[i].label) + ' · ' + Math.round(T.rc).toLocaleString('en-US') + ' RC'); }
+function riddmasTargets(year) { const x = _riddmasSaved('is', year); return Array.isArray(x) ? riddmasDayConfig(year).map(riddmasBuildTarget) : RIDDMAS_IS_TARGETS; }
+function riddmasRuleLines(year) { return riddmasTargets(year).map((T, i) => 'Day ' + (i + 1) + ' · ' + (T.label || riddmasDayDefaults()[i].label) + ' · ' + Math.round(T.rc).toLocaleString('en-US') + ' RC'); }
+// A day's target stays hidden until that day (per Isaac, Dec 14 2026: "We want to hide the next days metric until the
+// day of, just so reps dont sand bag to hit a day"). How many of the ten days this viewer may see: all ten for an
+// admin; for everyone else the days that have started, on their own ten days when their schedule differs.
+function riddmasShownDays(dept, year, now) {
+  const me = (typeof state !== 'undefined' && state && state.profile) || null;
+  if (me && typeof isAdminRole === 'function' && isAdminRole(String(me.role || ''))) return 10;
+  const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return 10;
+  const D = officeCompDates(c, dept === 'loy' ? 'loy' : 'is', _riddmasYear(year)), today = officeCompIso(now || new Date());
+  let days = riddmasDays(D.start); try { if (me && me.id && typeof riddmasDaysFor === 'function') days = riddmasDaysFor(me.id, D.start) || days; } catch (e) { /* the shared ten days */ }
+  return days.filter(d => d <= today).length;
+}
+const RIDDMAS_HIDDEN = 'Revealed on the day';
+function riddmasMaskLines(lines, dept, year, now) { const n = riddmasShownDays(dept, year, now);
+  return lines.map((t, i) => i < n ? t : String(t).replace(/^(Day \d+ · ).* · ([\d,]+ RC)$/, '$1' + RIDDMAS_HIDDEN + ' · $2')); }
+// The short name over a day's column, from the day as it is set (it was a fixed list, so an edited day kept its old name).
+function riddmasShortOf(d) { d = d || {}; const n = Number(d.need) || 1, o = Number(d.over) || 0, k$ = (v) => v >= 1000 ? '$' + (Math.round(v / 100) / 10) + 'k' : '$' + v;
+  return d.kind === 'service' ? (n > 1 ? n + ' ' : '') + (String(d.match || '').trim() || 'Service') : d.kind === 'multiyear' ? n + ' multi-year' : d.kind === 'combo' ? 'Pest/Rodent + Mosq.'
+    : d.kind === 'pest_initial' ? 'PCI over $' + o : d.kind === 'revenue' ? k$(n) + ' revenue' : d.kind === 'addons' ? n + ' add-on' + (n === 1 ? '' : 's')
+    : o ? (n > 1 ? n + ' over ' + k$(o) : k$(o) + ' ACV') : n + ' sale' + (n === 1 ? '' : 's'); }
 // What a day's sales add up to: the sales that count, or on a money day their contract value. An upsell (an add-on
 // ticket) IS a sale (per Isaac, Dec 9: "Upsells count too for a sale" — Jason Borup's upsell on #158225 read 0/5), so
 // it counts on any day whose target it meets.
@@ -774,9 +806,9 @@ function riddmasDaysFor(repId, start) {
 // rows: [{ rep, day, svc, months, rev, init, ren, ots, pest, combo, serviced, addon }] → per rep, per day:
 // { v, vS, need, money, st } with st 'hit' (met on serviced accounts) | 'pending' (met on sold, waiting on service)
 // | 'open' (today, not met yet) | 'miss' | 'future'. rcOf(n) = that day's RIDDCOIN.
-function riddmasScore(rows, repIds, days, todayIso, rcOf) {
+function riddmasScore(rows, repIds, days, todayIso, rcOf, year) {
   const by = new Map(); for (const r of rows) { const k = r.rep + '|' + r.day; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
-  const TS = riddmasTargets();
+  const TS = riddmasTargets(year);
   return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0;
     const mine = typeof days === 'function' ? days(rep) : days;   // a function gives each rep their own days (riddmasDaysFor)
     const cells = TS.map((T, i) => { const day = mine[i], all = day ? (by.get(rep + '|' + day) || []) : [];
@@ -1014,9 +1046,9 @@ const RIDDMAS_LOY_KINDS = [['save_pct', 'Save % over'], ['save_pct_out', 'Out-of
   ['renewals', 'Renewals (by source)'], ['renewal_rev', 'Renewal revenue over (by source)'], ['upsell_new', 'Add-on or new sale']];
 const RIDDMAS_LOY_SAVE_KINDS = new Set(['save_pct', 'save_pct_out', 'saves_in', 'saves_out', 'saved_arr']);
 const RIDDMAS_LOY_STRICT = new Set(['save_pct', 'save_pct_out', 'saved_arr', 'renewal_rev']);   // "more than"; the rest are "at least"
-function riddmasLoyConfig() { const x = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.riddmas_days_loy) || null, def = riddmasLoyDefaults();
+function riddmasLoyConfig(year) { const x = _riddmasSaved('loy', year), def = riddmasLoyDefaults();
   return Array.isArray(x) && x.length === def.length ? x.map((d, i) => Object.assign({}, def[i], d || {})) : def; }
-function riddmasLoyRuleLines() { return riddmasLoyConfig().map((d, i) => 'Day ' + (i + 1) + ' · ' + d.label + ' · ' + Math.round(Number(d.rc) || 0).toLocaleString('en-US') + ' RC'); }
+function riddmasLoyRuleLines(year) { return riddmasLoyConfig(year).map((d, i) => 'Day ' + (i + 1) + ' · ' + d.label + ' · ' + Math.round(Number(d.rc) || 0).toLocaleString('en-US') + ' RC'); }
 // d: one day's target · rec: that rep's { si, so, ai, ao, ci, co } for the day (null = none) · sales: the rep's sales that day.
 // → { v, vS } the day's value on everything sold, and on what counts already (null = nothing to work a rate out from).
 function riddmasLoyValue(d, rec, sales) {
@@ -1047,7 +1079,7 @@ function riddmasLoyScore(cfg, repIds, days, todayIso, byDay, salesBy) {
 }
 function riddmasLoyBoard(year, now) {
   const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return null;
-  const D = officeCompDates(c, 'loy', year), days = riddmasDays(D.start), today = officeCompIso(now || new Date()), cfg = riddmasLoyConfig();
+  const D = officeCompDates(c, 'loy', year), days = riddmasDays(D.start), today = officeCompIso(now || new Date()), cfg = riddmasLoyConfig(year);
   const hi14 = riddmasWindowEnd(D.start), all14 = Array.from({ length: 14 }, (_, k) => officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() + k)));
   const S = officeCompSales(days[0], hi14), store = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null;
   if (!S.loaded || store == null) return { loaded: false, days, cfg };
@@ -1068,17 +1100,28 @@ function riddmasLoyBoard(year, now) {
 // aligned well"). Every box fills its column, every row has the same seven cells, and a cell with nothing to set shows
 // a dash, so the columns line up down the page. Saved with the shared competition config, as before.
 function riddmasDaysEditor() {
-  const L = state._rmEditDept === 'loy', KEY = L ? 'riddmas_days_loy' : 'riddmas_days';
-  const cfg = (L ? riddmasLoyConfig() : riddmasDayConfig()).map(d => Object.assign({}, d)), edited = !!(state._compExtras && Array.isArray(state._compExtras[KEY]));
-  const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDMAS ' + (L ? 'Loyalty ' : '') + 'days: ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
+  const L = state._rmEditDept === 'loy', KEY = L ? 'riddmas_days_loy' : 'riddmas_days', YKEY = KEY + '_y';
+  // One year at a time (per Isaac, Dec 14 2026). A save goes to that year only; a year with nothing saved shows the
+  // days it would run on (the last year before it). The days saved before years existed stay where they are.
+  const NOWY = new Date().getFullYear(), Y = _riddmasYear(state._rmEditYear || NOWY), BY0 = (state._compExtras && state._compExtras[YKEY]) || {};
+  const prevY = Object.keys(BY0).map(Number).filter(k => k < Y && Array.isArray(BY0[k])).sort((a, b) => b - a)[0] || null, legacyOn = !!(state._compExtras && Array.isArray(state._compExtras[KEY]));
+  const years = [...new Set([NOWY, NOWY + 1, Y, ...Object.keys(BY0).map(Number).filter(k => Array.isArray(BY0[k]))])].sort((a, b) => a - b);
+  const cfg = (L ? riddmasLoyConfig(Y) : riddmasDayConfig(Y)).map(d => Object.assign({}, d)), edited = Array.isArray(BY0[Y]) || (!prevY && legacyOn);
+  const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDMAS ' + Y + ' ' + (L ? 'Loyalty ' : '') + 'days: ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
   const save = (why) => { state._compExtras = state._compExtras || {};
-    state._compExtras[KEY] = cfg.map(d => L ? { label: d.label, kind: d.kind, need: Number(d.need) || 0, match: d.match || '', rc: Number(d.rc) || 0 }
+    state._compExtras[YKEY] = Object.assign({}, state._compExtras[YKEY]);
+    state._compExtras[YKEY][Y] = cfg.map(d => L ? { label: d.label, kind: d.kind, need: Number(d.need) || 0, match: d.match || '', rc: Number(d.rc) || 0 }
       : { label: d.label, kind: d.kind, need: Number(d.need) || 1, over: Number(d.over) || 0, match: d.match || '', months: Number(d.months) || 18, renewals: d.renewals !== false, rc: Number(d.rc) || 0 }); push(why); };
   const BOX = { width: '100%', height: '32px', boxSizing: 'border-box', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const dayN = (d) => 'day ' + (cfg.indexOf(d) + 1);
   const txt = (d, k, ph) => el('input', { type: 'text', value: d[k] == null ? '' : String(d[k]), placeholder: ph || '', 'aria-label': k, class: 'rounded border px-2 text-[12px]', style: BOX, onchange: (e) => { d[k] = e.target.value; save(dayN(d) + ' ' + k); } });
   const num = (d, k) => el('input', { type: 'number', min: '0', value: d[k] == null || d[k] === 0 && k === 'over' ? '' : String(d[k]), placeholder: k === 'over' ? 'any' : '', 'aria-label': k, class: 'rounded border px-2 text-[12px] tabular-nums', style: BOX, onchange: (e) => { d[k] = Number(e.target.value) || 0; save(dayN(d) + ' ' + k); } });
   const dash = () => el('div', { class: 'text-[12px]', style: { color: 'var(--text-subtle)', lineHeight: '32px' } }, '\u2014');
+  // Need, with a step down and up beside the box: 1 on a count, 5 on a percent, 250 on a dollar target.
+  const stepOf = (d) => ['revenue', 'saved_arr', 'renewal_rev'].includes(d.kind) ? 250 : ['save_pct', 'save_pct_out'].includes(d.kind) ? 5 : 1;
+  const nudge = (d, dir) => el('button', { type: 'button', 'data-rm-nudge': dir > 0 ? 'up' : 'down', 'aria-label': (dir > 0 ? 'Raise' : 'Lower') + ' the need', class: 'rounded border text-[13px] font-bold', style: { width: '26px', height: '32px', flex: '0 0 auto', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+    onclick: () => { const v = Number(d.need) || 0, st = stepOf(d), nv = Math.max(L ? 0 : 1, v + dir * st); if (nv === v) return; d.need = nv; save(dayN(d) + ' need ' + v + ' to ' + nv); } }, dir > 0 ? '+' : '\u2212');
+  const need = (d) => el('div', { class: 'flex items-center', style: { gap: '4px' } }, nudge(d, -1), el('div', { style: { flex: '1 1 0', minWidth: '0' } }, num(d, 'need')), nudge(d, 1));
   // A detail cell: a short label in a fixed slot, then the box, so the boxes line up whatever the label says.
   const withLabel = (label, node) => el('div', { class: 'grid items-center', style: { gridTemplateColumns: '58px minmax(0, 1fr)', columnGap: '6px' } }, el('div', { class: 'text-[11px] text-muted- whitespace-nowrap' }, label), node);
   const detail = (d) => L ? ((d.kind === 'renewals' || d.kind === 'renewal_rev') ? withLabel('source has', txt(d, 'match', 'Renewal - Outbound')) : dash())
@@ -1087,19 +1130,23 @@ function riddmasDaysEditor() {
   const renew = (d, i) => L || d.kind === 'pest_initial' ? dash()
     : el('label', { class: 'flex items-center gap-1.5 text-[12px] cursor-pointer', style: { height: '32px' } }, el('input', { type: 'checkbox', checked: d.renewals !== false, onchange: (e) => { d.renewals = !!e.target.checked; save('day ' + (i + 1) + ' renewals ' + (d.renewals ? 'in' : 'out')); } }), 'Count');
   const KINDS = L ? RIDDMAS_LOY_KINDS : RIDDMAS_KINDS;
-  const cols = '52px minmax(200px, 1.7fr) 210px 92px minmax(190px, 1fr) 84px 110px', hd = (t) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, t);
+  const cols = '52px minmax(200px, 1.7fr) 210px 132px minmax(190px, 1fr) 84px 110px', hd = (t) => el('div', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, t);
   const tog = el('div', { 'data-comp-seg': '1', class: 'inline-flex border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...[['is', 'Inside Sales'], ['loy', 'Loyalty']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': (L ? 'loy' : 'is') === k ? 'true' : 'false', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap',
     style: (L ? 'loy' : 'is') === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._rmEditDept = k; mountApp(); } }, l)));
   return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-riddmas-editor': L ? 'loy' : 'is' },
-    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('div', { class: 'text-sm font-bold' }, 'RIDDMAS \u00b7 day targets'), tog, el('span', { class: 'flex-1' }),
-      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put all ten ' + (L ? 'Loyalty' : 'Inside Sales') + ' days back to the original card?')) return; delete state._compExtras[KEY]; push('reset'); } }, 'Reset to the original') : null),
-    el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '980px' } },
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('div', { class: 'text-sm font-bold' }, 'RIDDMAS \u00b7 day targets'), tog,
+      el('select', { 'data-rm-year': String(Y), 'aria-label': 'Year', class: 'rounded border px-2 text-[12px] font-bold', style: { height: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._rmEditYear = Number(e.target.value); mountApp(); } },
+        ...years.map(y => { const o = el('option', { value: String(y) }, String(y)); if (y === Y) o.selected = true; return o; })),
+      el('span', { class: 'flex-1' }),
+      edited ? el('button', { 'data-rm-reset': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put all ten ' + (L ? 'Loyalty' : 'Inside Sales') + ' days for ' + Y + ' back to ' + (prevY ? 'the ' + prevY + ' targets' : 'the original card') + '?')) return;
+        if (state._compExtras[YKEY]) { state._compExtras[YKEY] = Object.assign({}, state._compExtras[YKEY]); delete state._compExtras[YKEY][Y]; } if (!prevY) delete state._compExtras[KEY]; push('reset'); } }, prevY ? 'Reset to ' + prevY : 'Reset to the original') : null),
+    el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '1020px' } },
       el('div', { class: 'grid items-center pb-2', style: { gridTemplateColumns: cols, columnGap: '12px' } }, hd('Day'), hd('Shown as'), hd('Counts'), hd('Need'), hd('Detail'), hd('Renewals'), hd('RIDDCOIN')),
       ...cfg.map((d, i) => el('div', { class: 'grid items-center border-t', style: { gridTemplateColumns: cols, columnGap: '12px', padding: '7px 0', borderColor: 'var(--border)' } },
         el('div', { class: 'text-xs font-bold tabular-nums whitespace-nowrap' }, 'Day ' + (i + 1)), txt(d, 'label'),
         el('select', { 'aria-label': 'Counts', class: 'rounded border px-2 text-[12px]', style: Object.assign({}, BOX, { paddingTop: '0', paddingBottom: '0', lineHeight: '30px' }), onchange: (e) => { d.kind = e.target.value; if (!L && d.kind === 'multiyear' && !d.months) d.months = 18; save('day ' + (i + 1) + ' counts ' + d.kind); } },
           ...KINDS.map(([v, l]) => { const o = el('option', { value: v }, l); if (v === d.kind) o.selected = true; return o; })),
-        num(d, 'need'), detail(d), renew(d, i), num(d, 'rc'))))));
+        need(d), detail(d), renew(d, i), num(d, 'rc'))))));
 }
 function riddmasBoard(dept, year, now) {
   if (dept !== 'is') return null;
@@ -1108,8 +1155,8 @@ function riddmasBoard(dept, year, now) {
   const S = officeCompSales(days[0], riddmasWindowEnd(D.start)); if (!S.loaded) return { loaded: false, days };
   const rows = S.rows;
   const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && ['rep_office', 'rep_office_lead'].includes(String(p.role || '')));
-  const _rmT = riddmasTargets(), rcOf = (n) => (_rmT[n - 1] || {}).rc || 0;
-  const scored = riddmasScore(rows, reps.map(p => p.id), (id) => riddmasDaysFor(id, D.start), today, rcOf).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
+  const _rmT = riddmasTargets(year), rcOf = (n) => (_rmT[n - 1] || {}).rc || 0;
+  const scored = riddmasScore(rows, reps.map(p => p.id), (id) => riddmasDaysFor(id, D.start), today, rcOf, year).map(r => Object.assign(r, { name: (reps.find(p => p.id === r.rep) || {}).full_name || 'Rep' }))
     .sort((a, b) => b.rc - a.rc || b.rcPending - a.rcPending || String(a.name).localeCompare(String(b.name)));
   return { loaded: true, days, today, rows: scored, sales: rows, start: D.start, end: D.end };
 }
@@ -1183,7 +1230,7 @@ function officeCompsCalendar() {
   const card = (c0) => {
     const D0 = officeCompDates(c0, dept, year), finalOn = new Date(D0.end.getFullYear(), D0.end.getMonth(), D0.end.getDate() + OFFICE_COMP_TRAIL_DAYS);
     const isFinal = today > finalOn, lockKey = dept + ':' + c0.k, snap = isFinal ? ((finalStore[String(year)] || {})[lockKey] || null) : null;
-    const flat = { n: c0.n, blurb: c0.blurb, rules: [...(c0.rules.both || []), ...((c0.k === 'riddmas' && dept === 'is') ? riddmasRuleLines() : (c0.k === 'riddmas' && dept === 'loy') ? riddmasLoyRuleLines() : (c0.rules[dept] || []))], prizes: c0.k === 'riddtopia' ? riddtopiaPrizeLines(dept, { from: officeCompIso(D0.start), to: officeCompIso(D0.end) }) : Array.isArray(c0.prizes) ? c0.prizes : c0.prizes[dept], prizeNote: c0.prizeNote || '', max: (c0.k === 'riddmas' && dept === 'is') ? Math.round(riddmasTargets().reduce((t, T) => t + T.rc, 0) / 1000) : (c0.k === 'riddmas' && dept === 'loy') ? Math.round(riddmasLoyConfig().reduce((t, d) => t + (Number(d.rc) || 0), 0) / 1000) : typeof c0.max === 'object' ? c0.max[dept] : c0.max, pool: c0.pool || 0, start: officeCompIso(D0.start), end: officeCompIso(D0.end) };
+    const flat = { n: c0.n, blurb: c0.blurb, rules: [...(c0.rules.both || []), ...((c0.k === 'riddmas' && (dept === 'is' || dept === 'loy')) ? riddmasMaskLines(dept === 'loy' ? riddmasLoyRuleLines(year) : riddmasRuleLines(year), dept, year, now) : (c0.rules[dept] || []))], prizes: c0.k === 'riddtopia' ? riddtopiaPrizeLines(dept, { from: officeCompIso(D0.start), to: officeCompIso(D0.end) }) : Array.isArray(c0.prizes) ? c0.prizes : c0.prizes[dept], prizeNote: c0.prizeNote || '', max: (c0.k === 'riddmas' && dept === 'is') ? Math.round(riddmasTargets(year).reduce((t, T) => t + T.rc, 0) / 1000) : (c0.k === 'riddmas' && dept === 'loy') ? Math.round(riddmasLoyConfig(year).reduce((t, d) => t + (Number(d.rc) || 0), 0) / 1000) : typeof c0.max === 'object' ? c0.max[dept] : c0.max, pool: c0.pool || 0, start: officeCompIso(D0.start), end: officeCompIso(D0.end) };
     if (isFinal && !snap && admin) toLock.push([lockKey, Object.assign({ at: officeCompIso(today) }, flat)]);
     const L = snap || flat, c = Object.assign({}, c0, { n: L.n, blurb: L.blurb, prizeNote: L.prizeNote, pool: L.pool });
     const D = snap ? { start: officeCompDay(snap.start), end: officeCompDay(snap.end), seed: D0.seed } : D0, color = dept === 'loy' && c.colorLoy ? c.colorLoy : c.color;
@@ -1302,7 +1349,9 @@ function officeCompsCalendar() {
       return d.kind === 'save_pct' ? 'Save % > ' + n : d.kind === 'save_pct_out' ? 'OOC save % > ' + n : d.kind === 'saves_in' ? n + ' in-contract' : d.kind === 'saves_out' ? n + ' out-of-contract' : d.kind === 'saved_arr' ? k$(n) + ' saved ARR'
         : d.kind === 'renewals' ? n + ' ' + (m || 'renewal') + (m && n !== 1 ? ' renewals' : m ? ' renewal' : '') : d.kind === 'renewal_rev' ? k$(n) + ' ' + (m || 'renewal') + ' rev' : 'Upsell / new sale'; };
     const prog = (x) => isPct(x.kind) || isUsd(x.kind) ? show(x.kind, x.v) : (x.v == null ? 0 : x.v) + '/' + x.need;
+    const SHOWN = riddmasShownDays('loy', year, now);
     const cell = (x, isToday, r, i) => {
+      if (i >= SHOWN) return el('div', { 'data-st': 'future', 'data-oc-locked': '1', class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, el('span', { style: { color: 'var(--border-2)' } }, '·'));
       const inner = x.st === 'hit' ? mark('check', G) : x.st === 'pending' ? mark('check', A)
         : x.st === 'open' ? el('span', { class: 'tabular-nums', style: { color: 'var(--text)' } }, prog(x)) : x.st === 'miss' ? ((x.v || 0) > 0 ? el('span', { class: 'tabular-nums', style: { color: X } }, prog(x)) : mark('x', X, 12))
         : x.st === 'nodata' ? el('span', { style: muted, title: 'Waiting on the save job' }, '—') : el('span', { style: { color: 'var(--border-2)' } }, '·');
@@ -1319,9 +1368,9 @@ function officeCompsCalendar() {
       _ocDayGrid(_ocPhone, B, el('div', { style: { overflowX: 'auto' } }, el('div', { style: { minWidth: _ocPhone ? '720px' : '860px' } },
         el('div', { class: 'grid items-end', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'stick-l px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
-          ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', title: B.cfg[i].label, style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
+          ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', title: i < SHOWN ? B.cfg[i].label : RIDDMAS_HIDDEN, style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
             el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.06em' }, d === B.today ? {} : muted) }, d === B.today ? 'Today' : 'Day ' + (i + 1)),
-            el('div', { class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, shortOf(B.cfg[i])))),
+            el('div', { 'data-oc-daylabel': String(i + 1), class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, i < SHOWN ? shortOf(B.cfg[i]) : 'Hidden'))),
           el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
         ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'stick-l px-4 text-[12px] font-bold truncate' }, el('span', { class: 'truncate' }, r.name)),
@@ -1331,7 +1380,7 @@ function officeCompsCalendar() {
           : [el('div', { class: 'px-4 py-3 text-[12px]', style: muted }, 'No active Loyalty reps.')]))))); };
   const rmTable = (() => { if (!rmShow) return null; if (dept === 'loy') return rmLoyTable(); const B = riddmasBoard(dept, year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45';
-    const short = ['5 sales', 'Sentricon', '2 multi-year', '$1k ACV', 'Pest/Rodent + Mosq.', '2 add-ons', '2 over $850', 'PCI over $179', '5 sales', '$4k revenue'];
+    const SHOWN = riddmasShownDays('is', year, now), short = riddmasDayConfig(year).map((d, i) => i < SHOWN ? riddmasShortOf(d) : 'Hidden');
     // The marks are drawn (per Isaac, Dec 9: the typed x "looks a little janky"), so they are the same in every font.
     const mark = (kind, col, size) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), z = size || 14; sv.setAttribute('viewBox', '0 0 16 16'); sv.setAttribute('width', z); sv.setAttribute('height', z); sv.setAttribute('aria-hidden', 'true'); sv.style.display = 'inline-block'; sv.style.verticalAlign = 'middle';
       const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
@@ -1344,6 +1393,7 @@ function officeCompsCalendar() {
     // Every day that has happened opens its sales (per Isaac, Dec 9: "make all of these drilldowns so we can see their
     // contributions to each day"). A day met on sold accounts that are still waiting on service is a check too, in amber.
     const cell = (x, isToday, r, i) => { const prog = x.money ? fmt.usd0(x.v) : x.v + '/' + x.need;
+      if (i >= SHOWN) return el('div', { 'data-st': 'future', 'data-oc-locked': '1', class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, el('span', { style: { color: 'var(--border-2)' } }, '·'));
       const inner = x.st === 'hit' ? mark('check', G) : x.st === 'pending' ? mark('check', A)
         : x.st === 'open' ? el('span', { class: 'tabular-nums', style: { color: 'var(--text)' } }, prog) : x.st === 'miss' ? (x.v > 0 ? el('span', { class: 'tabular-nums', style: { color: X } }, prog) : mark('x', X, 12)) : el('span', { style: { color: 'var(--border-2)' } }, '·');
       const tip = x.st === 'future' ? '' : (x.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (x.money ? fmt.usd0(x.vS) : x.vS) + ' serviced · click for the sales';
@@ -1352,7 +1402,7 @@ function officeCompsCalendar() {
         style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
     // The sales behind one rep's day: which ones count toward the target, and which are serviced.
     // A pop-up box, not a table under the table (per Isaac, Dec 9). Closes on the x, a click outside it, or Esc.
-    const openDay = (r, i) => { const drill = { rep: r.rep, i }, T = riddmasTargets()[i]; if (!T) return;
+    const openDay = (r, i) => { const drill = { rep: r.rep, i }, T = riddmasTargets(year)[i]; if (!T || i >= SHOWN) return;
       const overlay = el('div', { class: 'modal-overlay', 'data-oc-drill-overlay': '1' }), shut = () => { overlay.remove(); document.removeEventListener('keydown', onKey); }, onKey = (e) => { if (e.key === 'Escape' || !overlay.isConnected) shut(); };
       overlay.addEventListener('click', (e) => { if (e.target === overlay) shut(); }); document.addEventListener('keydown', onKey);
       const x = r.cells[drill.i], list = B.sales.filter(v => v.rep === drill.rep && v.day === (x.day || B.days[drill.i])).sort((a, b) => b.rev - a.rev);
@@ -1380,7 +1430,7 @@ function officeCompsCalendar() {
           el('div', { class: 'stick-l px-4 pb-2 text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'Rep'),
           ...B.days.map((d, i) => el('div', { class: 'text-center pb-2', style: { background: d === B.today ? 'var(--card-2)' : 'transparent', padding: '6px 2px' } },
             el('div', { class: 'text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.06em' }, d === B.today ? {} : muted) }, d === B.today ? 'Today' : 'Day ' + (i + 1)),
-            el('div', { class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, short[i]))),
+            el('div', { 'data-oc-daylabel': String(i + 1), class: 'text-[10px]', style: Object.assign({ lineHeight: '1.15' }, muted) }, short[i]))),
           el('div', { class: 'px-4 pb-2 text-right text-[10px] uppercase font-bold', style: Object.assign({ letterSpacing: '.08em' }, muted) }, 'RC earned')),
         ...(B.rows.length ? B.rows.map(r => el('div', { class: 'grid items-center', style: { gridTemplateColumns: cols, borderBottom: '1px solid var(--border)' } },
           el('div', { class: 'stick-l px-4 text-[12px] font-bold truncate' }, el('span', { class: 'truncate' }, r.name)),
@@ -1493,7 +1543,7 @@ function officeCompsLive(depts, now) {
       // A rep on their own days (riddmasDaysFor) reads their own day number, and no target on a day they are off.
       if (c.k === 'riddmas' && _own) { const tI = officeCompIso(today); n = _own.filter(x => x <= tI).length; wd = _own.includes(tI); }
       at = wd ? 'Day ' + Math.min(n, c.days) + ' of ' + c.days : n + ' of ' + c.days + ' days done';
-      line = wd ? String(((c.k === 'riddmas' && d === 'is') ? riddmasRuleLines() : (c.k === 'riddmas' && d === 'loy') ? riddmasLoyRuleLines() : ((c.rules && c.rules[d]) || []))[n - 1] || '').replace(/^Day \d+ \u00b7 /, '') : ''; }
+      line = wd ? String(((c.k === 'riddmas' && d === 'is') ? riddmasRuleLines(year) : (c.k === 'riddmas' && d === 'loy') ? riddmasLoyRuleLines(year) : ((c.rules && c.rules[d]) || []))[n - 1] || '').replace(/^Day \d+ \u00b7 /, '') : ''; }
     else if (c.months) at = 'Month ' + Math.min(c.months, (today.getFullYear() - D.start.getFullYear()) * 12 + today.getMonth() - D.start.getMonth() + 1) + ' of ' + c.months;
     else at = 'Week ' + Math.min(c.weeks, Math.floor(gone / 7) + 1) + ' of ' + c.weeks;
     out.push({ c, dept: d, start: D.start, end: D.end, at, line }); }
