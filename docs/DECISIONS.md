@@ -3493,3 +3493,7 @@ Per Isaac (phone screenshot of Reporting): "it looks like theres 2 downloading p
 ## 2026-12-14 — Channel metrics on a phone: the measure is a dropdown
 
 Per Isaac: "on mobile on reporting, with the spend, new revenue, roas, leads, bookings buttons, lets turn that into a dropdown." The row of measure chips (Spend, New revenue, ROAS, Leads, Bookings, CAC $ / CAC %, Lead → Booked) is one full-width dropdown. Same measures, same ranked list under it.
+
+## 2026-12-14 — Indicators table on phones: opens on a branch; the picker takes the heading's colour
+
+Per Isaac: "Lets make this indicators table default to show another branch. I dont like that the dropdown is another color like the box. Lets just make that the same color as the branch color." On a phone the table shows one branch column beside RIDD. Admins opened on RIDD alone; everyone now opens on a branch (their own where they have one, otherwise the first branch in the table's order). Picking RIDD in the dropdown still shows RIDD alone. The picker was a white box on the coloured heading; it is now transparent with the heading's own text colour and a thin outline, so it reads as part of the branch heading. Not run in a browser (the demo harness does not load that table).

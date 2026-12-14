@@ -2551,7 +2551,9 @@ function viewIndicators() {
         })();
         const chosen = state._indMobileBranch === 'ridd' ? 'ridd'
           : sortedBranches.includes(state._indMobileBranch) ? state._indMobileBranch
-          : !_repLite ? 'ridd'
+          // Everyone opens on a branch beside RIDD (per Isaac, Dec 14 2026: "Lets make this indicators table default to
+          // show another branch"). Admins opened on RIDD alone; they now open on the first branch in the table's order.
+          // Picking RIDD in the dropdown still shows RIDD alone.
           : (sortedBranches.includes(homeBranch) ? homeBranch : sortedBranches[0]);
         const _lblB = (b) => b.split(' ').map(w => (w[0] || '') + w.slice(1).toLowerCase()).join(' ');
         // The picker lives IN the first column's header now (per Isaac, Oct 18) — the column name + ▾, with an
@@ -2561,7 +2563,7 @@ function viewIndicators() {
         // "can you do a different or just larger font on the dropdown? its kind of hard to tell"). It was the column's
         // small heading text with a 9px arrow.
         _branchSel = { chosen, pick: (label) => el('span', { class: 'inline-flex items-center', 'data-ind-branch-pick': '1',
-          style: { position: 'relative', gap: '6px', padding: '6px 10px', border: '1px solid var(--border-2)', borderRadius: 'var(--r-ctl)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontWeight: '700', lineHeight: '1.2', textTransform: 'none', letterSpacing: 'normal', whiteSpace: 'nowrap' } },
+          style: { position: 'relative', gap: '6px', padding: '6px 10px', border: '1px solid currentColor', borderRadius: 'var(--r-ctl)', background: 'transparent', color: 'inherit' /* the heading's own colours (per Isaac, Dec 14 2026: "I dont like that the dropdown is another color like the box ... make that the same color as the branch color") */, fontSize: '14px', fontWeight: '700', lineHeight: '1.2', textTransform: 'none', letterSpacing: 'normal', whiteSpace: 'nowrap' } },
           label, el('span', { 'aria-hidden': 'true', style: { fontSize: '12px' } }, '\u25BE'),
           el('select', {
             'aria-label': groupBy === 'teams' ? 'Team' : 'Office',
