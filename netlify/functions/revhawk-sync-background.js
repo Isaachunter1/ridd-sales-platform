@@ -1536,7 +1536,7 @@ exports.handler = async (event) => {
       const _failV = String(((_alV.data && _alV.data.value) || {}).audit_fail_flag ?? 'Failed Audit').trim().toLowerCase();
       const _auditV = (r) => { if (!r) return null; const fl = String(r.customer_flags || '').split(',').map(f => f.trim().toLowerCase()); return fl.includes(_flagV) ? 'passed' : (_failV && fl.includes(_failV)) ? 'failed' : null; };
       let { data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
+        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
         .gte('sold_date', since));
       // Scheduled initial appointment (20260921_sales_initial_appt.sql) — read
       // separately so the select chain above stays as it is; off if the column
@@ -1557,27 +1557,27 @@ exports.handler = async (event) => {
         _paidCol = false;
         console.warn('[revhawk-sync] crm_first_paid_at missing — run migrations/20260917_sales_first_paid.sql to enable the commissionable-date rule');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_initial_status|crm_autopay/i.test(asErr.message || '')) {
         _eligCols = false;
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_contract_signed_at|crm_contract_state/i.test(asErr.message || '')) {
         _agreementCols = false;
         console.warn('[revhawk-sync] agreement columns missing - run sales_crm_agreement.sql to enable signed-agreement stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
           .gte('sold_date', since)));
       }
       if (asErr && /column|schema cache/i.test(asErr.message || '')) {
         _lifecycleCols = false;
         console.warn('[revhawk-sync] lifecycle columns missing - run sales_crm_lifecycle.sql to enable serviced/paid stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, is_commercial, crm_status, crm_contract_value')
           .gte('sold_date', since)));
       }
       if (asErr) throw new Error(asErr.message);
@@ -1590,6 +1590,13 @@ exports.handler = async (event) => {
           byCust.get(id).push(r);
         }
         const stamp = new Date().toISOString();
+        // The source follows FieldRoutes until the sale is paid (Dec 14 2026). A sale's source was written once, when
+        // the row was made, so a renewal first saved as "Door to Door" kept paying 7% after the office corrected it to
+        // "Renewal - Outbound" in FieldRoutes (#115086, #118986, #139126). Only a row tied to that exact subscription,
+        // only a source the app knows by name, and never a row payroll has already paid.
+        let _srcIdByName = null, _srcFollowed = 0;
+        try { const { data: _sr } = await supabase.from('sources').select('id, name'); _srcIdByName = new Map((_sr || []).map(o => [String(o.name || '').trim().toLowerCase(), o.id])); }
+        catch (e) { console.warn('[revhawk-sync] source list not read; sources left as they are:', e.message); }
         for (const s of appSales) {
           const cust = s.customer_number != null ? String(s.customer_number).trim() : '';
           const rev = Number(s.revenue_amount) || 0;
@@ -1648,6 +1655,13 @@ exports.handler = async (event) => {
             lc.pif = String(best.customer_paid_in_full || '') === '1';
             lc.commercial = String(best.customer_commercial || '') === '1';
             lc.cardKnown = true;
+            if (_srcIdByName && s.payroll_processed_at === null && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
+              const want = _srcIdByName.get(String(best.subscription_source || '').trim().toLowerCase());
+              if (want != null && want !== s.source_id) {
+                const { error: _se } = await supabase.from('sales').update({ source_id: want }).eq('id', s.id).is('payroll_processed_at', null);
+                if (_se) console.warn('[revhawk-sync] source follow failed', s.id, _se.message); else { s.source_id = want; _srcFollowed++; }
+              }
+            }
           }
           // Only write rows whose verdict OR lifecycle actually changed —
           // keeps the pass near-free once things settle.

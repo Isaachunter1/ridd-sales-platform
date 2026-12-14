@@ -3614,3 +3614,12 @@ Per Isaac: "for loyalty reps, lets pay out their backend on save rate instead of
 - Window: the months the backend run covers. This quarter to date until the backend goes monthly on Jan 1 2027, then the last full month. Saves and cancels are added across the months and then divided.
 - ASSUMPTION to confirm: "> 50%" is read as the existing tier, which starts AT 50%.
 - `app/src/pay/close-rates.js` (`repSaveRate`, `repBonusRate`; `repCloseRateValue`, which every pay path calls, now goes through it), labels in `pay-cards.js`, `pay-live.js`, `sales-queue.js`. Tests: `app/test/bonus-rate.test.js` (4).
+
+## 2026-12-14 — A sale's source follows FieldRoutes until it is paid
+
+Found reconciling the Commission Calculator against the Commissions page: renewals #115086, #118986 and #139126 were paying 7% in the app although FieldRoutes had them as "Renewal - Outbound". The office had corrected the source in FieldRoutes after the sale was first saved as "Door to Door"; the app wrote `sales.source_id` once, when the row was made, and never looked again.
+
+- `netlify/functions/revhawk-sync-background.js`: in the pass that already follows the Paid In Full and Commercial boxes, the source now follows too. Only a row tied to that exact subscription (`crm_subscription_id`), only a source the app knows by name, and never a row payroll has paid.
+- Not tested against live data (it needs the sync to run). No unit test: the pass is database reads and writes.
+- Needs Isaac: review (`netlify/`) and merge.
+- Still open: flagging a renewal that is NOT corrected in FieldRoutes. A RevHawk check (an old plan more than 60 days old cancelled within 14 days of a new, non-renewal plan sold by Office Staff) found 120225, 128348, 118968, 115413 and 138656 since 11/12. To be built as a hold on the Commissions page once Isaac agrees the rule.
