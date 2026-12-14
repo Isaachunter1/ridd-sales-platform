@@ -39,3 +39,23 @@ test('a typed month changes only that month, and stays put when the percent or t
   const M3 = JSON.parse(JSON.stringify(M2)); M3.target = N.target * 1.2; M3.mix[0].p = N.mix[0].p + 3; const D = P.mkpCalc(M3);
   assert.equal(D.rows[0].m[6], 50000); assert.ok(D.rows[0].m[5] > B.rows[0].m[5]);
 });
+
+// Fixed dollars by month (per Isaac, Dec 14 2026): the plan holds dollars, not a percent share.
+const PD = new Function(src.slice(i, j) + ';return { mkpCalc, mkpToDollars, MKP_DEFAULT_2027 };')();
+test('restating in fixed dollars keeps every line\'s dollars in every month', () => {
+  const old = plan(), N = PD.mkpToDollars(old);
+  assert.equal(N.fix, 'dollars'); assert.equal(old.fix, undefined);
+  same(PD.mkpCalc(old), PD.mkpCalc(N));
+  assert.ok(N.mix.every(r => Array.isArray(r.d) && r.d.length === 12) && N.lsaD.length === 12);
+  assert.equal(PD.mkpToDollars(N), N);
+});
+test('in fixed dollars a line does not move with the goal or the curve; only what is left to place does', () => {
+  const N = JSON.parse(JSON.stringify(PD.mkpToDollars(plan()))), A = PD.mkpCalc(N);
+  const M2 = JSON.parse(JSON.stringify(N)); M2.target = N.target * 1.3; M2.curve = N.curve.slice().reverse(); const B = PD.mkpCalc(M2);
+  A.rows.forEach((r, k) => r.m.forEach((v, m) => near(v, B.rows[k].m[m]))); A.lsa.forEach((v, m) => near(v, B.lsa[m]));
+  near(B.leftYear - A.leftYear, B.budget - A.budget, 0.5);
+});
+test('in fixed dollars a flat amount sets every month, and a line with no dollars is $0', () => {
+  const N = JSON.parse(JSON.stringify(PD.mkpToDollars(plan()))); N.mix[0].d = Array(12).fill(20000); N.mix.push({ n: 'Yelp', ch: 'Yelp', p: 0 }); delete N.mix[1].d;
+  const C = PD.mkpCalc(N); assert.deepEqual(C.rows[0].m, Array(12).fill(20000)); assert.equal(sum(C.rows[1].m), 0); assert.equal(sum(C.rows[C.rows.length - 1].m), 0);
+});
