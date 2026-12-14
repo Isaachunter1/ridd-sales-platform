@@ -14,6 +14,12 @@ function getCommissionRate(repId, sale) {
 
   // Contract-type base upfront rate for this sale.
   const contractRate = () => {
+    // A one-time service pays the One Time rate (the sheet's OTS modifier). The sync writes it as a 12-month plan
+    // with no One Time contract type, so it was paying the full 7% (found Dec 14 2026 on the Loyalty comparison).
+    if (isOneTimeSale(sale) && s.contract_commissions) {
+      const ot = s.contract_commissions.find(c => /one\s*time/i.test(String(c.name || '')));
+      if (ot) return ot.rate / 100;
+    }
     if (sale?.contract_type_id && s.contract_commissions) {
       const cc = s.contract_commissions.find(c => c.contract_type_id === sale.contract_type_id);
       if (cc) return cc.rate / 100;
@@ -36,7 +42,7 @@ function getCommissionRate(repId, sale) {
     let rate = rate0;
     if (sale?.audit_status === 'below_minimums') rate *= (s.below_min_multiplier ?? 50) / 100;
     return Math.round(rate * 10000) / 10000;
-  } else if (sale?.contract_type_id && s.contract_commissions) {
+  } else {
     baseRate = contractRate();
   }
 
@@ -197,6 +203,10 @@ function effectivePaySettings(repId) {
   return e;
 }
 
+// A one-time service, however the sync wrote its term: no term, or a service name that says one-time.
+function isOneTimeSale(s) {
+  return !!s && s.sale_kind !== 'upsell' && (!(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')));
+}
 // Flat renewal pay for a sale by contract term (sheet: $25/12mo, $30/18mo,
 // $35/24mo, $35/PIF). Terms outside those buckets pay $0 — same as the
 // sheet, which has no renewal column for upsell/commercial/OTS.
@@ -288,7 +298,14 @@ function getAddonCommission(repId, sale) {
   }
   // Below Minimums halves whatever the rule would pay — the add-on slice included (per Isaac, Oct 6).
   const _bm = (sale && sale.audit_status === 'below_minimums') ? (Number(effectivePaySettings(repId).below_min_multiplier ?? 50) / 100) : 1;
-  return a * (Number(addonPayRules().office_rate) || 0) / 100 * _bm;
+  // The add-on rate rides the rep's own upfront rate (per Isaac, Dec 14 2026: "upsell rates are correct on the
+  // sheet", which pays the rep's Upfront % + the upsell modifier). office_rate is the rate at the standard upfront
+  // rate (10% at 7%), so a rep on 8.5% earns 11.5%.
+  const _ps = effectivePaySettings(repId);
+  const _std = (() => { const c = (_ps.contract_commissions || []).find(cc => /month/i.test(cc.name) && !/upsell|one\s*time/i.test(cc.name)); return c ? Number(c.rate) : 7; })();
+  const _prof = ((typeof state !== 'undefined' && state.allProfiles) || []).find(p => p.id === repId) || null;
+  const _bump = _prof && Number(_prof.upfront_commission_rate) > 0 ? Math.max(0, Number(_prof.upfront_commission_rate) * 100 - _std) : 0;
+  return a * ((Number(addonPayRules().office_rate) || 0) + _bump) / 100 * _bm;
 }
 // Where an add-on stands on the stay-on rule.
 function addOnDropped(a) { return !!a && a.streak_status !== 'locked' && (a.streak_status === 'broken' || a.streak_status === 'clawback' || !!a.removed_at); }
@@ -330,6 +347,7 @@ function getBackendAmount(sale) {
   // Commission Calculator leaves PIF rows out of every backend formula. An upsell row carries the flag too, and
   // an add-on never had a backend.
   if (sale?.paid_in_full) return 0;
+  if (isOneTimeSale(sale)) return 0;   // one-time services have no backend
   if (isRenewalSource(sale)) return rev * (Number(s.renewal_backend_rate) / 100);
   const m = Number(sale?.contract_months);
   if (m === 18) return rev * (Number(s.multi_year_rate_18) / 100);
@@ -434,6 +452,7 @@ function subscriptionRevenueOf(sales) {
   return sales.reduce((a, s) => {
     if (isRenewalSource(s)) return a;   // (commercial rows COUNT — sheet's E:G sums include them)
     if (s.paid_in_full) return a;       // paid in full has no backend, so no close-rate bonus (per Isaac, Dec 14 2026)
+    if (isOneTimeSale(s)) return a;     // nor has a one-time service
     const m = Number(s.contract_months);
     if (m === 12 || m === 18 || m === 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons
     return a;

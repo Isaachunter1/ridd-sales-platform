@@ -3586,3 +3586,15 @@ Found by lining the Commission Calculator sheet up against the Commissions page 
 - **Paid in full (per Isaac: "lets just pay full commission upfront with no backend").** Same as the sheet: base + the PIF modifier upfront, a PIF renewal pays the PIF amount whatever its term, no backend, no close-rate bonus, and the account goes straight to History after the upfront run. Before this the app paid a PIF renewal its term amount and gave PIF accounts the multi-year, renewal and close-rate backend.
 - Tests: `app/test/office-pay-rules.test.js` (8), `app/test/addon-test.js` (+4).
 - Needs Isaac: review (`netlify/` is a code-owner path) and merge. Not run against live data: the marks only appear after the add-ons sync runs with this code.
+
+## 2026-12-14 — Office Staff pay: four rules brought in line with the Commission Calculator
+
+From Isaac's answers on the sheet-vs-app differences.
+
+- **Office Staff add-on value = initial + recurring × 11** ("add on values are initial + recurring *11"; × 11 alone when nothing was charged on the initial). Was per-service × 12. The add-ons sync works the initial part out of the contract value: what the initial carried beyond its own charge goes first to the service fee, then to the add-ons, each at most its per-service charge. Technician and Sales Rep add-ons keep × 12 (not asked for, and those roles are someone else's work).
+- **Add-on rate rides the rep's own upfront rate** ("upsell rates are correct on the sheet": Upfront % + the upsell modifier). `office_rate` (10%) is the rate at the standard 7%; a rep on 8.5% earns 11.5%.
+- **Service fee on the initial counts as revenue when it was added** ("the app's revenue should capture service fees IF they are added. They dont have to be assigned to a rep"). The paid fee is now per-service × services plus once more when the initial carried it. Checked by hand on one account: $99 initial quote, $103.87 recurring with a $4.87 fee, contract value $1,246.44 → revenue $1,246.44 (was $1,241.57), the sheet's figure.
+- **One-time services pay the One Time rate and have no backend.** The sync writes a one-time service as a 12-month plan, so it paid the full 7% and counted toward the close-rate bonus. `isOneTimeSale` reads the term or the service name. The rate itself is unchanged (5%, the sheet's OTS modifier). OPEN: Isaac said "half of reps upfront commissions"; the sheet pays Upfront % − 2 points. Not changed until he picks one.
+- No change needed: Below Minimums already pays half upfront and stays backend-eligible; renewals already pay 2% backend with no close-rate bonus; paid in full already reads the FieldRoutes Paid In Full box.
+- Files: `netlify/functions/fieldroutes-addons-sync-background.js`, `app/src/pay/commission-rates.js`, `app/test/office-pay-rules.test.js` (+2).
+- Needs Isaac: review (`netlify/`) and merge. Not run against live data; unpaid rows pick the new values up on the next add-ons sync.

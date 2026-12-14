@@ -279,6 +279,25 @@ exports.handler = async (event) => {
         lines.push(line);
       }
       if (!feeSeen && initExtra > 0) lines.push({ name: 'Initial extras', kind: 'fee', per_service: 0, value: initExtra, credited_employee_id: null, credited_profile_id: null });
+      // What the initial carried beyond its own charge (cv − initial − services × recurring) is the service fee and
+      // the add-ons charged on the initial. Hand it out in that order, each line at most its own per-service charge.
+      //   - Service fee (per Isaac, Dec 14 2026: "the app's revenue should capture service fees IF they are added.
+      //     They dont have to be assigned to a rep"): a fee that was on the initial counts once more, so revenue reads
+      //     initial + recurring × services like the Commission Calculator.
+      //   - Office Staff add-on value (per Isaac, Dec 12 and Dec 14 2026): initial + recurring × 11, and just
+      //     recurring × 11 when nothing was charged on the initial. Technician and Sales Rep add-ons keep × 12.
+      {
+        const isOfficeEmp = (id) => /office/i.test(String(typeOfEmp.get(String(id || '')) || ''));
+        let left = initExtra;
+        const fl = lines.find(l => l.kind === 'fee' && SERVICE_FEE_RE.test(l.name || '') && l.per_service > 0);
+        if (fl && left >= fl.per_service - 0.01) { fl.init_value = fl.per_service; left = money2(left - fl.per_service); }
+        for (const l of lines) {
+          if (l.kind !== 'addon' || !(l.per_service > 0) || !isOfficeEmp(l.credited_employee_id || soldBy)) continue;
+          const iv = left >= l.per_service - 0.01 ? l.per_service : 0;
+          left = money2(left - iv);
+          l.init_value = iv; l.value = money2(iv + l.per_service * 11);
+        }
+      }
       // An eligible line nobody is credited with (e.g. a discount) rides the
       // base seller's revenue — added to or subtracted from the account.
       // An add-on with Commission To left on N/A is credited to NOBODY and pays nobody until it is assigned (per Isaac,
@@ -291,8 +310,9 @@ exports.handler = async (event) => {
       // Pay reps on service fees, on by default). Still never assigned to anyone in FieldRoutes (Auditing flags a fee
       // with a Commission To), so the fee rides the plan's seller at the plan rate. Tax / NSF / late / card fees and
       // discounts stay out. The paid lines are marked so the app pays them as plan revenue, not add-on revenue.
-      // Paid = the fee itself (per service × services), never the initial extras folded into the first fee line.
-      lines.forEach(l => { if (l.kind === 'fee' && PAY_FEES && SERVICE_FEE_RE.test(l.name || '') && l.per_service > 0) { l.paid = true; l.paid_value = money2(l.per_service * n); } });
+      // Paid = the fee itself (per service × services, plus once more when the initial carried it), never the other
+      // initial extras folded into the first fee line.
+      lines.forEach(l => { if (l.kind === 'fee' && PAY_FEES && SERVICE_FEE_RE.test(l.name || '') && l.per_service > 0) { l.paid = true; l.paid_value = money2(l.per_service * n + (Number(l.init_value) || 0)); } });
       const service_fee_paid = money2(lines.filter(l => l.kind === 'fee' && l.paid).reduce((t, l) => t + l.paid_value, 0));
       revRows.push({ subscription_id: String(x.subscriptionID), customer_id: String(x.customerID || rt.customerID || ''), base_service: x.serviceType || null,
         sold_by_employee_id: soldBy || null, sold_by_profile_id: soldProf ? soldProf.id : null, contract_value: cv, recurring_services: n,

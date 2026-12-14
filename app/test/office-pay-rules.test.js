@@ -14,12 +14,15 @@ function extractFn(name) {
   for (; i < appJs.length; i++) { const ch = appJs[i]; if (ch === '{') depth++; else if (ch === '}') { depth--; if (depth === 0) return appJs.slice(start, i + 1); } }
   throw new Error('unbalanced braces extracting ' + name);
 }
-const S = { renewal_flat: { m12: 20, m18: 25, m24: 30, pif: 35 }, multi_year_rate_18: 2, multi_year_rate_24: 3, renewal_backend_rate: 2 };
+const S = { contract_commissions: [{ name: '12 Months', rate: 7 }, { name: 'One Time Service', rate: 5 }], renewal_flat: { m12: 20, m18: 25, m24: 30, pif: 35 }, multi_year_rate_18: 2, multi_year_rate_24: 3, renewal_backend_rate: 2 };
 const api = new Function('S', [
   'function isRenewalSource(s) { return !!(s && s.renewal); }',
   'function effectivePaySettings() { return S; }',
+  'const state = { allProfiles: [{ id: "std", upfront_commission_rate: 0.07 }, { id: "lead", upfront_commission_rate: 0.085 }, { id: "blank" }] };',
+  'function addonPayRules() { return { office_rate: 10 }; }',
+  extractFn('isOneTimeSale'), extractFn('getAddonCommission'),
   extractFn('addonLineIsPlan'), extractFn('saleAddonSplit'), extractFn('renewalFlatFor'), extractFn('getBackendAmount'), extractFn('subscriptionRevenueOf'),
-  'return { addonLineIsPlan, saleAddonSplit, renewalFlatFor, getBackendAmount, subscriptionRevenueOf };',
+  'return { addonLineIsPlan, saleAddonSplit, renewalFlatFor, getBackendAmount, subscriptionRevenueOf, isOneTimeSale, getAddonCommission };',
 ].join('\n'))(S);
 const lines = (extra) => [{ kind: 'base', value: 600 }, Object.assign({ kind: 'addon', name: 'Rodent', value: 240 }, extra)];
 
@@ -57,4 +60,19 @@ test('paid in full has no backend and no close-rate revenue', () => {
   assert.strictEqual(api.getBackendAmount({ paid_in_full: true, renewal: true, contract_months: 12, revenue_amount: 1000 }), 0);
   assert.strictEqual(api.getBackendAmount({ paid_in_full: false, contract_months: 24, revenue_amount: 1000 }), 30);
   assert.strictEqual(api.subscriptionRevenueOf([{ paid_in_full: true, contract_months: 12, revenue_amount: 500 }, { contract_months: 12, revenue_amount: 700 }]), 700);
+});
+test('one-time services: found by term or by name, no backend, no close-rate revenue', () => {
+  assert.strictEqual(api.isOneTimeSale({ contract_months: 0 }), true);
+  assert.strictEqual(api.isOneTimeSale({ contract_months: 12, crm_subscription: 'One Time Interior Flea' }), true);
+  assert.strictEqual(api.isOneTimeSale({ contract_months: 12, crm_subscription: 'Pest 4' }), false);
+  assert.strictEqual(api.isOneTimeSale({ sale_kind: 'upsell', contract_months: 0 }), false);
+  assert.strictEqual(api.getBackendAmount({ renewal: true, contract_months: 12, crm_subscription: 'One Time Service', revenue_amount: 400 }), 0);
+  assert.strictEqual(api.subscriptionRevenueOf([{ contract_months: 12, crm_subscription: 'One Time Service', revenue_amount: 400 }]), 0);
+});
+test('add-on pay rides the rep\'s own upfront rate: 10% at 7%, 11.5% at 8.5%', () => {
+  const up = { sale_kind: 'upsell', add_on_id: 5, revenue_amount: 220, payroll_processed_at: 'x' };
+  assert.strictEqual(Math.round(api.getAddonCommission('std', up) * 100) / 100, 22);
+  assert.strictEqual(Math.round(api.getAddonCommission('lead', up) * 100) / 100, 25.3);
+  assert.strictEqual(Math.round(api.getAddonCommission('blank', up) * 100) / 100, 22);
+  assert.strictEqual(Math.round(api.getAddonCommission('nobody', up) * 100) / 100, 22);
 });
