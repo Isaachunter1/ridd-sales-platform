@@ -261,8 +261,10 @@ const ROLE_LABEL = {
   rep_office_lead: 'Office Staff - Inside Sales TL',   // TL (per Isaac, Nov 8)
   rep_loyalty: 'Office Staff - Loyalty Rep',
   rep_loyalty_lead: 'Office Staff - Loyalty TL',   // TL (per Isaac, Nov 8)
-  lifecycle_manager: 'Office Staff - Lifecycle Manager',   // Loyalty position (per Isaac, Dec 4)
-  office_staff: 'Office Staff - Office',   // non-selling office user (per Isaac, Sep 22)
+  lifecycle_manager: 'Lifecycle Manager',   // was 'Office Staff - Lifecycle Manager' (renamed per Isaac, Dec 14 2026)
+  //   // Loyalty position (per Isaac, Dec 4)
+  office_staff: 'Office Rep',   // was 'Office Staff - Office' (renamed per Isaac, Dec 14 2026)
+  //   // non-selling office user (per Isaac, Sep 22)
   creative_director: 'Creative Director',   // Office Staff - Office's access plus user management (per Isaac, Dec 14 2026)
   tech_regional: 'Technician - Regional Manager',
   tech_branch: 'Technician - Office Manager',
@@ -270,7 +272,8 @@ const ROLE_LABEL = {
   tech_pro: 'Technician - Service Pro',
   admin_rep:  'Admin',   // one "Admin" label (per Isaac) — admin_rep still sells under the hood
   admin:      'Admin',
-  admin_director: 'Director of Inside Sales',   // sub-admin: everything but Reporting (per Isaac, Dec 10)
+  admin_director: 'Office Staff - Director of Inside Sales',   // was 'Director of Inside Sales' (renamed per Isaac, Dec 14 2026)
+  //   // sub-admin: everything but Reporting (per Isaac, Dec 10)
   auditor:    'Auditor',
   developer:  'Developer',
 };
