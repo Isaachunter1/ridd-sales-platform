@@ -277,6 +277,21 @@ function mkpToDollars(P) {
   N.lsaD = C.lsa.map(c2); N.mix = (N.mix || []).map((r, j) => Object.assign({}, r, { d: C.rows[j].m.map(c2) }));
   N.fix = 'dollars'; _mkpFixMemo.set(P, N); return N;
 }
+// Even numbers (per Isaac, Dec 14 2026: "i like just having even numbers ... I think I just want to round up on the app
+// cause their estimates are just estimates"). The Media calendar works in $500 steps with no button to press: a plan in
+// fixed dollars is restated once with every channel month at the nearest $500 and every Google Local Services month
+// rounded UP to the next $500 (the agency's by-month figures are estimates), and from then on whatever is typed in a
+// month snaps to the nearest $500. Returns the same object when it is already even. Never saves: stored on the next change.
+const MKP_STEP = 500, _mkpEvenMemo = new WeakMap();
+function mkpSnap(x) { return x == null || x === '' ? null : Math.round((Number(x) || 0) / MKP_STEP) * MKP_STEP; }
+function mkpEven(P) {
+  if (!P || P.fix !== 'dollars' || P.even === true) return P;
+  if (_mkpEvenMemo.has(P)) return _mkpEvenMemo.get(P);
+  const N = JSON.parse(JSON.stringify(P)), up = (v) => v == null || v === '' ? null : Math.ceil((Number(v) || 0) / MKP_STEP - 1e-9) * MKP_STEP;
+  if (Array.isArray(N.lsaD)) N.lsaD = N.lsaD.map(up);
+  N.mix = (N.mix || []).map(r => Array.isArray(r.d) ? Object.assign({}, r, { d: r.d.map(mkpSnap) }) : r);
+  N.even = true; _mkpEvenMemo.set(P, N); return N;
+}
 // The plan's ROAS follows its spend percent (per Isaac, Dec 14 2026: "make it follow the Spend %"): new revenue \u00f7
 // marketing spend = 1 \u00f7 the Marketing spend \u00f7 new revenue lever (45% is 2.22x). It is no longer typed, so the two
 // cannot disagree. A plan with no spend percent falls back to the ROAS it has saved, then 2.5x.
@@ -566,7 +581,7 @@ function mktgPlanView() {
   // until a lever is changed, and the rest of the app (budgets, pace) still treats it as having no plan.
   const _saved = mkpPlan(year), _builtIn = !_saved;
   // Shown, and edited, on the one base (per Isaac, Dec 10 2026): an older plan is restated first, dollar for dollar.
-  const P0 = mkpToDollars(_saved || MKP_DEFAULT_2027);   // fixed dollars by month (per Isaac, Dec 14 2026); an older plan is restated first, dollar for dollar   // the same object 2027 uses when nothing is saved (edits copy it before saving)
+  const P0 = mkpEven(mkpToDollars(_saved || MKP_DEFAULT_2027));   // fixed dollars by month (per Isaac, Dec 14 2026); an older plan is restated first, dollar for dollar   // the same object 2027 uses when nothing is saved (edits copy it before saving)
   // While the goal slider is being dragged the page shows the plan at that goal without saving it (state._mkpPreview);
   // letting go saves.
   const _pv = state._mkpPreview && state._mkpPreview.year === year ? Number(state._mkpPreview.target) : null;
@@ -781,7 +796,7 @@ function mktgPlanView() {
   const budNote = (yearDollars) => C.budget > 0 ? (yearDollars / C.budget * 100).toFixed(1) + '% of budget' : '';
   // One line's twelve months as boxes to type in. The hover says what share of that month's budget the cell is.
   const _budM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
-  const monthEd = (id, d, set) => ({ id, fmt: fmt.usd0, mark: () => false, fn: (i, x) => edit(n2 => set(n2, i, x)),
+  const monthEd = (id, d, set) => ({ id, fmt: fmt.usd0, mark: () => false, fn: (i, x) => edit(n2 => set(n2, i, mkpSnap(x))),
     tipFn: (i, v) => (_budM[i] > 0 ? ((v || 0) / _budM[i] * 100).toFixed(1) + '% of ' + MON[i] + '\u2019s ' + usd(_budM[i]) + ' budget' : 'no budget this month') });
   // Second column (per Isaac, Dec 14 2026): a fixed dollar amount a month, in place of the percent share. Typing it sets
   // every month to that amount; a single month is still typed in its own cell. When the months differ the box is empty
@@ -837,13 +852,8 @@ function mktgPlanView() {
         onclick: () => { state._mkpPhoneYear = !phYear; mountApp(); } }, 'Whole year'),
       el('span', { class: 'tabular-nums', style: muted }, phYear ? 'All of ' + year : MON[calMonth] + ' is ' + pct(C.curveSum > 0 ? C.curve[calMonth] / C.curveSum : 0, 0) + ' of the year')));
   const calTog = actMode || PH ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-caltog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['year', 'Year'], ['month', 'Month']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'month') === monthMode ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpCalView = k; mountApp(); } }, l)));
-  const roundBtn = canEdit && !actMode ? el('button', { type: 'button', 'data-mkp-round': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-    title: 'Round every channel\u2019s months to the nearest $500 without going over any month\u2019s budget.' + (Number(year) === 2027 ? ' Google Local Services is set to the media sheet\u2019s dollars by month first.' : ' Google Local Services is left as it is.'),
-    onclick: () => { const R2 = mkpRoundPlan(P0, 500, Number(year) === 2027 ? MKP_LSA_SHEET_2027 : null); if (!R2) return; edit(n2 => { n2.lsaD = R2.lsaD; (n2.mix || []).forEach((t, j) => { if (R2.d[j]) t.d = R2.d[j]; }); }); } }, 'Round to $500') : null;
   const calHead = el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' },
-    calTog, canEdit && !actMode ? el('button', { type: 'button', 'data-mkp-fit': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-      title: 'Scale every channel\u2019s months to the budget the levers give: each month\u2019s channels take that month\u2019s media pool less Google Local Services, in the shares they have now, rounded to $500 without going over. Google Local Services is left as it is.',
-      onclick: () => { const R2 = mkpFitPlan(P0, 500); if (!R2) return; edit(n2 => { n2.lsaD = R2.lsaD; (n2.mix || []).forEach((t, j) => { if (R2.d[j]) t.d = R2.d[j]; }); }); } }, 'Fit to budget') : null, roundBtn,
+    calTog,   // (Fit to budget and Round to $500 are gone, per Isaac, Dec 14 2026: the calendar keeps itself in $500 steps. mkpEven.)
     // Only the warning is left here (per Isaac, Dec 8): the "coloured by pace" note is gone.
     started && spendOff ? el('span', { class: 'text-[10px] font-normal', style: muted }, 'QuickBooks spend isn’t loaded, so actual spend is blank') : null,
     el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#5F6C5B' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left to spend')));
@@ -969,7 +979,7 @@ function mktgPlanView() {
     // a month before its cost per job stops holding; "Fill the cheapest first" places the month's variable dollars
     // down the list up to those ceilings (mkpFillCheapest). A channel with no ceiling typed, or no cost per job yet,
     // keeps what it has. Jobs = dollars ÷ the channel's own cost per job; revenue = jobs × the plan's contract value.
-    const putD = (get, put) => (n2, x) => { const cur = get(n2), d = Array.isArray(cur) && cur.length === 12 ? cur.slice() : Array(12).fill(null); d[i] = x; put(n2, d); };
+    const putD = (get, put) => (n2, x) => { const cur = get(n2), d = Array.isArray(cur) && cur.length === 12 ? cur.slice() : Array(12).fill(null); d[i] = mkpSnap(x); put(n2, d); };
     const items = [{ name: 'Google Local Services', ch: MKP_LSA_CH, m: C.lsa, d: C.lsaD, id: 'mlsa', cap: Number(P.lsaCap) || 0, put: putD(n2 => n2.lsaD, (n2, d) => { n2.lsaD = d; }), putCap: (n2, x) => { if (x > 0) n2.lsaCap = x; else delete n2.lsaCap; } },
       ...C.rows.map((r, j) => ({ name: r.n, ch: r.ch, m: r.m, d: r.d, id: 'mcd' + j, cap: Number(((P.mix || [])[j] || {}).cap) || 0, put: putD(n2 => n2.mix[j].d, (n2, d) => { n2.mix[j].d = d; }), putCap: (n2, x) => { if (x > 0) n2.mix[j].cap = x; else delete n2.mix[j].cap; } }))]
       .map(x => Object.assign(x, { cpj: cpjOf(x.ch), w: sum(x.m), set: (v) => edit(n2 => x.put(n2, v)) })).sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
@@ -1035,7 +1045,7 @@ function mktgPlanView() {
   // The Media calendar on a phone: the same month board as the desktop's Month view (cheapest job first, the dollars
   // typed per channel, ceilings and "Fill the cheapest first"), as a list. Whole year is the year's dollars, read only.
   const phCal = !PHP ? null : (() => { const i = phYear ? null : calMonth, acv = Number(P.acv) || 0;
-    const putD = (get, put) => (n2, x) => { const cur = get(n2), d = Array.isArray(cur) && cur.length === 12 ? cur.slice() : Array(12).fill(null); d[i] = x; put(n2, d); };
+    const putD = (get, put) => (n2, x) => { const cur = get(n2), d = Array.isArray(cur) && cur.length === 12 ? cur.slice() : Array(12).fill(null); d[i] = mkpSnap(x); put(n2, d); };
     const items = [{ name: 'Google Local Services', ch: MKP_LSA_CH, m: C.lsa, d: C.lsaD, id: 'mlsa', cap: Number(P.lsaCap) || 0, put: putD(n2 => n2.lsaD, (n2, d) => { n2.lsaD = d; }), putCap: (n2, x) => { if (x > 0) n2.lsaCap = x; else delete n2.lsaCap; } },
       ...C.rows.map((r, j) => ({ name: r.n, ch: r.ch, m: r.m, d: r.d, id: 'mcd' + j, cap: Number(((P.mix || [])[j] || {}).cap) || 0, put: putD(n2 => n2.mix[j].d, (n2, d) => { n2.mix[j].d = d; }), putCap: (n2, x) => { if (x > 0) n2.mix[j].cap = x; else delete n2.mix[j].cap; } }))]
       .map(x => Object.assign(x, { cpj: cpjOf(x.ch), w: sum(x.m), v: phPk(x.m), set: (v) => edit(n2 => x.put(n2, v)) })).sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);

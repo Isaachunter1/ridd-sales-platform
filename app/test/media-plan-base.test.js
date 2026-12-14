@@ -102,3 +102,16 @@ test('Google Local Services taken off the plan carries no dollars, and its dolla
   assert.equal(B.lsaYear, 0); near(B.leftYear - A.leftYear, A.lsaYear, 0.5);
   delete Off.lsaOff; near(PF.mkpCalc(JSON.parse(JSON.stringify(Off))).lsaYear, A.lsaYear, 0.5);
 });
+
+// Even numbers with no button (per Isaac, Dec 14 2026).
+const PE = new Function(src.slice(i, j) + ';return { mkpCalc, mkpToDollars, mkpEven, mkpSnap, MKP_LSA_SHEET_2027, MKP_DEFAULT_2027 };')();
+test('even numbers: channels to the nearest $500, Google Local Services up to the next $500, once', () => {
+  const F = JSON.parse(JSON.stringify(PE.mkpToDollars(plan()))); F.lsaD = PE.MKP_LSA_SHEET_2027.slice(); F.mix[0].d[0] = 18249; F.mix[0].d[1] = 18250;
+  const E = PE.mkpEven(F);
+  assert.equal(E.even, true); assert.equal(F.even, undefined);
+  assert.deepEqual(E.lsaD.slice(0, 4), [13000, 12500, 23000, 46500]);          // 12,708 / 12,263 / 22,565 / 46,428, each rounded up
+  assert.equal(E.mix[0].d[0], 18000); assert.equal(E.mix[0].d[1], 18500);
+  assert.ok(E.mix.every(r => r.d.every(v => v % 500 === 0)));
+  assert.equal(PE.mkpEven(E), E);                                             // already even: handed straight back, so a typed LSA month is not rounded up again
+  assert.equal(PE.mkpSnap(12749), 12500); assert.equal(PE.mkpSnap(''), null);
+});

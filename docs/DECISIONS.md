@@ -3747,3 +3747,10 @@ Per Isaac. On the Seasonal curve card the New-revenue goal row is no longer bold
 ## 2026-12-14 — Media Plan labels: Total spend, Left to spend, Total CAC $
 
 Per Isaac. Labels only, no figure changed. "Placed" → "Total spend" (Media calendar row, month tile, phone). The Seasonal curve card's "Marketing spend" row is the same figure and is now "Total spend" too. "Left to place" → "Left to spend" everywhere it shows. "Total acquisition cost" / "CAC $" → "Total CAC $" on the Seasonal curve card and the Wages & incentives table, so it is not confused with the per-booking "CAC $" on Month metrics.
+
+## 2026-12-14 — Media calendar keeps itself in $500 steps; the two buttons are gone
+
+Per Isaac ("i dont love the fit to budget and round to $500 ... i like just having even numbers ... I think I just want to round up on the app cause their estimates are just estimates"). "Fit to budget" and "Round to $500" are removed from the Media calendar. Instead (`mkpEven`, `mkpSnap`):
+- the plan is restated once with every channel month at the nearest $500 and every Google Local Services month rounded UP to the next $500 (12,708 → 13,000), then marked `even` so it is not rounded again;
+- from then on a dollar amount typed in any channel or Local Services month snaps to the nearest $500. Fixed costs are not snapped.
+Nothing is fitted to the budget automatically: Left to spend shows what is over or under and Isaac moves the months himself. As with the other restatements, the page shows the even plan straight away and it is stored on the next change; until then other pages read the plan as last saved. `mkpRoundPlan` and `mkpFitPlan` stay in the code, unused.
