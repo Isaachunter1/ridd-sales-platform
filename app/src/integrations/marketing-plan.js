@@ -856,19 +856,25 @@ function mktgPlanView() {
     el('span', { class: 'text-[11px] uppercase tracking-widest font-black' }, t), note ? el('span', { class: 'text-[10px] ml-2', style: subtle }, note) : null));
   const setFixed = (fn) => edit(n2 => { const F = _mkpFixed(n2).map(f => ({ n: f.n, amt: f.amt, m: f.m })); fn(F); n2.fixed = F.map(f => f.m && f.m.some(v => v != null) ? f : { n: f.n, amt: f.amt }); n2.fee = F.reduce((a, f) => a + (Number(f.amt) || 0), 0); });
   const perMo = (node) => el('span', { class: 'inline-flex items-center gap-1' }, node, el('span', { class: 'text-[10px]', style: muted }, '/ mo'));
+  // What is being typed in a fixed cost's name, or in the add-a-fixed-cost boxes, is kept across a redraw (per Isaac,
+  // Dec 14 2026: the name "keeps changing back"). The page redraws whenever data arrives in the background, and a
+  // redraw used to put the saved name back in the box before the change was committed.
+  const _fxDraft = state._mkpFxDraft || (state._mkpFxDraft = {});
   const fixedRows = C.fixed.flatMap((F, j) => cgroup(
     canEdit ? el('span', { class: 'inline-flex items-center gap-1.5' },
       C.fixed.length > 1 ? el('button', { class: 'text-[13px] leading-none', style: subtle, title: 'Remove ' + F.n, 'aria-label': 'Remove ' + F.n, onclick: () => setFixed(L => { L.splice(j, 1); }) }, '\u00d7') : null,
-      el('input', { type: 'text', value: F.n, 'data-mp': 'fxn' + j, title: 'Name of this fixed cost', class: 'rounded-md border px-1.5 py-0.5 text-[11px] font-semibold', style: { width: '112px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' },
-        onchange: (e) => { const v = String(e.target.value || '').trim(); if (v && v !== F.n) setFixed(L => { L[j].n = v; }); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })) : F.n,
+      el('input', { type: 'text', value: _fxDraft['n' + j] != null ? _fxDraft['n' + j] : F.n, 'data-mp': 'fxn' + j, title: 'Name of this fixed cost', oninput: (e) => { _fxDraft['n' + j] = e.target.value; }, class: 'rounded-md border px-1.5 py-0.5 text-[11px] font-semibold', style: { width: '112px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' },
+        onchange: (e) => { const v = String(e.target.value || '').trim(); delete _fxDraft['n' + j]; if (v && v !== F.n) setFixed(L => { L[j].n = v; }); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })) : F.n,
     cCell(perMo(inp('fxa' + j, fmt.usd0(F.amt), (x) => setFixed(L => { L[j].amt = x; L[j].m = null; }), 66, F.m ? 'The usual monthly amount. Typing here sets every month to it and clears the months changed on their own.' : 'The monthly amount. Type any month on the right to change just that month.'))), null,
     // Each month can be typed on its own (per Isaac, Dec 1): a retainer plus a percent of spend over a threshold moves month to month.
     [{ label: '', vals: F.mm, edit: { id: 'fxm' + j, tip: 'this month only', fn: (i, x) => setFixed(L => { const m = Array.isArray(L[j].m) ? L[j].m.slice() : Array(12).fill(null); m[i] = x; L[j].m = m; }) } }], { indent: true, tip: F.n + (F.m ? ' \u2014 some months are typed on their own' : ' \u2014 the same every month until a month is typed') }));
   const addFixed = canEdit && !actMode ? (() => {
     const nm = el('input', { type: 'text', placeholder: 'Name (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
     const am = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$ per month', 'data-mp': 'fxNewA', class: 'rounded-md border px-2 py-1 text-[11px] tabular-nums text-left', style: { width: '96px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
-    const go = () => { const name = String(nm.value || '').trim(); if (!name) { nm.focus(); return; } setFixed(L => { L.push({ n: name, amt: num(am.value) }); }); };
-    am.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    if (_fxDraft.newN != null) nm.value = _fxDraft.newN; if (_fxDraft.newA != null) am.value = _fxDraft.newA;
+    nm.oninput = () => { _fxDraft.newN = nm.value; }; am.oninput = () => { _fxDraft.newA = am.value; };
+    const go = () => { const name = String(nm.value || '').trim(); if (!name) { nm.focus(); return; } delete _fxDraft.newN; delete _fxDraft.newA; setFixed(L => { L.push({ n: name, amt: num(am.value) }); }); };
+    am.onkeydown = (e) => { if (e.key === 'Enter') go(); }; nm.onkeydown = (e) => { if (e.key === 'Enter') go(); };
     return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5', style: { paddingLeft: '14px' } }, el('span', { class: 'inline-flex items-center gap-2' }, nm, am,
       el('button', { class: 'rounded-md border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: go }, '+ Add fixed cost')))); })() : null;
   const lsaShare = C.media > 0 ? C.lsaYear / C.media : null;

@@ -3727,3 +3727,7 @@ Per Isaac ("i essentially want that media plan to be my input box that makes eve
 ## 2026-12-14 — Media calendar: Per month column removed
 
 Per Isaac ("lets just get rid of the per month column"). The Media calendar's columns are Channel, the year, Cost/job, then the months. Every line's dollars are typed month by month; the set-every-month box is gone for channels, Google Local Services and fixed costs alike (a fixed cost's months are still typed one at a time). The Channel column is wider (190px) with the room.
+
+## 2026-12-14 — Fixed cost name no longer snaps back while typing
+
+Isaac: renaming the agency's fixed cost to "ROR/Incline" "keeps changing back". The save path was read and is sound (the name is stored on the plan's `fixed` line and read back from it). The likely cause is a redraw while typing: the page redraws when data arrives in the background, which put the saved name back in the box before the change was committed, and in the add-a-fixed-cost row Enter in the name box did nothing. Now what is typed in a fixed cost's name or in the two add boxes is kept across a redraw (`state._mkpFxDraft`) until it is committed, and Enter in the add row's name box adds the line. Not reproduced in a browser, so this is the probable fix, not a confirmed one.
