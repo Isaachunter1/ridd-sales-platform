@@ -3545,3 +3545,13 @@ Per Isaac: "lets move the renewal logic. For new accounts, including upsells, le
 - Effect on accounts already waiting: on the first sync after this is deployed, renewals and per-service accounts sitting at 2 or 3 paid invoices will lock. Nothing already locked or paid is changed.
 - The three counts are in Configurations → Commission Rules → Backend lock (two new rows, 2 unless changed). The pages that show "n / 4 paid" show the right number for the account (`backendLockInvoicesFor`); billed-per-service is read from the reporting snapshot, so a screen without it shows 4 for those accounts while the server still locks them at 2.
 - Server tests: 5 added (100 pass). `server/` is a code-owner path: Isaac reviews before merge.
+
+## 2026-12-14 — Paid-invoice count: a renewal's invoices since the sold date now count
+
+Found while checking Dylan Kozian's pending backend: when a renewal is on the same service as the plan it replaced (Pest 4 renewed as Pest 4), the customer has that service on two subscriptions, so the counter (`server/services/sync/functions/invoiceMap.js`, rule 2) could not tell which plan a billing invoice belonged to and left it out. About ten of his renewals with 2 or 3 paid invoices read 0. Per Isaac: "with all renewals, you just need to look at the sold date and its paid invoices SINCE the sold date".
+
+- Rule 3 (new): a billing invoice whose service is on more than one of the customer's subscriptions goes to the one that was live on the invoice date (added on or before it, not cancelled by it). The old plan is cancelled the day the renewal is sold, so every invoice since the sold date lands on the renewal.
+- Rule 4 (new): a billing invoice whose service is on none of the customer's subscriptions today (the plan's service was changed after the invoice) goes to the only subscription live on the invoice date.
+- Still left out, never guessed: two plans live on the date with the same service, or a service that fits nothing while two plans were live.
+- The final select is DISTINCT, so a ticket cannot be counted twice when an old plan and its renewal are both in the batch.
+- What counts as paid is unchanged, and `paidCountFrom` still counts from the sale date. Checked against FieldRoutes for the 41 subscriptions on Dylan's rows: the query returns the same paid-invoice dates as the sheet delivered that day. Effect: counts can only go up, for sales the old rule could not match; those accounts will reach their lock. `server/` is a code-owner path: Isaac reviews before merge.
