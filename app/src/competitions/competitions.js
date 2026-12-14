@@ -14,7 +14,7 @@ function viewCompetitions() {
 
   // The "Competitions / Live progress on your active competitions." heading is gone for Office Staff and admins (per
   // Isaac, Dec 10); the page already says where you are. Door-to-door and technician roles keep it.
-  const _ocRole = String((state.profile && state.profile.role) || ''), _ocHead = !((typeof isAdminRole === 'function' && isAdminRole(_ocRole)) || /^rep_(office|loyalty)/.test(_ocRole) || _ocRole === 'office_staff');
+  const _ocRole = String((state.profile && state.profile.role) || ''), _ocHead = !((typeof isAdminRole === 'function' && isAdminRole(_ocRole)) || /^rep_(office|loyalty)/.test(_ocRole) || isOfficeOfficeRole(_ocRole));
   if (_ocHead) container.append(
     el('div', {},
       el('h1', { class: 'text-3xl font-bold' }, 'Competitions'),
@@ -24,7 +24,7 @@ function viewCompetitions() {
 
   // The Office Staff competition calendar (per Isaac, Dec 1): the year's set competitions, shown to office and loyalty
   // roles and to admins, above whatever is live in the rules engine.
-  const _ocShow = (() => { const r = String((state.profile && state.profile.role) || ''); return (typeof isAdminRole === 'function' && isAdminRole(r)) || /^rep_(office|loyalty)/.test(r) || r === 'office_staff'; })();
+  const _ocShow = (() => { const r = String((state.profile && state.profile.role) || ''); return (typeof isAdminRole === 'function' && isAdminRole(r)) || /^rep_(office|loyalty)/.test(r) || isOfficeOfficeRole(r); })();
   if (_ocShow) { try { container.append(officeCompsCalendar()); } catch (e) { console.warn('[competitions] office calendar', e); } }
 
   if (active.length === 0 && upcoming.length === 0) {

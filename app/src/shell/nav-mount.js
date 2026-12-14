@@ -119,7 +119,7 @@ function insideSalesTabsFor(role) {
   let tabs = INSIDE_SALES_TABS.filter(([k]) => viewFeatureOn(k));   // feature switches (RIDD_CONFIG.FEATURES)
   // Settings → Permissions decides the sub-tabs per role (defaults = the old hardcoded lists).
   if (!isAdminRole(role)) tabs = tabs.filter(([k]) => !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]));
-  if (role === 'office_staff') tabs = tabs.filter(([k]) => k !== 'scorecards');   // no scorecard for the non-selling office role (per Isaac, Oct 6)
+  if (isOfficeOfficeRole(role)) tabs = tabs.filter(([k]) => k !== 'scorecards');   // no scorecard for the non-selling office role (per Isaac, Oct 6)
   return tabs;
 }
 // Admin-only segmented toggle between the two halves of "Sales":
@@ -148,7 +148,7 @@ function switchRepWorld(m, toDashboard) {
     };
     const kind = ['sales', 'd2d_sales', 'tech_sales'].includes(state.view) ? 'sales' : ['pay', 'commission', 'tech_pay'].includes(state.view) ? 'pay' : '';
     const _r = state.profile?.role;
-    const _canTab = (k) => k && _r !== 'office_staff' && (typeof viewFeatureOn !== 'function' || viewFeatureOn(k)) && (isAdminRole(_r) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]));   // Office Staff - Office only walk the dashboards
+    const _canTab = (k) => k && !isOfficeOfficeRole(_r) && (typeof viewFeatureOn !== 'function' || viewFeatureOn(k)) && (isAdminRole(_r) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]));   // Office Staff - Office only walk the dashboards
     const same = !toDashboard && kind && _canTab(SAME[kind][m]) ? SAME[kind][m] : '';
     const target = same ? same : toDashboard ? DASH[m] : m === 'd2d'
       ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
@@ -235,7 +235,7 @@ function insideSalesSubTabs() {
 function d2dSalesSubTabs(mode) {
   const tabs = (mode === 'all' ? [['all_dashboard', 'Dashboard']] : mode === 'techs' ? TECH_TABS : D2D_SALES_TABS).filter(([k]) => viewFeatureOn(k))
     .filter(([k]) => isAdminRole(state.profile?.role) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]))   // Settings → Permissions
-    .filter(([k]) => state.profile?.role !== 'office_staff' || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
+    .filter(([k]) => !isOfficeOfficeRole(state.profile?.role) || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
   const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
     ...tabs.map(([k, label]) => {
@@ -1012,7 +1012,7 @@ function _mountAppRender() {
   }
   // Wallet sits in every world's tab group (Inside Sales, D2D, Technicians), so it's never a "wrong world" view — the
   // cross-world bounces below skip it (per Isaac, Nov 19: Sales Reps clicking Wallet landed back on their dashboard).
-  if (state.profile && state.profile.role === 'office_staff' && state.view !== 'wallet') {
+  if (state.profile && isOfficeOfficeRole(state.profile.role) && state.view !== 'wallet') {
     if (D2D_SALES_TAB_KEYS.has(state.view) && state.view !== 'd2d_dashboard') { state.view = 'd2d_dashboard'; history.replaceState(null, '', VIEW_TO_HASH.d2d_dashboard || '#d2d_dashboard'); }
     else if (TECH_TAB_KEYS.has(state.view) && state.view !== 'techs') { state.view = 'techs'; history.replaceState(null, '', VIEW_TO_HASH.techs || '#techs'); }
   }
@@ -1088,7 +1088,7 @@ function _mountAppRender() {
     || (isSalesRepType && D2D_SALES_TAB_KEYS.has(v) && _tabOk(v))       // Sales Reps: the D2D Sales group
     || (isOfficeStaff && INSIDE_SALES_TAB_KEYS.has(v) && _tabOk(v))
     || (isOfficeStaff && LOYALTY_TAB_KEYS.has(v) && _tabOk(v))
-    || (isRepOnly && state.profile?.role === 'office_staff' && (v === 'd2d_dashboard' || v === 'techs'))   // Office Staff - Office: the other worlds' dashboards (per Isaac, Oct 6)
+    || (isRepOnly && isOfficeOfficeRole(state.profile?.role) && (v === 'd2d_dashboard' || v === 'techs'))   // Office Staff - Office: the other worlds' dashboards (per Isaac, Oct 6)
     || (_isDev && (INSIDE_SALES_TAB_KEYS.has(v) || D2D_SALES_TAB_KEYS.has(v) || TECH_TAB_KEYS.has(v) || LOYALTY_TAB_KEYS.has(v) || v === 'all_dashboard') && _tabOk(v));   // Developer: every world            // Office staff: the Loyalty group
   if (isRepOnly && !repCanSee(state.view)) {
     // Home per rep type (per Isaac): Sales Reps land in their D2D Sales

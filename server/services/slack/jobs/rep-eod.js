@@ -24,7 +24,7 @@ import { job } from '../../../runtime/job.js';
 import { localParts, BOARD_TZ } from '../../pay/functions/tvWindows.js';
 import { EOD_DEFAULTS, buildRepEod, renderEodBlocks, renderTeamBlocks, isWorkDay, eodWindows } from '../functions/eodReport.js';
 
-const OFFICE_ROLES = new Set(['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff']);
+const OFFICE_ROLES = new Set(['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff', 'creative_director']);
 
 async function slackPost(token, body) {
   const r = await fetch('https://slack.com/api/chat.postMessage', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });

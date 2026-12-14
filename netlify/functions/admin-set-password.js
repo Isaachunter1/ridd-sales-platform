@@ -86,7 +86,7 @@ exports.handler = async (event) => {
   // password or login-email change on anyone ('update' stays admin only); no pay, goal or commission field (those
   // are left at the database defaults for an admin to set). Active / inactive goes through the database function
   // user_manager_set_active, which holds the same rule. This function runs with the service key, so the check is here.
-  const USER_MANAGER_ROLES = ['office_staff'];
+  const USER_MANAGER_ROLES = ['creative_director'];   // moved from office_staff (per Isaac, Dec 14 2026: the Creative Director role)
   const callerIsManager = !!callerProfile && USER_MANAGER_ROLES.includes(callerProfile.role);
   if (!callerProfile || !(['admin', 'admin_rep', 'admin_director'].includes(callerProfile.role) || callerIsManager)) {
     return json(403, { error: 'Admin role required' });
@@ -134,7 +134,7 @@ exports.handler = async (event) => {
       if (!email)    return json(400, { error: 'email required for create' });
       if (!role)     return json(400, { error: 'role required for create' });
       if (callerIsDirector && PRIV.includes(String(role))) return json(403, { error: 'Only an Admin can create an admin account' });
-      if (callerIsManager && (PRIV.includes(String(role)) || ['developer', 'auditor'].includes(String(role)))) return json(403, { error: 'Only an Admin can create an admin, developer or auditor account' });
+      if (callerIsManager && (PRIV.includes(String(role)) || ['developer', 'auditor', 'creative_director'].includes(String(role)))) return json(403, { error: 'Only an Admin can create an admin, developer, auditor or Creative Director account' });
       // A user manager's new user: the identity fields only, written here with the service key (a user manager cannot
       // write the profiles table). Pay and goal fields are not accepted from them.
       const mgrPatch = callerIsManager ? (() => { const p = body.profile || {}, o = {};
