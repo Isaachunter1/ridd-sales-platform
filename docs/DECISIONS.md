@@ -3571,3 +3571,18 @@ Per Isaac: "for cam prymak, and maybe this is a user setting for office rep, cam
   - Active / inactive: `db/migrations/20261214_user_managers.sql` adds `user_manager_set_active(user, active)`, which holds the same rule. No row-level-security policy changed: the type still cannot read or write the profiles table directly.
 - **Permissions:** the type's defaults now include Settings and Settings · Users, so it works without a toggle; turning either off in Settings → Permissions hides the screen again.
 - Needs Isaac: review (`netlify/` and `db/migrations/` are code-owner paths), run the migration, merge. Until the migration is run, adding works but the active switch errors and says which file to run. Not tested against the live database.
+
+## 2026-12-14 — Office Staff pay: items carried onto a renewal are not add-ons; paid in full is upfront only
+
+Found by lining the Commission Calculator sheet up against the Commissions page for the Loyalty reps (36 accounts on both; 18 paid a different amount).
+
+- **Ticket items on a renewal (per Isaac: "add ons ARENT add ons on a renewal ... we are redoing the subscription again so the ticket items get carried over").** A ticket item is part of the plan, and pays no add-on commission, when either:
+  - the customer already had the same item on an earlier plan (the add-ons sync marks the split line `prior_plan`), whatever the source, or
+  - the sale is a renewal and the item went on the day it was written or before (`added_at` on the split line).
+  Only an item added on a later day that the earlier plan did not have is an upsell. The value stays in the row's revenue as plan revenue, so the renewal backend still counts it.
+  - `netlify/lib/add-on-streak.js` `carriedOver(prior, addOn)`; `netlify/functions/fieldroutes-addons-sync-background.js` reads the customer's add-ons on record, stamps the two fields on the split lines, refreshes an unpaid row when the marks change, and no longer makes an upsell row for a carried-over item credited to somebody else.
+  - `app/src/pay/commission-rates.js` `addonLineIsPlan(line, sale)`, used by `saleAddonSplit`.
+  - Limits: the earlier plan has to be on record in `add_ons` (plans swept since Sep 2026). A customer with two plans running at once that both carry the same item reads as carried over on the second. Rows already paid are not touched. Upsell rows the sync already made for carried-over items are not removed.
+- **Paid in full (per Isaac: "lets just pay full commission upfront with no backend").** Same as the sheet: base + the PIF modifier upfront, a PIF renewal pays the PIF amount whatever its term, no backend, no close-rate bonus, and the account goes straight to History after the upfront run. Before this the app paid a PIF renewal its term amount and gave PIF accounts the multi-year, renewal and close-rate backend.
+- Tests: `app/test/office-pay-rules.test.js` (8), `app/test/addon-test.js` (+4).
+- Needs Isaac: review (`netlify/` is a code-owner path) and merge. Not run against live data: the marks only appear after the add-ons sync runs with this code.
