@@ -3505,3 +3505,10 @@ Per Isaac: "Lets make this indicators table default to show another branch. I do
   - The rep type picker (Office Staff ▾ ★) sits at the right of the tab dropdown's row on every Sales tab on a phone. It had a row of its own.
   - The month pills on each team's heading are January to December of the year picked (they were the six months ending at the month picked), on desktop too. On a phone the twelve fill one row.
 - Per Isaac: "can you add a total column on this Active ARR table". A Total line closes the Active ARR by branch table: dollars and counts are the branches added up, Book growth is the summed net ÷ the summed book of 12 months ago, Attrition is blank (a rate does not add up; the company-wide figure is on the Retention tab).
+
+## 2026-12-14 — Calendar on a phone: a day at a time, and a tidy toolbar; Daily Pulse headline trimmed
+
+- Per Isaac (phone screenshot of Sales → Calendar): "any way we can get a better view here on calendar to fit better? Also we need to clean those dropdowns and tabs and buttons at the top to fit in line and in rows better that piece is messy."
+  - Week view on a phone is a strip of the seven days (each with how many reps are on) and, under it, the day picked: one block per shift with its hours and every rep on it by full name, partial shifts with their own hours. A tap on a block opens the same shift box the grid opens; the day's heading opens the full day; admins get "+ Shift" for that day. The seven-column hour grid left each shift two letters wide. Desktop and the month view are unchanged.
+  - The toolbar on a phone is three rows of two, every control the same height: Department | Week-Month, the arrows and Today | the dates, New shift | Settings.
+- Per Isaac (Daily Pulse on a phone): "get rid of the descriptions next to the 38.41m ... Get rid of the book today description too and then just add an ARR to the right of the M." The headline is the figure and "ARR" (or "SUBS"). The net change beside it, the "net in the last …" line and the "The book today" label are gone; the lines below still show the start, new serviced, churned, other changes and today.

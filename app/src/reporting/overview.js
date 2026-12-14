@@ -879,11 +879,12 @@ function reportingOverview() {
           el('div', { style: { flex: '1 1 0', minWidth: '0', height: '8px', borderRadius: '3px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, Math.round(Math.abs(o.v) / mx * 100))) + '%', height: '100%', background: o.color || 'var(--text-muted)' } })),
           el('span', { class: 'tabular-nums', style: { width: '78px', flexShrink: '0', textAlign: 'right', fontSize: '13px', fontWeight: o.bold ? '800' : '700', color: o.color && !o.bold ? o.color : 'var(--text)' } }, val)); };
         return el('div', { 'data-pulse-net': 'phone', 'data-pulse-win': String(wi), style: { width: '100%', flex: '1 1 100%', minWidth: '0' } },
-          el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, unitSubs ? 'Active subscriptions today' : 'The book today'),
-          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' } },
+          // Just the figure and its unit (per Isaac, Dec 14 2026: "get rid of the descriptions next to the 38.41m ... Get rid
+          // of the book today description too and then just add an ARR to the right of the M"). The net change and the
+          // "net in the last …" line were here; the lines below still show the start, what came in, what left and today.
+          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' } },
             el('span', { class: 'font-display tabular-nums', 'data-pulse-book': '1', style: { fontSize: '36px', lineHeight: '1.1' } }, short(bookNow)),
-            el('span', { class: 'tabular-nums', style: { fontSize: '14px', fontWeight: '700', color } }, sign + short(Math.abs(net)))),
-          el('div', { class: 'tabular-nums', style: { fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' } }, 'net in the last ' + w.label + (w.book > 0 ? ' · ' + sign + pct(Math.abs(net), w.book) + ' of the book on ' + w.start : '')),
+            el('span', { class: 'font-display', 'data-pulse-unit': '1', style: { fontSize: '18px', lineHeight: '1.1', color: 'var(--text-muted)' } }, unitSubs ? 'SUBS' : 'ARR')),
           el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px', marginBottom: '6px' } }, ...wins.map((x, k) => el('button', { type: 'button', 'data-pulse-pick': String(k), 'aria-pressed': k === wi ? 'true' : 'false',
             style: { minHeight: '34px', borderRadius: 'var(--r-ctl)', fontSize: '12px', fontWeight: '700', border: '1px solid ' + (k === wi ? 'var(--text)' : 'var(--border)'), background: k === wi ? 'var(--text)' : 'var(--card)', color: k === wi ? 'var(--bg, #fff)' : 'var(--text)' }, onclick: () => { state._pulseWin = k; mountApp(); } }, x.label))),
           line('Book on ' + w.start.slice(5).replace('-', '/'), short(w.book), { id: 'start', v: w.book }),
