@@ -350,8 +350,37 @@ function loadScorecardYearCloud(year, force) {
         if (a.call_score != null && Number.isFinite(Number(a.call_score))) o.audit.push(Number(a.call_score)); if (a.accuracy_score != null && Number.isFinite(Number(a.accuracy_score))) o.accuracy.push(Number(a.accuracy_score)); }
       if (!cards.error) for (const r of (cards.data || [])) { let sec = {}; try { sec = secOf(r, A[r.profile_id + '|' + r.period]); } catch (e) { sec = {}; }
         out[r.profile_id + '|' + r.period] = { score: r.final_score == null ? null : Number(r.final_score), finalized: !!r.finalized, sec }; }
+      // Every audited call of the year by rep, for the annual review's synopsis (annualSynopsisOf).
+      const AU = {}; for (const k in A) { const pid = k.split('|')[0], o = AU[pid] || (AU[pid] = { audit: [], accuracy: [] }); o.audit.push(...A[k].audit); o.accuracy.push(...A[k].accuracy); }
+      (state._scorecardYearAud = state._scorecardYearAud || {})[year] = AU;
       state._scorecardYearData[year] = out; if (state.view === 'scorecards') mountApp(); })
     .catch(() => { state._scorecardYearData[year] = {}; });
+}
+// The year in numbers for the annual review (per Isaac, Dec 14 2026: "we should be able to pull a synopsis of the rep's
+// annual stats into these metrics here. We shouldnt have to fill them in"). One line per scorecard section, read
+// straight from the sources and not from saved scorecards, for January through November (the review's year):
+//   close_pct  Plaibook sold \u00f7 qualified for the rep, the months added up (app_settings.close_rates_dept \u2192 reps)
+//   save_pct   RevHawk saves \u00f7 (saves + cancels), the months added up (app_settings.save_rates)
+//   audit / accuracy   the audited calls on file for the year (call_audits)
+//   indicators the rep's FieldRoutes new sales: count, revenue, ACV, multi-year %, recurring mix %, attrition
+// A source with nothing for the rep gives no line; nothing is estimated. → { [metric id]: text }.
+function annualSynopsisOf(profile, year) {
+  const out = {}, nm = String((profile && profile.full_name) || ''), norm = (n) => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '), key = norm(nm);
+  const yms = Array.from({ length: ANNUAL_MONTHS }, (_, i) => year + '-' + String(i + 1).padStart(2, '0')), p1 = (v) => (v * 100).toFixed(1) + '%', int = (v) => Math.round(v).toLocaleString('en-US');
+  try { const CR = typeof _closeRatesDeptStore === 'function' ? _closeRatesDeptStore() : null; let sold = 0, q = 0, n = 0;
+    for (const ym of yms) { const reps = CR && CR.months && CR.months[ym] && CR.months[ym].reps; if (!reps) continue; for (const k in reps) if (norm(reps[k].name || k) === key) { sold += Number(reps[k].sold) || 0; q += Number(reps[k].qualified) || 0; n++; } }
+    if (q > 0) out.close_pct = 'Close rate ' + p1(sold / q) + ' \u00b7 ' + int(sold) + ' sold of ' + int(q) + ' qualified leads \u00b7 Plaibook, ' + n + ' month' + (n === 1 ? '' : 's'); } catch (e) { /* no line */ }
+  try { const SV = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null; let sv = 0, cx = 0, n = 0;
+    for (const ym of yms) { const reps = SV && SV.months && SV.months[ym] && SV.months[ym].reps; if (!reps) continue; for (const k in reps) if (norm((reps[k] && reps[k].name) || k) === key) { sv += Number(reps[k].saves) || 0; cx += Number(reps[k].cancels) || 0; n++; } }
+    if (sv + cx > 0) out.save_pct = 'Save rate ' + p1(sv / (sv + cx)) + ' \u00b7 ' + int(sv) + ' saves, ' + int(cx) + ' cancels \u00b7 RevHawk, ' + n + ' month' + (n === 1 ? '' : 's'); } catch (e) { /* no line */ }
+  try { const AU = ((state._scorecardYearAud || {})[year] || {})[profile.id], av = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    if (AU && (AU.audit.length || AU.accuracy.length)) { const t = [AU.audit.length ? int(AU.audit.length) + ' audited call' + (AU.audit.length === 1 ? '' : 's') + ', average ' + av(AU.audit).toFixed(1) : '', AU.accuracy.length ? int(AU.accuracy.length) + ' accuracy check' + (AU.accuracy.length === 1 ? '' : 's') + ', average ' + av(AU.accuracy).toFixed(1) : ''].filter(Boolean).join(' \u00b7 ');
+      out.audit = t; out.accuracy = t; } } catch (e) { /* no line */ }
+  try { if (typeof mklMonth === 'function' && (state.reportingSubscriptions || []).length) { let n = 0, rev = 0, my = 0, rec = 0, cx = 0;
+      for (const ym of yms) { const D = mklMonth(ym); for (const r of ((D && D.sales) || [])) { const who = String(r.sold_by || '').trim(); if (norm(typeof flipLastFirst === 'function' ? flipLastFirst(who) : who) !== key) continue;
+        n++; rev += Number(r.subscription_contract_value) || 0; if ((Number(r.agreement_length) || 0) > 12) my++; if ((Number(r.annual_recurring_value) || 0) > 0) rec++; if (r.subscription_date_canceled || /cancel/i.test(String(r.subscription_status || ''))) cx++; } }
+      if (n > 0) out.indicators = int(n) + ' new sales \u00b7 ' + fmt.usd0(rev) + ' new revenue \u00b7 ACV ' + fmt.usd0(rev / n) + ' \u00b7 multi-year ' + p1(my / n) + ' \u00b7 recurring ' + p1(rec / n) + ' \u00b7 attrition ' + p1(cx / n) + ' \u00b7 FieldRoutes, Jan\u2013Nov'; } } catch (e) { /* no line */ }
+  return out;
 }
 // One rep's year: 12 months (score or null), the average of the months that have one, and the counts behind it.
 const ANNUAL_MONTHS = 11;
@@ -459,6 +488,7 @@ function openAnnualReviewModal(profile, year, canEdit) {
   const render = () => {
     modal.innerHTML = '';
     const A = annualScoreOf(profile.id, year), band = scorecardBand(A.score);
+    let SY = {}; try { SY = annualSynopsisOf(profile, year); } catch (e) { SY = {}; }
     const held = (kind) => (typeof meetingsFor === 'function' ? meetingsFor(profile.id) : []).filter(x => x.kind === kind && String(x.period || x.meeting_date || '').slice(0, 4) === String(year)).length;
     const mName = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'short' });
     const fact = (label, value) => el('div', {}, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, label), el('div', { class: 'text-sm font-bold tabular-nums' }, value));
@@ -486,7 +516,8 @@ function openAnnualReviewModal(profile, year, canEdit) {
               el('span', { class: 'ml-auto text-lg font-black tabular-nums', style: { color: b.color } }, S.score != null ? fmtScore(S.score, 1) : '\u2014')),
             el('div', { class: 'grid gap-1 mb-2', style: { gridTemplateColumns: 'repeat(' + ANNUAL_MONTHS + ', minmax(0, 1fr))' } }, ...S.months.map((v, i) => el('div', { class: 'text-[10px] tabular-nums text-center rounded py-0.5', title: mName(A.months[i].ym) + (v != null ? ': ' + fmtScore(v, 1) : ': nothing saved'),
               style: v != null ? { background: scorecardBand(v).bg, color: scorecardBand(v).color, fontWeight: '700' } : { color: 'var(--text-subtle)' } }, v != null ? String(Math.round(v)) : '\u00b7'))),
-            area(() => N[S.label], (v) => { N[S.label] = v; }, S.label + ': what the year showed, what to keep doing, what to change\u2026', 2)); })),
+            SY[S.id] ? el('div', { 'data-annual-synopsis': S.id, class: 'text-[12px] font-semibold tabular-nums mb-2', style: { lineHeight: '1.35' } }, SY[S.id]) : null,
+            area(() => N[S.label], (v) => { N[S.label] = v; }, S.label + ' notes (optional)', 2)); })),
       el('div', { class: 'flex flex-col gap-3 rounded-lg border p-3 mb-3', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } },
         el('div', { class: 'flex items-center gap-3 flex-wrap text-[11px]' },
           // (No meeting date here: it is the date box in December's column on the Scorecards table, as for every other meeting.)
