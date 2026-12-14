@@ -3713,3 +3713,7 @@ Per Isaac ("do close rate and drop pay / revenue; you can add attrition here; Mu
 - **Multi year %** = share of the rep's new sales on a term over 12 months (`agreement_length`).
 - **Recurring mix %** = share with an annual recurring value above $0 (not one-time).
 - **Close rate** = Plaibook sold ÷ qualified for the rep, added over the months in the period. The hourly Cloud Run job (`server/services/pay/jobs/plaibook-close-rates.js`) now keeps each rep's sold and qualified beside the month's team figure in `app_settings.close_rates_dept` (`months[ym].reps`); no extra Plaibook calls, the rows were already read for the team figure. The column is blank until that job is redeployed and has run. Only reps with an exact fraction are kept, as the team figure does.
+
+## 2026-12-14 — Seasonal curve CAC % now matches the Pulse tile
+
+The Seasonal curve card read 56.5% where the Pulse tile read 61.0% for the same 2027 plan. The card's marketing spend was only the dollars placed on Media calendar lines ($2,430,504); the Pulse uses the whole budget ($2,700,000). The $269,496 not yet placed was the 4.5 points. A "Left to place" row now sits under Marketing spend (shown only when there is something left, negative when a month is over budget), and Total acquisition cost and CAC % are the whole budget plus wages and incentives. Marketing spend itself is unchanged.
