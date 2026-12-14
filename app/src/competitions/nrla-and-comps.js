@@ -3387,7 +3387,7 @@ function islSection(raw, cfg, isAdmin, backBtn) {
   // again after a ↺ Reset).
   // The "Comp Window" label is gone (per Isaac, Dec 14 2026): "\u2190 Competitions" sits in this box on the left and the
   // round and format dropdowns on the right, so the page has one bar instead of a button and a bar.
-  const bar = el('div', { class: 'card p-2.5 flex items-center gap-2 flex-wrap', style: { borderLeft: '3px solid var(--text)' } }, backBtn || null);
+  const bar = el('div', { 'data-isl-bar': '1', class: 'flex items-center gap-2 flex-wrap' }, backBtn || null);   // no box around it (per Isaac, Dec 14 2026)
   wrap.append(bar);
   if (!cfg.start) {
     bar.append(
