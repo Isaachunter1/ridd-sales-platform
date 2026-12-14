@@ -307,10 +307,12 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       tdR(el('div', { class: 'font-black' }, pctT(cacp(c))))); };
   // Agencies inside a channel (per Isaac, Dec 14 2026: ROR and Gravitate both run Facebook campaigns): one line each
   // under the channel, from the Pest AI tag. Spend is not split: QuickBooks holds the channel's spend as one figure.
-  const agLines = (r) => { if (r.k !== 'Facebook') return [];   // the two agencies run Facebook campaigns; a stray tag on another channel's lead is not a line
+  const agLines = (r) => { if (r.k !== 'Facebook') return [];   // per Isaac, Dec 14 2026: "we are only tagging agencies on facebook and facebook alone"; the source stays Facebook
+      // the two agencies run Facebook campaigns; a stray tag on another channel's lead is not a line
     const ag = r.c.ag || {}, ks = Object.keys(ag).sort((a, b) => (ag[b].leads - ag[a].leads) || a.localeCompare(b)); if (!ks.length) return [];
-    const tg = ks.reduce((t, g) => { t.leads += ag[g].leads; t.s += ag[g].s; t.cv += ag[g].cv; return t; }, { leads: 0, s: 0, cv: 0 });
-    const rest = { leads: Math.max(0, (r.c.leads || 0) - tg.leads), s: Math.max(0, (r.c.s || 0) - tg.s), cv: Math.max(0, (r.c.cv || 0) - tg.cv) };
+    const tg = ks.reduce((t, g) => { t.leads += ag[g].leads; t.s += ag[g].s; t.cv += ag[g].cv; t.spend += ag[g].spend || 0; return t; }, { leads: 0, s: 0, cv: 0, spend: 0 });
+    const rest = { leads: Math.max(0, (r.c.leads || 0) - tg.leads), s: Math.max(0, (r.c.s || 0) - tg.s), cv: Math.max(0, (r.c.cv || 0) - tg.cv), spend: tg.spend > 0 ? Math.max(0, (r.c.spend || 0) - tg.spend) : 0 };
+    const d = () => tdR('\u2014'), sp = (a) => a.spend > 0.5 ? a.spend : 0;
     // Each agency line opens its own leads and booked sales (per Isaac, Dec 14 2026: "make those all drilldowns with
     // tables so i can see the leads associated to each agency"). g = the tag, or '' for the leads and sales with neither.
     const openAg = (name, g) => { if (typeof _mkdOpenLeads !== 'function' || typeof _mkdLeadsOf !== 'function') return;
@@ -319,9 +321,10 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     const one = (name, a, tip, g) => el('tr', { 'data-cm-agency': name, class: 'cursor-pointer transition hover:brightness-95', title: 'Open the leads', onclick: () => openAg(name, g), style: { borderTop: '1px dotted var(--border)' } },
       el('td', { class: 'px-3 py-1.5 whitespace-nowrap align-top font-semibold', title: tip, style: { paddingLeft: '28px', color: 'var(--text-muted)' } }, name,
         sub(fmt.int(a.leads) + ' leads' + (a.leads > 0 ? ' \u00b7 ' + (a.s / a.leads * 100).toFixed(0) + '% Lead \u2192 Booked' : ''))),
-      isRange ? null : tdR('\u2014'), tdR('\u2014'),
+      isRange ? null : d(), sp(a) ? tdR(el('div', { 'data-cm-agspend': '1', class: 'font-semibold', title: 'Facebook\u2019s QuickBooks spend \u00d7 this agency\u2019s share of the month\u2019s Meta spend by ad account' }, fmt.usd0(a.spend))) : d(),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(a.s))), tdR(el('div', { class: 'font-semibold' }, a.cv ? fmt.usd0(a.cv) : '\u2014')), tdR(el('div', { class: 'font-semibold' }, a.s > 0 && a.cv > 0 ? fmt.usd0(a.cv / a.s) : '\u2014')),
-      tdR('\u2014'), tdR('\u2014'), tdR('\u2014'), tdR('\u2014'));
+      d(), sp(a) && a.cv > 0 ? tdR((() => { const x = a.cv / a.spend, col = _roasCol(x); return el('div', { class: 'font-bold', style: col ? { color: col[0] } : {} }, x.toFixed(2) + 'x'); })()) : d(),
+      sp(a) && a.s > 0 ? tdR(el('div', { class: 'font-bold' }, fmt.usd0(a.spend / a.s))) : d(), sp(a) && a.cv > 0 ? tdR(el('div', { class: 'font-bold' }, pctT(a.spend / a.cv))) : d());
     return [...ks.map(g => one(g, ag[g], r.k + ' leads tagged ' + g + ' in Pest AI, and the ' + r.k + ' sales linked to one of those leads', g)),
       rest.leads || rest.s ? one('No agency tag', rest, r.k + ' leads with neither tag, and ' + r.k + ' sales not linked to a tagged lead', '') : null].filter(Boolean); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },

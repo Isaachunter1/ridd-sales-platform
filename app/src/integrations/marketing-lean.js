@@ -50,7 +50,7 @@ function mklWindow() {
 function mklRange(year, last, cap) {
   const parts = []; for (let i = 0; i <= last; i++) parts.push(mklMonth(year + '-' + String(i + 1).padStart(2, '0'), i === last ? cap : 0));
   const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
-  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0 }); a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
+  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
   const br = {}, ch = {}, x = {}, rep = {};
   const out = { ym: year + '-range', cap, A: null, spend: 0, spendWaiting: 0, spendUnassigned: 0, spendLines: 0, s: 0, svc: 0, cv: 0, sales: [], leads: 0, linked: 0, unlinked: [], br, ch, x, rep, labor: 0, wages: 0, incentives: 0, hasLabor: false, hasSpend: false, hasLeads: false, hasSubs: false, range: true };
   for (const D of parts) {
@@ -100,14 +100,27 @@ function _mklSaleChannel(r) {
 // cap (optional, per Isaac, Nov 16): a day of the month — only count through that day, so a partial current month
 // compares against the same stretch of the compare month (Nov 1–16 vs Oct 1–16). Sales by sold date, leads by lead
 // date, QuickBooks spend by charge date; wages & incentives (a monthly figure) are prorated by days.
+// Facebook's two agencies and the Meta ad account each one runs (per Isaac, Dec 14 2026: "ROR is ROR and RIDD Pest
+// Control is Gravitate"). The FieldRoutes source stays Facebook; the agency is the Pest AI tag on the lead.
+const MKL_FB_AGENCY_ACCOUNTS = { Gravitate: ['2264541470675485'], ROR: ['912204634967941'] };
+// Each agency's share of the month's Meta spend, from the platform's own spend by ad account (Windsor, the ad-spend
+// feed the app already loads). null until that feed has the month. Spend in any other Meta account has no agency.
+function mklFbShares(ym) {
+  const S = (state._adSpend || {})[Number(String(ym).slice(0, 4))]; if (!S || !Array.isArray(S.rows)) return null;
+  const by = {}; let tot = 0;
+  for (const r of S.rows) { if (r.platform !== 'facebook' || String(r.ym) !== ym) continue; const v = Number(r.spend) || 0; if (!(v > 0)) continue; tot += v;
+    for (const g in MKL_FB_AGENCY_ACCOUNTS) if (MKL_FB_AGENCY_ACCOUNTS[g].includes(String(r.acct))) by[g] = (by[g] || 0) + v; }
+  if (!(tot > 0)) return null; const out = {}; for (const g in by) out[g] = by[g] / tot; return out;
+}
 function mklMonth(ym, cap) {
+  const _fbSh = mklFbShares(ym);
   cap = cap > 0 ? Math.min(31, Math.floor(cap)) : 0;
   const subs = state.reportingSubscriptions || [];
   const AL = typeof mkpAllLeads === 'function' ? mkpAllLeads() : null;
   const A = typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
   const dayOf = (d) => Number(String(d || '').slice(8, 10)) || 0;
   const inCap = (d) => !cap || dayOf(d) <= cap;
-  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : ''].join('§');
+  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : '', JSON.stringify(_fbSh || 0)].join('§');
   const M = state._mklMemo || (state._mklMemo = {});
   const mk = cap ? ym + '@' + cap : ym;
   if (M[mk] && M[mk].sig === sig && M[mk].subs === subs && M[mk].al === AL) return M[mk].v;
@@ -116,7 +129,7 @@ function mklMonth(ym, cap) {
   const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
   // Agency inside a channel (per Isaac, Dec 14 2026): Pest AI tags a contact "ROR" or "Gravitate" (both run Facebook
   // campaigns). A lead counts for the agency on its contact; a sale counts for the agency on the Pest AI lead it links to.
-  const agc = (c, t) => { const a = c.ag || (c.ag = {}); return a[t] || (a[t] = { leads: 0, s: 0, cv: 0 }); };
+  const agc = (c, t) => { const a = c.ag || (c.ag = {}); return a[t] || (a[t] = { leads: 0, s: 0, cv: 0, spend: 0 }); };
   const TC = (b) => typeof _mktgTC === 'function' ? _mktgTC(b) : String(b || '');
   // Spend (QuickBooks, allocated).
   let spend = null, spendWaiting = 0, spendUnassigned = 0, spendLines = 0;
@@ -126,6 +139,8 @@ function mklMonth(ym, cap) {
     spend = A.total * _capF; spendUnassigned = (A.unassigned || 0) * _capF; spendLines = A.lines.filter(L => L.prov !== SPQ_SKIP && inCap(L.day)).length;
     for (const p in A.cells) for (const b in A.cells[p]) { cell(br, TC(b)).spend += A.cells[p][b] * _capF; xcell(TC(b), typeof spqLabel === 'function' ? spqLabel(p) : p).spend += A.cells[p][b] * _capF; }
     for (const p in A.byProv) cell(ch, typeof spqLabel === 'function' ? spqLabel(p) : p).spend += A.byProv[p].amt * _capF;
+    // An agency's spend = Facebook's QuickBooks dollars \u00d7 the agency's share of the month's Meta spend by ad account.
+    if (_fbSh && ch.Facebook && ch.Facebook.spend > 0) for (const g in _fbSh) agc(ch.Facebook, g).spend = ch.Facebook.spend * _fbSh[g];
     for (const p in (A.waiting || {})) { const c = cell(ch, p); c.spend += A.waiting[p].amt * _capF; c.waiting += A.waiting[p].amt * _capF; spendWaiting += A.waiting[p].amt * _capF; }
   }
   // New revenue (FieldRoutes): Office Staff, initial booked or done, renewals out, sold this month.
