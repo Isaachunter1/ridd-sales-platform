@@ -588,11 +588,15 @@ async function sendPasswordResetLink(email) {
 async function setProfileActive(p, active) {
   if (p.id === state.profile?.id && !active) { toast('You can’t deactivate your own account.', 'error'); return; }
   if (typeof DEMO !== 'undefined' && DEMO) { p.is_active = active; saveDemoData(); toast(active ? 'Activated' : 'Deactivated', 'success'); mountApp(); return; }
-  const { error } = await supabase.from('profiles').update({ is_active: active }).eq('id', p.id);
-  if (error) { toast('Update failed: ' + error.message, 'error'); return; }
+  // A user manager (Office Staff - Office) cannot write profiles; they go through the one database function made for it.
+  const _mgr = typeof userManagerOnly === 'function' && userManagerOnly();
+  if (_mgr && USER_MANAGER_BLOCKED_ROLES.includes(String(p.role || ''))) { toast('Only an admin can change an admin, developer or auditor account.', 'error'); return; }
+  const { error } = _mgr ? await supabase.rpc('user_manager_set_active', { p_user: p.id, p_active: active })
+    : await supabase.from('profiles').update({ is_active: active }).eq('id', p.id);
+  if (error) { toast('Update failed: ' + error.message + (_mgr && /user_manager_set_active/.test(error.message || '') ? ' (run db/migrations/20261214_user_managers.sql)' : ''), 'error'); return; }
   p.is_active = active; toast(active ? 'Activated' : 'Deactivated', 'success'); mountApp();
   // Just ACTIVATED → offer the reset-link email right here, one press.
-  if (active && p.email && confirm('Also email ' + p.email + ' a password-reset link so they can set their password?')) {
+  if (active && !_mgr && p.email && confirm('Also email ' + p.email + ' a password-reset link so they can set their password?')) {
     await sendPasswordResetLink(p.email);
   }
 }
@@ -1084,6 +1088,7 @@ function adminReps() {
       }, '+ User'));   // shorter label (per Isaac, Oct 9) so it fits beside the status toggle on phones
   // (the two action controls are re-homed into the status row below)
   const _eyeWrap = _actionsRow.children[0], _newUserBtn = _actionsRow.children[1];
+  if (typeof userManagerOnly === 'function' && userManagerOnly() && _eyeWrap) _eyeWrap.style.display = 'none';   // View-as is an admin's tool
 
   // ── Roster status banner — tells the admin exactly why the CRM roster is
   // empty (table missing → run the SQL; loaded 0 → run a sync; or an error). ──
@@ -1309,6 +1314,8 @@ function adminReps() {
     return wrap;
   };
 
+  // A user manager (Office Staff - Office) adds users and switches them active / inactive; Edit is an admin's.
+  const _mgrOnly = typeof userManagerOnly === 'function' && userManagerOnly();
   const appRow = (x) => {
     const p = x.profile, active = x.active, fr = x.frEmp;
     return el('tr', { class: 'border-t border-' + (!active ? ' opacity-60' : '') },
@@ -1329,7 +1336,7 @@ function adminReps() {
         // Row-level password-reset button retired (per Isaac) - the reset
         // link lives in Edit User (sendPasswordResetLink via the editor's
         // Send Reset Link button), so the row stays one action wide.
-        el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border border- text-muted- hover:text-default transition', onclick: () => openUserEditor(p) }, 'Edit')));
+        _mgrOnly ? null : el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border border- text-muted- hover:text-default transition', onclick: () => openUserEditor(p) }, 'Edit')));
   };
   const rosterRow = (x) => {
     const e = x.emp;
@@ -1388,7 +1395,7 @@ function adminReps() {
       _phCell('Status', x.isApp ? el('button', { title: active ? 'Tap to deactivate' : 'Tap to activate (offers a reset-link email)', onclick: () => setProfileActive(p, !active) }, statusChip(active)) : statusChip(false)),
       _phCell('Tier', repTierSelect(repKeyForPerson(x), mountApp)),
       el('div', { class: 'flex items-end justify-end' }, x.isApp
-        ? el('button', { class: 'text-[12px] font-bold rounded-lg border', style: { padding: '7px 14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => openUserEditor(p) }, 'Edit')
+        ? (_mgrOnly ? el('span', {}) : el('button', { class: 'text-[12px] font-bold rounded-lg border', style: { padding: '7px 14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => openUserEditor(p) }, 'Edit'))
         : el('button', { class: 'text-[12px] font-bold rounded-lg whitespace-nowrap', style: { padding: '7px 12px', background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => _addCrmUser(x) }, '+ Add to app')));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, head, more); };
   if (_phoneU) host.append(el('div', { class: 'card overflow-hidden', 'data-users-phone': '1' },

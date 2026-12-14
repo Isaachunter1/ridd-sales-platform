@@ -81,8 +81,19 @@ exports.handler = async (event) => {
     .eq('id', callerId)
     .maybeSingle();
   if (profErr) return json(500, { error: 'Profile lookup failed: ' + profErr.message });
-  if (!callerProfile || !['admin', 'admin_rep', 'admin_director'].includes(callerProfile.role)) {
+  // User managers (per Isaac, Dec 14 2026: Office Staff - Office "needs the ability to add or inactivate users"): the
+  // office_staff user type may CREATE a user here and nothing else. Not an admin, director or developer account; no
+  // password or login-email change on anyone ('update' stays admin only); no pay, goal or commission field (those
+  // are left at the database defaults for an admin to set). Active / inactive goes through the database function
+  // user_manager_set_active, which holds the same rule. This function runs with the service key, so the check is here.
+  const USER_MANAGER_ROLES = ['office_staff'];
+  const callerIsManager = !!callerProfile && USER_MANAGER_ROLES.includes(callerProfile.role);
+  if (!callerProfile || !(['admin', 'admin_rep', 'admin_director'].includes(callerProfile.role) || callerIsManager)) {
     return json(403, { error: 'Admin role required' });
+  }
+  if (callerIsManager) {
+    const { data: me2 } = await admin.from('profiles').select('is_active').eq('id', callerId).maybeSingle();
+    if (me2 && me2.is_active === false) return json(403, { error: 'This account is inactive' });
   }
   // The Director of Inside Sales (admin_director, Dec 10 2026) is a sub-admin: it manages users, but never an admin
   // account. It cannot create an account with an admin role, and cannot change an admin's password or login email
@@ -99,6 +110,7 @@ exports.handler = async (event) => {
   if (!['create', 'update'].includes(mode)) {
     return json(400, { error: 'mode must be "create" or "update"' });
   }
+  if (callerIsManager && mode !== 'create') return json(403, { error: 'Only an admin can change a password or login email' });
   // 'update' may change the password, the LOGIN EMAIL, or both. 'create'
   // always needs a password.
   const newEmail = typeof body.email === 'string' && mode === 'update' ? body.email.trim() : null;
@@ -122,6 +134,16 @@ exports.handler = async (event) => {
       if (!email)    return json(400, { error: 'email required for create' });
       if (!role)     return json(400, { error: 'role required for create' });
       if (callerIsDirector && PRIV.includes(String(role))) return json(403, { error: 'Only an Admin can create an admin account' });
+      if (callerIsManager && (PRIV.includes(String(role)) || ['developer', 'auditor'].includes(String(role)))) return json(403, { error: 'Only an Admin can create an admin, developer or auditor account' });
+      // A user manager's new user: the identity fields only, written here with the service key (a user manager cannot
+      // write the profiles table). Pay and goal fields are not accepted from them.
+      const mgrPatch = callerIsManager ? (() => { const p = body.profile || {}, o = {};
+        if (typeof p.rep_type === 'string' && /^[a-z_]{1,40}$/.test(p.rep_type)) o.rep_type = p.rep_type;
+        if (p.phone == null || (typeof p.phone === 'string' && p.phone.length <= 40)) o.phone = p.phone ? String(p.phone).trim() : null;
+        if (p.fieldroutes_employee_id != null && /^[0-9A-Za-z_-]{1,40}$/.test(String(p.fieldroutes_employee_id))) o.fieldroutes_employee_id = p.fieldroutes_employee_id;
+        return o; })() : null;
+      const stampMgr = async (uid) => { if (!mgrPatch || !uid || !Object.keys(mgrPatch).length) return null;
+        const { error } = await admin.from('profiles').update(mgrPatch).eq('id', uid); return error ? error.message : null; };
 
       // Refresh the pending_invites row so the existing handle_new_user
       // trigger picks up the latest profile metadata when it copies
@@ -133,7 +155,7 @@ exports.handler = async (event) => {
         office_id:           office_id ?? null,
         initials:            initials ?? null,
         avatar_url:          avatar_url ?? null,
-        annual_revenue_goal: annual_revenue_goal ?? null,
+        annual_revenue_goal: callerIsManager ? null : (annual_revenue_goal ?? null),
         created_by:          callerId,
       }, { onConflict: 'email' });
       if (pendingErr) return json(500, { error: 'pending_invites upsert failed: ' + pendingErr.message });
@@ -192,7 +214,8 @@ exports.handler = async (event) => {
         }, { onConflict: 'id' });
         if (adoptProfErr) return json(500, { error: 'Orphaned login adopted but the profile row failed: ' + adoptProfErr.message + ' — re-save this user.' });
         console.log('[admin-set-password] adopted orphaned auth user ' + orphanUid + ' for ' + email);
-        return json(200, { ok: true, user_id: orphanUid, adopted: true });
+        const adoptWarn = await stampMgr(orphanUid);
+        return json(200, { ok: true, user_id: orphanUid, adopted: true, ...(adoptWarn ? { warning: adoptWarn } : {}) });
       }
 
       // Post-verify: the handle_new_user trigger should have produced the
@@ -212,7 +235,8 @@ exports.handler = async (event) => {
         }
       }
 
-      return json(200, { ok: true, user_id: uid });
+      const mgrWarn = await stampMgr(uid);
+      return json(200, { ok: true, user_id: uid, ...(mgrWarn ? { warning: mgrWarn } : {}) });
     }
 
     // mode === 'update' — password and/or LOGIN EMAIL. Changing the email

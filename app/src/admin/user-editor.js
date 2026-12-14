@@ -262,7 +262,12 @@ function openUserEditor(existing = null, prefill = null) {
         // row only carries a subset, and the old best-effort patch silently
         // dropped pay-affecting fields (commission bump, close-rate target,
         // rep type). Keyed by id + verified, so failure is LOUD.
+        // A user manager cannot write the profiles table: the server stamps the identity fields for them (the
+        // `profile` part of the create call) and pay fields are left for an admin.
+        const _umgrSave = typeof userManagerOnly === 'function' && userManagerOnly();
+        if (_umgrSave && existing) throw new Error('Only an admin can edit a user. You can add users and switch them active or inactive.');
         const _stampNewProfile = async (created) => {
+          if (_umgrSave) { if (created && created.warning) toast('Created, but some details did not save (' + created.warning + ')', 'error'); return; }
           const uid = created && created.user_id;
           if (!uid) throw new Error('Create returned no user id — open the user and re-save their details.');
           const patch = { ...payload };
@@ -319,6 +324,7 @@ function openUserEditor(existing = null, prefill = null) {
             initials:            payload.initials ?? null,
             avatar_url:          payload.avatar_url ?? null,
             annual_revenue_goal: payload.annual_revenue_goal ?? null,
+            ...(_umgrSave ? { profile: { rep_type: payload.rep_type, phone: payload.phone, fieldroutes_employee_id: payload.fieldroutes_employee_id } } : {}),
           });
           await _stampNewProfile(_created);
           logActivity('user_edited', { detail: 'Created user ' + (payload.full_name || payload.email || '') });
@@ -342,6 +348,7 @@ function openUserEditor(existing = null, prefill = null) {
             initials:            payload.initials ?? null,
             avatar_url:          payload.avatar_url ?? null,
             annual_revenue_goal: payload.annual_revenue_goal ?? null,
+            ...(_umgrSave ? { profile: { rep_type: payload.rep_type, phone: payload.phone, fieldroutes_employee_id: payload.fieldroutes_employee_id } } : {}),
           });
           await _stampNewProfile(_created);
           await sendPasswordResetLink(payload.email);
@@ -522,6 +529,9 @@ function openUserEditor(existing = null, prefill = null) {
         el('option', { value: 'admin_director', selected: seedRole === 'admin_director', disabled: !_owner || !isOwnerUser() }, 'Director of Inside Sales'),
         el('option', { value: 'auditor',    selected: seedRole === 'auditor' },    'Auditor'),
       );
+      // A user manager (Office Staff - Office, per Isaac, Dec 14 2026) cannot hand out admin, developer or auditor access.
+      const _umgr = typeof userManagerOnly === 'function' && userManagerOnly();
+      if (_umgr) [...roleSelect.options].forEach(o => { if (USER_MANAGER_BLOCKED_ROLES.includes(o.value) || o.value === 'admin_owner') o.disabled = true; });
       // A disabled select drops out of FormData — carry the locked role along.
       const roleHidden = _lockRole ? el('input', { type: 'hidden', name: 'role', value: seedRole }) : null;
       // (Commission Bump, Revenue Goal, Close Rate, Other Pay and Loyalty Pay
