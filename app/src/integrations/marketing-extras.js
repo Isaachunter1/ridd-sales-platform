@@ -174,19 +174,26 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   if (typeof mklMonth !== 'function') return null;
   const isRange = !!DR;
   const D = DR || mklMonth(ym); if (!D || !D.ch) return null;
+  // The agency retainer is Organic's cost (per Isaac, Dec 14 2026: the agency runs SEO, the website and reviews on a
+  // flat retainer, no percent of ad spend). On this table the QuickBooks lines marked Agency are shown as Organic's
+  // spend and the Agency line is gone; the dollars and the table total are the same.
+  const AG = typeof spqLabel === 'function' && typeof SPQ_TOOLS !== 'undefined' ? spqLabel(SPQ_TOOLS) : 'Agency', ORG = 'Organic';
+  const fold = (ch) => { if (!ch || !ch[AG]) return ch || {}; const o = Object.assign({}, ch); o[ORG] = Object.assign({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0 }, ch[ORG] || {}); o[ORG].spend = (o[ORG].spend || 0) + (ch[AG].spend || 0); delete o[AG]; return o; };
+  const CH = fold(D.ch), folded = !!D.ch[AG];
   const R = (typeof _adminRules === 'function' && _adminRules()) || {}, B = (R.provBudgets && typeof R.provBudgets === 'object') ? R.provBudgets : {};
   const owner = typeof isOwnerUser === 'function' && isOwnerUser();
   const today = new Date(), isOpen = !isRange && ym === _mklYm(today), dim = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate(), day = isOpen ? today.getDate() : dim;
   const prior = isRange ? [] : [1, 2, 3].map(n => mklMonth(_mklShift(ym, -n))).filter(Boolean);
-  const keys = [...new Set([...Object.keys(D.ch), ...(isRange ? [] : Object.keys(B))])].filter(k => _mkxShown(k) && ((D.ch[k] && (D.ch[k].spend || D.ch[k].leads || D.ch[k].s)) || Number(B[k]) > 0));
+  const keys = [...new Set([...Object.keys(CH), ...(isRange ? [] : Object.keys(B))])].filter(k => k !== AG && _mkxShown(k) && ((CH[k] && (CH[k].spend || CH[k].leads || CH[k].s)) || Number(B[k]) > 0));
   if (!keys.length) return null;
-  const tot = keys.reduce((t, k) => { const c = D.ch[k] || {}; t.spend += c.spend || 0; t.s += c.s || 0; return t; }, { spend: 0, s: 0 });
+  const tot = keys.reduce((t, k) => { const c = CH[k] || {}; t.spend += c.spend || 0; t.s += c.s || 0; return t; }, { spend: 0, s: 0 });
   const allCac = tot.s > 0 && tot.spend > 0 ? tot.spend / tot.s : null;
   const salesOf = (k) => { if (D.ch[k] && Array.isArray(D.ch[k].sales)) return D.ch[k].sales; const out = []; for (const o in (D.x || {})) { const c = D.x[o][k]; if (c && c.sales) for (const s of c.sales) out.push(s); } return out; };
   const rows = keys.map(k => {
-    const c = D.ch[k] || { spend: 0, leads: 0, s: 0, cv: 0 };
-    const p = prior.reduce((t, M) => { const x = (M.ch || {})[k]; if (x) { t.spend += x.spend || 0; t.leads += x.leads || 0; t.s += x.s || 0; t.cv += x.cv || 0; } return t; }, { spend: 0, leads: 0, s: 0, cv: 0 });
-    const budget = isRange ? null : (typeof mkbBudgetOf === 'function' ? mkbBudgetOf(ym, k) : (Number(B[k]) > 0 ? Number(B[k]) : null));
+    const c = CH[k] || { spend: 0, leads: 0, s: 0, cv: 0 };
+    const p = prior.reduce((t, M) => { const x = fold(M.ch)[k]; if (x) { t.spend += x.spend || 0; t.leads += x.leads || 0; t.s += x.s || 0; t.cv += x.cv || 0; } return t; }, { spend: 0, leads: 0, s: 0, cv: 0 });
+    const budget0 = isRange ? null : (typeof mkbBudgetOf === 'function' ? mkbBudgetOf(ym, k) : (Number(B[k]) > 0 ? Number(B[k]) : null));
+    const budget = !isRange && k === ORG && folded && typeof mkbBudgetOf === 'function' ? ((budget0 || 0) + (mkbBudgetOf(ym, AG) || 0)) || null : budget0;   // Organic's projected spend = the plan's fixed costs
     const cac = c.s > 0 && c.spend > 0 ? c.spend / c.s : null, cac3 = p.s > 0 && p.spend > 0 ? p.spend / p.s : null;
     const perDay = day > 0 ? c.spend / day : 0, runOut = budget && perDay > 0 ? Math.ceil(budget / perDay) : null;
     const sales = salesOf(k), linked = sales.filter(s => s._mklLead).length;
