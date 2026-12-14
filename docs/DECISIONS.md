@@ -3598,3 +3598,9 @@ From Isaac's answers on the sheet-vs-app differences.
 - No change needed: Below Minimums already pays half upfront and stays backend-eligible; renewals already pay 2% backend with no close-rate bonus; paid in full already reads the FieldRoutes Paid In Full box.
 - Files: `netlify/functions/fieldroutes-addons-sync-background.js`, `app/src/pay/commission-rates.js`, `app/test/office-pay-rules.test.js` (+2).
 - Needs Isaac: review (`netlify/`) and merge. Not run against live data; unpaid rows pick the new values up on the next add-ons sync.
+
+## 2026-12-14 — Office Staff pay: one-time services pay half; an add-on sold with a new account is the sale
+
+- **One-time service = half the rep's upfront %, no backend** (per Isaac: "i like doing reps upfront rate is half"). Same shape as commercial; `one_time_multiplier` (default 50). Replaces the upfront % less 2 points. The Commission Calculator's OTS modifier was changed to match on both pay tabs.
+- **An add-on sold with a new account is part of the sale** (per Isaac: "an add on with a new account is upfront commission, not add on commission"). `addonLineIsPlan` no longer needs a renewal source: any item on the plan the day it was sold, or before, is plan revenue. It pays the rep's upfront rate and counts toward the backend with the rest of the sale, as a row on the sheet does. An item added on a later day pays the add-on rate. This replaces the Oct 2026 handling where add-ons sold with the account paid the add-on rate upfront only.
+- Files: `app/src/pay/commission-rates.js`, `app/src/pay/pay.js` (the stub's OTS Modifier row), `app/test/office-pay-rules.test.js` (+1, one rewritten).

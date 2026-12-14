@@ -18,11 +18,11 @@ const S = { contract_commissions: [{ name: '12 Months', rate: 7 }, { name: 'One 
 const api = new Function('S', [
   'function isRenewalSource(s) { return !!(s && s.renewal); }',
   'function effectivePaySettings() { return S; }',
-  'const state = { allProfiles: [{ id: "std", upfront_commission_rate: 0.07 }, { id: "lead", upfront_commission_rate: 0.085 }, { id: "blank" }] };',
+  'const state = { allSales: [], profile: null, allProfiles: [{ id: "std", upfront_commission_rate: 0.07 }, { id: "lead", upfront_commission_rate: 0.085 }, { id: "blank" }] };',
   'function addonPayRules() { return { office_rate: 10 }; }',
-  extractFn('isOneTimeSale'), extractFn('getAddonCommission'),
+  extractFn('isOneTimeSale'), extractFn('getAddonCommission'), extractFn('getCommissionRate'),
   extractFn('addonLineIsPlan'), extractFn('saleAddonSplit'), extractFn('renewalFlatFor'), extractFn('getBackendAmount'), extractFn('subscriptionRevenueOf'),
-  'return { addonLineIsPlan, saleAddonSplit, renewalFlatFor, getBackendAmount, subscriptionRevenueOf, isOneTimeSale, getAddonCommission };',
+  'return { addonLineIsPlan, saleAddonSplit, renewalFlatFor, getBackendAmount, subscriptionRevenueOf, isOneTimeSale, getAddonCommission, getCommissionRate };',
 ].join('\n'))(S);
 const lines = (extra) => [{ kind: 'base', value: 600 }, Object.assign({ kind: 'addon', name: 'Rodent', value: 240 }, extra)];
 
@@ -38,9 +38,11 @@ test('renewal: an item added later that the old plan already had is plan revenue
   const s = { renewal: true, sold_date: '2026-12-03', revenue_amount: 840, commission_split: lines({ added_at: '2026-12-09', prior_plan: true }) };
   assert.deepStrictEqual(api.saleAddonSplit(s), { base: 840, addon: 0 });
 });
-test('new sale: an add-on sold with the account still pays as an add-on', () => {
+test('new sale: an add-on sold with the account is plan revenue, one added later is an add-on', () => {
   const s = { renewal: false, sold_date: '2026-12-03', revenue_amount: 840, commission_split: lines({ added_at: '2026-12-03' }) };
-  assert.deepStrictEqual(api.saleAddonSplit(s), { base: 600, addon: 240 });
+  assert.deepStrictEqual(api.saleAddonSplit(s), { base: 840, addon: 0 });
+  const later = { renewal: false, sold_date: '2026-12-03', revenue_amount: 840, commission_split: lines({ added_at: '2026-12-04' }) };
+  assert.deepStrictEqual(api.saleAddonSplit(later), { base: 600, addon: 240 });
 });
 test('any source: an item the earlier plan already had is never an add-on', () => {
   const s = { renewal: false, sold_date: '2026-12-03', revenue_amount: 840, commission_split: lines({ added_at: '2026-12-03', prior_plan: true }) };
@@ -75,4 +77,11 @@ test('add-on pay rides the rep\'s own upfront rate: 10% at 7%, 11.5% at 8.5%', (
   assert.strictEqual(Math.round(api.getAddonCommission('lead', up) * 100) / 100, 25.3);
   assert.strictEqual(Math.round(api.getAddonCommission('blank', up) * 100) / 100, 22);
   assert.strictEqual(Math.round(api.getAddonCommission('nobody', up) * 100) / 100, 22);
+});
+test('one-time services pay half the rep\'s upfront rate', () => {
+  const ots = { contract_months: 12, crm_subscription: 'One Time Interior Flea' };
+  assert.strictEqual(api.getCommissionRate('std', ots), 0.035);
+  assert.strictEqual(api.getCommissionRate('lead', ots), 0.0425);
+  assert.strictEqual(api.getCommissionRate('std', Object.assign({ audit_status: 'below_minimums' }, ots)), 0.0175);
+  assert.strictEqual(api.getCommissionRate('std', { contract_months: 12, crm_subscription: 'Pest 4' }), 0.07);
 });

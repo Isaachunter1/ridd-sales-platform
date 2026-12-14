@@ -14,12 +14,6 @@ function getCommissionRate(repId, sale) {
 
   // Contract-type base upfront rate for this sale.
   const contractRate = () => {
-    // A one-time service pays the One Time rate (the sheet's OTS modifier). The sync writes it as a 12-month plan
-    // with no One Time contract type, so it was paying the full 7% (found Dec 14 2026 on the Loyalty comparison).
-    if (isOneTimeSale(sale) && s.contract_commissions) {
-      const ot = s.contract_commissions.find(c => /one\s*time/i.test(String(c.name || '')));
-      if (ot) return ot.rate / 100;
-    }
     if (sale?.contract_type_id && s.contract_commissions) {
       const cc = s.contract_commissions.find(c => c.contract_type_id === sale.contract_type_id);
       if (cc) return cc.rate / 100;
@@ -40,6 +34,14 @@ function getCommissionRate(repId, sale) {
     const repUpfront = Number(profile?.upfront_commission_rate || BASE);
     const rate0 = repUpfront * ((Number(s.commercial_multiplier ?? 50)) / 100);
     let rate = rate0;
+    if (sale?.audit_status === 'below_minimums') rate *= (s.below_min_multiplier ?? 50) / 100;
+    return Math.round(rate * 10000) / 10000;
+  } else if (isOneTimeSale(sale)) {
+    // One-time service (per Isaac, Dec 14 2026): HALF of the rep's upfront %, no backend. The same shape as
+    // commercial. It used to be the upfront % less 2 points, and the sync writes a one-time service as a 12-month
+    // plan, so in practice it was paying the full rate.
+    const repUpfront = Number(profile?.upfront_commission_rate || BASE);
+    let rate = repUpfront * ((Number(s.one_time_multiplier ?? 50)) / 100);
     if (sale?.audit_status === 'below_minimums') rate *= (s.below_min_multiplier ?? 50) / 100;
     return Math.round(rate * 10000) / 10000;
   } else {
@@ -274,17 +276,19 @@ function saleAddonSplit(sale) {
   }
   return { base: rev, addon: 0 };
 }
-// A ticket item that is part of the plan, not an add-on sale (per Isaac, Dec 14 2026). A renewal writes the
-// subscription again, so the items on the old plan come across and look new. Two cases count as the plan:
-//   - the customer already had the item on an earlier plan (the sync marks the line prior_plan);
-//   - on a renewal, the item went on the day the renewal was written or before (sold with the renewal).
-// Only an item added on a later day, that was not on the earlier plan, is an upsell. Its value stays in the
-// row's revenue as plan revenue, so the renewal backend still counts it.
+// A ticket item that is part of the plan, not an add-on sale (per Isaac, Dec 14 2026). Two cases count as the plan:
+//   - the customer already had the item on an earlier plan (the sync marks the line prior_plan). A renewal writes
+//     the subscription again, so the old plan's items come across and look new;
+//   - the item went on the day the account was sold or before. On a renewal it came with the renewal; on a new
+//     account it is one sale ("an add on with a new account is upfront commission, not add on commission").
+// Only an item added on a later day, that was not on the earlier plan, is an upsell paid at the add-on rate. A plan
+// item's value stays in the row's revenue as plan revenue: it pays the rep's upfront rate (or sits inside the flat
+// renewal amount) and counts toward the backend like the rest of the sale, the same as a row on the sheet.
 function addonLineIsPlan(l, sale) {
   if (!l || l.kind !== 'addon') return false;
   if (l.prior_plan) return true;
   const added = String(l.added_at || '').slice(0, 10), sold = String((sale && sale.sold_date) || '').slice(0, 10);
-  return !!added && !!sold && added <= sold && isRenewalSource(sale);
+  return !!added && !!sold && added <= sold;
 }
 // Inside Sales add-on pay for one row: add-on revenue × the flat upfront %.
 function getAddonCommission(repId, sale) {
