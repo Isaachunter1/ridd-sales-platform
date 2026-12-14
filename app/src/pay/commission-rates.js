@@ -412,7 +412,15 @@ function _isUpsellContract(sale) {
 // (A failed-audit account is held out of staging for review, so a staged-only
 // pool quietly left it out and inflated the %.) Pre-service cancels are out.
 // The numerator stays the FieldRoutes Passed Audit flag (upfront_collected).
+// Dec 14 2026 (per Isaac: "lets release the audit flag actually. just do the $39 initial for now"): the pool is now the
+// accounts being PAID, not every account sold in the period. An account is payable once $39 has been paid, so one
+// sold two days ago that has not been charged yet is simply not on the stub; counting it as "not passed" docked reps
+// to 85% for sales that were only waiting on their first charge (found reconciling against the sheet, which works
+// the tier out over the accounts it is paying). Returning nothing here makes every caller use the stub's own list.
+// Set adminRules.auditPoolBySold to bring the sold-in-period pool back along with the audit flag.
 function passedAuditPool(repId, period) {
+  const _r = (typeof _adminRules === 'function') ? _adminRules() : null;
+  if (!(_r && _r.auditPoolBySold)) return [];
   if (!period) return [];
   return (state.allSales || []).filter(s => {
     if (String(s.rep_id) !== String(repId) || s.audit_status === 'cancelled') return false;

@@ -3649,3 +3649,7 @@ Per Isaac: "sales reps CAN do longer than 24 months, but anything longer than 24
 ## 2026-12-14 — Renewal gate: Sentricon is never held
 
 Per Isaac: "115413 is a sentricon account that should be payable". The gate flagged it because the customer's 2025 Sentricon and package plans were cancelled two weeks before a new Sentricon plan was sold under Organic. A new Sentricon plan is now left out of the gate whatever closed beside it (`renewalPaidAsNewRows`); it pays as a new account. This also releases the Sentricon plan on #138656. Test added to `app/test/renewal-gate.test.js`.
+
+## 2026-12-14 — Office Staff upfront tier is worked out over the accounts being paid
+
+Full reconciliation against the Commission Calculator, after the $39 rule went live: 63 of the 117 accounts both sides were paying differed only by the tier (57 at 85%, 6 at 95%; the sheet had every rep at 100%). The Passed Audit % pool was every account the rep SOLD in the pay period, so accounts sold in the last few days and not charged yet counted as "not passed". The pool is now the accounts on the stub (`passedAuditPool` returns nothing unless `adminRules.auditPoolBySold` is set, so callers use the stub's list; the Pay tab does the same when it has staged accounts). The sheet works the tier out the same way.

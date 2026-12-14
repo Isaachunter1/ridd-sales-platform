@@ -86,7 +86,7 @@ function viewPayClassic() {
   // Charge-upfront tier (sheet O29-O31): the share of this period's staged
   // accounts where payment was collected upfront sets a multiplier on the
   // WHOLE upfront commission (100 / 95 / 90 / 85%).
-  const upfrontPct  = upfrontCollectedPct(_pv ? [...servicedStaged, ...belowStaged] : periodSales.filter(s => s.audit_status !== 'cancelled'));   // Passed Audit %: every account sold this period (passed / failed / no flag)
+  const upfrontPct  = upfrontCollectedPct((_pv || servicedStaged.length + belowStaged.length) ? [...servicedStaged, ...belowStaged] : periodSales.filter(s => s.audit_status !== 'cancelled'));   // Passed Audit %: every account sold this period (passed / failed / no flag)
   const upfrontMult = upfrontTierPayPct(upfrontPct, repId);
   const salesPay   = sumUpfrontPay(repId, servicedStaged, upfrontMult);  // base commission × upfront tier + flat add-on pay
   const belowPay   = sumUpfrontPay(repId, belowStaged, upfrontMult);     // half commission × upfront tier + flat add-on pay
