@@ -65,3 +65,19 @@ test('a curve a hair off 100% still adds up to the goal; one that is really off 
   const q = plan({ target: 6000000 }); q.curve = q.curve.slice(); q.curve[11] -= 1;
   near(sum(PD.mkpCalc(q).goal), 6000000 * 0.99, 1);
 });
+
+// Round to $500 (per Isaac, Dec 14 2026): Local Services from the sheet first, channels to the nearest $500, no month over its pool.
+const PR = new Function(src.slice(i, j) + ';return { mkpCalc, mkpToDollars, mkpRoundPlan, MKP_LSA_SHEET_2027, MKP_DEFAULT_2027 };')();
+test('rounding: every channel month is a multiple of $500, Local Services is the sheet\'s, and no month goes over', () => {
+  const p = plan({ target: 6000000, ratio: 0.45 }), R = PR.mkpRoundPlan(p, 500, PR.MKP_LSA_SHEET_2027), C = PR.mkpCalc(PR.mkpToDollars(p));
+  assert.deepEqual(R.lsaD, PR.MKP_LSA_SHEET_2027);
+  assert.ok(R.d.every(m => m.every(v => v % 500 === 0 && v >= 0)));
+  for (let k = 0; k < 12; k++) assert.ok(sum(R.d.map(m => m[k])) + R.lsaD[k] <= C.mediaM[k] + 0.5, 'month ' + k);
+  // a month with room keeps plain nearest-$500 rounding
+  R.d.forEach((m, n) => assert.ok(Math.abs(m[6] - C.rows[n].m[6]) <= 250.01));
+});
+test('rounding: a month that would go over is stepped back under, and with no sheet Local Services is left alone', () => {
+  const p = plan(), F = PR.mkpToDollars(p), C0 = PR.mkpCalc(F), R = PR.mkpRoundPlan(p, 500, null);
+  R.lsaD.forEach((v, k) => near(v, C0.lsa[k]));
+  for (let k = 0; k < 12; k++) assert.ok(sum(R.d.map(m => m[k])) + R.lsaD[k] <= C0.mediaM[k] + 0.5, 'month ' + k);
+});

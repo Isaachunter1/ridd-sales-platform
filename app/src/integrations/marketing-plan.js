@@ -276,6 +276,26 @@ function mkpToDollars(P) {
   N.lsaD = C.lsa.map(c2); N.mix = (N.mix || []).map((r, j) => Object.assign({}, r, { d: C.rows[j].m.map(c2) }));
   N.fix = 'dollars'; _mkpFixMemo.set(P, N); return N;
 }
+// Google Local Services by month from the RIDD 2027 Media & Spend Calendar sheet (the dollars the plan was first built on).
+const MKP_LSA_SHEET_2027 = [12708, 12263, 22565, 46428, 52655, 71550, 105217, 91744, 64054, 53375, 31625, 15250];
+// Round every channel's months to the nearest `step` dollars without going over budget (per Isaac, Dec 14 2026: "round
+// these numbers off to the nearest $500 ... without going over budget ... we have LSA budget from that sheet, use that
+// first"). Google Local Services is placed first, at lsaM when given (else left as it is) and never rounded. Each
+// channel month is then rounded to the nearest step. A month whose channels come to more than its media pool less
+// Local Services is brought back under by taking one step off the channels that were rounded up the most, in turn.
+// Returns { lsaD, d: [twelve months per mix line] }. Pure.
+function mkpRoundPlan(P, step, lsaM) {
+  const F = mkpToDollars(P), C = mkpCalc(F); if (!C) return null;
+  step = Number(step) > 0 ? Number(step) : 500;
+  const lsaD = Array.isArray(lsaM) && lsaM.length === 12 ? lsaM.map(v => Number(v) || 0) : C.lsa.slice();
+  const d = C.rows.map(r => r.m.map(v => Math.round((v || 0) / step) * step));
+  for (let i = 0; i < 12; i++) { const cap = C.mediaM[i] - lsaD[i];
+    for (let g = 0; g < 500; g++) { const tot = d.reduce((a, r) => a + r[i], 0); if (tot <= cap + 0.5) break;
+      const ord = d.map((r, j) => j).filter(j => d[j][i] >= step).sort((a, b) => (d[b][i] - C.rows[b].m[i]) - (d[a][i] - C.rows[a].m[i]) || d[b][i] - d[a][i]);
+      if (!ord.length) break; let over = tot - cap;
+      for (const j of ord) { if (over <= 0.5) break; d[j][i] -= step; over -= step; } } }
+  return { lsaD, d };
+}
 // The plan's dollars for one app channel in one month — what mkbBudgetOf falls back to.
 function mkpBudgetFor(ym, k) {
   const P = mkpPlan(String(ym).slice(0, 4)); if (!P) return null;
@@ -708,12 +728,12 @@ function mktgPlanView() {
         nameTd, k === 0 ? (share || blank(o.blank ? '' : '\u2014')) : blank(''), ycell(), k === 0 ? (cost || blank(o.blank ? '' : '\u2014')) : blank(''), ...L.vals.map(mcell)); }); };
   // Its table: the year column is on the left; the channel column stays put when the table scrolls sideways, and the
   // month header follows the page down the table (_mkpHeadFollow).
-  const C_W = [146, 106, 90, 90];
+  const C_W = [190, 106, 90, 90];
   const cTable = (headCells, rows, widths) => { const hs = [...headCells, ...MON.map(m => th(m, true))];
     hs.forEach((h, k) => { h.style.position = 'sticky'; h.style.top = '0'; h.style.zIndex = k === 0 ? '4' : '3'; if (k === 0) h.style.left = '0'; });
     _mkpHeadFollow();
     return el('div', { class: 'scroll-x', 'data-mkp-cal': '1', style: { borderTop: '1px solid var(--border)' } },
-      el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', tableLayout: 'fixed', width: (W_FIRST + 12 * W_MON) + 'px', minWidth: '100%' } },
+      el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', tableLayout: 'fixed', width: ((widths || C_W).reduce((a, b) => a + b, 0) + 12 * W_MON) + 'px', minWidth: '100%' } },
         el('colgroup', {}, ...(widths || C_W).map(w => el('col', { style: { width: w + 'px' } })), ...MON.map(() => el('col', { style: { width: W_MON + 'px' } }))),
         el('thead', { style: { position: 'relative', zIndex: 5 } }, el('tr', {}, ...hs)), el('tbody', {}, ...rows.filter(Boolean)))); };
   // Which actuals belong to which plan row.
@@ -762,8 +782,8 @@ function mktgPlanView() {
     // Share cell: the year's percent of the whole marketing budget. Once a month is typed the percent is what the months
     // add up to, and "back to curve" puts every month back on the curve at that percent.
     const shareNode = perMonthBox('mix' + j, r.m, (n2, d) => { n2.mix[j].d = d; });
-    return { w: sum(r.m), cpj: cpjOf(r.ch), rows: cgroup(canEdit ? el('span', { class: 'inline-flex items-center gap-1.5' },
-        el('button', { class: 'text-[13px] leading-none', style: subtle, title: 'Remove ' + r.n + ' from the plan', 'aria-label': 'Remove ' + r.n, onclick: () => edit(n2 => { n2.mix.splice(j, 1); }) }, '×'), el('span', {}, r.n)) : r.n,
+    return { w: sum(r.m), cpj: cpjOf(r.ch), key: j, rows: cgroup(canEdit ? el('span', { class: 'inline-flex items-center gap-1.5', style: { maxWidth: 'calc(100% - 44px)', verticalAlign: 'middle' } },
+        el('button', { class: 'text-[13px] leading-none', style: subtle, title: 'Remove ' + r.n + ' from the plan', 'aria-label': 'Remove ' + r.n, onclick: () => edit(n2 => { n2.mix.splice(j, 1); }) }, '×'), el('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', minWidth: '0' } }, r.n)) : r.n,
       cCell(shareNode, n),
       costCell(r.ch, sum(r.m)), lines,   // cost per job and the share of the whole budget
       { indent: true, heat: true, plain: r.n, tip: !r.ch ? r.n + ' — not one of the app’s channels, so it has no actuals' : shared ? (lead ? r.n + ' — actuals are all of ' + r.ch + ', paced against every ' + r.ch + ' line in the plan' : r.n + ' — actuals for ' + r.ch + ' are on its first line') : r.n }) }; });   // ranked with Google Local Services just below (rankedRows)
@@ -797,12 +817,15 @@ function mktgPlanView() {
         onclick: () => { state._mkpPhoneYear = !phYear; mountApp(); } }, 'Whole year'),
       el('span', { class: 'tabular-nums', style: muted }, phYear ? 'All of ' + year : MON[calMonth] + ' is ' + pct(C.curveSum > 0 ? C.curve[calMonth] / C.curveSum : 0, 0) + ' of the year')));
   const calTog = actMode || PH ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-caltog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['year', 'Year'], ['month', 'Month']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'month') === monthMode ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpCalView = k; mountApp(); } }, l)));
+  const roundBtn = canEdit && !actMode ? el('button', { type: 'button', 'data-mkp-round': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+    title: 'Round every channel\u2019s months to the nearest $500 without going over any month\u2019s budget.' + (Number(year) === 2027 ? ' Google Local Services is set to the media sheet\u2019s dollars by month first.' : ' Google Local Services is left as it is.'),
+    onclick: () => { const R2 = mkpRoundPlan(P0, 500, Number(year) === 2027 ? MKP_LSA_SHEET_2027 : null); if (!R2) return; edit(n2 => { n2.lsaD = R2.lsaD; (n2.mix || []).forEach((t, j) => { if (R2.d[j]) t.d = R2.d[j]; }); }); } }, 'Round to $500') : null;
   const calHead = el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' },
-    calTog,
+    calTog, roundBtn,
     // Only the warning is left here (per Isaac, Dec 8): the "coloured by pace" note is gone.
     started && spendOff ? el('span', { class: 'text-[10px] font-normal', style: muted }, 'QuickBooks spend isn’t loaded, so actual spend is blank') : null,
     el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#5F6C5B' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left to place')));
-  const heads = actMode ? [th('Channel'), th(''), th(String(year), true), th('')] : [th('Channel'), th('Per month', true, 'A fixed dollar amount a month. Type a month\u2019s dollars on the right to move just that month'), th(String(year), true, 'The year\u2019s dollars'), th('Cost/job', true, 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales. Channels are listed lowest cost per job first')];
+  const heads = actMode ? [th('Channel'), th(''), th(String(year), true), th('')] : [th('Channel'), th('Per month', true, 'A fixed dollar amount a month. Type a month\u2019s dollars on the right to move just that month'), th(String(year), true, 'The year\u2019s dollars'), th('Cost/job', true, 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales. Use the arrows to put the lines in your own order')];
   const pc1 = (v) => (Math.round(v * 10) / 10) + '%', lsaYearPct = C.media > 0 ? C.lsaYear / C.media * 100 : 0;
   const lsaTyped = !!(C.lsaD && C.lsaD.some(v => v != null)), lsaYrPct = C.budget > 0 ? C.lsaYear / C.budget * 100 : 0;
   const lsaLines = four(C.lsa, [MKP_LSA_CH], null, monthEd('lsad', C.lsaD, (n2, i, x) => { const d = Array.isArray(n2.lsaD) && n2.lsaD.length === 12 ? n2.lsaD.slice() : Array(12).fill(null); d[i] = x; n2.lsaD = d; })), lsaN = lsaLines.filter(Boolean).length;
@@ -834,9 +857,23 @@ function mktgPlanView() {
   const lsaShare = C.media > 0 ? C.lsaYear / C.media : null;
   // Lowest cost per job first, Google Local Services ranked with the rest; a channel with no record yet goes last, by
   // size. The number in the dark dot is the rank.
-  const rankedRows = [{ w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: cgroup('Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true }) }, ...chanRows]
-    .filter(x => x.rows.length).sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w)
-    .flatMap((x, i) => { if (x.cpj != null && x.rows[0] && x.rows[0].cells[0]) x.rows[0].cells[0].prepend(el('span', { 'data-mkp-rank': String(i + 1), title: 'Rank by cost per job', style: { display: 'inline-block', width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', background: 'var(--text)', color: 'var(--bg, #fff)', fontSize: '10px', fontWeight: '700', marginRight: '6px', verticalAlign: 'middle' } }, String(i + 1))); return x.rows; });
+  // Order (per Isaac, Dec 14 2026: "let me also bump these channels with an arrow up or down so i can sort the table
+  // however id like"). Until an arrow is used the lines are listed lowest cost per job first, numbered by that rank. The
+  // first arrow keeps the order on screen and moves the one line; from then on the order is the plan's own (mix order,
+  // with Google Local Services at lsaPos) and the rank numbers are gone.
+  const _manual = P.manual === true;
+  const _entries = [{ key: 'lsa', w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: cgroup('Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true }) }, ...chanRows].filter(x => x.rows.length);
+  const _ordered = _manual ? (() => { const ch = _entries.filter(x => x.key !== 'lsa'), l = _entries.find(x => x.key === 'lsa'); if (!l) return ch; const at = Math.max(0, Math.min(ch.length, Number(P.lsaPos) >= 0 ? Number(P.lsaPos) : 0)); return [...ch.slice(0, at), l, ...ch.slice(at)]; })()
+    : _entries.slice().sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
+  const _move = (i, dir) => { const keys = _ordered.map(x => x.key), k = i + dir; if (k < 0 || k >= keys.length) return; const t = keys[i]; keys[i] = keys[k]; keys[k] = t;
+    edit(n2 => { const old = n2.mix || [], seen = new Set(keys.filter(x => x !== 'lsa')); n2.lsaPos = keys.filter((x, q) => x !== 'lsa' && q < keys.indexOf('lsa')).length;
+      n2.mix = [...keys.filter(x => x !== 'lsa').map(x => old[x]), ...old.filter((_, q) => !seen.has(q))].filter(Boolean); n2.manual = true; }); };
+  const _arrow = (i, dir, off) => el('button', { type: 'button', 'data-mkp-move': (dir < 0 ? 'up' : 'down') + i, disabled: off ? true : null, title: dir < 0 ? 'Move up' : 'Move down', 'aria-label': dir < 0 ? 'Move up' : 'Move down',
+    style: { fontSize: '9px', lineHeight: '1', padding: '1px 2px', color: off ? 'var(--text-subtle)' : 'var(--text)', opacity: off ? '.35' : '1', background: 'transparent', border: '0', cursor: off ? 'default' : 'pointer' }, onclick: off ? null : () => _move(i, dir) }, dir < 0 ? '\u25B2' : '\u25BC');
+  const rankedRows = _ordered.flatMap((x, i) => { const c0 = x.rows[0] && x.rows[0].cells[0]; if (!c0) return x.rows;
+    if (canEdit && !actMode) c0.prepend(el('span', { class: 'inline-flex flex-col', style: { marginRight: '6px', verticalAlign: 'middle' } }, _arrow(i, -1, i === 0), _arrow(i, 1, i === _ordered.length - 1)));
+    else if (!_manual && x.cpj != null) c0.prepend(el('span', { 'data-mkp-rank': String(i + 1), title: 'Rank by cost per job', style: { display: 'inline-block', width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', background: 'var(--text)', color: 'var(--bg, #fff)', fontSize: '10px', fontWeight: '700', marginRight: '6px', verticalAlign: 'middle' } }, String(i + 1)));
+    return x.rows; });
   const budgetM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
   const calRows = [
       // The month's whole marketing budget on top (per Isaac, Dec 10 2026): what there is to place before any line takes it.
