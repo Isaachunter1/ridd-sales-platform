@@ -3767,3 +3767,32 @@ Per Isaac ("for admins instead of displaying both departments for office staff, 
 ## 2026-12-14 — TV board: an add-on with no source is not flagged
 
 Per Isaac ("add ons dont need a source"). On the TV board's sales feed an add-on sale with no source no longer shows the red NO SOURCE tag (the cell is empty), and in the by-source list those add-ons sit under "Add-on" instead of the red "No source" line. New sales and renewals with no source are still flagged.
+
+## 2026-12-14 — Competitions: one bar on the Inside Sales League, tabs without boxes
+
+Per Isaac. On the Inside Sales League page the "Comp Window" label is gone; "← Competitions" now sits inside that bar on the left, and the round and format dropdowns sit on the right with the roster and rules buttons. The Sales Reps / Office Staff / Technicians tabs on Competitions were drawn as outlined boxes because the plain-mode button rule in `app.css` outranked the rule meant to keep them as tabs; the tab rules now carry the same `:not()` chain, so they read as tabs with an underline on the active one. Other competitions' "Comp Window" bars are unchanged.
+
+## 2026-12-14 — Inside Sales League: only the Premier League and Division 1 swap
+
+Per Isaac ("division 2 doesnt compete for premier league as of right now, only premier league and division 1 compete for premier league so division 1 doesnt relegate to division 2"). `ISL_SWAP_DIVS = 2`: only the top two divisions take part in promotion and relegation. The bottom unlocked rep of the Premier League and the top unlocked rep of Division 1 swap as before; nobody drops from Division 1 into Division 2 and nobody is promoted out of Division 2. It applies in the three places the swap is worked out: the round that is frozen and rolled forward, the League page ("Going up" / "Going down" and the swap line), and the live card on the dashboard. Rounds already locked keep their record. The rules window says so. Raising the constant brings Division 2 back in.
+
+## 2026-12-14 — Annual review: the year in numbers on each section
+
+Per Isaac ("we should be able to pull a synopsis of the rep's annual stats into these metrics here. We shouldnt have to fill them in"). Each section of the Annual Performance Review now carries a line of the rep's figures for January through November, read from the sources themselves and not from saved scorecards (`annualSynopsisOf`): Close % = Plaibook sold ÷ qualified added over the months (needs the hourly job change of today, `close_rates_dept` → `reps`, to be deployed); Save % (Loyalty) = RevHawk saves ÷ (saves + cancels); Call Audits = the audited calls and accuracy checks on file with their averages; Indicators = the rep's FieldRoutes new sales, revenue, ACV, multi-year %, recurring mix % and attrition. A source with nothing for the rep shows no line. Attendance has no line: the app holds no attendance outside a saved scorecard. The notes box under each section is optional.
+Not changed: the month boxes at the top and each section's score. Those are monthly scorecard scores, and a month only shows one once its scorecard is complete (Isaac's rule of Dec 11). They are not rebuilt from the synopsis.
+
+## 2026-12-14 — Annual review opened from the monthly table showed no scores
+
+Isaac showed the Annual view with Andrew Peterson's Aug, Sep and Nov scores while his review window showed none. The year's scorecards were only loaded by the Annual view; a review opened from the monthly Scorecards table (December's column) drew before they were loaded and never drew again. The review now loads the year itself and redraws when it lands, keeping anything typed. My earlier note that no 2026 scorecards were saved was wrong.
+
+## 2026-12-14 — "No 1:1 in N days" counts the met-on dates
+
+Isaac: a rep marked Done with 12/04 in the date box still read "No 1:1 in 43 days". The count only looked at written-up meetings (`scorecard_meetings`); the date typed in the Done box is kept on the month's scorecard and was ignored. Days since the last 1:1 is now measured from the latest of the last written-up meeting and the month's met-on dates (review and coaching).
+
+## 2026-12-14 — User managers need to read the FieldRoutes roster (migration written, not run)
+
+Cameron Prymak (Office Staff - Office) saw 50 users on Settings → Users where an admin sees 196, with no ID, user name or phone and nobody under Technicians or Sales Reps. The 146 missing rows are FieldRoutes employees with no app account, the people a user manager is there to add; `fieldroutes_employees` is readable by admins and auditors only, and the limited `profiles_roster` view carries no CRM link. `db/migrations/20261214b_user_managers_roster.sql` adds a read-only policy on the roster for `is_user_manager()` and appends `fieldroutes_employee_id` to `profiles_roster`. This widens who can read employee contact details (to that one user type), so it waits on Isaac running it. No app code changed: the Users screen already loads the roster for whoever is allowed to read it. Parse-checked only.
+
+## 2026-12-14 — Creative Director role; user management moves to it
+
+Per Isaac ("create a creative director role and lets put him there then i guess and give him full access to add/revoke users etc"), after the roster migration would have opened employee contact details to every Office Staff - Office user. New role `creative_director` ("Creative Director"): in the app it is treated as Office Staff - Office everywhere (`isOfficeOfficeRole`), plus Settings → Users. The user-manager powers shipped earlier today (add a user, switch a user active / inactive) MOVE to it: `userManagerOnly`, the server function's `USER_MANAGER_ROLES` and `is_user_manager()` now name `creative_director`, and Office Staff - Office loses `view_settings` / `set_users` by default. A Creative Director cannot create or change an admin, Director of Inside Sales, developer, auditor or another Creative Director, cannot edit an existing user's details or pay, and cannot reset passwords: those stay with admins. Needs `20261214c_creative_director_role.sql` (two steps) and `20261214b_user_managers_roster.sql` run, the branch merged, then Cameron's user type changed by an admin. Neither migration run by Claude; parse-checked only.

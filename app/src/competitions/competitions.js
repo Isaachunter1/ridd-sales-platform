@@ -14,7 +14,7 @@ function viewCompetitions() {
 
   // The "Competitions / Live progress on your active competitions." heading is gone for Office Staff and admins (per
   // Isaac, Dec 10); the page already says where you are. Door-to-door and technician roles keep it.
-  const _ocRole = String((state.profile && state.profile.role) || ''), _ocHead = !((typeof isAdminRole === 'function' && isAdminRole(_ocRole)) || /^rep_(office|loyalty)/.test(_ocRole) || _ocRole === 'office_staff');
+  const _ocRole = String((state.profile && state.profile.role) || ''), _ocHead = !((typeof isAdminRole === 'function' && isAdminRole(_ocRole)) || /^rep_(office|loyalty)/.test(_ocRole) || isOfficeOfficeRole(_ocRole));
   if (_ocHead) container.append(
     el('div', {},
       el('h1', { class: 'text-3xl font-bold' }, 'Competitions'),
@@ -24,7 +24,7 @@ function viewCompetitions() {
 
   // The Office Staff competition calendar (per Isaac, Dec 1): the year's set competitions, shown to office and loyalty
   // roles and to admins, above whatever is live in the rules engine.
-  const _ocShow = (() => { const r = String((state.profile && state.profile.role) || ''); return (typeof isAdminRole === 'function' && isAdminRole(r)) || /^rep_(office|loyalty)/.test(r) || r === 'office_staff'; })();
+  const _ocShow = (() => { const r = String((state.profile && state.profile.role) || ''); return (typeof isAdminRole === 'function' && isAdminRole(r)) || /^rep_(office|loyalty)/.test(r) || isOfficeOfficeRole(r); })();
   if (_ocShow) { try { container.append(officeCompsCalendar()); } catch (e) { console.warn('[competitions] office calendar', e); } }
 
   if (active.length === 0 && upcoming.length === 0) {
@@ -1580,6 +1580,7 @@ function officeCompsLiveCard() {
   // (The department's name beside the pill is gone for admins: the department is the dropdown in the corner now.)
   const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: admin ? '38px' : '26px' } }, ...left);
   const name = (t) => el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, t);
+  const _head0 = (...a) => head(...a);   // the outer head, for a card that adds its own pill
   const calCard = (x, picker) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
     const m = /^Day (\d+) of (\d+)/.exec(String(x.at || '')), dayN = m ? Number(m[1]) : 0, days = Number(x.c.days) || (m ? Number(m[2]) : 0);
     // The click goes to 'nrla', the Competitions tab itself, so the Sales tabs are not carried along (per Isaac, Dec 10).
@@ -1612,6 +1613,10 @@ function officeCompsLiveCard() {
     let B = null; if (d === 'is' && typeof officeCompBoard === 'function') { try { B = officeCompBoard('annual', 'is', new Date().getFullYear()); } catch (e) { console.warn('[ridd] golden phone card skipped', e); B = null; } }
     const rows = B && B.loaded && Array.isArray(B.rows) ? B.rows : null, meNm = String((state.profile && state.profile.full_name) || '').trim().toLowerCase();
     const i = rows && !admin && meNm ? rows.findIndex(r => String(r.name || '').trim().toLowerCase() === meNm) : -1;
+    // LIVE \u00b7 DAY n OF 365 and the end date, like a dated competition's card (per Isaac, Dec 14 2026). The annual prize
+    // runs the calendar year: day 1 is Jan 1, 366 days in a leap year.
+    const _now = new Date(), _y = _now.getFullYear(), _doy = Math.round((new Date(_y, _now.getMonth(), _now.getDate()) - new Date(_y, 0, 1)) / 86400000) + 1, _diy = Math.round((new Date(_y + 1, 0, 1) - new Date(_y, 0, 1)) / 86400000);
+    const head = (dd) => _head0(dd, pill('LIVE \u00b7 DAY ' + _doy + ' OF ' + _diy), el('span', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '11px', opacity: '.9' }, MONO) }, 'ends ' + md(new Date(_y, 11, 31))));
     let kids;
     if (rows && i >= 0) { const me = rows[i], up = rows[i - 1], dn = rows[i + 1], c = (me.cells && me.cells[0]) || {}, bar = c.bar || { pct: 0, pace: null };
       const chase = up ? (up.sort - me.sort > 0.5 ? fmt.usd0(up.sort - me.sort) + ' behind ' + shortNm(up.name) : 'Level with ' + shortNm(up.name)) : dn ? fmt.usd0(me.sort - dn.sort) + ' clear of ' + shortNm(dn.name) : '';

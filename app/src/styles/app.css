@@ -453,8 +453,8 @@
   /* The competitions look, on top of plain mode (per Isaac, Dec 9 2026: "follow the same vibe and display for what we
      just set up for the main competition screen"): square corners, mono table heads, titles in the display face, and
      the coloured band each competition page opens with. The boards under it stay plain tables. */
-  .comp-plain [data-comp-tabs] button { background: transparent !important; border: 0 !important; color: var(--text-muted) !important; }
-  .comp-plain [data-comp-tabs] button[aria-pressed="true"] { color: var(--text) !important; box-shadow: inset 0 -2px 0 var(--accent) !important; }
+  .comp-plain [data-comp-tabs] button:not(.cb):not(.cb *) { background: transparent !important; border: 0 !important; color: var(--text-muted) !important; }   /* :not() chain so this outranks the plain-button rule above (the tabs were drawn as boxes) */
+  .comp-plain [data-comp-tabs] button[aria-pressed="true"]:not(.cb):not(.cb *) { color: var(--text) !important; box-shadow: inset 0 -2px 0 var(--accent) !important; }
   /* (the square-corner rule that sat here is gone: competitions are rounded like the rest of the app, per Isaac, Dec 9 — see the end of the file) */
   .comp-plain th:not(.cb):not(.cb *) { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: .14em !important; }
   .comp-plain .font-display:not(.cb):not(.cb *), .comp-plain h2:not(.cb):not(.cb *), .comp-plain h3:not(.cb):not(.cb *) { font-family: var(--font-display) !important; font-weight: 400 !important; text-transform: uppercase !important; letter-spacing: .01em !important; font-size: 26px !important; line-height: 1 !important; }
@@ -1373,7 +1373,7 @@ input[type=checkbox] { border-radius: 4px; }
 .cb .inline-flex[style*="border"] > button { border-radius: 0 !important; }
 .comp-plain .card:not(.cb):not(.cb *) { border-radius: var(--r-card) !important; }
 .comp-plain button:not(.cb):not(.cb *), .comp-plain input:not(.cb):not(.cb *), .comp-plain select:not(.cb):not(.cb *) { border-radius: var(--r-ctl) !important; }
-.comp-plain [data-comp-tabs] button { border-radius: 0 !important; }
+.comp-plain [data-comp-tabs] button:not(.cb):not(.cb *) { border-radius: 0 !important; }
 [data-comp-seg] { border-radius: var(--r-ctl) !important; overflow: hidden; }
 [data-comp-seg] > button { border-radius: 0 !important; }
 .comp-hero-chip { border-radius: 999px !important; padding: 2px 8px !important; }
