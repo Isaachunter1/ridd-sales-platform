@@ -543,9 +543,11 @@ function mkxSummaryCard(ym, cur, RNG) {
     const list = by === 'month' ? live : live.slice().sort((a, b) => { const x = pick.num(a.c), y = pick.num(b.c); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return pick.low ? x - y : y - x; });
     const max = Math.max(0, ...list.map(r => pick.num(r.c) || 0));
     const MONO = { fontFamily: 'ui-monospace, monospace' };
-    const chips = el('div', { 'data-mkx-chips': '1', class: 'flex flex-wrap', style: { gap: '6px', padding: '0 14px 10px' } }, ...M.map(m => el('button', { type: 'button', 'data-mkx-chip': m.label,
-      style: { borderRadius: '999px', padding: '7px 12px', fontSize: '12px', fontWeight: '700', whiteSpace: 'nowrap', minHeight: '36px', border: '1px solid ' + (m === pick ? 'var(--text)' : 'var(--border-2)'), background: m === pick ? 'var(--text)' : 'var(--card)', color: m === pick ? 'var(--bg, #fff)' : 'var(--text)' },
-      onclick: () => { state._mkxPhM = m.label; mountApp(); } }, m.label)));
+    // The measure is a dropdown (per Isaac, Dec 14 2026: "with the spend, new revenue, roas, leads, bookings buttons,
+    // lets turn that into a dropdown"). It was a row of chips that wrapped onto two or three lines.
+    const chips = el('div', { 'data-mkx-chips': '1', style: { padding: '0 14px 10px' } }, el('select', { 'data-mkx-measure': '1', 'aria-label': 'Measure', class: 'rounded-lg border font-bold cursor-pointer',
+      style: { width: '100%', minHeight: '44px', padding: '0 12px', fontSize: '14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+      onchange: (e) => { state._mkxPhM = e.target.value; mountApp(); } }, ...M.map(m => el('option', { value: m.label, selected: m === pick }, m.label))));
     const row = (r, i) => { const v = pick.num(r.c), open = state._mkxPhOpen === r.n, others = M.filter(m => m !== pick);
       return el('div', { 'data-mkx-row': r.n, style: { borderTop: '1px solid var(--border)' } },
         el('button', { type: 'button', style: { display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: 'transparent', border: '0', cursor: 'pointer' }, onclick: () => { state._mkxPhOpen = open ? null : r.n; mountApp(); } },

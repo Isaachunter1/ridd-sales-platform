@@ -3489,3 +3489,7 @@ Per Isaac: "for current year, I think the best thing here is to still display th
 ## 2026-12-14 — One loading message at a time
 
 Per Isaac (phone screenshot of Reporting): "it looks like theres 2 downloading pop ups for mobile. Which one is needed?" The "Downloading snapshot… 7%" bar is the real download progress. The dark "Checking for new data…" pill belongs to the saved copy of the page shown while the live page loads; on a phone the bar sat on top of it. The pill is now hidden while the download bar is up and returns if the bar goes away before the live page is ready. Both still exist; only one shows.
+
+## 2026-12-14 — Channel metrics on a phone: the measure is a dropdown
+
+Per Isaac: "on mobile on reporting, with the spend, new revenue, roas, leads, bookings buttons, lets turn that into a dropdown." The row of measure chips (Spend, New revenue, ROAS, Leads, Bookings, CAC $ / CAC %, Lead → Booked) is one full-width dropdown. Same measures, same ranked list under it.
