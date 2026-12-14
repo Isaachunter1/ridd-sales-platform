@@ -180,6 +180,18 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   const AG = typeof spqLabel === 'function' && typeof SPQ_TOOLS !== 'undefined' ? spqLabel(SPQ_TOOLS) : 'Agency', ORG = 'Organic';
   const fold = (ch) => { if (!ch || !ch[AG]) return ch || {}; const o = Object.assign({}, ch); o[ORG] = Object.assign({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0 }, ch[ORG] || {}); o[ORG].spend = (o[ORG].spend || 0) + (ch[AG].spend || 0); delete o[AG]; return o; };
   const CH = fold(D.ch), folded = !!D.ch[AG];
+  // Close rate by channel from Plaibook (per Isaac, Dec 14 2026: "pull in close rate across channels here from Plaibook
+  // as a column"): sold \u00f7 qualified from Plaibook's lead-source table, already synced hourly for the Calls tab
+  // (app_settings.plaibook_calls). Plaibook's source names are read as FieldRoutes sources by the Calls tab's own map
+  // (mkcMerge); a name that map does not know is left out, not guessed. A range adds its months up.
+  const PB = typeof _plaibookCallsStore === 'function' ? _plaibookCallsStore() : null;
+  const pbBy = (() => { const out = new Map(); if (!PB || typeof mkcMerge !== 'function') return out;
+    const FRL = mkcFrList(), picks = mkcCallMap(), y = ym.slice(0, 4), last = Number(ym.slice(5, 7)), months = isRange ? Array.from({ length: last }, (_, i) => y + '-' + String(i + 1).padStart(2, '0')) : [ym];
+    for (const m of months) { const M = (PB.months || {})[m]; if (!M || !Array.isArray(M.funnel)) continue;
+      for (const r of mkcMerge(M.funnel, ['leads', 'qualified', 'sold', 'revenue'], FRL, picks)) { if (r._un || r.name === 'Not a lead source') continue;
+        const k = typeof frChannelOf === 'function' ? frChannelOf(r.name) : r.name, o = out.get(k) || { q: 0, s: 0 }; o.q += r.qualified || 0; o.s += r.sold || 0; out.set(k, o); } }
+    return out; })();
+  const closeCell = (pb) => el('div', { 'data-cm-close': pb && pb.q > 0 ? (pb.s / pb.q * 100).toFixed(1) : '', class: 'font-semibold', title: pb && pb.q > 0 ? fmt.int(pb.s) + ' sold of ' + fmt.int(pb.q) + ' qualified leads in Plaibook, on Plaibook\u2019s own source and sale attribution' : PB == null ? 'Loading Plaibook\u2026' : 'Plaibook has no qualified leads under this channel for the period' }, pb && pb.q > 0 ? (pb.s / pb.q * 100).toFixed(1) + '%' : '\u2014');
   const R = (typeof _adminRules === 'function' && _adminRules()) || {}, B = (R.provBudgets && typeof R.provBudgets === 'object') ? R.provBudgets : {};
   const owner = typeof isOwnerUser === 'function' && isOwnerUser();
   const today = new Date(), isOpen = !isRange && ym === _mklYm(today), dim = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate(), day = isOpen ? today.getDate() : dim;
@@ -289,6 +301,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       tdR(el('div', { 'data-cm-sales': '1', class: 'font-semibold' }, fmt.int(c.s || 0))),
       tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—')),
       tdR(el('div', { 'data-cm-acv': '1', class: 'font-semibold' }, c.s > 0 && c.cv > 0 ? fmt.usd0(c.cv / c.s) : '—')),
+      tdR(closeCell(strong ? rows.reduce((t, x) => { const pb = pbBy.get(x.k); if (pb) { t.q += pb.q; t.s += pb.s; } return t; }, { q: 0, s: 0 }) : pbBy.get(k))),
       tdR((() => { const x = c.spend > 0 && c.cv > 0 ? c.cv / c.spend : null, col = _roasCol(x); return el('div', { 'data-cm-roas': x == null ? '' : x.toFixed(2), class: strong ? 'font-black' : 'font-bold', title: x == null ? '' : x.toFixed(2) + 'x against the ' + _tgt.toFixed(2) + 'x target', style: col ? { color: col[0] } : {} }, x == null ? '—' : x.toFixed(2) + 'x'); })()),
       tdR(el('div', { class: 'font-black' }, cac != null ? fmt.usd0(cac) : '—')),
       tdR(el('div', { class: 'font-black' }, pctT(cacp(c))))); };
@@ -308,16 +321,16 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
         sub(fmt.int(a.leads) + ' leads' + (a.leads > 0 ? ' \u00b7 ' + (a.s / a.leads * 100).toFixed(0) + '% Lead \u2192 Booked' : ''))),
       isRange ? null : tdR('\u2014'), tdR('\u2014'),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(a.s))), tdR(el('div', { class: 'font-semibold' }, a.cv ? fmt.usd0(a.cv) : '\u2014')), tdR(el('div', { class: 'font-semibold' }, a.s > 0 && a.cv > 0 ? fmt.usd0(a.cv / a.s) : '\u2014')),
-      tdR('\u2014'), tdR('\u2014'), tdR('\u2014'));
+      tdR('\u2014'), tdR('\u2014'), tdR('\u2014'), tdR('\u2014'));
     return [...ks.map(g => one(g, ag[g], r.k + ' leads tagged ' + g + ' in Pest AI, and the ' + r.k + ' sales linked to one of those leads', g)),
       rest.leads || rest.s ? one('No agency tag', rest, r.k + ' leads with neither tag, and ' + r.k + ' sales not linked to a tagged lead', '') : null].filter(Boolean); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
-    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '940px' } },
+    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '1030px' } },
       el('thead', {}, el('tr', {}, th('Channel', 'Pest AI leads, Lead → Booked (new sales ÷ all leads) and spend ÷ leads sit under the name'), isRange ? null : thR('Projected spend', 'This channel’s budget for the month on the Media Plan'), thR('Actual spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : '. Red = over the projected spend')),
         thR('New sales', 'Booked jobs: initial appointment scheduled or done, from FieldRoutes, by source (last touch)'),
-        thR('New revenue', 'Contract value of the new sales, from FieldRoutes'), thR('ACV', 'New revenue \u00f7 new sales'),
+        thR('New revenue', 'Contract value of the new sales, from FieldRoutes'), thR('ACV', 'New revenue \u00f7 new sales'), thR('Close rate', 'Plaibook: sold \u00f7 qualified leads for the channel, on Plaibook\u2019s own source and sale attribution'),
         thR('ROAS', 'New revenue \u00f7 spend. Green = at or above the Media Plan\u2019s ' + _tgt.toFixed(2) + 'x target, amber = within 20% of it, red = below'),
         thR('Cost per job', 'Marketing spend ÷ new sales'), thR('Marketing CAC %', 'Marketing spend ÷ new revenue'))),
       el('tbody', {}, ...rows.flatMap(r => [line(r.k, r.c, r.budget, r, false), ...agLines(r)]), line('RIDD · these channels', T, isRange ? null : T.budget || null, null, true)))));

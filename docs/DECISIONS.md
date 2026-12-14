@@ -3692,3 +3692,7 @@ Per Isaac ("make those all drilldowns with tables so i can see the leads associa
 ## 2026-12-14 — Agency lines open straight to the leads, with phone and email
 
 Per Isaac ("i just need leads so you can just immediately show it but i need the lead names in pest ai"). Clicking Gravitate, ROR or No agency tag under Facebook now opens the leads table directly (no summary step). That table shows the full phone number and the email so a lead can be searched in Pest AI; every other lead table keeps the phone masked to its last four. Contact names are not shown because the Pest AI sync does not store them (`ghl_contacts` has no name column). Adding them needs a column and a sync change, not done without approval.
+
+## 2026-12-14 — Channel metrics: Close rate from Plaibook
+
+Per Isaac ("pull in close rate across channels here from Plaibook as a column"). A Close rate column on Channel metrics: sold ÷ qualified leads from Plaibook's lead-source table, which the hourly job already stores for the Calls tab (`app_settings.plaibook_calls`, `months[ym].funnel`). No server change. Plaibook's source names are read as channels by the Calls tab's existing map (`mkcMerge`, including the picks made there); a name the map does not know is left out rather than guessed, so mapping more names on the Calls tab fills this in. It is Plaibook's own source and sale attribution (first touch there), not the app's last touch, and the hover says so. A range adds its months. The "Lead → Booked" figure under each channel name is unchanged.
