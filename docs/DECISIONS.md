@@ -3723,3 +3723,39 @@ The Seasonal curve card read 56.5% where the Pulse tile read 61.0% for the same 
 Per Isaac ("i essentially want that media plan to be my input box that makes everything function"; "make it follow the Spend %"; "lets do 2 too").
 - **ROAS is no longer typed.** `mkpRoasOf(P)` = 1 ÷ the Marketing spend ÷ new revenue lever (45% → 2.22x). The box shows it read-only. Every reader of the plan's ROAS uses it: the Media Plan's colours, cost-per-job target and benchmark revenue for channels with no cost typed, the Channel metrics ROAS target, and the office competitions' expected revenue (media spend × ROAS). A saved `roas` is ignored when the plan has a spend percent. For the 2027 plan as it stands that moves the figure from 2.5x to 2.22x everywhere it is read.
 - **Fit to budget.** A button on the Media calendar (`mkpFitPlan`). Channel months are fixed dollars, so moving the goal or the spend percent only changed what is left to place. The button scales every channel's months so each month's channels take that month's media pool less Google Local Services, in the shares they have now, then rounds to $500 without going over. Google Local Services is left as it is. It places the whole budget: anything deliberately left unplaced is taken up. Nothing changes until it is pressed.
+
+## 2026-12-14 — Media calendar: Per month column removed
+
+Per Isaac ("lets just get rid of the per month column"). The Media calendar's columns are Channel, the year, Cost/job, then the months. Every line's dollars are typed month by month; the set-every-month box is gone for channels, Google Local Services and fixed costs alike (a fixed cost's months are still typed one at a time). The Channel column is wider (190px) with the room.
+
+## 2026-12-14 — Fixed cost name no longer snaps back while typing
+
+Isaac: renaming the agency's fixed cost to "ROR/Incline" "keeps changing back". The save path was read and is sound (the name is stored on the plan's `fixed` line and read back from it). The likely cause is a redraw while typing: the page redraws when data arrives in the background, which put the saved name back in the box before the change was committed, and in the add-a-fixed-cost row Enter in the name box did nothing. Now what is typed in a fixed cost's name or in the two add boxes is kept across a redraw (`state._mkpFxDraft`) until it is committed, and Enter in the add row's name box adds the line. Not reproduced in a browser, so this is the probable fix, not a confirmed one.
+
+## 2026-12-14 — Media calendar: remove button after the name; Google Local Services can be removed
+
+Per Isaac ("google local services can also have an x. I also dont love having this next to the arrow"). The × now sits after the line's name, at the far side of the cell from the move arrows. Google Local Services has one too: removing it sets `lsaOff` on the plan, which hides its line and counts it as $0 (its dollars go to Left to place). Its monthly dollars are kept, so picking Google Local Services in "Pick a channel" puts the line back as it was.
+
+## 2026-12-14 — Pulse gains Booked jobs; the ROAS box leaves the Media Plan
+
+Per Isaac ("Since we have ROAS up above you can get rid of ROAS in the media plan. On the Pulse, add the amount of booked jobs we should complete"). The Media Plan box no longer shows ROAS (the Pulse tile does; it still follows the spend percent). The Pulse has a Booked jobs tile after New revenue: the new-revenue goal ÷ the contract value for the year, and once the year has started the actual new sales under it, paced against the jobs needed to date.
+
+## 2026-12-14 — Seasonal curve card: goal row not bold, rule under the curve, "CAC $"
+
+Per Isaac. On the Seasonal curve card the New-revenue goal row is no longer bold, a heavy rule sits under the Seasonal curve row (the curve dictates every line below it), and "Total acquisition cost" is labelled "CAC $". The figure is unchanged: the year's marketing budget + wages + incentives. Note that "CAC $" on the Month metrics table means cost per booking, a different figure with the same label.
+
+## 2026-12-14 — Media Plan labels: Total spend, Left to spend, Total CAC $
+
+Per Isaac. Labels only, no figure changed. "Placed" → "Total spend" (Media calendar row, month tile, phone). The Seasonal curve card's "Marketing spend" row is the same figure and is now "Total spend" too. "Left to place" → "Left to spend" everywhere it shows. "Total acquisition cost" / "CAC $" → "Total CAC $" on the Seasonal curve card and the Wages & incentives table, so it is not confused with the per-booking "CAC $" on Month metrics.
+
+## 2026-12-14 — Media calendar keeps itself in $500 steps; the two buttons are gone
+
+Per Isaac ("i dont love the fit to budget and round to $500 ... i like just having even numbers ... I think I just want to round up on the app cause their estimates are just estimates"). "Fit to budget" and "Round to $500" are removed from the Media calendar. Instead (`mkpEven`, `mkpSnap`):
+- the plan is restated once with every channel month at the nearest $500 and every Google Local Services month rounded UP to the next $500 (12,708 → 13,000), then marked `even` so it is not rounded again;
+- from then on a dollar amount typed in any channel or Local Services month snaps to the nearest $500. Fixed costs are not snapped.
+Nothing is fitted to the budget automatically: Left to spend shows what is over or under and Isaac moves the months himself. As with the other restatements, the page shows the even plan straight away and it is stored on the next change; until then other pages read the plan as last saved. `mkpRoundPlan` and `mkpFitPlan` stay in the code, unused.
+
+## 2026-12-14 — Wages & incentives: no inputs row, incentives budget and what is left to allocate
+
+Per Isaac (from the Dec 14 mockups: "i like option C i think but i like to see the projected budget competitions so i know how much i can allocate to those comps plus team activities"). On Projections the inputs strip is gone: the wages percent is typed in the Media Plan box, Golden Phone and Loyalty Royalty in the year column of their own rows, and sales per rep on the Reps needed row. (A phone showing a single month has no year column, so it keeps a short strip with those three boxes.) The "weeks to ramp" box is off the page; a ramp already saved still applies.
+Rows: Wages · Incentives budget (the Incentives percent of each month's goal) · Competitions (names under their months; "budgets" opens Competition budgets) · Golden Phone · Loyalty Royalty · Left to allocate (budget less the three, red when a month is over) · Total (wages + incentives planned, unchanged) · then Reps needed in a row of its own, with "hire N" under the month a rep must start. "Reps to start" is no longer its own row. No figure is computed differently; Incentives budget and Left to allocate are new lines made from figures the page already had. Actuals view is unchanged.
