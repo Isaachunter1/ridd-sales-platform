@@ -3784,3 +3784,7 @@ Not changed: the month boxes at the top and each section's score. Those are mont
 ## 2026-12-14 — Annual review opened from the monthly table showed no scores
 
 Isaac showed the Annual view with Andrew Peterson's Aug, Sep and Nov scores while his review window showed none. The year's scorecards were only loaded by the Annual view; a review opened from the monthly Scorecards table (December's column) drew before they were loaded and never drew again. The review now loads the year itself and redraws when it lands, keeping anything typed. My earlier note that no 2026 scorecards were saved was wrong.
+
+## 2026-12-14 — "No 1:1 in N days" counts the met-on dates
+
+Isaac: a rep marked Done with 12/04 in the date box still read "No 1:1 in 43 days". The count only looked at written-up meetings (`scorecard_meetings`); the date typed in the Done box is kept on the month's scorecard and was ignored. Days since the last 1:1 is now measured from the latest of the last written-up meeting and the month's met-on dates (review and coaching).

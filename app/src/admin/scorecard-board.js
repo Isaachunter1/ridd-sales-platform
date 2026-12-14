@@ -86,7 +86,10 @@ function meetingMonthStatus(profileId, ym) {
     out[kind] = { st, m: hit, met, due, daysLate: st === 'late' ? dom - due : 0 };
   }
   const last = ms[0] || null;
-  out.last = last; out.daysSince = last ? _mtgDays(last.meeting_date) : null;
+  // Days since the last 1:1 counts the "met on" dates in the date boxes too (per Isaac, Dec 14 2026: a rep marked Done
+  // on 12/04 still read "No 1:1 in 43 days", because only written-up meetings were counted).
+  const _lastOn = [last && last.meeting_date, out.review && out.review.met, out.coaching && out.coaching.met].filter(Boolean).map(d => String(d).slice(0, 10)).sort().pop() || null;
+  out.last = last; out.daysSince = _lastOn ? _mtgDays(_lastOn) : null;
   out.openItems = last ? (last.action_items || []).filter(a => a && !a.done) : [];
   out.doneN = (out.review.st === 'done' ? 1 : 0) + (out.coaching.st === 'done' ? 1 : 0);
   return out;
