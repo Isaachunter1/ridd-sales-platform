@@ -81,6 +81,8 @@ export default job('plaibook-close-rates', {
     const exact = rows.filter(r => !r.rounded && r.qualified > 0);
     if (exact.length && !rows.some(r => r.rounded)) { const a = exact.reduce((t, r) => t + r.sold, 0), b = exact.reduce((t, r) => t + r.qualified, 0); team.rate = Math.round(a / b * 1000) / 1000; team.sold = a; team.qualified = b; delete team.rounded; }
     else if (team.rounded) roundedRows++;
+    // The reps behind the team figure ride along (per Isaac, Dec 14 2026: close rate by rep on Marketing \u2192 By rep), exact rows only.
+    team.reps = exact.map(r => ({ name: r.name, sold: r.sold, qualified: r.qualified }));
     return [team];
   };
   const countsFor = async (win) => { try { return parseListCounts(await mcp.call('aggregate', { record: 'sale', groupBy: ['rep'], where: [{ fact: 'onSalesPages' }], measures: { qnc: { countWhere: [{ fact: 'qualifiedNotSold' }] }, unq: { countWhere: [{ fact: 'unqualified' }] } }, window: { start: win.start, end: win.end, on: 'arrived' } })); } catch (e) { ctx.log.warn('list counts (' + win.label + ') skipped: ' + (e && e.message)); return {}; } };
@@ -151,7 +153,8 @@ export default job('plaibook-close-rates', {
     const start = ym + '-01', end = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0');
     try {
       const row = (await kpisFor({ start, end }, false))[0] || null;
-      if (row) dept.months[ym] = { ...(row.rounded ? { rounded: true } : {}), rate: row.rate, sold: row.sold, qualified: row.qualified, opportunities: row.opportunities || null, revenue: row.revenue || null, start, end };
+      if (row) dept.months[ym] = { ...(row.rounded ? { rounded: true } : {}), rate: row.rate, sold: row.sold, qualified: row.qualified, opportunities: row.opportunities || null, revenue: row.revenue || null, start, end,
+        ...(Array.isArray(row.reps) && row.reps.length ? { reps: Object.fromEntries(row.reps.map(r => [String(r.name || '').trim().toLowerCase(), { name: r.name, sold: r.sold, qualified: r.qualified }])) } : {}) };
     } catch (e) { ctx.log.warn('dept close rate ' + ym + ' skipped: ' + (e && e.message)); }
   }
 

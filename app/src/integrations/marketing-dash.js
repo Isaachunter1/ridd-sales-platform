@@ -264,7 +264,10 @@ function mkdOpenNoLead(title, rows, fixKey) {
 }
 // The leads behind a number: date, source label, channel, office, stage, type. No names on screen — GoHighLevel
 // is the place to open a lead; this is the list to reconcile against.
-function _mkdOpenLeads(title, rows) {
+// opts.contact (per Isaac, Dec 14 2026): the full phone and the email, so a lead can be looked up in Pest AI. The
+// synced lead data holds no contact name. Elsewhere the phone stays masked to its last four digits.
+function _mkdOpenLeads(title, rows, opts) {
+  const full = !!(opts && opts.contact), fullPhone = (p) => { const s = String(p || '').replace(/\D/g, '').slice(-10); return s.length === 10 ? '(' + s.slice(0, 3) + ') ' + s.slice(3, 6) + '-' + s.slice(6) : s; };
   const overlay = el('div', { class: 'modal-overlay' });
   const close = () => { overlay.remove(); document.removeEventListener('keydown', esc); };
   const esc = (e) => { if (e.key === 'Escape') close(); };
@@ -280,9 +283,9 @@ function _mkdOpenLeads(title, rows) {
       el('button', { class: 'text-2xl leading-none text-muted- px-1', 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { style: { maxHeight: '62vh', overflow: 'auto' } },
       el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-        el('thead', {}, el('tr', {}, th('Date'), th('Time'), th('Source (GoHighLevel)'), th('Channel'), th('Office'), th('Placed by'), th('Tag'), th('Campaign'), th('Type'), th('Phone'))),
+        el('thead', {}, el('tr', {}, th('Date'), th('Time'), th('Source (GoHighLevel)'), th('Channel'), th('Office'), th('Placed by'), th('Tag'), th('Campaign'), th('Type'), th('Phone'), full ? th('Email') : null)),
         el('tbody', {}, ...sorted.slice(0, 1500).map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-          td(l.d, 'tabular-nums'), td(l._lt || (l.t ? l.t + ' UTC' : ''), 'tabular-nums'), td(l.label), td(l.prov === 'Unmapped' ? 'Unmapped' : l.prov), td(l.market), td(l.mktBy), td(l.tag), td(l.campaign), td((l.type || '') + (l.again ? (l.type ? ' · ' : '') + 'came back' : '')), td(mask(l.p), 'tabular-nums')))))),
+          td(l.d, 'tabular-nums'), td(l._lt || (l.t ? l.t + ' UTC' : ''), 'tabular-nums'), td(l.label), td(l.prov === 'Unmapped' ? 'Unmapped' : l.prov), td(l.market), td(l.mktBy), td(l.tag), td(l.campaign), td((l.type || '') + (l.again ? (l.type ? ' · ' : '') + 'came back' : '')), td(full ? fullPhone(l.p) : mask(l.p), 'tabular-nums'), full ? td(l.e) : null))))),
     sorted.length > 1500 ? el('div', { class: 'text-[10px] mt-2', style: { color: 'var(--text-subtle)' } }, 'Showing the newest 1,500.') : null));
   document.body.append(overlay);
 }

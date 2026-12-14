@@ -3688,3 +3688,38 @@ Per Isaac ("change ROAS back a column we dont need that bar. Bring sales out and
 ## 2026-12-14 — Agency lines open their leads
 
 Per Isaac ("make those all drilldowns with tables so i can see the leads associated to each agency"). On Channel metrics, clicking Gravitate, ROR or No agency tag under Facebook opens the existing lead and booked-sale drill for that slice: the Facebook leads carrying that tag (or neither), and the Facebook sales linked to one of them. A range (year to date, full year) now carries its lead rows too, so the drill works there. Facebook only.
+
+## 2026-12-14 — Agency lines open straight to the leads, with phone and email
+
+Per Isaac ("i just need leads so you can just immediately show it but i need the lead names in pest ai"). Clicking Gravitate, ROR or No agency tag under Facebook now opens the leads table directly (no summary step). That table shows the full phone number and the email so a lead can be searched in Pest AI; every other lead table keeps the phone masked to its last four. Contact names are not shown because the Pest AI sync does not store them (`ghl_contacts` has no name column). Adding them needs a column and a sync change, not done without approval.
+
+## 2026-12-14 — Channel metrics: Close rate from Plaibook
+
+Per Isaac ("pull in close rate across channels here from Plaibook as a column"). A Close rate column on Channel metrics: sold ÷ qualified leads from Plaibook's lead-source table, which the hourly job already stores for the Calls tab (`app_settings.plaibook_calls`, `months[ym].funnel`). No server change. Plaibook's source names are read as channels by the Calls tab's existing map (`mkcMerge`, including the picks made there); a name the map does not know is left out rather than guessed, so mapping more names on the Calls tab fills this in. It is Plaibook's own source and sale attribution (first touch there), not the app's last touch, and the hover says so. A range adds its months. The "Lead → Booked" figure under each channel name is unchanged.
+
+## 2026-12-14 — Agencies stay under Facebook; each gets its spend from its Meta ad account
+
+Isaac weighed sourcing leads as the agency instead of Facebook and decided against it: that would mean re-sourcing the CRM, and the sources are finally in a good spot. The FieldRoutes source stays Facebook and the agency is the Pest AI tag. Nothing about channels changed.
+What was added: the Gravitate and ROR lines under Facebook on Channel metrics now carry spend, ROAS, cost per job and Marketing CAC %. An agency's spend = Facebook's QuickBooks spend for the month × that agency's share of the month's Meta spend by ad account (the ad-spend feed the app already loads from Windsor). Accounts, confirmed by Isaac: "RIDD Pest Control" (2264541470675485) = Gravitate, "ROR Main - RIDD Pest Control" (912204634967941) = ROR (`MKL_FB_AGENCY_ACCOUNTS`). QuickBooks stays the total; the ad accounts only decide the split. Meta spend in any other account shows on "No agency tag". Until the feed has the month, the agency lines show no spend rather than a guess.
+
+## 2026-12-14 — Rep metrics: Cost per job out, Pay ÷ revenue and Share of revenue in
+
+Per Isaac ("i dont think we need the cost per job column"). The By rep table on the Marketing dashboard drops Cost per job and adds Pay ÷ revenue (wages + incentives ÷ new revenue, blank where no wages are entered for the rep) and Share of revenue (the rep's new revenue ÷ everyone's on the table). Both come from figures already on the row.
+
+## 2026-12-14 — Rep metrics: Close rate, Attrition, Multi year %, Recurring mix %
+
+Per Isaac ("do close rate and drop pay / revenue; you can add attrition here; Multi Year %; Recurring Mix %"). The By rep table on the Marketing dashboard now reads New revenue, New sales, ACV, Wages, Incentives, Close rate, Attrition, Multi year %, Recurring mix %. Pay ÷ revenue and Share of revenue are gone.
+- **Attrition** = of the rep's new sales in the period, the share cancelled since (a cancel date, or a cancelled status, in FieldRoutes). It is not time-boxed: an older month has had longer to cancel than this month.
+- **Multi year %** = share of the rep's new sales on a term over 12 months (`agreement_length`).
+- **Recurring mix %** = share with an annual recurring value above $0 (not one-time).
+- **Close rate** = Plaibook sold ÷ qualified for the rep, added over the months in the period. The hourly Cloud Run job (`server/services/pay/jobs/plaibook-close-rates.js`) now keeps each rep's sold and qualified beside the month's team figure in `app_settings.close_rates_dept` (`months[ym].reps`); no extra Plaibook calls, the rows were already read for the team figure. The column is blank until that job is redeployed and has run. Only reps with an exact fraction are kept, as the team figure does.
+
+## 2026-12-14 — Seasonal curve CAC % now matches the Pulse tile
+
+The Seasonal curve card read 56.5% where the Pulse tile read 61.0% for the same 2027 plan. The card's marketing spend was only the dollars placed on Media calendar lines ($2,430,504); the Pulse uses the whole budget ($2,700,000). The $269,496 not yet placed was the 4.5 points. A "Left to place" row now sits under Marketing spend (shown only when there is something left, negative when a month is over budget), and Total acquisition cost and CAC % are the whole budget plus wages and incentives. Marketing spend itself is unchanged.
+
+## 2026-12-14 — The Media Plan box drives the plan: ROAS follows the spend %, Fit to budget
+
+Per Isaac ("i essentially want that media plan to be my input box that makes everything function"; "make it follow the Spend %"; "lets do 2 too").
+- **ROAS is no longer typed.** `mkpRoasOf(P)` = 1 ÷ the Marketing spend ÷ new revenue lever (45% → 2.22x). The box shows it read-only. Every reader of the plan's ROAS uses it: the Media Plan's colours, cost-per-job target and benchmark revenue for channels with no cost typed, the Channel metrics ROAS target, and the office competitions' expected revenue (media spend × ROAS). A saved `roas` is ignored when the plan has a spend percent. For the 2027 plan as it stands that moves the figure from 2.5x to 2.22x everywhere it is read.
+- **Fit to budget.** A button on the Media calendar (`mkpFitPlan`). Channel months are fixed dollars, so moving the goal or the spend percent only changed what is left to place. The button scales every channel's months so each month's channels take that month's media pool less Google Local Services, in the shares they have now, then rounds to $500 without going over. Google Local Services is left as it is. It places the whole budget: anything deliberately left unplaced is taken up. Nothing changes until it is pressed.
