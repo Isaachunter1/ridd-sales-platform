@@ -36,7 +36,8 @@ function backendFigures(repId, backend) {
   const revenue = eligible.reduce((a, s) => a + (Number(s.revenue_amount) || 0), 0);
   const subRev = typeof subscriptionRevenueOf === 'function' ? subscriptionRevenueOf(eligible) : 0;
   const prof = (state.allProfiles || []).find(p => p.id === repId) || {};
-  const cr = typeof repCloseRate === 'function' ? repCloseRate(prof) : null;   // Plaibook's close rate; null = No Close Rate (per Isaac, Nov 7)
+  const cr = typeof repBonusRate === 'function' ? repBonusRate(prof) : (typeof repCloseRate === 'function' ? repCloseRate(prof) : null);   // Plaibook's close rate, or a Loyalty rep's RevHawk save rate (Dec 14 2026); null = no rate, no bonus
+  const rateIsSave = typeof repBonusRateIsSave === 'function' && repBonusRateIsSave(prof);
   const closeRate = cr ? cr.rate : null;
   const closeBonus = (repId && cr && typeof closeRateBonusFor === 'function') ? closeRateBonusFor(closeRate, subRev, repId) : 0;
   // Chargebacks recoup what was paid upfront: the stored pay-run line when loaded (_recoup), else today's estimate.
@@ -46,7 +47,7 @@ function backendFigures(repId, backend) {
     const one = payrollRunStub(s.rep_id, [Object.assign({}, s, { audit_status: s.audit_status === 'below_minimums' ? 'below_minimums' : 'serviced' })], { id: 0, start: new Date(), label: '' });
     return a + (one.lines.length ? one.lines[0].amount : 0);
   }, 0);
-  return { eligible: eligible.length, revenue: money(revenue), multiYear: money(multiYear), renewal: money(renewal), closeRate, closeRateInfo: cr, noCloseRate: cr ? 0 : 1, closeBonus: money(closeBonus), subRev: money(subRev),
+  return { eligible: eligible.length, revenue: money(revenue), multiYear: money(multiYear), renewal: money(renewal), closeRate, closeRateInfo: cr, rateIsSave, noCloseRate: cr ? 0 : 1, closeBonus: money(closeBonus), subRev: money(subRev),
     pending: money(multiYear + renewal + closeBonus), chargebacks: money(chargebacks) };
 }
 
@@ -69,14 +70,18 @@ function payCommissionCards(repId, prof, period, x, ctx) {
       _payTile('Subscriptions', String(lines.length), money(x.revenue) + ' total revenue', undefined, 'Accounts on the stub and their contract value.'),
       _payTile('Upfront pay %', pct(x.mult == null ? 1 : x.mult), (x.pct == null ? 'no Passed Audit flags yet' : 'Passed Audit ' + pct(x.pct) + (upfrontTier ? ' · tier ' + upfrontTier : '')), undefined, 'The Passed Audit % of this period’s accounts picks the upfront tier; the tier is the share of commission that pays upfront.'),
       _payTile('Below Minimums %', lines.length ? Math.round(below.length / lines.length * 100) + '%' : '—', 'of accounts on the stub', undefined, 'Share of this period’s accounts sold under Standard pricing.'),
-      B.closeRateInfo
+      B.rateIsSave
+        ? (B.closeRateInfo
+          ? _payTile('Save rate · RevHawk', pct(B.closeRate), B.closeRateInfo.saves + ' saves / ' + B.closeRateInfo.cancels + ' cancels' + (B.closeRateInfo.window && B.closeRateInfo.window.label ? ' · ' + B.closeRateInfo.window.label : ''), undefined, 'RevHawk saves ÷ (saves + cancels) for this rep. For Loyalty it picks the backend bonus tier, the way the close rate does for Inside Sales.')
+          : _payTile('Save rate', 'No save rate', 'nothing from RevHawk for this window · no bonus', '#DC2626', 'RevHawk has no saves or cancels on record for this rep in the backend window, so the bonus does not pay.'))
+        : B.closeRateInfo
         ? _payTile('Close rate · Plaibook', pct(B.closeRate), B.closeRateInfo.sold + ' sold / ' + B.closeRateInfo.qualified + ' qualified' + (B.closeRateInfo.window && B.closeRateInfo.window.label ? ' · ' + B.closeRateInfo.window.label : ''), undefined, 'Plaibook’s Sales team page close rate for this rep (sold ÷ qualified) — picks the close-rate bonus tier paid at the backend lock.')
         : _payTile('Close rate', 'No Close Rate', 'no seat in Plaibook · no close-rate bonus', '#DC2626', 'This rep has no seat in Plaibook, so there is no close rate to read and the close-rate bonus does not pay. Configurations → Commission rules → Close rates.'));
   const backendGrid = ctx.part === 'upfront' ? null : _payGrid(
       _payTile('Eligible subscriptions', String(B.eligible), money(B.revenue) + ' eligible revenue', undefined, 'Paid upfront, waiting on the backend lock (4 paid invoices); chargebacks left out.'),
       _payTile('Est. multi-year pay', money(B.multiYear), '18 / 24-month plans', undefined, 'Backend on 18- and 24-month plans at the multi-year rates.'),
       _payTile('Est. renewal pay', money(B.renewal), 'renewal-source plans', undefined, 'Backend on renewals at the renewal backend rate.'),
-      _payTile('Est. close rate % pay', money(B.closeBonus), B.closeRateInfo ? 'on ' + money(B.subRev) + ' subscription revenue' : 'No Close Rate — nothing pays', B.closeRateInfo ? undefined : '#DC2626', 'Close-rate bonus tier × the subscription revenue (12/18/24-month + PIF base plans) of the accounts waiting to lock.'),
+      _payTile(B.rateIsSave ? 'Est. save rate % pay' : 'Est. close rate % pay', money(B.closeBonus), B.closeRateInfo ? 'on ' + money(B.subRev) + ' subscription revenue' : (B.rateIsSave ? 'No save rate — nothing pays' : 'No Close Rate — nothing pays'), B.closeRateInfo ? undefined : '#DC2626', 'Close-rate bonus tier × the subscription revenue (12/18/24-month + PIF base plans) of the accounts waiting to lock.'),
       _payTile('Pending backend pay', money(B.pending), 'multi-year + renewal + close rate', '#3E5A3A', 'What the ' + (typeof backendCadenceWord === 'function' ? backendCadenceWord() : 'quarterly') + ' backend run would pay if every waiting account locked today.'),
       _payTile('Chargebacks', money(B.chargebacks), (ctx.backend || []).filter(s => s.lock_status === 'chargeback').length + ' to recoup', B.chargebacks ? '#DC2626' : undefined, 'Upfront pay to recoup on accounts marked Chargeback, taken off the next backend run.'),
       ctx.backendPaidYear != null ? _payTile('Backend paid · ' + ctx.year, money(ctx.backendPaidYear), (typeof backendCadenceWord === 'function' ? backendCadenceWord() : 'quarterly') + ' runs this year') : null);

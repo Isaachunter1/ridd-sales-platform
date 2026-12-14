@@ -3604,3 +3604,13 @@ From Isaac's answers on the sheet-vs-app differences.
 - **One-time service = half the rep's upfront %, no backend** (per Isaac: "i like doing reps upfront rate is half"). Same shape as commercial; `one_time_multiplier` (default 50). Replaces the upfront % less 2 points. The Commission Calculator's OTS modifier was changed to match on both pay tabs.
 - **An add-on sold with a new account is part of the sale** (per Isaac: "an add on with a new account is upfront commission, not add on commission"). `addonLineIsPlan` no longer needs a renewal source: any item on the plan the day it was sold, or before, is plan revenue. It pays the rep's upfront rate and counts toward the backend with the rest of the sale, as a row on the sheet does. An item added on a later day pays the add-on rate. This replaces the Oct 2026 handling where add-ons sold with the account paid the add-on rate upfront only.
 - Files: `app/src/pay/commission-rates.js`, `app/src/pay/pay.js` (the stub's OTS Modifier row), `app/test/office-pay-rules.test.js` (+1, one rewritten).
+
+## 2026-12-14 — Loyalty reps: the backend bonus reads the save rate
+
+Per Isaac: "for loyalty reps, lets pay out their backend on save rate instead of close rate. Same metrics. > 50% is 2%. 60% is 3%. Pull this automatically from revhawk".
+
+- A Loyalty rep's bonus tier is picked by their RevHawk save rate (saves ÷ (saves + cancels), the scorecard's number, from `app_settings.save_rates`, which the save job already refreshes). Everyone else keeps the Plaibook close rate. A Loyalty rep never falls back to a close rate; nothing on record for the window means no rate and no bonus.
+- Tiers are the existing close-rate tiers (50% → 2%, 60% → 3%), paid on the same revenue as before: the non-renewal subscription revenue of the accounts that locked. Renewals stay a flat 2%.
+- Window: the months the backend run covers. This quarter to date until the backend goes monthly on Jan 1 2027, then the last full month. Saves and cancels are added across the months and then divided.
+- ASSUMPTION to confirm: "> 50%" is read as the existing tier, which starts AT 50%.
+- `app/src/pay/close-rates.js` (`repSaveRate`, `repBonusRate`; `repCloseRateValue`, which every pay path calls, now goes through it), labels in `pay-cards.js`, `pay-live.js`, `sales-queue.js`. Tests: `app/test/bonus-rate.test.js` (4).

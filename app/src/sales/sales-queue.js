@@ -2658,7 +2658,7 @@ function payrollRunStub(repId, sales, period, backendSales) {
     const rate = typeof repCloseRateValue === 'function' ? repCloseRateValue(prof) : null;   // Plaibook's close rate; null = No Close Rate → $0 (per Isaac, Nov 7)
     const subRev = subscriptionRevenueOf(lockedB);
     const tierPct = typeof closeRateTierPct === 'function' ? closeRateTierPct(rate, effectivePaySettings(repId)) : null;
-    closeBonus = { rate, subRev: Math.round(subRev * 100) / 100, tierPct, amount: Math.round(closeRateBonusFor(rate, subRev, repId) * 100) / 100 };
+    closeBonus = { rate, isSave: typeof repBonusRateIsSave === 'function' && repBonusRateIsSave(prof), subRev: Math.round(subRev * 100) / 100, tierPct, amount: Math.round(closeRateBonusFor(rate, subRev, repId) * 100) / 100 };
   }
   const backendPay = backendLines.reduce((a, l) => a + l.amount, 0) + (closeBonus ? closeBonus.amount : 0);
   const total = salesPay + backendPay + extras.reduce((a, x) => a + x[1], 0);
@@ -2749,8 +2749,8 @@ function paystubPdfBytes(x, period, saleById) {
       y += ROW; line(M, y, W - M, y, LINE, 0.4);
     }
     if (x.closeBonus) {
-      text('Close rate bonus', C.cust, y + 12, 8.5, 'F4');
-      text((x.closeBonus.rate == null ? 'No Close Rate (not in Plaibook)' : Math.round(x.closeBonus.rate * 100) + '% close rate') + ' -> ' + (x.closeBonus.tierPct == null ? '-' : x.closeBonus.tierPct + '%') + ' of subscription revenue', C.plan, y + 12, 8.5, 'F3', MUTED);
+      text(x.closeBonus.isSave ? 'Save rate bonus' : 'Close rate bonus', C.cust, y + 12, 8.5, 'F4');
+      text((x.closeBonus.isSave ? (x.closeBonus.rate == null ? 'No save rate (nothing from RevHawk)' : Math.round(x.closeBonus.rate * 100) + '% save rate') : x.closeBonus.rate == null ? 'No Close Rate (not in Plaibook)' : Math.round(x.closeBonus.rate * 100) + '% close rate') + ' -> ' + (x.closeBonus.tierPct == null ? '-' : x.closeBonus.tierPct + '%') + ' of subscription revenue', C.plan, y + 12, 8.5, 'F3', MUTED);
       text(money(x.closeBonus.subRev), C.rev, y + 12, 8.5, 'F3', INK, true);
       text(money(x.closeBonus.amount), C.pay, y + 12, 8.5, 'F4', INK, true);
       y += ROW; line(M, y, W - M, y, LINE, 0.4);
@@ -2881,8 +2881,8 @@ function payStubCard(x, period, saleById, opts = {}) {
               td(''),
               td(money(l.amount), 1, { fontWeight: '700', color: l.amount < 0 ? '#DC2626' : 'var(--text)' }), ...blank()); }),
             x.closeBonus ? el('tr', { class: 'border-t border-' },
-              td(el('div', {}, el('div', { style: { fontWeight: '700' } }, 'Close rate bonus'),
-                el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', whiteSpace: 'normal' } }, (x.closeBonus.rate == null ? 'No Close Rate (no Plaibook seat)' : Math.round(x.closeBonus.rate * 100) + '% close rate \u00b7 Plaibook') + ' \u2192 ' + (x.closeBonus.tierPct == null ? '\u2014' : x.closeBonus.tierPct + '%') + ' of locked subscription revenue'))),
+              td(el('div', {}, el('div', { style: { fontWeight: '700' } }, x.closeBonus.isSave ? 'Save rate bonus' : 'Close rate bonus'),
+                el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', whiteSpace: 'normal' } }, (x.closeBonus.isSave ? (x.closeBonus.rate == null ? 'No save rate (nothing from RevHawk)' : Math.round(x.closeBonus.rate * 100) + '% save rate \u00b7 RevHawk') : x.closeBonus.rate == null ? 'No Close Rate (no Plaibook seat)' : Math.round(x.closeBonus.rate * 100) + '% close rate \u00b7 Plaibook') + ' \u2192 ' + (x.closeBonus.tierPct == null ? '\u2014' : x.closeBonus.tierPct + '%') + ' of locked subscription revenue'))),
               td(''), td(''), td(''), td(money(x.closeBonus.subRev), 1), td(''), td(''), td(money(x.closeBonus.amount), 1, { fontWeight: '700' }), ...blank()) : null,
             el('tr', { class: 'border-t', style: { borderColor: 'var(--text)' } }, td('Backend pay', 0, { fontWeight: '700' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.backendPay), 1, { fontWeight: '800', color: x.backendPay < 0 ? '#DC2626' : 'var(--text)' }), ...blank()),
           ] : []),
