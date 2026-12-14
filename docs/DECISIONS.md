@@ -3763,3 +3763,7 @@ Rows: Wages · Incentives budget (the Incentives percent of each month's goal) �
 ## 2026-12-14 — Office Staff dashboard: one competition card for admins, with a department dropdown
 
 Per Isaac ("for admins instead of displaying both departments for office staff, lets do a dropdown ... above the dropdown for the comp selector, a department selector"). An admin now sees one live-competition card instead of one per department. A department dropdown (Inside Sales / Loyalty) sits in the card's corner above the competition dropdown; the pick is remembered on the device (`ridd_dash_dept`). If the picked department has nothing running, the other department's card shows. The department name beside the LIVE pill is gone, since the dropdown says it. Reps are unchanged: their own department's card, no department dropdown.
+
+## 2026-12-14 — TV board: an add-on with no source is not flagged
+
+Per Isaac ("add ons dont need a source"). On the TV board's sales feed an add-on sale with no source no longer shows the red NO SOURCE tag (the cell is empty), and in the by-source list those add-ons sit under "Add-on" instead of the red "No source" line. New sales and renewals with no source are still flagged.

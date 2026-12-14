@@ -392,7 +392,8 @@ function openTvBoard() {
     // source"): every sale in the window under its own source name, renewal sources marked. No source is merged or renamed here.
     // A sale with no source is flagged red (per Isaac, Dec 9: "we shouldnt have any as no source").
     const srcAgg = new Map();
-    rows.forEach(s => { const n = String(sourceOf(s) || '').trim() || 'No source'; if (!srcAgg.has(n)) srcAgg.set(n, { name: n, revenue: 0, count: 0, ren: isRenewal(s), bad: n === 'No source', sales: [] }); const g = srcAgg.get(n); g.revenue += Number(s.revenue_amount) || 0; g.count++; g.sales.push(s); });
+    rows.forEach(s => { const n = String(sourceOf(s) || '').trim() || (isAddOnSale(s) ? 'Add-on' : 'No source');   // an add-on with no source is not a missing source (per Isaac, Dec 14 2026)
+      if (!srcAgg.has(n)) srcAgg.set(n, { name: n, revenue: 0, count: 0, ren: isRenewal(s), bad: n === 'No source', sales: [] }); const g = srcAgg.get(n); g.revenue += Number(s.revenue_amount) || 0; g.count++; g.sales.push(s); });
     const sources = [...srcAgg.values()].sort((a, b) => b.revenue - a.revenue);
     const latest = [...rows].sort((a, b) => saleKey(b) - saleKey(a));   // newest sale first — by the CRM's clock, not sync order
     const goal = goalFor(range);
@@ -741,6 +742,7 @@ function openTvBoard() {
                 cell('8', 1, sep()),
                 // No source reads NO SOURCE in red, like an unassigned add-on (per Isaac, Dec 9).
                 cell('9', 1, src ? el('span', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, letterSpacing: '.04em' } }, src)
+                  : s.sale_kind === 'upsell' ? el('span', { 'data-tv-addon-nosource': '1' }, '')   // an add-on needs no source (per Isaac, Dec 14 2026)
                   : el('span', { 'data-tv-nosource': '1', title: 'This sale has no source on it', style: { fontFamily: MONO, fontSize: '11px', fontWeight: '700', color: BAND.red, letterSpacing: '.08em' } }, 'NO SOURCE')),
                 cell('1 / 4', 2, at ? when(at) : '—', small),
                 null);   // (add-ons moved inline with the service, per Isaac, Oct 15)
