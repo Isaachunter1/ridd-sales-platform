@@ -3735,3 +3735,7 @@ Isaac: renaming the agency's fixed cost to "ROR/Incline" "keeps changing back". 
 ## 2026-12-14 — Media calendar: remove button after the name; Google Local Services can be removed
 
 Per Isaac ("google local services can also have an x. I also dont love having this next to the arrow"). The × now sits after the line's name, at the far side of the cell from the move arrows. Google Local Services has one too: removing it sets `lsaOff` on the plan, which hides its line and counts it as $0 (its dollars go to Left to place). Its monthly dollars are kept, so picking Google Local Services in "Pick a channel" puts the line back as it was.
+
+## 2026-12-14 — Pulse gains Booked jobs; the ROAS box leaves the Media Plan
+
+Per Isaac ("Since we have ROAS up above you can get rid of ROAS in the media plan. On the Pulse, add the amount of booked jobs we should complete"). The Media Plan box no longer shows ROAS (the Pulse tile does; it still follows the spend percent). The Pulse has a Booked jobs tile after New revenue: the new-revenue goal ÷ the contract value for the year, and once the year has started the actual new sales under it, paced against the jobs needed to date.

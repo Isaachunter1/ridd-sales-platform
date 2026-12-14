@@ -608,7 +608,7 @@ function mktgPlanView() {
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
       lever('New-revenue target', inp('target', fmt.usd0(P.target), (v) => edit(n => { n.target = v; }), 110), pa(PA && PA.rev, fmt.usd0) + paPart, 'Office Staff new sales, contract value'),
       // (Fixed costs / month removed per Isaac, Dec 9 — the fixed lines and their total are in the Media calendar.)
-      lever('ROAS', el('span', { 'data-mp-roas': roas.toFixed(2), class: 'text-[13px] tabular-nums font-black', title: 'Follows Marketing spend \u00f7 new revenue: 1 \u00f7 ' + pct(Number(P.ratio) || 0, 1), style: { display: 'inline-block', padding: '4px 0' } }, roas.toFixed(2) + 'x'), pa(PA && PA.roas, (v) => v.toFixed(2) + 'x'), 'For channels with no cost typed'),
+      // (The ROAS box is gone, per Isaac, Dec 14 2026: it is on the Pulse above. It still follows the spend percent: mkpRoasOf.)
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), pa(PA && PA.acv, fmt.usd0), int(sum(C.subs)) + ' new subscriptions needed'),
       lever('Lead → Booked', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), pa(PA && PA.close, pct1), int(sum(C.leads)) + ' leads needed'),
       lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), pa(PA && PA.ratio, pct1), 'Fixed + variable. Budget ' + usd(C.budget)),
@@ -1534,6 +1534,10 @@ function mktgPlanView() {
     const tiles = el('div', { class: 'flex gap-3 flex-wrap' },
       tile(started ? 'Projected new revenue' : 'New revenue', usd(sum(C.goal)), 'the goal for ' + year, undefined,
         act(usd(R), goalTD > 0 ? toneOf(R / goalTD, true) : undefined, goalTD > 0 ? pct(R / goalTD, 0) + ' of pace · ' + usd(goalTD) + ' goal to date' : 'no goal to date')),
+      // Booked jobs the goal needs (per Isaac, Dec 14 2026: "add the amount of booked jobs we should complete"): the
+      // new-revenue goal \u00f7 the contract value. Actual = new sales (initial scheduled or done), paced against the goal to date.
+      (() => { const jobsTD = toDate(C.subs); return tile(started ? 'Projected booked jobs' : 'Booked jobs', eSales > 0 ? int(eSales) : '\u2014', 'the goal ' + usd(eRev) + ' \u00f7 the ' + usd(Number(P.acv) || 0) + ' contract value', undefined,
+        act(int(V), jobsTD > 0 ? toneOf(V / jobsTD, true) : undefined, jobsTD > 0 ? pct(V / jobsTD, 0) + ' of pace \u00b7 ' + int(jobsTD) + ' needed to date' : 'none needed to date')); })(),
       tile(started ? 'Projected marketing spend' : 'Marketing spend', usd(eSpend), 'planned for ' + year + (Math.abs(eLoose) >= 1 ? ' \u00b7 ' + usd(Math.abs(eLoose)) + (eLoose > 0 ? ' of it is not on a channel yet' : ' more than this is placed on channels') : ''), undefined,
         act(hasS ? usd(S) : '—', hasS && budTD > 0 ? toneOf(S / budTD, false) || G : undefined, hasS ? (budTD > 0 ? pct(S / budTD, 0) + ' of pace · ' + usd(budTD) + ' planned to date' + aheadNote : 'nothing planned to date') : 'QuickBooks spend isn’t loaded')),
       // ROAS = new revenue ÷ marketing spend. CAC % and cost per job share one tile: both are (marketing + wages +
