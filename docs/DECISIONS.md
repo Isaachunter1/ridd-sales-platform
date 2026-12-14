@@ -3688,3 +3688,7 @@ Per Isaac ("change ROAS back a column we dont need that bar. Bring sales out and
 ## 2026-12-14 — Agency lines open their leads
 
 Per Isaac ("make those all drilldowns with tables so i can see the leads associated to each agency"). On Channel metrics, clicking Gravitate, ROR or No agency tag under Facebook opens the existing lead and booked-sale drill for that slice: the Facebook leads carrying that tag (or neither), and the Facebook sales linked to one of them. A range (year to date, full year) now carries its lead rows too, so the drill works there. Facebook only.
+
+## 2026-12-14 — Agency lines open straight to the leads, with phone and email
+
+Per Isaac ("i just need leads so you can just immediately show it but i need the lead names in pest ai"). Clicking Gravitate, ROR or No agency tag under Facebook now opens the leads table directly (no summary step). That table shows the full phone number and the email so a lead can be searched in Pest AI; every other lead table keeps the phone masked to its last four. Contact names are not shown because the Pest AI sync does not store them (`ghl_contacts` has no name column). Adding them needs a column and a sync change, not done without approval.

@@ -300,10 +300,10 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     const rest = { leads: Math.max(0, (r.c.leads || 0) - tg.leads), s: Math.max(0, (r.c.s || 0) - tg.s), cv: Math.max(0, (r.c.cv || 0) - tg.cv) };
     // Each agency line opens its own leads and booked sales (per Isaac, Dec 14 2026: "make those all drilldowns with
     // tables so i can see the leads associated to each agency"). g = the tag, or '' for the leads and sales with neither.
-    const openAg = (name, g) => { if (typeof _mkdOpenCell !== 'function' || typeof _mkdLeadsOf !== 'function') return;
+    const openAg = (name, g) => { if (typeof _mkdOpenLeads !== 'function' || typeof _mkdLeadsOf !== 'function') return;
       const leads = _mkdLeadsOf(D, null, r.k).filter(l => g ? l.tag === g : !ag[l.tag || '']), sales = _mkdSalesOf(D, null, r.k).filter(s => { const t = (s._mklLead && s._mklLead.tag) || ''; return g ? t === g : !ag[t]; });
-      _mkdOpenCell(r.k + ' \u00b7 ' + name + ' \u00b7 ' + (isRange ? rangeLbl : lbl), { leads: leads.length, leadRows: leads, sales, cv: sales.reduce((t, s) => t + (Number(s.subscription_contract_value) || 0), 0) }, D); };
-    const one = (name, a, tip, g) => el('tr', { 'data-cm-agency': name, class: 'cursor-pointer transition hover:brightness-95', title: 'Open the leads and booked sales', onclick: () => openAg(name, g), style: { borderTop: '1px dotted var(--border)' } },
+      void sales; _mkdOpenLeads(r.k + ' \u00b7 ' + name + ' \u00b7 ' + (isRange ? rangeLbl : lbl), leads, { contact: true }); };   // straight to the leads (per Isaac, Dec 14 2026: "i just need leads so you can just immediately show it")
+    const one = (name, a, tip, g) => el('tr', { 'data-cm-agency': name, class: 'cursor-pointer transition hover:brightness-95', title: 'Open the leads', onclick: () => openAg(name, g), style: { borderTop: '1px dotted var(--border)' } },
       el('td', { class: 'px-3 py-1.5 whitespace-nowrap align-top font-semibold', title: tip, style: { paddingLeft: '28px', color: 'var(--text-muted)' } }, name,
         sub(fmt.int(a.leads) + ' leads' + (a.leads > 0 ? ' \u00b7 ' + (a.s / a.leads * 100).toFixed(0) + '% Lead \u2192 Booked' : ''))),
       isRange ? null : tdR('\u2014'), tdR('\u2014'),
