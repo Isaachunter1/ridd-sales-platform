@@ -3701,3 +3701,7 @@ Per Isaac ("pull in close rate across channels here from Plaibook as a column").
 
 Isaac weighed sourcing leads as the agency instead of Facebook and decided against it: that would mean re-sourcing the CRM, and the sources are finally in a good spot. The FieldRoutes source stays Facebook and the agency is the Pest AI tag. Nothing about channels changed.
 What was added: the Gravitate and ROR lines under Facebook on Channel metrics now carry spend, ROAS, cost per job and Marketing CAC %. An agency's spend = Facebook's QuickBooks spend for the month × that agency's share of the month's Meta spend by ad account (the ad-spend feed the app already loads from Windsor). Accounts, confirmed by Isaac: "RIDD Pest Control" (2264541470675485) = Gravitate, "ROR Main - RIDD Pest Control" (912204634967941) = ROR (`MKL_FB_AGENCY_ACCOUNTS`). QuickBooks stays the total; the ad accounts only decide the split. Meta spend in any other account shows on "No agency tag". Until the feed has the month, the agency lines show no spend rather than a guess.
+
+## 2026-12-14 — Rep metrics: Cost per job out, Pay ÷ revenue and Share of revenue in
+
+Per Isaac ("i dont think we need the cost per job column"). The By rep table on the Marketing dashboard drops Cost per job and adds Pay ÷ revenue (wages + incentives ÷ new revenue, blank where no wages are entered for the rep) and Share of revenue (the rep's new revenue ÷ everyone's on the table). Both come from figures already on the row.

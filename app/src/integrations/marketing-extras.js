@@ -560,7 +560,11 @@ function mkxSummaryCard(ym, cur, RNG) {
   const usd = (v) => fmt.usd0(v), int = (v) => fmt.int(v), p1 = (v) => (v * 100).toFixed(1) + '%';
   const sp = (c) => hasSpend ? (c.spend || 0) : 0;
   const cols = by === 'rep'
-    ? (typeof MKL_GRID_METRICS !== 'undefined' ? MKL_GRID_METRICS : []).filter(x => (x.in || '').split(' ').includes('rep')).map(x => [x.k === 'cac' ? 'Cost per job' : x.label, x.get, x.fmt, x.tip])
+    ? (typeof MKL_GRID_METRICS !== 'undefined' ? MKL_GRID_METRICS : []).filter(x => (x.in || '').split(' ').includes('rep') && x.k !== 'cac').map(x => [x.label, x.get, x.fmt, x.tip])
+      // Cost per job is off the rep table (per Isaac, Dec 14 2026). In its place: what the rep costs against what they
+      // sell, and their share of the period's new revenue.
+      .concat([['Pay \u00f7 revenue', (c) => c.cv > 0 && ((c.wages || 0) + (c.inc || 0)) > 0 ? ((c.wages || 0) + (c.inc || 0)) / c.cv : null, (v) => (v * 100).toFixed(1) + '%', 'Wages + incentives \u00f7 new revenue. Blank where no wages are entered for the rep on the Spend tab'],
+        ['Share of revenue', (c) => total && total.cv > 0 && c.cv > 0 ? c.cv / total.cv : null, (v) => (v * 100).toFixed(1) + '%', 'This rep\u2019s new revenue \u00f7 everyone\u2019s on this table']])
     : [['Spend', (c) => sp(c) || null, usd, 'QuickBooks marketing spend'], ['New revenue', (c) => c.cv || null, usd, 'Contract value of the bookings'], ['ROAS', (c) => sp(c) > 0 && c.cv > 0 ? c.cv / sp(c) : null, (v) => v.toFixed(2) + 'x', 'New revenue \u00f7 spend'],
        ['Leads', (c) => c.leads || null, int, 'Pest AI leads'], ['Bookings', (c) => c.s || null, int, 'New sales with the initial appointment scheduled or done'],
        ['CAC $', (c) => sp(c) > 0 && c.s > 0 ? sp(c) / c.s : null, usd, 'Spend \u00f7 bookings'],
