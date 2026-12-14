@@ -3705,3 +3705,11 @@ What was added: the Gravitate and ROR lines under Facebook on Channel metrics no
 ## 2026-12-14 — Rep metrics: Cost per job out, Pay ÷ revenue and Share of revenue in
 
 Per Isaac ("i dont think we need the cost per job column"). The By rep table on the Marketing dashboard drops Cost per job and adds Pay ÷ revenue (wages + incentives ÷ new revenue, blank where no wages are entered for the rep) and Share of revenue (the rep's new revenue ÷ everyone's on the table). Both come from figures already on the row.
+
+## 2026-12-14 — Rep metrics: Close rate, Attrition, Multi year %, Recurring mix %
+
+Per Isaac ("do close rate and drop pay / revenue; you can add attrition here; Multi Year %; Recurring Mix %"). The By rep table on the Marketing dashboard now reads New revenue, New sales, ACV, Wages, Incentives, Close rate, Attrition, Multi year %, Recurring mix %. Pay ÷ revenue and Share of revenue are gone.
+- **Attrition** = of the rep's new sales in the period, the share cancelled since (a cancel date, or a cancelled status, in FieldRoutes). It is not time-boxed: an older month has had longer to cancel than this month.
+- **Multi year %** = share of the rep's new sales on a term over 12 months (`agreement_length`).
+- **Recurring mix %** = share with an annual recurring value above $0 (not one-time).
+- **Close rate** = Plaibook sold ÷ qualified for the rep, added over the months in the period. The hourly Cloud Run job (`server/services/pay/jobs/plaibook-close-rates.js`) now keeps each rep's sold and qualified beside the month's team figure in `app_settings.close_rates_dept` (`months[ym].reps`); no extra Plaibook calls, the rows were already read for the team figure. The column is blank until that job is redeployed and has run. Only reps with an exact fraction are kept, as the team figure does.

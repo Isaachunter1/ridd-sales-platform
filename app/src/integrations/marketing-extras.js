@@ -544,7 +544,7 @@ function mkxSummaryCard(ym, cur, RNG) {
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const skip = (k) => /^(Unspecified|No branch|Unmapped GHL source|No rep)$/.test(k);
   const totOf = (X) => ({ spend: X.hasSpend ? (X.spend || 0) : 0, leads: X.leads || 0, s: X.s || 0, svc: X.svc || 0, cv: X.cv || 0, labor: X.labor || 0, wages: X.wages || 0, inc: X.incentives || 0 });
-  const add = (t, c) => { for (const k of ['spend', 'leads', 's', 'svc', 'cv', 'labor', 'wages', 'inc']) t[k] = (t[k] || 0) + (c[k] || 0); return t; };
+  const add = (t, c) => { for (const k of ['spend', 'leads', 's', 'svc', 'cv', 'labor', 'wages', 'inc', 'cx', 'my', 'rec', 'crS', 'crQ']) t[k] = (t[k] || 0) + (c[k] || 0); return t; };
   let rows = [], total = null, hasSpend = !!D.hasSpend;
   if (by === 'month') {
     const Ms = MON.map((_, i) => { const k = year + '-' + String(i + 1).padStart(2, '0'); let X = null; try { X = mklMonth(k); } catch (e) { X = null; } return { k, X }; });
@@ -555,16 +555,31 @@ function mkxSummaryCard(ym, cur, RNG) {
     const src = by === 'br' ? D.br : by === 'rep' ? D.rep : D.ch;
     rows = Object.keys(src || {}).filter(k => !skip(k) && (by !== 'ch' || _mkxShown(k)) && ((src[k].spend || 0) || (src[k].leads || 0) || (src[k].s || 0)))
       .sort((a, b) => (src[b].cv || 0) - (src[a].cv || 0) || a.localeCompare(b)).map(k => ({ n: by === 'br' && typeof _mktgTC === 'function' ? _mktgTC(k) : k, c: src[k] }));
+    // By rep (per Isaac, Dec 14 2026: "do close rate ... add attrition here, Multi Year %, Recurring Mix %"). From the
+    // rep's own new sales in the period: cx = cancelled since, my = sold on a term over 12 months, rec = recurring
+    // (annual recurring value above $0). Close rate is Plaibook's sold and qualified for the rep, month by month
+    // (app_settings.close_rates_dept \u2192 months[ym].reps), added up over the period.
+    if (by === 'rep') { const norm = (n) => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+      const ex = new Map(), at = (n) => { const k = norm(n); let o = ex.get(k); if (!o) { o = { cx: 0, my: 0, rec: 0, crS: 0, crQ: 0 }; ex.set(k, o); } return o; };
+      for (const r of (D.sales || [])) { const nm = String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : String(r.sold_by).trim()) : 'No rep', o = at(nm);
+        if (r.subscription_date_canceled || /cancel/i.test(String(r.subscription_status || ''))) o.cx++;
+        if ((Number(r.agreement_length) || 0) > 12) o.my++;
+        if ((Number(r.annual_recurring_value) || 0) > 0) o.rec++; }
+      const CR = typeof _closeRatesDeptStore === 'function' ? _closeRatesDeptStore() : null;
+      const months = D.range ? Array.from({ length: mi + 1 }, (_, i) => year + '-' + String(i + 1).padStart(2, '0')) : [ym];
+      for (const m of months) { const reps = CR && CR.months && CR.months[m] && CR.months[m].reps; if (!reps) continue; for (const k in reps) { const o = at(reps[k].name || k); o.crS += Number(reps[k].sold) || 0; o.crQ += Number(reps[k].qualified) || 0; } }
+      rows = rows.map(r => ({ n: r.n, c: Object.assign({}, r.c, ex.get(norm(r.n)) || {}) })); }
     total = by === 'rep' ? rows.reduce((t, r) => add(t, r.c), {}) : totOf(D);
   }
   const usd = (v) => fmt.usd0(v), int = (v) => fmt.int(v), p1 = (v) => (v * 100).toFixed(1) + '%';
   const sp = (c) => hasSpend ? (c.spend || 0) : 0;
   const cols = by === 'rep'
     ? (typeof MKL_GRID_METRICS !== 'undefined' ? MKL_GRID_METRICS : []).filter(x => (x.in || '').split(' ').includes('rep') && x.k !== 'cac').map(x => [x.label, x.get, x.fmt, x.tip])
-      // Cost per job is off the rep table (per Isaac, Dec 14 2026). In its place: what the rep costs against what they
-      // sell, and their share of the period's new revenue.
-      .concat([['Pay \u00f7 revenue', (c) => c.cv > 0 && ((c.wages || 0) + (c.inc || 0)) > 0 ? ((c.wages || 0) + (c.inc || 0)) / c.cv : null, (v) => (v * 100).toFixed(1) + '%', 'Wages + incentives \u00f7 new revenue. Blank where no wages are entered for the rep on the Spend tab'],
-        ['Share of revenue', (c) => total && total.cv > 0 && c.cv > 0 ? c.cv / total.cv : null, (v) => (v * 100).toFixed(1) + '%', 'This rep\u2019s new revenue \u00f7 everyone\u2019s on this table']])
+      // Cost per job is off the rep table (per Isaac, Dec 14 2026); Pay \u00f7 revenue and Share of revenue came off the same day.
+      .concat([['Close rate', (c) => c.crQ > 0 ? c.crS / c.crQ : null, (v) => (v * 100).toFixed(1) + '%', 'Plaibook: sold \u00f7 qualified leads for the rep over the period'],
+        ['Attrition', (c) => c.s > 0 ? (c.cx || 0) / c.s : null, (v) => (v * 100).toFixed(1) + '%', 'Of the rep\u2019s new sales in the period, the share cancelled since'],
+        ['Multi year %', (c) => c.s > 0 ? (c.my || 0) / c.s : null, (v) => (v * 100).toFixed(1) + '%', 'Share of the rep\u2019s new sales on a term longer than 12 months'],
+        ['Recurring mix %', (c) => c.s > 0 ? (c.rec || 0) / c.s : null, (v) => (v * 100).toFixed(1) + '%', 'Share of the rep\u2019s new sales that are recurring (not one-time)']])
     : [['Spend', (c) => sp(c) || null, usd, 'QuickBooks marketing spend'], ['New revenue', (c) => c.cv || null, usd, 'Contract value of the bookings'], ['ROAS', (c) => sp(c) > 0 && c.cv > 0 ? c.cv / sp(c) : null, (v) => v.toFixed(2) + 'x', 'New revenue \u00f7 spend'],
        ['Leads', (c) => c.leads || null, int, 'Pest AI leads'], ['Bookings', (c) => c.s || null, int, 'New sales with the initial appointment scheduled or done'],
        ['CAC $', (c) => sp(c) > 0 && c.s > 0 ? sp(c) / c.s : null, usd, 'Spend \u00f7 bookings'],
