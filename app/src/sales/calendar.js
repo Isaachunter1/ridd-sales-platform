@@ -35,8 +35,8 @@ function viewCalendar() {
   if (state._calSettingsOpen && isAdmin && typeof viewCalendarSettings === 'function') return viewCalendarSettings();
   return el('div', { class: 'flex flex-col gap-5 w-full' },
 
-    // ── Toolbar ──
-    el('div', { class: 'flex items-center gap-2 flex-wrap' },
+    // ── Toolbar ── (on a phone the cal-toolbar class lays it out as rows of two: see app.css, Dec 14 2026)
+    el('div', { class: 'cal-toolbar flex items-center gap-2 flex-wrap' },
       // Department selector — scopes everything below it
       el('select', {
         class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
@@ -84,9 +84,9 @@ function viewCalendar() {
           onclick: () => { state.calendarAnchor = isoDate(shiftAnchor(anchor, state.calendarView, 1)); mountApp(); },
         }, '›'),
       ),
-      el('div', { class: 'text-sm font-semibold ml-2', style: { color: 'var(--text)' } },
+      el('div', { class: 'cal-toolbar-label text-sm font-semibold ml-2', style: { color: 'var(--text)' } },
         calendarWindowLabel(anchor, state.calendarView)),
-      el('div', { class: 'flex-1' }),
+      el('div', { class: 'cal-toolbar-gap flex-1' }),
       // (Min / shift input removed per Isaac, Oct 13; the coverage floor is off — see calendarMinReps.)
       isAdmin && el('button', {
         class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
@@ -207,7 +207,56 @@ function layoutSlots(slots) {
   return laid;
 }
 
+// ── Week on a phone (per Isaac, Dec 14 2026: "any way we can get a better view here on calendar to fit better?") ──
+// Seven day columns on a 390px screen left each shift a sliver two letters wide. Here the week is a strip of seven
+// days and the day picked is listed under it: one block per shift with its hours and every rep on it by name. A tap
+// on a block opens the same shift box the grid opens; the day's heading opens the full day. Same shifts, same rules
+// (shiftSlotsForDate / assignmentsForSlot), nothing recomputed.
+function renderWeekPhone(anchor, today, meId, repById) {
+  const isAdmin = calendarCanManage(state.profile?.role);
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(anchor); d.setDate(anchor.getDate() + i); return d; });
+  const isos = days.map(d => isoDate(d)), todayIso = isoDate(today);
+  const sel = isos.includes(state._calPhDay) ? state._calPhDay : isos.includes(todayIso) ? todayIso : isos[0];
+  const repsOn = (iso) => { const ids = new Set(); shiftSlotsForDate(iso).forEach(sl => assignmentsForSlot(iso, sl.slot_id).forEach(a => ids.add(a.rep_id))); return ids.size; };
+  const strip = el('div', { 'data-cal-strip': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: '4px', padding: '10px' } },
+    ...days.map((d, i) => { const iso = isos[i], on = iso === sel, isT = iso === todayIso, n = repsOn(iso);
+      return el('button', { type: 'button', 'data-cal-day': iso, 'aria-pressed': on ? 'true' : 'false',
+        style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '6px 0', minHeight: '58px', borderRadius: 'var(--r-ctl)', cursor: 'pointer',
+          border: '1px solid ' + (on ? 'var(--text)' : isT ? 'var(--accent)' : 'var(--border)'), background: on ? 'var(--text)' : 'var(--card)', color: on ? 'var(--bg, #fff)' : 'var(--text)' },
+        onclick: () => { state._calPhDay = iso; mountApp(); } },
+        el('span', { style: { fontSize: '9px', fontWeight: '700', letterSpacing: '.06em', textTransform: 'uppercase', opacity: on ? '.8' : '.6' } }, dayNames[d.getDay()]),
+        el('span', { class: 'tabular-nums', style: { fontSize: '16px', fontWeight: '800', lineHeight: '1.1', color: on ? 'inherit' : isT ? 'var(--accent)' : 'inherit' } }, String(d.getDate())),
+        el('span', { class: 'tabular-nums', style: { fontSize: '9px', fontWeight: '600', opacity: n ? (on ? '.8' : '.6') : '.3' } }, n ? String(n) : '–')); }));
+  const dSel = new Date(sel + 'T00:00'), holiday = typeof companyHolidayFor === 'function' ? companyHolidayFor(sel) : null;
+  const slots = shiftSlotsForDate(sel).slice().sort((a, b) => String(a.slot_start).localeCompare(String(b.slot_start)) || String(a.slot_end).localeCompare(String(b.slot_end)));
+  const block = (slot) => { const assigns = assignmentsForSlot(sel, slot.slot_id), mine = assigns.some(a => a.rep_id === meId);
+    return el('button', { type: 'button', 'data-cal-slot': slot.slot_id,
+      style: { display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 'var(--r-ctl)', cursor: 'pointer', border: '1px solid ' + (mine ? 'var(--accent)' : 'var(--border)'), background: mine ? 'rgba(223,100,58,0.10)' : 'var(--card)', color: 'var(--text)' },
+      onclick: () => openSlotModal(sel, slot.slot_id) },
+      el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } },
+        el('span', { class: 'tabular-nums', style: { flex: '1 1 0', minWidth: '0', fontSize: '13px', fontWeight: '800' } }, fmtTime(slot.slot_start) + ' – ' + fmtTime(slot.slot_end)),
+        el('span', { class: 'tabular-nums', style: { fontSize: '11px', color: 'var(--text-muted)' } }, assigns.length + ' rep' + (assigns.length === 1 ? '' : 's'))),
+      assigns.length ? el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: '6px' } },
+        ...assigns.map(a => { const rep = repById[a.rep_id], part = a.start !== slot.slot_start || a.end !== slot.slot_end;
+          return el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: a.rep_id === meId ? '800' : '500' } },
+            el('span', { style: { width: '8px', height: '8px', borderRadius: '999px', flexShrink: '0', background: (typeof calendarAgentColor === 'function' && calendarAgentColor(a.rep_id)) || 'var(--border-2)' } }),
+            (rep && rep.full_name) || 'Rep', part ? el('span', { class: 'tabular-nums', style: { fontSize: '10px', color: 'var(--text-muted)' } }, fmtTime(a.start) + '–' + fmtTime(a.end)) : null); }))
+        : el('div', { style: { fontSize: '12px', fontStyle: 'italic', color: 'var(--text-subtle)', marginTop: '4px' } }, 'No reps'));
+  };
+  return el('div', { class: 'card overflow-hidden', 'data-cal-phone': 'week' },
+    strip,
+    el('div', { style: { borderTop: '1px solid var(--border)', padding: '10px 12px 12px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+      el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+        el('button', { type: 'button', 'data-cal-dayhead': sel, style: { flex: '1 1 0', minWidth: '0', textAlign: 'left', fontSize: '14px', fontWeight: '800', background: 'transparent', border: '0', padding: '0', color: 'var(--text)', cursor: 'pointer' }, onclick: () => openDaySheet(sel) },
+          dSel.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + (sel === todayIso ? ' · Today' : '')),
+        isAdmin ? el('button', { type: 'button', class: 'rounded-lg border text-[12px] font-bold', style: { padding: '6px 10px', borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openNewShiftModal(sel) }, '+ Shift') : null),
+      holiday ? el('div', { style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)' } }, (holiday.name || holiday.label || (typeof holiday === 'string' ? holiday : 'Holiday'))) : null,
+      ...(slots.length ? slots.map(block) : [el('div', { style: { fontSize: '12px', color: 'var(--text-muted)', padding: '8px 0' } }, 'No shifts this day.')])));
+}
+
 function renderWeekGrid(anchor, today, meId, repById) {
+  if (_calPhone()) return renderWeekPhone(anchor, today, meId, repById);
   const isAdmin = calendarCanManage(state.profile?.role);
   const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(anchor); d.setDate(anchor.getDate() + i); return d; });

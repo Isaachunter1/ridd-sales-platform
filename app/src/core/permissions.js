@@ -92,7 +92,9 @@ const PERM_DEFAULTS = {
   // by default (no Loyalty tab, pay, scorecards or calendar). Tune in Settings → Permissions like any role.
   lifecycle_manager: { tab_sales: 1, rpt_retention: 1 },
   // Office Staff - Office (per Isaac, Sep 22): works in the office, doesn't sell — no player card, no pay; sees the boards. Tune in Settings → Permissions.
-  office_staff:    { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ..._PERM_OFFICE_TABS, tab_pay: 0 },
+  office_staff:    { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ..._PERM_OFFICE_TABS, tab_pay: 0,
+                     view_settings: 1, set_users: 1 },   // Settings → Users: add a user, switch one active / inactive (per Isaac, Dec 14 2026, for Cameron Prymak's user type). The server and the database hold the limits (userManagerOnly).
+
   // Technicians (per Isaac, Sep 22): Service Pros get their dashboard / sales / pay; leads add the Indicators table; managers add the Power Ranking + mix.
   tech_pro:         { view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ..._PERM_TECH_TABS },
   tech_senior_lead: { view_indicators: 1, ind_card: 1, ind_table: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_TECH_TABS },
@@ -126,6 +128,12 @@ function reportingRetentionOnly(profile) { const p = profile || state.profile; r
 // Non-admins may open Settings when granted; only the sections they hold.
 function canOpenSettings(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || userCan('view_settings', p)); }
 function canOpenAdminSection(k, profile) { const p = profile || state.profile; if (!p) return false; if (isAdminRole(p.role)) return true; if (k === 'perms' || k === 'data') return p.role === 'developer' && userCan('view_settings', p); if (k === 'uploads') return false; return userCan('view_settings', p) && !!ADMIN_SECTION_PERM[k] && userCan(ADMIN_SECTION_PERM[k], p); }
+// A user manager (per Isaac, Dec 14 2026): a non-admin who may open Settings → Users. They add users and switch them
+// active / inactive; they do not edit a user, set pay, or touch an admin or developer account. Today that is the
+// Office Staff - Office user type (the server function and user_manager_set_active name it); the Permissions
+// toggle "Settings · Users" decides whether the type sees the screen at all.
+function userManagerOnly(profile) { const p = profile || state.profile; return !!p && !isAdminRole(p.role) && p.role === 'office_staff' && userCan('view_settings', p) && userCan('set_users', p); }
+const USER_MANAGER_BLOCKED_ROLES = ['admin', 'admin_rep', 'admin_director', 'developer', 'auditor'];
 // Effective permission role: legacy 'rep' resolves by CRM type.
 function _permRoleOf(profile) {
   const r = (profile && profile.role) || '';

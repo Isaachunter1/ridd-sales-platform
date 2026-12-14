@@ -114,10 +114,10 @@ function viewPayLive() {
     el('div', { class: 'px-4 pt-3 pb-2 text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Waiting on the backend lock · ' + n(backend)),
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
       el('thead', {}, el('tr', {}, th('Customer'), th('Plan'), th('Paid'), th('Invoices'), th('Aging', 1), th('Backend', 1))),
-      el('tbody', {}, ...backend.map(s => { const inv = Number(s.crm_paid_invoices) || 0; return el('tr', { class: 'border-t border-' },
+      el('tbody', {}, ...backend.map(s => { const inv = Number(s.crm_paid_invoices) || 0, need = typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(s) : 4; return el('tr', { class: 'border-t border-' },
         td(el('span', {}, el('span', { class: 'text-muted-' }, '#' + (s.customer_number || '')), ' ', s.customer_name || '')),
         td(plan(s)), td(fmt.dateShortYear(String(s.payroll_processed_at).slice(0, 10))),
-        td(inv + ' / 4 paid', 0, { color: inv >= 4 ? '#5F6C5B' : 'var(--text)', fontWeight: '600' }),
+        td(inv + ' / ' + need + ' paid', 0, { color: inv >= need ? '#5F6C5B' : 'var(--text)', fontWeight: '600' }),
         td((Number(s.crm_days_past_due) || 0) + 'd', 1, { color: Number(s.crm_days_past_due) > 0 ? '#DC2626' : 'var(--text-muted)' }),
         td(money(typeof getBackendAmount === 'function' ? getBackendAmount(s) : 0), 1, { fontWeight: '700' })); }))))) : null;
 

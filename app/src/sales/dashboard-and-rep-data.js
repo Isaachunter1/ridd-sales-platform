@@ -4894,7 +4894,7 @@ function openIndicatorRepCard(rep, allReps = []) {
     // of the card while the body scrolls, so any screenshot says who it is.
     // The modal is the scroll container, so sticky works here; the negative
     // margins let it span the card's padding edge to edge.
-    return el('div', { class: 'flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-5', style: { position: 'sticky', top: 'calc(-1 * var(--pc-pt, 24px))', zIndex: 20, background: 'var(--card)', margin: 'calc(-1 * var(--pc-pt, 24px)) -24px 20px', padding: 'calc(var(--pc-pt, 24px) - 8px) 24px 12px', borderBottom: '1px solid var(--border)' } },   // --pc-pt = the modal's real top padding, so no gap shows above the pinned header (per Isaac, Oct 18)
+    const _hdr = el('div', { class: 'flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-5', style: { position: 'sticky', top: 'calc(-1 * var(--pc-pt, 24px))', zIndex: 20, background: 'var(--card)', margin: 'calc(-1 * var(--pc-pt, 24px)) -24px 20px', padding: 'calc(var(--pc-pt, 24px) - 8px) 24px 12px', borderBottom: '1px solid var(--border)' } },   // --pc-pt = the modal's real top padding, so no gap shows above the pinned header (per Isaac, Oct 18)
       el('div', { class: 'flex items-center gap-4 flex-1 min-w-0' },
         avatarNode((profileForRepName(rep.name) || {}).avatar_url || null, initials, 'w-16 h-16 text-lg'),
         el('div', { class: 'flex-1 min-w-0' },
@@ -4942,7 +4942,7 @@ function openIndicatorRepCard(rep, allReps = []) {
             onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } },
           }, lab)),
         ) : el('span', {}),
-        el('div', { class: 'flex items-center gap-2 ' + (_hPh ? 'flex-wrap' : 'shrink-0'), style: _hPh ? { minWidth: '0', flex: '1 1 100%' } : {} },
+        el('div', { 'data-pc-dates': '1', class: 'flex items-center gap-2 ' + (_hPh ? 'flex-wrap' : 'shrink-0'), style: _hPh ? { minWidth: '0', flex: '1 1 100%' } : {} },
         // Scope dropdown — every stat / chart in the modal recomputes to
         // this window. Anchored to the dataset's latest sale date so
         // "Today" means the data's latest, not the system clock. The
@@ -4960,10 +4960,10 @@ function openIndicatorRepCard(rep, allReps = []) {
           const btn = el('button', { type: 'button', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer bg-transparent inline-flex items-center gap-1.5', style: { borderColor: 'var(--border-2)' },
             onclick: () => { const open = panel.style.display === 'none'; panel.style.display = open ? 'block' : 'none'; if (open) document.addEventListener('mousedown', close); else document.removeEventListener('mousedown', close); } },
             cur.label, el('span', { style: { fontSize: '9px', color: 'var(--text-muted)' } }, '\u25BE'));
-          const wrap = el('span', { style: { position: 'relative', display: 'inline-block' } }, btn, panel);
+          const wrap = el('span', { 'data-pc-scope': '1', style: { position: 'relative', display: 'inline-block' } }, btn, panel);
           return wrap;
         })(),
-        scopeRangeLabel && el('span', {
+        scopeRangeLabel && el('span', { 'data-pc-range': '1',
           class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 py-0.5 rounded',
           style: { background: 'var(--card-2)', border: '1px solid var(--border)' },
         }, scopeRangeLabel),
@@ -4978,6 +4978,14 @@ function openIndicatorRepCard(rep, allReps = []) {
         }, '×'),
       )),
     );
+    // Phone (per Isaac, Dec 14 2026: "can you have the year to date and date above and to the right of the name? We
+    // SHOULD have room there"): the range picker and its dates sit in the name's row, at the right, one over the other.
+    // They had a row of their own under Sales | Retention. Retention's "as of" date stays on that row.
+    if (_hPh) { try { const idRow = _hdr.firstElementChild, dd = _hdr.querySelector('[data-pc-scope]'), ch = _hdr.querySelector('[data-pc-range]'), rest = _hdr.querySelector('[data-pc-dates]');
+      if (idRow && dd) { const col = el('div', { 'data-pc-scopecol': '1', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', flexShrink: '0', alignSelf: 'center' } }, dd, ch || null);
+        idRow.insertBefore(col, idRow.lastElementChild);
+        if (rest && ![...rest.children].some(c => c.offsetParent !== null || !c.classList.contains('hidden'))) rest.remove(); } } catch (e) { /* the controls stay on their own row */ } }
+    return _hdr;
   }
 
   // ── Render & re-render ──────────────────────────────────────────────────

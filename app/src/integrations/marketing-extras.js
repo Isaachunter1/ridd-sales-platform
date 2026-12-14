@@ -268,14 +268,16 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
         el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: w + '%', background: col[1], borderRadius: '6px' } }),
         el('div', { style: { position: 'absolute', top: '-3px', bottom: '-3px', left: 'calc(' + tk + '% - 1px)', width: '2px', background: 'var(--text)' } })),
       el('span', { class: strong ? 'font-black' : 'font-bold', style: { color: col[0], fontSize: '12px', width: '46px', textAlign: 'right', flex: '0 0 auto' } }, x.toFixed(2) + 'x')); };
-  const line = (k, c, budget, r, strong) => { const used = budget ? c.spend / budget : null, over = used != null && used >= 1, cac = c.s > 0 && c.spend > 0 ? c.spend / c.s : null, warn = !over && r && r.runOut != null && isOpen && r.runOut < dim;
+  // Projected spend beside Actual spend (per Isaac, Dec 14 2026: "lets add a projected column instead of the bar that
+  // says over. So Projected Spend, Actual Spend, New Revenue, ROAS, Cost Per Job, Marketing CAC %"). Projected = the
+  // channel's budget for the month on the Media Plan (the figure the bar measured against); Actual turns red past it.
+  const line = (k, c, budget, r, strong) => { const over = !!budget && (c.spend || 0) > budget * 1.005, cac = c.s > 0 && c.spend > 0 ? c.spend / c.s : null;
     return el('tr', { class: 'border-t', style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
       el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k,
         sub(fmt.int(c.leads || 0) + ' leads' + (c.leads > 0 ? ' · ' + (c.s / c.leads * 100).toFixed(0) + '% Lead → Booked' : '') + (c.leads > 0 && c.spend > 0 ? ' · ' + fmt.usd0(c.spend / c.leads) + ' a lead' : ''))),
-      tdR(el('div', { class: 'font-semibold' }, c.spend ? fmt.usd0(c.spend) : '—'),
-        isRange ? null : budget ? el('div', { style: { width: '120px', height: '5px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', margin: '4px 0 2px' } }, el('div', { style: { width: Math.min(100, used * 100) + '%', height: '100%', background: over ? '#DC2626' : '#5F6C5B' } })) : null,
-        isRange ? null : budget ? sub(Math.round(used * 100) + '% of ' + fmt.usd0(budget) + (over ? ' · over' : warn ? ' · runs out day ' + r.runOut : ''), over ? '#DC2626' : warn ? '#A9441F' : undefined)
-          : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'no budget · set on Media Plan') : null)),
+      isRange ? null : tdR(budget ? el('div', { 'data-cm-proj': '1', class: 'font-semibold' }, fmt.usd0(budget))
+        : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'set on Media Plan') : el('div', { class: 'font-semibold' }, '—'))),
+      tdR(el('div', { 'data-cm-actual': '1', class: 'font-semibold', style: over ? { color: '#DC2626' } : {} }, c.spend ? fmt.usd0(c.spend) : '—')),
       tdR(el('div', { class: 'font-semibold' }, c.cv ? fmt.usd0(c.cv) : '—'), sub(fmt.int(c.s || 0) + ' sales' + (c.s && c.cv ? ' · ' + fmt.usd0(c.cv / c.s) + ' each' : ''))),
       tdR(roasBar(c.spend > 0 && c.cv > 0 ? c.cv / c.spend : null, strong)),
       tdR(el('div', { class: 'font-black' }, cac != null ? fmt.usd0(cac) : '—')),
@@ -283,11 +285,11 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
-    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
-      el('thead', {}, el('tr', {}, th('Channel', 'Pest AI leads, Lead → Booked (new sales ÷ all leads) and spend ÷ leads sit under the name'), thR('Spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : ', and how much of its monthly budget (Media Plan) that is')),
+    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '860px' } },
+      el('thead', {}, el('tr', {}, th('Channel', 'Pest AI leads, Lead → Booked (new sales ÷ all leads) and spend ÷ leads sit under the name'), isRange ? null : thR('Projected spend', 'This channel’s budget for the month on the Media Plan'), thR('Actual spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : '. Red = over the projected spend')),
         thR('New revenue', 'Contract value of the new sales, from FieldRoutes. New sales = initial appointment scheduled or done, by the FieldRoutes source (last touch)'),
         thR('ROAS · line = ' + _tgt.toFixed(2) + 'x target', 'New revenue ÷ spend, on a 0 to ' + Math.max(4, _tgt * 1.6).toFixed(0) + 'x scale. The line is the Media Plan target. Green = at or above it, amber = within 20% of it, red = below'),
-        thR('Cost per job', 'Marketing spend ÷ new sales'), thR('Marketing spend ÷ revenue', 'Marketing spend ÷ new revenue'))),
+        thR('Cost per job', 'Marketing spend ÷ new sales'), thR('Marketing CAC %', 'Marketing spend ÷ new revenue'))),
       el('tbody', {}, ...rows.map(r => line(r.k, r.c, r.budget, r, false)), line('RIDD · these channels', T, isRange ? null : T.budget || null, null, true)))));
 }
 
@@ -464,12 +466,17 @@ function mkxPick(opts, cur, set, tip) {
   return el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', title: tip || '', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
     onchange: (e) => { set(e.target.value); mountApp(); } }, ...opts.map(([k, l]) => el('option', { value: k, selected: cur === k }, l)));
 }
+// One dropdown picks the table (per Isaac, Dec 14 2026: "we need to simplify the dropdowns. Its a bit confusing and
+// theres a bunch of options in there it gets convoluted"). It was two that overlapped: a table picker (All measures /
+// By office & channel / By month / By rep) and a rows picker (channels / offices / months / reps). Now one list: the
+// four row choices, then the two cross tables. Every table that was reachable still is.
 function mkxTableSwitch(cur) {
-  // By rep is its own choice (per Isaac, Nov 30); All measures is the old Channel metrics table, folded in (Dec 1).
-  const val = cur === 'month' && state._mklGridBy === 'rep' ? 'rep' : cur;
-  return mkxPick([['sum', 'All measures'], ['oc', 'By office & channel'], ['month', 'By month'], ['rep', 'By rep']], val, (k) => {
-    if (k === 'rep') { state._mkxTblView = 'month'; state._mklGridBy = 'rep'; state._mklGridMetric = null; }
-    else { state._mkxTblView = k; if (state._mklGridBy === 'rep') { state._mklGridBy = 'br'; state._mklGridMetric = null; } } }, 'Which table to show');
+  const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'ch';
+  const val = cur === 'oc' ? 'oc' : cur === 'month' ? 'trend' : by;
+  return mkxPick([['ch', 'By channel'], ['br', 'By office'], ['month', 'By month'], ['rep', 'By rep'], ['oc', 'Office × channel'], ['trend', 'Trend by month']], val, (k) => {
+    if (k === 'oc') state._mkxTblView = 'oc';
+    else if (k === 'trend') state._mkxTblView = 'month';
+    else { state._mkxTblView = 'sum'; state._mkxSumBy = k; } }, 'Which table to show');
 }
 
 // ── All measures (per Isaac, Dec 1 — Channel metrics folded into the table card: "the bottom one IS a more holistic
@@ -481,12 +488,11 @@ function mkxSummaryCard(ym, cur, RNG) {
   if (typeof mklMonth !== 'function' || !cur) return null;
   const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'ch';
   const viewSel = mkxTableSwitch('sum');
-  const rowsSel = mkxPick([['ch', 'Rows: channels'], ['br', 'Rows: offices'], ['month', 'Rows: months'], ['rep', 'Rows: reps']], by, (k) => { state._mkxSumBy = k; }, 'What each row is');
   let _sPhone = false; try { _sPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _sPhone = false; }
   // Desktop keeps the fuller Channel metrics table for channels; a phone gets the ranked list below for every kind of row.
-  if (by === 'ch' && !_sPhone) { let card = null; try { card = mkxPulseBlock(ym, cur, RNG, [viewSel, rowsSel]); } catch (e) { card = null; } if (card) return card; }
+  if (by === 'ch' && !_sPhone) { let card = null; try { card = mkxPulseBlock(ym, cur, RNG, [viewSel]); } catch (e) { card = null; } if (card) return card; }
   const year = Number(ym.slice(0, 4)), mi = Number(ym.slice(5, 7)) - 1, fixed = !!cur.range;
-  const span = state._mkxSumSpan === 'ytd' ? 'ytd' : 'month';
+  const span = state._mkxPulseSpan === 'ytd' ? 'ytd' : 'month';   // one Month / Year to date choice for every row kind
   const D = fixed || by === 'month' ? cur : span === 'ytd' && typeof mklRange === 'function' ? mklRange(year, mi, 0) : cur;
   if (!D) return null;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -537,9 +543,11 @@ function mkxSummaryCard(ym, cur, RNG) {
     const list = by === 'month' ? live : live.slice().sort((a, b) => { const x = pick.num(a.c), y = pick.num(b.c); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return pick.low ? x - y : y - x; });
     const max = Math.max(0, ...list.map(r => pick.num(r.c) || 0));
     const MONO = { fontFamily: 'ui-monospace, monospace' };
-    const chips = el('div', { 'data-mkx-chips': '1', class: 'flex flex-wrap', style: { gap: '6px', padding: '0 14px 10px' } }, ...M.map(m => el('button', { type: 'button', 'data-mkx-chip': m.label,
-      style: { borderRadius: '999px', padding: '7px 12px', fontSize: '12px', fontWeight: '700', whiteSpace: 'nowrap', minHeight: '36px', border: '1px solid ' + (m === pick ? 'var(--text)' : 'var(--border-2)'), background: m === pick ? 'var(--text)' : 'var(--card)', color: m === pick ? 'var(--bg, #fff)' : 'var(--text)' },
-      onclick: () => { state._mkxPhM = m.label; mountApp(); } }, m.label)));
+    // The measure is a dropdown (per Isaac, Dec 14 2026: "with the spend, new revenue, roas, leads, bookings buttons,
+    // lets turn that into a dropdown"). It was a row of chips that wrapped onto two or three lines.
+    const chips = el('div', { 'data-mkx-chips': '1', style: { padding: '0 14px 10px' } }, el('select', { 'data-mkx-measure': '1', 'aria-label': 'Measure', class: 'rounded-lg border font-bold cursor-pointer',
+      style: { width: '100%', minHeight: '44px', padding: '0 12px', fontSize: '14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+      onchange: (e) => { state._mkxPhM = e.target.value; mountApp(); } }, ...M.map(m => el('option', { value: m.label, selected: m === pick }, m.label))));
     const row = (r, i) => { const v = pick.num(r.c), open = state._mkxPhOpen === r.n, others = M.filter(m => m !== pick);
       return el('div', { 'data-mkx-row': r.n, style: { borderTop: '1px solid var(--border)' } },
         el('button', { type: 'button', style: { display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: 'transparent', border: '0', cursor: 'pointer' }, onclick: () => { state._mkxPhOpen = open ? null : r.n; mountApp(); } },
@@ -561,8 +569,8 @@ function mkxSummaryCard(ym, cur, RNG) {
   const lbl = by === 'month' ? String(year) : fixed ? ((RNG && RNG.label) || 'range') : span === 'ytd' ? 'Jan\u2013' + MON[mi] + ' ' + year : new Date(year, mi, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, 'All measures by ' + what + ' \u00b7 ' + lbl), el('span', { class: 'ml-auto' }), viewSel, rowsSel,
-      by === 'month' || fixed ? null : mkxPick([['month', 'Month'], ['ytd', 'Year to date']], span, (k) => { state._mkxSumSpan = k; })),
+      el('h3', { class: 'text-base font-bold' }, what.charAt(0).toUpperCase() + what.slice(1) + ' metrics \u00b7 ' + lbl), el('span', { class: 'ml-auto' }), viewSel,
+      by === 'month' || fixed ? null : mkxPick([['month', 'Month'], ['ytd', 'Year to date']], span, (k) => { state._mkxPulseSpan = k; })),
     by !== 'rep' && !hasSpend ? el('div', { class: 'px-5 pb-2 text-[11px]', style: { color: '#A9441F' } }, 'QuickBooks spend has not loaded, so Spend, CAC $ and CAC % are blank.') : null,
     rows.length && _sPhone ? phoneList() :
     rows.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },

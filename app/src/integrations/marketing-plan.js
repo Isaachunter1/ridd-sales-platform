@@ -1428,21 +1428,24 @@ function mktgPlanView() {
       extra || null);   // the line under each figure is gone (per Isaac, Dec 9); it is the figure's hover text
     const PA = started && hasS && year === today.getFullYear() && typeof spqPlatformAhead === 'function' ? spqPlatformAhead(openYm) : null, aheadNote = PA && PA.ahead >= 1 ? ' \u00b7 + ' + usd(PA.ahead) + ' on Google / Facebook not in QuickBooks yet' : '';
     const labNote = L > 0 ? 'incl. ' + usd(L) + ' wages & incentives' : 'marketing only: no wages entered yet';
+    // Projected on top, actual under it (per Isaac, Dec 14 2026: "for current year ... still display the projected numbers
+    // cause thats what the media plan is trying to do, but then just like we have in the media plan table, display
+    // actuals there too"). The big figure is the plan for the whole year, as it reads before the year starts; once the
+    // year has started the line under it is the year to date, coloured by pace against the plan to date.
+    const act = (text, tone, tip) => started ? el('div', { 'data-mkp-actual': '1', class: 'text-[11px] tabular-nums', title: tip || '', style: { color: 'var(--text-muted)' } }, 'Actual ', el('span', { class: 'font-bold', style: { color: tone || 'var(--text)' } }, text)) : null;
+    const pre = started ? 'Projected ' : 'Estimated ';
     const tiles = el('div', { class: 'flex gap-3 flex-wrap' },
-      tile('New revenue', started ? usd(R) : usd(sum(C.goal)), started ? (goalTD > 0 ? pct(R / goalTD, 0) + ' of pace · ' + usd(goalTD) + ' goal to date' : 'no goal to date') : 'the goal for ' + year, started && goalTD > 0 ? toneOf(R / goalTD, true) : undefined),
-      tile('Marketing spend', started ? (hasS ? usd(S) : '—') : usd(eSpend), started ? (hasS ? (budTD > 0 ? pct(S / budTD, 0) + ' of pace · ' + usd(budTD) + ' planned to date' + aheadNote : 'nothing planned to date') : 'QuickBooks spend isn’t loaded') : 'planned for ' + year + (Math.abs(eLoose) >= 1 ? ' \u00b7 ' + usd(Math.abs(eLoose)) + (eLoose > 0 ? ' of it is not on a channel yet' : ' more than this is placed on channels') : ''), started && hasS && budTD > 0 ? toneOf(S / budTD, false) || G : undefined),
-      // Before the year starts these two tiles show what the levers below work out to (per Isaac, Dec 8); once it
-      // has started they show the year to date with the plan's figure beside it. ROAS = new revenue ÷ marketing spend.
-      // CAC % and cost per job share one tile: both are (marketing + wages + incentives), over revenue and over sales.
-      tile(started ? 'ROAS' : 'Estimated ROAS', started ? (roasA != null ? xf(roasA) : '—') : (roasE != null ? xf(roasE) : '—'),
-        started ? 'new revenue ÷ marketing spend' + (roasE != null ? ' · plan ' + xf(roasE) : '') : 'goal ' + usd(eRev) + ' ÷ marketing budget ' + usd(eSpend) + (Math.abs(eLoose) >= 1 ? ' (' + usd(eAssigned) + ' placed on channels)' : ''),
-        started && roasA != null && roasE != null ? (roasA >= roasE ? G : AM) : undefined),
-      tile(started ? 'CAC % · cost per job' : 'Estimated CAC % · cost per job',
-        started ? (acq != null ? pct(acq, 1) : '—') + ' · ' + (cpj != null ? usd(cpj) : '—') : (acqE != null ? pct(acqE, 1) : '—') + ' · ' + (cpjE != null ? usd(cpjE) : '—'),
-        started ? labNote + (acqE != null && cpjE != null ? ' · plan ' + pct(acqE, 1) + ' · ' + usd(cpjE) : '')
-          : '(marketing ' + usd(eSpend) + ' + wages & incentives ' + usd(eLab) + ') ÷ revenue, and ÷ ' + int(eSales) + ' sales',
-        (() => { const a = started ? acq : acqE, c = started ? cpj : cpjE; const over = (capPct && a != null && a > capPct) || (capJob && c != null && c > capJob); const set = capPct || capJob; return over ? RD : set && (a != null || c != null) ? G : undefined; })(),
-        null));
+      tile(started ? 'Projected new revenue' : 'New revenue', usd(sum(C.goal)), 'the goal for ' + year, undefined,
+        act(usd(R), goalTD > 0 ? toneOf(R / goalTD, true) : undefined, goalTD > 0 ? pct(R / goalTD, 0) + ' of pace · ' + usd(goalTD) + ' goal to date' : 'no goal to date')),
+      tile(started ? 'Projected marketing spend' : 'Marketing spend', usd(eSpend), 'planned for ' + year + (Math.abs(eLoose) >= 1 ? ' \u00b7 ' + usd(Math.abs(eLoose)) + (eLoose > 0 ? ' of it is not on a channel yet' : ' more than this is placed on channels') : ''), undefined,
+        act(hasS ? usd(S) : '—', hasS && budTD > 0 ? toneOf(S / budTD, false) || G : undefined, hasS ? (budTD > 0 ? pct(S / budTD, 0) + ' of pace · ' + usd(budTD) + ' planned to date' + aheadNote : 'nothing planned to date') : 'QuickBooks spend isn’t loaded')),
+      // ROAS = new revenue ÷ marketing spend. CAC % and cost per job share one tile: both are (marketing + wages +
+      // incentives), over revenue and over sales.
+      tile(pre + 'ROAS', roasE != null ? xf(roasE) : '—', 'goal ' + usd(eRev) + ' ÷ marketing budget ' + usd(eSpend) + (Math.abs(eLoose) >= 1 ? ' (' + usd(eAssigned) + ' placed on channels)' : ''), undefined,
+        act(roasA != null ? xf(roasA) : '—', roasA != null && roasE != null ? (roasA >= roasE ? G : AM) : undefined, 'new revenue ÷ marketing spend, year to date')),
+      tile(pre + 'CAC % · cost per job', (acqE != null ? pct(acqE, 1) : '—') + ' · ' + (cpjE != null ? usd(cpjE) : '—'),
+        '(marketing ' + usd(eSpend) + ' + wages & incentives ' + usd(eLab) + ') ÷ revenue, and ÷ ' + int(eSales) + ' sales', undefined,
+        act((acq != null ? pct(acq, 1) : '—') + ' · ' + (cpj != null ? usd(cpj) : '—'), acq != null && acqE != null ? (acq <= acqE ? G : AM) : undefined, labNote)));
     const items = [];
     const check = (name, aS, pS, aR, pR) => { const pSd = toDate(pS), pRd = toDate(pR), sp = sumA(aS), rv = sumA(aR);
       if (aS.some(v => v != null) && pSd > 0 && sp / pSd > 1.1 && sp - pSd >= 1000) items.push({ gap: sp - pSd, tone: RD, text: [el('b', {}, name), ' spend is ' + pct(sp / pSd, 0) + ' of pace, ' + usd(sp - pSd) + ' over'] });

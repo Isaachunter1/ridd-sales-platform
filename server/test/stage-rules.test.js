@@ -1,7 +1,7 @@
 // Fixture rows in, known stage decisions out. Run: npm test --workspace server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makePricing, stageSettings, paidSinceDecision, decideStage } from '../services/sync/functions/stageRules.js';
+import { makePricing, stageSettings, paidSinceDecision, decideStage, officePaidNeeded } from '../services/sync/functions/stageRules.js';
 
 const AL2 = { enabled: true, auto_approve: true, auto_approve_from: '2026-10-12', lock_days: 90, lock_min_services: 2,
   approval: { office: { appt: true, autopay: true, signed: false } } };
@@ -14,6 +14,34 @@ const sale = (o) => ({ id: 's1', crm_subscription_id: '9', sold_date: '2026-10-2
   payroll_processed_at: null, contract_months: 12, notes: '', crm_audit: null, queue_type: 'office', rep_id: 'p1', ...o });
 const row = (o) => ({ subscription_id: '9', subscription: 'Pest 4', initial_price: 99, recurring_charge: 53.87, initial_status: 'Completed',
   initial_serviced_date: '2026-10-22', customer_auto_pay: 'CC', subscription_source: 'Facebook', ...o });
+
+// Backend lock by paid invoices (per Isaac, Dec 14 2026): new accounts and upsells 4, renewals 2, billed per service 2.
+const paidSale = (o) => sale({ audit_status: 'serviced', payroll_processed_at: '2026-10-25T00:00:00Z', ...o });
+const lockOf = (n, s, r) => decideStage(paidSale(s), row(r), ctx({ paidBySale: new Map([['s1', n]]) })).lock_status;
+test('backend lock: a new account needs 4 paid invoices', () => {
+  assert.equal(lockOf(3, {}, {}), undefined);
+  assert.equal(lockOf(4, {}, {}), 'lock');
+});
+test('backend lock: an upsell needs 4 paid invoices too', () => {
+  assert.equal(lockOf(2, { sale_kind: 'upsell' }, {}), undefined);
+  assert.equal(lockOf(4, { sale_kind: 'upsell' }, {}), 'lock');
+});
+test('backend lock: a renewal locks at 2 paid invoices', () => {
+  assert.equal(lockOf(1, {}, { subscription_source: 'Renewal - Loyalty', last_completed_date: '2026-10-22' }), undefined);
+  assert.equal(lockOf(2, {}, { subscription_source: 'Renewal - Loyalty', last_completed_date: '2026-10-22' }), 'lock');
+});
+test('backend lock: a plan billed per service locks at 2 paid invoices', () => {
+  assert.equal(lockOf(1, {}, { billing_frequency: '-1' }), undefined);
+  assert.equal(lockOf(2, {}, { billing_frequency: '-1' }), 'lock');
+  assert.equal(lockOf(2, {}, { billing_frequency: '0' }), 'lock');
+  assert.equal(lockOf(2, {}, { billing_frequency: '30' }), undefined);   // billed monthly: still 4
+});
+test('backend lock: the three counts can be set in Configurations', () => {
+  const AL3 = { ...AL2, backend: { office: { paid_invoices: 5, paid_invoices_renewal: 3, paid_invoices_per_service: 1 } } };
+  assert.equal(officePaidNeeded(AL3, {}, {}), 5);
+  assert.equal(officePaidNeeded(AL3, {}, { lead_source: 'Renewal - Inbound' }), 3);
+  assert.equal(officePaidNeeded(AL3, {}, { billing_frequency: '-1' }), 1);
+});
 
 test('Passed Audit flag on the account → Commissionable', () => {
   assert.deepEqual(decideStage(sale({}), row({ customer_flags: 'Passed Audit' }), ctx()), { audit_status: 'serviced', audited_at: '2026-10-28T12:00:00Z' });

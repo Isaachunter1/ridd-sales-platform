@@ -159,14 +159,16 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     return el('div', { class: 'flex items-center gap-1.5', style: { justifySelf: 'start' } }, el('div', { class: 'flex items-center', style: { width: '76px', flexShrink: '0' } }, writeUp), met);   // 76px: room for "✓ Done" (per Isaac, Dec 12 2026, board mockup A; the date box beside it stays, since the meeting and its write-up happen on different days)
   };
   const streak = (ids) => {
-    // Six months ending at the selected one: full dot = every meeting logged, half = at least half, hollow = less.
-    const months = []; for (let i = 5; i >= 0; i--) months.push(_scbShift(ym, -i));
-    return el('div', { class: 'flex items-center gap-1', title: 'Last six months — filled = every 1:1 logged, half = at least half, empty = less than half' },
+    // The whole year of the month picked, January to December (per Isaac, Dec 14 2026: "why arent we showing the full
+    // year of months its just jul through dec showing"). It was the six months ending at the selected one. On a phone
+    // the twelve sit in one full-width row.
+    const months = []; for (let i = 1; i <= 12; i++) months.push(ym.slice(0, 4) + '-' + String(i).padStart(2, '0'));
+    return el('div', { 'data-scb-months': '1', class: _scPhone ? '' : 'flex items-center gap-1', style: _scPhone ? { display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: '3px', width: '100%' } : {}, title: ym.slice(0, 4) + ' by month: green = every 1:1 logged, amber = at least half, red = less than half' },
       ...months.map(m => { const c = meetingCompletion(ids, m); const future = m > curYm; const full = c.pct != null && c.pct >= 0.999, half = c.pct != null && c.pct >= 0.5;
         // A strip of month pills (per Isaac, Dec 12 2026, board mockup A) in place of the dots: same three readings by
         // colour (every 1:1 logged, at least half, less), the selected month outlined.
         const col = future ? 'var(--text-subtle)' : full ? C.done : half ? C.due : C.late;
-        return el('span', { title: _scbLbl(m) + ': ' + c.done + ' of ' + c.owed, 'data-scb-month': m, class: 'uppercase tabular-nums', style: { padding: '3px 7px', borderRadius: '6px', fontSize: '9px', fontWeight: '700', letterSpacing: '.06em', color: col, background: future ? 'var(--card-2)' : 'color-mix(in srgb, ' + col + ' 14%, transparent)', boxShadow: m === ym ? 'inset 0 0 0 1.5px var(--text)' : 'none' } }, _scbLbl(m)); }));
+        return el('span', { title: _scbLbl(m) + ': ' + c.done + ' of ' + c.owed, 'data-scb-month': m, class: 'uppercase tabular-nums', style: { padding: _scPhone ? '4px 0' : '3px 7px', textAlign: 'center', borderRadius: '6px', fontSize: _scPhone ? '8px' : '9px', fontWeight: '700', letterSpacing: _scPhone ? '.02em' : '.06em', color: col, background: future ? 'var(--card-2)' : 'color-mix(in srgb, ' + col + ' 14%, transparent)', boxShadow: m === ym ? 'inset 0 0 0 1.5px var(--text)' : 'none' } }, _scbLbl(m)); }));
   };
   const scoreOf = (profile) => { const c = (state._scorecardData || {})[profile.id + '|' + sm]; const s = c ? computeScorecardScore(c, tplFor(profile), sm, profile.id) : null; return s && s.coverage > 0 ? s.final : null; };   // the month being reviewed
   const th = (t, sub) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, t, sub ? el('span', { class: 'normal-case tracking-normal font-normal' }, ' · ' + sub) : null);
@@ -227,13 +229,15 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   const stat = (label, value, color) => el('div', { class: 'flex items-baseline gap-1.5 whitespace-nowrap' },
     el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, label),
     el('span', { class: 'text-sm font-black tabular-nums', style: color ? { color } : {} }, value));
+  // On a phone the dropdowns lead the strip (per Isaac, Dec 14 2026: "can you fit the dropdowns up at the top?").
   out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
+    _scPhone && controls ? el('div', { 'data-scb-controls': 'top', style: { width: '100%' } }, controls) : null,
     ...(canScoreRoster ? [
       stat('Reviews', reviews + ' of ' + ids.length, reviews === ids.length && ids.length ? C.done : null),
       stat('Coaching', coachings + ' of ' + ids.length, coachings === ids.length && ids.length ? C.done : null),
       stat(ym === curYm ? 'Past due' : 'Missed', String(tot.late), tot.late ? C.late : C.done),
       openAll ? stat('Open items', String(openAll), C.due) : null] : []),
-    controls ? el('div', { class: 'ml-auto' }, controls) : null));
+    controls && !_scPhone ? el('div', { class: 'ml-auto' }, controls) : null));
 
   // Reps who have since gone inactive (per Isaac, Dec 4: "some reps get performance reviews and coaching done but then
   // they go inactive"). Their work is kept and still shown in the months they have any: a scorecard, an audited call
@@ -411,9 +415,10 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
   const out = el('div', { class: 'flex flex-col gap-4' });
   const done = roster.filter(p => annualReviewFor(p.id, year)).length;
   out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
+    _scPhone && controls ? el('div', { 'data-scb-controls': 'top', style: { width: '100%' } }, controls) : null,
     el('div', { class: 'flex items-baseline gap-1.5 whitespace-nowrap' }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, 'Scores \u00b7 ' + year + ' \u00b7 month by month')),
     loading ? el('span', { class: 'text-[11px]', style: muted }, 'Loading the year’s scores…') : null,
-    controls ? el('div', { class: 'ml-auto' }, controls) : null));
+    controls && !_scPhone ? el('div', { class: 'ml-auto' }, controls) : null));
   const isLead = (p) => typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role);
   const byScore = (a, b) => { const x = annualScoreOf(a.id, year).score, y = annualScoreOf(b.id, year).score; return (y == null ? -1 : y) - (x == null ? -1 : x) || String(a.full_name || '').localeCompare(String(b.full_name || '')); };
   const block = (title, sub, reps) => { const sc = reps.filter(p => p.is_active !== false).map(p => annualScoreOf(p.id, year).score).filter(v => v != null), avg = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;

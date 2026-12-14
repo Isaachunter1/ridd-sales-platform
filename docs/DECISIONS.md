@@ -3470,3 +3470,104 @@ Per Isaac ("daily targets and the days below dont match?"). Day 6 was changed to
 
 ## 2026-12-12 — Pricing tab switched off
 Per Isaac ("honestly just get rid of the pricing tab for now on the app we dont need it for now we have it built elsewhere"). The Pricing tab is off for every role through the app's own feature switch (RIDD_FEATURES_OFF in core/config.js). Its code, its permission row and any saved pricing settings are untouched; removing 'pricing' from that list brings the tab back exactly as it was.
+
+## 2026-12-14 — Channel metrics: Projected spend column; RIDDMAS: targets hidden until the day, and kept per year
+
+- **Channel metrics (Marketing dashboard, Month view).** Per Isaac: "lets add a projected column instead of the bar that says over. So Projected Spend, Actual Spend, New Revenue, ROAS, Cost Per Job, Marketing CAC %". The bar and the "523% of $4,465 · over" line under Spend are gone. Projected spend = the channel's budget for the month on the Media Plan (the figure the bar measured against). Actual spend is unchanged (QuickBooks spend placed on the channel) and turns red when it is past the projected figure. "Marketing spend ÷ revenue" is now headed "Marketing CAC %"; the maths is unchanged. The year-to-date view has no Projected column (a budget is monthly), as before.
+- **RIDDMAS targets hidden until the day.** Per Isaac: "We want to hide the next days metric until the day of, just so reps dont sand bag to hit a day." For everyone but admins, a day's target reads "Revealed on the day" in Daily targets and "Hidden" over its column until that day starts (on the rep's own ten days when their schedule differs). The RIDDCOIN for the day still shows. Admins see all ten. Scoring is untouched. The targets are still in the app's shared settings, so this hides them on the page, not from someone reading the browser's data.
+- **RIDDMAS targets per year.** Per Isaac: "in the settings, i want to be able to adjust metrics up or down OR edit so i can change them from year over year". Settings → Competitions → Office Staff now has a year picker on the day-targets table. A save goes to that year only (`riddmas_days_y` / `riddmas_days_loy_y`, keyed by year). A year with nothing saved runs on the last year before it that has saved days, then on the days saved before years existed, then the defaults, so editing next year never rewrites a finished year. Need has − and + beside the box (1 on a count, 5 on a percent, 250 on a dollar target).
+- The Inside Sales column names over the day-by-day table are now built from each day as it is set (they were a fixed list).
+
+## 2026-12-14 — Channel metrics: one dropdown picks the table
+
+Per Isaac: "on the channel metrics table, i think we need to simplify the dropdowns. Its a bit confusing and theres a bunch of options in there it gets convoluted." The card had a table picker (All measures / By office & channel / By month / By rep) and a rows picker (Rows: channels / offices / months / reps) that overlapped. They are now one list: By channel, By office, By month, By rep, Office × channel, Trend by month. Month / Year to date stays beside it and is now one choice shared by every row kind. Titles read "Channel metrics", "Office metrics", "Month metrics", "Rep metrics". No table was removed and no figure changed.
+
+## 2026-12-14 — Media Plan Pulse: projected on top, actual under it
+
+Per Isaac: "for current year, I think the best thing here is to still display the projected numbers cause thats what the media plan is trying to do, but then just like we have in the media plan table, display actuals there too." Once a year had started the four Pulse tiles switched to year-to-date actuals and the plan moved to hover text. Now the big figure is always the plan for the whole year (new revenue goal, marketing budget, ROAS, CAC % · cost per job, the same figures shown before the year starts), and a started year adds an "Actual" line under each with the year to date, coloured by pace against the plan to date (hover gives the pace). No figure is computed differently.
+
+## 2026-12-14 — One loading message at a time
+
+Per Isaac (phone screenshot of Reporting): "it looks like theres 2 downloading pop ups for mobile. Which one is needed?" The "Downloading snapshot… 7%" bar is the real download progress. The dark "Checking for new data…" pill belongs to the saved copy of the page shown while the live page loads; on a phone the bar sat on top of it. The pill is now hidden while the download bar is up and returns if the bar goes away before the live page is ready. Both still exist; only one shows.
+
+## 2026-12-14 — Channel metrics on a phone: the measure is a dropdown
+
+Per Isaac: "on mobile on reporting, with the spend, new revenue, roas, leads, bookings buttons, lets turn that into a dropdown." The row of measure chips (Spend, New revenue, ROAS, Leads, Bookings, CAC $ / CAC %, Lead → Booked) is one full-width dropdown. Same measures, same ranked list under it.
+
+## 2026-12-14 — Indicators table on phones: opens on a branch; the picker takes the heading's colour
+
+Per Isaac: "Lets make this indicators table default to show another branch. I dont like that the dropdown is another color like the box. Lets just make that the same color as the branch color." On a phone the table shows one branch column beside RIDD. Admins opened on RIDD alone; everyone now opens on a branch (their own where they have one, otherwise the first branch in the table's order). Picking RIDD in the dropdown still shows RIDD alone. The picker was a white box on the coloured heading; it is now transparent with the heading's own text colour and a thin outline, so it reads as part of the branch heading. Not run in a browser (the demo harness does not load that table).
+
+## 2026-12-14 — Scorecards on a phone: controls on top, rep type picker on the right, the whole year of months; Active ARR by branch: Total line
+
+- Per Isaac (phone screenshot of Scorecards): "can you fit the dropdowns up at the top? Move office staff with the star to the right. Then why arent we showing the full year of months its just jul through dec showing."
+  - The department / Meetings-Scores / month controls lead the strip on a phone, on one row, with the counts under them. Desktop is unchanged (controls at the right end of the strip).
+  - The rep type picker (Office Staff ▾ ★) sits at the right of the tab dropdown's row on every Sales tab on a phone. It had a row of its own.
+  - The month pills on each team's heading are January to December of the year picked (they were the six months ending at the month picked), on desktop too. On a phone the twelve fill one row.
+- Per Isaac: "can you add a total column on this Active ARR table". A Total line closes the Active ARR by branch table: dollars and counts are the branches added up, Book growth is the summed net ÷ the summed book of 12 months ago, Attrition is blank (a rate does not add up; the company-wide figure is on the Retention tab).
+
+## 2026-12-14 — Calendar on a phone: a day at a time, and a tidy toolbar; Daily Pulse headline trimmed
+
+- Per Isaac (phone screenshot of Sales → Calendar): "any way we can get a better view here on calendar to fit better? Also we need to clean those dropdowns and tabs and buttons at the top to fit in line and in rows better that piece is messy."
+  - Week view on a phone is a strip of the seven days (each with how many reps are on) and, under it, the day picked: one block per shift with its hours and every rep on it by full name, partial shifts with their own hours. A tap on a block opens the same shift box the grid opens; the day's heading opens the full day; admins get "+ Shift" for that day. The seven-column hour grid left each shift two letters wide. Desktop and the month view are unchanged.
+  - The toolbar on a phone is three rows of two, every control the same height: Department | Week-Month, the arrows and Today | the dates, New shift | Settings.
+- Per Isaac (Daily Pulse on a phone): "get rid of the descriptions next to the 38.41m ... Get rid of the book today description too and then just add an ARR to the right of the M." The headline is the figure and "ARR" (or "SUBS"). The net change beside it, the "net in the last …" line and the "The book today" label are gone; the lines below still show the start, new serviced, churned, other changes and today.
+
+## 2026-12-14 — Player card on a phone: the range picker sits beside the name
+
+Per Isaac: "can you have the year to date and date above and to the right of the name? We SHOULD have room there". On a phone the range picker (Year to date ▾) and its dates sit in the name's row at the right, one over the other, instead of on a row of their own under Sales | Retention. Retention's "as of" date keeps that row. Desktop is unchanged.
+
+## 2026-12-14 — Settings → Users on a phone: the eye sits by the title, the search takes its row
+
+Per Isaac: "bump the eye up to the right of users, have user take up the rest of the white space on that row, and then make search all take the full row". On a phone the view-as eye is at the right end of the Users title row and the search box spans its row. Desktop is unchanged. Not run in a browser.
+
+## 2026-12-14 — Settings → Users on a phone: one line a person, tap to open (mockup B)
+
+Per Isaac, from the "Users on a phone" mockups: "we can go with option B i like the condensed button options". On a phone each person is one line (photo, name, access profile, a dot for active); a tap opens ID, user name, phone, status, tier and the Edit (or + Add to app) button. Same people, order, paging and actions as the table, which stays on desktop. The "+ Add to app" pre-fill moved into one function both layouts call.
+
+## 2026-12-14 — Run payroll as a pay-run page: reps condensed, Approve all, Run payroll, and Payments history
+
+Per Isaac, from RevHawk's save-commission pay-run screen: "I want to incorporate a similar view for pay runs. You can essentially see all the sales commissionable by rep in a dropdown but it shows condensed initially. You can see the amount, etc. The only thing missing here is a mass approve button that checks off all commissions are being paid and then in the top right there is also a run payroll button that initials the commissions. We need to also keep a history of the pay runs that happen as well."
+
+- The Run payroll screen (Sales → Run payroll, Office Staff) is now one page: a summary (To pay, Reps approved N of M, counts), tabs (All / Ready to pay / On hold / Not payable), and one line per rep with the number of commissions, the amount and an Approved box. A click on a rep opens that rep's stub (the same stub card as before, with Download PDF). It was one stub at a time from a dropdown.
+- **Approve all** ticks every rep (and clears them again). **Run payroll**, top right, is the old Confirm payroll and does exactly what it did (stamps the accounts paid, saves the run, Slacks the stubs). New: it stays locked until every rep is approved. Approvals are a check on the screen for this pay period; they are not saved to the database.
+- On hold = commissionable sales whose FieldRoutes seller has no app account (the existing held rule). Not payable = the accounts the run stamps as skipped (existing rule). Both tabs list the accounts.
+- **Payments** under the run lists every stored pay run, newest first: day, period, upfront or backend, reps, commissions, who ran it, amount; a click shows the reps, CSV downloads every line. It reads the `pay_runs` rows the app has saved on every run since Sep 2026 (one per rep; grouped by day, period, kind and who ran it). Nothing new is stored and no migration is needed.
+- No amount is computed differently: stubs are `payrollRunStub`, the run is `confirmPayrollRun`.
+
+## 2026-12-14 — Office Staff backend lock: 2 paid invoices for renewals and for plans billed per service; 4 for everything else
+
+Per Isaac: "lets move the renewal logic. For new accounts, including upsells, lets do 4 paid invoices. For pay per service accounts, its 2 paid invoices. For renewals, lets move the line to 2 paid invoices. Rework that logic for the commissions rules."
+
+- Before: every Office Staff sale locked at 4 paid invoices on the plan since the sale (initial included), renewals too.
+- Now (`officePaidNeeded` in `server/services/sync/functions/stageRules.js`): a renewal (subscription or lead source says Renewal) locks at 2; a plan FieldRoutes bills per service (`billingFrequency` 0 or -1) locks at 2; everything else, new accounts and add-ons / upsells, stays at 4. A renewal that is also billed per service is 2.
+- How an invoice is counted is unchanged (paid, on the plan, dated on/after the sale, not voided, over $0). A cancelled account is still a chargeback. Sales Reps and Technicians are untouched. No commission amount changes: this only moves WHEN an account locks.
+- Effect on accounts already waiting: on the first sync after this is deployed, renewals and per-service accounts sitting at 2 or 3 paid invoices will lock. Nothing already locked or paid is changed.
+- The three counts are in Configurations → Commission Rules → Backend lock (two new rows, 2 unless changed). The pages that show "n / 4 paid" show the right number for the account (`backendLockInvoicesFor`); billed-per-service is read from the reporting snapshot, so a screen without it shows 4 for those accounts while the server still locks them at 2.
+- Server tests: 5 added (100 pass). `server/` is a code-owner path: Isaac reviews before merge.
+
+## 2026-12-14 — Paid-invoice count: a renewal's invoices since the sold date now count
+
+Found while checking Dylan Kozian's pending backend: when a renewal is on the same service as the plan it replaced (Pest 4 renewed as Pest 4), the customer has that service on two subscriptions, so the counter (`server/services/sync/functions/invoiceMap.js`, rule 2) could not tell which plan a billing invoice belonged to and left it out. About ten of his renewals with 2 or 3 paid invoices read 0. Per Isaac: "with all renewals, you just need to look at the sold date and its paid invoices SINCE the sold date".
+
+- Rule 3 (new): a billing invoice whose service is on more than one of the customer's subscriptions goes to the one that was live on the invoice date (added on or before it, not cancelled by it). The old plan is cancelled the day the renewal is sold, so every invoice since the sold date lands on the renewal.
+- Rule 4 (new): a billing invoice whose service is on none of the customer's subscriptions today (the plan's service was changed after the invoice) goes to the only subscription live on the invoice date.
+- Still left out, never guessed: two plans live on the date with the same service, or a service that fits nothing while two plans were live.
+- The final select is DISTINCT, so a ticket cannot be counted twice when an old plan and its renewal are both in the batch.
+- What counts as paid is unchanged, and `paidCountFrom` still counts from the sale date. Checked against FieldRoutes for the 41 subscriptions on Dylan's rows: the query returns the same paid-invoice dates as the sheet delivered that day. Effect: counts can only go up, for sales the old rule could not match; those accounts will reach their lock. `server/` is a code-owner path: Isaac reviews before merge.
+
+## 2026-12-14 — One RIDDCOIN ledger: a write function for whyridd.com (migration written, not run)
+
+Cam asked (via Isaac) for a narrow write path so `public.riddcoin_ledger` is the only ledger and whyridd.com stops keeping its own rows. `db/migrations/20261214_riddmade_grant.sql` adds two nullable columns (`source`, `source_key`), a unique index on them, `market_feed.riddmade_grant(rep, delta, reason, source_key)` (insert only, idempotent on the key), a `market_rw` login that can call only that function, and `source` / `source_key` at the end of the `market_feed.riddcoin_ledger` view. It follows Cam's draft except: the function is in `market_feed` (functions in `public` are callable through the app's API by default); the column is `user_id` and reps are `public.profiles`; `kind` is set from the key (`order:` spend, `refund:` refund, else grant / deduct) because the table only allows those four; an `order:` spend is refused when the balance in this ledger is short; a reason may not start with "Spin: " (sell-back keys off it). The login is created with no password; Isaac sets it in the SQL editor. Isaac runs the file; nothing was run by Claude. No app code changed: the app already reads every ledger row.
+
+## 2026-12-14 — Office Staff - Office can add users and switch them active / inactive
+
+Per Isaac: "for cam prymak, and maybe this is a user setting for office rep, cam needs the ability to add or inactivate users on the user settings tab". Granted to the user type (Office Staff - Office, `office_staff`), not to one person, as access always is.
+
+- **What the type can do:** open Settings → Users; add a user; switch a user active or inactive. Nothing else in Settings.
+- **What it cannot do:** edit an existing user (no Edit button); set or change a password or login email; create, activate or deactivate an admin, Director of Inside Sales, developer or auditor account; change its own account; set pay. A user it adds gets name, email, access profile, office, rep type, phone and the FieldRoutes link; commission rate, pay amounts and revenue goal stay at the defaults until an admin sets them. View-as is hidden for it.
+- **Where the limits are enforced** (the screen only hides buttons):
+  - Adding: `netlify/functions/admin-set-password.js` now accepts `office_staff` for `create` only, refuses those four kinds of account, refuses `update`, ignores the goal, and writes the three identity fields itself.
+  - Active / inactive: `db/migrations/20261214_user_managers.sql` adds `user_manager_set_active(user, active)`, which holds the same rule. No row-level-security policy changed: the type still cannot read or write the profiles table directly.
+- **Permissions:** the type's defaults now include Settings and Settings · Users, so it works without a toggle; turning either off in Settings → Permissions hides the screen again.
+- Needs Isaac: review (`netlify/` and `db/migrations/` are code-owner paths), run the migration, merge. Until the migration is run, adding works but the active switch errors and says which file to run. Not tested against the live database.
