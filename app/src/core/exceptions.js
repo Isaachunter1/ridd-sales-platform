@@ -324,6 +324,18 @@ function crmReconciliationChecks(subs) {
     else if (t === 'office_staff') { if (crmSourceIs('d2d', src) || crmSourceIs('unset', src)) out.source.push(flag(r, 'Office Staff sale left on the default source "' + (src || 'blank') + '"')); }
     // Cancellation
     const reason = (typeof reportingSubHasCancel !== 'function' || reportingSubHasCancel(r)) ? String(r.subscription_cancellation_reason || '').trim() : '';   // an Active plan with no cancel date has no reason in force (reportingSubHasCancel)
+    // Mis-keyed cancel reasons, against RevHawk's save entry (per Isaac, Dec 15 2026: "lets utilize revhawk to track mis
+    // keyed cancellation reasons"). The Loyalty rep records the reason the customer gave on the save call; the plan is
+    // then closed in FieldRoutes with a reason keyed by hand. Flagged: a plan cancelled in the last 120 days whose
+    // save call was within 30 days before the cancel (to a day after) and whose FieldRoutes reason is blank,
+    // Unspecified, or different. Not flagged: a plan closed as a Renewal (it was saved into a new plan), and a save
+    // entry with no reason. Neither side is taken as right; the row shows both for whoever reviews it.
+    // RevHawk, Dec 15: of 316 such cancels in 60 days, 171 agree, 76 differ, 18 are Unspecified in FieldRoutes.
+    { const sr = String(r.save_reason || '').trim(), sc = String(r.save_called || '').slice(0, 10), dc = String(r.subscription_date_canceled || '').slice(0, 10);
+      if (sr && sc && dc && reportingSubHasCancel(r)) { const gap = (Date.parse(dc) - Date.parse(sc)) / 86400000, age = (Date.now() - Date.parse(dc)) / 86400000;
+        const tidy = (v) => String(v || '').toLowerCase().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim(), fr = tidy(reason);
+        if (gap >= -1 && gap <= 30 && age <= 120 && fr !== tidy(sr) && !/^renewal/.test(fr))
+          out.cancel.push(flag(r, (!fr || fr === 'unspecified' ? 'Save call and FieldRoutes disagree: no cancel reason in FieldRoutes' : 'Save call and FieldRoutes disagree: FieldRoutes says \u201c' + reason + '\u201d') + ', the save entry of ' + sc + ' says \u201c' + sr + '\u201d')); } }
     if (/sold,?\s*not\s*started/i.test(reason) && initialDone(r)) out.cancel.push(flag(r, 'Sold, Not Started but the initial was completed' + ((Number(r.subscription_completed_services) || 0) > 0 ? ' (' + r.subscription_completed_services + ' service' + (Number(r.subscription_completed_services) === 1 ? '' : 's') + ')' : '')));
     else if (/expired\s*subscription/i.test(reason)) out.cancel.push(flag(r, '"Expired Subscription" is a retired cancel reason'));
     // 3-day ROR is a Sales Rep contract right (per Isaac, Nov 7): an office-staff or technician sale coded ROR — or
@@ -370,6 +382,9 @@ function crmReconciliationChecks(subs) {
     else { const nw = rs.slice().sort(newest)[0]; out.dupes.push(flag(nw, String(nw.subscription || '') + ' is Active ' + rs.length + '\u00d7 on customer ' + nw.customer_id + ': ' + rs.map(desc).join(' · ') + ' — cancel or merge the extra one in FieldRoutes')); }
   }
   for (const k in out) out[k].sort(newest);
+  // One row per subscription on the Cancellation list (per Isaac, Dec 15 2026: no account twice). A plan caught by two
+  // cancel rules keeps the first, which is the save-entry disagreement when there is one.
+  { const seenC = new Set(); out.cancel = out.cancel.filter(r => { const k = String(r.subscription_id != null ? r.subscription_id : 'c' + r.customer_id); if (seenC.has(k)) return false; seenC.add(k); return true; }); }
   return out;
 }
 

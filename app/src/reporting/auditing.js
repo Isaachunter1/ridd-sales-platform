@@ -1004,6 +1004,7 @@ function auditCancelSplit() {
   const subs = state.reportingSubscriptions || []; if (!subs.length || typeof crmReconciliationChecks !== 'function') return null;
   const rec = refMemo('crmChecks', [subs, state.reportingSourceConfig], 300000, () => crmReconciliationChecks(subs));
   const RULES = [
+    ['Cancel reason differs from the RevHawk save entry', /^Save call and FieldRoutes disagree/i],
     ['Sold, Not Started, but the initial was completed', /^Sold, Not Started/i], ['“Expired Subscription” (a retired reason)', /Expired Subscription/i],
     ['Coded 3-day ROR on a sale that has no rescission', /coded as a 3-day ROR/i], ['Cancelled days after the sale with no reason', /after the sale with no reason/i],
     ['Sales Rep cancel inside the rescission window, coded as something else', /^Sales Rep cancel/i], ['One-time plan closed with a recurring reason', /^One-time plan closed/i],

@@ -187,6 +187,18 @@ cxfCand AS (
   LEFT JOIN cxlLabel l ON l.rid = n.rid
   WHERE s.fieldRoutes_dateCancelled IS NOT NULL AND s.fieldRoutes_dateCancelled != '' AND s.fieldRoutes_dateCancelled NOT LIKE '0000%'
 ),
+-- The latest RevHawk save entry on the subscription (per Isaac, Dec 15 2026: "lets utilize revhawk to track mis keyed
+-- cancellation reasons"). A save entry is the Loyalty rep's own record of the cancel call and carries the reason the
+-- customer gave. Auditing compares it with the reason keyed in FieldRoutes when the plan was closed. RevHawkSave keys
+-- on FieldRoutes' own subscription ID. Same table netlify/lib/save-rates.js reads.
+sv AS (
+  SELECT * EXCEPT (rn) FROM (
+    SELECT subscriptionId AS sid, NULLIF(TRIM(cancellationReason), '') AS reason, CAST(DATE(callDate) AS STRING) AS called,
+      ROW_NUMBER() OVER (PARTITION BY subscriptionId ORDER BY callDate DESC) AS rn
+    FROM \`${PROJECT}.${DATASET}.RevHawkSave\`
+    WHERE subscriptionId IS NOT NULL AND subscriptionId != ''
+  ) WHERE rn = 1
+),
 cxf AS (
   -- The reason in force (per Isaac, Oct 14): a note DATED at the cancel (-1 /
   -- +3 days) wins, and among those the most recently WRITTEN — FieldRoutes'
@@ -311,6 +323,8 @@ SELECT
   -- Only a cancelled subscription has a reason in force (per Isaac, Dec 15 2026). A plan cancelled once and then
   -- reactivated keeps its old cancellation note (and often its old cancel date); an Active one reads as no reason (#108936).
   IF(LOWER(COALESCE(s.fieldRoutes_activeText, '')) = 'active', NULL, COALESCE(cxl.reason, cxf.reason)) AS subscription_cancellation_reason,
+  sv.reason AS save_reason,
+  sv.called AS save_called,
   CASE WHEN s.fieldRoutes_dateCancelled IS NULL OR s.fieldRoutes_dateCancelled LIKE '0000%'
        THEN NULL ELSE LEFT(s.fieldRoutes_dateCancelled,10) END AS subscription_date_canceled,
   -- Full cancel timestamp (company clock, like sold_at) — Retention's churn-by-hour/day view.
@@ -386,6 +400,7 @@ LEFT JOIN emp   ON emp.eid   = s.fieldRoutes_soldBy
 LEFT JOIN flags ON flags.cid = s.fieldRoutes_customerID
 LEFT JOIN cxl   ON cxl.sid   = s.id
 LEFT JOIN cxf   ON cxf.sid   = s.id
+LEFT JOIN sv    ON sv.sid    = s.fieldRoutes_subscriptionID
 LEFT JOIN appt  ON appt.aid  = s.fieldRoutes_initialAppointmentID
 LEFT JOIN apptSched ON apptSched.aid = s.fieldRoutes_initialAppointmentID
 LEFT JOIN apptAfter ON apptAfter.sid = s.fieldRoutes_subscriptionID
