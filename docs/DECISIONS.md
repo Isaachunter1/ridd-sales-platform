@@ -3820,3 +3820,9 @@ Per Isaac: "maybe we have the manager link inside the app for the managers to gr
 
 ## 2026-12-15 — Invite links are for partners only
 Per Isaac: "the only rep type that needs a manager link are partner rep types". Links are made, shown (user editor and Settings → Goals) and accepted at sign-up only when the manager is Sales Rep - Partner. Team leads no longer get one; a link whose manager is not a partner is refused by `/api/team-join`.
+
+## 2026-12-15 — Sign-up checks and whyridd.com invite URL (from Cam, relayed by Isaac)
+- Sign-up now also refuses when the phone number (last 10 digits) is already on an app account, same as email: the person is sent to sign in / reset.
+- `db/migrations/20261215c_market_feed_invite_links.sql` (NOT run by Claude): read-only view `market_feed.manager_invite_links` (manager_id, team, invite_url) for `market_ro`, active partner links only.
+- NOT built, waiting on Isaac: creating the user straight from a matching FieldRoutes row at sign-up. Sign-up emails are not verified, so an automatic link would hand that rep's sales and pay screens to whoever typed their email, phone or name. Today such a sign-up comes in as App Only and appears in the existing "Link" suggestions on the Users screen (email or name match); one press links it and it becomes Sales Rep - Rep.
+- App-only accounts have role `rep_app_only` and already appear in `market_feed.reps` with that role.

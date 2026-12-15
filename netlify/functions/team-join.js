@@ -55,6 +55,13 @@ exports.handler = async (event) => {
 
     const { data: existing } = await admin.from('profiles').select('id').ilike('email', email).limit(1).maybeSingle();
     if (existing) return json(409, { error: 'An account already uses that email. Sign in instead, or use Forgot password.' });
+    // Same person, different email (per Cam, Dec 15 2026): a phone number already on an app account also stops a second account.
+    const digits = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+    if (digits(phone).length === 10) {
+      const { data: phones, error: phErr } = await admin.from('profiles').select('phone').not('phone', 'is', null).limit(5000);
+      if (phErr) return json(500, { error: 'Lookup failed: ' + phErr.message });
+      if ((phones || []).some(r => digits(r.phone) === digits(phone))) return json(409, { error: 'An account already uses that phone number. Sign in instead, or use Forgot password.' });
+    }
 
     const initials = full_name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
     // Same hand-off admin-set-password uses: handle_new_user() copies this row into profiles when the login is created.
