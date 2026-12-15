@@ -1177,6 +1177,7 @@ function _adminGoalsBody() {
       el('div', { class: 'flex items-center justify-between gap-3 flex-wrap' }, el('h2', { class: 'text-xl font-bold' }, 'Goals'), tabs),
       _partnerOnly ? null : deptRevenueGoalCard(dept),
       dept.id === 'tech' ? null : d2dRepGoalsCard(_partnerOnly),
+      _partnerOnly ? myTeamInviteCard() : null,
       _partnerOnly ? null : pacerHoursCard(dept.id === 'tech' ? 'techs' : 'd2d'));
   }
   const g = deptGoalObj(dept.id);

@@ -78,7 +78,8 @@ function teamInviteNewToken() {
   const b = new Uint8Array(24); crypto.getRandomValues(b);
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function teamInviteLinksBox(managerId) {
+function teamInviteLinksBox(managerId, opts = {}) {
+  const ro = !!opts.readOnly;   // the manager's own view (Settings → Goals): copy only
   const host = el('div', { class: 'flex flex-col gap-1.5' });
   if (typeof DEMO !== 'undefined' && DEMO) return host;
   let links = null;
@@ -87,15 +88,17 @@ function teamInviteLinksBox(managerId) {
     host.innerHTML = '';
     const teams = [...new Set([...partnerTeamsOf(managerId), ...((links || []).map(l => l.team))])];
     if (links === null) { host.append(el('span', { class: 'text-[11px] text-muted-' }, 'Loading…')); return; }
-    if (!teams.length) { host.append(el('span', { class: 'text-[11px] text-muted-' }, 'Pick a team above first.')); return; }
+    if (!teams.length) { host.append(el('span', { class: 'text-[11px] text-muted-' }, ro ? 'No team is assigned to you yet.' : 'Pick a team above first.')); return; }
     teams.forEach(team => {
       const l = links.find(x => x.team === team);
       host.append(el('div', { class: 'flex items-center gap-2 text-[12px]' },
         el('span', { class: 'font-semibold flex-1 min-w-0 truncate' }, team),
-        l ? el('span', { class: 'text-[11px] text-muted-' }, (l._n || 0) + ' signed up') : null,
-        l ? el('button', { type: 'button', class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: l.active ? 'var(--text)' : 'var(--text-muted)' },
+        (l && !ro) ? el('span', { class: 'text-[11px] text-muted-' }, (l._n || 0) + ' signed up') : null,
+        (l && ro && !l.active) ? el('span', { class: 'text-[11px] text-muted-' }, 'Switched off') : null,
+        (!l && ro) ? el('span', { class: 'text-[11px] text-muted-' }, 'Not ready yet') : null,
+        (l && !ro) ? el('button', { type: 'button', class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border', style: { borderColor: 'var(--border-2)', color: l.active ? 'var(--text)' : 'var(--text-muted)' },
           onclick: async () => { const { error } = await supabase.from('manager_invite_links').update({ active: !l.active }).eq('id', l.id); if (error) { toast(error.message, 'error'); return; } l.active = !l.active; draw(); } }, l.active ? 'On' : 'Off') : null,
-        el('button', { type: 'button', class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border', style: { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' },
+        (ro && (!l || !l.active)) ? null : el('button', { type: 'button', class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border', style: { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' },
           onclick: async () => {
             if (l) { copy(teamInviteUrl(l.token)); return; }
             const row = { token: teamInviteNewToken(), manager_id: managerId, team, created_by: state.profile && state.profile.id };
@@ -110,11 +113,32 @@ function teamInviteLinksBox(managerId) {
     const { data, error } = await supabase.from('manager_invite_links').select('*').eq('manager_id', managerId);
     if (error) { host.innerHTML = ''; host.append(el('span', { class: 'text-[11px] text-muted-' }, 'Invite links are not set up yet.')); return; }
     links = data || [];
-    try { const { data: s } = await supabase.from('manager_invite_signups').select('link_id').eq('manager_id', managerId); for (const l of links) l._n = (s || []).filter(x => x.link_id === l.id).length; } catch { /* count only */ }
+    if (!ro) try { const { data: s } = await supabase.from('manager_invite_signups').select('link_id').eq('manager_id', managerId); for (const l of links) l._n = (s || []).filter(x => x.link_id === l.id).length; } catch { /* count only */ }
     draw();
   })();
   host._redraw = draw;
   return host;
+}
+// A manager's own links, shown to them under Settings → Goals (per Isaac, Dec 15 2026).
+function myTeamInviteCard() {
+  if (!state.profile || (typeof DEMO !== 'undefined' && DEMO)) return null;
+  return el('div', { class: 'card p-4 flex flex-col gap-3' }, el('h3', { class: 'text-sm font-bold' }, 'Team invite links'), teamInviteLinksBox(state.profile.id, { readOnly: true }));
+}
+// Every partner / team lead gets a link for each team they lead, made by the first admin session that sees one
+// missing. An existing link (on or off) is never touched.
+async function ensureManagerInviteLinks() {
+  if ((typeof DEMO !== 'undefined' && DEMO) || !state.profile || !isAdminRole(state.profile.role)) return;
+  const want = [];
+  for (const p of (state.allProfiles || [])) {
+    if (!p || p.is_active === false || !isPartnerRole(p.role)) continue;
+    for (const team of partnerTeamsOf(p.id)) want.push({ manager_id: p.id, team });
+  }
+  if (!want.length) return;
+  const { data, error } = await supabase.from('manager_invite_links').select('manager_id, team');
+  if (error) return;
+  const have = new Set((data || []).map(l => l.manager_id + '|' + l.team));
+  const rows = want.filter(w => !have.has(w.manager_id + '|' + w.team)).map(w => ({ ...w, token: teamInviteNewToken(), created_by: state.profile.id }));
+  if (rows.length) await supabase.from('manager_invite_links').upsert(rows, { onConflict: 'manager_id,team', ignoreDuplicates: true });
 }
 // Place link sign-ups on their manager's team. Runs in an admin session after the team config has loaded from the
 // server, and goes through the normal Manage Teams save. A rep who already has a team is left where they are.
