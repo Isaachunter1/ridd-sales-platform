@@ -829,7 +829,7 @@ function auditTaskCard(t) {
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold shrink-0' }, 'To do · ' + t.title),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, t.warn)));
   const n = t.rows.length;
-  const open = n ? () => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: n.toLocaleString() + ' ' + (n === 1 ? t.noun : t.noun + 's'), rows: t.rows, formatValue: fmt.usd0 }) : null;
+  const open = n ? () => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: n.toLocaleString() + ' ' + (n === 1 ? t.noun : t.noun + 's'), rows: t.rows, formatValue: fmt.usd0, review: { key: t.title, idOf: (r) => r.subscription_id != null ? r.subscription_id : r.customer_id } }) : null;   // Reviewed by on this table too (per Isaac, Dec 15 2026); same key as the task list's own Review table
   return el('div', { class: 'card overflow-hidden' },
     el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', style: { cursor: open ? 'pointer' : 'default' }, title: open ? 'Click for the accounts' : '', onclick: () => { if (open) open(); } },
       el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: n ? (t.tone === 'check' ? '#A9441F' : '#DC2626') : 'var(--ok)' } }),
@@ -1004,6 +1004,7 @@ function auditCancelSplit() {
   const subs = state.reportingSubscriptions || []; if (!subs.length || typeof crmReconciliationChecks !== 'function') return null;
   const rec = refMemo('crmChecks', [subs, state.reportingSourceConfig], 300000, () => crmReconciliationChecks(subs));
   const RULES = [
+    ['Cancel reason differs from the RevHawk save entry', /^Save call and FieldRoutes disagree/i],
     ['Sold, Not Started, but the initial was completed', /^Sold, Not Started/i], ['“Expired Subscription” (a retired reason)', /Expired Subscription/i],
     ['Coded 3-day ROR on a sale that has no rescission', /coded as a 3-day ROR/i], ['Cancelled days after the sale with no reason', /after the sale with no reason/i],
     ['Sales Rep cancel inside the rescission window, coded as something else', /^Sales Rep cancel/i], ['One-time plan closed with a recurring reason', /^One-time plan closed/i],
@@ -1128,11 +1129,14 @@ function auditSourceCheckItem() {
   const idOf = (r) => String(r.subscription_id != null ? r.subscription_id : r.customer_id), np = pbRows.length;
   const openPb = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('PestBooker stamped as the source in Pest AI \u00b7 this month and last', rs, 'fix:pestbooker') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 PestBooker as source', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const pbItem = { key: 'PestBooker as source', tag: 'PestBooker', title: 'PestBooker stamped as the source', sev: np ? 'red' : 'ok', count: np,
-    text: np ? np.toLocaleString() + ' new sale' + (np === 1 ? '' : 's') + ' this month and last with PestBooker as the source in FieldRoutes or on the Pest AI opportunity. PestBooker is a sales rep, not a source \u2014 set Sold By to PestBooker in FieldRoutes and the source, in both, to the channel that brought the lead in.'
+    text: np ? (() => { const fr = pbRows.filter(r => /^FieldRoutes source is PestBooker/.test(r._flagReason || '')).length, ai = np - fr;   // which side holds it (per Isaac, Dec 15 2026: the subscription's source in FieldRoutes matters most)
+        return (fr ? fr.toLocaleString() + ' new sale' + (fr === 1 ? '' : 's') + ' this month and last with PestBooker as the subscription\u2019s source in FieldRoutes' : 'No subscription is sourced PestBooker in FieldRoutes')
+          + (ai ? '. ' + ai.toLocaleString() + ' ha' + (ai === 1 ? 's' : 've') + ' it only on the Pest AI opportunity: FieldRoutes is right there, fix the card in Pest AI' : '') + '. PestBooker is a sales rep, not a source.'; })()
       : 'All clear \u2014 no recent sale has PestBooker as its source in FieldRoutes or Pest AI.',
     _fix: { key: 'fix:pestbooker', rows: pbRows, idOf },
     onClick: np ? () => openPb(pbRows) : null, rvIds: pbRows.map(idOf), rvOpen: (ids) => openPb(pbRows.filter(r => ids.has(idOf(r)))) };
   wrongRows.sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
+  auditSourceCheckItem._wrongIds = new Set(wrongRows.map(r => String(r.subscription_id != null ? r.subscription_id : r.customer_id)));   // read by the CRM fixes · Source list, so an account is on one of the two (core/exceptions.js)
   const nw = wrongRows.length;
   const openW = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('No source or Door to Door on an Office Staff sale \u00b7 this month and last', rs, 'fix:nosource') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 No source / Door to Door', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const wrongItem = { key: 'No source or Door to Door', tag: 'Source check', title: 'No source, or Door to Door, on an Office Staff sale', sev: nw ? 'red' : 'ok', count: nw,
@@ -1313,6 +1317,12 @@ function auditSubTasks() {
     for (const c of lives.values()) {
       if (!c.firstRenewal || c.firstRenewal.at > cutoff || !isActive(c.firstRenewal.row)) continue;
       const ren = c.firstRenewal.row, renIso = String(ren.sold_date || '').slice(0, 10);
+      // The "new plan" has to be real (per Isaac, Dec 15 2026, on #129602: FieldRoutes shows one plan; the renewal the app
+      // named, sub 169590, was added 6/12/2026 and is not on the customer card. RevHawk still carries it as Active,
+      // untouched since June: a plan deleted in FieldRoutes that the data feed never dropped). A renewal sold 60 or
+      // more days ago with no service ever completed, no initial pending and no visit booked is read as one of those,
+      // and nothing is flagged against it.
+      if ((Date.now() - c.firstRenewal.at) / 86400000 >= 60 && !(Number(ren.subscription_completed_services) > 0) && !/completed|pending/i.test(String(ren.initial_status || '')) && !ren.initial_serviced_date && !ren.next_appt_date && !ren.next_appointment_date) continue;
       for (const r of c.subs) {
         if (r === ren || !isActive(r) || reportingSourceClass(r.subscription_source) === 'renewal') continue;
         if (String(r.sold_date || '').slice(0, 10) >= renIso || fam(r.subscription) !== fam(ren.subscription)) continue;

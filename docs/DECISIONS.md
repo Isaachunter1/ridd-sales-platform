@@ -3940,3 +3940,64 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - Actuals view: unchanged (still one Wages & incentives table).
 - Per Isaac: the Projections | Actuals switch is at the top right of the Pulse box.
 - Checked in demo mode: order of the cards, the three tables' rows, the stipend boxes still in their rows, the switch works both ways, no page errors.
+
+## 2026-12-15 — Offices wear their CRM colours on Reporting; source suggestions read a renewal first
+- Per Isaac: "match the colors up for the offices to match the indicators tab. These are the colors inside the crm so i want to follow this trend throughout the app". `officeColorOf(label)` returns an office's CRM colour (the Indicators colours, `BRANCH_COLORS`, or one set in Configurations) and nothing for a label that is not an office. Reporting's Active ARR by branch bar and its swatches, and every Reporting chart whose slices are offices (`colorFor`, the shared colour map), now use it; anything that is not an office keeps the chart's own palette. Lettering on a light office colour is dark (`inkOnColor`). Not checked in a browser. Marketing and the Media Plan's office tables were not changed.
+- Per Isaac, on #135897 in "No source or Door to Door on an Office Staff sale": "You can look at the cancellation reason if there is an older subscription or you can look in the notes". When another plan of the same customer was closed or frozen with a Renewal reason from 45 days before to 60 days after the sale (the Renewals check's window), "What to change" now says it is a renewal and to set the FieldRoutes source to that reason, instead of what Pest AI holds. FieldRoutes notes are not in the app's data, so they are not read. `mkdRenewalBehind`; tests in `app/test/renewal-behind.test.js` (2). Not run against live data.
+
+## 2026-12-15 — PestBooker task: FieldRoutes is read at the subscription, and a Pest AI-only stamp says so
+- Per Isaac, on #184211 (FieldRoutes Organic, Pest AI opportunity PestBooker): "i dont have any accounts sourced as pestbooker anymore ... the subscription level is what matters the most". The app already reads only the subscription's source in FieldRoutes (`subscription_source`), never a customer-level one; the row was listed because the Pest AI opportunity is still stamped PestBooker. Its "What to change" was wrong: it said to set FieldRoutes to PestBooker. It now says FieldRoutes is right, and to change the Pest AI opportunity to the FieldRoutes source. The task's line now counts the two sides apart (PestBooker on the subscription in FieldRoutes / only on the Pest AI opportunity).
+- Not seen running (bundle, CI check, app tests).
+
+## 2026-12-15 — Reviewed by on every audit task table
+- Per Isaac: "add this reviewed by column to every audit task i like having the name instead of just a checkbox". The three source lists that had a "Fixed" tick (Source check, PestBooker as source, No source or Door to Door) now have the Reviewed by pick instead: choosing a name marks the row exactly as the tick did (greyed, off the count, back after 2 days if the sync still lists it), and Clear brings it back. A row ticked before this shows the name of whoever ticked it. The To do cards' own account table (`auditTaskCard`) gets the column too, under the same key as the task list's Review table.
+- Not changed: the add-ons and service-fee To do lists, which are plain lists inside the card rather than tables, and the task-level tick on the Auditing list.
+- Not seen running (bundle, CI check, app tests).
+
+## 2026-12-15 — Facebook sales by agency, as a file
+- Isaac exported FieldRoutes' Facebook sales report for 2026 (1,129 rows) and asked for the ROR and Gravitate conversions on it and any not tagged in Pest AI. Read live on Channel metrics · 2026 YTD: Facebook 1,129 new sales (the same count as his report) = Gravitate 903, ROR 39, No agency tag 187. The page could not say which customer is which, so a "↓ Facebook sales by agency (CSV)" link now sits under the agency lines: one row per sale behind New sales, with customer ID, subscription ID, office, rep, sold date, contract value, the agency (the tag on the Pest AI lead the sale links to), whether it has a Pest AI lead at all, that lead's date, source and tag. IDs only; it joins onto the FieldRoutes report by customer ID. Month and range views.
+- Not seen running (bundle, CI check, app tests).
+
+## 2026-12-15 — An account sits on one source task, not two
+- Per Isaac (#186518 was on two audit tasks): an Office Staff sale with no source or Door to Door, sold this month or last, was listed both on "CRM fixes · Source" and on "No source, or Door to Door, on an Office Staff sale". It now stays only on the second, which also says what Pest AI shows; the Source list and its count leave it out. Older sales, and Sales Rep or Technician source faults, stay on the Source list.
+- Other tasks can still list the same account when it has a different fault (for example a wrong source and a missing signed agreement); those are not merged.
+- Also delivered today, not an app change: "Facebook leads and sales by agency 2026.xlsx", read from Channel metrics month by month (sales 1,129 = Gravitate 904 + ROR 39 + no agency tag 186).
+- Not seen running (bundle, CI check, app tests).
+
+## 2026-12-15 — Lead flow is a table on the Marketing Dashboard, for every channel
+- Per Isaac: "for lead flow, this isnt really an audit task but this should be a table on the marketing dashboard", then "make that a bit more comprehensive too for all channels". The Lead flow task is off the Auditing / to-do list. A "Lead flow · <year>" card sits on Marketing → Dashboard under the tables card: one row per channel with Platform says, In Pest AI, Difference, Captured (red under 80%, the task's line), New sales and Lead → Booked, and an All channels row. Only Facebook, Google Ads and Google Local Services report a platform count; the other channels say "no platform count" rather than a guess. The All channels capture is over the channels that have a platform count. Platform counts are rounded to whole leads (Google Ads reported 3,793.98).
+- The capture numbers are computed as before (`mktgLeadFlowTask` is kept; `mktgLeadFlowCard` is the new table).
+- Demo mode has no Pest AI leads, so the card was not seen rendered: checked only that the Dashboard loads with no errors. Not seen on live data.
+
+## 2026-12-15 — Sellify task off the to-do list
+- Per Isaac: "for this sellify ai step, you can get rid of it. We arent using sellify any longer". The "Sellify · set Sold By to Anna Williams" item is no longer raised. Nothing else about Sellify changed (the channel mapping and the spend rule stay).
+
+## 2026-12-15 — An Active subscription has no cancel reason in force
+- Per Isaac, on #108936 in "Sold, Not Started, but the initial was completed": "cancellation reasons need to be looked at at the subscription level". The reason already came from the subscription (its latest cancellation note), but a plan cancelled once and then reactivated keeps that note and its old cancel date. RevHawk, Dec 15: subscription 108985 is Active, with a "Sold Not Started (No Initial)" note dated Dec 4 2024; 491 Active subscriptions carry an old cancel date and note, and 290 of the Sold-Not-Started-with-a-service rows were these (36 are Frozen, the real ones to look at).
+- `reportingSubHasCancel` (reporting/core.js): an Active subscription has no reason; `reportingCancelReasonOf` and the CRM checks use it. The snapshot query in `netlify/functions/revhawk-sync-background.js` blanks the reason for an Active subscription too. Tests: `app/test/cancel-reason-active.test.js` (2).
+- Open: the same 491 Active subscriptions still carry their old cancel DATE in the data. Not changed; any count that treats a cancel date alone as a cancel would include them. To be checked before touching.
+- Open (asked by Isaac, not built): using RevHawk's save entries and the cancellation notes to audit cancel reasons. Tables are there (`RevHawkSave`, `RevHawkRetentionQueueEntry`, `FieldRoutesCancellationNote`, `FieldRoutesNote`).
+
+## 2026-12-15 — A sale's term follows FieldRoutes until it is paid
+- Found in the Dec 15 payroll reconciliation: #186738 was 12 months on the sheet and on the signed contract, 18 months in the app. RevHawk has the subscription (198995) at agreement length 12, last edited 12/14; the app's sale row was written on 12/12 with 18 and never re-read. Same fault as the source and the rep (Dec 14). `netlify/functions/revhawk-sync-background.js`: an unpaid sale tied to that exact subscription now takes FieldRoutes' agreement length when both are real terms (12 months or more). Not run against live data. Needs Isaac: review (`netlify/`) and merge.
+
+## 2026-12-15 — Mis-keyed cancel reasons, checked against RevHawk's save entries
+- Per Isaac: "lets utilize revhawk to track mis keyed cancellation reasons". A save entry (`RevHawkSave`) is the Loyalty rep's own record of the cancel call, with the reason the customer gave; the plan is later closed in FieldRoutes with a reason keyed by hand.
+- Measured in RevHawk first (Dec 15, cancels of the last 60 days whose save call was within 30 days before the cancel): 316 cancels; 171 carry the same reason on both, 76 differ, 18 are blank or Unspecified in FieldRoutes, 15 were closed as a Renewal, 37 save entries have no reason. Most common differences: save "Finances" against FieldRoutes "Delinquent Account (Collections)" or "Unspecified"; save "Product Not Working" against "Finances".
+- Built: the snapshot query (`netlify/functions/revhawk-sync-background.js`) now carries each subscription's latest save entry (`save_reason`, `save_called`). Auditing → Cancellation has a new group, "Cancel reason differs from the RevHawk save entry": a plan cancelled in the last 120 days, save call from 30 days before the cancel to a day after, FieldRoutes reason blank, Unspecified or different. A plan closed as a Renewal and a save entry with no reason are not flagged. The row shows both reasons; neither is taken as the right one. The Cancellation list is now one row per subscription.
+- Not built: reading the note text against the reason (free text; would need rules Isaac agrees to first).
+- Not run against live data: the app has no save entries until the sync has run with the new query. Needs Isaac: review (`netlify/`) and merge.
+
+## 2026-12-15 — Save-entry check leaves out Delinquent Account (Collections)
+- Per Isaac: "delinquent accounts is a trigger rule inside of field routes so that one probably supercedes anything else". A plan whose FieldRoutes reason is "Delinquent Account (Collections)" is not flagged against its save entry: the trigger sets it, nobody keyed it. In the Dec 15 RevHawk count that was roughly 20 of the 76 differing cancels.
+
+## 2026-12-15 — "Renewed, old plan still active" ignores a renewal that was deleted in FieldRoutes
+- Per Isaac, on #129602: FieldRoutes shows one plan (134024). The task named a renewal, sub 169590. RevHawk still holds 169590 for that customer: Pest 4, added 6/12/2026, Active, "No Appointment", no completed service, no appointment on it, row not updated since 6/26/2026. It is a plan deleted in FieldRoutes that the feed never dropped.
+- The task now skips a renewal sold 60 or more days ago with no completed service, no pending initial and no visit booked. A renewal that is real has a service or a visit by then.
+- Not changed: the deleted plan is still in the data as Active, so it still counts wherever active subscriptions are counted. RevHawk does not remove a subscription deleted in FieldRoutes; how many there are has not been measured.
+
+## 2026-12-15 — "Renewal · not renewed" no longer lists a customer who did renew
+- Per Isaac, on #88893 ("This one WAS renewed by Noah with a signed contract"). RevHawk: plan 86314 (8 services) and plan 182578 (made and frozen the same day, no services) were both closed 7/28/2026 as "Renewal - Service Pro Upsell"; plan 182580 was sold the same day under that renewal source and is Active. One new plan links to one old plan, so the other close read as "closed as a renewal, customer never renewed".
+- `core/exceptions.js`: a renewal-coded close is not listed when the customer has a renewal plan sold from 45 days before the close to 60 days after (the link's own window).
+- `reporting/snapshot-loaders.js` (`linkRenewalChains`): when two renewal-coded closes are the same distance from the new plan, the renewal links to the one with more completed services, so it carries the real plan's start date and history. Before, the first in the file won. This can move a renewal's origin date in Retention for customers with two same-day closes; how many has not been counted.
+- Not run against live data.

@@ -164,6 +164,11 @@ function _exceptionFeedItemsRaw(scope) {
     const rec = perfT('exc:crmChecks', () => refMemo('crmChecks', [subs, state.reportingSourceConfig], 300000, () => crmReconciliationChecks(subs)));
     const mk = (tag, label, rows, action) => {
       rows = rows.filter(auditBecameCustomer);   // only customers who have had an initial service (per Isaac, Dec 1)
+      // One list per account for the same fault (per Isaac, Dec 15 2026: #186518 sat in two audit tasks). An Office Staff
+      // sale with no source or Door to Door from this month or last is on the "No source, or Door to Door" task, which
+      // also says what Pest AI shows; it is left off this older Source list so it is fixed and reviewed once.
+      if (tag === 'Source') { try { if (typeof auditSourceCheckItem === 'function') auditSourceCheckItem(); const dup = (typeof auditSourceCheckItem === 'function' && auditSourceCheckItem._wrongIds) || null;
+          if (dup && dup.size) { const n0 = rows.length; rows = rows.filter(r => !dup.has(String(r.subscription_id != null ? r.subscription_id : r.customer_id))); if (rows.length !== n0) label = String(label).replace(/^[\d,]+/, rows.length.toLocaleString()); } } catch (e) { /* keep the list whole */ } }
       if (!rows.length) return;
       const recent = rows.filter(r => r.sold_date && r.sold_date >= d30).length;
       const _idOf = (r) => r.subscription_id != null ? r.subscription_id : r.customer_id;
@@ -193,7 +198,13 @@ function _exceptionFeedItemsRaw(scope) {
     try {
       const R = perfT('exc:renewals', () => refMemo('renewalFixes', [subs, state.reportingCancelConfig, state._compExtras], 300000, () => {
         const rec = (typeof reportingServiceRecurringMap === 'function') ? reportingServiceRecurringMap() : null;
-        const never = subs.filter(r => r.subscription_date_canceled && (!rec || rec.get(r.subscription)) && crmReasonIs('renewal', String(reportingCancelReasonOf(r) || '')) && !_renewalLinked(r))
+        // The customer did renew when a renewal plan of theirs was sold from 45 days before this close to 60 days after
+        // (the renewal link's own window), even if that renewal is linked to another of their plans (per Isaac, Dec 15
+        // 2026, #88893: two plans closed as a renewal the same day, one new plan signed; the second close was listed
+        // as "never renewed").
+        const _renBy = new Map(); for (const x of subs) { if (x.customer_id == null || !x.sold_date) continue; if (!(x.is_renewal_cont || (typeof reportingSourceClass === 'function' && reportingSourceClass(x.subscription_source) === 'renewal'))) continue; (_renBy.get(String(x.customer_id)) || _renBy.set(String(x.customer_id), []).get(String(x.customer_id))).push(Date.parse(String(x.sold_date).slice(0, 10))); }
+        const _custRenewedNear = (r) => { const c = Date.parse(String(r.subscription_date_canceled).slice(0, 10)), L = _renBy.get(String(r.customer_id)); return !!(L && !isNaN(c) && L.some(t => t - c >= -45 * 86400000 && t - c <= 60 * 86400000)); };
+        const never = subs.filter(r => r.subscription_date_canceled && (!rec || rec.get(r.subscription)) && crmReasonIs('renewal', String(reportingCancelReasonOf(r) || '')) && !_renewalLinked(r) && !_custRenewedNear(r))
           .map(r => ({ ...r, _flagReason: 'Closed ' + String(r.subscription_date_canceled).slice(0, 10) + ' as \u201c' + String(reportingCancelReasonOf(r) || '').trim() + '\u201d but the customer has no later plan \u2014 fix the reason, or enter the renewal' }));
         let wrong = (typeof retenRenewalsEnteredWrong === 'function') ? retenRenewalsEnteredWrong(subs) : [];
         // Renewal source has its own task (per Isaac, Nov 19 audit review) — its customers aren't listed here too.
@@ -208,7 +219,8 @@ function _exceptionFeedItemsRaw(scope) {
   // Review opens the detail table right inside this card.
   if (_adm) {
     const det = (k) => () => { state._excDetail = state._excDetail === k ? null : k; mountApp(); };
-    try { const F = typeof mktgLeadFlowTask === 'function' ? perfT('exc:leadFlow', () => mktgLeadFlowTask({ info: true })) : null;
+    // Lead flow is a table on the Marketing Dashboard now, not an audit task (per Isaac, Dec 15 2026); mktgLeadFlowCard.
+    if (false) try { const F = typeof mktgLeadFlowTask === 'function' ? perfT('exc:leadFlow', () => mktgLeadFlowTask({ info: true })) : null;
       if (F && F.n) items.push({ sev: 'red', tag: 'Lead flow', count: F.n, text: F.text + '. Check the form or integration that sends these leads in.', action: state._excDetail === 'flow' ? 'Hide' : 'Review', onClick: det('flow') }); } catch (e) { /* noop */ }
     // Sales with no GHL lead (per Isaac, Nov 2): every lead should come through GoHighLevel, so an Office Staff sale
     // in the last 30 days whose phone / email never showed up as a GHL opportunity is a capture gap to run down.
@@ -231,7 +243,8 @@ function _exceptionFeedItemsRaw(scope) {
       const S = perfT('exc:sellify', () => refMemo('sellifyRep', [subs], 300000, () => subs.filter(r => /^sellify$/i.test(String(r.subscription_source || '').trim())
         && (/^(pending|completed)$/i.test(String(r.initial_status || '').trim()) || (Number(r.subscription_completed_services) || 0) > 0 || !!r.initial_serviced_date)   // the Sales Leaderboard's Pending / Serviced gate
         && sig(r.sold_by) !== want)));
-      if (S.length) items.push({ sev: 'amber', tag: 'Sellify', count: S.length,
+      // Off (per Isaac, Dec 15 2026: "for this sellify ai step, you can get rid of it. We arent using sellify any longer").
+      if (false && S.length) items.push({ sev: 'amber', tag: 'Sellify', count: S.length,
         text: 'Sellify subscription' + (S.length === 1 ? '' : 's') + ' not credited to Anna Williams (' + S.filter(r => !String(r.sold_by || '').trim()).length + ' with no rep) — set Sold By in FieldRoutes',
         action: 'Review', onClick: () => mkpOpenNoLead('Sellify \u00b7 set Sold By to Anna Williams', S) });
     } catch (e) { /* best-effort */ }
@@ -316,7 +329,21 @@ function crmReconciliationChecks(subs) {
     else if (t === 'sales_rep') { if (!crmSourceIs('d2d', src) && !crmSourceIs('termite_upsell', src)) out.source.push(flag(r, 'Sales Rep sale sourced "' + (src || 'blank') + '" \u2014 should be a door-to-door or termite-upsell source')); }
     else if (t === 'office_staff') { if (crmSourceIs('d2d', src) || crmSourceIs('unset', src)) out.source.push(flag(r, 'Office Staff sale left on the default source "' + (src || 'blank') + '"')); }
     // Cancellation
-    const reason = String(r.subscription_cancellation_reason || '').trim();
+    const reason = (typeof reportingSubHasCancel !== 'function' || reportingSubHasCancel(r)) ? String(r.subscription_cancellation_reason || '').trim() : '';   // an Active plan with no cancel date has no reason in force (reportingSubHasCancel)
+    // Mis-keyed cancel reasons, against RevHawk's save entry (per Isaac, Dec 15 2026: "lets utilize revhawk to track mis
+    // keyed cancellation reasons"). The Loyalty rep records the reason the customer gave on the save call; the plan is
+    // then closed in FieldRoutes with a reason keyed by hand. Flagged: a plan cancelled in the last 120 days whose
+    // save call was within 30 days before the cancel (to a day after) and whose FieldRoutes reason is blank,
+    // Unspecified, or different. Not flagged: a plan closed as a Renewal (it was saved into a new plan), and a save
+    // entry with no reason. Neither side is taken as right; the row shows both for whoever reviews it.
+    // RevHawk, Dec 15: of 316 such cancels in 60 days, 171 agree, 76 differ, 18 are Unspecified in FieldRoutes.
+    { const sr = String(r.save_reason || '').trim(), sc = String(r.save_called || '').slice(0, 10), dc = String(r.subscription_date_canceled || '').slice(0, 10);
+      if (sr && sc && dc && reportingSubHasCancel(r)) { const gap = (Date.parse(dc) - Date.parse(sc)) / 86400000, age = (Date.now() - Date.parse(dc)) / 86400000;
+        const tidy = (v) => String(v || '').toLowerCase().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim(), fr = tidy(reason);
+        // "Delinquent Account (Collections)" is set by a trigger rule in FieldRoutes, not keyed by a person, and it replaces
+        // whatever was keyed before (per Isaac, Dec 15 2026: "that one probably supercedes anything else"). Not a mis-key.
+        if (gap >= -1 && gap <= 30 && age <= 120 && fr !== tidy(sr) && !/^renewal/.test(fr) && !/^delinquent account/.test(fr))
+          out.cancel.push(flag(r, (!fr || fr === 'unspecified' ? 'Save call and FieldRoutes disagree: no cancel reason in FieldRoutes' : 'Save call and FieldRoutes disagree: FieldRoutes says \u201c' + reason + '\u201d') + ', the save entry of ' + sc + ' says \u201c' + sr + '\u201d')); } }
     if (/sold,?\s*not\s*started/i.test(reason) && initialDone(r)) out.cancel.push(flag(r, 'Sold, Not Started but the initial was completed' + ((Number(r.subscription_completed_services) || 0) > 0 ? ' (' + r.subscription_completed_services + ' service' + (Number(r.subscription_completed_services) === 1 ? '' : 's') + ')' : '')));
     else if (/expired\s*subscription/i.test(reason)) out.cancel.push(flag(r, '"Expired Subscription" is a retired cancel reason'));
     // 3-day ROR is a Sales Rep contract right (per Isaac, Nov 7): an office-staff or technician sale coded ROR — or
@@ -363,6 +390,9 @@ function crmReconciliationChecks(subs) {
     else { const nw = rs.slice().sort(newest)[0]; out.dupes.push(flag(nw, String(nw.subscription || '') + ' is Active ' + rs.length + '\u00d7 on customer ' + nw.customer_id + ': ' + rs.map(desc).join(' · ') + ' — cancel or merge the extra one in FieldRoutes')); }
   }
   for (const k in out) out[k].sort(newest);
+  // One row per subscription on the Cancellation list (per Isaac, Dec 15 2026: no account twice). A plan caught by two
+  // cancel rules keeps the first, which is the save-entry disagreement when there is one.
+  { const seenC = new Set(); out.cancel = out.cancel.filter(r => { const k = String(r.subscription_id != null ? r.subscription_id : 'c' + r.customer_id); if (seenC.has(k)) return false; seenC.add(k); return true; }); }
   return out;
 }
 

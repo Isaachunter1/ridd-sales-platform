@@ -286,6 +286,50 @@ function mktgLeadFlowTask(opts) {
     table);
 }
 
+// ── Lead flow, as a table on the Marketing Dashboard (per Isaac, Dec 15 2026: "this isnt really an audit task but this
+// should be a table on the marketing dashboard", then "make that a bit more comprehensive too for all channels").
+// One row per channel for the year on the page: what the ad platform says it delivered (only Facebook, Google Ads and
+// Google Local Services report a count; the rest read "no platform count"), what Pest AI (GoHighLevel) holds, the
+// difference and the share captured, then the new sales FieldRoutes has for the channel and Lead → Booked (new sales ÷
+// Pest AI leads, on the Dashboard's own lead and sale counts). The capture figures are the Auditing task's, unchanged.
+function mktgLeadFlowCard() {
+  const y = _mktgYearSel();
+  if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
+  if (typeof ghlLoadLeads === 'function') ghlLoadLeads();
+  const G = (typeof ghlLeads === 'function') ? ghlLeads() : null;
+  const AP = (typeof adPlatformIndex === 'function') ? adPlatformIndex(y, _mktgBranchList(y).all) : null;
+  if (!G) return null;
+  const ghlN = new Map(); for (const l of G.leads) if (l.y === String(y)) ghlN.set(l.prov, (ghlN.get(l.prov) || 0) + 1);
+  const platOf = (pv) => { if (!AP || !AP.has.has(pv)) return null; let t = 0; for (let i = 0; i < 12; i++) t += AP.cell([pv], null, i, 'leads') || 0; return t; };
+  const now = new Date(), last = Number(y) === now.getFullYear() ? now.getMonth() : 11;
+  let CH = {}; try { CH = (typeof mklRange === 'function' ? (mklRange(Number(y), last, 0) || {}).ch : null) || {}; } catch (e) { CH = {}; }
+  const shown = (k) => typeof _mkxShown !== 'function' || _mkxShown(k);
+  const names = [...new Set([...(AP ? [...AP.has] : []), ...ghlN.keys(), ...Object.keys(CH).filter(k => (CH[k].leads || 0) > 0)])].filter(shown);
+  const rows = names.map(pv => { const plat = platOf(pv), g = ghlN.get(pv) || 0, c = CH[pv] || {};
+    return { pv, plat, g, cap: plat > 0 ? g / plat : null, leads: c.leads || 0, s: c.s || 0 }; })
+    .filter(r => (r.plat || 0) > 0 || r.g > 0).sort((a, b) => ((b.plat != null) - (a.plat != null)) || (b.g - a.g));
+  if (!rows.length) return null;
+  const T = rows.reduce((t, r) => { t.g += r.g; t.leads += r.leads; t.s += r.s; if (r.plat != null) { t.plat += r.plat; t.gp += r.g; } return t; }, { g: 0, leads: 0, s: 0, plat: 0, gp: 0 });
+  const th = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const td = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v);
+  const none = () => el('span', { style: { color: 'var(--text-subtle)' } }, 'no platform count');
+  const line = (name, r, strong) => { const low = r.cap != null && r.cap < MKTG_FLOW_MIN, d = r.plat != null ? r.g - r.plat : null;
+    return el('tr', { class: 'border-t', 'data-flow-row': name, style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
+      el('td', { class: 'px-3 py-2 whitespace-nowrap ' + (strong ? 'font-black' : 'font-semibold') }, name),
+      td(r.plat != null ? fmt.int(Math.round(r.plat)) : none()), td(fmt.int(r.g)),
+      td(d == null ? '\u2014' : (d > 0 ? '+' : d < 0 ? '\u2212' : '') + fmt.int(Math.abs(Math.round(d)))),
+      td(r.cap == null ? '\u2014' : (r.cap * 100).toFixed(0) + '%', low ? { color: '#DC2626', fontWeight: '800' } : { fontWeight: '700' }),
+      td(fmt.int(r.s)), td(r.leads > 0 ? (r.s / r.leads * 100).toFixed(1) + '%' : '\u2014')); };
+  return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead flow \u00b7 ' + y)),
+    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
+      el('thead', {}, el('tr', {}, th('Channel'), th('Platform says', 'Leads the ad platform reports for the year. Only Facebook, Google Ads and Google Local Services report a count'), th('In Pest AI', 'Leads Pest AI (GoHighLevel) holds for the channel this year'),
+        th('Difference', 'Pest AI less the platform'), th('Captured', 'Pest AI \u00f7 platform. Red = under ' + (MKTG_FLOW_MIN * 100).toFixed(0) + '%: leads are being lost on the way in'),
+        th('New sales', 'Booked jobs from FieldRoutes for the channel this year (last touch)'), th('Lead \u2192 Booked', 'New sales \u00f7 Pest AI leads, on the Dashboard\u2019s own counts (one lead per person per 30 days)'))),
+      el('tbody', {}, ...rows.map(r => line(r.pv, r, false)),
+        line('All channels', { plat: T.plat > 0 ? T.plat : null, g: T.g, cap: T.plat > 0 ? T.gp / T.plat : null, leads: T.leads, s: T.s }, true)))));
+}
+
 // ── Marketing task: CRM ZIP / office fixes (per Isaac, Oct 9) ────────────
 // A ZIP belongs to one market. Active accounts that disagree with that in FieldRoutes — coded to another office
 // than the ZIP's market, a state that doesn't match the ZIP, or a ZIP that isn't 5 digits — are listed here to fix in

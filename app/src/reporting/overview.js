@@ -982,7 +982,7 @@ function reportingOverview() {
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     // Each branch's bar colour, as a swatch beside its name (per Isaac, Nov 24 — it replaces the legend under the bar).
     const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
-    const _brColor = new Map(sl.filter(x => x.value > 0).map((x, i) => [x.label, _brPal[i % _brPal.length]]));
+    const _brColor = new Map(sl.filter(x => x.value > 0).map((x, i) => [x.label, (typeof officeColorOf === 'function' && officeColorOf(x.label)) || _brPal[i % _brPal.length]]));   // the office's CRM colour, as on Indicators (per Isaac, Dec 15 2026)
     const th = (c) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left cursor-pointer', title: (c.tip ? c.tip + ' · ' : '') + 'click to sort' + (canOrder ? ' \u00b7 drag onto another column to move it' : ''), style: { color: S.k === c.k ? 'var(--accent)' : 'var(--text-muted)', background: 'var(--card-2)' },
       ...(canOrder ? { draggable: 'true',
         ondragstart: (e) => { state._brDrag = c.k; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.k); } catch (err) { /* older browsers */ } },
@@ -1018,7 +1018,7 @@ function reportingOverview() {
         el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
       el('div', { style: { display: 'flex', height: '28px', borderRadius: '6px', overflow: 'hidden', background: 'var(--card-2)' } },
         ...sl.map((x, i) => el('div', { title: nm(x.label) + ' · ' + fmt.usd0(x.value) + ' · ' + pc(x.value) + ' of Active ARR', onclick: drill(x.label),
-          style: { width: (x.value / tot * 100) + '%', background: pal[i % pal.length], color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
+          style: { width: (x.value / tot * 100) + '%', background: (typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length], color: typeof inkOnColor === 'function' ? inkOnColor((typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length]) : '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
           x.value / tot >= 0.06 ? pc(x.value) : ''))),
       branchScorecard);
   })();

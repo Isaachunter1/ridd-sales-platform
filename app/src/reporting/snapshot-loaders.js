@@ -175,7 +175,10 @@ function linkRenewalChains(rows) {
         const oc = t(o.subscription_date_canceled); if (isNaN(oc)) continue;
         const gap = ns - oc;                       // + = opened after the close
         if (gap < -BEFORE || gap > AFTER) continue;
-        if (Math.abs(gap) < bestGap) { best = o; bestGap = Math.abs(gap); }
+        // Two plans closed as a renewal the same distance from the new one (per Isaac, Dec 15 2026, #88893: the real
+        // plan, 8 services, and a plan made and frozen the same day with none): the one with more services is the plan
+        // that was renewed, so the renewal carries ITS history, not the throwaway's.
+        if (Math.abs(gap) < bestGap || (Math.abs(gap) === bestGap && best && (Number(o.subscription_completed_services) || 0) > (Number(best.subscription_completed_services) || 0))) { best = o; bestGap = Math.abs(gap); }
       }
       if (!best) continue;
       used.add(best);

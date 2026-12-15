@@ -137,6 +137,22 @@ function _mkdOpenCell(title, c, D) {
 // the raw GoHighLevel file (every contact + every opportunity, before the lead rules), so it can say WHY the sale
 // didn't link: nothing in Pest AI, a contact with no opportunity, only an old opportunity (Pest AI reused a card
 // instead of opening a new one), or an opportunity whose source the lead rules leave out.
+// The earlier plan that this sale renewed, if the customer has one closed with a Renewal reason beside it.
+function mkdRenewalBehind(r) {
+  if (!r || !r.customer_id || /^renewal/i.test(String(r.subscription_source || ''))) return null;
+  const rows = state.reportingSubscriptions || []; let M = mkdRenewalBehind._m;
+  if (!M || M.rows !== rows) { const by = new Map(); for (const x of rows) { if (!x || !x.customer_id) continue; (by.get(String(x.customer_id)) || by.set(String(x.customer_id), []).get(String(x.customer_id))).push(x); } M = mkdRenewalBehind._m = { rows, by }; }
+  const DAY = 86400000, tt = (d) => { const x = new Date(String(d || '').slice(0, 10) + 'T00:00'); return isNaN(x) ? NaN : x.getTime(); }, ns = tt(r.sold_date);
+  if (isNaN(ns)) return null;
+  for (const o of (M.by.get(String(r.customer_id)) || [])) {
+    if (o === r || (r.subscription_id != null && String(o.subscription_id) === String(r.subscription_id))) continue;
+    const reason = String((typeof reportingCancelReasonOf === 'function' ? reportingCancelReasonOf(o) : '') || '').trim();
+    if (!/^renewal/i.test(reason)) continue;
+    const oc = tt(o.subscription_date_canceled);
+    if (isNaN(oc) || (ns - oc >= -45 * DAY && ns - oc <= 60 * DAY)) return { reason, plan: o.subscription || '', date: isNaN(oc) ? '' : String(o.subscription_date_canceled).slice(0, 10) };
+  }
+  return null;
+}
 function mkdPestAiLookup(r) {
   const G = state._ghl || {}, lab = G.labels || [], stages = G.stages || [];
   const p = (typeof _chPhone10 === 'function') ? _chPhone10(r.phone) : String(r.phone || '').replace(/\D/g, '').slice(-10);
@@ -178,8 +194,19 @@ function mkdPestAiLookup(r) {
   else if (days(o[0]) > 180) fix = 'Only an old opportunity (' + String(o[0]).slice(0, 10) + ', ' + days(o[0]) + ' days before) — Pest AI reused it; needs a new opportunity with source ' + want;
   else if (!oSrc) fix = 'Opportunity has no source — set it to ' + want;
   else if (prov(oSrc) === 'not a lead' || prov(oSrc) === oSrc && typeof mkmChannelSet === 'function' && mkmChannelSet() && !mkmChannelSet().has(oSrc)) fix = 'Source "' + oSrc + '" isn’t mapped to a channel — change it to ' + want + ' (or map it on the Marketing to-do card)';
+  // PestBooker on the Pest AI card is never a reason to change FieldRoutes (per Isaac, Dec 15 2026, on #184211: "i dont
+  // have any accounts sourced as pestbooker anymore ... the subscription level is what matters the most"). The
+  // FieldRoutes source here is the subscription's own; PestBooker is a sales rep, so the card is what needs fixing.
+  else if (prov(oSrc) === 'PestBooker' || /^\s*pest\s*booker\b/i.test(oSrc)) fix = /^pest\s*booker$/i.test(String(want || '')) ? 'FieldRoutes and Pest AI both say PestBooker, which is a sales rep, not a source. Set both to the channel that brought the lead in.'
+    : 'FieldRoutes is right: the subscription\u2019s source is ' + want + '. Only the Pest AI opportunity (' + dayOf(o) + ') still says PestBooker, which is a sales rep, not a source. Change it in Pest AI' + (want && !/^unspecified$/i.test(want) ? ' to ' + want : ' to the channel that brought the lead in') + '. Nothing to change in FieldRoutes.';
   else if (prov(oSrc) !== want) fix = 'They disagree: FieldRoutes says ' + want + ', Pest AI\u2019s last touch says ' + prov(oSrc) + (prov(oSrc) !== oSrc ? ' (source "' + oSrc + '")' : '') + '. Last touch wins, so set FieldRoutes to ' + prov(oSrc) + ' \u2014 unless the Pest AI source is the wrong one, then fix it there.';
   else fix = 'Matches (' + oSrc + ') — left out by a lead rule (current customer / repeat within 30 days)';
+  // A renewal reads as a renewal first (per Isaac, Dec 15 2026, on #135897: "You can look at the cancellation reason
+  // if there is an older subscription"). When another plan of the same customer was closed or frozen with a Renewal
+  // reason within 45 days before to 60 days after this sale (the window the Renewals check uses), the sale is that
+  // renewal, so the change is the FieldRoutes source and nothing in Pest AI. FieldRoutes notes are not in the app's
+  // data, so they are not read.
+  try { const ren = mkdRenewalBehind(r); if (ren) fix = 'Renewal: this customer\u2019s earlier plan' + (ren.plan ? ' (' + ren.plan + ')' : '') + ' was closed' + (ren.date ? ' ' + ren.date : '') + ' as \u201c' + ren.reason + '\u201d. Set the FieldRoutes source on this sale to ' + ren.reason + '. Nothing to change in Pest AI.'; } catch (e) { /* keep the Pest AI read */ }
   return { contacts: contacts.length, opps: opps.length, cDate: c ? String(c[0]).slice(0, 10) : '', cSrc, oDate: o ? dayOf(o) : '', oTime: o ? String(o[0]).slice(0, 10) + ' ' + (o[4] || '') + ' UTC' : '', oReal: !!(o && isReal(o)), oSrc, oCh: oSrc ? prov(oSrc) : '',
     oStatus: o ? String(o[5] || '') : '', oStage: o && o[6] != null && o[6] >= 0 ? (stages[o[6]] || '') : '', want, fix };
 }
@@ -236,9 +263,19 @@ function mkdOpenNoLead(title, rows, fixKey) {
       const s2 = fx ? rvFixState(fx, fxId(d.r)) : null, w2 = !!(s2 && !s2.stale);
       tr.replaceChildren(
         ...(fx ? [el('td', { class: 'px-2 py-1.5 align-top', style: { whiteSpace: 'nowrap' } },
-          el('label', { class: 'inline-flex items-center gap-1.5 ' + (fxCan ? 'cursor-pointer' : ''), title: w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 untick to bring it back' : 'Tick once it is fixed in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.' },
-            el('input', { type: 'checkbox', checked: !!s2, disabled: !fxCan, style: { width: '15px', height: '15px', accentColor: 'var(--accent)' },
-              onchange: (e) => { const me = state.profile || {}; rvSetId(fx, fxId(d.r), e.target.checked, { id: me.id, n: me.full_name || '' }); _ticked = true; draw(); sub(); } })))] : []),
+          // The reviewer's name, not a tick (per Isaac, Dec 15 2026: "add this reviewed by column to every audit task i like
+          // having the name instead of just a checkbox"). Picking a name marks the row exactly as the tick did (greyed,
+          // off the count, back after 2 days if the sync still lists it); "Clear" brings it back.
+          (() => { const tip = w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 pick Clear to bring it back' : 'Pick who fixed it in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.';
+            if (!fxCan) return el('span', { class: 'text-[11px]', title: tip, style: { color: s2 ? 'var(--text)' : 'var(--text-subtle)' } }, s2 ? '\u2713 ' + ((s2.who && s2.who.n) || 'Reviewed') : '\u2014');
+            const me = String((state.profile && state.profile.id) || ''), people = (typeof asReviewers === 'function' ? asReviewers() : []).slice().sort((x, y) => (String(y.id) === me) - (String(x.id) === me));
+            const known = !!(s2 && s2.who && people.some(q => String(q.id) === String(s2.who.id)));
+            return el('select', { class: 'rounded-md border px-1 py-0.5 text-[11px] cursor-pointer', title: tip, style: { borderColor: s2 ? 'var(--ok)' : 'var(--border-2)', background: 'var(--card)', color: s2 ? 'var(--text)' : 'var(--text-muted)', maxWidth: '128px' },
+              onchange: (e) => { const v = e.target.value; if (v === '__keep') return; const q = people.find(x => String(x.id) === String(v));
+                rvSetId(fx, fxId(d.r), !!v, q ? { id: q.id, n: q.full_name } : null); _ticked = true; draw(); sub(); } },
+              el('option', { value: '', selected: !s2 }, s2 ? 'Clear' : 'Reviewed by\u2026'),
+              s2 && !known ? el('option', { value: '__keep', selected: true }, '\u2713 ' + ((s2.who && s2.who.n) || 'Reviewed')) : null,
+              ...people.map(q => el('option', { value: q.id, selected: known && String(s2.who.id) === String(q.id) }, q.full_name))); })())] : []),
         ...view.map(c => { const cellTd = c[0] === 'What to change'
           ? td(w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' ' + fxDay(s2.at) + ' \u00b7 waiting on the sync' : (s2 && s2.stale ? 'Marked fixed ' + fxDay(s2.at) + ' but still showing after the sync \u2014 ' : '') + d.x.fix,
               { whiteSpace: 'normal', width: '34%', minWidth: '220px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#DC2626' })
@@ -258,7 +295,7 @@ function mkdOpenNoLead(title, rows, fixKey) {
       el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
       el('button', { class: 'text-2xl leading-none px-1', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { style: { overflowY: 'auto', overflowX: 'hidden' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, ...(fx ? [th('Fixed')] : []), ...view.map(c => th(c[0])))),
+      el('thead', {}, el('tr', {}, ...(fx ? [th('Reviewed by')] : []), ...view.map(c => th(c[0])))),
       el('tbody', {}, ...data.map(rowEl)))));
   overlay.append(card); document.body.append(overlay);
 }

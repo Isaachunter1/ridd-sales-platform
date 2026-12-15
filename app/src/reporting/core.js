@@ -79,7 +79,19 @@ function _reportingExcludedCancelReasonsBuild() {
   if (w && w.reasons && state.reportingSubTab === 'waterfall') for (const k in w.reasons) { if (w.reasons[k]) set.add(k); else set.delete(k); }
   return set;
 }
+// A cancel reason belongs to a subscription that is cancelled (per Isaac, Dec 15 2026, on #108936: "cancellation
+// reasons need to be looked at at the subscription level"). The reason in the data is the subscription's latest
+// cancellation note, and a plan that was cancelled once and then reactivated keeps both that note and its old cancel
+// date: #108936's plan is Active with 25 services and still carried "Sold Not Started (No Initial)" from a note dated
+// Dec 4 2024. RevHawk, Dec 15 2026: 491 Active subscriptions carry an old cancel date and note, and 290 of the 328 rows
+// on "Sold, Not Started, but the initial was completed" were these. So an Active subscription has no reason in force,
+// whatever its history says. With no status on the row, a cancel date decides.
+function reportingSubHasCancel(r) {
+  if (!r) return false; const st = String(r.subscription_status || '').trim();
+  return st ? !/^active$/i.test(st) : !!String(r.subscription_date_canceled || '').trim();
+}
 function reportingCancelReasonOf(r) {
+  if (!reportingSubHasCancel(r)) return 'Unspecified';
   // Tidy for display/grouping too — otherwise "Unspecified." and
   // "Unspecified" chart as two different reasons.
   const raw = String(r.subscription_cancellation_reason || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
@@ -289,7 +301,7 @@ function reportingPieCard({ key, title, slices, formatValue, totalLabel, subline
   // averages, total is the weighted overall average across all subs).
   const sliceSum = sorted.reduce((s, x) => s + x.value, 0);
   const overall = overrideTotal != null ? overrideTotal : sliceSum;
-  const colorFor = (label, idx) => colorMap?.[label] || REPORTING_PALETTE[idx % REPORTING_PALETTE.length];
+  const colorFor = (label, idx) => colorMap?.[label] || (typeof officeColorOf === 'function' && officeColorOf(label)) || REPORTING_PALETTE[idx % REPORTING_PALETTE.length];   // an office slice wears its CRM colour (per Isaac, Dec 15 2026)
 
   const cvsWrap = el('div', { style: { position: 'relative', height: '220px', width: '100%' } });
   const cvs = el('canvas', { id });
@@ -1578,7 +1590,7 @@ function reportingColorMap(slicesA, slicesB) {
   for (const s of slicesB) totals.set(s.label, (totals.get(s.label) || 0) + s.value);
   const ordered = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([label]) => label);
   const map = {};
-  ordered.forEach((label, i) => { map[label] = REPORTING_PALETTE[i % REPORTING_PALETTE.length]; });
+  ordered.forEach((label, i) => { map[label] = (typeof officeColorOf === 'function' && officeColorOf(label)) || REPORTING_PALETTE[i % REPORTING_PALETTE.length]; });
   return map;
 }
 

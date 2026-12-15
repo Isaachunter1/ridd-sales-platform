@@ -187,6 +187,18 @@ cxfCand AS (
   LEFT JOIN cxlLabel l ON l.rid = n.rid
   WHERE s.fieldRoutes_dateCancelled IS NOT NULL AND s.fieldRoutes_dateCancelled != '' AND s.fieldRoutes_dateCancelled NOT LIKE '0000%'
 ),
+-- The latest RevHawk save entry on the subscription (per Isaac, Dec 15 2026: "lets utilize revhawk to track mis keyed
+-- cancellation reasons"). A save entry is the Loyalty rep's own record of the cancel call and carries the reason the
+-- customer gave. Auditing compares it with the reason keyed in FieldRoutes when the plan was closed. RevHawkSave keys
+-- on FieldRoutes' own subscription ID. Same table netlify/lib/save-rates.js reads.
+sv AS (
+  SELECT * EXCEPT (rn) FROM (
+    SELECT subscriptionId AS sid, NULLIF(TRIM(cancellationReason), '') AS reason, CAST(DATE(callDate) AS STRING) AS called,
+      ROW_NUMBER() OVER (PARTITION BY subscriptionId ORDER BY callDate DESC) AS rn
+    FROM \`${PROJECT}.${DATASET}.RevHawkSave\`
+    WHERE subscriptionId IS NOT NULL AND subscriptionId != ''
+  ) WHERE rn = 1
+),
 cxf AS (
   -- The reason in force (per Isaac, Oct 14): a note DATED at the cancel (-1 /
   -- +3 days) wins, and among those the most recently WRITTEN — FieldRoutes'
@@ -308,7 +320,11 @@ SELECT
        THEN 0 ELSE ARRAY_LENGTH(SPLIT(s.fieldRoutes_completedAppointmentIDs, ',')) END AS subscription_completed_services,
   cust.county AS county,
   s.fieldRoutes_serviceType AS subscription,
-  COALESCE(cxl.reason, cxf.reason) AS subscription_cancellation_reason,
+  -- Only a cancelled subscription has a reason in force (per Isaac, Dec 15 2026). A plan cancelled once and then
+  -- reactivated keeps its old cancellation note (and often its old cancel date); an Active one reads as no reason (#108936).
+  IF(LOWER(COALESCE(s.fieldRoutes_activeText, '')) = 'active', NULL, COALESCE(cxl.reason, cxf.reason)) AS subscription_cancellation_reason,
+  sv.reason AS save_reason,
+  sv.called AS save_called,
   CASE WHEN s.fieldRoutes_dateCancelled IS NULL OR s.fieldRoutes_dateCancelled LIKE '0000%'
        THEN NULL ELSE LEFT(s.fieldRoutes_dateCancelled,10) END AS subscription_date_canceled,
   -- Full cancel timestamp (company clock, like sold_at) — Retention's churn-by-hour/day view.
@@ -384,6 +400,7 @@ LEFT JOIN emp   ON emp.eid   = s.fieldRoutes_soldBy
 LEFT JOIN flags ON flags.cid = s.fieldRoutes_customerID
 LEFT JOIN cxl   ON cxl.sid   = s.id
 LEFT JOIN cxf   ON cxf.sid   = s.id
+LEFT JOIN sv    ON sv.sid    = s.fieldRoutes_subscriptionID
 LEFT JOIN appt  ON appt.aid  = s.fieldRoutes_initialAppointmentID
 LEFT JOIN apptSched ON apptSched.aid = s.fieldRoutes_initialAppointmentID
 LEFT JOIN apptAfter ON apptAfter.sid = s.fieldRoutes_subscriptionID
@@ -1536,7 +1553,7 @@ exports.handler = async (event) => {
       const _failV = String(((_alV.data && _alV.data.value) || {}).audit_fail_flag ?? 'Failed Audit').trim().toLowerCase();
       const _auditV = (r) => { if (!r) return null; const fl = String(r.customer_flags || '').split(',').map(f => f.trim().toLowerCase()); return fl.includes(_flagV) ? 'passed' : (_failV && fl.includes(_failV)) ? 'failed' : null; };
       let { data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
+        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at, contract_months')
         .gte('sold_date', since));
       // Scheduled initial appointment (20260921_sales_initial_appt.sql) — read
       // separately so the select chain above stays as it is; off if the column
@@ -1676,6 +1693,17 @@ exports.handler = async (event) => {
               if (want != null && want !== s.source_id) {
                 const { error: _se } = await supabase.from('sales').update({ source_id: want }).eq('id', s.id).is('payroll_processed_at', null);
                 if (_se) console.warn('[revhawk-sync] source follow failed', s.id, _se.message); else { s.source_id = want; _srcFollowed++; }
+              }
+            }
+            // The term follows FieldRoutes' agreement length the same way (per Isaac, Dec 15 2026: #186738 was keyed as 18
+            // months on 12/12 and corrected to 12 months on 12/14; the contract signed and the sheet both say 12, and the
+            // app was still paying it as 18). Only between real terms (12 months or more on both sides, so a one-time
+            // service is never touched), on a row tied to that exact subscription, never an add-on row, never once paid.
+            if (s.payroll_processed_at === null && s.sale_kind !== 'upsell' && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
+              const wantM = Number(best.agreement_length) || 0, hasM = Number(s.contract_months) || 0;
+              if (wantM >= 12 && hasM >= 12 && wantM !== hasM) {
+                const { error: _te } = await supabase.from('sales').update({ contract_months: wantM }).eq('id', s.id).is('payroll_processed_at', null);
+                if (_te) console.warn('[revhawk-sync] term follow failed', s.id, _te.message); else { console.log('[revhawk-sync] term followed FieldRoutes on sale ' + s.id + ': ' + hasM + ' -> ' + wantM + ' months'); s.contract_months = wantM; }
               }
             }
             if (_profIdByEmp && s.payroll_processed_at === null && s.rep_id && s.sale_kind !== 'upsell' && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
