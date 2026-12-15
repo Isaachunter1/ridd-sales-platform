@@ -3832,3 +3832,6 @@ Per Isaac: inside each team, Sales Rep - Partner accounts list first, then Sales
 
 ## 2026-12-15 — Invite links follow the partner's assigned team
 Per Isaac: "all of them in the app now have been reassigned to their teams that they manage. Links should just automatically be created". A partner's links now cover the team they are assigned to in Manage Teams, plus anything under "Teams led" (owners' RIDD team excluded). Still made automatically by the first admin session that finds one missing, and still shown on the partner's user in Settings → Users and to the partner under Settings → Goals. A link for a team the partner has since left is not switched off automatically. Not tested in a browser.
+
+## 2026-12-15 — Users table: wider ID column
+Per Isaac: the ID column was cutting off 6-digit FieldRoutes IDs. ID 5% → 7%, taken from Name (18 → 17) and Access Profile (19 → 18). Not checked in a browser.

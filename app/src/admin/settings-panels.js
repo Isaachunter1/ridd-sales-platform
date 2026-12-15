@@ -1411,7 +1411,7 @@ function adminReps() {
       st.textContent = 'table.users-tbl td, table.users-tbl th { overflow: hidden; text-overflow: ellipsis; } table.users-tbl td.no-ellipsis { text-overflow: clip; } table.users-tbl td.no-ellipsis select { max-width: 100%; }'; /* the Tier select overflowing its cell drew a stray “…” after it (per Isaac, Nov 16) */ document.head.appendChild(st); } return null; })(),
     el('table', { class: 'w-full text-sm whitespace-nowrap users-tbl ph-stack', 'data-ph-head': '1', style: { tableLayout: 'fixed', minWidth: '960px' } },
       // (Rep Type column dropped per Isaac, Nov 5 — the tabs already split people by type; it's still in Edit User. Search still matches it.)
-      el('colgroup', {}, ...['5%', '18%', '13%', '19%', '12%', '10%', '10%', '13%'].map(w => el('col', { style: { width: w } }))),
+      el('colgroup', {}, ...['7%', '17%', '13%', '18%', '12%', '10%', '10%', '13%']   /* ID widened so 6-digit FieldRoutes IDs show in full (per Isaac, Dec 15 2026) */.map(w => el('col', { style: { width: w } }))),
       el('thead', { class: 'text-[10px] uppercase tracking-widest text-muted-' }, el('tr', {},
         th('ID', null, 'id'), th('Name', 'text-left', 'name'), th('User Name', null, 'username'), th('Access Profile', null, 'role'),
         th('Phone', null, 'phone'),
