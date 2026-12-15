@@ -292,7 +292,12 @@ function viewAdmin() {
     calendar: () => (typeof calendarCanManage === 'function' && calendarCanManage(state.profile && state.profile.role)) ? viewCalendarSettings({ embedded: true }) : el('div', { class: 'card p-6 text-sm text-muted-' }, 'Calendar settings are for team leads and admins.'),
     usage:   adminUsage,
     data:    adminDataSources,
-    pricing: () => el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '880px' } }, adminCommissions(), adminConfigurations('autolog')),   // rates + pay automation in ONE place; one left-aligned column so controls sit near their labels (per Isaac, Nov 3)
+    pricing: () => { const auto = adminConfigurations('autolog');   // always built: it loads the Pay automation settings the rulebook boxes read
+      const open = !!state._payAutoOpen;
+      return el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '880px' } }, adminCommissions(),
+        // Folded shut by default (per Isaac, Dec 15 2026: trim the page).
+        el('button', { class: 'text-left text-[11px] font-bold uppercase tracking-widest', style: { color: 'var(--text-subtle)', minHeight: '40px' }, onclick: () => { state._payAutoOpen = !open; mountApp(); } }, (open ? '\u25be ' : '\u25b8 ') + 'Pay automation'),
+        open ? auto : null); },   // rates + pay automation in ONE place; one left-aligned column so controls sit near their labels (per Isaac, Nov 3)
   };
   const view = _allowed(state.adminSection) ? (sectionRenderers[state.adminSection] || adminReps) : (() => el('div', { class: 'card p-6 text-sm text-muted-' }, 'Nothing here for your role yet \u2014 ask an admin to grant a Settings page in Permissions.'));
   const body = el('div', { class: 'flex-1 min-w-0' }, view());
@@ -1650,15 +1655,15 @@ function adminCommissions() {
   return el('div', { class: 'flex flex-col gap-4' },
     el('div', {},
       el('h2', { class: 'text-lg font-bold' }, 'Commissions & payroll'),
-      el('p', { class: 'text-xs text-muted-' }, isOfficeStaff
-        ? 'Inside Sales pay rules for Office Staff — these drive the Pay tab. Pay automation (when sales are created, approved and locked) is below.'
-        : type === 'Sales Rep'
+      isOfficeStaff ? null : el('p', { class: 'text-xs text-muted-' }, type === 'Sales Rep'
           ? 'Sales Rep payscales \u2014 the Rookie / Veteran / Elite / Pro ladders (rate by retained revenue). Pick a rep to put them on a ladder or give them their own. Backend pay-stub rules are under Advanced.'
           : 'Commission rules by rep type. The Commission Calculator uses these; a specific rep can still be overridden there.')),
     serviceFeeCommissionCard(),   // every rep type (per Isaac, Oct 17)
     tabs,
     body,
-    isOfficeStaff && typeof closeRatesCard === 'function' ? closeRatesCard() : null);   // Plaibook close rates by rep + the user ↔ Plaibook match (per Isaac, Nov 11)
+    // Plaibook close rates by rep + the user ↔ Plaibook match (per Isaac, Nov 11). Folded shut by default (Dec 15 2026).
+    !(isOfficeStaff && typeof closeRatesCard === 'function') ? null : el('button', { class: 'text-left text-[11px] font-bold uppercase tracking-widest', style: { color: 'var(--text-subtle)', minHeight: '40px' }, onclick: () => { state._payCloseOpen = !state._payCloseOpen; mountApp(); } }, (state._payCloseOpen ? '\u25be ' : '\u25b8 ') + 'Close rates by rep'),
+    isOfficeStaff && state._payCloseOpen && typeof closeRatesCard === 'function' ? closeRatesCard() : null);
 }
 
 // ── Office Staff commissions — ONE plain metrics table (per Isaac): every
@@ -1764,7 +1769,7 @@ function adminPricingSimple() {
       get: () => s.renewal_flat[k], set: (v) => { s.renewal_flat[k] = v; },
       oget: () => (ov.renewal_flat || {})[k], oset: (v) => { ov.renewal_flat = ov.renewal_flat || {}; ov.renewal_flat[k] = v; }, oeff: () => (eff().renewal_flat || {})[k] }))),
   ];
-  const fmt = (v, unit) => v == null || v === '' ? '' : unit === '$' ? '$' + Number(v).toFixed(2) : (unit === 'pts' ? (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%' : Number(v).toFixed(2) + (unit === '%+' ? '% +' : '%'));
+  const fmt = (v, unit) => v == null || v === '' ? '' : unit === 'n' ? String(Math.round(Number(v))) : unit === '$' ? '$' + Number(v).toFixed(2) : (unit === 'pts' ? (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%' : Number(v).toFixed(2) + (unit === '%+' ? '% +' : '%'));
   const cellInput = (get, set, unit, hint, placeholder) => el('input', { type: 'text', inputmode: 'decimal', value: fmt(get(), unit), placeholder: placeholder || '', title: hint,
     class: 'text-right tabular-nums font-semibold rounded-lg border px-2 py-1 text-xs w-full',
     style: { borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)', maxWidth: '120px' },
@@ -1835,6 +1840,82 @@ function adminPricingSimple() {
           el('td', { class: 'px-3 py-1 text-left' },
             cellInput(() => (Number(rep[k]) || 0) === 0 ? null : Number(rep[k]), (v) => saveField(k, v), '$', hint, '$0.00')))))));
   })() : null;
+  // ── The rulebook (per Isaac, Dec 15 2026: Option A of the mockups) — one row per KIND OF SALE, and the columns
+  // answer what it pays upfront, what it pays on the backend, when it becomes payable and when the backend locks.
+  // Every box edits the SAME stored setting the old one-row-per-setting table edits (that table is kept, folded
+  // shut, under "All settings"); nothing about how pay is calculated changes here. With a rep picked, a box with a
+  // per-rep version edits that rep's override (orange = custom) and the rest read as plain numbers.
+  const R = (label) => rows.find(x => !Array.isArray(x) && (x.label === label || x.label.indexOf(label) === 0));
+  const AL = state._autolog || null;
+  const BKO = ((AL && AL.backend) || {}).office || {};
+  const saveLock = (f, d) => (v) => { const n = Math.max(1, parseInt(v, 10) || d); _saveAutologPatch({ backend: Object.assign({}, (state._autolog || {}).backend || {}, { office: Object.assign({}, ((state._autolog || {}).backend || {}).office || {}, { [f]: n }) }) }); };
+  const X = {
+    commercial: { unit: '%', get: () => s.commercial_multiplier ?? 50, set: (v) => { s.commercial_multiplier = v; }, oget: () => ov.commercial_multiplier, oset: (v) => { ov.commercial_multiplier = v; }, oeff: () => eff().commercial_multiplier ?? 50 },
+    oneTime:    { unit: '%', get: () => s.one_time_multiplier ?? 50, set: (v) => { s.one_time_multiplier = v; } },
+    addon:      { unit: '%', get: () => addonPayRules().office_rate, set: (v) => { setAddonPayRules({ office_rate: v }); logActivity('config_change', { detail: 'Add-on pay, Inside Sales: ' + v + '%' }); }, save: () => {} },
+    addonLock:  { unit: 'n', get: () => addonPayRules().lock_invoices, set: (v) => { const n = Math.max(1, parseInt(v, 10) || 4); setAddonPayRules({ lock_invoices: n }); logActivity('config_change', { detail: 'Add-on lock: ' + n + ' paid invoices' }); }, save: () => {} },
+    minPaid:    AL ? { unit: '$', get: () => Number(AL.office_min_paid ?? 39), set: (v) => { _saveAutologPatch({ office_min_paid: Math.max(0, Number(v) || 0) }); }, save: () => {}, remount: false } : null,
+    lockNew:    AL ? { unit: 'n', get: () => BKO.paid_invoices ?? 4, set: saveLock('paid_invoices', 4), save: () => {}, remount: false } : null,
+    lockRen:    AL ? { unit: 'n', get: () => BKO.paid_invoices_renewal ?? 2, set: saveLock('paid_invoices_renewal', 2), save: () => {}, remount: false } : null,
+    lockPps:    AL ? { unit: 'n', get: () => BKO.paid_invoices_per_service ?? 2, set: saveLock('paid_invoices_per_service', 2), save: () => {}, remount: false } : null,
+  };
+  const dimS = { color: 'var(--text-muted)' }, noneS = { color: 'var(--text-subtle)' };
+  const bx = (r, w, fallback) => {
+    if (!r) return el('span', { class: 'text-xs font-semibold tabular-nums' }, fallback || '');
+    let i;
+    if (rep && r.oget) {
+      const has = r.oget() != null;
+      i = cellInput(r.oget, (v) => { if (v == null) { r.oset(undefined); for (const k of Object.keys(ov)) if (ov[k] === undefined) delete ov[k]; if (ov.renewal_flat && !Object.keys(ov.renewal_flat).length) delete ov.renewal_flat; } else r.oset(v); saveOverrides(ov).then(() => mountApp()); }, r.unit, '', fmt(r.oeff(), r.unit));
+      if (has) { i.style.color = 'var(--accent)'; i.style.background = 'rgba(223,100,58,.08)'; i.style.borderColor = 'var(--accent)'; }
+    } else if (rep) {
+      return el('span', { class: 'text-xs font-semibold tabular-nums', title: 'Same for every rep' }, fmt(r.get(), r.unit));
+    } else {
+      const was = Number(r.get());
+      i = cellInput(r.get, (v) => { if (v == null || Number(v) === was) { i.value = fmt(r.get(), r.unit); i.style.borderColor = 'var(--border)'; i.style.background = 'var(--card)'; return; }   // untouched: nothing is saved
+        r.set(v); (r.save || persist)(); if (r.remount !== false) mountApp(); }, r.unit, '');
+    }
+    i.style.width = (w || 70) + 'px'; i.style.textAlign = 'center'; i.classList.remove('w-full');
+    return i;
+  };
+  const tx = (t, st) => el('span', { class: 'text-xs', style: st || dimS }, t);
+  const grp = (...kids) => el('span', { class: 'inline-flex items-center', style: { gap: '6px', whiteSpace: 'nowrap' } }, ...kids);
+  const grpW = (...kids) => el('span', { class: 'inline-flex items-center flex-wrap', style: { gap: '6px' } }, ...kids);
+  const kd = (t) => el('td', { class: 'px-3 py-2 text-xs font-bold whitespace-nowrap' }, t);
+  const td = (kid, extra) => el('td', Object.assign({ class: 'px-3 py-2' }, extra || {}), kid);
+  const rtr = (...cells) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...cells);
+  const RF = (k) => R({ m12: 'Upfront 12-Mo Pay', m18: 'Upfront 18-Mo Pay', m24: 'Upfront 24-Mo Pay', pif: 'Upfront PIF Pay' }[k]);
+  const rulebook = el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('table', { class: 'w-full', style: { minWidth: '720px' } },
+    el('thead', {}, el('tr', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } },
+      ...['Kind of sale', 'Upfront', 'Backend', 'Payable when', 'Backend locks after'].map(t => el('th', { class: 'px-3 py-2 text-left whitespace-nowrap' }, t)))),
+    el('tbody', {},
+      rtr(kd('New account \u00b7 12 mo'), td(bx(R('Upfront %'))), td(tx('\u2014', noneS)),
+        td(grp(tx('Initial of'), bx(X.minPaid, 70, '$39.00'), tx('paid')), { rowspan: '3' }), td(grp(bx(X.lockNew, 44, '4'), tx('paid invoices')), { rowspan: '3' })),
+      rtr(kd('New account \u00b7 18 mo'), td(tx('same')), td(bx(R('18 Mo Backend Bonus %')))),
+      rtr(kd('New account \u00b7 24 mo+'), td(tx('same')), td(bx(R('24 Mo Backend Bonus %')))),
+      rtr(kd('Paid in full'), td(grp(tx('rate'), bx(R('PIF Modifier')))), td(tx('none', noneS)), td(tx('Paid in Full box checked')), td(tx('\u2014', noneS))),
+      rtr(kd('Commercial'), td(grp(bx(X.commercial), tx('of rate'))), td(tx('as its term')), td(tx('as a new account')), td(tx('as a new account'))),
+      rtr(kd('One-time service'), td(grp(bx(X.oneTime), tx('of rate'))), td(tx('none', noneS)), td(tx('as a new account')), td(tx('\u2014 straight to History', noneS))),
+      rtr(kd('Below minimums'), td(grp(bx(R('Below Min Pay Modifier')), tx('of normal'))), td(tx('full')), td(tx('as a new account')), td(tx('as its term'))),
+      rtr(kd('Upsell / add-on'), td(grp(bx(X.addon), tx('at the base rate'))), td(tx('none', noneS)), td(tx('Rep assigned on the add-on')), td(grp(bx(X.addonLock, 44), tx('paid invoices')))),
+      rtr(kd('Renewal'), td(grpW(bx(RF('m12'), 64), bx(RF('m18'), 64), bx(RF('m24'), 64), bx(RF('pif'), 64), tx('12 / 18 / 24 / PIF'))), td(bx(R('Renewal Backend Bonus'))), td(tx('Next service or invoice paid')), td(grp(bx(X.lockRen, 44, '2'), tx('paid invoices')))),
+      rtr(kd('Pay per service'), td(tx('as a new account')), td(tx('as its term')), td(tx('as a new account')), td(grp(bx(X.lockPps, 44, '2'), tx('paid invoices'))))))));
+  // Tier strips: Passed Audit (share of the upfront paid) and the backend bonus (close rate for Inside Sales from
+  // Plaibook, save rate for Loyalty from RevHawk; same tiers).
+  const chipS = { border: '1px solid var(--border-2)', borderRadius: '999px', padding: '3px 10px', background: 'var(--card)', gap: '6px' };
+  const chip = (...kids) => el('span', { class: 'inline-flex items-center text-xs', style: chipS }, ...kids);
+  const mini = (title, ...kids) => el('div', { class: 'card p-3 flex flex-col gap-2', style: { flex: '1 1 300px', minWidth: '0' } },
+    el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, title),
+    el('div', { class: 'flex items-center flex-wrap', style: { gap: '6px' } }, ...kids));
+  const _ut = s.upfront_tiers || [];
+  const tierStrip = el('div', { class: 'flex flex-wrap gap-3' },
+    mini('Passed Audit tier \u00b7 share of upfront paid',
+      ...(_ut[0] ? [chip(tx('\u2265'), bx(R('Passed Audit Tier'), 64), tx('\u2192'), bx(R('Passed Audit Pay %'), 70))] : []),
+      ..._ut.slice(1).map((t, i) => chip(tx(Number(t.min) > 0 ? '\u2265 ' + t.min + '% \u2192' : 'below \u2192', { color: 'var(--text)' }), bx(R('Passed Audit Tier ' + (i + 2)), 70)))),
+    mini('Backend bonus \u00b7 close rate (Inside Sales) \u00b7 save rate (Loyalty)',
+      chip(tx('\u2265'), bx(R('Close Rate %'), 64), tx('\u2192'), bx(R('Close Rate Bonus %'), 64)),
+      chip(tx('\u2265 ' + s.close_rate_tiers[1].min_close_rate + '% \u2192', { color: 'var(--text)' }), bx(R('Close Rate Tier 2'), 64)),
+      chip(tx('below \u2192 none'))));
+  const advOpen = !!state._payAdvOpen;
   const head = el('thead', {}, el('tr', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } },
     el('th', { class: 'px-3 py-2 text-left' }, 'Metric'),
     el('th', { class: 'px-3 py-2 text-left' }, 'Default'),
@@ -1853,11 +1934,14 @@ function adminPricingSimple() {
       el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, withOverrides.length + ' with custom pay:'),
       ...withOverrides.map(p => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] font-semibold border', style: { borderColor: p.id === repId ? 'var(--accent)' : 'var(--border-2)', color: p.id === repId ? 'var(--accent)' : 'var(--text)' }, onclick: () => { state._payOverrideRep = p.id; mountApp(); } }, p.full_name)))
       : el('span', { class: 'text-[10px] ml-auto', style: { color: 'var(--text-subtle)' } }, 'No rep has custom pay — everyone is on the defaults.'));
-  return el('div', { class: 'flex flex-col gap-3 max-w-3xl w-full commission-config' },
+  return el('div', { class: 'flex flex-col gap-3 w-full commission-config' },
     picker,
-    el('div', { class: 'card overflow-hidden' }, el('table', { class: 'w-full' }, head, body)),
+    rulebook,
+    tierStrip,
     stubTable,
-    el('div', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } },
+    el('button', { class: 'text-left text-[11px] font-bold uppercase tracking-widest', style: { color: 'var(--text-subtle)', minHeight: '40px' }, onclick: () => { state._payAdvOpen = !advOpen; mountApp(); } }, (advOpen ? '\u25be ' : '\u25b8 ') + 'All settings'),
+    !advOpen ? null : el('div', { class: 'card overflow-hidden' }, el('table', { class: 'w-full' }, head, body)),
+    !advOpen ? null : el('div', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } },
       rep ? 'Type in ' + rep.full_name + '’s column to override a metric (orange = custom). Clear it or hit × to fall back to the default. Blank cells show the default they inherit.'
           : 'Click a default to edit; saves when you tab or click away. Modifiers are points relative to Upfront %. Pick a rep above to give them different numbers.'));
 }

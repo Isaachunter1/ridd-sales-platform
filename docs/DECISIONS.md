@@ -3852,3 +3852,12 @@ Per Isaac: "display active reps in field routes first as part of the sorting". I
 
 ## 2026-12-15 — Calendar: shift templates removed from the screen
 Per Isaac: "we can get rid of the shift templates on the calendar". The Shift templates section is gone from Settings → Calendar (and the rules panel), and the "Use shift" one-click buttons are gone from Edit schedule. Saved templates are not deleted from the stored settings; nothing reads them. Existing schedules and shifts are untouched. Not tested in a browser.
+
+## 2026-12-15 — Commissions & payroll · Office Staff: the rulebook table
+Per Isaac: "i like option a that you mocked up the best". The Office Staff tab now opens on one table with a row per kind of sale (new 12 / 18 / 24+, paid in full, commercial, one-time, below minimums, upsell / add-on, renewal, pay per service) and columns Upfront · Backend · Payable when · Backend locks after, plus two tier strips (Passed Audit tier; backend bonus by close rate / save rate).
+- No pay calculation changed. Every box edits the setting the pay code already reads: `appSettings` (upfront %, PIF modifier, commercial %, `one_time_multiplier`, below-minimums %, 18 / 24-month and renewal backend, renewal flats, tiers), `adminRules.addonPay` (`office_rate`, `lock_invoices`) and `autolog` (`office_min_paid`, `backend.office.paid_invoices*`). A box that is focused and left unchanged saves nothing.
+- Newly editable from the screen (the setting existed, with no box): the one-time service % and the $39 paid-initial line (`office_min_paid`).
+- Upsell row edits "Add-on pay — Inside Sales" (`office_rate`), which is what add-on pay uses. The old "Upsell Modifier" and "OTS Modifier" rows only set the rate on the Upsell / One-time contract types; they are still under "All settings" and were not removed.
+- With a rep picked, boxes that have a per-rep override edit that rep (orange = custom); the rest show as plain numbers.
+- Folded shut by default: All settings (the previous table), Close rates by rep, Pay automation. The intro sentence is gone for Office Staff.
+- Checked in demo mode in a headless browser: renders, no page errors, an edit lands in the same store the old table shows, an untouched box saves nothing. NOT checked: the per-rep view (demo has no office reps), saving the autolog boxes, live data.
