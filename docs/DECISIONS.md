@@ -3826,3 +3826,6 @@ Per Isaac: "the only rep type that needs a manager link are partner rep types". 
 - `db/migrations/20261215c_market_feed_invite_links.sql` (NOT run by Claude): read-only view `market_feed.manager_invite_links` (manager_id, team, invite_url) for `market_ro`, active partner links only.
 - NOT built, waiting on Isaac: creating the user straight from a matching FieldRoutes row at sign-up. Sign-up emails are not verified, so an automatic link would hand that rep's sales and pay screens to whoever typed their email, phone or name. Today such a sign-up comes in as App Only and appears in the existing "Link" suggestions on the Users screen (email or name match); one press links it and it becomes Sales Rep - Rep.
 - App-only accounts have role `rep_app_only` and already appear in `market_feed.reps` with that role.
+
+## 2026-12-15 — Manage Teams: partners, then team leads, then reps
+Per Isaac: inside each team, Sales Rep - Partner accounts list first, then Sales Rep - Team Lead, then everyone else (by the app user type matched on name; a name with no app user counts as a rep). Applies on the default Name sort only; the Tier and Team column sorts are unchanged. Not tested in a browser.
