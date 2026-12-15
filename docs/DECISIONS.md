@@ -3846,3 +3846,6 @@ Per Isaac: "the creative director can have permission to edit profiles too" · "
 
 ## 2026-12-15 — Invite sign-up: "Is this you?" on a repeated full name
 Per Isaac: ask "is this you?" if the same full name is already on that partner's team. `/api/team-join` answers 409 `confirm_name` when the name (case, dots, commas and spacing ignored) matches an earlier link sign-up for that team or a rep on that team in Manage Teams (this year or next). The form then shows "Yes, that's me — sign in" (goes to login) and "No, I'm someone else" (resends with `confirm_new` and creates the account). Only the name and team are echoed back. Phone-number block was already in (`70365a5`). Not tested in a browser or on Netlify.
+
+## 2026-12-15 — Manage Teams: active FieldRoutes reps first
+Per Isaac: "display active reps in field routes first as part of the sorting". Inside each team, after the partner / team lead / rep grouping, reps with an active FieldRoutes login list before the rest. Matched on name against the FieldRoutes roster (nickname or first name + last name, word order ignored); any active login counts. Default Name sort only. This is the FieldRoutes active flag, not the app's Status filter (75 days without a sale). Not tested in a browser.
