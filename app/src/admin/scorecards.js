@@ -1195,7 +1195,7 @@ function adminScorecardTemplates() {
             Math.abs(tot - 1) > 0.005 && Math.abs(tot - 100) > 0.5 ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' } }, 'Weights do not add to 100%') : null),
           el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openScorecardTemplateModal(d.id) }, 'Edit template')),
         ms.length ? el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...ms.map(m => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-          el('td', { class: 'py-1.5 pr-3' }, m.label || m.id), el('td', { class: 'py-1.5 text-right tabular-nums font-semibold', style: { width: '70px' } }, (Number(m.weight) || 0) + '%'))))) : null); }));
+          el('td', { class: 'py-1.5 pr-3' }, m.label || m.id), el('td', { class: 'py-1.5 text-right tabular-nums font-semibold', style: { width: '70px' } }, (() => { const w = Number(m.weight) || 0; return (Math.round((tot <= 1.5 ? w * 100 : w) * 100) / 100) + '%'; })()))))) : null); }));   // weights are stored as shares of 1 (0.35 = 35%); a template saved in whole percents still reads right
 }
 function openScorecardTemplateModal(dept = 'inside_sales') {
   const overlay = el('div', { class: 'modal-overlay' });

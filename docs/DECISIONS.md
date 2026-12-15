@@ -3861,3 +3861,6 @@ Per Isaac: "i like option a that you mocked up the best". The Office Staff tab n
 - With a rep picked, boxes that have a per-rep override edit that rep (orange = custom); the rest show as plain numbers.
 - Folded shut by default: All settings (the previous table), Close rates by rep, Pay automation. The intro sentence is gone for Office Staff.
 - Checked in demo mode in a headless browser: renders, no page errors, an edit lands in the same store the old table shows, an untouched box saves nothing. NOT checked: the per-rep view (demo has no office reps), saving the autolog boxes, live data.
+
+## 2026-12-15 — Scorecard templates: weights shown as percents
+The Scorecard templates list showed weights as stored (0.35%) instead of 35%. Display only: stored weights and scoring are unchanged. Not checked in a browser.
