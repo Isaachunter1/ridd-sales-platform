@@ -36,8 +36,8 @@ exports.handler = async (event) => {
     const { data: link, error: linkErr } = await admin.from('manager_invite_links').select('id, manager_id, team, active, max_signups').eq('token', token).maybeSingle();
     if (linkErr) return json(500, { error: 'Lookup failed: ' + linkErr.message });
     if (!link || link.active === false) return json(404, { error: 'This invite link is switched off. Ask your manager for a new one.' });
-    const { data: mgr } = await admin.from('profiles').select('full_name, is_active').eq('id', link.manager_id).maybeSingle();
-    if (!mgr || mgr.is_active === false) return json(404, { error: 'This invite link is switched off. Ask your manager for a new one.' });
+    const { data: mgr } = await admin.from('profiles').select('full_name, is_active, role').eq('id', link.manager_id).maybeSingle();
+    if (!mgr || mgr.is_active === false || mgr.role !== 'rep_partner') return json(404, { error: 'This invite link is switched off. Ask your manager for a new one.' });
     const { count } = await admin.from('manager_invite_signups').select('profile_id', { count: 'exact', head: true }).eq('link_id', link.id);
     if (Number(count || 0) >= Number(link.max_signups || 0)) return json(403, { error: 'This invite link is full. Ask your manager for a new one.' });
 

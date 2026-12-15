@@ -3817,3 +3817,6 @@ Per Isaac: "Each manager, like Grayson, gets their own sign-up link. Whoever sig
 
 ## 2026-12-15 — Managers see their own invite links
 Per Isaac: "maybe we have the manager link inside the app for the managers to grab under the settings icon". Partners and team leads get a "Team invite links" card under Settings → Goals (the Settings page they already have): copy only, no on/off, no counts. Links are made automatically for every active partner / team lead and each team under "Teams led", by the first admin session that finds one missing (`ensureManagerInviteLinks`); existing links are never changed. No new SQL. Not tested in a browser.
+
+## 2026-12-15 — Invite links are for partners only
+Per Isaac: "the only rep type that needs a manager link are partner rep types". Links are made, shown (user editor and Settings → Goals) and accepted at sign-up only when the manager is Sales Rep - Partner. Team leads no longer get one; a link whose manager is not a partner is refused by `/api/team-join`.
