@@ -78,6 +78,15 @@ function teamInviteNewToken() {
   const b = new Uint8Array(24); crypto.getRandomValues(b);
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+// The teams a partner's links cover: the team they are assigned to in Manage Teams plus anything under "Teams led"
+// (per Isaac, Dec 15 2026: partners are assigned to the team they manage). The owners' RIDD team is left out.
+function managerInviteTeams(profile) {
+  if (!profile) return [];
+  const own = getRepTeam(profile.full_name) || '';
+  const set = new Set(partnerTeamsOf(profile.id));
+  if (own) set.add(own);
+  return [...set].filter(t => t && !(typeof isOwnerTeam === 'function' && isOwnerTeam(t)));
+}
 function teamInviteLinksBox(managerId, opts = {}) {
   const ro = !!opts.readOnly;   // the manager's own view (Settings → Goals): copy only
   const host = el('div', { class: 'flex flex-col gap-1.5' });
@@ -86,9 +95,10 @@ function teamInviteLinksBox(managerId, opts = {}) {
   const copy = async (url) => { try { await navigator.clipboard.writeText(url); toast('Invite link copied', 'success'); } catch { window.prompt('Copy this invite link', url); } };
   const draw = () => {
     host.innerHTML = '';
-    const teams = [...new Set([...partnerTeamsOf(managerId), ...((links || []).map(l => l.team))])];
+    const _mp = (state.profile && state.profile.id === managerId) ? state.profile : (state.allProfiles || []).find(x => x.id === managerId);
+    const teams = [...new Set([...managerInviteTeams(_mp || { id: managerId }), ...((links || []).map(l => l.team))])];
     if (links === null) { host.append(el('span', { class: 'text-[11px] text-muted-' }, 'Loading…')); return; }
-    if (!teams.length) { host.append(el('span', { class: 'text-[11px] text-muted-' }, ro ? 'No team is assigned to you yet.' : 'Pick a team above first.')); return; }
+    if (!teams.length) { host.append(el('span', { class: 'text-[11px] text-muted-' }, ro ? 'No team is assigned to you yet.' : 'Assign this partner to a team in Manage Teams first.')); return; }
     teams.forEach(team => {
       const l = links.find(x => x.team === team);
       host.append(el('div', { class: 'flex items-center gap-2 text-[12px]' },
@@ -131,7 +141,7 @@ async function ensureManagerInviteLinks() {
   const want = [];
   for (const p of (state.allProfiles || [])) {
     if (!p || p.is_active === false || p.role !== 'rep_partner') continue;   // partners only (per Isaac, Dec 15 2026)
-    for (const team of partnerTeamsOf(p.id)) want.push({ manager_id: p.id, team });
+    for (const team of managerInviteTeams(p)) want.push({ manager_id: p.id, team });
   }
   if (!want.length) return;
   const { data, error } = await supabase.from('manager_invite_links').select('manager_id, team');
