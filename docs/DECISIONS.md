@@ -3895,3 +3895,6 @@ Per Isaac, after the mockups: "go ahead and make the changes for level 1 and the
 ## 2026-12-15 — Ticker under the live competition
 Per Isaac ("lets add it and ill take things off if needed"): the sliding strip from whyridd.com's Competitions page, under the live competition card on the Sales dashboard and under the live hero on the Competitions page (`compTicker`). Items are the standings already on the page: Inside Sales League, every division's reps with passed revenue and ▲ / ▼; Golden Phone, reps with new revenue; RIDDMAS (Inside Sales), reps with RIDDCOIN earned and pending. No standings = no strip. Hidden from screen readers, pauses on hover, still for reduced-motion.
 - Checked: the strip's look, motion and width at 1280 and 390px in demo mode with sample items. NOT checked: the real items on live data (demo mode has no standings to fill it).
+
+## 2026-12-15 — Level 2: filled cards keep their padding (Wallet header)
+Per Isaac: "wallet box needs to be fixed". Level 2 strips the side padding from cards so sections line up under their rule; the Wallet header is a dark filled card, so its text sat on the block edges. A card with its own fill now keeps its padding and gets no rule; the Wallet header is black. Checked in demo mode at 1280 and 390px (padding back, no sideways scroll).
