@@ -3867,3 +3867,10 @@ The Scorecard templates list showed weights as stored (0.35%) instead of 35%. Di
 
 ## 2026-12-15 — Scorecard templates: narrower cards
 Per Isaac: the template cards "stretched the whole screen". Max width 880px → 520px. Not checked in a browser.
+
+## 2026-12-15 — Settings → Competitions → Office Staff: calendar + rules tables
+Per Isaac: "clean up the competitions tab for office staff ... the dates, first monday of the months ... wire that in here ... build out tables for all the competitions ... for loyalty and inside sales."
+- New "Office Staff calendar" card (this year / next year): one row per calendar competition with its Inside Sales dates, Loyalty dates, length and the final date after the trailing week, from the same `officeCompDates` rule the Competitions page uses (first Monday of the month; RIDDMANIA Jun–Jul for Inside Sales, Jul–Aug for Loyalty). Golden Phone / Loyalty Royalty sit on an Annual prize row.
+- Each row opens that competition's rules as tables, Inside Sales beside Loyalty: RIDDTOPIA tiers, RIDD MADNESS and RIDDTOBER FEST rules + prizes, LAS RIDDAS metrics and multipliers, RIDDMANIA rules, seed weeks and prizes, RIDDMAS days and pay. All read from `OFFICE_COMPS` and the saved RIDDTOPIA tiers / RIDDMAS days; no rule, prize or date was changed.
+- The RIDDTOPIA tiers and RIDDMAS days editors moved from the bottom of the page into their rows ("Edit tiers" / "Edit days"). The month calendar now shows the calendar competitions too. The hand-scheduled table (Inside Sales League, custom competitions) is unchanged. Sales Reps and Technicians tabs untouched.
+- Checked in demo mode in a headless browser: every row opens, both years, no page errors, no sideways scroll. Not checked on live data.
