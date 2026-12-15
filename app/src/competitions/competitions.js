@@ -1521,7 +1521,10 @@ function officeCompsCalendar() {
         ...years.map(y => el('option', { value: String(y), selected: y === year }, String(y))))),
     // One row (per Isaac, Dec 10: "make those cards small enough so they all fit on one row ... you can just make them
     // vertically taller"): every card is narrow and as tall as it needs; on a screen too narrow for that they wrap.
-    hero, rmTable,
+    hero,
+    // The ticker under the live competition: RIDDMAS standings by RIDDCOIN earned (Inside Sales). Other competitions get one when they have a standings list to read.
+    (() => { try { if (heroIt && heroIt.live && heroIt.k === 'riddmas' && dept === 'is' && typeof riddmasBoard === 'function') { const B = riddmasBoard('is', year, now); if (B && B.loaded && Array.isArray(B.rows)) return compTicker(B.rows.map(r => r.name + ' ' + Math.round(r.rc).toLocaleString('en-US') + ' RC' + (r.rcPending ? ' +' + Math.round(r.rcPending).toLocaleString('en-US') + ' pending' : ''))); } } catch (e) { /* no ticker */ } return null; })(),
+    rmTable,
     (heroIt && heroIt.k === 'riddtopia' && (heroIt.live || heroIt.trailing) && focus !== 'riddtopia') ? el('div', { 'data-oc-riddtopia': '1', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + heroIt.color, padding: '12px 14px 14px' } }, riddtopiaView(heroIt)) : null,
     hero ? eyebrow('02 / All competitions') : null,
     compTimelineRow(items.filter(x => x.k !== 'annual').map(x => ({ label: x.D ? x.D.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.live ? ' \u00b7 now' : '') : 'All year', at: x.live ? 'now' : x.D && today > x.D.end ? 'past' : 'next', start: x.D ? x.D.start : null, end: x.D ? x.D.end : null, color: x.color, node: tile(x) })), 150, { 'data-oc-grid': '1' }, year === now.getFullYear() ? now : false),
@@ -1557,6 +1560,15 @@ function officeCompsLive(depts, now) {
     out.push({ c, dept: d, start: D.start, end: D.end, at, line }); }
   return out;
 }
+// The ticker under a live competition (per Isaac, Dec 15 2026: the strip from whyridd.com's Competitions page; "lets
+// add it and ill take things off if needed"). A row of mono capitals that slides sideways: the standings, one item per
+// rep. It is decoration over numbers already on the page, so it is hidden from screen readers, stops on hover, and
+// stands still for anyone who has asked their device for less motion. No items = no strip.
+function compTicker(items) {
+  items = (items || []).filter(Boolean); if (!items.length) return null;
+  const run = () => el('span', { class: 'rm-tick-run' }, ...items.map(t => el('b', {}, String(t))));
+  return el('div', { class: 'rm-tick', 'data-comp-ticker': String(items.length), 'aria-hidden': 'true' }, el('div', { class: 'rm-tick-track', style: { animationDuration: Math.max(24, items.length * 5) + 's' } }, run(), run()));
+}
 function officeCompsLiveCard() {
   const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
   const depts = admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is'], live = officeCompsLive(depts);
@@ -1579,12 +1591,12 @@ function officeCompsLiveCard() {
   // Dec 12 2026, Isaac, from his phone: the two cards "take up the entire first screen ... you can now have the cards
   // fit to their individual sizes too". So no fixed height any more: a card is as tall as what is on it. Side by side
   // on a wide screen the two still line up, because the row stretches them to the taller one.
-  const shell = (d, key, color, title, onclick, kids, picker) => { kids = kids.filter(Boolean); const last = kids[kids.length - 1]; if (last && kids.length > 2 && last.style) last.style.marginTop = 'auto';
-    return _shell(d, key, color, title, onclick, kids, picker); };
-  const _shell = (d, key, color, title, onclick, kids, picker) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex' } },
+  const shell = (d, key, color, title, onclick, kids, picker) => { const tick = kids.tick; kids = kids.filter(Boolean); const last = kids[kids.length - 1]; if (last && kids.length > 2 && last.style) last.style.marginTop = 'auto';
+    return _shell(d, key, color, title, onclick, kids, picker, tick); };
+  const _shell = (d, key, color, title, onclick, kids, picker, tick) => el('div', { 'data-live-comp': d + ':' + key, style: { position: 'relative', flex: '1 1 320px', minWidth: '0', display: 'flex', flexDirection: 'column' } },
     el('button', { type: 'button', class: 'text-left flex flex-col min-w-0', title, onclick,
       style: { flex: '1 1 auto', padding: '16px 18px', gap: '8px', borderRadius: 'var(--r-card)', background: color, color: '#FFFFFF', cursor: 'pointer', border: '0', boxShadow: 'var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08))' } }, ...kids),
-    picker);
+    picker, compTicker(tick));
   // (The department's name beside the pill is gone for admins: the department is the dropdown in the corner now.)
   const head = (d, ...left) => el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingRight: '200px', minHeight: admin ? '38px' : '26px' } }, ...left);
   const name = (t) => el('span', { style: Object.assign({ fontSize: 'clamp(34px, 5vw, 52px)', lineHeight: '.92' }, DISP) }, t);
@@ -1592,11 +1604,12 @@ function officeCompsLiveCard() {
   const calCard = (x, picker) => { const color = x.dept === 'loy' && x.c.colorLoy ? x.c.colorLoy : x.c.color;
     const m = /^Day (\d+) of (\d+)/.exec(String(x.at || '')), dayN = m ? Number(m[1]) : 0, days = Number(x.c.days) || (m ? Number(m[2]) : 0);
     // The click goes to 'nrla', the Competitions tab itself, so the Sales tabs are not carried along (per Isaac, Dec 10).
-    return shell(x.dept, x.c.k, color, x.c.blurb + ' Open it in Competitions.', () => go(x.dept, 'oc:' + x.dept + ':' + x.c.k, true), [
+    let _tk = null; if (x.c.k === 'riddmas' && x.dept === 'is' && typeof riddmasBoard === 'function') { try { const B = riddmasBoard('is', new Date().getFullYear(), new Date()); if (B && B.loaded && Array.isArray(B.rows)) _tk = B.rows.map(r => r.name + ' ' + Math.round(r.rc).toLocaleString('en-US') + ' RC' + (r.rcPending ? ' +' + Math.round(r.rcPending).toLocaleString('en-US') + ' pending' : '')); } catch (e) { _tk = null; } }
+    return shell(x.dept, x.c.k, color, x.c.blurb + ' Open it in Competitions.', () => go(x.dept, 'oc:' + x.dept + ':' + x.c.k, true), Object.assign([
       head(x.dept, pill('LIVE' + (x.at ? ' · ' + String(x.at).toUpperCase() : '')), el('span', { class: 'tabular-nums whitespace-nowrap', style: Object.assign({ fontSize: '11px', opacity: '.9' }, MONO) }, 'ends ' + md(x.end))),
       name(x.c.n),
       x.line ? el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, 'Today: ' + x.line) : null,
-      days > 1 ? el('div', { class: 'flex', 'data-live-pips': String(days), 'aria-hidden': 'true', style: { gap: '4px', marginTop: '2px' } }, ...Array.from({ length: days }, (_, i) => el('i', { style: { flex: '1', height: '6px', borderRadius: '3px', background: i + 1 === dayN ? '#F2C230' : i + 1 < dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null], picker); };
+      days > 1 ? el('div', { class: 'flex', 'data-live-pips': String(days), 'aria-hidden': 'true', style: { gap: '4px', marginTop: '2px' } }, ...Array.from({ length: days }, (_, i) => el('i', { style: { flex: '1', height: '6px', borderRadius: '3px', background: i + 1 === dayN ? '#F2C230' : i + 1 < dayN ? '#FFFFFF' : 'rgba(255,255,255,.28)' } }))) : null], { tick: _tk }), picker); };
   // ── the game on the card (per Isaac, Dec 10 2026: "gamify the card on the sales dashboard for inside sales league and
   // for golden phone a bit more. Keep it simple but reps should have a pacer there too showing how they are pacing
   // for the comp") ── a rep sees their place set big, who they are chasing or holding off and by how much, and one
@@ -1632,6 +1645,7 @@ function officeCompsLiveCard() {
         pacerBar(bar.pct, bar.pct >= 1 ? null : bar.pace, '#FFFFFF'), capLine(bar.pct >= 1 ? 'Qualified · $750K minimum passed' : [c.t, c.sub].filter(Boolean).join(' · '))]; }
     else if (rows && rows.length && rows[0].sort > 0) kids = [head(d), name(A.n), podium(rows.map(r => ({ name: r.name, v: r.sort }))), capLine('$300 a month for 12 months · $750K minimum')];
     else kids = [head(d), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')];
+    if (rows) kids.tick = rows.filter(r => r.sort > 0).map(r => disp(r.name) + ' ' + fmt.usd0(r.sort));
     return shell(d, 'annual', A.color, A.blurb + ' Open it in Competitions.', open, kids, picker); };
   const leagueCard = (L, picker) => { const YEL = '#F6C915', INK = '#21221F';
     let mine = null;
@@ -1661,6 +1675,7 @@ function officeCompsLiveCard() {
       kids = [head('is', ...pillRow), name('Inside Sales League'), podium(L.divs[0].rows.map(r => ({ name: disp(r.nm), v: r.passed })), YEL),
         capLine(up1 && dn0 ? '▲ ' + shortNm(up1.nm) + ' up · ▼ ' + shortNm(dn0.nm) + ' down at the whistle' : ''),
         el('div', { 'aria-hidden': 'true', style: { height: '6px', borderRadius: '3px', background: 'rgba(255,255,255,.28)', overflow: 'hidden', marginTop: '2px' } }, el('div', { style: { width: Math.round(L.dayN / L.len * 100) + '%', height: '100%', background: YEL } }))]; }
+    kids.tick = L.divs.flatMap(D => [D.name + ':', ...D.rows.map(r => disp(r.nm) + ' ' + fmt.usd0(r.passed) + (r.kind === 'up' ? ' \u25b2' : r.kind === 'dn' ? ' \u25bc' : ''))]);
     return shell('is', 'isl', '#1F3B8B', 'Open the Inside Sales League', () => go('is', 'isl', false), kids, picker); };
   // One department at a time for an admin (per Isaac, Dec 14 2026: "for admins instead of displaying both departments
   // for office staff, lets do a dropdown ... above the dropdown for the comp selector, a department selector"). The

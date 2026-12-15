@@ -1471,3 +1471,12 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
 [data-skin="l2"] [data-oc-tile], [data-skin="l2"] [data-comp-tile] > button { background: #000 !important; }
 [data-skin="l2"] [data-oc-hero] span[style*="border-radius: 999px"], [data-skin="l2"] [data-oc-tile] span[style*="border-radius: 999px"] { border-radius: 0 !important; }
 [data-skin="l2"] .cb { --cbc: #DF643A !important; }
+/* The ticker under a live competition (compTicker in competitions.js). */
+.rm-tick { overflow: hidden; white-space: nowrap; padding: 11px 0;   /* no rule of its own: the section under it brings one */ font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--text); min-width: 0; }
+.rm-tick-track { display: inline-flex; animation: rm-tick 45s linear infinite; will-change: transform; }
+.rm-tick:hover .rm-tick-track { animation-play-state: paused; }
+.rm-tick-run { display: inline-flex; gap: 26px; padding-right: 26px; }
+.rm-tick-run b { font-weight: 400; display: inline-flex; align-items: center; gap: 26px; }
+.rm-tick-run b::before { content: ''; width: 6px; height: 6px; background: var(--text); display: inline-block; }
+@keyframes rm-tick { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .rm-tick-track { animation: none; } }
