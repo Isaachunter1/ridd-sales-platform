@@ -194,6 +194,11 @@ function mkdPestAiLookup(r) {
   else if (days(o[0]) > 180) fix = 'Only an old opportunity (' + String(o[0]).slice(0, 10) + ', ' + days(o[0]) + ' days before) — Pest AI reused it; needs a new opportunity with source ' + want;
   else if (!oSrc) fix = 'Opportunity has no source — set it to ' + want;
   else if (prov(oSrc) === 'not a lead' || prov(oSrc) === oSrc && typeof mkmChannelSet === 'function' && mkmChannelSet() && !mkmChannelSet().has(oSrc)) fix = 'Source "' + oSrc + '" isn’t mapped to a channel — change it to ' + want + ' (or map it on the Marketing to-do card)';
+  // PestBooker on the Pest AI card is never a reason to change FieldRoutes (per Isaac, Dec 15 2026, on #184211: "i dont
+  // have any accounts sourced as pestbooker anymore ... the subscription level is what matters the most"). The
+  // FieldRoutes source here is the subscription's own; PestBooker is a sales rep, so the card is what needs fixing.
+  else if (prov(oSrc) === 'PestBooker' || /^\s*pest\s*booker\b/i.test(oSrc)) fix = /^pest\s*booker$/i.test(String(want || '')) ? 'FieldRoutes and Pest AI both say PestBooker, which is a sales rep, not a source. Set both to the channel that brought the lead in.'
+    : 'FieldRoutes is right: the subscription\u2019s source is ' + want + '. Only the Pest AI opportunity (' + dayOf(o) + ') still says PestBooker, which is a sales rep, not a source. Change it in Pest AI' + (want && !/^unspecified$/i.test(want) ? ' to ' + want : ' to the channel that brought the lead in') + '. Nothing to change in FieldRoutes.';
   else if (prov(oSrc) !== want) fix = 'They disagree: FieldRoutes says ' + want + ', Pest AI\u2019s last touch says ' + prov(oSrc) + (prov(oSrc) !== oSrc ? ' (source "' + oSrc + '")' : '') + '. Last touch wins, so set FieldRoutes to ' + prov(oSrc) + ' \u2014 unless the Pest AI source is the wrong one, then fix it there.';
   else fix = 'Matches (' + oSrc + ') — left out by a lead rule (current customer / repeat within 30 days)';
   // A renewal reads as a renewal first (per Isaac, Dec 15 2026, on #135897: "You can look at the cancellation reason

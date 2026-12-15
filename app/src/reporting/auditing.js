@@ -1128,7 +1128,9 @@ function auditSourceCheckItem() {
   const idOf = (r) => String(r.subscription_id != null ? r.subscription_id : r.customer_id), np = pbRows.length;
   const openPb = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('PestBooker stamped as the source in Pest AI \u00b7 this month and last', rs, 'fix:pestbooker') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 PestBooker as source', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const pbItem = { key: 'PestBooker as source', tag: 'PestBooker', title: 'PestBooker stamped as the source', sev: np ? 'red' : 'ok', count: np,
-    text: np ? np.toLocaleString() + ' new sale' + (np === 1 ? '' : 's') + ' this month and last with PestBooker as the source in FieldRoutes or on the Pest AI opportunity. PestBooker is a sales rep, not a source \u2014 set Sold By to PestBooker in FieldRoutes and the source, in both, to the channel that brought the lead in.'
+    text: np ? (() => { const fr = pbRows.filter(r => /^FieldRoutes source is PestBooker/.test(r._flagReason || '')).length, ai = np - fr;   // which side holds it (per Isaac, Dec 15 2026: the subscription's source in FieldRoutes matters most)
+        return (fr ? fr.toLocaleString() + ' new sale' + (fr === 1 ? '' : 's') + ' this month and last with PestBooker as the subscription\u2019s source in FieldRoutes' : 'No subscription is sourced PestBooker in FieldRoutes')
+          + (ai ? '. ' + ai.toLocaleString() + ' ha' + (ai === 1 ? 's' : 've') + ' it only on the Pest AI opportunity: FieldRoutes is right there, fix the card in Pest AI' : '') + '. PestBooker is a sales rep, not a source.'; })()
       : 'All clear \u2014 no recent sale has PestBooker as its source in FieldRoutes or Pest AI.',
     _fix: { key: 'fix:pestbooker', rows: pbRows, idOf },
     onClick: np ? () => openPb(pbRows) : null, rvIds: pbRows.map(idOf), rvOpen: (ids) => openPb(pbRows.filter(r => ids.has(idOf(r)))) };
