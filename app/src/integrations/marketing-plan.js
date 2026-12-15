@@ -761,12 +761,18 @@ function mktgPlanView() {
   // Its table: the year column is on the left; the channel column stays put when the table scrolls sideways, and the
   // month header follows the page down the table (_mkpHeadFollow).
   const C_W = [190, 106, 90, 90];
-  const cTable = (headCells, rows, widths) => { const hs = [...headCells, ...MON.map(m => th(m, true))];
+  // yearAt (per Isaac, Dec 15 2026: "move the total columns here to the right side and have the months and total columns
+  // line up between these two tables"): the index of the year column among the leading ones. Given, that column moves
+  // to the far right, after December. The Seasonal curve and the Media calendar pass the same leading width (260) and
+  // the same year width, so their months and totals sit on the same lines.
+  const cTable = (headCells, rows, widths, yearAt) => { const W0 = widths || C_W, n0 = headCells.length + 12;
+    if (yearAt != null) { rows.forEach(tr => { if (tr && tr.cells && tr.cells.length === n0) tr.appendChild(tr.cells[yearAt]); }); widths = [...W0.filter((_, k) => k !== yearAt)]; }
+    const hs = yearAt != null ? [...headCells.filter((_, k) => k !== yearAt), ...MON.map(m => th(m, true)), headCells[yearAt]] : [...headCells, ...MON.map(m => th(m, true))];
     hs.forEach((h, k) => { h.style.position = 'sticky'; h.style.top = '0'; h.style.zIndex = k === 0 ? '4' : '3'; if (k === 0) h.style.left = '0'; });
     _mkpHeadFollow();
     return el('div', { class: 'scroll-x', 'data-mkp-cal': '1', style: { borderTop: '1px solid var(--border)' } },
-      el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', tableLayout: 'fixed', width: ((widths || C_W).reduce((a, b) => a + b, 0) + 12 * W_MON) + 'px', minWidth: '100%' } },
-        el('colgroup', {}, ...(widths || C_W).map(w => el('col', { style: { width: w + 'px' } })), ...MON.map(() => el('col', { style: { width: W_MON + 'px' } }))),
+      el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', tableLayout: 'fixed', width: (W0.reduce((a, b) => a + b, 0) + 12 * W_MON) + 'px', minWidth: '100%' } },
+        el('colgroup', {}, ...(widths || C_W).map(w => el('col', { style: { width: w + 'px' } })), ...MON.map(() => el('col', { style: { width: W_MON + 'px' } })), yearAt != null ? el('col', { style: { width: W0[yearAt] + 'px' } }) : null),
         el('thead', { style: { position: 'relative', zIndex: 5 } }, el('tr', {}, ...hs)), el('tbody', {}, ...rows.filter(Boolean)))); };
   // Which actuals belong to which plan row.
   const agencyCh = _mkpAgencyCh();
@@ -1078,7 +1084,7 @@ function mktgPlanView() {
       phTiles(phTile('Budget', usd(bud), i != null ? 'goal ' + usd(C.goal[i]) : 'goal ' + usd(sum(C.goal))),
         phTile(left < -0.5 ? 'Over budget' : 'Left to spend', usd(Math.abs(left)), bud > 0 ? Math.round(Math.abs(left) / bud * 100) + '% ' + (left < -0.5 ? 'over' : 'unplaced') : '', left < -0.5 ? '#DC2626' : '#5F6C5B')),
       ...rows, phRow('Fixed costs', usd(fee)), phRow('Total spend \u00b7 ' + phLbl, usd(placed), { total: true }), btns)); })();
-  const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || cTable(heads.filter((_, k) => k !== 1), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [1]), [190, 94, 70]));   // the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
+  const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || cTable(heads.filter((_, k) => k !== 1), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [1]), [190, 104, 70], 1));   // the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
   // 1 · Revenue plan
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
@@ -1125,7 +1131,7 @@ function mktgPlanView() {
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
           return [...cgroup('Total CAC $', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'The marketing budget (total spend + left to spend) + wages + incentives' }),
-            ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, band: true, blank: true, tip: 'Total acquisition cost \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [300, 132])));
+            ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, band: true, blank: true, tip: 'Total acquisition cost \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);

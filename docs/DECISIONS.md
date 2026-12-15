@@ -3928,3 +3928,7 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 ## 2026-12-15 — Channel metrics: Leads is a column
 - Per Isaac: "make leads a column instead of a sub description under the channel name". Month and Year-to-date tables both have a Leads column right after Channel (agency lines under Facebook too); the line under the channel name is gone. Lead → Booked and the cost of a lead, which shared that line, are on the lead number's tooltip. No figure changed.
 - Not seen running (bundle, CI check, app tests).
+
+## 2026-12-15 — Media Plan: year totals on the right, months line up
+- Per Isaac: "move the total columns here to the right side and have the months and total columns line up between these two tables". On the Seasonal curve and the Media calendar (Year view, Projections and Actuals) the year column now follows December, and both tables use the same leading width, so Jan to Dec and the total sit on the same lines. No figure changed. The other Media Plan tables are unchanged.
+- Checked in demo mode: both tables' Jan–Dec and year columns start at the same x positions, no page errors.
