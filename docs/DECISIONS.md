@@ -4025,3 +4025,12 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - Sold By moves: listed when one happens; none since 11/12.
 - Add-on price changes: Isaac has asked RevHawk to add ticket changes to the change log. Nothing built for them yet.
 - Tests rewritten: `app/test/sale-change-flags.test.js` (3). The query was run in RevHawk; the app task has not run on live data.
+
+## 2026-12-15 — Changed-after-sale sales are held out of the pay run until audited
+Per Isaac: "they should be held out of pay runs until they are audited." This changes what a pay run pays, on his instruction.
+- An unpaid Office Staff sale on the "Altered after the agreement was signed, not yet paid" task is left out of the Office Staff pay run (`openPayrollRun`) and listed there with the change, who made it and when the agreement was signed.
+- Released when an admin or auditor puts their name on it (Reviewed by), on the Auditing task row or in the pay run. The name is stored in `review_marks.salechg` against plan id + time of the last alteration, so a later alteration holds the sale again. Clearing the name holds it again.
+- The run is locked while the change log is loading or could not be read. If the sync has not published `auditing/sale-changes.json` yet, nothing can be held; the run says so in a banner rather than locking payroll.
+- Not held: add-on rows on the same plan, the +service-fee step, sales already paid. No commission amount is changed; a held sale pays the same amount in the run after it is released.
+- Found while wiring this: the renewal gate's note (and its "It is a new sale" button) was built but never placed on the one-page pay run, so a renewal hold or its loading lock showed no reason. It is now shown beside the new note. The renewal hold itself is unchanged.
+- Checked: unit tests (`app/test/sale-change-hold.test.js`), and the pay run in demo mode with made-up sales (2 held of 3; picking a reviewer released one; loading and error lock, missing does not). Not run on live data.
