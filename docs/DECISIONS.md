@@ -3800,3 +3800,10 @@ Per Isaac ("create a creative director role and lets put him there then i guess 
 ## 2026-12-14 — User type names
 
 Per Isaac. Names only; the role values, access and saved permissions are unchanged. "Office Staff - Lifecycle Manager" → "Lifecycle Manager". "Office Staff - Office" → "Office Rep". "Director of Inside Sales" → "Office Staff - Director of Inside Sales". The Permissions screen groups user types by the part of the name before " - ", so Lifecycle Manager and Office Rep now stand on their own there and the Director sits under Office Staff.
+
+## 2026-12-15 — Sales Rep - App Only user type
+Per Isaac: "name the new user type Sales Rep - App Only and when we link up a field routes ID, it changes automatically from App Only to Rep". For reps from Cam's onboarding game who have no FieldRoutes account yet.
+- New role value `rep_app_only`, label "Sales Rep - App Only". Starts with the same access defaults as Sales Rep - Rep and has its own column in Permissions. Treated as D2D (not office staff). Not added to the seller lists (SELLER_ROLES, goals rep list, pricing, tier/team sections): no FieldRoutes ID means no sales to attribute.
+- Auto-change to `rep_sales` when a FieldRoutes ID is linked: database trigger `profiles_app_only_promote` (`db/migrations/20261215_rep_app_only_role.sql`, two steps, NOT run by Claude), plus the Users-screen Link button and the user editor send `rep_sales` themselves. Unlinking does not turn a rep back into App Only.
+- Until step 1 of the migration is run, saving a user as App Only fails (unknown enum value).
+- Not tested in a browser or against the database.
