@@ -237,7 +237,8 @@ function _exceptionFeedItemsRaw(scope) {
       const S = perfT('exc:sellify', () => refMemo('sellifyRep', [subs], 300000, () => subs.filter(r => /^sellify$/i.test(String(r.subscription_source || '').trim())
         && (/^(pending|completed)$/i.test(String(r.initial_status || '').trim()) || (Number(r.subscription_completed_services) || 0) > 0 || !!r.initial_serviced_date)   // the Sales Leaderboard's Pending / Serviced gate
         && sig(r.sold_by) !== want)));
-      if (S.length) items.push({ sev: 'amber', tag: 'Sellify', count: S.length,
+      // Off (per Isaac, Dec 15 2026: "for this sellify ai step, you can get rid of it. We arent using sellify any longer").
+      if (false && S.length) items.push({ sev: 'amber', tag: 'Sellify', count: S.length,
         text: 'Sellify subscription' + (S.length === 1 ? '' : 's') + ' not credited to Anna Williams (' + S.filter(r => !String(r.sold_by || '').trim()).length + ' with no rep) — set Sold By in FieldRoutes',
         action: 'Review', onClick: () => mkpOpenNoLead('Sellify \u00b7 set Sold By to Anna Williams', S) });
     } catch (e) { /* best-effort */ }
