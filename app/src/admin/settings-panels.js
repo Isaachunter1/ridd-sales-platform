@@ -1319,6 +1319,8 @@ function adminReps() {
 
   // A user manager (Office Staff - Office) adds users and switches them active / inactive; Edit is an admin's.
   const _mgrOnly = typeof userManagerOnly === 'function' && userManagerOnly();
+  // A Creative Director edits anyone but an admin (per Isaac, Dec 15 2026: "just not admins but they can edit anyone else"), and not their own account.
+  const _mgrCanEdit = (p) => !!p && !isAdminRole(p.role) && p.id !== (state.profile && state.profile.id);
   const appRow = (x) => {
     const p = x.profile, active = x.active, fr = x.frEmp;
     return el('tr', { class: 'border-t border-' + (!active ? ' opacity-60' : '') },
@@ -1339,7 +1341,7 @@ function adminReps() {
         // Row-level password-reset button retired (per Isaac) - the reset
         // link lives in Edit User (sendPasswordResetLink via the editor's
         // Send Reset Link button), so the row stays one action wide.
-        _mgrOnly ? null : el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border border- text-muted- hover:text-default transition', onclick: () => openUserEditor(p) }, 'Edit')));
+        (_mgrOnly && !_mgrCanEdit(p)) ? null : el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border border- text-muted- hover:text-default transition', onclick: () => openUserEditor(p) }, 'Edit')));
   };
   const rosterRow = (x) => {
     const e = x.emp;
@@ -1398,7 +1400,7 @@ function adminReps() {
       _phCell('Status', x.isApp ? el('button', { title: active ? 'Tap to deactivate' : 'Tap to activate (offers a reset-link email)', onclick: () => setProfileActive(p, !active) }, statusChip(active)) : statusChip(false)),
       _phCell('Tier', repTierSelect(repKeyForPerson(x), mountApp)),
       el('div', { class: 'flex items-end justify-end' }, x.isApp
-        ? (_mgrOnly ? el('span', {}) : el('button', { class: 'text-[12px] font-bold rounded-lg border', style: { padding: '7px 14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => openUserEditor(p) }, 'Edit'))
+        ? ((_mgrOnly && !_mgrCanEdit(p)) ? el('span', {}) : el('button', { class: 'text-[12px] font-bold rounded-lg border', style: { padding: '7px 14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => openUserEditor(p) }, 'Edit'))
         : el('button', { class: 'text-[12px] font-bold rounded-lg whitespace-nowrap', style: { padding: '7px 12px', background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => _addCrmUser(x) }, '+ Add to app')));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, head, more); };
   if (_phoneU) host.append(el('div', { class: 'card overflow-hidden', 'data-users-phone': '1' },

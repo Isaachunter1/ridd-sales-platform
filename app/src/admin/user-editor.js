@@ -266,7 +266,22 @@ function openUserEditor(existing = null, prefill = null) {
         // A user manager cannot write the profiles table: the server stamps the identity fields for them (the
         // `profile` part of the create call) and pay fields are left for an admin.
         const _umgrSave = typeof userManagerOnly === 'function' && userManagerOnly();
-        if (_umgrSave && existing) throw new Error('Only an admin can edit a user. You can add users and switch them active or inactive.');
+        // A Creative Director edits a profile through the server (per Isaac, Dec 15 2026: "the creative director can have
+        // permission to edit profiles too"). Identity fields only: name, photo, phone, user type, rep type, office and
+        // the FieldRoutes link. Pay, goals, login email and password stay with an admin; the server holds the same rule.
+        if (_umgrSave && existing) {
+          if (isAdminRole(existing.role) || existing.id === (state.profile && state.profile.id)) throw new Error('Only an admin can change this account.');   // "just not admins but they can edit anyone else" (Isaac)
+          const prof = { full_name: payload.full_name, initials: payload.initials, avatar_url: payload.avatar_url, phone: payload.phone, role: payload.role, rep_type: payload.rep_type, office_id: payload.office_id ?? null, fieldroutes_employee_id: payload.fieldroutes_employee_id };
+          await callAdminSetPassword({ mode: 'profile', user_id: existing.id, profile: prof });
+          Object.assign(existing, prof);
+          const _mi = (state.allProfiles || []).findIndex(p => p.id === existing.id);
+          if (_mi >= 0) state.allProfiles[_mi] = Object.assign({}, state.allProfiles[_mi], prof);
+          const _triedLogin = !!newPassword || (payload.email && existing.email && payload.email.trim().toLowerCase() !== String(existing.email).trim().toLowerCase());
+          logActivity('user_edited', { detail: (existing.full_name || 'user') + ' profile updated' });
+          toast(_triedLogin ? 'Saved · a login email or password change needs an admin' : 'Saved', _triedLogin ? 'info' : 'success');
+          overlay.remove(); mountApp();
+          return;
+        }
         const _stampNewProfile = async (created) => {
           if (_umgrSave) { if (created && created.warning) toast('Created, but some details did not save (' + created.warning + ')', 'error'); return; }
           const uid = created && created.user_id;

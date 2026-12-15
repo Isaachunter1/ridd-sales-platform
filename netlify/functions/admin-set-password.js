@@ -107,10 +107,45 @@ exports.handler = async (event) => {
   catch (err) { return json(400, { error: 'Bad JSON: ' + err.message }); }
 
   const { mode, password } = body;
-  if (!['create', 'update'].includes(mode)) {
-    return json(400, { error: 'mode must be "create" or "update"' });
+  if (!['create', 'update', 'profile'].includes(mode)) {
+    return json(400, { error: 'mode must be "create", "update" or "profile"' });
   }
-  if (callerIsManager && mode !== 'create') return json(403, { error: 'Only an admin can change a password or login email' });
+  if (callerIsManager && mode === 'update') return json(403, { error: 'Only an admin can change a password or login email' });
+  // mode 'profile' (per Isaac, Dec 15 2026: "the creative director can have permission to edit profiles too"): a user
+  // manager edits an existing user's IDENTITY fields. Anyone but an admin ("just not admins but they can edit anyone
+  // else") and not their own account. They still cannot GIVE the admin, developer, auditor or Creative Director user
+  // type (same rule as create). Never pay, goals, commission, login email, password or active state (those keep
+  // their own paths). Only the fields listed below are read from the request; anything else in it is ignored.
+  if (mode === 'profile') {
+    if (!callerIsManager) return json(400, { error: 'Admins save profiles directly' });
+    const BLOCKED = ['admin', 'admin_rep', 'admin_director', 'developer', 'auditor', 'creative_director'];
+    const user_id = String(body.user_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(user_id)) return json(400, { error: 'user_id required' });
+    if (user_id === callerId) return json(403, { error: 'Only an admin can change your own account' });
+    const { data: tgt, error: tgtErr } = await admin.from('profiles').select('id, role').eq('id', user_id).maybeSingle();
+    if (tgtErr) return json(500, { error: 'Profile lookup failed: ' + tgtErr.message });
+    if (!tgt) return json(404, { error: 'User not found' });
+    if (PRIV.includes(String(tgt.role))) return json(403, { error: 'Only an admin can change an admin account' });
+    const p = body.profile || {}, o = {};
+    if (typeof p.full_name === 'string') { const n = p.full_name.replace(/\s+/g, ' ').trim(); if (n.length < 1 || n.length > 120) return json(400, { error: 'Enter a name' }); o.full_name = n; }
+    if (p.initials == null || (typeof p.initials === 'string' && p.initials.length <= 4)) { if ('initials' in p) o.initials = p.initials || null; }
+    if ('avatar_url' in p && (p.avatar_url == null || (typeof p.avatar_url === 'string' && p.avatar_url.length <= 400000))) o.avatar_url = p.avatar_url || null;
+    if ('phone' in p && (p.phone == null || (typeof p.phone === 'string' && p.phone.length <= 40))) o.phone = p.phone ? String(p.phone).trim() : null;
+    if (typeof p.rep_type === 'string' && /^[a-z_]{1,40}$/.test(p.rep_type)) o.rep_type = p.rep_type;
+    if ('office_id' in p && (p.office_id == null || Number.isInteger(Number(p.office_id)))) o.office_id = p.office_id == null ? null : Number(p.office_id);
+    if ('fieldroutes_employee_id' in p) {
+      if (p.fieldroutes_employee_id == null || p.fieldroutes_employee_id === '') o.fieldroutes_employee_id = null;
+      else if (/^[0-9A-Za-z_-]{1,40}$/.test(String(p.fieldroutes_employee_id))) o.fieldroutes_employee_id = p.fieldroutes_employee_id;
+    }
+    if (typeof p.role === 'string' && p.role !== String(tgt.role)) {
+      if (!/^[a-z_]{2,40}$/.test(p.role) || BLOCKED.includes(p.role)) return json(403, { error: 'Only an admin can give that user type' });
+      o.role = p.role;
+    }
+    if (!Object.keys(o).length) return json(400, { error: 'Nothing to save' });
+    const { error: upErr } = await admin.from('profiles').update(o).eq('id', user_id);
+    if (upErr) return json(500, { error: 'Could not save: ' + upErr.message });
+    return json(200, { ok: true, user_id });
+  }
   // 'update' may change the password, the LOGIN EMAIL, or both. 'create'
   // always needs a password.
   const newEmail = typeof body.email === 'string' && mode === 'update' ? body.email.trim() : null;
