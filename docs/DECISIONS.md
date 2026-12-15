@@ -3843,3 +3843,6 @@ Per Isaac: "the creative director can have permission to edit profiles too" · "
 - They can edit a developer, auditor or another Creative Director, but cannot GIVE the admin, developer, auditor or Creative Director user type (unchanged from create): those types see more than a Creative Director does.
 - Team and tier picks in the editor still save only for admins (team config has one writer).
 - Not tested in a browser or on Netlify.
+
+## 2026-12-15 — Invite sign-up: "Is this you?" on a repeated full name
+Per Isaac: ask "is this you?" if the same full name is already on that partner's team. `/api/team-join` answers 409 `confirm_name` when the name (case, dots, commas and spacing ignored) matches an earlier link sign-up for that team or a rep on that team in Manage Teams (this year or next). The form then shows "Yes, that's me — sign in" (goes to login) and "No, I'm someone else" (resends with `confirm_new` and creates the account). Only the name and team are echoed back. Phone-number block was already in (`70365a5`). Not tested in a browser or on Netlify.

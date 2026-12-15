@@ -20,10 +20,14 @@ function mountJoin(token) {
   const submitBtn = el('button', { type: 'submit', class: 'w-full uppercase cursor-pointer', disabled: true, style: { background: '#000', color: '#fff', fontFamily: 'Archivo, ui-sans-serif, system-ui, sans-serif', fontWeight: 600, fontSize: '1.375rem', lineHeight: 1, letterSpacing: '.03em', padding: '16px 24px', border: 0, borderRadius: 0 } }, 'Create account');
   const toLogin = () => { try { history.replaceState(null, '', window.location.pathname); } catch { /* keep */ } mountAuth(); };
   const loginBtn = el('button', { type: 'button', class: 'text-[10px] uppercase self-start', style: { fontFamily: MONO, letterSpacing: '.18em', color: 'rgba(0,0,0,.7)', background: 'transparent', border: 0, padding: 0, cursor: 'pointer' }, onclick: toLogin }, 'Already have an account? Sign in');
+  const plate = (label, dark, onclick) => el('button', { type: 'button', class: 'w-full uppercase cursor-pointer', onclick, style: { background: dark ? '#000' : '#fff', color: dark ? '#fff' : '#000', border: '1px solid #000', fontFamily: 'Archivo, ui-sans-serif, system-ui, sans-serif', fontWeight: 600, fontSize: '1rem', lineHeight: 1.1, letterSpacing: '.03em', padding: '14px 16px', borderRadius: 0 } }, label);
+  const isYou = el('div', { class: 'flex-col gap-2', style: { display: 'none' } },
+    plate('Yes, that\u2019s me \u2014 sign in', true, () => toLogin()),
+    plate('No, I\u2019m someone else', false, () => { form.dataset.confirmNew = '1'; isYou.style.display = 'none'; submitBtn.style.display = ''; errLine.style.display = 'none'; form.requestSubmit(); }));
   const post = async (payload) => {
     const res = await fetch('/api/team-join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(out.error || ('Sign-up failed (' + res.status + ')'));
+    if (!res.ok) { const er = new Error(out.error || ('Sign-up failed (' + res.status + ')')); er.confirmName = !!out.confirm_name; throw er; }
     return out;
   };
   const form = el('form', { method: 'post', action: '#', novalidate: true, class: 'w-full flex flex-col gap-6', style: { maxWidth: '320px', color: '#000' },
@@ -41,7 +45,7 @@ function mountJoin(token) {
       if ((form.confirm.value || '') !== password) return fail('The two passwords don’t match.');
       submitBtn.disabled = true; submitBtn.innerHTML = '<span class="spinner"></span>';
       try {
-        await post({ action: 'join', token, full_name, email, phone, password });
+        await post({ action: 'join', token, full_name, email, phone, password, ...(form.dataset.confirmNew === '1' ? { confirm_new: true } : {}) });
         // Account exists: sign in the same lock-free way the login screen does.
         const t = await fetch(CFG.SUPABASE_URL + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: CFG.SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
         const fresh = t.ok ? await t.json().catch(() => null) : null;
@@ -54,6 +58,8 @@ function mountJoin(token) {
       } catch (err) {
         fail(err.message || 'Something went wrong — try again.');
         submitBtn.disabled = false; submitBtn.textContent = 'Create account';
+        // Same full name already on this team: ask before making a second account.
+        if (err.confirmName) { submitBtn.style.display = 'none'; isYou.style.display = 'flex'; }
       }
     } },
     heading, sub,
@@ -62,7 +68,7 @@ function mountJoin(token) {
     field('phone', 'Phone', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', placeholder: 'Optional' }),
     field('password', 'Password', { type: 'password', autocomplete: 'new-password', autocapitalize: 'off', placeholder: '8+ characters, a capital, a symbol' }),
     field('confirm', 'Confirm password', { type: 'password', autocomplete: 'new-password', autocapitalize: 'off', placeholder: '••••••••' }),
-    submitBtn, errLine, loginBtn);
+    submitBtn, errLine, isYou, loginBtn);
   mount(el('main', { class: 'flex flex-col w-full', style: { position: 'fixed', inset: '0', overflowY: 'auto', overscrollBehavior: 'none', WebkitOverflowScrolling: 'touch', background: '#fff', color: '#000', padding: '20px 20px', zIndex: '50' } },
     el('header', { class: 'flex items-center justify-center' }, (typeof riddmadeWordmark === 'function') ? riddmadeWordmark(150) : el('div', { class: 'font-display text-2xl' }, 'RIDDMADE')),
     el('div', { class: 'flex flex-1 flex-col items-center justify-center', style: { padding: '64px 0' } }, form)));
