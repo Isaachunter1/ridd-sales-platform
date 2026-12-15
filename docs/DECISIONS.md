@@ -4015,3 +4015,13 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - ASSUMPTIONS made because Isaac did not answer the three questions asked (to confirm or change): (1) only reps' changes are listed, not an auditor's or an admin's; (2) the sale is LISTED, not held out of the pay run (holding changes what payroll pays, which needs his yes); (3) a signed agreement dated on or after the change clears the row with nobody reviewing it.
 - Not covered: add-on (ticket item) price changes. RevHawk's copy of the change log has subscriptions, customers and payment profiles only; tickets would have to be turned on by RevHawk support. A change to who the plan is credited to (Sold By) is not listed either.
 - Tests: `app/test/sale-change-flags.test.js` (3). Not run against live data. Needs Isaac: review (`netlify/`) and merge.
+
+## 2026-12-15 — Altered after the agreement was signed: the rule, as Isaac set it
+- Per Isaac: "a rep to rep change can be flagged and not ALL changes are bad so its just changes AFTER an agreement is signed and before commissions are paid. If there are alterations, flag for manual audit". This replaces the three assumptions of the entry above.
+- The rule now: an unpaid Office Staff sale is listed when its plan's recurring charge, initial quote, term, service type, services a year or Sold By was changed AFTER a completed e-sign agreement, by anyone, and nothing has been signed since. The signature time comes from FieldRoutes' e-sign documents (to the second), on the plan, or on the customer when the document names no plan. The "more than an hour after the sale" cut is gone; the signature is the line.
+- Measured in RevHawk (Office Staff plans added since 11/12, 719): 293 were altered after signing with nothing signed since. 260 of those are the recurring charge going up by exactly $4.87, the service fee, 194 of them within ten minutes of the signature and 217 by the seller. Leaving that step out, roughly 50 to 60 plans (about 8%) are left: other price moves (29 plans up by more than $10, 13 down), and term or service-type changes.
+- ASSUMPTION, to confirm: adding exactly the service fee (the app's configured fee, $4.87) is not listed. If Isaac wants those audited too, it is one condition to remove, and about 4 in 10 sales would be listed.
+- Still listed, not held out of the pay run: not answered yet.
+- Sold By moves: listed when one happens; none since 11/12.
+- Add-on price changes: Isaac has asked RevHawk to add ticket changes to the change log. Nothing built for them yet.
+- Tests rewritten: `app/test/sale-change-flags.test.js` (3). The query was run in RevHawk; the app task has not run on live data.
