@@ -3905,3 +3905,9 @@ Per Isaac: "wallet box needs to be fixed". Level 2 strips the side padding from 
 
 ## 2026-12-15 — Renewal pacer: Saturday and Sunday on the week strip
 Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday as well theres nothing gatekeeping a rep from making a renewal on those days". On the Renewal Revenue pacer (and a Loyalty rep's own pacer), a day with no goal now gets a box on the week strip showing what came in, and that revenue counts in the Week box. Before, those days had no box and their revenue only showed in the Week box's hover as "on days off". The GOAL is unchanged: nothing is spread onto the weekend, so the week's goal, the pace tick and ahead / behind read as before. The New Revenue strip is unchanged. On Total Revenue the weekend boxes appear too, showing the renewal dollars (new revenue on a no-goal day stays in the hover). Not seen on live data.
+
+## 2026-12-15 — RIDDMAS drill-downs: initial service date and status; orange square dashes; Sales Rep heroes in white
+- Per Isaac, on a RIDDMAS day drill-down: "i also need to see initial service date and status". Both drill-downs (Loyalty and Inside Sales) now show Initial service (the day it was serviced, else the day it is booked) and Status (Completed, FieldRoutes' own appointment status, Scheduled, Not scheduled, or Add-on). Inside Sales' "Serviced / Pending" column became these two. No scoring rule changed.
+- Per Isaac: today's dash on the RIDDMAS card is the brand orange, not yellow, and the dashes are square (dashboard card and Competitions hero).
+- Per Isaac: on the Sales Rep competitions, No Bad Days (yellow, dark type) and Kobe Week (gold type) "dont match the rest" — on Level 2 every hero and tile is black with white lettering.
+- Not seen on live data.

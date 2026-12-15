@@ -1492,3 +1492,6 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
 [data-skin="l2"] [data-scb-month], [data-skin="l2"] [data-scb-prog], [data-skin="l2"] [data-scb-prog] > div { border-radius: 0 !important; }
 .rm-tick-run b.rm-tick-lab { color: var(--accent); }
 .rm-tick-run b.rm-tick-lab::before { background: var(--accent); }
+/* Level 2, Sales Rep competitions: every hero and tile is black with white lettering, whatever colour and ink the
+   competition was given (per Isaac, Dec 15 2026: No Bad Days was yellow with dark type, Kobe Week's type was gold). */
+[data-skin="l2"] [data-comp-hero], [data-skin="l2"] [data-comp-tile], [data-skin="l2"] [data-comp-tile] > button { background: #000 !important; color: #fff !important; }
