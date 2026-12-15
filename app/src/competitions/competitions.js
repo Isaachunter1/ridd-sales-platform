@@ -454,7 +454,7 @@ function openAgentScheduleModal(rep) {
       st, el('span', { class: 'text-xs text-muted-' }, '→'), en, copy);
   });
   rowEls.unshift(dl);
-  const _tpls = calendarSettings().templates.filter(t => t && t.start && t.end);
+  const _tpls = [];   // "Use shift" template buttons retired with the Shift templates section (per Isaac, Dec 15 2026)
   const tplRow = _tpls.length ? el('div', { class: 'flex items-center gap-1.5 flex-wrap mb-1' },
     el('span', { class: 'text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-muted)' } }, 'Use shift'),
     ..._tpls.map(t => el('button', { class: 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, title: 'Set every ticked day to ' + fmtTime(t.start) + ' – ' + fmtTime(t.end),

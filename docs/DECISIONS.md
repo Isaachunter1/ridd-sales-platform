@@ -3849,3 +3849,6 @@ Per Isaac: ask "is this you?" if the same full name is already on that partner's
 
 ## 2026-12-15 — Manage Teams: active FieldRoutes reps first
 Per Isaac: "display active reps in field routes first as part of the sorting". Inside each team, after the partner / team lead / rep grouping, reps with an active FieldRoutes login list before the rest. Matched on name against the FieldRoutes roster (nickname or first name + last name, word order ignored); any active login counts. Default Name sort only. This is the FieldRoutes active flag, not the app's Status filter (75 days without a sale). Not tested in a browser.
+
+## 2026-12-15 — Calendar: shift templates removed from the screen
+Per Isaac: "we can get rid of the shift templates on the calendar". The Shift templates section is gone from Settings → Calendar (and the rules panel), and the "Use shift" one-click buttons are gone from Edit schedule. Saved templates are not deleted from the stored settings; nothing reads them. Existing schedules and shifts are untouched. Not tested in a browser.
