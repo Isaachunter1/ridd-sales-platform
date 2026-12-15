@@ -3826,3 +3826,12 @@ Per Isaac: "the only rep type that needs a manager link are partner rep types". 
 - `db/migrations/20261215c_market_feed_invite_links.sql` (NOT run by Claude): read-only view `market_feed.manager_invite_links` (manager_id, team, invite_url) for `market_ro`, active partner links only.
 - NOT built, waiting on Isaac: creating the user straight from a matching FieldRoutes row at sign-up. Sign-up emails are not verified, so an automatic link would hand that rep's sales and pay screens to whoever typed their email, phone or name. Today such a sign-up comes in as App Only and appears in the existing "Link" suggestions on the Users screen (email or name match); one press links it and it becomes Sales Rep - Rep.
 - App-only accounts have role `rep_app_only` and already appear in `market_feed.reps` with that role.
+
+## 2026-12-15 — Manage Teams: partners, then team leads, then reps
+Per Isaac: inside each team, Sales Rep - Partner accounts list first, then Sales Rep - Team Lead, then everyone else (by the app user type matched on name; a name with no app user counts as a rep). Applies on the default Name sort only; the Tier and Team column sorts are unchanged. Not tested in a browser.
+
+## 2026-12-15 — Invite links follow the partner's assigned team
+Per Isaac: "all of them in the app now have been reassigned to their teams that they manage. Links should just automatically be created". A partner's links now cover the team they are assigned to in Manage Teams, plus anything under "Teams led" (owners' RIDD team excluded). Still made automatically by the first admin session that finds one missing, and still shown on the partner's user in Settings → Users and to the partner under Settings → Goals. A link for a team the partner has since left is not switched off automatically. Not tested in a browser.
+
+## 2026-12-15 — Users table: wider ID column
+Per Isaac: the ID column was cutting off 6-digit FieldRoutes IDs. ID 5% → 7%, taken from Name (18 → 17) and Access Profile (19 → 18). Not checked in a browser.

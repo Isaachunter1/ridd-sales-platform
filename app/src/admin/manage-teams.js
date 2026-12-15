@@ -1147,6 +1147,13 @@ function manageTeamsPanel(opts) {
       // No team (or a team of another rep type) = RIDD (per Isaac, Oct 16) — assign them out of it from there.
       rest.forEach(r => { const t0 = getRepTeam(r); const t = _pin.has(r) ? _pin.get(r) : ((t0 && _inTab(t0)) ? t0 : 'RIDD'); if (!byTeam.has(t)) byTeam.set(t, []); byTeam.get(t).push(r); });
       if (!byTeam.has('RIDD') && !search && !teamView) byTeam.set('RIDD', []);
+      // Inside each team: partners first, then team leads, then everyone else (per Isaac, Dec 15 2026). Only on the
+      // default Name sort; clicking Tier or Team still sorts by that column. The order inside each group is kept.
+      if (_mtSortCol === 'name') {
+        const _rk = new Map();
+        const _rank = (r) => { if (!_rk.has(r)) { const pr = (typeof profileForRepName === 'function') ? profileForRepName(r) : null; _rk.set(r, pr && pr.role === 'rep_partner' ? 0 : pr && pr.role === 'rep_team_lead' ? 1 : 2); } return _rk.get(r); };
+        byTeam.forEach((list, t) => { const ix = new Map(list.map((r, i) => [r, i])); list.sort((x, y) => (_rank(x) - _rank(y)) || (ix.get(x) - ix.get(y))); });
+      }
       // Empty teams of this rep type still list (a team just made under this
       // tab has nobody on it yet) — unless a search / filter is narrowing.
       if (!search && !teamView && !tierSelect && !activeSelect) distinctTeamsForYear(teamYear).forEach(t => { if (t !== '(unassigned)' && !byTeam.has(t) && _inTab(t) && !isTeamExcluded(t)) byTeam.set(t, []); });
