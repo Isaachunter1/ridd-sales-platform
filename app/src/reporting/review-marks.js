@@ -177,6 +177,67 @@ function _svcChgLoad() {
       const c = j.cols || []; state._svcChg = { at: j.at, since: j.changelog_since, rows: (j.rows || []).map(r => Object.fromEntries(c.map((k, i) => [k, r[i]]))) }; } mountApp(); })
     .catch(e => { state._svcChg = { error: String(e.message || e), rows: [] }; mountApp(); });
 }
+// ── A sold plan edited after the sale, by a rep, with no new signed agreement (per Isaac, Dec 15 2026) ────────────
+// "flag for commissions for manual audit ... if accounts are changed for the better or worse for commissions without a
+// new assignment made ... reps with automated commissions might bump their acv's higher". The sync publishes every
+// change to a plan's recurring charge, initial quote, agreement length, service type or services per year made more
+// than an hour after it was added (auditing/sale-changes.json, FieldRoutes' own change log, with who made it).
+// Listed here: an Office Staff sale not yet paid, changed by its seller or by another commission-earning office rep,
+// where no agreement was signed on or after the day of the last such change. A change by an auditor or an admin is
+// not listed (they are the ones doing the audit), and a new signed agreement clears the row by itself.
+// ASSUMPTIONS, not yet confirmed by Isaac: only reps' changes are listed; the sale is listed, not held out of the
+// pay run; a signed agreement dated on or after the change clears it. Add-on (ticket item) price changes are not in
+// the change log RevHawk copies, so they are not covered.
+const SALE_CHG_REP_ROLES = new Set(['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead']);
+const SALE_CHG_LABEL = { recurringCharge: 'recurring charge', initialQuote: 'initial', agreementLength: 'term', serviceID: 'service type', annualRecurringServices: 'services a year' };
+function _saleChgLoad() {
+  if (state._saleChg !== undefined) return;
+  state._saleChg = null;
+  if (typeof supabase === 'undefined' || !supabase || (typeof DEMO !== 'undefined' && DEMO)) { state._saleChg = { rows: [] }; return; }
+  Promise.resolve(supabase.storage.from('reporting').download('auditing/sale-changes.json?t=' + Date.now()))
+    .then(async ({ data, error }) => { if (error || !data) { state._saleChg = { missing: true, rows: [] }; } else { const j = JSON.parse(await data.text());
+      const c = j.cols || []; state._saleChg = { at: j.at, since: j.since, rows: (j.rows || []).map(r => Object.fromEntries(c.map((k, i) => [k, r[i]]))) }; } mountApp(); })
+    .catch(e => { state._saleChg = { error: String(e.message || e), rows: [] }; mountApp(); });
+}
+// Pure: which sales are listed. changes = rows of sale-changes.json; sales = app sale rows; repEmpIds = FieldRoutes
+// employee ids of commission-earning office reps; signedBySub = subscription id → latest signed-agreement day.
+function saleChangeFlags(changes, sales, repEmpIds, signedBySub) {
+  const bySid = new Map(); for (const c of (changes || [])) { const k = String(c.sid); (bySid.get(k) || bySid.set(k, []).get(k)).push(c); }
+  const out = [];
+  for (const s of (sales || [])) {
+    if (!s || s.crm_subscription_id == null || s.sale_kind === 'upsell' || s.payroll_processed_at) continue;
+    if ((s.queue_type || 'office') !== 'office') continue;
+    const list = (bySid.get(String(s.crm_subscription_id)) || []).filter(c => { const by = String(c.by || '').trim(); return by && by !== '0' && (by === String(c.soldBy || '').trim() || repEmpIds.has(by)); });
+    if (!list.length) continue;
+    list.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    const lastDay = String(list[list.length - 1].at).slice(0, 10), signed = String((signedBySub && signedBySub.get(String(s.crm_subscription_id))) || '').slice(0, 10);
+    if (signed && signed >= lastDay) continue;   // a new agreement was signed on or after the last change
+    out.push({ sale: s, sid: String(s.crm_subscription_id), cust: list[0].cust, changes: list, lastDay, signed });
+  }
+  return out.sort((a, b) => String(b.lastDay).localeCompare(String(a.lastDay)));
+}
+function saleChangeAuditItem() {
+  _saleChgLoad();
+  const D = state._saleChg;
+  const reps = new Set(); for (const p of (state.allProfiles || [])) if (p && SALE_CHG_REP_ROLES.has(String(p.role || '')) && p.fieldroutes_employee_id) reps.add(String(p.fieldroutes_employee_id).trim());
+  const signed = new Map(); for (const r of (state.reportingSubscriptions || [])) if (r.subscription_id != null && r.contract_signed_at) signed.set(String(r.subscription_id), r.contract_signed_at);
+  const out = D && Array.isArray(D.rows) ? saleChangeFlags(D.rows, state.allSales || [], reps, signed) : [];
+  const money = (k, v) => (k === 'recurringCharge' || k === 'initialQuote') && isFinite(Number(v)) ? fmt.usd(Number(v)) : (k === 'agreementLength' && isFinite(Number(v)) ? Number(v) + ' mo' : String(v == null ? '' : v));
+  const line = (c) => (SALE_CHG_LABEL[c.key] || c.key) + ' ' + money(c.key, c.old) + ' \u2192 ' + money(c.key, c.new) + ' by ' + (c.byName || 'employee ' + c.by) + ' on ' + String(c.at).slice(0, 10);
+  const status = !D ? 'checking\u2026' : D.missing || D.error ? 'waiting on the first change-log pull (the RevHawk sync builds it every 6 hours)'
+    : !out.length ? 'All clear \u2014 no unpaid Office Staff sale was changed by a rep after the sale without a new signed agreement.'
+    : out.length + ' unpaid Office Staff sale' + (out.length === 1 ? '' : 's') + ' changed by a rep after the sale with no agreement signed since \u2014 check the change before payroll' + (D.since ? ' (plans added since ' + fmt.dateShort(String(D.since).slice(0, 10)) + ')' : '');
+  const detail = el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...out.slice(0, 600).map((x, i) =>
+    el('div', { class: 'flex items-start gap-3 px-4 py-2 border-t text-xs', style: { borderColor: 'var(--border)' } },
+      el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '22px', textAlign: 'right' } }, (i + 1) + '.'),
+      el('span', { class: 'font-semibold shrink-0', style: { minWidth: '70px' } }, '#' + (x.cust || x.sale.customer_number || '')),
+      el('span', { class: 'shrink-0', style: { minWidth: '90px', color: 'var(--text-muted)' } }, 'sub ' + x.sid),
+      el('span', { class: 'shrink-0 font-semibold', style: { minWidth: '120px' } }, ((state.allProfiles || []).find(p => p.id === x.sale.rep_id) || {}).full_name || x.sale.crm_seller_name || 'Unlinked'),
+      el('span', { class: 'flex-1 min-w-0', style: { color: '#DC2626' } }, x.changes.map(line).join('; ') + (x.signed ? ' \u00b7 last signed ' + x.signed : ' \u00b7 no signed agreement')))));
+  return { key: 'salechg', tag: 'Changed after sale', title: 'Changed by a rep after the sale, no new signed agreement', sev: !D || !Array.isArray(D.rows) || D.missing || D.error ? 'amber' : out.length ? 'red' : 'ok',
+    count: D && Array.isArray(D.rows) && !D.missing && !D.error ? out.length : null, text: status, detail: out.length ? detail : undefined,
+    rvIds: out.map(x => x.sid + '|' + x.lastDay) };
+}
 function serviceChangeAuditItem() {
   _svcChgLoad();
   const D = state._svcChg;

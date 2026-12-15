@@ -862,6 +862,7 @@ function _auditTaskItemsRaw() {
   try { items.push(feeCreditAuditCard({ item: true })); } catch (e) { console.warn('[auditing] fee task', e); }
   try { items.push(addOnNoRepAuditCard({ item: true })); } catch (e) { console.warn('[auditing] add-on task', e); }
   try { if (typeof serviceChangeAuditItem === 'function') items.push(serviceChangeAuditItem()); } catch (e) { console.warn('[auditing] service-change task', e); }
+  try { if (typeof saleChangeAuditItem === 'function') items.push(saleChangeAuditItem()); } catch (e) { console.warn('[auditing] sale-change task', e); }
   try { items.push(...auditSalesItems()); } catch (e) { console.warn('[auditing] sales tasks', e); }
   try { const sc = auditSourceCheckItem(); if (sc) items.push(...(Array.isArray(sc) ? sc : [sc])); } catch (e) { console.warn('[auditing] source check', e); }
   for (const t of auditSubTasks()) {
@@ -1226,7 +1227,7 @@ function renewalPaidAsNew() {
 // The Affects-pay tasks an Office Staff auditor works from, for the Commissions tab (per Isaac, Dec 14 2026: "pull
 // those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is
 // where the auditors will work out of"). The same rows and the same Review tables as Auditing, nothing separate.
-const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term']);
+const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term', 'changed after sale']);
 function payAuditTasksCard() { return auditTasksCard({ title: 'Pay checks · Office Staff', only: (i) => PAY_TASK_TAGS.has(String((i && i.tag) || '').trim().toLowerCase()) }); }
 function auditTasksCard(opts) {
   const _only = opts && opts.only, _title = (opts && opts.title) || 'Auditing tasks';
