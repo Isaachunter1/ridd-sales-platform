@@ -54,7 +54,8 @@ function mountJoin(token) {
         authStoreSession(fresh);
         try { localStorage.setItem('ridd_last_auth_v1', String(Date.now())); sessionStorage.setItem('ridd_fresh_login', '1'); } catch { /* private mode */ }
         submitBtn.innerHTML = '✓ Account created';
-        setTimeout(() => location.replace(window.location.pathname), 600);
+        // Per Cam (via Isaac, Dec 15 2026): the login is shared, so after sign-up they go to the whyridd.com checklist already signed in.
+        setTimeout(() => location.replace('https://whyridd.com/account'), 600);
       } catch (err) {
         fail(err.message || 'Something went wrong — try again.');
         submitBtn.disabled = false; submitBtn.textContent = 'Create account';
