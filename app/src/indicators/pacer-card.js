@@ -88,7 +88,7 @@ function _pacerWeekStrip(W, o) {
   const cell = (d) => {
     const hit = d.state === 'hit', miss = d.state === 'miss', open = d.state === 'open', todo = d.state === 'todo';
     return el('div', { class: 'flex flex-col min-w-0', style: { gap: '3px' },
-      title: d.label + ' ' + d.date + ' · ' + (todo ? (d.unit || 'day') + ' goal ' + _pacerUsd(d.goal) : _pacerUsd(d.actual) + ' in · ' + (d.unit || 'day') + ' goal ' + _pacerUsd(d.goal) + (hit ? ' · hit' : miss ? ' · ' + _pacerUsd(d.goal - d.actual) + ' short' : ' · ' + _pacerUsd(Math.max(0, d.goal - d.actual)) + ' to go')) },
+      title: (d.state === 'off' || (!(d.goal > 0) && !todo)) ? d.label + ' ' + d.date + ' \u00b7 ' + _pacerUsd(d.actual) + ' in \u00b7 no goal this day' : d.label + ' ' + d.date + ' · ' + (todo ? (d.unit || 'day') + ' goal ' + _pacerUsd(d.goal) : _pacerUsd(d.actual) + ' in · ' + (d.unit || 'day') + ' goal ' + _pacerUsd(d.goal) + (hit ? ' · hit' : miss ? ' · ' + _pacerUsd(d.goal - d.actual) + ' short' : ' · ' + _pacerUsd(Math.max(0, d.goal - d.actual)) + ' to go')) },
       el('div', { class: 'tabular-nums font-semibold text-center truncate', style: { height: '30px', lineHeight: '27px', padding: '0 2px', fontSize: o.phone ? '10px' : '11px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)',
         border: '1.5px solid ' + (hit ? PACER_SAGE : miss ? RED : open ? 'var(--accent)' : 'var(--border)'),
         background: hit ? PACER_SAGE : miss ? 'rgba(220,38,38,.10)' : open ? 'rgba(223,100,58,.12)' : 'transparent',

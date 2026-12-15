@@ -900,7 +900,7 @@ function reportingOverview() {
     return el('div', { class: 'card p-4' },
       el('div', { class: 'flex items-center justify-between gap-3 flex-wrap mb-2' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold', title: (single ? 'By office: contract value SOLD (green) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar for the day.' : 'Each day: contract value SOLD (green bars) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar or point for the accounts.') }, 'Daily Pulse' + (monthly ? ' · by month' : '') + (office !== 'all' ? ' · ' + officeLabel(office) : ''), pulseInfo)),
+          el('div', { class: 'text-sm font-bold', title: (single ? 'By office: contract value SOLD (green) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar for the day.' : 'Each day: contract value SOLD (green bars) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar or point for the accounts.') }, 'Daily Pulse' + (monthly ? ' · by month' : '') + (office !== 'all' ? ' · ' + officeLabel(office) : ''), pulseInfo)),
         el('div', { class: 'flex items-center gap-4 flex-wrap' },
           growthGrid,
           unitToggle)),
@@ -1014,7 +1014,7 @@ function reportingOverview() {
       ? (label) => () => { const D = dataA.drill.rarrOffice; const rows = (D.source || []).filter(r => D.key(r) === label); openReportingDrillModal({ chartTitle: 'Active ARR · ' + nm(label), sliceLabel: fmt.int(rows.length) + ' subscriptions', rows, formatValue: fmt.usd0 }); } : () => null;
     return el('div', { class: 'card p-4' },
       el('div', { class: 'flex items-baseline justify-between gap-3 flex-wrap mb-2' },
-        el('h3', { class: 'text-base font-bold' }, 'Active ARR by branch'),
+        el('div', { class: 'text-sm font-bold' }, 'Active ARR by branch'),
         el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
       el('div', { style: { display: 'flex', height: '28px', borderRadius: '6px', overflow: 'hidden', background: 'var(--card-2)' } },
         ...sl.map((x, i) => el('div', { title: nm(x.label) + ' · ' + fmt.usd0(x.value) + ' · ' + pc(x.value) + ' of Active ARR', onclick: drill(x.label),

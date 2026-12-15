@@ -1457,7 +1457,11 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
    heavy ink rule with its content under it, on the page's own ground; titles are Anton capitals; whatever is live is a
    black block, and the per-competition colours give way to black, white and the one orange. Checked against the live
    pages by adding these rules in the browser (Dashboard, Competitions). */
-[data-skin="l2"] .content-wrap .card:not(.card .card) { border: 0 !important; border-top: 3px solid var(--text) !important; background: transparent; padding-left: 0 !important; padding-right: 0 !important; }
+/* A card with a fill of its own (the Wallet's dark header) is a block, not a section: it keeps its padding and gets no
+   rule (per Isaac, Dec 15 2026: "wallet box needs to be fixed" — its text was sitting on the block's edges). */
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) { border: 0 !important; border-top: 3px solid var(--text) !important; background: transparent; padding-left: 0 !important; padding-right: 0 !important; }
+[data-skin="l2"] .content-wrap .card[style*="background"]:not(.card .card) { border: 0 !important; }
+:root[data-theme="light"] [data-skin="l2"] .content-wrap .card[style*="background: var(--text)"] { background: #000 !important; }
 [data-skin="l2"] .content-wrap .card h2, [data-skin="l2"] .content-wrap .card h3 { font-size: clamp(1.5rem, 2.4vw, 2.25rem); line-height: 1; text-transform: uppercase; }
 [data-skin="l2"] [data-live-comp] > button { background: #000 !important; box-shadow: none !important; }
 [data-skin="l2"] [data-live-comp] span[style*="border-radius: 999px"] { background: #DF643A !important; color: #000 !important; border-radius: 0 !important; }
@@ -1480,3 +1484,21 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
 .rm-tick-run b::before { content: ''; width: 6px; height: 6px; background: var(--text); display: inline-block; }
 @keyframes rm-tick { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .rm-tick-track { animation: none; } }
+/* Level 2: pills and tags are square, as on whyridd.com (per Isaac, Dec 15 2026, on Scorecards: "it still has rounded
+   edges here"). A pill is a rounded-full element with side padding (Done, + Log, 4d late, focus areas) or a span drawn
+   with a 999px radius; avatars and rank circles have no side padding and stay round. The scorecard month chips and
+   progress bars are squared by name. Their colours stay: they say done / late / due. */
+[data-skin="l2"] .rounded-full[class*="px-"], [data-skin="l2"] span[style*="border-radius: 999px"] { border-radius: 0 !important; }
+[data-skin="l2"] [data-scb-month], [data-skin="l2"] [data-scb-prog], [data-skin="l2"] [data-scb-prog] > div { border-radius: 0 !important; }
+.rm-tick-run b.rm-tick-lab { color: var(--accent); }
+.rm-tick-run b.rm-tick-lab::before { background: var(--accent); }
+/* Level 2, Sales Rep competitions: every hero and tile is black with white lettering, whatever colour and ink the
+   competition was given (per Isaac, Dec 15 2026: No Bad Days was yellow with dark type, Kobe Week's type was gold). */
+[data-skin="l2"] [data-comp-hero], [data-skin="l2"] [data-comp-tile], [data-skin="l2"] [data-comp-tile] > button { background: #000 !important; color: #fff !important; }
+/* Level 2 section titles line up (per Isaac, Dec 15 2026: Trends, Leaderboard, Indicators, Records and Sales Mix sat at
+   different insets — 0, 20 and 12px in, 23, 15 and 11px down — and Indicators was not in capitals). Every title now
+   starts at the rule's left edge, 20px under it, in capitals. Measured on the live dashboard with these rules added. */
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) > div:first-child[class*="px-"]:has(h2, h3) { padding-left: 0 !important; padding-right: 0 !important; padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) > .scroll-x:first-child > table > thead > tr > th:first-child:has(h3) { padding-left: 0 !important; padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card.p-4:not(.card .card):not([style*="background"]) { padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card h2, [data-skin="l2"] .content-wrap .card h3 { text-transform: uppercase !important; }
