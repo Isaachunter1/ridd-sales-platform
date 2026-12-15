@@ -145,6 +145,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/team-join"
+  to   = "/.netlify/functions/team-join"
+  status = 200
+
+[[redirects]]
   from = "/api/auth-forgot"
   to   = "/.netlify/functions/auth-forgot"
   status = 200

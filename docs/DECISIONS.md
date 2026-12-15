@@ -3807,3 +3807,10 @@ Per Isaac: "name the new user type Sales Rep - App Only and when we link up a fi
 - Auto-change to `rep_sales` when a FieldRoutes ID is linked: database trigger `profiles_app_only_promote` (`db/migrations/20261215_rep_app_only_role.sql`, two steps, NOT run by Claude), plus the Users-screen Link button and the user editor send `rep_sales` themselves. Unlinking does not turn a rep back into App Only.
 - Until step 1 of the migration is run, saving a user as App Only fails (unknown enum value).
 - Not tested in a browser or against the database.
+
+## 2026-12-15 — Manager invite links
+Per Isaac: "Each manager, like Grayson, gets their own sign-up link. Whoever signs up through it lands on that manager's team and is approved right away."
+- Link = `/?join=<token>`, one per manager + team, made in Settings → Users → the manager → Teams led → Invite links (Create link / Copy link / On-Off). Tables `manager_invite_links`, `manager_invite_signups` (`db/migrations/20261215b_manager_invite_links.sql`, NOT run by Claude; needs the App Only migration first).
+- Sign-up: `netlify/functions/team-join.js` (`/api/team-join`), the only self-service account creation in the app. The account is always Sales Rep - App Only (role fixed server-side, never read from the request), active right away, email NOT verified (Isaac's call: "approved right away"). A link stops at `max_signups` (default 100, a safety stop, changeable per row) and can be switched off.
+- Team: the function records the sign-up; the next admin session places the rep on the team through the normal Manage Teams save (`applyTeamInviteSignups`), so the team config keeps one writer. A rep who already has a team is not moved. If the team no longer exists the sign-up stays pending.
+- Not tested in a browser, against the database or on Netlify.

@@ -91,7 +91,7 @@ async function boot() {
       // everywhere. Start clean instead: the reload lands on the login screen.
       state.profile = null;
       location.reload();
-    } else mountAuth();
+    } else mountAuthOrJoin();
   });
 
   if (recoveryFromUrl) {
@@ -107,7 +107,7 @@ async function boot() {
     // signed out). Clear it so a later normal sign-in isn't hijacked.
     recoveryPending = false;
     try { sessionStorage.removeItem('ridd_recovery_pending'); } catch { /* ignore */ }
-    mountAuth();
+    mountAuthOrJoin();   // a manager invite link (?join=) opens the sign-up form
     return;
   }
   if (recoveryPending) {

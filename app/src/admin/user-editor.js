@@ -591,7 +591,7 @@ function openUserEditor(existing = null, prefill = null) {
         // Teams are a Sales Rep thing (per Isaac, Oct 15) — office staff / technicians never get one. Someone who
         // moved inside from the doors (Javier) keeps showing the team he sold on, so it can be seen or cleared;
         // his door sales still count toward it and it stays off the Office Staff boards (_indTeamDepts).
-        const _showTeam = () => { const on = allTeamNames().length > 0 && (['rep_sales', 'rep_partner', 'rep_team_lead'].includes(roleSelect.value) || !!(_nm() && getRepTeam(_keyFor(_nm())))); teamSection.style.display = on ? '' : 'none'; if (on) drawTeamSel(); };
+        const _showTeam = () => { const on = allTeamNames().length > 0 && (['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead'].includes(roleSelect.value) || !!(_nm() && getRepTeam(_keyFor(_nm())))); teamSection.style.display = on ? '' : 'none'; if (on) drawTeamSel(); };
         roleSelect.addEventListener('change', _showTeam);
         setTimeout(_showTeam, 0);   // after the form (and its name field) is in the page
         wrapper.append(teamSection);
@@ -619,6 +619,7 @@ function openUserEditor(existing = null, prefill = null) {
       // Lead) is picked. Drives leaderboard + player-card reach.
       if (existing && existing.id) {
         const teamsBox = el('div', { class: 'flex flex-wrap gap-1.5' });
+        const inviteBox = teamInviteLinksBox(existing.id);   // manager invite links, one per team led (per Isaac, Dec 15 2026)
         const drawTeams = () => {
           teamsBox.innerHTML = '';
           const chosen = new Set(partnerTeamsOf(existing.id));
@@ -628,14 +629,16 @@ function openUserEditor(existing = null, prefill = null) {
             type: 'button',
             class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border transition',
             style: chosen.has(t) ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
-            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); if (c.has(t)) c.delete(t); else c.add(t); setPartnerTeams(existing.id, [...c]); drawTeams(); },
+            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); if (c.has(t)) c.delete(t); else c.add(t); setPartnerTeams(existing.id, [...c]); drawTeams(); if (inviteBox._redraw) inviteBox._redraw(); },
           }, t)));
         };
         drawTeams();
         const teamsSection = el('div', { class: 'flex flex-col gap-2' },
           el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold' }, 'Teams led'),
           el('p', { class: 'text-[11px] text-muted-' }, 'This partner sees a team card, team trends and the drill-down for every rep on these teams. Saves as you click.'),
-          teamsBox);
+          teamsBox,
+          el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold mt-1' }, 'Invite links'),
+          inviteBox);
         const _showTeams = () => { teamsSection.style.display = (roleSelect.value === 'rep_partner' || roleSelect.value === 'rep_team_lead') ? '' : 'none'; };
         roleSelect.addEventListener('change', _showTeams);
         _showTeams();
