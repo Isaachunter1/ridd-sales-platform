@@ -2267,6 +2267,50 @@ ORDER BY j.ts DESC`, { compact: true });
       console.log('[revhawk-sync] service changes: ' + rows.length + ' service-type change(s) on file');
     } catch (scErr) { if (String((scErr && scErr.message) || '') !== 'fresh') console.warn('[revhawk-sync] service changes skipped:', String((scErr && scErr.message) || scErr).slice(0, 200)); }
 
+    // Edits to a sold plan that move its commission (per Isaac, Dec 15 2026: "flag for commissions for manual audit ... if
+    // accounts are changed for the better or worse for commissions ... reps with automated commissions might bump their
+    // acv's higher or change an add on pricing to try to get more commission"). From FieldRoutes' own subscription
+    // change log: every change to the recurring charge, the initial quote, the agreement length, the service type or
+    // the services per year, made more than an hour after the plan was added, on plans added in the last 120 days,
+    // with who made it. Published to auditing/sale-changes.json; the app decides what is flagged. Every 6 hours.
+    // Not covered: add-on (ticket item) prices. FieldRoutes' change log for tickets is not in RevHawk's copy.
+    try {
+      let _sgFresh = false;
+      try { const { data: gf } = await supabase.storage.from('reporting').download('auditing/sale-changes.json'); if (gf) { const j = JSON.parse(await gf.text()); _sgFresh = !!j.at && (Date.now() - Date.parse(j.at)) < 6 * 3600000; } } catch (e) { /* first run */ }
+      if (_sgFresh) throw new Error('fresh');
+      const tokSg = await getAccessToken();
+      const TG = (n) => '`' + PROJECT + '.' + DATASET + '.' + n + '`';
+      const sinceSg = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+      const rg = await runQuery(tokSg, `
+WITH sub AS (
+  SELECT fieldRoutes_subscriptionID AS sid, fieldRoutes_customerID AS cust, fieldRoutes_soldBy AS sold_by, LEFT(fieldRoutes_dateAdded, 19) AS added
+  FROM ${TG('FieldRoutesSubscription')} WHERE fieldRoutes_dateAdded >= '${sinceSg}'
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_subscriptionID ORDER BY updatedAt DESC) = 1
+),
+emp AS (
+  SELECT fieldRoutes_employeeID AS eid, ANY_VALUE(fieldRoutes_lname) AS lname, ANY_VALUE(fieldRoutes_fname) AS fname
+  FROM ${TG('FieldRoutesEmployee')} GROUP BY 1
+),
+ch AS (
+  SELECT c.referenceID AS sid, c.changeID AS cid_, c.employeeID AS eid, LEFT(c.dateChanged, 19) AS at_, JSON_VALUE(x, '$.key') AS k, JSON_VALUE(x, '$.old') AS o, JSON_VALUE(x, '$.new') AS nw
+  FROM ${TG('FieldRoutesChangelog')} c, UNNEST(JSON_QUERY_ARRAY(COALESCE(c.notesJson, SAFE.PARSE_JSON(c.notes)))) x
+  WHERE c.classID = 7 AND c.dateChangedDate >= '${sinceSg}'
+    AND JSON_VALUE(x, '$.key') IN ('recurringCharge', 'initialQuote', 'agreementLength', 'serviceID', 'annualRecurringServices')
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY c.referenceID, c.changeID, JSON_VALUE(x, '$.key') ORDER BY c.ingestedAt DESC) = 1
+)
+SELECT ch.sid, sub.cust, sub.sold_by, sub.added, ch.at_, ch.eid, NULLIF(TRIM(CONCAT(COALESCE(emp.fname, ''), ' ', COALESCE(emp.lname, ''))), '') AS by_name, ch.k, ch.o, ch.nw
+FROM ch JOIN sub USING (sid) LEFT JOIN emp ON emp.eid = ch.eid
+WHERE SAFE.PARSE_DATETIME('%Y-%m-%d %H:%M:%S', ch.at_) > DATETIME_ADD(SAFE.PARSE_DATETIME('%Y-%m-%d %H:%M:%S', sub.added), INTERVAL 60 MINUTE)
+  AND IFNULL(SAFE_CAST(ch.o AS FLOAT64), -1) != IFNULL(SAFE_CAST(ch.nw AS FLOAT64), -1)
+ORDER BY ch.sid, ch.at_, ch.cid_`, { compact: true });
+      const rowsSg = ((rg && rg.objects) || []).map(x => [String(x.sid), String(x.cust || ''), String(x.sold_by || ''), x.added, x.at_, String(x.eid || ''), x.by_name || '', x.k, x.o, x.nw]);
+      const sbSg = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+      await sbSg.storage.from('reporting').upload('auditing/sale-changes.json',
+        Buffer.from(JSON.stringify({ at: new Date().toISOString(), since: sinceSg, cols: ['sid', 'cust', 'soldBy', 'added', 'at', 'by', 'byName', 'key', 'old', 'new'], rows: rowsSg })),
+        { contentType: 'application/json', upsert: true });
+      console.log('[revhawk-sync] sale changes: ' + rowsSg.length + ' commission-field change(s) on plans added since ' + sinceSg);
+    } catch (sgErr) { if (String((sgErr && sgErr.message) || '') !== 'fresh') console.warn('[revhawk-sync] sale changes skipped:', String((sgErr && sgErr.message) || sgErr).slice(0, 200)); }
+
     await _hb({ stage: 'finished', ok: true, rows: objects.length, ms: Date.now() - started, dataAsOf: _dataAsOf || undefined, indicatorsError: indicatorsError || undefined, officeError: officeError || undefined, srcError: srcError || undefined, verifyError: verifyError || undefined });
     return {
       statusCode: 200,
