@@ -213,7 +213,8 @@ function _exceptionFeedItemsRaw(scope) {
   // Review opens the detail table right inside this card.
   if (_adm) {
     const det = (k) => () => { state._excDetail = state._excDetail === k ? null : k; mountApp(); };
-    try { const F = typeof mktgLeadFlowTask === 'function' ? perfT('exc:leadFlow', () => mktgLeadFlowTask({ info: true })) : null;
+    // Lead flow is a table on the Marketing Dashboard now, not an audit task (per Isaac, Dec 15 2026); mktgLeadFlowCard.
+    if (false) try { const F = typeof mktgLeadFlowTask === 'function' ? perfT('exc:leadFlow', () => mktgLeadFlowTask({ info: true })) : null;
       if (F && F.n) items.push({ sev: 'red', tag: 'Lead flow', count: F.n, text: F.text + '. Check the form or integration that sends these leads in.', action: state._excDetail === 'flow' ? 'Hide' : 'Review', onClick: det('flow') }); } catch (e) { /* noop */ }
     // Sales with no GHL lead (per Isaac, Nov 2): every lead should come through GoHighLevel, so an Office Staff sale
     // in the last 30 days whose phone / email never showed up as a GHL opportunity is a capture gap to run down.

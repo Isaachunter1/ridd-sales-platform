@@ -3963,3 +3963,8 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - Other tasks can still list the same account when it has a different fault (for example a wrong source and a missing signed agreement); those are not merged.
 - Also delivered today, not an app change: "Facebook leads and sales by agency 2026.xlsx", read from Channel metrics month by month (sales 1,129 = Gravitate 904 + ROR 39 + no agency tag 186).
 - Not seen running (bundle, CI check, app tests).
+
+## 2026-12-15 — Lead flow is a table on the Marketing Dashboard, for every channel
+- Per Isaac: "for lead flow, this isnt really an audit task but this should be a table on the marketing dashboard", then "make that a bit more comprehensive too for all channels". The Lead flow task is off the Auditing / to-do list. A "Lead flow · <year>" card sits on Marketing → Dashboard under the tables card: one row per channel with Platform says, In Pest AI, Difference, Captured (red under 80%, the task's line), New sales and Lead → Booked, and an All channels row. Only Facebook, Google Ads and Google Local Services report a platform count; the other channels say "no platform count" rather than a guess. The All channels capture is over the channels that have a platform count. Platform counts are rounded to whole leads (Google Ads reported 3,793.98).
+- The capture numbers are computed as before (`mktgLeadFlowTask` is kept; `mktgLeadFlowCard` is the new table).
+- Demo mode has no Pest AI leads, so the card was not seen rendered: checked only that the Dashboard loads with no errors. Not seen on live data.
