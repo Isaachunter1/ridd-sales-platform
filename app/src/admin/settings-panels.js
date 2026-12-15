@@ -558,14 +558,17 @@ const _frRealName  = (e) => _frNormName([e.fname, e.lname].filter(Boolean).join(
 async function applyFieldRoutesLink(profileId, empId) {
   if (typeof DEMO !== 'undefined' && DEMO) {
     const p = (state.allProfiles || []).find(x => x.id === profileId);
-    if (p) p.fieldroutes_employee_id = empId;
+    if (p) { p.fieldroutes_employee_id = empId; if (p.role === 'rep_app_only') p.role = 'rep_sales'; }
     saveDemoData(); toast('Linked', 'success'); mountApp(); return;
   }
-  const { error } = await supabase.from('profiles').update({ fieldroutes_employee_id: empId }).eq('id', profileId);
-  if (error) { toast('Link failed: ' + error.message, 'error'); return; }
+  // An App Only rep becomes a Sales Rep - Rep the moment a FieldRoutes ID is linked (per Isaac, Dec 15 2026). The
+  // profiles_app_only_promote trigger does the same in the database for every other way a link gets written.
   const p = (state.allProfiles || []).find(x => x.id === profileId);
-  if (p) p.fieldroutes_employee_id = empId;
-  toast('Linked to FieldRoutes', 'success'); mountApp();
+  const promote = !!(p && p.role === 'rep_app_only' && empId);
+  const { error } = await supabase.from('profiles').update(promote ? { fieldroutes_employee_id: empId, role: 'rep_sales' } : { fieldroutes_employee_id: empId }).eq('id', profileId);
+  if (error) { toast('Link failed: ' + error.message, 'error'); return; }
+  if (p) { p.fieldroutes_employee_id = empId; if (promote) p.role = 'rep_sales'; }
+  toast(promote ? 'Linked to FieldRoutes · now Sales Rep - Rep' : 'Linked to FieldRoutes', 'success'); mountApp();
 }
 // Flip an app user's active state (Users screen inline toggle). Guards against
 // an admin locking themselves out.
@@ -1014,7 +1017,7 @@ function adminReps() {
           style: { position: 'absolute', top: 'calc(100% + 6px)', right: '0', minWidth: '190px', padding: '6px', display: 'none', zIndex: '50', boxShadow: 'var(--shadow-lg)', maxHeight: 'min(70vh, 620px)', overflowY: 'auto', overscrollBehavior: 'contain' },
         },
           el('div', { class: 'px-3 pt-1.5 pb-2 text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'View the app as\u2026'),
-          ...['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'].map(v => [v, ROLE_LABEL[v]]).map(([v, label]) => el('button', {
+          ...['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'].map(v => [v, ROLE_LABEL[v]]).map(([v, label]) => el('button', {
             class: 'w-full text-left px-2.5 py-1 rounded-lg text-[11px] font-medium transition',
             style: { color: 'var(--text)' },
             onmouseenter: (e) => { e.currentTarget.style.background = 'var(--card-2)'; },
@@ -1027,7 +1030,7 @@ function adminReps() {
           el('div', { class: 'px-3 pt-2 pb-1 mt-1 border-t text-[10px] uppercase tracking-widest font-semibold', style: { borderColor: 'var(--border)', color: 'var(--text-subtle)' } }, 'View as a person\u2026'),
           (() => {
             const list = el('div', { class: 'flex flex-col' });   // no scroller of its own: the whole menu scrolls as one (per Isaac, Dec 10)
-            const roleRank = (r) => (['rep_partner', 'rep_team_lead', 'rep_office_lead', 'rep_loyalty_lead', 'lifecycle_manager', 'rep_office', 'rep_loyalty', 'office_staff', 'creative_director', 'rep_sales', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro'].indexOf(r) + 1) || 99;
+            const roleRank = (r) => (['rep_partner', 'rep_team_lead', 'rep_office_lead', 'rep_loyalty_lead', 'lifecycle_manager', 'rep_office', 'rep_loyalty', 'office_staff', 'creative_director', 'rep_sales', 'rep_app_only', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro'].indexOf(r) + 1) || 99;
             const people = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && !isAdminRole(p.role))
               .sort((a, b) => (roleRank(a.role) - roleRank(b.role)) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
             const shortRole = (r) => (ROLE_LABEL[r] || r || '').replace(/^Rep - /, '');

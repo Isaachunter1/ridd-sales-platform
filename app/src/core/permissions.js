@@ -3,7 +3,7 @@
 // overrides are edited in Settings → Permissions (checkbox matrix) and ride
 // the synced config row (competitions.extras.perms), so a change reaches
 // every user on every device — no deploy per role tweak.
-const PERM_ROLES = ['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'];
+const PERM_ROLES = ['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'];
 // Technician access profiles (per Isaac, Sep 22): explicit roles instead of inferring from the CRM type.
 const TECH_ROLES = new Set(['tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro']);
 const TECH_MANAGER_ROLES = new Set(['tech_regional', 'tech_branch']);
@@ -16,7 +16,7 @@ const SLACK_TYPE_DEFAULTS = { office: true, d2d: false, tech: false };
 function slackTypeOfProfile(p) {
   if (!p) return null;
   if (isTechRole(p.role)) return 'tech';
-  if (p.role === 'rep_sales' || p.role === 'rep_partner' || p.role === 'rep_team_lead') return 'd2d';
+  if (p.role === 'rep_app_only' || p.role === 'rep_sales' || p.role === 'rep_partner' || p.role === 'rep_team_lead') return 'd2d';
   if (typeof isOfficeStaffProfile === 'function' ? isOfficeStaffProfile(p) : isOfficeStaffRole(p.role)) return 'office';
   return null;
 }
@@ -81,6 +81,9 @@ const _PERM_TECH_TABS   = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, tab_hof:
 const PERM_DEFAULTS = {
   // Oct 16 (per Isaac — opening up for the leadership / rep rollout, cautiously): every selling role also gets
   // Records and Class Metrics — rep-vs-rep production they already see on the leaderboard, no pay, no company totals.
+  // App Only (per Isaac, Dec 15 2026): a rep with no FieldRoutes account yet (Cam's onboarding game). Starts with what
+  // a Sales Rep - Rep sees; trim it in Permissions. Linking a FieldRoutes ID turns the account into rep_sales.
+  rep_app_only:    { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_D2D_TABS },
   rep_sales:       { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_D2D_TABS },   // no Indicators table / Power Ranking for sales reps (per Isaac, Sep 2026)
   rep_office:      { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_OFFICE_TABS },
   rep_loyalty:     { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_OFFICE_TABS },
@@ -186,6 +189,7 @@ const PERM_SCOPE_DEFS = [
     help: 'Whose sales this user type sees on the Sales tab. Self only = their own sales (today\u2019s behaviour for reps); Own team / Own dept / Everyone widen it.' },
 ];
 const PERM_SCOPE_DEFAULTS = {
+  rep_app_only:    { drill_scope: 'self' },
   rep_sales:       { drill_scope: 'self' },
   rep_office:      { drill_scope: 'self' },
   rep_loyalty:     { drill_scope: 'self' },
@@ -254,6 +258,7 @@ const isOfficeLeadRole = (r) => r === 'rep_office_lead' || r === 'rep_loyalty_le
 // profile menu in sync without scattering string-cases.
 const ROLE_LABEL = {
   rep:        'Rep (legacy)',   // pre-migration accounts; behaves like its CRM type
+  rep_app_only: 'Sales Rep - App Only',
   rep_sales:  'Sales Rep - Rep',
   rep_partner:'Sales Rep - Partner',
   rep_team_lead:'Sales Rep - Team Lead',
@@ -261,8 +266,10 @@ const ROLE_LABEL = {
   rep_office_lead: 'Office Staff - Inside Sales TL',   // TL (per Isaac, Nov 8)
   rep_loyalty: 'Office Staff - Loyalty Rep',
   rep_loyalty_lead: 'Office Staff - Loyalty TL',   // TL (per Isaac, Nov 8)
-  lifecycle_manager: 'Office Staff - Lifecycle Manager',   // Loyalty position (per Isaac, Dec 4)
-  office_staff: 'Office Staff - Office',   // non-selling office user (per Isaac, Sep 22)
+  lifecycle_manager: 'Lifecycle Manager',   // was 'Office Staff - Lifecycle Manager' (renamed per Isaac, Dec 14 2026)
+  //   // Loyalty position (per Isaac, Dec 4)
+  office_staff: 'Office Rep',   // was 'Office Staff - Office' (renamed per Isaac, Dec 14 2026)
+  //   // non-selling office user (per Isaac, Sep 22)
   creative_director: 'Creative Director',   // Office Staff - Office's access plus user management (per Isaac, Dec 14 2026)
   tech_regional: 'Technician - Regional Manager',
   tech_branch: 'Technician - Office Manager',
@@ -270,7 +277,8 @@ const ROLE_LABEL = {
   tech_pro: 'Technician - Service Pro',
   admin_rep:  'Admin',   // one "Admin" label (per Isaac) — admin_rep still sells under the hood
   admin:      'Admin',
-  admin_director: 'Director of Inside Sales',   // sub-admin: everything but Reporting (per Isaac, Dec 10)
+  admin_director: 'Office Staff - Director of Inside Sales',   // was 'Director of Inside Sales' (renamed per Isaac, Dec 14 2026)
+  //   // sub-admin: everything but Reporting (per Isaac, Dec 10)
   auditor:    'Auditor',
   developer:  'Developer',
 };

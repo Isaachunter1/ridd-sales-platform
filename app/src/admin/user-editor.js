@@ -189,7 +189,8 @@ function openUserEditor(existing = null, prefill = null) {
       const payload = {
         full_name: data.full_name,
         email: data.email,
-        role: data.role,
+        // App Only is for a rep with no FieldRoutes account; with an ID linked the account is a Sales Rep - Rep (per Isaac, Dec 15 2026).
+        role: (data.role === 'rep_app_only' && modal.fr_id) ? 'rep_sales' : data.role,
         // Initials input retired (per Isaac) - they only feed the avatar
         // fallback, so keep what's stored or derive from the name, same as
         // the leaderboard does for CRM-only sellers.
@@ -521,12 +522,12 @@ function openUserEditor(existing = null, prefill = null) {
       const _lockRole = !_owner && _targetAdmin;
       const roleSelect = el('select', { name: 'role', class: 'w-full rounded-lg border px-3 py-2 text-sm', disabled: _lockRole,   // same box as the text inputs (per Isaac, Sep 22)
         title: _lockRole ? 'Only the Admin - Owner can change an admin\u2019s access' : '' },
-        ...['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'developer'].map(v => el('option', { value: v, selected: seedRole === v }, ROLE_LABEL[v])),
+        ...['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'developer'].map(v => el('option', { value: v, selected: seedRole === v }, ROLE_LABEL[v])),
         // ONE Admin option (per Isaac): an account already on admin_rep keeps
         // that value (it still sells / shows on boards); new picks are 'admin'.
         el('option', { value: seedRole === 'admin_rep' ? 'admin_rep' : 'admin', selected: seedRole === 'admin' || seedRole === 'admin_rep', disabled: !_owner && seedRole !== 'admin' && seedRole !== 'admin_rep' }, 'Admin'),
         el('option', { value: 'admin_owner', selected: seedRole === 'admin_owner', disabled: !_owner }, 'Admin - Owner'),
-        el('option', { value: 'admin_director', selected: seedRole === 'admin_director', disabled: !_owner || !isOwnerUser() }, 'Director of Inside Sales'),
+        el('option', { value: 'admin_director', selected: seedRole === 'admin_director', disabled: !_owner || !isOwnerUser() }, 'Office Staff - Director of Inside Sales'),
         el('option', { value: 'auditor',    selected: seedRole === 'auditor' },    'Auditor'),
       );
       // A user manager (Office Staff - Office, per Isaac, Dec 14 2026) cannot hand out admin, developer or auditor access.
@@ -590,7 +591,7 @@ function openUserEditor(existing = null, prefill = null) {
         // Teams are a Sales Rep thing (per Isaac, Oct 15) — office staff / technicians never get one. Someone who
         // moved inside from the doors (Javier) keeps showing the team he sold on, so it can be seen or cleared;
         // his door sales still count toward it and it stays off the Office Staff boards (_indTeamDepts).
-        const _showTeam = () => { const on = allTeamNames().length > 0 && (['rep_sales', 'rep_partner', 'rep_team_lead'].includes(roleSelect.value) || !!(_nm() && getRepTeam(_keyFor(_nm())))); teamSection.style.display = on ? '' : 'none'; if (on) drawTeamSel(); };
+        const _showTeam = () => { const on = allTeamNames().length > 0 && (['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead'].includes(roleSelect.value) || !!(_nm() && getRepTeam(_keyFor(_nm())))); teamSection.style.display = on ? '' : 'none'; if (on) drawTeamSel(); };
         roleSelect.addEventListener('change', _showTeam);
         setTimeout(_showTeam, 0);   // after the form (and its name field) is in the page
         wrapper.append(teamSection);
@@ -618,6 +619,7 @@ function openUserEditor(existing = null, prefill = null) {
       // Lead) is picked. Drives leaderboard + player-card reach.
       if (existing && existing.id) {
         const teamsBox = el('div', { class: 'flex flex-wrap gap-1.5' });
+        const inviteBox = teamInviteLinksBox(existing.id);   // manager invite links, one per team led (per Isaac, Dec 15 2026)
         const drawTeams = () => {
           teamsBox.innerHTML = '';
           const chosen = new Set(partnerTeamsOf(existing.id));
@@ -627,14 +629,16 @@ function openUserEditor(existing = null, prefill = null) {
             type: 'button',
             class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border transition',
             style: chosen.has(t) ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
-            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); if (c.has(t)) c.delete(t); else c.add(t); setPartnerTeams(existing.id, [...c]); drawTeams(); },
+            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); if (c.has(t)) c.delete(t); else c.add(t); setPartnerTeams(existing.id, [...c]); drawTeams(); if (inviteBox._redraw) inviteBox._redraw(); },
           }, t)));
         };
         drawTeams();
         const teamsSection = el('div', { class: 'flex flex-col gap-2' },
           el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold' }, 'Teams led'),
           el('p', { class: 'text-[11px] text-muted-' }, 'This partner sees a team card, team trends and the drill-down for every rep on these teams. Saves as you click.'),
-          teamsBox);
+          teamsBox,
+          el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold mt-1' }, 'Invite links'),
+          inviteBox);
         const _showTeams = () => { teamsSection.style.display = (roleSelect.value === 'rep_partner' || roleSelect.value === 'rep_team_lead') ? '' : 'none'; };
         roleSelect.addEventListener('change', _showTeams);
         _showTeams();

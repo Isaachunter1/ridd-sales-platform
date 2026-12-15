@@ -3796,3 +3796,24 @@ Cameron Prymak (Office Staff - Office) saw 50 users on Settings → Users where 
 ## 2026-12-14 — Creative Director role; user management moves to it
 
 Per Isaac ("create a creative director role and lets put him there then i guess and give him full access to add/revoke users etc"), after the roster migration would have opened employee contact details to every Office Staff - Office user. New role `creative_director` ("Creative Director"): in the app it is treated as Office Staff - Office everywhere (`isOfficeOfficeRole`), plus Settings → Users. The user-manager powers shipped earlier today (add a user, switch a user active / inactive) MOVE to it: `userManagerOnly`, the server function's `USER_MANAGER_ROLES` and `is_user_manager()` now name `creative_director`, and Office Staff - Office loses `view_settings` / `set_users` by default. A Creative Director cannot create or change an admin, Director of Inside Sales, developer, auditor or another Creative Director, cannot edit an existing user's details or pay, and cannot reset passwords: those stay with admins. Needs `20261214c_creative_director_role.sql` (two steps) and `20261214b_user_managers_roster.sql` run, the branch merged, then Cameron's user type changed by an admin. Neither migration run by Claude; parse-checked only.
+
+## 2026-12-14 — User type names
+
+Per Isaac. Names only; the role values, access and saved permissions are unchanged. "Office Staff - Lifecycle Manager" → "Lifecycle Manager". "Office Staff - Office" → "Office Rep". "Director of Inside Sales" → "Office Staff - Director of Inside Sales". The Permissions screen groups user types by the part of the name before " - ", so Lifecycle Manager and Office Rep now stand on their own there and the Director sits under Office Staff.
+
+## 2026-12-15 — Sales Rep - App Only user type
+Per Isaac: "name the new user type Sales Rep - App Only and when we link up a field routes ID, it changes automatically from App Only to Rep". For reps from Cam's onboarding game who have no FieldRoutes account yet.
+- New role value `rep_app_only`, label "Sales Rep - App Only". Starts with the same access defaults as Sales Rep - Rep and has its own column in Permissions. Treated as D2D (not office staff). Not added to the seller lists (SELLER_ROLES, goals rep list, pricing, tier/team sections): no FieldRoutes ID means no sales to attribute.
+- Auto-change to `rep_sales` when a FieldRoutes ID is linked: database trigger `profiles_app_only_promote` (`db/migrations/20261215_rep_app_only_role.sql`, two steps, NOT run by Claude), plus the Users-screen Link button and the user editor send `rep_sales` themselves. Unlinking does not turn a rep back into App Only.
+- Until step 1 of the migration is run, saving a user as App Only fails (unknown enum value).
+- Not tested in a browser or against the database.
+
+## 2026-12-15 — Manager invite links
+Per Isaac: "Each manager, like Grayson, gets their own sign-up link. Whoever signs up through it lands on that manager's team and is approved right away."
+- Link = `/?join=<token>`, one per manager + team, made in Settings → Users → the manager → Teams led → Invite links (Create link / Copy link / On-Off). Tables `manager_invite_links`, `manager_invite_signups` (`db/migrations/20261215b_manager_invite_links.sql`, NOT run by Claude; needs the App Only migration first).
+- Sign-up: `netlify/functions/team-join.js` (`/api/team-join`), the only self-service account creation in the app. The account is always Sales Rep - App Only (role fixed server-side, never read from the request), active right away, email NOT verified (Isaac's call: "approved right away"). A link stops at `max_signups` (default 100, a safety stop, changeable per row) and can be switched off.
+- Team: the function records the sign-up; the next admin session places the rep on the team through the normal Manage Teams save (`applyTeamInviteSignups`), so the team config keeps one writer. A rep who already has a team is not moved. If the team no longer exists the sign-up stays pending.
+- Not tested in a browser, against the database or on Netlify.
+
+## 2026-12-15 — Managers see their own invite links
+Per Isaac: "maybe we have the manager link inside the app for the managers to grab under the settings icon". Partners and team leads get a "Team invite links" card under Settings → Goals (the Settings page they already have): copy only, no on/off, no counts. Links are made automatically for every active partner / team lead and each team under "Teams led", by the first admin session that finds one missing (`ensureManagerInviteLinks`); existing links are never changed. No new SQL. Not tested in a browser.

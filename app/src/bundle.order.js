@@ -29,6 +29,7 @@ module.exports = [
   'core/telemetry.js',
   'core/health.js',
   'shell/auth-screen.js',
+  'shell/join-screen.js',
   'shell/app-shell.js',
   'core/crm-vocab.js',
   'reporting/auditing.js',
