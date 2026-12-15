@@ -3898,3 +3898,7 @@ Per Isaac ("lets add it and ill take things off if needed"): the sliding strip f
 
 ## 2026-12-15 — Level 2: filled cards keep their padding (Wallet header)
 Per Isaac: "wallet box needs to be fixed". Level 2 strips the side padding from cards so sections line up under their rule; the Wallet header is a dark filled card, so its text sat on the block edges. A card with its own fill now keeps its padding and gets no rule; the Wallet header is black. Checked in demo mode at 1280 and 390px (padding back, no sideways scroll).
+
+## 2026-12-15 — Level 2: square pills (Scorecards); the ticker says its time period
+- Per Isaac, on Scorecards: "it still has rounded edges here". On Level 2 pages every pill and tag is square (Done, + Log, days late, focus areas, the month chips, the progress bars); avatars stay round. Status colours are unchanged. Checked by adding the rules to the live Scorecards page in the browser: the only rounded things left were avatars.
+- Per Isaac, on the ticker: "How can we tell what time period that is over though?" Each pass of the strip now opens with an orange label saying what the numbers are and the days they cover: League "Round N · start – end · passed revenue" (or "Last 14 days"), Golden Phone "Jan 1 – today, year · new revenue, serviced", RIDDMAS "Dec 7 – Dec 18 · RIDDCOIN earned". Not seen on live data yet.

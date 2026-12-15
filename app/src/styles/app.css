@@ -1484,3 +1484,11 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
 .rm-tick-run b::before { content: ''; width: 6px; height: 6px; background: var(--text); display: inline-block; }
 @keyframes rm-tick { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .rm-tick-track { animation: none; } }
+/* Level 2: pills and tags are square, as on whyridd.com (per Isaac, Dec 15 2026, on Scorecards: "it still has rounded
+   edges here"). A pill is a rounded-full element with side padding (Done, + Log, 4d late, focus areas) or a span drawn
+   with a 999px radius; avatars and rank circles have no side padding and stay round. The scorecard month chips and
+   progress bars are squared by name. Their colours stay: they say done / late / due. */
+[data-skin="l2"] .rounded-full[class*="px-"], [data-skin="l2"] span[style*="border-radius: 999px"] { border-radius: 0 !important; }
+[data-skin="l2"] [data-scb-month], [data-skin="l2"] [data-scb-prog], [data-skin="l2"] [data-scb-prog] > div { border-radius: 0 !important; }
+.rm-tick-run b.rm-tick-lab { color: var(--accent); }
+.rm-tick-run b.rm-tick-lab::before { background: var(--accent); }
