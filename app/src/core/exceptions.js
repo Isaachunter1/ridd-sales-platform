@@ -198,7 +198,13 @@ function _exceptionFeedItemsRaw(scope) {
     try {
       const R = perfT('exc:renewals', () => refMemo('renewalFixes', [subs, state.reportingCancelConfig, state._compExtras], 300000, () => {
         const rec = (typeof reportingServiceRecurringMap === 'function') ? reportingServiceRecurringMap() : null;
-        const never = subs.filter(r => r.subscription_date_canceled && (!rec || rec.get(r.subscription)) && crmReasonIs('renewal', String(reportingCancelReasonOf(r) || '')) && !_renewalLinked(r))
+        // The customer did renew when a renewal plan of theirs was sold from 45 days before this close to 60 days after
+        // (the renewal link's own window), even if that renewal is linked to another of their plans (per Isaac, Dec 15
+        // 2026, #88893: two plans closed as a renewal the same day, one new plan signed; the second close was listed
+        // as "never renewed").
+        const _renBy = new Map(); for (const x of subs) { if (x.customer_id == null || !x.sold_date) continue; if (!(x.is_renewal_cont || (typeof reportingSourceClass === 'function' && reportingSourceClass(x.subscription_source) === 'renewal'))) continue; (_renBy.get(String(x.customer_id)) || _renBy.set(String(x.customer_id), []).get(String(x.customer_id))).push(Date.parse(String(x.sold_date).slice(0, 10))); }
+        const _custRenewedNear = (r) => { const c = Date.parse(String(r.subscription_date_canceled).slice(0, 10)), L = _renBy.get(String(r.customer_id)); return !!(L && !isNaN(c) && L.some(t => t - c >= -45 * 86400000 && t - c <= 60 * 86400000)); };
+        const never = subs.filter(r => r.subscription_date_canceled && (!rec || rec.get(r.subscription)) && crmReasonIs('renewal', String(reportingCancelReasonOf(r) || '')) && !_renewalLinked(r) && !_custRenewedNear(r))
           .map(r => ({ ...r, _flagReason: 'Closed ' + String(r.subscription_date_canceled).slice(0, 10) + ' as \u201c' + String(reportingCancelReasonOf(r) || '').trim() + '\u201d but the customer has no later plan \u2014 fix the reason, or enter the renewal' }));
         let wrong = (typeof retenRenewalsEnteredWrong === 'function') ? retenRenewalsEnteredWrong(subs) : [];
         // Renewal source has its own task (per Isaac, Nov 19 audit review) — its customers aren't listed here too.

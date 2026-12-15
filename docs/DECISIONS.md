@@ -3995,3 +3995,9 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - Per Isaac, on #129602: FieldRoutes shows one plan (134024). The task named a renewal, sub 169590. RevHawk still holds 169590 for that customer: Pest 4, added 6/12/2026, Active, "No Appointment", no completed service, no appointment on it, row not updated since 6/26/2026. It is a plan deleted in FieldRoutes that the feed never dropped.
 - The task now skips a renewal sold 60 or more days ago with no completed service, no pending initial and no visit booked. A renewal that is real has a service or a visit by then.
 - Not changed: the deleted plan is still in the data as Active, so it still counts wherever active subscriptions are counted. RevHawk does not remove a subscription deleted in FieldRoutes; how many there are has not been measured.
+
+## 2026-12-15 — "Renewal · not renewed" no longer lists a customer who did renew
+- Per Isaac, on #88893 ("This one WAS renewed by Noah with a signed contract"). RevHawk: plan 86314 (8 services) and plan 182578 (made and frozen the same day, no services) were both closed 7/28/2026 as "Renewal - Service Pro Upsell"; plan 182580 was sold the same day under that renewal source and is Active. One new plan links to one old plan, so the other close read as "closed as a renewal, customer never renewed".
+- `core/exceptions.js`: a renewal-coded close is not listed when the customer has a renewal plan sold from 45 days before the close to 60 days after (the link's own window).
+- `reporting/snapshot-loaders.js` (`linkRenewalChains`): when two renewal-coded closes are the same distance from the new plan, the renewal links to the one with more completed services, so it carries the real plan's start date and history. Before, the first in the file won. This can move a renewal's origin date in Retention for customers with two same-day closes; how many has not been counted.
+- Not run against live data.
