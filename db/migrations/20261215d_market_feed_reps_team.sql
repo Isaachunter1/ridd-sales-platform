@@ -6,9 +6,13 @@
 -- Run in Supabase -> SQL editor. NOT RUN by Claude. Re-runnable.
 --
 -- Team = the team set in Manage Teams for this year (indicator_config.rep_teams,
--- matched on the rep's full name, this year first and then next year), and, when
--- there is none, the team of the invite link the rep signed up through.
--- Null = no team yet. Same columns as before, "team" added at the end, so
+-- matched on the rep's full name, this year first and then next year: this is the
+-- backfill for accounts that predate join links, and it follows a rep who moves
+-- teams), and, when there is none, the team of the invite link the rep actually
+-- signed up through (manager_invite_signups.team, never the manager's own upline).
+-- Null = no team yet. Office was null on every row because profiles.office_id is
+-- never filled: it now falls back to the rep's FieldRoutes office (App Only reps
+-- with no FieldRoutes account stay null). Same columns as before, "team" added at the end, so
 -- nothing that reads market_feed.reps today changes.
 --
 -- If this errors with "cannot change name of view column", market_feed.reps was
@@ -20,13 +24,18 @@
 
 create or replace view market_feed.reps as
   select p.id, p.full_name, p.email, p.role::text as role, p.rep_type::text as rep_type,
-         p.office_id, o.name as office, p.fieldroutes_employee_id,
+         p.office_id, coalesce(o.name, fe.office_name) as office, p.fieldroutes_employee_id,
          p.is_active,
          p.created_at,
          coalesce(t.team, s.team) as team
   from public.profiles p
   left join public.offices o on o.id = p.office_id
   left join public.manager_invite_signups s on s.profile_id = p.id
+  left join lateral (   -- office: the Users screen's office when set (it is null for every account today), else the person's FieldRoutes office
+    select f.office_name from public.fieldroutes_employees f
+    where p.fieldroutes_employee_id is not null and f.employee_id::text = p.fieldroutes_employee_id::text and f.office_name is not null
+    order by f.active desc nulls last limit 1
+  ) fe on true
   left join lateral (
     select e.value as team
     from public.indicator_config c,
