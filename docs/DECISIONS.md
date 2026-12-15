@@ -3864,3 +3864,6 @@ Per Isaac: "i like option a that you mocked up the best". The Office Staff tab n
 
 ## 2026-12-15 — Scorecard templates: weights shown as percents
 The Scorecard templates list showed weights as stored (0.35%) instead of 35%. Display only: stored weights and scoring are unchanged. Not checked in a browser.
+
+## 2026-12-15 — Scorecard templates: narrower cards
+Per Isaac: the template cards "stretched the whole screen". Max width 880px → 520px. Not checked in a browser.

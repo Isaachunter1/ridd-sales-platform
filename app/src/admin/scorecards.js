@@ -1185,7 +1185,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
 // metric counts. Admin-only, as the button on the Scorecards tab was. Opens the same editor.
 function adminScorecardTemplates() {
   const depts = typeof SCORECARD_DEPTS !== 'undefined' ? SCORECARD_DEPTS : [];
-  return el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '880px' } },
+  return el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '520px' } },   // narrow, so a metric sits next to its weight (per Isaac, Dec 15 2026: it "stretched the whole screen")
     el('h2', { class: 'text-lg font-bold' }, 'Scorecard templates'),   // (the description lines under this and under each department are gone, per Isaac Dec 4)
     ...depts.map(d => { const tpl = getScorecardTemplate(d.id) || {}; const ms = Array.isArray(tpl.metrics) ? tpl.metrics : []; const tot = ms.reduce((t, m) => t + (Number(m.weight) || 0), 0);
       return el('div', { class: 'card p-4' },
