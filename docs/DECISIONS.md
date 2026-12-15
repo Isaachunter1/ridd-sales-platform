@@ -3987,3 +3987,6 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - Built: the snapshot query (`netlify/functions/revhawk-sync-background.js`) now carries each subscription's latest save entry (`save_reason`, `save_called`). Auditing → Cancellation has a new group, "Cancel reason differs from the RevHawk save entry": a plan cancelled in the last 120 days, save call from 30 days before the cancel to a day after, FieldRoutes reason blank, Unspecified or different. A plan closed as a Renewal and a save entry with no reason are not flagged. The row shows both reasons; neither is taken as the right one. The Cancellation list is now one row per subscription.
 - Not built: reading the note text against the reason (free text; would need rules Isaac agrees to first).
 - Not run against live data: the app has no save entries until the sync has run with the new query. Needs Isaac: review (`netlify/`) and merge.
+
+## 2026-12-15 — Save-entry check leaves out Delinquent Account (Collections)
+- Per Isaac: "delinquent accounts is a trigger rule inside of field routes so that one probably supercedes anything else". A plan whose FieldRoutes reason is "Delinquent Account (Collections)" is not flagged against its save entry: the trigger sets it, nobody keyed it. In the Dec 15 RevHawk count that was roughly 20 of the 76 differing cancels.

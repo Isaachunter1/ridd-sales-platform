@@ -334,7 +334,9 @@ function crmReconciliationChecks(subs) {
     { const sr = String(r.save_reason || '').trim(), sc = String(r.save_called || '').slice(0, 10), dc = String(r.subscription_date_canceled || '').slice(0, 10);
       if (sr && sc && dc && reportingSubHasCancel(r)) { const gap = (Date.parse(dc) - Date.parse(sc)) / 86400000, age = (Date.now() - Date.parse(dc)) / 86400000;
         const tidy = (v) => String(v || '').toLowerCase().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim(), fr = tidy(reason);
-        if (gap >= -1 && gap <= 30 && age <= 120 && fr !== tidy(sr) && !/^renewal/.test(fr))
+        // "Delinquent Account (Collections)" is set by a trigger rule in FieldRoutes, not keyed by a person, and it replaces
+        // whatever was keyed before (per Isaac, Dec 15 2026: "that one probably supercedes anything else"). Not a mis-key.
+        if (gap >= -1 && gap <= 30 && age <= 120 && fr !== tidy(sr) && !/^renewal/.test(fr) && !/^delinquent account/.test(fr))
           out.cancel.push(flag(r, (!fr || fr === 'unspecified' ? 'Save call and FieldRoutes disagree: no cancel reason in FieldRoutes' : 'Save call and FieldRoutes disagree: FieldRoutes says \u201c' + reason + '\u201d') + ', the save entry of ' + sc + ' says \u201c' + sr + '\u201d')); } }
     if (/sold,?\s*not\s*started/i.test(reason) && initialDone(r)) out.cancel.push(flag(r, 'Sold, Not Started but the initial was completed' + ((Number(r.subscription_completed_services) || 0) > 0 ? ' (' + r.subscription_completed_services + ' service' + (Number(r.subscription_completed_services) === 1 ? '' : 's') + ')' : '')));
     else if (/expired\s*subscription/i.test(reason)) out.cancel.push(flag(r, '"Expired Subscription" is a retired cancel reason'));
