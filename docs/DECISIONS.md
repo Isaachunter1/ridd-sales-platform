@@ -3918,3 +3918,9 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - Per Isaac: the Wallet sub-tab on the Sales tab is hidden on a desktop, where Wallet / Balance is on the top bar; it stays on a phone, which has no top-bar link.
 - Per Isaac: Last Sync sits to the left of the Wallet / Balance link.
 - Not seen after deploy: the Wallet sub-tab, Last Sync position and the Reporting titles (code only).
+
+## 2026-12-15 — Revenue pacer counts add-ons; Department close rate on the TV Display
+- Finding (live, Dec 14): TV Display new revenue $17,921 (30 sales) vs the Office Staff revenue pacer $15,561 (26 subscriptions). PestBooker was in both ($2,636, 3 sales). The $2,360 between them was exactly that day's 8 add-on sales, which the TV counted and the pacer did not.
+- Per Isaac: "the pacer should count add on revenue". The Office Staff department pacer (range, year to date, tracking, the week boxes) now adds add-on sales (sales rows with sale_kind 'upsell'), by the TV board's rules: logged revenue, the day it was logged, the board's excluded audit statuses left out, renewal by source. The leaderboard, indicators and every other number on the dashboard are unchanged, so the pacer no longer equals the leaderboard's Total row by the add-on amount. The Me / My Team pacers and the Sales Rep / Technician pacers are unchanged. No pay calculation reads the pacer.
+- Per Isaac (option B of the mock-ups): the TV leaderboard has a "Department" row pinned above rank 01: every Plaibook seat's sold added up ÷ every seat's qualified added up for the board's range (the same hourly pull the rep rows read; not an average of rates), coloured by the close-rate tiers, with the range's revenue and sale count. No row until the pull exists for the range. No server change.
+- Not seen running: both are code only (bundle, CI check, app tests).
