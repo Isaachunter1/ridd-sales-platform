@@ -290,11 +290,11 @@ function officeCompsSettings() {
       return out;
     }
     if (c.k === 'riddtopia') {
-      const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US'), rcOf = (n) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' RC';
+      const rcOf = (n) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' RC';
       const a = riddtopiaTiers('is', { from: officeCompIso(r.is.start), to: officeCompIso(r.is.end) }), b = riddtopiaTiers('loy');
-      out.push(tbl(['Tier', 'Inside Sales · team new revenue', 'Each rep', 'Loyalty · team save %', 'Each rep'],
+      out.push(tbl(['Tier', 'Inside Sales · team close rate', 'Each rep', 'Loyalty · team save %', 'Each rep'],
         zip(a, b).map(([x, y], i) => [td(String(i + 1), 'tabular-nums font-semibold', { width: '48px' }),
-          td(x ? money(x.need) + (x.pct ? ' (' + x.pct + '% of goal)' : '') : '', 'tabular-nums'), rc(x ? rcOf(x.rc) : ''),
+          td(x ? x.need + '%' : '', 'tabular-nums'), rc(x ? rcOf(x.rc) : ''),
           td(y ? y.need + '%' : '', 'tabular-nums'), rc(y ? rcOf(y.rc) : '')]), 640));
       if (isR.length || loyR.length) out.push(cap('Rules'), tbl([['Inside Sales', half], ['Loyalty', half]], zip(isR, loyR).map(([x, y]) => [td(x), td(y)])));
       out.push(editBtn('riddtopia', 'Edit tiers'));

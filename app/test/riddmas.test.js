@@ -72,12 +72,14 @@ test('Loyalty days: save % is saves over saves + cancels, out-of-contract on its
 test('RIDDTOPIA team unlock: every tier reached pays, on top of the ones under it; all five add up to the old $300 cap', () => {
   const D = R.riddtopiaTierDefaults();
   for (const k of ['is', 'loy']) { assert.equal(D[k].length, 5); assert.equal(D[k].reduce((n, t) => n + t.rc, 0), 300000); assert.deepEqual(D[k].map(t => t.need), D[k].map(t => t.need).slice().sort((a, b) => a - b)); }
-  const T = R.riddtopiaTiers('is'), c = R.riddtopiaClimb(T, 131000);
-  assert.deepEqual(c.tiers.map(t => t.hit), [true, true, true, false, false]); assert.equal(c.rc, 150000); assert.equal(c.next.need, 145000);
-  assert.equal(R.riddtopiaClimb(T, 99999).rc, 0); assert.equal(R.riddtopiaClimb(T, 165000).next, null); assert.equal(R.riddtopiaClimb(T, 165000).rc, 300000);
+  // Inside Sales is a team close rate ladder (per Isaac, Dec 15 2026): 46 / 48 / 50 / 52 / 54%.
+  const T = R.riddtopiaTiers('is'), c = R.riddtopiaClimb(T, 50.4);
+  assert.deepEqual(T.map(t => t.need), [46, 48, 50, 52, 54]);
+  assert.deepEqual(c.tiers.map(t => t.hit), [true, true, true, false, false]); assert.equal(c.rc, 150000); assert.equal(c.next.need, 52);
+  assert.equal(R.riddtopiaClimb(T, 45.9).rc, 0); assert.equal(R.riddtopiaClimb(T, 54).next, null); assert.equal(R.riddtopiaClimb(T, 54).rc, 300000);
   assert.equal(R.riddtopiaClimb(R.riddtopiaTiers('loy'), null).rc, 0);                    // no save % yet is nothing unlocked, not an error
   assert.equal(R.riddtopiaClimb(R.riddtopiaTiers('loy'), 62).rc, 90000);                  // reaching a tier is at or over it
-  assert.deepEqual(R.riddtopiaPrizeLines('loy')[4], ['Utopia \u00b7 68% saved', '80,000 RC each']); assert.deepEqual(R.riddtopiaPrizeLines('is')[0], ['Tier 1 \u00b7 $100,000', '40,000 RC each']);
+  assert.deepEqual(R.riddtopiaPrizeLines('loy')[4], ['Utopia \u00b7 68% saved', '80,000 RC each']); assert.deepEqual(R.riddtopiaPrizeLines('is')[0], ['Tier 1 \u00b7 46% close rate', '40,000 RC each']);
   const rt = R.OFFICE_COMPS.find(c2 => c2.k === 'riddtopia'); assert.equal(rt.max, 300); assert.equal(rt.bingo, undefined);
 });
 test('RIDDTOPIA, Inside Sales: the ladder is shares of the expected revenue, 100% being the goal; no Media Plan falls back to dollars', () => {
@@ -86,7 +88,7 @@ test('RIDDTOPIA, Inside Sales: the ladder is shares of the expected revenue, 100
   assert.deepEqual(T.map(t => t.goal), [false, false, true, false, false]); assert.equal(T.reduce((n, t) => n + t.rc, 0), 300000);
   const c = R.riddtopiaClimb(T, 127000); assert.equal(c.rc, 150000); assert.equal(c.tiers[2].goal, true);
   assert.equal(R.officeCompExpectedRevenue('2027-01-04', '2027-01-17'), null);            // no Media Plan in reach here
-  assert.equal(R.riddtopiaTiers('is', { from: '2027-01-04', to: '2027-01-17' })[0].need, 100000);   // so the dollar ladder stands
+  assert.equal(R.riddtopiaTiers('is', { from: '2027-01-04', to: '2027-01-17' })[0].need, 46);   // RIDDTOPIA itself no longer uses the expected revenue: it is a close rate ladder
 });
 
 
