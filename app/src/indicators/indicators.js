@@ -478,6 +478,28 @@ function deptRangePacer(dept) {
     if (d.getFullYear() === yr && d <= _endT) acc[k].ytd += v;
     if (WK && d >= WK.start && d <= WK.endT) { const dk = _pacerDayKey(d); wkA[k][dk] = (wkA[k][dk] || 0) + v; }
   }
+  // Add-on sales count too (per Isaac, Dec 15 2026: "the pacer should count add on revenue" — the TV Display's new
+  // revenue was $17,921 against the pacer's $15,561 on Dec 14, and the $2,360 between them was that day's 8 add-ons).
+  // An add-on is a ticket item the add-ons sync logs as a sale (sale_kind 'upsell'); FieldRoutes' subscription list,
+  // which indicatorSales() reads, never has it. Same rows and day as the TV board: its logged revenue, on the day it
+  // was logged, the audit statuses the board leaves out left out, renewal by its source. Office Staff pacer only.
+  if (isOffice) {
+    const _EX = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+    const _srcName = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return (o && o.name) || s.source || ''; };
+    for (const s of (state.allSales || [])) {
+      if (!s || s.sale_kind !== 'upsell' || _EX.has(s.audit_status)) continue;
+      if (typeof saleHasAppt === 'function' && !saleHasAppt(s)) continue;
+      let d = s.created_at ? new Date(s.created_at) : null;
+      if (!d || isNaN(d)) d = s.sold_date ? new Date(String(s.sold_date).slice(0, 10) + 'T00:00') : null;
+      if (!d || isNaN(d)) continue;
+      d = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const sn = _srcName(s), k = (typeof reportingSourceClass === 'function' ? reportingSourceClass(sn) : (/^renewal\s*-/i.test(sn) ? 'renewal' : 'new')) === 'renewal' ? 'renewal' : 'new';
+      const v = Number(s.revenue_amount) || 0;
+      if (d >= R.start && d <= _endR) acc[k].amt += v;
+      if (d.getFullYear() === yr && d <= _endT) acc[k].ytd += v;
+      if (WK && d >= WK.start && d <= WK.endT) { const dk = _pacerDayKey(d); wkA[k][dk] = (wkA[k][dk] || 0) + v; }
+    }
+  }
   // Offices (per Isaac, Nov 5 — the admin card's right panel): where the range's revenue is coming from. No per-office
   // goals exist, so these are shares of the department total, not paces.
   const byOffice = {};

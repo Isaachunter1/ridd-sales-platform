@@ -494,6 +494,27 @@ function openTvBoard() {
     el('div', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, marginTop: '4px', letterSpacing: '.06em' } }, c ? c.sold + ' / ' + c.qualified + ' qualified' + (c.rangeId ? '' : c.window && c.window.label ? ' · ' + c.window.label : '') : 'not in Plaibook'),
     // Stale Plaibook pull (per Isaac, Nov 18 — the board showed Nov 13's rates for five days without saying so): past 3 hours, say when.
     (c && c.pulledAt && (Date.now() - Date.parse(c.pulledAt)) > 3 * 3600000) ? el('div', { style: { fontFamily: MONO, fontSize: '11px', color: BAND.yellow, marginTop: '2px', letterSpacing: '.06em' } }, '\u26a0 Plaibook last pulled ' + _tvAgo(c.pulledAt)) : null); };
+  // Department close rate (per Isaac, Dec 15 2026: "i want to also see department close rate on the tv display", option B
+  // of the mock-ups: its own row pinned above rank 01). Every Plaibook seat's sold added up ÷ every seat's qualified
+  // added up, for the range on the board (app_settings.close_rates_tv, the same pull the rep rows read). It is not an
+  // average of the reps' rates. No row until that pull exists for the range.
+  const deptClose = () => { try { const TV = typeof _closeRatesTvStore === 'function' ? _closeRatesTvStore() : null; const W = TV && TV.windows && TV.windows[state._tvRange];
+      if (!W || !W.reps || W.error) return null; let sold = 0, q = 0, n = 0;
+      for (const k of Object.keys(W.reps)) { sold += Number(W.reps[k].sold) || 0; q += Number(W.reps[k].qualified) || 0; n++; }
+      return n ? { rate: q > 0 ? sold / q : null, sold, qualified: q, pulledAt: TV.pulled_at || null } : null; } catch (e) { return null; } };
+  const deptRow = (d) => { const c = deptClose(); if (!c) return null;
+    const rev = d.revMode === 'total' ? d.totalRevenue : d.revMode === 'renewal' ? d.renewalRevenue : d.revenue, cnt = d.revMode === 'total' ? d.count : d.revMode === 'renewal' ? d.renewalCount : d.newCount;
+    return el('div', { 'data-tv-dept': '1', title: 'Department close rate · Plaibook · every seat’s sold ÷ every seat’s qualified, ' + d.range.label, style: { display: 'grid', gridTemplateColumns: '44px 56px minmax(0, 1fr) 150px auto', alignItems: 'center', gap: '16px', padding: '8px 14px 8px 10px', marginBottom: '6px', background: T.surface2, borderLeft: '3px solid ' + T.dim } },
+      el('div', { style: { fontFamily: MONO, fontSize: '14px', color: T.dim, letterSpacing: '.08em' } }, 'ALL'),
+      el('div', {}),
+      el('div', { style: { fontFamily: HEAD, fontSize: 'clamp(18px, 1.6cqw, 26px)', lineHeight: '1', letterSpacing: '.02em', textTransform: 'uppercase', color: T.dim } }, 'Department'),
+      el('div', { style: { textAlign: 'right', minWidth: '150px' } },
+        c.rate != null ? figure(Math.round(c.rate * 1000) / 10 + '%', 'clamp(26px, 2.4cqw, 40px)', closeColor(c.rate)) : el('div', { style: { fontFamily: HEAD, fontSize: '28px', color: T.dim, lineHeight: '1.1' } }, '\u2014'),
+        el('div', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, marginTop: '4px', letterSpacing: '.06em' } }, c.sold + ' / ' + c.qualified + ' qualified'),
+        (c.pulledAt && (Date.now() - Date.parse(c.pulledAt)) > 3 * 3600000) ? el('div', { style: { fontFamily: MONO, fontSize: '11px', color: BAND.yellow, marginTop: '2px', letterSpacing: '.06em' } }, '\u26a0 Plaibook last pulled ' + _tvAgo(c.pulledAt)) : null),
+      el('div', { style: { textAlign: 'right' } },
+        figure(money(rev), 'clamp(20px, 1.9cqw, 30px)', T.dim),
+        el('div', { style: { fontFamily: MONO, fontSize: '11px', color: T.dim, marginTop: '4px', letterSpacing: '.06em' } }, cnt + (d.revMode === 'renewal' ? ' renewal' : ' sale') + (cnt === 1 ? '' : 's')))); };
   const _tvAgo = (iso) => { const h = (Date.now() - Date.parse(iso)) / 3600000; return h < 48 ? Math.round(h) + 'h ago' : Math.round(h / 24) + ' days ago'; };
   const openCloseDrill = (r, c) => {
     const back = el('div', { 'data-tv-drill': '1', style: { position: 'fixed', inset: '0', background: 'rgba(10,11,13,.82)', zIndex: '10000', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px' } });
@@ -655,6 +676,7 @@ function openTvBoard() {
     // Body: leaderboard | offices + latest
     const board = panel([
       el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '14px' } }, eyebrow('Leaderboard'), eyebrow('close rate · ' + (d.revMode === 'total' ? 'total revenue' : d.revMode === 'renewal' ? 'renewal revenue' : 'new revenue') + ' · ' + (d.revMode === 'renewal' ? 'renewals' : 'sales'))),
+      deptRow(d),
       d.reps.length ? el('div', { class: 'tv-scroll', style: { display: 'flex', flexDirection: 'column', gap: '6px', overflowY: 'auto', flex: '1', minHeight: '0', paddingRight: '4px' } },
         ...d.reps.map((r, i) => el('div', { title: 'Tap for ' + r.name + '’s sales', onclick: () => openDrill(r.name + ' · ' + d.range.label, 'Sales · ' + d.range.label, r.sales, null, null, (x) => (x.customer_name || (x.customer_number ? 'Customer #' + x.customer_number : '—')), repHero(r, i)), style: { cursor: 'pointer', display: 'grid', gridTemplateColumns: '44px 56px minmax(0, 1fr) 150px auto', alignItems: 'center', gap: '16px', padding: '8px 10px', background: i === 0 ? T.surface2 : 'transparent', borderLeft: i === 0 ? '3px solid ' + T.ember : '3px solid transparent' } },
           el('div', { style: { fontFamily: MONO, fontSize: '14px', color: i === 0 ? T.ember : T.dim, letterSpacing: '.08em' } }, String(i + 1).padStart(2, '0')),
