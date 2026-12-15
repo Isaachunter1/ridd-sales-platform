@@ -556,12 +556,7 @@ function reportingAuditing() {
         onchange: (e) => { state.auditCustomEnd = e.target.value; mountApp(); },
       }),
       // (Export button removed per Isaac, Sep 2026 — exportAuditingXlsx kept for the console.)
-      el('button', {
-        class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-95',
-        style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
-        title: 'Assign reps to teams / tiers (same as the Indicators tab)',
-        onclick: () => openManageTeamsModal(),
-      }, '\ud83d\udc65'),
+      // (Manage teams button removed per Isaac, Dec 15 2026; teams are managed from Settings.)
       ].filter(Boolean);
       // Desktop: these ride in the sub-tab row, right-justified (per Isaac, Oct 14); phones keep the pinned bar.
       if (reportingTabSlotPut(_auditCtl)) return null;

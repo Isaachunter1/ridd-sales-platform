@@ -4001,3 +4001,6 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - `core/exceptions.js`: a renewal-coded close is not listed when the customer has a renewal plan sold from 45 days before the close to 60 days after (the link's own window).
 - `reporting/snapshot-loaders.js` (`linkRenewalChains`): when two renewal-coded closes are the same distance from the new plan, the renewal links to the one with more completed services, so it carries the real plan's start date and history. Before, the first in the file won. This can move a renewal's origin date in Retention for customers with two same-day closes; how many has not been counted.
 - Not run against live data.
+
+## 2026-12-15 — Auditing: the manage teams button is gone
+- Per Isaac ("we can get rid of the manage teams icon under auditing"). The button on the Auditing filter row is removed; Manage Teams itself is unchanged.
