@@ -327,8 +327,24 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       tdR(el('div', { class: 'font-semibold' }, fmt.int(a.s))), tdR(el('div', { class: 'font-semibold' }, a.cv ? fmt.usd0(a.cv) : '\u2014')), tdR(el('div', { class: 'font-semibold' }, a.s > 0 && a.cv > 0 ? fmt.usd0(a.cv / a.s) : '\u2014')),
       d(), sp(a) && a.cv > 0 ? tdR((() => { const x = a.cv / a.spend, col = _roasCol(x); return el('div', { class: 'font-bold', style: col ? { color: col[0] } : {} }, x.toFixed(2) + 'x'); })()) : d(),
       sp(a) && a.s > 0 ? tdR(el('div', { class: 'font-bold' }, fmt.usd0(a.spend / a.s))) : d(), sp(a) && a.cv > 0 ? tdR(el('div', { class: 'font-bold' }, pctT(a.spend / a.cv))) : d());
+    // Every sale of the channel with its agency, as a file (per Isaac, Dec 15 2026: he exported FieldRoutes' Facebook
+    // report and asked for "the conversions tagged as ROR, the ones for gravitate, and ... any that arent tagged in pest
+    // ai"). One row per sale behind the New sales figure: the agency is the tag on the Pest AI lead the sale links to
+    // (same phone or email, the latest lead in the 180 days before the sale, the link the lines above count on); a sale
+    // with no tagged lead says whether it has a Pest AI lead at all. IDs only, so it joins onto the FieldRoutes report
+    // by customer ID.
+    const salesCsv = (e) => { if (e) e.stopPropagation(); if (typeof _mkdSalesOf !== 'function') return;
+      const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const rows = _mkdSalesOf(D, null, r.k).slice().sort((x, y) => String(y.sold_date || '').localeCompare(String(x.sold_date || '')));
+      const out = [['Customer ID', 'Subscription ID', 'Office', 'Sales rep', 'Sold', 'Contract value', 'Agency', 'Pest AI lead', 'Lead date', 'Lead source in Pest AI', 'Tag in Pest AI'].join(',')];
+      for (const x of rows) { const L = x._mklLead || null, t = (L && L.tag) || '';
+        out.push([x.customer_id, x.subscription_id, x.office_name, x.sold_by, String(x.sold_date || '').slice(0, 10), Number(x.subscription_contract_value) || 0, ag[t] ? t : 'No agency tag', L ? 'Yes' : 'No lead found', L ? L.d : '', L ? (L.label || '') : '', t].map(esc).join(',')); }
+      const url = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' })), a2 = el('a', { href: url, download: 'ridd-' + String(r.k).toLowerCase() + '-sales-by-agency-' + String(isRange ? rangeLbl : lbl).replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv' });
+      document.body.append(a2); a2.click(); a2.remove(); URL.revokeObjectURL(url); };
+    const csvRow = el('tr', { 'data-cm-agcsv': '1', style: { borderTop: '1px dotted var(--border)' } }, el('td', { colspan: isRange ? 10 : 11, class: 'px-3 py-1.5', style: { paddingLeft: '28px' } },
+      el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'Every ' + r.k + ' sale in ' + (isRange ? rangeLbl : lbl) + ' with its agency, by customer ID', onclick: salesCsv }, '\u2193 ' + r.k + ' sales by agency (CSV)')));
     return [...ks.map(g => one(g, ag[g], r.k + ' leads tagged ' + g + ' in Pest AI, and the ' + r.k + ' sales linked to one of those leads', g)),
-      rest.leads || rest.s ? one('No agency tag', rest, r.k + ' leads with neither tag, and ' + r.k + ' sales not linked to a tagged lead', '') : null].filter(Boolean); };
+      rest.leads || rest.s ? one('No agency tag', rest, r.k + ' leads with neither tag, and ' + r.k + ' sales not linked to a tagged lead', '') : null, csvRow].filter(Boolean); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
