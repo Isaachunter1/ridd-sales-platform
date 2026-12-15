@@ -3932,3 +3932,11 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 ## 2026-12-15 — Media Plan: year totals on the right, months line up
 - Per Isaac: "move the total columns here to the right side and have the months and total columns line up between these two tables". On the Seasonal curve and the Media calendar (Year view, Projections and Actuals) the year column now follows December, and both tables use the same leading width, so Jan to Dec and the total sit on the same lines. No figure changed. The other Media Plan tables are unchanged.
 - Checked in demo mode: both tables' Jan–Dec and year columns start at the same x positions, no page errors.
+
+## 2026-12-15 — Media Plan: Wages, Incentives and Reps needed are tables of their own; switch on the Pulse box
+- Per Isaac: "lets break incentives out into its own table from wages. I want competitions to be like in their own month, and then i want to see the full budget for competitions and activities too so i know how much i have to work with", then "reps needed table can also be its own lets put that under the media plan above seasonal curve". On Projections the one Wages & incentives card is now three: Reps needed (under the Media Plan box, above the Seasonal curve), Wages, and Incentives.
+- Incentives: the budget row, Actual, every competition on a row of its own with its cost in the month it is paid ("runs" in an earlier month of a two-month competition), Golden Phone, Loyalty Royalty, Planned, Left to allocate. The header reads budget · planned · left for the year.
+- One figure reads differently: Left to allocate by month was that month's budget less that month's plan (red in any month a competition landed). It is now the YEAR's budget less everything planned through that month, a running balance; the year figure is unchanged (budget less planned). No input, cost or total changed. The Total (wages + incentives) row is gone from these tables; wages, incentives and Total CAC stay on the Seasonal curve.
+- Actuals view: unchanged (still one Wages & incentives table).
+- Per Isaac: the Projections | Actuals switch is at the top right of the Pulse box.
+- Checked in demo mode: order of the cards, the three tables' rows, the stipend boxes still in their rows, the switch works both ways, no page errors.
