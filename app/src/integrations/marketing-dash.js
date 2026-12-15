@@ -137,6 +137,22 @@ function _mkdOpenCell(title, c, D) {
 // the raw GoHighLevel file (every contact + every opportunity, before the lead rules), so it can say WHY the sale
 // didn't link: nothing in Pest AI, a contact with no opportunity, only an old opportunity (Pest AI reused a card
 // instead of opening a new one), or an opportunity whose source the lead rules leave out.
+// The earlier plan that this sale renewed, if the customer has one closed with a Renewal reason beside it.
+function mkdRenewalBehind(r) {
+  if (!r || !r.customer_id || /^renewal/i.test(String(r.subscription_source || ''))) return null;
+  const rows = state.reportingSubscriptions || []; let M = mkdRenewalBehind._m;
+  if (!M || M.rows !== rows) { const by = new Map(); for (const x of rows) { if (!x || !x.customer_id) continue; (by.get(String(x.customer_id)) || by.set(String(x.customer_id), []).get(String(x.customer_id))).push(x); } M = mkdRenewalBehind._m = { rows, by }; }
+  const DAY = 86400000, tt = (d) => { const x = new Date(String(d || '').slice(0, 10) + 'T00:00'); return isNaN(x) ? NaN : x.getTime(); }, ns = tt(r.sold_date);
+  if (isNaN(ns)) return null;
+  for (const o of (M.by.get(String(r.customer_id)) || [])) {
+    if (o === r || (r.subscription_id != null && String(o.subscription_id) === String(r.subscription_id))) continue;
+    const reason = String((typeof reportingCancelReasonOf === 'function' ? reportingCancelReasonOf(o) : '') || '').trim();
+    if (!/^renewal/i.test(reason)) continue;
+    const oc = tt(o.subscription_date_canceled);
+    if (isNaN(oc) || (ns - oc >= -45 * DAY && ns - oc <= 60 * DAY)) return { reason, plan: o.subscription || '', date: isNaN(oc) ? '' : String(o.subscription_date_canceled).slice(0, 10) };
+  }
+  return null;
+}
 function mkdPestAiLookup(r) {
   const G = state._ghl || {}, lab = G.labels || [], stages = G.stages || [];
   const p = (typeof _chPhone10 === 'function') ? _chPhone10(r.phone) : String(r.phone || '').replace(/\D/g, '').slice(-10);
@@ -180,6 +196,12 @@ function mkdPestAiLookup(r) {
   else if (prov(oSrc) === 'not a lead' || prov(oSrc) === oSrc && typeof mkmChannelSet === 'function' && mkmChannelSet() && !mkmChannelSet().has(oSrc)) fix = 'Source "' + oSrc + '" isn’t mapped to a channel — change it to ' + want + ' (or map it on the Marketing to-do card)';
   else if (prov(oSrc) !== want) fix = 'They disagree: FieldRoutes says ' + want + ', Pest AI\u2019s last touch says ' + prov(oSrc) + (prov(oSrc) !== oSrc ? ' (source "' + oSrc + '")' : '') + '. Last touch wins, so set FieldRoutes to ' + prov(oSrc) + ' \u2014 unless the Pest AI source is the wrong one, then fix it there.';
   else fix = 'Matches (' + oSrc + ') — left out by a lead rule (current customer / repeat within 30 days)';
+  // A renewal reads as a renewal first (per Isaac, Dec 15 2026, on #135897: "You can look at the cancellation reason
+  // if there is an older subscription"). When another plan of the same customer was closed or frozen with a Renewal
+  // reason within 45 days before to 60 days after this sale (the window the Renewals check uses), the sale is that
+  // renewal, so the change is the FieldRoutes source and nothing in Pest AI. FieldRoutes notes are not in the app's
+  // data, so they are not read.
+  try { const ren = mkdRenewalBehind(r); if (ren) fix = 'Renewal: this customer\u2019s earlier plan' + (ren.plan ? ' (' + ren.plan + ')' : '') + ' was closed' + (ren.date ? ' ' + ren.date : '') + ' as \u201c' + ren.reason + '\u201d. Set the FieldRoutes source on this sale to ' + ren.reason + '. Nothing to change in Pest AI.'; } catch (e) { /* keep the Pest AI read */ }
   return { contacts: contacts.length, opps: opps.length, cDate: c ? String(c[0]).slice(0, 10) : '', cSrc, oDate: o ? dayOf(o) : '', oTime: o ? String(o[0]).slice(0, 10) + ' ' + (o[4] || '') + ' UTC' : '', oReal: !!(o && isReal(o)), oSrc, oCh: oSrc ? prov(oSrc) : '',
     oStatus: o ? String(o[5] || '') : '', oStage: o && o[6] != null && o[6] >= 0 ? (stages[o[6]] || '') : '', want, fix };
 }

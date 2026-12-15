@@ -289,7 +289,7 @@ function reportingPieCard({ key, title, slices, formatValue, totalLabel, subline
   // averages, total is the weighted overall average across all subs).
   const sliceSum = sorted.reduce((s, x) => s + x.value, 0);
   const overall = overrideTotal != null ? overrideTotal : sliceSum;
-  const colorFor = (label, idx) => colorMap?.[label] || REPORTING_PALETTE[idx % REPORTING_PALETTE.length];
+  const colorFor = (label, idx) => colorMap?.[label] || (typeof officeColorOf === 'function' && officeColorOf(label)) || REPORTING_PALETTE[idx % REPORTING_PALETTE.length];   // an office slice wears its CRM colour (per Isaac, Dec 15 2026)
 
   const cvsWrap = el('div', { style: { position: 'relative', height: '220px', width: '100%' } });
   const cvs = el('canvas', { id });
@@ -1578,7 +1578,7 @@ function reportingColorMap(slicesA, slicesB) {
   for (const s of slicesB) totals.set(s.label, (totals.get(s.label) || 0) + s.value);
   const ordered = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([label]) => label);
   const map = {};
-  ordered.forEach((label, i) => { map[label] = REPORTING_PALETTE[i % REPORTING_PALETTE.length]; });
+  ordered.forEach((label, i) => { map[label] = (typeof officeColorOf === 'function' && officeColorOf(label)) || REPORTING_PALETTE[i % REPORTING_PALETTE.length]; });
   return map;
 }
 

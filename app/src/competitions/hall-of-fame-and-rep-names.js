@@ -855,6 +855,22 @@ function getGroupColor(name) {
 // Branch colour exactly as Indicators shows it (Settings → branch colours,
 // then the built-in palette, then a stable hue for a new branch) — for any
 // table that colours a row by office regardless of the Indicators group mode.
+// An office's CRM colour, or null when the label is not a known office (per Isaac, Dec 15 2026: "match the colors up
+// for the offices to match the indicators tab. These are the colors inside the crm so i want to follow this trend
+// throughout the app"). Charts ask this first and fall back to their own palette for anything that is not an office.
+function officeColorOf(label) {
+  if (!label) return null;
+  const up = String(label).trim().toUpperCase();
+  const ar = (typeof _adminRules === 'function') ? _adminRules() : null;
+  if (ar && ar.branchColors && (ar.branchColors[label] || ar.branchColors[up])) return ar.branchColors[label] || ar.branchColors[up];
+  return BRANCH_COLORS[up] || null;
+}
+// Black or white lettering, whichever reads on that fill (Raleigh's light blue and Virginia Beach's green need dark type).
+function inkOnColor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return '#fff';
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1d1d1d' : '#fff';
+}
 function getBranchColor(name) {
   if (!name) return '#666';
   const up = String(name).toUpperCase();
