@@ -636,10 +636,13 @@ function openUserEditor(existing = null, prefill = null) {
         const teamsSection = el('div', { class: 'flex flex-col gap-2' },
           el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold' }, 'Teams led'),
           el('p', { class: 'text-[11px] text-muted-' }, 'This partner sees a team card, team trends and the drill-down for every rep on these teams. Saves as you click.'),
-          teamsBox,
+          teamsBox);
+        // Invite links: partners only (per Isaac, Dec 15 2026).
+        const inviteSection = el('div', { class: 'flex flex-col gap-2' },
           el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold mt-1' }, 'Invite links'),
           inviteBox);
-        const _showTeams = () => { teamsSection.style.display = (roleSelect.value === 'rep_partner' || roleSelect.value === 'rep_team_lead') ? '' : 'none'; };
+        teamsSection.append(inviteSection);
+        const _showTeams = () => { teamsSection.style.display = (roleSelect.value === 'rep_partner' || roleSelect.value === 'rep_team_lead') ? '' : 'none'; inviteSection.style.display = roleSelect.value === 'rep_partner' ? '' : 'none'; };
         roleSelect.addEventListener('change', _showTeams);
         _showTeams();
         wrapper.append(teamsSection);

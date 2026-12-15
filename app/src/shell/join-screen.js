@@ -121,7 +121,7 @@ function teamInviteLinksBox(managerId, opts = {}) {
 }
 // A manager's own links, shown to them under Settings → Goals (per Isaac, Dec 15 2026).
 function myTeamInviteCard() {
-  if (!state.profile || (typeof DEMO !== 'undefined' && DEMO)) return null;
+  if (!state.profile || state.profile.role !== 'rep_partner' || (typeof DEMO !== 'undefined' && DEMO)) return null;
   return el('div', { class: 'card p-4 flex flex-col gap-3' }, el('h3', { class: 'text-sm font-bold' }, 'Team invite links'), teamInviteLinksBox(state.profile.id, { readOnly: true }));
 }
 // Every partner / team lead gets a link for each team they lead, made by the first admin session that sees one
@@ -130,7 +130,7 @@ async function ensureManagerInviteLinks() {
   if ((typeof DEMO !== 'undefined' && DEMO) || !state.profile || !isAdminRole(state.profile.role)) return;
   const want = [];
   for (const p of (state.allProfiles || [])) {
-    if (!p || p.is_active === false || !isPartnerRole(p.role)) continue;
+    if (!p || p.is_active === false || p.role !== 'rep_partner') continue;   // partners only (per Isaac, Dec 15 2026)
     for (const team of partnerTeamsOf(p.id)) want.push({ manager_id: p.id, team });
   }
   if (!want.length) return;
