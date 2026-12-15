@@ -3911,3 +3911,10 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 - Per Isaac: today's dash on the RIDDMAS card is the brand orange, not yellow, and the dashes are square (dashboard card and Competitions hero).
 - Per Isaac: on the Sales Rep competitions, No Bad Days (yellow, dark type) and Kobe Week (gold type) "dont match the rest" — on Level 2 every hero and tile is black with white lettering.
 - Not seen on live data.
+
+## 2026-12-15 — Section titles line up; Wallet sub-tab and Last Sync moved
+- Per Isaac: Trends, Leaderboard, Indicators, Records and Sales Mix on the Sales dashboard were "not in line vertically". Measured live: the titles sat 0, 20, 12, 20 and 0px in from the rule and 23, 15, 11, 15 and 23px under it, and Indicators was not in capitals. On Level 2 every section title now starts at the rule's left edge, 20px under it, in capitals (CSS only). Re-measured on the live dashboard and the Wallet with the rules added in the browser: all 0 / 23.
+- Reporting: "Daily Pulse" and "Active ARR by branch" used the display face at 16px while every other chart card title is 14px bold; they now match the others.
+- Per Isaac: the Wallet sub-tab on the Sales tab is hidden on a desktop, where Wallet / Balance is on the top bar; it stays on a phone, which has no top-bar link.
+- Per Isaac: Last Sync sits to the left of the Wallet / Balance link.
+- Not seen after deploy: the Wallet sub-tab, Last Sync position and the Reporting titles (code only).

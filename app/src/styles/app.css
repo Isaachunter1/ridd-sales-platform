@@ -1495,3 +1495,10 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
 /* Level 2, Sales Rep competitions: every hero and tile is black with white lettering, whatever colour and ink the
    competition was given (per Isaac, Dec 15 2026: No Bad Days was yellow with dark type, Kobe Week's type was gold). */
 [data-skin="l2"] [data-comp-hero], [data-skin="l2"] [data-comp-tile], [data-skin="l2"] [data-comp-tile] > button { background: #000 !important; color: #fff !important; }
+/* Level 2 section titles line up (per Isaac, Dec 15 2026: Trends, Leaderboard, Indicators, Records and Sales Mix sat at
+   different insets — 0, 20 and 12px in, 23, 15 and 11px down — and Indicators was not in capitals). Every title now
+   starts at the rule's left edge, 20px under it, in capitals. Measured on the live dashboard with these rules added. */
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) > div:first-child[class*="px-"]:has(h2, h3) { padding-left: 0 !important; padding-right: 0 !important; padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) > .scroll-x:first-child > table > thead > tr > th:first-child:has(h3) { padding-left: 0 !important; padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card.p-4:not(.card .card):not([style*="background"]) { padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card h2, [data-skin="l2"] .content-wrap .card h3 { text-transform: uppercase !important; }

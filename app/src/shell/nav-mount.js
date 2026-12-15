@@ -210,7 +210,8 @@ function insideSalesSubTabs() {
     ...tabs.map(([k, label]) => {
       const active = state.view === k;
       return el('button', {
-        class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
+        // Wallet is on the top bar on a desktop, so its sub-tab only shows where that bar does not (per Isaac, Dec 15 2026).
+        class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap' + (k === 'wallet' ? ' rm-phone' : ''),
         style: {
           borderBottom: active ? '2px solid var(--accent)' : '2px solid transparent',
           color: active ? 'var(--text)' : 'var(--text-muted)',
@@ -1323,11 +1324,11 @@ function _mountAppRender() {
     el('div', { class: 'flex items-center gap-2' },
       // Balance and Account, as on whyridd.com's header (desktop). The balance is the user's own RIDDCOIN, shown only
       // once the ledger has loaded; before that the link just says Wallet. Both open what the app already has.
+      syncStamp,   // left of Balance and Account (per Isaac, Dec 15 2026)
       el('div', { class: 'rm-desk rm-right', style: { marginRight: '10px' } },
         (INSIDE_SALES_TABS.some(([k]) => k === 'wallet') && (isAdmin || isOfficeStaff)) ? el('button', { title: 'Your RIDDCOIN wallet', onclick: () => { state.view = 'wallet'; history.replaceState(null, '', VIEW_TO_HASH.wallet || '#wallet'); mountApp(); } },
           (state._rcLoadedAt && typeof _rcBalanceOf === 'function') ? 'Balance \u00ae' + Math.round(_rcBalanceOf(state.profile.id)).toLocaleString('en-US') : 'Wallet') : null,
         el('button', { title: state.profile.full_name || '', onclick: () => { if (isAdmin || canOpenSettings()) { state.view = 'admin'; history.replaceState(null, '', VIEW_TO_HASH['admin'] || '#admin'); mountApp(); } else openMySettingsModal(); } }, 'Account')),
-      syncStamp,
       // (📣 Feedback · ✏️ Edit layout · 📺 TV · theme now live under the
       // ⚙ gear menu — the icon row was getting messy, per Isaac.)
       // Coach Mode icon — REMOVED from the top bar for now (per Isaac, Jul
