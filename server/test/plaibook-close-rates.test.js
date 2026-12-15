@@ -207,3 +207,13 @@ test('callMonths + pullPlaibookCalls: six months, closed months already held are
   assert.equal(v2.months['2026-07'].lines, 'sales'); assert.notEqual(v2.months['2026-07'].sources[0].name, 'Before the rule');
   assert.deepEqual(v2.queues, ['Premiere League', 'Division 1']);
 });
+
+// RIDDTOPIA's close-rate window (per Isaac, Dec 15 2026): the first Monday of January and the 13 days after it.
+import { riddtopiaWindow, addDaysIso } from '../services/pay/functions/tvWindows.js';
+test('riddtopiaWindow: first Monday of January, two weeks, matching the dates the app shows', () => {
+  assert.deepEqual(riddtopiaWindow(2026), { start: '2026-01-05', end: '2026-01-18' });
+  assert.deepEqual(riddtopiaWindow(2027), { start: '2027-01-04', end: '2027-01-17' });
+  assert.deepEqual(riddtopiaWindow(2029), { start: '2029-01-01', end: '2029-01-14' });   // Jan 1 is a Monday
+  assert.equal(new Date(riddtopiaWindow(2028).start + 'T12:00:00Z').getUTCDay(), 1);
+  assert.equal(addDaysIso('2027-01-17', 7), '2027-01-24');
+});

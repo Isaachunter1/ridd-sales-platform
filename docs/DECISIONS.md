@@ -3846,3 +3846,52 @@ Per Isaac: "the creative director can have permission to edit profiles too" · "
 
 ## 2026-12-15 — Invite sign-up: "Is this you?" on a repeated full name
 Per Isaac: ask "is this you?" if the same full name is already on that partner's team. `/api/team-join` answers 409 `confirm_name` when the name (case, dots, commas and spacing ignored) matches an earlier link sign-up for that team or a rep on that team in Manage Teams (this year or next). The form then shows "Yes, that's me — sign in" (goes to login) and "No, I'm someone else" (resends with `confirm_new` and creates the account). Only the name and team are echoed back. Phone-number block was already in (`70365a5`). Not tested in a browser or on Netlify.
+
+## 2026-12-15 — Manage Teams: active FieldRoutes reps first
+Per Isaac: "display active reps in field routes first as part of the sorting". Inside each team, after the partner / team lead / rep grouping, reps with an active FieldRoutes login list before the rest. Matched on name against the FieldRoutes roster (nickname or first name + last name, word order ignored); any active login counts. Default Name sort only. This is the FieldRoutes active flag, not the app's Status filter (75 days without a sale). Not tested in a browser.
+
+## 2026-12-15 — Calendar: shift templates removed from the screen
+Per Isaac: "we can get rid of the shift templates on the calendar". The Shift templates section is gone from Settings → Calendar (and the rules panel), and the "Use shift" one-click buttons are gone from Edit schedule. Saved templates are not deleted from the stored settings; nothing reads them. Existing schedules and shifts are untouched. Not tested in a browser.
+
+## 2026-12-15 — Commissions & payroll · Office Staff: the rulebook table
+Per Isaac: "i like option a that you mocked up the best". The Office Staff tab now opens on one table with a row per kind of sale (new 12 / 18 / 24+, paid in full, commercial, one-time, below minimums, upsell / add-on, renewal, pay per service) and columns Upfront · Backend · Payable when · Backend locks after, plus two tier strips (Passed Audit tier; backend bonus by close rate / save rate).
+- No pay calculation changed. Every box edits the setting the pay code already reads: `appSettings` (upfront %, PIF modifier, commercial %, `one_time_multiplier`, below-minimums %, 18 / 24-month and renewal backend, renewal flats, tiers), `adminRules.addonPay` (`office_rate`, `lock_invoices`) and `autolog` (`office_min_paid`, `backend.office.paid_invoices*`). A box that is focused and left unchanged saves nothing.
+- Newly editable from the screen (the setting existed, with no box): the one-time service % and the $39 paid-initial line (`office_min_paid`).
+- Upsell row edits "Add-on pay — Inside Sales" (`office_rate`), which is what add-on pay uses. The old "Upsell Modifier" and "OTS Modifier" rows only set the rate on the Upsell / One-time contract types; they are still under "All settings" and were not removed.
+- With a rep picked, boxes that have a per-rep override edit that rep (orange = custom); the rest show as plain numbers.
+- Folded shut by default: All settings (the previous table), Close rates by rep, Pay automation. The intro sentence is gone for Office Staff.
+- Checked in demo mode in a headless browser: renders, no page errors, an edit lands in the same store the old table shows, an untouched box saves nothing. NOT checked: the per-rep view (demo has no office reps), saving the autolog boxes, live data.
+
+## 2026-12-15 — Scorecard templates: weights shown as percents
+The Scorecard templates list showed weights as stored (0.35%) instead of 35%. Display only: stored weights and scoring are unchanged. Not checked in a browser.
+
+## 2026-12-15 — Scorecard templates: narrower cards
+Per Isaac: the template cards "stretched the whole screen". Max width 880px → 520px. Not checked in a browser.
+
+## 2026-12-15 — Settings → Competitions → Office Staff: calendar + rules tables
+Per Isaac: "clean up the competitions tab for office staff ... the dates, first monday of the months ... wire that in here ... build out tables for all the competitions ... for loyalty and inside sales."
+- New "Office Staff calendar" card (this year / next year): one row per calendar competition with its Inside Sales dates, Loyalty dates, length and the final date after the trailing week, from the same `officeCompDates` rule the Competitions page uses (first Monday of the month; RIDDMANIA Jun–Jul for Inside Sales, Jul–Aug for Loyalty). Golden Phone / Loyalty Royalty sit on an Annual prize row.
+- Each row opens that competition's rules as tables, Inside Sales beside Loyalty: RIDDTOPIA tiers, RIDD MADNESS and RIDDTOBER FEST rules + prizes, LAS RIDDAS metrics and multipliers, RIDDMANIA rules, seed weeks and prizes, RIDDMAS days and pay. All read from `OFFICE_COMPS` and the saved RIDDTOPIA tiers / RIDDMAS days; no rule, prize or date was changed.
+- The RIDDTOPIA tiers and RIDDMAS days editors moved from the bottom of the page into their rows ("Edit tiers" / "Edit days"). The month calendar now shows the calendar competitions too. The hand-scheduled table (Inside Sales League, custom competitions) is unchanged. Sales Reps and Technicians tabs untouched.
+- Checked in demo mode in a headless browser: every row opens, both years, no page errors, no sideways scroll. Not checked on live data.
+
+## 2026-12-15 — RIDDTOPIA, Inside Sales: a team close rate competition
+Per Isaac: "lets swap riddtopia to a close rate competition just like loyalty is a save rate competition".
+- Inside Sales is now scored on the TEAM's Plaibook close rate (sold ÷ qualified) over the two weeks, the same way Loyalty is scored on team save %. It was team new revenue against the Media Plan's expected revenue.
+- Starting ladder (Isaac's to change under Settings → Competitions → Office Staff → RIDDTOPIA → Edit tiers): 46 / 48 / 50 / 52 / 54%, paying the same 40k / 50k / 60k / 70k / 80k RC each (300,000 RC a rep in all, unchanged). Basis: Plaibook's team close rate by week was 40.7% to 51.5% over the eight weeks Oct 18 – Dec 12 2026, about 47% overall (the two in-season weeks before that were about 65%). The numbers are Claude's proposal from that history, not Isaac's.
+- Data: the close-rate job now also writes `close_rates_dept.comps.riddtopia` (team + per-rep sold / qualified for the first Monday of January + 13 days), from day one through the trailing week, then leaves it as it stands. NEEDS the Cloud Run job redeployed before Jan 4 2027; until it has written the window the board says it is waiting.
+- Tiers save under a new key (`riddtopia_tiers.isClose`). Tiers saved for the revenue version (`is`, `isPct`) are left stored and are no longer read. The expected-revenue helpers stay for other competitions.
+- Loyalty's side, the prizes and the dates are unchanged.
+- Tests updated (app 109, server 101 pass). The Settings table and tier editor were checked in demo mode; the live competition board was NOT seen in a browser (demo mode cannot load it) and nothing has run against Plaibook.
+
+## 2026-12-15 — The RIDDMADE surface: Level 1 everywhere, Level 2 on the Sales tab and Competitions
+Per Isaac, after the mockups: "go ahead and make the changes for level 1 and then ... the sales tab and competitions to level 2". Goal: the app and whyridd.com read as one product.
+- **Level 1 (every page, stylesheet only, end of `app.css`):** square corners (the radius tokens go to 0; `.rounded-full` avatars, dots and rank circles stay round), no card shadow, no thick card top bar, filled orange buttons and toggles become black plates (white in dark mode), tabs underline in ink, Sales sub-tabs in mono. This REVERSES two earlier calls of his, on his say: the Nov 24 rounded pass and the Dec 9 "everything should be rounded" for competitions.
+- **Shared top bar (desktop, 1200px and wider):** the RIDDMADE wordmark, the app's tabs as a row of mono links (the open one in ink), then Balance / Wallet and Account. The link out to whyridd.com reads "Market" and opens whyridd.com/market. Phones keep the menu button and the page title. The balance shows only once the RIDDCOIN ledger has loaded.
+- **Level 2 (`main[data-skin="l2"]`, the Inside Sales tab group and Competitions):** no boxes; each section sits under a heavy ink rule; card titles in Anton capitals; the live competition card, the competition hero and the competition tiles are black, with orange as the one accent. This REPLACES the per-competition colours he approved Dec 10 on those two pages (the colours are still in the data and still used elsewhere, e.g. Settings).
+- Level 1 is global CSS, so it also restyles the Sales Rep and Technician pages someone else is working on (look only, no markup or logic touched). Their Sales tabs are NOT on Level 2.
+- Checked: the CSS was added to the live Dashboard, Competitions and Reporting pages in the browser and looked at (desktop); the new header was run in demo mode at 1200 / 1280 / 1100 / 390px (no page errors, no sideways scroll, links switch tabs). NOT checked: Level 2 on Scorecards, Calendar, Wallet and the Sales queue; phones on live data; dark mode; the D2D and Technician pages.
+
+## 2026-12-15 — Ticker under the live competition
+Per Isaac ("lets add it and ill take things off if needed"): the sliding strip from whyridd.com's Competitions page, under the live competition card on the Sales dashboard and under the live hero on the Competitions page (`compTicker`). Items are the standings already on the page: Inside Sales League, every division's reps with passed revenue and ▲ / ▼; Golden Phone, reps with new revenue; RIDDMAS (Inside Sales), reps with RIDDCOIN earned and pending. No standings = no strip. Hidden from screen readers, pauses on hover, still for reduced-motion.
+- Checked: the strip's look, motion and width at 1280 and 390px in demo mode with sample items. NOT checked: the real items on live data (demo mode has no standings to fill it).

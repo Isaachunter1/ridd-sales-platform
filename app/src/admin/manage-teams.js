@@ -1152,7 +1152,13 @@ function manageTeamsPanel(opts) {
       if (_mtSortCol === 'name') {
         const _rk = new Map();
         const _rank = (r) => { if (!_rk.has(r)) { const pr = (typeof profileForRepName === 'function') ? profileForRepName(r) : null; _rk.set(r, pr && pr.role === 'rep_partner' ? 0 : pr && pr.role === 'rep_team_lead' ? 1 : 2); } return _rk.get(r); };
-        byTeam.forEach((list, t) => { const ix = new Map(list.map((r, i) => [r, i])); list.sort((x, y) => (_rank(x) - _rank(y)) || (ix.get(x) - ix.get(y))); });
+        // Then, inside each of those groups, reps with an ACTIVE FieldRoutes login come before the rest (per Isaac,
+        // Dec 15 2026). Matched on name (word order ignored); a person with several logins counts as active if any is.
+        const _fsig = (n) => String(n || '').toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+        const _frOn = new Set(); (state.frRoster || []).forEach(e => { if (!e || !e.active) return; [e.nickname, e.fname].filter(Boolean).forEach(f => _frOn.add(_fsig(f + ' ' + (e.lname || '')))); });   // nickname and legal first name both count
+        const _fk = new Map();
+        const _frRank = (r) => { if (!_fk.has(r)) _fk.set(r, (_frOn.has(_fsig(r)) || _frOn.has(_fsig(typeof getCanonicalRepName === 'function' ? getCanonicalRepName(r) : r))) ? 0 : 1); return _fk.get(r); };
+        byTeam.forEach((list, t) => { const ix = new Map(list.map((r, i) => [r, i])); list.sort((x, y) => (_rank(x) - _rank(y)) || (_frRank(x) - _frRank(y)) || (ix.get(x) - ix.get(y))); });
       }
       // Empty teams of this rep type still list (a team just made under this
       // tab has nobody on it yet) — unless a search / filter is narrowing.

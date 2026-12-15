@@ -23,7 +23,7 @@
 // └─────────────────────────────────────────────────────────────────────────
 import { job } from '../../../runtime/job.js';
 import { PlaibookMcp, parseAggregateKpis, parseAgentStatsRates, parseListCounts, parseSaleRows, replyCut } from '../functions/plaibookMcp.js';
-import { tvWindows, localParts, BOARD_TZ } from '../functions/tvWindows.js';
+import { tvWindows, localParts, BOARD_TZ, riddtopiaWindow, addDaysIso } from '../functions/tvWindows.js';
 import { pullPlaibookCalls } from '../functions/plaibookCalls.js';
 
 const LIST_CAP = 200;   // rows per drill column per rep per window — Plaibook's `list` returns at most 200; the count beside it is the full number
@@ -157,6 +157,25 @@ export default job('plaibook-close-rates', {
         ...(Array.isArray(row.reps) && row.reps.length ? { reps: Object.fromEntries(row.reps.map(r => [String(r.name || '').trim().toLowerCase(), { name: r.name, sold: r.sold, qualified: r.qualified }])) } : {}) };
     } catch (e) { ctx.log.warn('dept close rate ' + ym + ' skipped: ' + (e && e.message)); }
   }
+
+  // RIDDTOPIA, Inside Sales (per Isaac, Dec 15 2026: "swap riddtopia to a close rate competition just like loyalty is a
+  // save rate competition"): the TEAM close rate over the competition's two weeks, with each rep's sold / qualified,
+  // the same team figure as the months above. Pulled from the first day through the trailing week after it ends
+  // (late-arriving outcomes still land); after that the last pull is carried forward untouched, so the result stays.
+  await ctx.stage('comps');
+  try {
+    const { data: pd } = await supabase.from('app_settings').select('value').eq('key', 'close_rates_dept').maybeSingle();
+    dept.comps = Object.assign({}, (pd && pd.value && pd.value.comps) || {});
+    const { d: ld } = localParts(ctx.now);
+    const today = ly + '-' + String(lm + 1).padStart(2, '0') + '-' + String(ld).padStart(2, '0');
+    const w = riddtopiaWindow(ly);
+    if (today >= w.start && today <= addDaysIso(w.end, 7)) {
+      const through = today < w.end ? today : w.end;
+      const row = (await kpisFor({ start: w.start, end: through }, false))[0] || null;
+      if (row) dept.comps.riddtopia = { start: w.start, end: w.end, through, ...(row.rounded ? { rounded: true } : {}), rate: row.rate, sold: row.sold, qualified: row.qualified,
+        reps: Object.fromEntries((row.reps || []).map(r => [String(r.name || '').trim().toLowerCase(), { name: r.name, sold: r.sold, qualified: r.qualified }])) };
+    }
+  } catch (e) { ctx.log.warn('RIDDTOPIA close rate skipped: ' + (e && e.message)); }
 
   if (ctx.dryRun) {
     await ctx.publish('pay/plaibook-close-rates-dept.json', Buffer.from(JSON.stringify(dept, null, 1)));

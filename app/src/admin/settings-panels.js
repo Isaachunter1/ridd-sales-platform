@@ -188,7 +188,8 @@ function adminCompetitionSchedule() {
     }));
   const table = el('div', { class: 'flex flex-col gap-4' },
     tabs,
-    el('div', { class: 'text-[11px] text-muted-' }, 'Set each comp’s first run + how it repeats; "Starts on" pins the weekday for monthly / quarterly / yearly repeats.'),
+    groupTab === 'Office Staff' ? (typeof officeCompsSettings === 'function' ? officeCompsSettings() : null)
+      : el('div', { class: 'text-[11px] text-muted-' }, 'Set each comp’s first run + how it repeats; "Starts on" pins the weekday for monthly / quarterly / yearly repeats.'),
     groupCard(groupTab));
 
   // ── Month calendar ──
@@ -206,6 +207,17 @@ function adminCompetitionSchedule() {
         if (day >= o.start && day <= o.end) perDay[d - 1].push({ name: cfg.name || c.name, color: colorOf(i), starts: _csIso(day) === _csIso(o.start) });
       }
     });
+  });
+  // Office Staff: the calendar competitions too, on their first-Monday dates (Inside Sales and Loyalty; named apart
+  // only where the two run on different dates).
+  if (groupTab === 'Office Staff' && typeof OFFICE_COMPS !== 'undefined') OFFICE_COMPS.forEach(c => {
+    for (const yr of [cy - 1, cy, cy + 1]) {
+      const a = officeCompDates(c, 'is', yr), b = officeCompDates(c, 'loy', yr), same = officeCompIso(a.start) === officeCompIso(b.start) && officeCompIso(a.end) === officeCompIso(b.end);
+      for (const [D, tag] of (same ? [[a, '']] : [[a, ' \u00b7 Inside Sales'], [b, ' \u00b7 Loyalty']])) for (let d = 1; d <= daysIn; d++) {
+        const day = new Date(cy, cm - 1, d, 12);
+        if (day >= D.start && day <= new Date(D.end.getFullYear(), D.end.getMonth(), D.end.getDate(), 23, 59)) perDay[d - 1].push({ name: c.n + tag, color: c.color, starts: _csIso(day) === officeCompIso(D.start) });
+      }
+    }
   });
   const cells = [];
   for (let k = 0; k < first.getDay(); k++) cells.push(el('div', { class: 'p-1', style: { minHeight: '64px', background: 'var(--card-2)', opacity: '.5' } }));
@@ -230,10 +242,112 @@ function adminCompetitionSchedule() {
 
   return el('div', { class: 'flex flex-col gap-4' },
     el('h2', { class: 'text-lg font-bold' }, 'Competitions'),
-    table, calendar,
-    // The Office Staff competitions' own settings sit under the Office Staff tab only (per Isaac, Dec 10: they were showing under Sales Reps too).
-    groupTab === 'Office Staff' && typeof riddtopiaTiersEditor === 'function' ? riddtopiaTiersEditor() : null,
-    groupTab === 'Office Staff' && typeof riddmasDaysEditor === 'function' ? riddmasDaysEditor() : null);
+    table, calendar);   // the RIDDTOPIA tiers and RIDDMAS days editors now open inside their rows of the Office Staff calendar (Dec 15 2026)
+}
+
+// ── Settings → Competitions → Office Staff (per Isaac, Dec 15 2026) ─────────────────────────────────────────────
+// "clean up the competitions tab for office staff ... You have the dates, first monday of the months ... wire that in
+// here ... and build out tables for all the competitions ... for loyalty and inside sales."
+// One calendar table for the year, dated by the same rule the Competitions page uses (officeCompDates: every
+// competition starts the first Monday of its month), and each row opens that competition's rules as a table with
+// Inside Sales beside Loyalty. Everything shown is read from OFFICE_COMPS and the saved RIDDTOPIA tiers / RIDDMAS
+// days; no rule, prize or date is decided here. The two editors that already existed open inside their own rows.
+function officeCompsSettings() {
+  if (typeof OFFICE_COMPS === 'undefined') return null;
+  const now = new Date(), NOWY = now.getFullYear();
+  const Y = [NOWY, NOWY + 1].includes(Number(state._ocSetYear)) ? Number(state._ocSetYear) : NOWY;
+  const fD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const span = (D) => fD(D.start) + ' – ' + fD(D.end);
+  const eod = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+  const rows = OFFICE_COMPS.map(c => ({ c, is: officeCompDates(c, 'is', Y), loy: officeCompDates(c, 'loy', Y) })).sort((a, b) => a.is.start - b.is.start);
+  const isLive = (r) => [r.is, r.loy].some(D => D.start <= now && now <= eod(D.end));
+  let open = state._ocSetOpen;
+  if (open === undefined) { const d = rows.find(isLive) || rows.find(r => r.is.start > now) || null; open = d ? d.c.k : ''; }
+  const lenOf = (c) => c.months ? c.months + ' months' : c.days ? c.days + ' working days' : c.weeks + (c.weeks === 1 ? ' week' : ' weeks');
+  const finalOf = (D) => new Date(D.end.getFullYear(), D.end.getMonth(), D.end.getDate() + OFFICE_COMP_TRAIL_DAYS);
+  const muted = { color: 'var(--text-muted)' };
+  const th = (t, st) => el('th', { class: 'text-left px-3 py-2 text-[9px] uppercase tracking-wider font-semibold text-muted- whitespace-nowrap', style: st || {} }, t);
+  const td = (t, cls, st) => el('td', { class: 'px-3 py-1.5 align-top ' + (cls || ''), style: st || {} }, t == null ? '' : t);
+  const tbl = (heads, body, minW) => el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: (minW || 520) + 'px' } },
+    el('thead', {}, el('tr', {}, ...heads.map(h => Array.isArray(h) ? th(h[0], h[1]) : th(h)))),
+    el('tbody', {}, ...body.map(cells => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...cells)))));
+  const cap = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1', style: muted }, t);
+  const zip = (a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i] == null ? '' : a[i], b[i] == null ? '' : b[i]]);
+  const rc = (t) => td(t, 'tabular-nums whitespace-nowrap font-semibold');
+  const half = { width: '50%' };
+  const prizeRows = (pz, note) => (pz || []).map(([a, b]) => [td(a), rc(b + (note ? ' ' + note : ''))]);
+  const editBtn = (key, label) => el('button', { class: 'text-[11px] font-semibold rounded-lg border px-2.5 py-1 mt-3', style: { borderColor: 'var(--border-2)' },
+    onclick: () => { state._ocSetEdit = state._ocSetEdit === key ? '' : key; mountApp(); } }, state._ocSetEdit === key ? 'Done' : label);
+  const detail = (r) => {
+    const c = r.c, R = c.rules || {}, out = [];
+    const isR = [...(R.both || []), ...(R.is || [])], loyR = [...(R.both || []), ...(R.loy || [])];
+    if (c.k === 'riddmas') {
+      const split = (l) => String(l).split(' · ');
+      const a = (typeof riddmasRuleLines === 'function' ? riddmasRuleLines(Y) : (R.is || [])).map(split), b = (typeof riddmasLoyRuleLines === 'function' ? riddmasLoyRuleLines(Y) : (R.loy || [])).map(split);
+      out.push(tbl(['Day', 'Inside Sales', 'Pays', 'Loyalty', 'Pays'], zip(a, b).map(([x, y], i) => [td(String(i + 1), 'tabular-nums font-semibold', { width: '48px' }), td(x[1] || ''), rc(x[2] || ''), td(y[1] || ''), rc(y[2] || '')]), 640));
+      out.push(editBtn('riddmas', 'Edit days'));
+      if (state._ocSetEdit === 'riddmas' && typeof riddmasDaysEditor === 'function') out.push(el('div', { class: 'mt-3' }, riddmasDaysEditor()));
+      return out;
+    }
+    if (c.k === 'riddtopia') {
+      const rcOf = (n) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' RC';
+      const a = riddtopiaTiers('is', { from: officeCompIso(r.is.start), to: officeCompIso(r.is.end) }), b = riddtopiaTiers('loy');
+      out.push(tbl(['Tier', 'Inside Sales · team close rate', 'Each rep', 'Loyalty · team save %', 'Each rep'],
+        zip(a, b).map(([x, y], i) => [td(String(i + 1), 'tabular-nums font-semibold', { width: '48px' }),
+          td(x ? x.need + '%' : '', 'tabular-nums'), rc(x ? rcOf(x.rc) : ''),
+          td(y ? y.need + '%' : '', 'tabular-nums'), rc(y ? rcOf(y.rc) : '')]), 640));
+      if (isR.length || loyR.length) out.push(cap('Rules'), tbl([['Inside Sales', half], ['Loyalty', half]], zip(isR, loyR).map(([x, y]) => [td(x), td(y)])));
+      out.push(editBtn('riddtopia', 'Edit tiers'));
+      if (state._ocSetEdit === 'riddtopia' && typeof riddtopiaTiersEditor === 'function') out.push(el('div', { class: 'mt-3' }, riddtopiaTiersEditor()));
+      return out;
+    }
+    if (c.k === 'lasriddas') {
+      const parse = (l) => { const m = /^(.*):\s*(\d+(?:\.\d+)?x)$/.exec(String(l)); return m ? [m[1], m[2]] : [String(l), '']; };
+      const a = (R.is || []).map(parse), b = (R.loy || []).map(parse);
+      out.push(tbl(['Inside Sales · hit on the week', 'Pays', 'Loyalty · hit on the week', 'Pays'], zip(a, b).map(([x, y]) => [td(x[0] || ''), rc(x[1] || ''), td(y[0] || ''), rc(y[1] || '')]), 640));
+      if ((R.both || []).length) out.push(cap('Rules'), tbl(['Both teams'], R.both.map(x => [td(x)])));
+      out.push(cap('Prize'), tbl(['', 'Both teams'], prizeRows(c.prizes, c.prizeNote)));
+      return out;
+    }
+    if (c.bracket) { isR.unshift('Seed round the week of ' + fD(r.is.seed) + '.'); loyR.unshift('Seed round the week of ' + fD(r.loy.seed) + '.'); isR.push('Bracket sized to the active reps.'); loyR.push('Bracket sized to the active reps.'); }
+    if (isR.length || loyR.length) out.push(tbl([['Inside Sales', half], ['Loyalty', half]], zip(isR, loyR).map(([x, y]) => [td(x), td(y)])));
+    if (Array.isArray(c.prizes)) { if (c.prizes.length) out.push(cap('Prizes'), tbl(['', 'Both teams'], prizeRows(c.prizes, c.prizeNote))); }
+    else if (c.prizes) { const a = c.prizes.is || [], b = c.prizes.loy || []; out.push(cap('Prizes'), tbl(['', 'Inside Sales', 'Loyalty'], zip(a, b).map(([x, y]) => [td((x && x[0]) || (y && y[0]) || ''), rc((x && x[1]) || ''), rc((y && y[1]) || '')]))); }
+    return out;
+  };
+  const chev = (k) => el('span', { class: 'inline-block text-[10px] mr-2', style: muted }, open === k ? '▾' : '▸');
+  const dot = (color) => el('span', { class: 'inline-block mr-2 align-middle', style: { width: '9px', height: '9px', borderRadius: '50%', background: color } });
+  const livePill = () => el('span', { class: 'ml-2 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(61,122,102,.16)', color: '#5F6C5B' } }, 'Live');
+  const rowTr = (k, cells) => el('tr', { class: 'border-t cursor-pointer', style: { borderColor: 'var(--border)' }, onclick: () => { state._ocSetOpen = open === k ? '' : k; state._ocSetEdit = ''; mountApp(); } }, ...cells);
+  const detailTr = (kids) => el('tr', {}, el('td', { colspan: '5', class: 'px-4 pb-4 pt-1', style: { background: 'var(--card-2)' } }, ...kids.filter(Boolean)));
+  const body = [];
+  rows.forEach(r => {
+    const c = r.c, same = officeCompIso(r.is.start) === officeCompIso(r.loy.start) && officeCompIso(r.is.end) === officeCompIso(r.loy.end);
+    body.push(rowTr(c.k, [
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, chev(c.k), dot(c.color), c.n, isLive(r) ? livePill() : null),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums' }, span(r.is)),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: same ? muted : {} }, same ? 'same' : span(r.loy)),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, lenOf(c)),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: muted }, same ? fD(finalOf(r.is)) : fD(finalOf(r.is)) + ' / ' + fD(finalOf(r.loy)))]));
+    if (open === c.k) body.push(detailTr(detail(r)));
+  });
+  const A = typeof OFFICE_COMP_ANNUAL !== 'undefined' ? OFFICE_COMP_ANNUAL : null;
+  if (A) {
+    body.push(rowTr('annual', [
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, chev('annual'), dot(A.is.color), 'ANNUAL PRIZE'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, A.is.n),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, A.loy.n),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, 'All year'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014')]));
+    if (open === 'annual') body.push(detailTr([tbl([[A.is.n, half], [A.loy.n, half]], zip([A.is.blurb, ...A.is.rules], [A.loy.blurb, ...A.loy.rules]).map(([x, y]) => [td(x), td(y)]))]));
+  }
+  const yearSeg = el('div', { class: 'inline-flex rounded-lg border overflow-hidden ml-auto', style: { borderColor: 'var(--border-2)' } },
+    ...[NOWY, NOWY + 1].map(y => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold transition', style: y === Y ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._ocSetYear = y; state._ocSetOpen = undefined; mountApp(); } }, String(y))));
+  return el('div', { class: 'card overflow-hidden' },
+    el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Office Staff calendar'), yearSeg),
+    el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '640px' } },
+      el('thead', {}, el('tr', {}, th('Competition'), th('Inside Sales'), th('Loyalty'), th('Length'), th('Final after trailing week'))),
+      el('tbody', {}, ...body))));
 }
 
 function adminSlack() {

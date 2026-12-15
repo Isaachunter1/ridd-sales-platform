@@ -1151,6 +1151,25 @@ function _mountAppRender() {
   const _extLink = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' };
   if (_extLink && _extLink.url) navItems.push(['__whyridd', _extLink.label || _extLink.url, svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')]);
 
+  // One "is this entry the open one" and one "go there", shared by the dropdown menu and the top bar's row of links.
+  const navActive = (k) => k === 'inside_sales' ? ((INSIDE_SALES_TAB_KEYS.has(state.view) && state.view !== 'competitions') || state.view === 'all_dashboard')
+    : k === 'd2d_group' ? D2D_SALES_TAB_KEYS.has(state.view)
+    : k === 'loyalty_group' ? LOYALTY_TAB_KEYS.has(state.view)
+    : k === 'nrla' ? (state.view === 'nrla' || state.view === 'competitions')
+    : state.view === k;
+  const navGo = (k) => {
+    if (k === '__whyridd') { window.open(_extLink.url, '_blank', 'noopener'); return; }
+    const target = k === 'inside_sales'
+      ? (isAuditor ? 'sales' : (INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) ? state._lastIsTab : 'dashboard'))
+      : k === 'd2d_group'
+        ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
+        : k === 'loyalty_group'
+          ? (LOYALTY_TAB_KEYS.has(state._lastLoyaltyTab) ? state._lastLoyaltyTab : 'loyalty_renewals')
+          : k;
+    state.view = target;
+    history.replaceState(null, '', VIEW_TO_HASH[target] || '#' + target);
+    mountApp();
+  };
   // ── Nav dropdown menu (anchored to the grid icon) ──
   const navMenu = el('div', {
     class: 'nav-menu card',
@@ -1176,10 +1195,7 @@ function _mountAppRender() {
     ),
     // Nav items
     ...navItems.map(([k, label, icon]) => {
-      const active = k === 'inside_sales' ? (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard')
-        : k === 'd2d_group' ? D2D_SALES_TAB_KEYS.has(state.view)
-        : k === 'loyalty_group' ? LOYALTY_TAB_KEYS.has(state.view)
-        : state.view === k;
+      const active = navActive(k);
       return el('button', {
         class: 'w-full flex items-center gap-3 px-2.5 py-1 rounded-lg text-[11px] font-medium transition',
         style: active
@@ -1187,19 +1203,7 @@ function _mountAppRender() {
           : { color: 'var(--text)' },
         onmouseenter: (e) => { if (!active) e.currentTarget.style.background = 'var(--card-2)'; },
         onmouseleave: (e) => { if (!active) e.currentTarget.style.background = 'transparent'; },
-        onclick: () => {
-          if (k === '__whyridd') { window.open(_extLink.url, '_blank', 'noopener'); return; }
-          const target = k === 'inside_sales'
-            ? (isAuditor ? 'sales' : (INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) ? state._lastIsTab : 'dashboard'))
-            : k === 'd2d_group'
-              ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
-              : k === 'loyalty_group'
-                ? (LOYALTY_TAB_KEYS.has(state._lastLoyaltyTab) ? state._lastLoyaltyTab : 'loyalty_renewals')
-                : k;
-          state.view = target;
-          history.replaceState(null, '', VIEW_TO_HASH[target] || '#' + target);
-          mountApp();
-        },
+        onclick: () => navGo(k),
       }, icon, el('span', {}, label));
     }),
     // Footer: current user + sign out
@@ -1303,13 +1307,26 @@ function _mountAppRender() {
   },
    el('div', { class: 'flex items-center justify-between gap-3 w-full max-w-[1600px] mx-auto' },
     el('div', { class: 'flex items-center gap-3 relative min-w-0' },
-      gridBtn,
+      // THE SHARED TOP BAR (per Isaac, Dec 15 2026 — whyridd.com's header): on a desktop the wordmark and the tabs as a
+      // row of mono links, the open one in ink. A phone keeps the menu button and the page title (rm-phone).
+      el('span', { class: 'rm-phone inline-flex' }, gridBtn),
       navMenu,
-      el('h1', { class: 'hb-topbar-title font-display' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
+      el('button', { class: 'rm-desk items-center', title: 'Home', style: { background: 'transparent', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text)' }, onclick: () => { if (navItems[0]) navGo(navItems[0][0]); } }, riddmadeWordmark(124)),
+      el('nav', { class: 'rm-desk rm-nav', style: { marginLeft: '14px' } }, ...navItems.flatMap(([k, label], i) => [i ? el('i', {}, '|') : null,
+        // The link out to whyridd.com reads "Market" here and opens its Market page: the wordmark beside it already says RIDDMADE.
+        (k === '__whyridd' && _extLink.url === 'https://whyridd.com') ? el('button', { title: 'whyridd.com', onclick: () => window.open('https://whyridd.com/market', '_blank', 'noopener') }, 'Market')
+          : el('button', { class: navActive(k) ? 'on' : '', onclick: () => navGo(k) }, label)]).filter(Boolean)),
+      el('h1', { class: 'hb-topbar-title font-display rm-phone' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
     ),
     // (Top-bar customer search retired — the Sales tab has its own search row, per Isaac.)
     el('div', { class: 'flex-1' }),
     el('div', { class: 'flex items-center gap-2' },
+      // Balance and Account, as on whyridd.com's header (desktop). The balance is the user's own RIDDCOIN, shown only
+      // once the ledger has loaded; before that the link just says Wallet. Both open what the app already has.
+      el('div', { class: 'rm-desk rm-right', style: { marginRight: '10px' } },
+        (INSIDE_SALES_TABS.some(([k]) => k === 'wallet') && (isAdmin || isOfficeStaff)) ? el('button', { title: 'Your RIDDCOIN wallet', onclick: () => { state.view = 'wallet'; history.replaceState(null, '', VIEW_TO_HASH.wallet || '#wallet'); mountApp(); } },
+          (state._rcLoadedAt && typeof _rcBalanceOf === 'function') ? 'Balance \u00ae' + Math.round(_rcBalanceOf(state.profile.id)).toLocaleString('en-US') : 'Wallet') : null,
+        el('button', { title: state.profile.full_name || '', onclick: () => { if (isAdmin || canOpenSettings()) { state.view = 'admin'; history.replaceState(null, '', VIEW_TO_HASH['admin'] || '#admin'); mountApp(); } else openMySettingsModal(); } }, 'Account')),
       syncStamp,
       // (📣 Feedback · ✏️ Edit layout · 📺 TV · theme now live under the
       // ⚙ gear menu — the icon row was getting messy, per Isaac.)
@@ -1422,6 +1439,8 @@ function _mountAppRender() {
   // container, which silently breaks every position: sticky inside it
   // (the Pricing quote stuck to <main>'s top instead of the viewport).
   const main = el('main', { class: 'flex-1 overflow-x-clip- pt-[76px] px-4 sm:px-6' });
+  // Level 2 of the RIDDMADE surface (no boxes; see the end of app.css) on the Sales tab and Competitions (per Isaac, Dec 15 2026).
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard' || state.view === 'nrla' || state.view === 'competitions') main.setAttribute('data-skin', 'l2');
   // Apple-feel: crossfade + rise ONLY when the view actually changes —
   // in-place re-renders (filters, toggles) stay instant and steady.
   const _viewChanged = state._lastAnimView !== state.view;
