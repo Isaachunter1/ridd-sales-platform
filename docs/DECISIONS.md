@@ -3990,3 +3990,8 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 
 ## 2026-12-15 — Save-entry check leaves out Delinquent Account (Collections)
 - Per Isaac: "delinquent accounts is a trigger rule inside of field routes so that one probably supercedes anything else". A plan whose FieldRoutes reason is "Delinquent Account (Collections)" is not flagged against its save entry: the trigger sets it, nobody keyed it. In the Dec 15 RevHawk count that was roughly 20 of the 76 differing cancels.
+
+## 2026-12-15 — "Renewed, old plan still active" ignores a renewal that was deleted in FieldRoutes
+- Per Isaac, on #129602: FieldRoutes shows one plan (134024). The task named a renewal, sub 169590. RevHawk still holds 169590 for that customer: Pest 4, added 6/12/2026, Active, "No Appointment", no completed service, no appointment on it, row not updated since 6/26/2026. It is a plan deleted in FieldRoutes that the feed never dropped.
+- The task now skips a renewal sold 60 or more days ago with no completed service, no pending initial and no visit booked. A renewal that is real has a service or a visit by then.
+- Not changed: the deleted plan is still in the data as Active, so it still counts wherever active subscriptions are counted. RevHawk does not remove a subscription deleted in FieldRoutes; how many there are has not been measured.

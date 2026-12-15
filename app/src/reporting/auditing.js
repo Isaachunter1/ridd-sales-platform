@@ -1317,6 +1317,12 @@ function auditSubTasks() {
     for (const c of lives.values()) {
       if (!c.firstRenewal || c.firstRenewal.at > cutoff || !isActive(c.firstRenewal.row)) continue;
       const ren = c.firstRenewal.row, renIso = String(ren.sold_date || '').slice(0, 10);
+      // The "new plan" has to be real (per Isaac, Dec 15 2026, on #129602: FieldRoutes shows one plan; the renewal the app
+      // named, sub 169590, was added 6/12/2026 and is not on the customer card. RevHawk still carries it as Active,
+      // untouched since June: a plan deleted in FieldRoutes that the data feed never dropped). A renewal sold 60 or
+      // more days ago with no service ever completed, no initial pending and no visit booked is read as one of those,
+      // and nothing is flagged against it.
+      if ((Date.now() - c.firstRenewal.at) / 86400000 >= 60 && !(Number(ren.subscription_completed_services) > 0) && !/completed|pending/i.test(String(ren.initial_status || '')) && !ren.initial_serviced_date && !ren.next_appt_date && !ren.next_appointment_date) continue;
       for (const r of c.subs) {
         if (r === ren || !isActive(r) || reportingSourceClass(r.subscription_source) === 'renewal') continue;
         if (String(r.sold_date || '').slice(0, 10) >= renIso || fam(r.subscription) !== fam(ren.subscription)) continue;
