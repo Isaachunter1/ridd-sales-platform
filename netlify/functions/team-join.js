@@ -9,7 +9,8 @@
 //
 // POST /api/team-join
 //   { action: 'check', token }                               → 200 { ok, manager, team }
-//   { action: 'join',  token, full_name, email, phone?, password } → 200 { ok: true }
+//   { action: 'join',  token, full_name, email, phone?, password, confirm_new? } → 200 { ok: true }
+//   409 { confirm_name: true, error }  ← same full name already on that team; resend with confirm_new: true
 //   4xx { error }
 //
 // The team itself is written by the app, not here: the sign-up lands in
@@ -61,6 +62,27 @@ exports.handler = async (event) => {
       const { data: phones, error: phErr } = await admin.from('profiles').select('phone').not('phone', 'is', null).limit(5000);
       if (phErr) return json(500, { error: 'Lookup failed: ' + phErr.message });
       if ((phones || []).some(r => digits(r.phone) === digits(phone))) return json(409, { error: 'An account already uses that phone number. Sign in instead, or use Forgot password.' });
+    }
+
+    // "Is this you?" (per Isaac, Dec 15 2026): the same full name is already on this partner's team, either from an
+    // earlier sign-up through a link or in Manage Teams. The person confirms they are someone else before a second
+    // account is made. Nothing about the other account is sent back.
+    if (body.confirm_new !== true) {
+      const sig = (n) => String(n || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
+      const mine = sig(full_name);
+      let same = false;
+      const { data: prior } = await admin.from('manager_invite_signups').select('full_name').eq('team', link.team).limit(2000);
+      if ((prior || []).some(r => sig(r.full_name) === mine)) same = true;
+      if (!same) {
+        const { data: cfg } = await admin.from('indicator_config').select('rep_teams').eq('id', 1).maybeSingle();
+        const byYear = (cfg && cfg.rep_teams) || {};
+        const y = new Date().getFullYear();
+        for (const yr of [String(y), String(y + 1)]) {
+          const m = byYear[yr];
+          if (m && typeof m === 'object' && Object.keys(m).some(n => m[n] === link.team && sig(n) === mine)) { same = true; break; }
+        }
+      }
+      if (same) return json(409, { confirm_name: true, error: full_name + ' is already on Team ' + link.team + '. Is this you?' });
     }
 
     const initials = full_name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
