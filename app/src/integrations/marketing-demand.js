@@ -292,17 +292,24 @@ function mktgLeadFlowTask(opts) {
 // Google Local Services report a count; the rest read "no platform count"), what Pest AI (GoHighLevel) holds, the
 // difference and the share captured, then the new sales FieldRoutes has for the channel and Lead → Booked (new sales ÷
 // Pest AI leads, on the Dashboard's own lead and sale counts). The capture figures are the Auditing task's, unchanged.
-function mktgLeadFlowCard() {
-  const y = _mktgYearSel();
+// It follows the period picked at the top of the Dashboard (per Isaac, Dec 15 2026: "lead flow table should follow the
+// same date range filter on the top of the marketing table, not just default to ytd"): one month, or the months of a
+// range. Platform counts come by whole month, so a range cut off mid-month (the "same stretch" of a prior year) shows
+// the platform's whole last month against Pest AI leads up to the cut-off day.
+function mktgLeadFlowCard(ym, RNG, cur) {
+  const _per = ym ? { year: RNG ? RNG.year : Number(String(ym).slice(0, 4)), first: RNG ? 0 : Number(String(ym).slice(5, 7)) - 1, last: RNG ? RNG.last : Number(String(ym).slice(5, 7)) - 1, cap: RNG ? (RNG.cap || 0) : 0,
+    label: RNG ? (RNG.label || String(RNG.year)) : (typeof _mklLblS === 'function' ? _mklLblS(ym) : ym) } : null;
+  const y = _per ? _per.year : _mktgYearSel();
   if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
   if (typeof ghlLoadLeads === 'function') ghlLoadLeads();
   const G = (typeof ghlLeads === 'function') ? ghlLeads() : null;
   const AP = (typeof adPlatformIndex === 'function') ? adPlatformIndex(y, _mktgBranchList(y).all) : null;
   if (!G) return null;
-  const ghlN = new Map(); for (const l of G.leads) if (l.y === String(y)) ghlN.set(l.prov, (ghlN.get(l.prov) || 0) + 1);
-  const platOf = (pv) => { if (!AP || !AP.has.has(pv)) return null; let t = 0; for (let i = 0; i < 12; i++) t += AP.cell([pv], null, i, 'leads') || 0; return t; };
+  const _inPer = (l) => l.y === String(y) && (!_per || (l.mi >= _per.first && l.mi <= _per.last && !(_per.cap > 0 && l.mi === _per.last && Number(String(l.d).slice(8, 10)) > _per.cap)));
+  const ghlN = new Map(); for (const l of G.leads) if (_inPer(l)) ghlN.set(l.prov, (ghlN.get(l.prov) || 0) + 1);
+  const platOf = (pv) => { if (!AP || !AP.has.has(pv)) return null; let t = 0; for (let i = (_per ? _per.first : 0); i <= (_per ? _per.last : 11); i++) t += AP.cell([pv], null, i, 'leads') || 0; return t; };
   const now = new Date(), last = Number(y) === now.getFullYear() ? now.getMonth() : 11;
-  let CH = {}; try { CH = (typeof mklRange === 'function' ? (mklRange(Number(y), last, 0) || {}).ch : null) || {}; } catch (e) { CH = {}; }
+  let CH = {}; try { CH = (cur && cur.ch) || (typeof mklRange === 'function' ? (mklRange(Number(y), last, 0) || {}).ch : null) || {}; } catch (e) { CH = {}; }
   const shown = (k) => typeof _mkxShown !== 'function' || _mkxShown(k);
   const names = [...new Set([...(AP ? [...AP.has] : []), ...ghlN.keys(), ...Object.keys(CH).filter(k => (CH[k].leads || 0) > 0)])].filter(shown);
   const rows = names.map(pv => { const plat = platOf(pv), g = ghlN.get(pv) || 0, c = CH[pv] || {};
@@ -321,11 +328,11 @@ function mktgLeadFlowCard() {
       td(r.cap == null ? '\u2014' : (r.cap * 100).toFixed(0) + '%', low ? { color: '#DC2626', fontWeight: '800' } : { fontWeight: '700' }),
       td(fmt.int(r.s)), td(r.leads > 0 ? (r.s / r.leads * 100).toFixed(1) + '%' : '\u2014')); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead flow \u00b7 ' + y)),
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y))),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
-      el('thead', {}, el('tr', {}, th('Channel'), th('Platform says', 'Leads the ad platform reports for the year. Only Facebook, Google Ads and Google Local Services report a count'), th('In Pest AI', 'Leads Pest AI (GoHighLevel) holds for the channel this year'),
+      el('thead', {}, el('tr', {}, th('Channel'), th('Platform says', 'Leads the ad platform reports for the period, by whole month. Only Facebook, Google Ads and Google Local Services report a count'), th('In Pest AI', 'Leads Pest AI (GoHighLevel) holds for the channel in the period'),
         th('Difference', 'Pest AI less the platform'), th('Captured', 'Pest AI \u00f7 platform. Red = under ' + (MKTG_FLOW_MIN * 100).toFixed(0) + '%: leads are being lost on the way in'),
-        th('New sales', 'Booked jobs from FieldRoutes for the channel this year (last touch)'), th('Lead \u2192 Booked', 'New sales \u00f7 Pest AI leads, on the Dashboard\u2019s own counts (one lead per person per 30 days)'))),
+        th('New sales', 'Booked jobs from FieldRoutes for the channel in the period (last touch)'), th('Lead \u2192 Booked', 'New sales \u00f7 Pest AI leads, on the Dashboard\u2019s own counts (one lead per person per 30 days)'))),
       el('tbody', {}, ...rows.map(r => line(r.pv, r, false)),
         line('All channels', { plat: T.plat > 0 ? T.plat : null, g: T.g, cap: T.plat > 0 ? T.gp / T.plat : null, leads: T.leads, s: T.s }, true)))));
 }

@@ -4004,3 +4004,6 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 
 ## 2026-12-15 — Auditing: the manage teams button is gone
 - Per Isaac ("we can get rid of the manage teams icon under auditing"). The button on the Auditing filter row is removed; Manage Teams itself is unchanged.
+
+## 2026-12-15 — Lead flow follows the Dashboard period
+- Per Isaac ("lead flow table should follow the same date range filter on the top of the marketing table, not just default to ytd"). The Lead flow card reads the period picked at the top of Marketing → Dashboard: a single month, or the months of a range. Platform counts come by whole month, so a range cut off mid-month shows the platform's whole last month. Not seen on live data.
