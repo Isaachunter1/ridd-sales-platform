@@ -323,7 +323,7 @@ function crmReconciliationChecks(subs) {
     else if (t === 'sales_rep') { if (!crmSourceIs('d2d', src) && !crmSourceIs('termite_upsell', src)) out.source.push(flag(r, 'Sales Rep sale sourced "' + (src || 'blank') + '" \u2014 should be a door-to-door or termite-upsell source')); }
     else if (t === 'office_staff') { if (crmSourceIs('d2d', src) || crmSourceIs('unset', src)) out.source.push(flag(r, 'Office Staff sale left on the default source "' + (src || 'blank') + '"')); }
     // Cancellation
-    const reason = String(r.subscription_cancellation_reason || '').trim();
+    const reason = (typeof reportingSubHasCancel !== 'function' || reportingSubHasCancel(r)) ? String(r.subscription_cancellation_reason || '').trim() : '';   // an Active plan with no cancel date has no reason in force (reportingSubHasCancel)
     if (/sold,?\s*not\s*started/i.test(reason) && initialDone(r)) out.cancel.push(flag(r, 'Sold, Not Started but the initial was completed' + ((Number(r.subscription_completed_services) || 0) > 0 ? ' (' + r.subscription_completed_services + ' service' + (Number(r.subscription_completed_services) === 1 ? '' : 's') + ')' : '')));
     else if (/expired\s*subscription/i.test(reason)) out.cancel.push(flag(r, '"Expired Subscription" is a retired cancel reason'));
     // 3-day ROR is a Sales Rep contract right (per Isaac, Nov 7): an office-staff or technician sale coded ROR — or

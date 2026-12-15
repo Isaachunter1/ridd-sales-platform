@@ -79,7 +79,19 @@ function _reportingExcludedCancelReasonsBuild() {
   if (w && w.reasons && state.reportingSubTab === 'waterfall') for (const k in w.reasons) { if (w.reasons[k]) set.add(k); else set.delete(k); }
   return set;
 }
+// A cancel reason belongs to a subscription that is cancelled (per Isaac, Dec 15 2026, on #108936: "cancellation
+// reasons need to be looked at at the subscription level"). The reason in the data is the subscription's latest
+// cancellation note, and a plan that was cancelled once and then reactivated keeps both that note and its old cancel
+// date: #108936's plan is Active with 25 services and still carried "Sold Not Started (No Initial)" from a note dated
+// Dec 4 2024. RevHawk, Dec 15 2026: 491 Active subscriptions carry an old cancel date and note, and 290 of the 328 rows
+// on "Sold, Not Started, but the initial was completed" were these. So an Active subscription has no reason in force,
+// whatever its history says. With no status on the row, a cancel date decides.
+function reportingSubHasCancel(r) {
+  if (!r) return false; const st = String(r.subscription_status || '').trim();
+  return st ? !/^active$/i.test(st) : !!String(r.subscription_date_canceled || '').trim();
+}
 function reportingCancelReasonOf(r) {
+  if (!reportingSubHasCancel(r)) return 'Unspecified';
   // Tidy for display/grouping too — otherwise "Unspecified." and
   // "Unspecified" chart as two different reasons.
   const raw = String(r.subscription_cancellation_reason || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');

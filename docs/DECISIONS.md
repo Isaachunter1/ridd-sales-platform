@@ -3971,3 +3971,12 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 
 ## 2026-12-15 — Sellify task off the to-do list
 - Per Isaac: "for this sellify ai step, you can get rid of it. We arent using sellify any longer". The "Sellify · set Sold By to Anna Williams" item is no longer raised. Nothing else about Sellify changed (the channel mapping and the spend rule stay).
+
+## 2026-12-15 — An Active subscription has no cancel reason in force
+- Per Isaac, on #108936 in "Sold, Not Started, but the initial was completed": "cancellation reasons need to be looked at at the subscription level". The reason already came from the subscription (its latest cancellation note), but a plan cancelled once and then reactivated keeps that note and its old cancel date. RevHawk, Dec 15: subscription 108985 is Active, with a "Sold Not Started (No Initial)" note dated Dec 4 2024; 491 Active subscriptions carry an old cancel date and note, and 290 of the Sold-Not-Started-with-a-service rows were these (36 are Frozen, the real ones to look at).
+- `reportingSubHasCancel` (reporting/core.js): an Active subscription has no reason; `reportingCancelReasonOf` and the CRM checks use it. The snapshot query in `netlify/functions/revhawk-sync-background.js` blanks the reason for an Active subscription too. Tests: `app/test/cancel-reason-active.test.js` (2).
+- Open: the same 491 Active subscriptions still carry their old cancel DATE in the data. Not changed; any count that treats a cancel date alone as a cancel would include them. To be checked before touching.
+- Open (asked by Isaac, not built): using RevHawk's save entries and the cancellation notes to audit cancel reasons. Tables are there (`RevHawkSave`, `RevHawkRetentionQueueEntry`, `FieldRoutesCancellationNote`, `FieldRoutesNote`).
+
+## 2026-12-15 — A sale's term follows FieldRoutes until it is paid
+- Found in the Dec 15 payroll reconciliation: #186738 was 12 months on the sheet and on the signed contract, 18 months in the app. RevHawk has the subscription (198995) at agreement length 12, last edited 12/14; the app's sale row was written on 12/12 with 18 and never re-read. Same fault as the source and the rep (Dec 14). `netlify/functions/revhawk-sync-background.js`: an unpaid sale tied to that exact subscription now takes FieldRoutes' agreement length when both are real terms (12 months or more). Not run against live data. Needs Isaac: review (`netlify/`) and merge.
