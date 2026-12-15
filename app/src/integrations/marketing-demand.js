@@ -296,6 +296,37 @@ function mktgLeadFlowTask(opts) {
 // same date range filter on the top of the marketing table, not just default to ytd"): one month, or the months of a
 // range. Platform counts come by whole month, so a range cut off mid-month (the "same stretch" of a prior year) shows
 // the platform's whole last month against Pest AI leads up to the cut-off day.
+// Export (per Isaac, Dec 15 2026: "give me a table export button. This is what im going to use to feed pest ai for
+// fixing attribution issues. EVERYTHING should be Source | Office. If no Office is available or we cant tie anything
+// to an office, we should do Source | Unknown"). One row per Source | Office. Pure: chans = the table's channels in
+// order; xs = one office -> channel -> { leads, s } map per month of the period (the Dashboard's own lead and sale
+// counts; a lead's office is the one in its source label, then Pest AI's office tag, then its ZIP); plat(channel) =
+// the platform's total or null when it reports none; platBy(channel, office) = the part tied to that office.
+function mktgLeadFlowExportRows(chans, xs, offices, plat, platBy) {
+  const UNK = 'Unknown', norm = (o) => { const t = String(o || '').trim(); return !t || /^(no branch|unknown|n\/?a)$/i.test(t) ? UNK : t; };
+  const out = [];
+  for (const pv of chans) {
+    const by = new Map(); const get = (o) => by.get(o) || by.set(o, { leads: 0, s: 0, plat: null }).get(o);
+    for (const x of xs) for (const o in (x || {})) { const c = x[o][pv]; if (!c) continue; const g = get(norm(o)); g.leads += c.leads || 0; g.s += c.s || 0; }
+    const pt = plat(pv);
+    if (pt != null) { let tied = 0; for (const o of offices) { const v = platBy(pv, o) || 0; if (v > 0) { get(norm(o)).plat = (get(norm(o)).plat || 0) + v; tied += v; } }
+      const rest = pt - tied; if (rest > 0.5) get(UNK).plat = (get(UNK).plat || 0) + rest;
+      for (const g of by.values()) if (g.plat == null) g.plat = 0; }
+    const keys = [...by.keys()].filter(o => by.get(o).leads || by.get(o).s || by.get(o).plat).sort((a, b) => ((a === UNK) - (b === UNK)) || (by.get(b).leads - by.get(a).leads) || a.localeCompare(b));
+    for (const o of keys) { const g = by.get(o), pl = g.plat == null ? null : Math.round(g.plat);
+      out.push({ key: pv + ' | ' + o, source: pv, office: o, plat: pl, leads: g.leads, diff: pl == null ? null : g.leads - pl, cap: pl > 0 ? g.leads / pl : null, s: g.s, l2b: g.leads > 0 ? g.s / g.leads : null }); }
+  }
+  return out;
+}
+function mktgLeadFlowCsv(rows, label) {
+  if (!rows.length) return toast('Nothing to export', 'warn');
+  const pc = (v) => v == null ? '' : (v * 100).toFixed(1) + '%', n = (v) => v == null ? '' : v;
+  const lines = [['Source | Office', 'Source', 'Office', 'Platform says', 'In Pest AI', 'Difference', 'Captured', 'New sales', 'Lead to Booked'].join(',')]
+    .concat(rows.map(r => [csvEsc(r.key), csvEsc(r.source), csvEsc(r.office), n(r.plat), r.leads, n(r.diff), pc(r.cap), r.s, pc(r.l2b)].join(',')));
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+  const a = el('a', { href: url, download: 'lead-flow-' + String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv' });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
 function mktgLeadFlowCard(ym, RNG, cur) {
   const _per = ym ? { year: RNG ? RNG.year : Number(String(ym).slice(0, 4)), first: RNG ? 0 : Number(String(ym).slice(5, 7)) - 1, last: RNG ? RNG.last : Number(String(ym).slice(5, 7)) - 1, cap: RNG ? (RNG.cap || 0) : 0,
     label: RNG ? (RNG.label || String(RNG.year)) : (typeof _mklLblS === 'function' ? _mklLblS(ym) : ym) } : null;
@@ -328,7 +359,13 @@ function mktgLeadFlowCard(ym, RNG, cur) {
       td(r.cap == null ? '\u2014' : (r.cap * 100).toFixed(0) + '%', low ? { color: '#DC2626', fontWeight: '800' } : { fontWeight: '700' }),
       td(fmt.int(r.s)), td(r.leads > 0 ? (r.s / r.leads * 100).toFixed(1) + '%' : '\u2014')); };
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y))),
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y)), el('span', { class: 'flex-1' }),
+      el('button', { type: 'button', 'data-flow-export': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'One row per Source | Office for this period. A lead or sale that cannot be tied to an office is Source | Unknown',
+        onclick: () => { const f = _per ? _per.first : 0, l = _per ? _per.last : last, cp = _per ? _per.cap : 0, xs = [];
+          for (let i = f; i <= l; i++) { try { const D = typeof mklMonth === 'function' ? mklMonth(y + '-' + String(i + 1).padStart(2, '0'), i === l ? cp : 0) : null; if (D && D.x) xs.push(D.x); } catch (e) {} }
+          const offs = _mktgBranchList(y).all;
+          const pBy = (pv, o) => { if (!AP || !AP.has.has(pv)) return 0; let t = 0; for (let i = f; i <= l; i++) t += AP.cell([pv], [o], i, 'leads') || 0; return t; };
+          mktgLeadFlowCsv(mktgLeadFlowExportRows(rows.map(r => r.pv), xs, offs, platOf, pBy), 'lead flow ' + (_per ? _per.label : y)); } }, '\u2193 Export (CSV)')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
       el('thead', {}, el('tr', {}, th('Channel'), th('Platform says', 'Leads the ad platform reports for the period, by whole month. Only Facebook, Google Ads and Google Local Services report a count'), th('In Pest AI', 'Leads Pest AI (GoHighLevel) holds for the channel in the period'),
         th('Difference', 'Pest AI less the platform'), th('Captured', 'Pest AI \u00f7 platform. Red = under ' + (MKTG_FLOW_MIN * 100).toFixed(0) + '%: leads are being lost on the way in'),

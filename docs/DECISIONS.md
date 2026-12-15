@@ -4034,3 +4034,10 @@ Per Isaac: "they should be held out of pay runs until they are audited." This ch
 - Not held: add-on rows on the same plan, the +service-fee step, sales already paid. No commission amount is changed; a held sale pays the same amount in the run after it is released.
 - Found while wiring this: the renewal gate's note (and its "It is a new sale" button) was built but never placed on the one-page pay run, so a renewal hold or its loading lock showed no reason. It is now shown beside the new note. The renewal hold itself is unchanged.
 - Checked: unit tests (`app/test/sale-change-hold.test.js`), and the pay run in demo mode with made-up sales (2 held of 3; picking a reviewer released one; loading and error lock, missing does not). Not run on live data.
+
+## 2026-12-15 — Lead flow: export by Source | Office
+Per Isaac: "give me a table export button. This is what im going to use to feed pest ai for fixing attribution issues. EVERYTHING should be Source | Office. If no Office is available or we cant tie anything to an office, we should do Source | Unknown."
+- "↓ Export (CSV)" on the Lead flow card (Marketing Dashboard): one row per Source | Office for the period on the page, columns Platform says, In Pest AI, Difference, Captured, New sales, Lead to Booked.
+- A lead's office is the one named in its Pest AI source label, then Pest AI's office tag, then its ZIP. None of those → Source | Unknown. A sale with no branch → Source | Unknown. Platform leads on a campaign not tied to an office → Source | Unknown.
+- The export's "In Pest AI" is the Dashboard's lead count (opportunity level, one per person per 30 days), because that is the count that carries an office. The on-screen "In Pest AI" column is the older contact-level count, so a channel's export rows may not add up to the on-screen figure. Not reconciled; flagged to Isaac.
+- Tests: `app/test/lead-flow-export.test.js` (4). Not run on live data.
