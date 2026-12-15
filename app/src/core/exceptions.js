@@ -164,6 +164,11 @@ function _exceptionFeedItemsRaw(scope) {
     const rec = perfT('exc:crmChecks', () => refMemo('crmChecks', [subs, state.reportingSourceConfig], 300000, () => crmReconciliationChecks(subs)));
     const mk = (tag, label, rows, action) => {
       rows = rows.filter(auditBecameCustomer);   // only customers who have had an initial service (per Isaac, Dec 1)
+      // One list per account for the same fault (per Isaac, Dec 15 2026: #186518 sat in two audit tasks). An Office Staff
+      // sale with no source or Door to Door from this month or last is on the "No source, or Door to Door" task, which
+      // also says what Pest AI shows; it is left off this older Source list so it is fixed and reviewed once.
+      if (tag === 'Source') { try { if (typeof auditSourceCheckItem === 'function') auditSourceCheckItem(); const dup = (typeof auditSourceCheckItem === 'function' && auditSourceCheckItem._wrongIds) || null;
+          if (dup && dup.size) { const n0 = rows.length; rows = rows.filter(r => !dup.has(String(r.subscription_id != null ? r.subscription_id : r.customer_id))); if (rows.length !== n0) label = String(label).replace(/^[\d,]+/, rows.length.toLocaleString()); } } catch (e) { /* keep the list whole */ } }
       if (!rows.length) return;
       const recent = rows.filter(r => r.sold_date && r.sold_date >= d30).length;
       const _idOf = (r) => r.subscription_id != null ? r.subscription_id : r.customer_id;

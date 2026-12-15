@@ -1135,6 +1135,7 @@ function auditSourceCheckItem() {
     _fix: { key: 'fix:pestbooker', rows: pbRows, idOf },
     onClick: np ? () => openPb(pbRows) : null, rvIds: pbRows.map(idOf), rvOpen: (ids) => openPb(pbRows.filter(r => ids.has(idOf(r)))) };
   wrongRows.sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
+  auditSourceCheckItem._wrongIds = new Set(wrongRows.map(r => String(r.subscription_id != null ? r.subscription_id : r.customer_id)));   // read by the CRM fixes · Source list, so an account is on one of the two (core/exceptions.js)
   const nw = wrongRows.length;
   const openW = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('No source or Door to Door on an Office Staff sale \u00b7 this month and last', rs, 'fix:nosource') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 No source / Door to Door', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const wrongItem = { key: 'No source or Door to Door', tag: 'Source check', title: 'No source, or Door to Door, on an Office Staff sale', sev: nw ? 'red' : 'ok', count: nw,

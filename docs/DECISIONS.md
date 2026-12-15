@@ -3957,3 +3957,9 @@ Per Isaac: "extend the renewal revenue pacer bar to include saturday and sunday 
 ## 2026-12-15 — Facebook sales by agency, as a file
 - Isaac exported FieldRoutes' Facebook sales report for 2026 (1,129 rows) and asked for the ROR and Gravitate conversions on it and any not tagged in Pest AI. Read live on Channel metrics · 2026 YTD: Facebook 1,129 new sales (the same count as his report) = Gravitate 903, ROR 39, No agency tag 187. The page could not say which customer is which, so a "↓ Facebook sales by agency (CSV)" link now sits under the agency lines: one row per sale behind New sales, with customer ID, subscription ID, office, rep, sold date, contract value, the agency (the tag on the Pest AI lead the sale links to), whether it has a Pest AI lead at all, that lead's date, source and tag. IDs only; it joins onto the FieldRoutes report by customer ID. Month and range views.
 - Not seen running (bundle, CI check, app tests).
+
+## 2026-12-15 — An account sits on one source task, not two
+- Per Isaac (#186518 was on two audit tasks): an Office Staff sale with no source or Door to Door, sold this month or last, was listed both on "CRM fixes · Source" and on "No source, or Door to Door, on an Office Staff sale". It now stays only on the second, which also says what Pest AI shows; the Source list and its count leave it out. Older sales, and Sales Rep or Technician source faults, stay on the Source list.
+- Other tasks can still list the same account when it has a different fault (for example a wrong source and a missing signed agreement); those are not merged.
+- Also delivered today, not an app change: "Facebook leads and sales by agency 2026.xlsx", read from Channel metrics month by month (sales 1,129 = Gravitate 904 + ROR 39 + no agency tag 186).
+- Not seen running (bundle, CI check, app tests).
