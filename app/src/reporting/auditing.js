@@ -829,7 +829,7 @@ function auditTaskCard(t) {
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold shrink-0' }, 'To do · ' + t.title),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, t.warn)));
   const n = t.rows.length;
-  const open = n ? () => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: n.toLocaleString() + ' ' + (n === 1 ? t.noun : t.noun + 's'), rows: t.rows, formatValue: fmt.usd0 }) : null;
+  const open = n ? () => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: n.toLocaleString() + ' ' + (n === 1 ? t.noun : t.noun + 's'), rows: t.rows, formatValue: fmt.usd0, review: { key: t.title, idOf: (r) => r.subscription_id != null ? r.subscription_id : r.customer_id } }) : null;   // Reviewed by on this table too (per Isaac, Dec 15 2026); same key as the task list's own Review table
   return el('div', { class: 'card overflow-hidden' },
     el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', style: { cursor: open ? 'pointer' : 'default' }, title: open ? 'Click for the accounts' : '', onclick: () => { if (open) open(); } },
       el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: n ? (t.tone === 'check' ? '#A9441F' : '#DC2626') : 'var(--ok)' } }),

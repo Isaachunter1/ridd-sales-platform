@@ -263,9 +263,19 @@ function mkdOpenNoLead(title, rows, fixKey) {
       const s2 = fx ? rvFixState(fx, fxId(d.r)) : null, w2 = !!(s2 && !s2.stale);
       tr.replaceChildren(
         ...(fx ? [el('td', { class: 'px-2 py-1.5 align-top', style: { whiteSpace: 'nowrap' } },
-          el('label', { class: 'inline-flex items-center gap-1.5 ' + (fxCan ? 'cursor-pointer' : ''), title: w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 untick to bring it back' : 'Tick once it is fixed in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.' },
-            el('input', { type: 'checkbox', checked: !!s2, disabled: !fxCan, style: { width: '15px', height: '15px', accentColor: 'var(--accent)' },
-              onchange: (e) => { const me = state.profile || {}; rvSetId(fx, fxId(d.r), e.target.checked, { id: me.id, n: me.full_name || '' }); _ticked = true; draw(); sub(); } })))] : []),
+          // The reviewer's name, not a tick (per Isaac, Dec 15 2026: "add this reviewed by column to every audit task i like
+          // having the name instead of just a checkbox"). Picking a name marks the row exactly as the tick did (greyed,
+          // off the count, back after 2 days if the sync still lists it); "Clear" brings it back.
+          (() => { const tip = w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 pick Clear to bring it back' : 'Pick who fixed it in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.';
+            if (!fxCan) return el('span', { class: 'text-[11px]', title: tip, style: { color: s2 ? 'var(--text)' : 'var(--text-subtle)' } }, s2 ? '\u2713 ' + ((s2.who && s2.who.n) || 'Reviewed') : '\u2014');
+            const me = String((state.profile && state.profile.id) || ''), people = (typeof asReviewers === 'function' ? asReviewers() : []).slice().sort((x, y) => (String(y.id) === me) - (String(x.id) === me));
+            const known = !!(s2 && s2.who && people.some(q => String(q.id) === String(s2.who.id)));
+            return el('select', { class: 'rounded-md border px-1 py-0.5 text-[11px] cursor-pointer', title: tip, style: { borderColor: s2 ? 'var(--ok)' : 'var(--border-2)', background: 'var(--card)', color: s2 ? 'var(--text)' : 'var(--text-muted)', maxWidth: '128px' },
+              onchange: (e) => { const v = e.target.value; if (v === '__keep') return; const q = people.find(x => String(x.id) === String(v));
+                rvSetId(fx, fxId(d.r), !!v, q ? { id: q.id, n: q.full_name } : null); _ticked = true; draw(); sub(); } },
+              el('option', { value: '', selected: !s2 }, s2 ? 'Clear' : 'Reviewed by\u2026'),
+              s2 && !known ? el('option', { value: '__keep', selected: true }, '\u2713 ' + ((s2.who && s2.who.n) || 'Reviewed')) : null,
+              ...people.map(q => el('option', { value: q.id, selected: known && String(s2.who.id) === String(q.id) }, q.full_name))); })())] : []),
         ...view.map(c => { const cellTd = c[0] === 'What to change'
           ? td(w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' ' + fxDay(s2.at) + ' \u00b7 waiting on the sync' : (s2 && s2.stale ? 'Marked fixed ' + fxDay(s2.at) + ' but still showing after the sync \u2014 ' : '') + d.x.fix,
               { whiteSpace: 'normal', width: '34%', minWidth: '220px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#DC2626' })
@@ -285,7 +295,7 @@ function mkdOpenNoLead(title, rows, fixKey) {
       el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
       el('button', { class: 'text-2xl leading-none px-1', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { style: { overflowY: 'auto', overflowX: 'hidden' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, ...(fx ? [th('Fixed')] : []), ...view.map(c => th(c[0])))),
+      el('thead', {}, el('tr', {}, ...(fx ? [th('Reviewed by')] : []), ...view.map(c => th(c[0])))),
       el('tbody', {}, ...data.map(rowEl)))));
   overlay.append(card); document.body.append(overlay);
 }
