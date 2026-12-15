@@ -477,8 +477,9 @@ function mkpProgressCard(year) {
     const line = (name, a, plan, o) => { const used = plan > 0 && hasSpend ? a.spend / plan : null, strong = !!o.strong, fee = !!o.fee;
       const roas = !fee && hasSpend && a.spend > 0 && a.cv > 0 ? a.cv / a.spend : null;
       return el('tr', { class: 'border-t', style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
-        el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold'), title: o.tip || '' }, name,
-          fee ? null : small(int(a.leads || 0) + ' leads' + (a.leads > 0 ? ' · ' + (a.s / a.leads * 100).toFixed(0) + '% Lead → Booked' : '') + (!strong && hasSpend && a.leads > 0 && a.spend > 0 ? ' · ' + usd(a.spend / a.leads) + ' a lead' : ''))),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold'), title: o.tip || '' }, name),
+        // Leads in a column of its own (per Isaac, Dec 15 2026); Lead → Booked and the cost of a lead are on its tooltip.
+        tdp(el('div', { 'data-cm-leads': '1', class: 'font-semibold', title: !fee && a.leads > 0 ? (a.s / a.leads * 100).toFixed(0) + '% Lead → Booked' + (!strong && hasSpend && a.spend > 0 ? ' · ' + usd(a.spend / a.leads) + ' a lead' : '') : '' }, fee ? '—' : int(a.leads || 0))),
         tdp(el('div', { class: 'font-semibold', title: o.year != null ? 'Whole year in the plan: ' + usd(o.year) : '' }, hasSpend && a.spend ? usd(a.spend) : '—'), bar(used),
           small(used != null ? Math.round(used * 100) + '% of ' + usd(plan) + ' plan to date' : 'plan to date ' + usd(plan), used > 1.1 ? '#DC2626' : used != null && used < 0.7 ? '#A9441F' : undefined)),
         tdp(el('div', { class: 'font-semibold' }, fee || !a.cv ? '—' : usd(a.cv)), fee ? null : small(int(a.s || 0) + ' sales' + (a.s && a.cv ? ' · ' + usd(a.cv / a.s) + ' each' : ''))),
@@ -487,8 +488,8 @@ function mkpProgressCard(year) {
         tdp(el('div', { class: 'font-black' }, !fee && hasSpend && a.spend > 0 && a.cv > 0 ? pct(a.spend / a.cv, 1) : '—'), strong ? small('plan ' + pct(P.ratio, 1)) : null)); };
     const table = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
       el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + year + ' through ' + through + ' · plan vs actual')),
-      el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '760px' } },
-        el('thead', {}, el('tr', {}, th('Channel', false, 'Pest AI leads, new sales ÷ leads and spend ÷ leads sit under the name'), th('Spend', false, 'QuickBooks spend booked this year, against the calendar’s dollars for the months gone by; the open month counts by days'),
+      el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '830px' } },
+        el('thead', {}, el('tr', {}, th('Channel', false), th('Leads', false, 'Pest AI leads. Hover a number for new sales ÷ leads and spend ÷ leads'), th('Spend', false, 'QuickBooks spend booked this year, against the calendar’s dollars for the months gone by; the open month counts by days'),
           th('New revenue', false, 'Contract value of the new sales, from FieldRoutes by source (last touch)'),
           th('ROAS · line = ' + _tgt.toFixed(2) + 'x target', false, 'New revenue ÷ spend, on a 0 to ' + _SC.toFixed(0) + 'x scale. The line is the Media Plan target. Green = at or above it, amber = within 20% of it, red = below'),
           th('Cost per job', false, 'Marketing spend ÷ new sales'), th('Marketing spend ÷ revenue', false, 'Marketing spend ÷ new revenue. The plan’s media ratio is ' + pct(C.mediaRatio, 1)))),
