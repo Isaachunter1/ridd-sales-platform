@@ -3835,3 +3835,11 @@ Per Isaac: "all of them in the app now have been reassigned to their teams that 
 
 ## 2026-12-15 — Users table: wider ID column
 Per Isaac: the ID column was cutting off 6-digit FieldRoutes IDs. ID 5% → 7%, taken from Name (18 → 17) and Access Profile (19 → 18). Not checked in a browser.
+
+## 2026-12-15 — Creative Director edits profiles
+Per Isaac: "the creative director can have permission to edit profiles too" · "just not admins but they can edit anyone else".
+- Edit button shows for a Creative Director on every user except admins (Admin, Admin + Sales, Director of Inside Sales) and their own account.
+- Saves go through `admin-set-password` mode `profile` (service key; the role still cannot write the profiles table). Fields: name, initials, photo, phone, user type, rep type, office, FieldRoutes link. Not accepted: pay, goals, commission, close-rate target, login email, password. Active / inactive keeps its own path.
+- They can edit a developer, auditor or another Creative Director, but cannot GIVE the admin, developer, auditor or Creative Director user type (unchanged from create): those types see more than a Creative Director does.
+- Team and tier picks in the editor still save only for admins (team config has one writer).
+- Not tested in a browser or on Netlify.
