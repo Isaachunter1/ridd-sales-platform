@@ -1317,6 +1317,17 @@ function mktgPlanView() {
     const staff = staffTyped > 0 ? staffTyped : staffAvg;
     const overflow = MON.map((_, i) => perRep > 0 && staff > 0 ? Math.max(0, C.subs[i] - staff * perRep) : null);
     const overflowT = perRep > 0 && staff > 0 ? sum(overflow) : null;
+    // Capacity used and Idle reps (per Isaac, Dec 16, from the call center staffing mockup): how much of what the staffed
+    // reps can close the month's sales take (over 100% = the overflow above), and the staffed reps the month does not
+    // need. The year column is the whole year's sales over the whole year's capacity, and the average idle reps a month.
+    const capUsed = MON.map((_, i) => perRep > 0 && staff > 0 ? C.subs[i] / (staff * perRep) : null);
+    const capUsedY = perRep > 0 && staff > 0 ? sum(C.subs) / (staff * perRep * 12) : null;
+    const idleReps = MON.map((_, i) => perRep > 0 && staff > 0 ? Math.max(0, staff - repsNeed[i]) : null);
+    const idleY = perRep > 0 && staff > 0 ? sum(idleReps) / 12 : null;
+    const capTip = 'Sales needed \u00f7 what ' + (staff > 0 ? plain(staff) : '\u2014') + ' staffed reps close in a month. Over 100% means the extra goes to Loyalty. The year column is the whole year.';
+    const idleTip = 'Staffed reps the month does not need (reps to staff \u2212 reps needed). The year column is the average month.';
+    const capF = (v) => v == null || !isFinite(v) ? '\u2014' : el('span', { style: { color: v > 1.0005 ? '#DC2626' : v < 0.6 ? '#A9441F' : undefined, fontWeight: v > 1.0005 ? '800' : undefined } }, Math.round(v * 100) + '%');
+    const idleF = (v) => v == null ? '\u2014' : v >= 0.05 ? plain(Math.round(v * 10) / 10) : '';
     const hires = (() => { if (!(perRep > 0)) return MON.map(() => null); let have = isN;
       return MON.map((_, k) => { let need = 0; for (let i = (k === 0 ? 0 : k + rampM); i <= Math.min(11, k + rampM); i++) need = Math.max(need, Math.min(Math.ceil(repsNeed[i] - 0.05), staff)); const h = Math.max(0, need - have); have += h; return h; }); })();
     const hiresTotal = hires.reduce((a, v) => a + (v || 0), 0);
@@ -1345,6 +1356,8 @@ function mktgPlanView() {
         { indent: true, blank: true, tip: 'Sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. The year column is the peak month.' }),
       ...cgroup('Revenue per rep', null, null, [{ label: '', vals: revPerRep, f: (v) => v == null || !isFinite(v) ? '\u2014' : usd(v), total: revPerRepY }], { indent: true, blank: true, tip: revPerRepTip }),
       ...cgroup('Reps to staff', setBox(staffBox, 'all year'), null, [{ label: '', vals: MON.map(() => staff > 0 ? staff : null), f: (v) => v == null ? '\u2014' : plain(v), total: staff > 0 ? staff : '\u2014' }], { indent: true, blank: true, tip: 'A steady headcount: nobody is hired for one busy month' }),
+      ...cgroup('Capacity used', null, null, [{ label: '', vals: capUsed, f: capF, total: capUsedY != null ? Math.round(capUsedY * 100) + '%' : '\u2014' }], { indent: true, blank: true, tip: capTip }),
+      ...cgroup('Idle reps', null, null, [{ label: '', vals: idleReps, f: idleF, total: idleY != null ? plain(Math.round(idleY * 10) / 10) : '\u2014' }], { indent: true, blank: true, tip: idleTip }),
       ...cgroup('Overflow to Loyalty', null, null, [{ label: 'sales', vals: overflow, f: (v) => v == null ? '\u2014' : v > 0.5 ? int(v) : '', total: overflowT != null ? int(overflowT) : '\u2014' }], { indent: true, blank: true, tip: overTip }),
       ...cgroup('Reps to start', setBox(rampBox, 'wk ramp'), null, [{ label: '', vals: hires, total: perRep > 0 ? '+' + hiresTotal : '\u2014',
           f: (v) => typeof v === 'string' ? v : v == null ? '\u2014' : v > 0 ? el('span', { title: 'Start ' + v + ' rep' + (v === 1 ? '' : 's') + ' this month' + (rampM ? ' to be selling ' + rampM + ' month' + (rampM === 1 ? '' : 's') + ' later' : '') + '. Counted on top of the ' + isN + ' Inside Sales reps active in the app today.', style: { fontWeight: '800', color: '#A9441F' } }, '+' + v) : '' }],
@@ -1471,6 +1484,8 @@ function mktgPlanView() {
             tip: 'Sales needed ÷ ' + (perRep > 0 ? plain(perRep) : '—') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. “hire” = reps who must start that month, on top of the ' + isN + ' Inside Sales reps active in the app today' }),
         trow('Revenue per rep', revPerRepY != null ? usd(revPerRepY) : '\u2014', revPerRep, { sub: true, f: (v) => v == null || !isFinite(v) ? '\u2014' : usd(v), tip: revPerRepTip }),
         trow('Reps to staff', inRow ? sbox(staffBox, 'all year') : (staff > 0 ? plain(staff) : '\u2014'), MON.map(() => staff > 0 ? staff : null), { sub: true, f: (v) => v == null ? '\u2014' : plain(v), tip: 'A steady headcount for the year; nobody is hired for one busy month' }),
+        trow('Capacity used', capUsedY != null ? Math.round(capUsedY * 100) + '%' : '\u2014', capUsed, { sub: true, f: capF, tip: capTip }),
+        trow('Idle reps', idleY != null ? plain(Math.round(idleY * 10) / 10) + ' avg' : '\u2014', idleReps, { sub: true, f: idleF, tip: idleTip }),
         trow('Overflow to Loyalty', overflowT != null ? int(overflowT) + ' sales' : '\u2014', overflow, { sub: true, f: (v) => v == null ? '\u2014' : v > 0.5 ? int(v) : '', tip: overTip }),
         started ? trow('Reps selling', String(Math.max(0, ...repsAct.map(v => v || 0))), repsAct, { sub: true, f: (v) => plain(v), tip: 'Reps with 10 or more sales that month' }) : null]);
       void compUnder; void compsBtn;
