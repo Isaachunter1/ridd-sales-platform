@@ -1185,8 +1185,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
 // metric counts. Admin-only, as the button on the Scorecards tab was. Opens the same editor.
 function _adminScorecardTemplates() {
   const depts = typeof SCORECARD_DEPTS !== 'undefined' ? SCORECARD_DEPTS : [];
-  return el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '520px' } },   // narrow, so a metric sits next to its weight (per Isaac, Dec 15 2026: it "stretched the whole screen")
-    el('h2', { class: 'text-lg font-bold' }, 'Scorecard templates'),   // (the description lines under this and under each department are gone, per Isaac Dec 4)
+  return el('div', { class: 'gap-4', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', alignItems: 'start' } },   // departments side by side at full width (per Isaac, Dec 16 2026: the page only used half the screen); a metric still sits next to its weight because each card is half the page
+    el('h2', { class: 'text-lg font-bold', style: { gridColumn: '1 / -1' } }, 'Scorecard templates'),   // (the description lines under this and under each department are gone, per Isaac Dec 4)
     ...depts.map(d => { const tpl = getScorecardTemplate(d.id) || {}; const ms = Array.isArray(tpl.metrics) ? tpl.metrics : []; const tot = ms.reduce((t, m) => t + (Number(m.weight) || 0), 0);
       return el('div', { class: 'card p-4' },
         el('div', { class: 'flex items-center justify-between gap-3 mb-2' },
@@ -1234,7 +1234,7 @@ function scorecardHowCard() {
       '100 Perfect. 90 to 99 green (Strong). 80 to 89 yellow. 70 to 79 orange. Under 70 red (Intervene). (scorecardBand)'),
     el('div', { class: 'text-[11px] pt-3 border-t', style: { borderColor: 'var(--border)', color: 'var(--text-muted)' } },
       'Anything marked Code is changed in the app’s source, not on this page: ask before changing one, since it moves every score for the months it covers.')) : null;
-  return el('div', { class: 'card p-4' },
+  return el('div', { class: 'card p-4', style: { gridColumn: '1 / -1' } },
     el('button', { class: 'w-full flex items-center justify-between gap-3 text-left', onclick: () => { state._scHowOpen = !open; mountApp(); } },
       el('div', { class: 'text-sm font-bold' }, 'How scorecards are scored'), el('span', { class: 'text-[11px] text-muted-' }, open ? '▲' : '▼')),
     body);
