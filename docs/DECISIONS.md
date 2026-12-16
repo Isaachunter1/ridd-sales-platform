@@ -4057,3 +4057,6 @@ The Marketing Dashboard Lead flow table now lists Pest AI opportunities counted 
 
 ## 2026-12-16 — Renaming a team now carries into Teams led and invite links
 Per Isaac: "we need to be able to let team names be dynamic in case they change names". `renameTeam` (Manage Teams) renamed the team in assignments, colours and exclusions but not in a partner's "Teams led" (so the team dropped out of that partner's reach and links) and not in `manager_invite_links.team` / `manager_invite_signups.team`, which keep the name as text. It now updates all three (database part: admin sessions only, best effort, skips a partner who already has a link under the new name). Troupe → Owners Department was renamed before this existed: its old link still says Troupe (SQL given to Isaac). Not tested in a browser or on live data.
+
+## 2026-12-16 — market_feed.reps team match ignores "Last, First" order
+First run of `20261215d_market_feed_reps_team.sql` gave 0 of 15 partners a team: Manage Teams keeps names as "Last, First", the app account is "First Last". The match now compares the words with commas, dots and order ignored. Run by Isaac in Supabase (second version).

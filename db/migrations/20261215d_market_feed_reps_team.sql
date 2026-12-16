@@ -44,7 +44,9 @@ create or replace view market_feed.reps as
     where c.id = 1
       and y.key in (to_char(now(), 'YYYY'), to_char(now() + interval '1 year', 'YYYY'))
       and nullif(btrim(e.value), '') is not null
-      and lower(regexp_replace(btrim(e.key), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(p.full_name), '\s+', ' ', 'g'))
+      -- Manage Teams keeps "Last, First"; the app account is "First Last": compare the words, ignoring commas, dots and order.
+      and (select string_agg(w, ' ' order by w) from regexp_split_to_table(lower(regexp_replace(e.key, '[.,]', ' ', 'g')), '\s+') w where w <> '')
+        = (select string_agg(w, ' ' order by w) from regexp_split_to_table(lower(regexp_replace(p.full_name, '[.,]', ' ', 'g')), '\s+') w where w <> '')
     order by y.key
     limit 1
   ) t on true;
