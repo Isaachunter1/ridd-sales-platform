@@ -21,6 +21,7 @@
 // │ already reads Mountain (functions/tvWindows.js).
 // └─────────────────────────────────────────────────────────────────────────
 import { localParts, BOARD_TZ } from '../../pay/functions/tvWindows.js';
+import { repKey } from '../../pay/functions/saveRates.js';
 
 export const EOD_DEFAULTS = {
   enabled: false,
@@ -203,10 +204,29 @@ export function buildRepEod({ prof, rosterRow, rawSales, closeTv, renewalSources
   return out;
 }
 
+// ── Loyalty (Dec 16 2026, per Isaac: "both departments get their individual Slack metrics"): a Loyalty rep's own DM —
+// save rate, saves, saved ARR and cancels — from the save job's rows (app_settings.save_rates; the job refreshes every
+// 3 hours, so today's figures can trail a little and the message says when they were pulled).
+export const LOYALTY_ROLES = new Set(['rep_loyalty', 'rep_loyalty_lead']);
+export function saveRateTone(v) {   // the scorecard's zones: under 40 red, 40–50 yellow, 50–60 green, above 60 platinum
+  if (v == null || !Number.isFinite(v)) return null;
+  return v < 40 ? 'red' : v < 50 ? 'yellow' : v <= 60 ? 'green' : 'platinum';
+}
+export function buildLoyaltyEod({ prof, saveRates, now }) {
+  const today = eodWindows(now).today.end, ym = today.slice(0, 7), key = repKey(prof && prof.full_name);
+  const days = (saveRates && saveRates.days) || {};
+  const sumDay = (rec) => rec ? { saves: (rec.si || 0) + (rec.so || 0), arr: (rec.ai || 0) + (rec.ao || 0), cancels: (rec.ci || 0) + (rec.co || 0) } : { saves: 0, arr: 0, cancels: 0 };
+  const T = sumDay(days[today] && days[today][key]);
+  const M = { saves: 0, arr: 0, cancels: 0 };
+  for (const d of Object.keys(days)) if (d.startsWith(ym) && d <= today) { const x = sumDay(days[d][key]); M.saves += x.saves; M.arr += x.arr; M.cancels += x.cancels; }
+  const mo = saveRates && saveRates.months && saveRates.months[ym] && saveRates.months[ym].reps && saveRates.months[ym].reps[key];
+  return { name: prof.full_name, date: today, kind: 'loyalty', today: T, month: Object.assign(M, { rate: mo && mo.rate != null ? mo.rate * 100 : null, rateSaves: mo ? mo.saves : null, rateCancels: mo ? mo.cancels : null }), pulled_at: saveRates && saveRates.pulled_at || null, found: !!(mo || Object.keys(days).some(d => days[d][key])) };
+}
+
 // ── Slack rendering ────────────────────────────────────────────────────────
 const usd = (v) => '$' + Math.round(Number(v) || 0).toLocaleString('en-US');
 const pct1 = (v) => v == null ? '—' : (Math.round(v * 10) / 10) + '%';
-const DOT = { green: '🟢', yellow: '🟡', red: '🔴' };
+const DOT = { green: '🟢', yellow: '🟡', red: '🔴', platinum: '🔵' };
 const fmtInd = (b, v) => v == null ? '—' : b.unit === '$' ? usd(v) : pct1(v);
 
 // The daily DM: the seven scorecard indicators, today and month to date. The dot is the MONTH value against the scorecard band.
@@ -227,8 +247,30 @@ export function renderEodBlocks(m) {
   return { blocks, text };
 }
 
+export function renderLoyaltyBlocks(m) {
+  const first = (m.name || '').split(' ')[0] || 'there';
+  const pretty = new Date(m.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const head = m.today.saves ? `${first} — ${m.today.saves} save${m.today.saves === 1 ? '' : 's'} today` : `${first} — no saves landed today`;
+  const tone = saveRateTone(m.month.rate);
+  const lines = [
+    `${tone ? DOT[tone] : '▫️'} *Save rate*   ${m.month.rate == null ? '—' : pct1(m.month.rate)} this month` + (m.month.rateSaves != null ? ` (${m.month.rateSaves} saved · ${m.month.rateCancels} cancelled)` : ''),
+    `*Saves*   ${m.today.saves} today · ${m.month.saves} month`,
+    `*Saved ARR*   ${usd(m.today.arr)} today · ${usd(m.month.arr)} month`,
+    `*Cancels*   ${m.today.cancels} today · ${m.month.cancels} month`,
+  ];
+  let asOf = '';
+  if (m.pulled_at) { const t = new Date(m.pulled_at); if (!isNaN(t)) asOf = ' · saves as of ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: BOARD_TZ }) + ' Mountain'; }
+  const blocks = [
+    { type: 'header', text: { type: 'plain_text', text: head.slice(0, 150), emoji: true } },
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `${pretty} · your loyalty numbers · dot = save rate zone (red under 40, yellow 40–50, green 50–60, blue above 60)${asOf}` }] },
+    { type: 'section', text: { type: 'mrkdwn', text: m.found ? lines.join('\n') : '_No saves or cancels matched to you yet this month._' } },
+  ];
+  return { blocks, text: head + ' · save rate ' + (m.month.rate == null ? '—' : pct1(m.month.rate)) };
+}
+
 // Team roll-up for the optional channel post: one line per rep (month indicators), most new sales today first.
-export function renderTeamBlocks(all, dateIso) {
+// Loyalty reps get their own section when `loyalty` is given.
+export function renderTeamBlocks(all, dateIso, loyalty) {
   const pretty = new Date(dateIso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
   const sorted = all.slice().sort((a, b) => b.windows.today.ind.n - a.windows.today.ind.n);
   const tot = sorted.reduce((a, m) => a + m.windows.today.ind.n, 0);
@@ -238,5 +280,7 @@ export function renderTeamBlocks(all, dateIso) {
     { type: 'header', text: { type: 'plain_text', text: `📊 Daily indicators — ${tot} new sale${tot === 1 ? '' : 's'}`, emoji: true } },
     { type: 'context', elements: [{ type: 'mrkdwn', text: `${pretty} · Inside Sales & Loyalty · month to date against the scorecard bands` }] },
     { type: 'section', text: { type: 'mrkdwn', text: sorted.map(line).join('\n') || '_No sellers with a Slack ID._' } },
+    ...((loyalty && loyalty.length) ? [
+      { type: 'section', text: { type: 'mrkdwn', text: '*Loyalty*\n' + loyalty.slice().sort((a, b) => b.today.saves - a.today.saves).map(m => { const t = saveRateTone(m.month.rate); return `*${m.name}* — ${m.today.saves} save${m.today.saves === 1 ? '' : 's'} today · ${t ? DOT[t] : '▫️'} save rate ${m.month.rate == null ? '—' : pct1(m.month.rate)} · saved ARR ${usd(m.month.arr)}`; }).join('\n') } }] : []),
   ] };
 }

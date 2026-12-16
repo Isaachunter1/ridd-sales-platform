@@ -2454,11 +2454,12 @@ function slackTypesCard() {
       el('span', { style: { position: 'absolute', top: '2px', left: on ? '18px' : '2px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.3)', transition: 'left .12s' } })));
   const row = (label, control, tip) => el('div', { class: 'flex items-center justify-between gap-3 py-1.5 border-t', style: { borderColor: 'var(--border)' }, title: tip || '' },
     el('div', { class: 'text-sm font-semibold' }, label), control);
-  const on = [['office', 'Inside Sales'], ['d2d', 'D2D'], ['tech', 'Technicians']].filter(([k]) => SL[k] !== false && !(k !== 'office' && SL[k] !== true)).map(([, l]) => l).join(' · ') || 'off';
+  const on = [['office', 'Inside Sales'], ['loyalty', 'Loyalty'], ['d2d', 'D2D'], ['tech', 'Technicians']].filter(([k]) => SL[k] !== false && !((k === 'd2d' || k === 'tech') && SL[k] !== true)).map(([, l]) => l).join(' · ') || 'off';
   return el('div', { class: 'card p-4' },
-    el('div', { class: 'flex items-center justify-between gap-3 mb-1' }, el('div', { class: 'text-sm font-bold' }, 'Slack notifications by rep type'),
+    el('div', { class: 'flex items-center justify-between gap-3 mb-1' }, el('div', { class: 'text-sm font-bold' }, 'Slack notifications by department'),
       el('span', { class: 'text-[10px] font-semibold px-2 py-0.5 rounded-full', style: { background: 'var(--card-2)', color: 'var(--text-muted)' } }, on)),
-    row('Inside Sales', sw(SL.office !== false, () => saveSL('office', !(SL.office !== false))), 'Office staff and loyalty reps can wire a Slack Member ID in ⚙ My Settings and get DMs (audit results, pay stubs and more). Default on.'),
+    row('Inside Sales', sw(SL.office !== false, () => saveSL('office', !(SL.office !== false))), 'Inside Sales and other office staff: a Slack Member ID in ⚙ My Settings gets DMs (daily indicators, audit results, pay stubs and more). Default on.'),
+    row('Loyalty', sw(SL.loyalty !== false, () => saveSL('loyalty', !(SL.loyalty !== false))), 'Loyalty reps get their own daily DM (save rate, saves, saved ARR, cancels) and the same audit and pay DMs. Default on.'),
     row('D2D sales reps', sw(SL.d2d === true, () => saveSL('d2d', !(SL.d2d === true))), 'Sales reps, partners and team leads. Off hides the Slack section from their settings and mutes DMs to them. Default off.'),
     row('Technicians', sw(SL.tech === true, () => saveSL('tech', !(SL.tech === true))), 'All technician roles. Default off.'));
 }

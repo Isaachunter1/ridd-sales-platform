@@ -12,11 +12,12 @@ const isTechRole = (r) => TECH_ROLES.has(r);
 // Defaults per Isaac (Sep 2026): on for office staff, off for D2D + technicians.
 // Admins/auditors always allowed. Stored in pay_settings.slack_types so every
 // signed-in user loads it.
-const SLACK_TYPE_DEFAULTS = { office: true, d2d: false, tech: false };
+const SLACK_TYPE_DEFAULTS = { office: true, loyalty: true, d2d: false, tech: false };   // office = Inside Sales; loyalty split out Dec 16 2026
 function slackTypeOfProfile(p) {
   if (!p) return null;
   if (isTechRole(p.role)) return 'tech';
   if (p.role === 'rep_app_only' || p.role === 'rep_sales' || p.role === 'rep_partner' || p.role === 'rep_team_lead') return 'd2d';
+  if (p.role === 'rep_loyalty' || p.role === 'rep_loyalty_lead') return 'loyalty';
   if (typeof isOfficeStaffProfile === 'function' ? isOfficeStaffProfile(p) : isOfficeStaffRole(p.role)) return 'office';
   return null;
 }

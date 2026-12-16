@@ -1,5 +1,6 @@
 // ┌─ rep-eod ────────────────────────────────────────────────────────────────
-// │ Daily indicators DM (Dec 16 2026, per Isaac; was the Nov 18 end-of-day report): every Inside Sales / Loyalty
+// │ Daily DM (Dec 16 2026, per Isaac; was the Nov 18 end-of-day report). Each department gets its own metrics:
+// │ Loyalty reps get save rate, saves, saved ARR and cancels (save job rows). Every Inside Sales / office
 // │ rep with a Slack ID gets the seven scorecard indicators — Avg initial, Avg recurring, ACV, Multi-year %, Rec
 // │ mix, Signed agreement, Auto Pay % — today and month to date, coloured by the scorecard's own bands. Optional
 // │ team roll-up to a channel webhook.
@@ -13,12 +14,12 @@
 // │ Reads: reporting/indicators/latest.json.gz (rawSales), profiles, calendar_store, sales + sources (signed
 // │ agreement only), fieldroutes_employees, reporting_source_config, app_settings close_rates_tv + pay_settings.
 // │ Sends with SLACK_BOT_TOKEN (chat:write + im:write) to profiles.slack_member_id, falling back to the
-// │ admin-entered slack_user_id. Respects slack_notify = false and pay_settings.slack_types.office.
+// │ admin-entered slack_user_id. Respects slack_notify = false and the per-department switches pay_settings.slack_types.office (Inside Sales) / .loyalty.
 // └─────────────────────────────────────────────────────────────────────────
 import zlib from 'node:zlib';
 import { job } from '../../../runtime/job.js';
 import { localParts, BOARD_TZ } from '../../pay/functions/tvWindows.js';
-import { EOD_DEFAULTS, buildRepEod, renderEodBlocks, renderTeamBlocks, isCompanyHoliday, eodWindows, signedRowsFor } from '../functions/eodReport.js';
+import { EOD_DEFAULTS, LOYALTY_ROLES, buildRepEod, buildLoyaltyEod, renderEodBlocks, renderLoyaltyBlocks, renderTeamBlocks, isCompanyHoliday, eodWindows, signedRowsFor } from '../functions/eodReport.js';
 
 const OFFICE_ROLES = new Set(['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff', 'creative_director']);
 
@@ -47,12 +48,12 @@ export async function loadEodInputs(supabase) {
     supabase.from('profiles').select('id, full_name, role, is_active, fieldroutes_employee_id, annual_revenue_goal, year_goals, slack_member_id, slack_user_id, slack_notify'),
     rosterAll(supabase, 'employee_id, employee_ids, fname, lname, type_label'),
     supabase.from('reporting_source_config').select('source, revenue_class'),
-    supabase.from('app_settings').select('key, value').in('key', ['pay_settings', 'close_rates_tv', 'eod_report_state']),
+    supabase.from('app_settings').select('key, value').in('key', ['pay_settings', 'close_rates_tv', 'eod_report_state', 'save_rates']),
   ]);
   const byKey = Object.fromEntries((settings || []).map(r => [r.key, r.value || {}]));
   const pay = byKey.pay_settings || {};
   const cfg = Object.assign({}, EOD_DEFAULTS, pay.eod_report || {});
-  const slackTypes = Object.assign({ office: true }, pay.slack_types || {});
+  const slackTypes = Object.assign({ office: true, loyalty: true }, pay.slack_types || {});
   const renewalSources = new Set((srcCfg || []).filter(r => r && r.revenue_class === 'renewal').map(r => String(r.source).trim()));
   // Calendar shifts (who works when) and, for the Signed agreement line only, this month's sales + source names.
   let shifts = [];
@@ -73,7 +74,7 @@ export async function loadEodInputs(supabase) {
   const rosterByMaster = new Map((roster || []).map(e => [String(e.employee_id), e]));
   const rosterByAny = new Map(); for (const e of roster || []) for (const x of String(e.employee_ids || e.employee_id || '').split(',')) if (x.trim()) rosterByAny.set(x.trim(), e);
   const rosterFor = (p) => { const id = String(p.fieldroutes_employee_id || '').trim(); return (id && (rosterByMaster.get(id) || rosterByAny.get(id))) || null; };
-  return { shifts, salesMonth, sourceNameById, profiles: profs || [], rosterFor, renewalSources, rawSales, uploadedAt: payload.uploadedAt || null, closeTv: byKey.close_rates_tv || null, cfg, slackTypes, state: byKey.eod_report_state || {} };
+  return { shifts, salesMonth, sourceNameById, profiles: profs || [], rosterFor, renewalSources, rawSales, uploadedAt: payload.uploadedAt || null, closeTv: byKey.close_rates_tv || null, saveRates: byKey.save_rates || null, cfg, slackTypes, state: byKey.eod_report_state || {} };
 }
 
 export default job('rep-eod', {
@@ -85,14 +86,13 @@ export default job('rep-eod', {
   const { supabase, now } = ctx;
   const opt = ctx.params || {};
   const force = String(opt.force || '') === '1', preview = String(opt.preview || '').trim();
-  const { profiles, rosterFor, renewalSources, rawSales, uploadedAt, closeTv, cfg, slackTypes, state, shifts, salesMonth, sourceNameById } = await loadEodInputs(supabase);
+  const { profiles, rosterFor, renewalSources, rawSales, uploadedAt, closeTv, cfg, slackTypes, state, shifts, salesMonth, sourceNameById, saveRates } = await loadEodInputs(supabase);
   const { y, m, d } = localParts(now, BOARD_TZ);
   const todayIso = eodWindows(now).today.end;
   const nowMin = (() => { const f = new Intl.DateTimeFormat('en-US', { timeZone: BOARD_TZ, hour: 'numeric', minute: 'numeric', hour12: false, hourCycle: 'h23' }).formatToParts(now); const g = (t) => Number((f.find(x => x.type === t) || {}).value) || 0; return g('hour') * 60 + g('minute'); })();
 
   if (!preview && !force && !cfg.enabled) return { skipped: 'daily indicators are off (Settings → Notifications)' };
   if (!ctx.env.SLACK_BOT_TOKEN) return { skipped: 'SLACK_BOT_TOKEN not set on the server — nothing sent', configured: false };
-  if (slackTypes.office === false && !preview) return { skipped: 'Slack is off for office reps (Settings → Configurations)' };
 
   // Who gets one: active office-staff roles with a Slack ID who have not opted out — or just the preview target.
   // The latest shift end on the Calendar for this rep today, in minutes after midnight Mountain; null = no shift today.
@@ -100,19 +100,22 @@ export default job('rep-eod', {
   const shiftEnd = (id) => { let end = null; for (const sh of shifts) { if (!sh || sh.rep_id !== id || sh.date !== todayIso) continue; if (isCompanyHoliday(todayIso) && !sh.holiday_ok) continue; const e = hm(sh.end || sh.slot_end || sh.start || sh.slot_start); if (e != null && (end == null || e > end)) end = e; } return end; };
   const doneToday = new Set((state.sent_day === todayIso && Array.isArray(state.sent_ids)) ? state.sent_ids : []);
   const sid = (p) => (p.slack_member_id || p.slack_user_id || '').trim();
-  let targets = profiles.filter(p => p.is_active !== false && OFFICE_ROLES.has(String(p.role)) && sid(p) && p.slack_notify !== false);
+  const isLoy = (p) => LOYALTY_ROLES.has(String(p.role));
+  const deptOn = (p) => isLoy(p) ? slackTypes.loyalty !== false : slackTypes.office !== false;   // per-department switches (Settings → Notifications)
+  let targets = profiles.filter(p => p.is_active !== false && OFFICE_ROLES.has(String(p.role)) && sid(p) && p.slack_notify !== false && (preview || deptOn(p)));
   if (preview) targets = profiles.filter(p => p.id === preview);
   else if (!force) targets = targets.filter(p => { const e = shiftEnd(p.id); return e != null && nowMin >= e && !doneToday.has(p.id); });
   if (!targets.length) return { skipped: preview ? 'preview target has no Slack ID' : force ? 'no office reps with a Slack ID' : 'nobody due: no shift has ended yet today, or everyone with a shift is already sent', uploadedAt };
 
   await ctx.stage('building');
-  const built = targets.map(p => ({ p, m: buildRepEod({ prof: p, rosterRow: rosterFor(p), rawSales, closeTv, renewalSources, now, cfg, signedRows: salesMonth ? signedRowsFor(salesMonth, p.id, sourceNameById, renewalSources) : null }) }));
+  const buildFor = (p) => isLoy(p) ? buildLoyaltyEod({ prof: p, saveRates, now }) : buildRepEod({ prof: p, rosterRow: rosterFor(p), rawSales, closeTv, renewalSources, now, cfg, signedRows: salesMonth ? signedRowsFor(salesMonth, p.id, sourceNameById, renewalSources) : null });
+  const built = targets.map(p => ({ p, m: buildFor(p) }));
 
   await ctx.stage('sending');
   let sent = 0, failed = 0; const errors = []; const sentIds = [];
   for (const { p, m } of built) {
     const to = sid(p); if (!to) { failed++; errors.push(p.full_name + ': no Slack ID'); continue; }
-    const msg = renderEodBlocks(m);
+    const msg = isLoy(p) ? renderLoyaltyBlocks(m) : renderEodBlocks(m);
     if (ctx.dryRun) { ctx.log.info('dry run: would DM ' + p.full_name, { text: msg.text }); sent++; continue; }
     try { await slackPost(ctx.env.SLACK_BOT_TOKEN, { channel: to, text: msg.text, blocks: msg.blocks }); sent++; sentIds.push(p.id); }
     catch (e) { failed++; errors.push(p.full_name + ': ' + (e && e.message)); ctx.log.warn('DM failed for ' + p.full_name + ': ' + (e && e.message)); }
@@ -121,13 +124,13 @@ export default job('rep-eod', {
   // sent (or on a manual send to everyone). Never for a single-person preview.
   let channel = false;
   if (!preview && cfg.channel_webhook && !ctx.dryRun && sent > 0) {
-    const everyone = profiles.filter(p => p.is_active !== false && OFFICE_ROLES.has(String(p.role)) && sid(p) && p.slack_notify !== false);
+    const everyone = profiles.filter(p => p.is_active !== false && OFFICE_ROLES.has(String(p.role)) && sid(p) && p.slack_notify !== false && deptOn(p));
     const onShift = force ? everyone : everyone.filter(p => shiftEnd(p.id) != null);
     const sentSet = new Set([...doneToday, ...sentIds]);
     if (force || onShift.every(p => sentSet.has(p.id))) {
       try {
-        const rolled = onShift.map(p => buildRepEod({ prof: p, rosterRow: rosterFor(p), rawSales, closeTv, renewalSources, now, cfg, signedRows: salesMonth ? signedRowsFor(salesMonth, p.id, sourceNameById, renewalSources) : null }));
-        const t = renderTeamBlocks(rolled, todayIso); const r = await fetch(cfg.channel_webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) }); channel = r.ok;
+        const rolled = onShift.filter(p => !isLoy(p)).map(buildFor), rolledLoy = onShift.filter(isLoy).map(buildFor);
+        const t = renderTeamBlocks(rolled, todayIso, rolledLoy); const r = await fetch(cfg.channel_webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) }); channel = r.ok;
       } catch (e) { ctx.log.warn('channel roll-up failed: ' + (e && e.message)); }
     }
   }
