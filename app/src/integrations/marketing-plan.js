@@ -864,7 +864,7 @@ function mktgPlanView() {
     // Only the warning is left here (per Isaac, Dec 8): the "coloured by pace" note is gone.
     started && spendOff ? el('span', { class: 'text-[10px] font-normal', style: muted }, 'QuickBooks spend isn’t loaded, so actual spend is blank') : null,
     el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#5F6C5B' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left to spend')));
-  const heads = actMode ? [th('Channel'), th(''), th(String(year), true), th('')] : [th('Channel'), th('Per month', true, 'A fixed dollar amount a month. Type a month\u2019s dollars on the right to move just that month'), th(String(year), true, 'The year\u2019s dollars'), th('Cost/job', true, 'Each channel\u2019s own last three closed months: marketing spend \u00f7 new sales. Use the arrows to put the lines in your own order')];
+  const heads = actMode ? [th('Channel'), th(''), th(String(year), true), th('')] : [th('Channel'), th('Per month', true, 'A fixed dollar amount a month. Type a month\u2019s dollars on the right to move just that month'), th(String(year), true, 'The year\u2019s dollars'), th('Rank', true, 'Where each channel stands on cost per job, lowest first (its own last three closed months: marketing spend \u00f7 new sales). Hover a rank for the cost per job. Use the arrows to put the lines in your own order')];
   const pc1 = (v) => (Math.round(v * 10) / 10) + '%', lsaYearPct = C.media > 0 ? C.lsaYear / C.media * 100 : 0;
   const lsaTyped = !!(C.lsaD && C.lsaD.some(v => v != null)), lsaYrPct = C.budget > 0 ? C.lsaYear / C.budget * 100 : 0;
   const lsaLines = four(C.lsa, [MKP_LSA_CH], null, monthEd('lsad', C.lsaD, (n2, i, x) => { const d = Array.isArray(n2.lsaD) && n2.lsaD.length === 12 ? n2.lsaD.slice() : Array(12).fill(null); d[i] = x; n2.lsaD = d; })), lsaN = lsaLines.filter(Boolean).length;
@@ -915,9 +915,15 @@ function mktgPlanView() {
       n2.mix = [...keys.filter(x => x !== 'lsa').map(x => old[x]), ...old.filter((_, q) => !seen.has(q))].filter(Boolean); n2.manual = true; }); };
   const _arrow = (i, dir, off) => el('button', { type: 'button', 'data-mkp-move': (dir < 0 ? 'up' : 'down') + i, disabled: off ? true : null, title: dir < 0 ? 'Move up' : 'Move down', 'aria-label': dir < 0 ? 'Move up' : 'Move down',
     style: { fontSize: '9px', lineHeight: '1', padding: '1px 2px', color: off ? 'var(--text-subtle)' : 'var(--text)', opacity: off ? '.35' : '1', background: 'transparent', border: '0', cursor: off ? 'default' : 'pointer' }, onclick: off ? null : () => _move(i, dir) }, dir < 0 ? '\u25B2' : '\u25BC');
+  // Rank column (per Isaac, Dec 16 2026: "add a rank column. I think we can drop the cost per job column here for now"):
+  // the old Cost/job cell is now the channel's rank by cost per job, lowest first. It holds whatever order the lines
+  // are in; the cost per job itself is on hover. No record yet = a dash.
+  const _rankOf = new Map(_entries.filter(x => x.cpj != null).sort((a, b) => a.cpj - b.cpj || b.w - a.w).map((x, k) => [x.key, k + 1]));
   const rankedRows = _ordered.flatMap((x, i) => { const c0 = x.rows[0] && x.rows[0].cells[0]; if (!c0) return x.rows;
+    const oldCost = x.rows[0].cells[3];
+    if (oldCost && !actMode) { const rk = _rankOf.get(x.key), cp = x.cpj;
+      oldCost.replaceWith(cCell(el('div', { 'data-mkp-rank': rk ? String(rk) : '', style: { fontWeight: '800' }, title: cp == null ? 'No QuickBooks spend with new sales in its last three closed months yet' : 'Rank ' + rk + ' of ' + _rankOf.size + ' on cost per job: ' + usd(cp) + ' (last three closed months)' }, rk ? String(rk) : '\u2014'))); }
     if (canEdit && !actMode) c0.prepend(el('span', { class: 'inline-flex flex-col', style: { marginRight: '6px', verticalAlign: 'middle' } }, _arrow(i, -1, i === 0), _arrow(i, 1, i === _ordered.length - 1)));
-    else if (!_manual && x.cpj != null) c0.prepend(el('span', { 'data-mkp-rank': String(i + 1), title: 'Rank by cost per job', style: { display: 'inline-block', width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', background: 'var(--text)', color: 'var(--bg, #fff)', fontSize: '10px', fontWeight: '700', marginRight: '6px', verticalAlign: 'middle' } }, String(i + 1)));
     return x.rows; });
   const budgetM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
   const calRows = [
