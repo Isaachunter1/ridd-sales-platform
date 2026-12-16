@@ -157,6 +157,22 @@ async function ensureManagerInviteLinks() {
   const rows = want.filter(w => !have.has(w.manager_id + '|' + w.team)).map(w => ({ ...w, token: teamInviteNewToken(), created_by: state.profile.id }));
   if (rows.length) await supabase.from('manager_invite_links').upsert(rows, { onConflict: 'manager_id,team', ignoreDuplicates: true });
 }
+// A team renamed in Manage Teams keeps its invite links and the sign-ups made through them (per Isaac, Dec 16 2026: "team
+// names be dynamic"). Both tables store the name as text, so the rename is written to them too. Best effort and safe to
+// repeat. If the partner already has a link under the new name (made automatically before this ran), the old row is left as
+// it is and Settings → Users shows both: switch the old one Off.
+async function renameTeamInviteRecords(oldName, newName) {
+  if ((typeof DEMO !== 'undefined' && DEMO) || !state.profile || !isAdminRole(state.profile.role) || !oldName || !newName || oldName === newName) return;
+  try {
+    const { data: links } = await supabase.from('manager_invite_links').select('id, manager_id').eq('team', oldName);
+    if (links && links.length) {
+      const { data: have } = await supabase.from('manager_invite_links').select('manager_id').eq('team', newName);
+      const taken = new Set((have || []).map(r => r.manager_id));
+      for (const l of links) { if (!taken.has(l.manager_id)) await supabase.from('manager_invite_links').update({ team: newName }).eq('id', l.id); }
+    }
+    await supabase.from('manager_invite_signups').update({ team: newName }).eq('team', oldName);
+  } catch { /* the rename itself already happened; the links can be fixed by hand */ }
+}
 // Place link sign-ups on their manager's team. Runs in an admin session after the team config has loaded from the
 // server, and goes through the normal Manage Teams save. A rep who already has a team is left where they are.
 async function applyTeamInviteSignups() {
