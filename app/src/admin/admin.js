@@ -599,14 +599,15 @@ function adminConfigurations(part) {
       { desc: 'Reactivated within this many days = never churned.', tip: 'A cancelled account that is active again within this many days is treated as retained. Reactivated later than this, the cancel stands as churn (revenue was missed) and the reactivation counts as a win-back. Needs the reactivation date from the CRM feed; until it arrives, an active account with an old cancel date is treated as reinstated in time.' }),
     row('At-risk after', [num(reportingAgingDays(), (v) => { setReportingAgingDays(v); mountApp(); }), el('span', { class: 'text-[11px] text-muted-' }, 'days past due')],
       { desc: 'Past due this long = at-risk.', tip: 'A sub counts as aging / at-risk when its days past due is greater than or equal to this number.' }),
+    sub('Deleted accounts'),
     row('Leave out accounts deleted in FieldRoutes', sw(autoOrph, () => { setReportingAutoExcludeOrphans(!autoOrph); mountApp(); }),
       { desc: el('span', {}, orphans.length
           ? [n(orphanCust) + ' customer' + (orphanCust === 1 ? '' : 's') + ' with no FieldRoutes record · ',
              el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => openReportingDrillModal({ chartTitle: 'Subscriptions with no FieldRoutes customer record', sliceLabel: n(orphans.length) + ' subscriptions · deleted in the CRM', rows: orphans, formatValue: fmt.usd0 }) }, 'View them'),
              '']
           : 'None right now.') }),
-    sub2('Treat never-started signups as deleted', [num(reportingStalePendingDays(), (v) => { setReportingStalePendingDays(v); mountApp(); }), el('span', { class: 'text-[11px] text-muted-' }, 'days'), sw(reportingExclStalePending(), () => { setReportingExclStalePending(!reportingExclStalePending()); mountApp(); })],
-      { desc: n(_stalePend) + ' customer' + (_stalePend === 1 ? '' : 's') + ' right now — active, never serviced, initial appointment this many days past.',
+    sub2('Treat never-started signups as deleted', [reportingExclStalePending() ? num(reportingStalePendingDays(), (v) => { setReportingStalePendingDays(v); mountApp(); }) : null, reportingExclStalePending() ? el('span', { class: 'text-[11px] text-muted-' }, 'days') : null, sw(reportingExclStalePending(), () => { setReportingExclStalePending(!reportingExclStalePending()); mountApp(); })],
+      { desc: n(_stalePend) + ' customer' + (_stalePend === 1 ? '' : 's') + ' right now — active, never serviced, initial appointment ' + reportingStalePendingDays() + ' days past.',
         tip: 'Accounts deleted in FieldRoutes right after signup stay Active + Pending in the mirror forever. Customers whose every subscription is active, never serviced, and whose initial appointment passed this many days ago (or has no appointment and was sold 14+ days ago) are treated as deleted and left out of every report.' }));
   // Off by default and known to over-flag — lives under Advanced (per Isaac, Nov 9).
   const nightlyCheck = card('Nightly FieldRoutes deleted-customer check', { sub: 'Off by default — it flagged live customers in September. On = customers the nightly check can’t find are removed app-wide.' },
@@ -830,16 +831,42 @@ function adminConfigurations(part) {
   const _exSvc = Array.isArray(state.indicatorExclServices) ? state.indicatorExclServices : [..._IND_EXCLUDED_SERVICES];
   const _exTeams = Array.isArray(state.indicatorExclTeams) ? state.indicatorExclTeams : [];
   const _exSvcTip = 'Services left out of every Indicators metric (fees, chargebacks, follow-ups, inspections, removals — not real new production). Starts from the built-in list.';
+  // One grid for the three exclusion lists (Configurations cleanup, Dec 16): each column still
+  // saves to its own list and matches names exactly as before.
+  const _exLists = [
+    { get: () => (Array.isArray(state.indicatorExclServices) ? state.indicatorExclServices : [..._IND_EXCLUDED_SERVICES]), set: (l) => { state.indicatorExclServices = l; saveIndicatorState(); } },
+    { get: () => myExcludeTerms(), set: (l) => { state.indicatorMyExclServiceTerms = l.length ? l : null; saveIndicatorState(); } },
+    { get: () => pestInitialExclList(), set: (l) => { _setAdminRule('pestInitialExcl', l.length ? l : []); } },
+  ];
+  const exclMatrix = () => {
+    const lists = _exLists.map(x => x.get());
+    const has = (l, nm) => l.some(t => String(t).toLowerCase() === nm.toLowerCase());
+    const names = []; const seen = new Set();
+    lists.forEach(l => l.forEach(t => { const k = String(t).toLowerCase(); if (!seen.has(k)) { seen.add(k); names.push(String(t)); } }));
+    const toggle = (ci, nm) => { const l = _exLists[ci].get(); const on = has(l, nm); _exLists[ci].set(on ? l.filter(t => String(t).toLowerCase() !== nm.toLowerCase()) : [...l, nm]); if (ci === 1 && on && l.length === 1) toast('MY % back to the default (sentricon)', 'success'); mountApp(); };
+    const th = (t, c) => el('th', { class: (c || 'text-center') + ' px-2 py-1.5 text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, t);
+    const dlId = 'excl-dl-' + Math.random().toString(36).slice(2, 8);
+    const addable = svcNames.filter(nm => !seen.has(nm.toLowerCase()));
+    return el('div', { class: 'flex flex-col gap-2' },
+      el('div', { class: 'rounded-lg border overflow-x-auto', style: { borderColor: 'var(--border)' } },
+        el('table', { class: 'text-xs', style: { width: '100%', borderCollapse: 'collapse' } },
+          el('thead', {}, el('tr', { style: { background: 'var(--card-2)' } }, th('Service', 'text-left'), th('Every number'), th('MY %'), th('Pest init'))),
+          el('tbody', {}, ...names.map(nm => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+            el('td', { class: 'px-2 py-1.5 font-semibold' }, nm),
+            ...[0, 1, 2].map(ci => el('td', { class: 'px-2 py-1.5 text-center' }, el('input', { type: 'checkbox', checked: has(lists[ci], nm), style: { width: '16px', height: '16px', accentColor: 'var(--accent)', cursor: 'pointer' }, onchange: () => toggle(ci, nm) }))))))),
+      ),
+      el('span', { class: 'inline-flex' },
+        el('input', { type: 'text', list: dlId, placeholder: '+ add service…', class: 'rounded-lg border px-2 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', width: '200px' },
+          onchange: (e) => { const v = String(e.target.value || '').trim(); if (!v) return; const hit = (addable.find(nm => nm.toLowerCase() === v.toLowerCase()) || v).toLowerCase(); const l = _exLists[0].get(); if (!has(l, hit)) _exLists[0].set([...l, hit]); e.target.value = ''; mountApp(); },
+          onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change')); } } }),
+        el('datalist', { id: dlId }, ...addable.map(nm => el('option', { value: nm })))));
+  };
   const indicators = card('Indicators', { sub: 'What the leaderboard, player cards, TV boards and competitions count.' },
-    sub('Left out of every Indicators number'),
-    row('Excluded services', svcPicker(_exSvc, (l) => { state.indicatorExclServices = l; saveIndicatorState(); toast(l.length + ' service' + (l.length === 1 ? '' : 's') + ' left out of Indicators', 'success'); mountApp(); }), { desc: 'Fees, follow-ups, removals — not new production.', stack: true, tip: _exSvcTip }),
-    _exTeams.length ? row('Excluded teams', el('span', { class: 'text-[11px] font-semibold' }, _exTeams.join(', ')), { desc: 'Set per team in Settings → Teams → a team’s Settings → Leave out of Indicators.' }) : null,
-    sub('Specific metrics'),
-    row('MY % exclusions', svcPicker(myExcludeTerms(), (l) => { state.indicatorMyExclServiceTerms = l.length ? l : null; saveIndicatorState(); toast(l.length ? l.length + ' service' + (l.length === 1 ? '' : 's') + ' excluded from MY %' : 'Reset to the default (sentricon)', 'success'); mountApp(); }), { desc: 'Left out of both sides of MY %.', stack: true, tip: 'Services dropped from both sides of the MY % (multi-year) ratio — they still count everywhere else.' }),
+    sub('Services left out of the numbers'),
+    exclMatrix(),
+    sub('Thresholds'),
     row('Last Resort · initial under', el('span', { class: 'inline-flex items-center gap-1 text-[11px]' }, '$', num(lastResortMin(), (v) => { const n = Number(v); _setAdminRule('lastResortMin', Number.isFinite(n) && n >= 0 && n !== LAST_RESORT_MIN_DEFAULT ? n : null); toast('Last Resort = initial under $' + lastResortMin(), 'success'); mountApp(); })),
       { desc: 'Last Resort % and every competition’s Failed bucket.', tip: 'Sales whose initial price is under this are “Last Resort”: shown in Last Resort %, and out of every competition (PRA, King of the Hill, Top Gun, raffles). Default $' + LAST_RESORT_MIN_DEFAULT + '. 0 turns it off.' }),
-    row('Pest initial exclusions', svcPicker(pestInitialExclList(), (l) => { _setAdminRule('pestInitialExcl', l.length ? l : []); toast(l.length ? l.length + ' service' + (l.length === 1 ? '' : 's') + ' left out of Pest Init' : 'Nothing left out of Pest Init', 'success'); mountApp(); }),
-      { desc: 'Left out of Avg Pest / Pest Init everywhere.', stack: true, tip: 'Services matched by name (partial, any case). Default Sentricon, German Roach, Interior Flea.' + (Array.isArray(_adminRules() && _adminRules().pestInitialExcl) ? '' : ' (default)') }),
   );   // (Failed-audit flag pointer removed Nov 9 — it is set in Commissions & payroll → Pay automation.)
 
   // ── 5. Lists — collapsed one-liners ──
@@ -899,23 +926,23 @@ function adminConfigurations(part) {
         'The CAC, ROAS and spend-mix targets behind the Marketing report’s projections.', ['Marketing targets']) : null));
   // ── Configurations (cleanup, Oct 16): sections top to bottom, the big lists collapsed.
   return el('div', { class: 'flex flex-col gap-4' },
-    head('Configurations', 'How the customer book, churn and the Indicators are counted.', configInfoBtn('How reporting works', howItWorks())),
+    head('Configurations', 'How the customer book, churn and the Indicators are counted.', el('button', {
+      class: 'shrink-0 rounded-full flex items-center justify-center cursor-pointer transition hover:brightness-110',
+      style: { width: '20px', height: '20px', background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)', fontSize: '11px', fontWeight: '900' }, title: 'How reporting works · Definitions',
+      onclick: () => openInfoModal('How reporting works', el('div', { class: 'flex flex-col gap-4' }, howItWorks(),
+        typeof viewSemanticDefinitions === 'function' ? el('div', {}, el('div', { class: 'text-sm font-bold mb-2' }, 'Definitions'), viewSemanticDefinitions({ embedded: true })) : null)) }, 'ⓘ')),
     jump([['book', 'Customer book'], ['ind', 'Indicators'], ['lists', 'Services & cancels'], ['adv', 'Advanced']]),
     section('book', null, reportingRules),
     section('ind', null, indicators,
       typeof indicatorMetricRulesTable === 'function' ? listCard('metrics', 'Metric rules by user type', 'per metric', indicatorMetricRulesTable,
         'Which sales each Indicators metric counts (renewals, one-time, 3-day RORs, not serviced yet, add-ons) for Sales Reps, Office Staff and Technicians.') : null),
-    section('lists', 'Services, cancels & definitions',
+    section('lists', 'Services & cancels',
       listCard('service', 'Service types', svcCount, reportingServiceConfigPanel,
         'Recurring, one-time or retired for each service — drives churn, ARR and retention.', ['Service Types']),
       listCard('cancel', 'Cancel reasons', cxlCount, reportingCancelConfigPanel,
-        'Which cancel reasons count as real attrition (duplicates and moves don’t).', ['Cancellation Reasons']),
-      // Definitions moved here from its own Reporting tab (per Isaac, Oct 14).
-      typeof viewSemanticDefinitions === 'function' ? listCard('defs', 'Definitions', 'how every number is built', () => viewSemanticDefinitions({ embedded: true }),
-        'Plain-English formula for every metric, with the rule each one reads.') : null),
+        'Which cancel reasons count as real attrition (duplicates and moves don’t).', ['Cancellation Reasons'])),
     // (Shift templates + swap rules back on Settings → Calendar, Nov 9 — they are calendar settings, not reporting rules.)
     section('adv', 'Advanced — rarely changed',
-      nightlyCheck,
       typeof reportingCrmVocabPanel === 'function' ? listCard('vocab', 'CRM vocabulary', 'seller types · reasons · ROR window', reportingCrmVocabPanel,
         'How FieldRoutes words map into the app: seller types, cancel reasons, the right-of-rescission window.') : null,
       typeof reportingOpsBaselinePanel === 'function' ? listCard('ops', 'Operations baseline', 'benchmarks', reportingOpsBaselinePanel,

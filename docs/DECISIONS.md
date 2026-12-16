@@ -4111,3 +4111,9 @@ Server (code-owner path, needs Isaac's review and a Cloud Run redeploy of loyalt
 ## 2026-12-16 — Settings → Competitions → Office Staff: schedule table removed
 Isaac ("do we even need this on competitions?" / "you can remove it"): the Office Staff tab no longer shows the Start / End / Repeats / Starts on table or its "+ Competition" button. Its only row was Inside Sales League, which runs on its own rounds; the calendar table above dates the other office competitions. Sales Reps and Technicians keep theirs. The Inside Sales League entry stays in the schedule list underneath, so nothing saved is deleted.
 Follow-up, same day: Isaac ("or just throw it inside the office staff calendar section instead") — the Inside Sales League now has a row in the Office Staff calendar table (season start read from its own config, rounds, opens to a note pointing to its page) in place of the removed schedule table.
+
+## 2026-12-16 — Configurations cleanup
+- Settings → Configurations: the three exclusion lists (Excluded services, MY % exclusions, Pest initial exclusions) are one grid with a column each; each column still saves to its own list and matches names as before. "+ add service" adds to Every number.
+- Deleted-account rules grouped under one heading; the never-started days box shows only while that rule is on.
+- Definitions now sits behind the (i) next to the page title with How reporting works. The read-only Excluded teams line and the Nightly FieldRoutes deleted-customer card are off the page (nightly check stays off; code dormant; team exclusions still set in Settings → Teams).
+- Nothing saved changes: same settings keys and values.
