@@ -1293,6 +1293,11 @@ function mktgPlanView() {
     const perTyped = Number((P.labor || {}).perRep) || 0, perRep = perTyped > 0 ? perTyped : perBase;
     const repsNeed = C.subs.map(v => perRep > 0 ? v / perRep : null), repsPeak = perRep > 0 ? Math.max(...repsNeed) : null;
     const repsAct = Ds.map(D => D ? repStat(D).nR : null);
+    // Revenue per rep (per Isaac, Dec 16): the month's new revenue ÷ the reps needed that month. The year column is the
+    // year's new revenue ÷ the reps needed summed over the months, i.e. the average month.
+    const revPerRep = MON.map((_, i) => repsNeed[i] > 0 && C.goal[i] != null ? C.goal[i] / repsNeed[i] : null);
+    const revPerRepY = perRep > 0 && sum(repsNeed) > 0 ? sum(C.goal) / sum(repsNeed) : null;
+    const revPerRepTip = 'New revenue \u00f7 reps needed, month by month. The year column is the average month.';
     // Reps to start (per Isaac, Dec 4 — capacity as a hiring date): a rep hired the month they are needed is not selling
     // yet. With a ramp typed (weeks, rounded up to whole months), a month's hires are the reps who must START that month
     // to be selling when the plan needs them, on top of the Inside Sales reps active in the app today. Nobody is let go
@@ -1322,6 +1327,7 @@ function mktgPlanView() {
         { strong: true, band: true, blank: true, tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal. Actual wages = Spend \u2192 Wages.' }),
       ...cgroup('Reps needed', setBox(perBox, 'sales / rep'), null, [{ label: '', vals: repsNeed, f: (v) => v == null || !isFinite(v) ? '\u2014' : plain(v), total: repsPeak }],
         { indent: true, blank: true, tip: 'Sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. The year column is the peak month.' }),
+      ...cgroup('Revenue per rep', null, null, [{ label: '', vals: revPerRep, f: (v) => v == null || !isFinite(v) ? '\u2014' : usd(v), total: revPerRepY }], { indent: true, blank: true, tip: revPerRepTip }),
       ...cgroup('Reps to start', setBox(rampBox, 'wk ramp'), null, [{ label: '', vals: hires, total: perRep > 0 ? '+' + hiresTotal : '\u2014',
           f: (v) => typeof v === 'string' ? v : v == null ? '\u2014' : v > 0 ? el('span', { title: 'Start ' + v + ' rep' + (v === 1 ? '' : 's') + ' this month' + (rampM ? ' to be selling ' + rampM + ' month' + (rampM === 1 ? '' : 's') + ' later' : '') + '. Counted on top of the ' + isN + ' Inside Sales reps active in the app today.', style: { fontWeight: '800', color: '#A9441F' } }, '+' + v) : '' }],
         { indent: true, blank: true, tip: 'Reps who must start that month to be selling when the plan needs them' }),
@@ -1445,6 +1451,7 @@ function mktgPlanView() {
         trow('Reps needed', inRow ? el('span', { class: 'inline-flex items-center gap-2' }, sbox(perBox, 'sales / rep'), el('span', { class: 'text-[11px]', style: Object.assign({ fontWeight: '500' }, muted) }, (repsPeak != null ? plain(repsPeak) + ' peak' : '') + (perRep > 0 ? ' · +' + hiresTotal : ''))) : (repsPeak != null ? plain(repsPeak) + ' peak' : '—'),
           repsNeed, { f: (v) => plain(v), under: (k) => hires[k] > 0 ? el('div', { 'data-mkp-hire': String(hires[k]), style: { fontSize: '10px', fontWeight: '800', color: '#A9441F' } }, 'hire ' + hires[k]) : null,
             tip: 'Sales needed ÷ ' + (perRep > 0 ? plain(perRep) : '—') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. “hire” = reps who must start that month, on top of the ' + isN + ' Inside Sales reps active in the app today' }),
+        trow('Revenue per rep', revPerRepY != null ? usd(revPerRepY) : '\u2014', revPerRep, { sub: true, f: (v) => v == null || !isFinite(v) ? '\u2014' : usd(v), tip: revPerRepTip }),
         started ? trow('Reps selling', String(Math.max(0, ...repsAct.map(v => v || 0))), repsAct, { sub: true, f: (v) => plain(v), tip: 'Reps with 10 or more sales that month' }) : null]);
       void compUnder; void compsBtn;
       _mkpRepsCard = block('Reps needed · ' + (PHP ? phLbl : year), '', repsPeak != null ? plain(repsPeak) + ' peak' : '', el('div', {}, stripOf(() => [sbox(perBox, 'sales per rep a month')]), repsT));

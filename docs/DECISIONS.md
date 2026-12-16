@@ -4075,3 +4075,6 @@ Jackson logged November reviews and their meeting dates from the November row in
 
 ## 2026-12-16 — Seasonal curve card: "New-revenue goal" row renamed "New revenue"
 Label only, desktop and phone; the figures are unchanged.
+
+## 2026-12-16 — Revenue per rep under Reps needed
+New line on the Reps needed card (and the matching row in the labor table): the month's new revenue ÷ reps needed that month; the year column is the year's new revenue ÷ reps needed summed over the months (the average month). Display only, no plan figure changes.
