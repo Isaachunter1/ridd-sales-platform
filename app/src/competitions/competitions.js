@@ -668,8 +668,8 @@ const OFFICE_COMPS = [
     prizes: [['Days 1–5', '25,000 RC a day'], ['Days 6–10', '50,000 RC a day']], max: 375 },
 ];
 const OFFICE_COMP_ANNUAL = {
-  is: { n: 'GOLDEN PHONE', color: '#B8922E', blurb: 'Top Inside Sales rep for the year, on new revenue sold.', rules: ['Minimum $750,000 in new revenue to qualify.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
-  loy: { n: 'LOYALTY ROYALTY', color: '#5B3F9E', blurb: 'Top Loyalty rep for the year, on annual recurring revenue saved.', rules: ['Minimum $1,000,000 in saved ARR to qualify.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+  is: { n: 'GOLDEN PHONE', color: '#B8922E', blurb: 'Every Inside Sales rep who reaches the revenue minimum for the year, on new revenue sold.', rules: ['Every Inside Sales rep who reaches $750,000 in new revenue for the year earns it.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+  loy: { n: 'LOYALTY ROYALTY', color: '#5B3F9E', blurb: 'Every Loyalty rep who reaches the saved ARR minimum for the year, on annual recurring revenue saved.', rules: ['Every Loyalty rep who reaches $1,200,000 in saved ARR for the year earns it.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
 };
 const OFFICE_COMP_TRAIL_DAYS = 7;   // the trailing week after a competition ends, for its accounts to be serviced
 const officeCompIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');

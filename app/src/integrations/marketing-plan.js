@@ -1286,7 +1286,12 @@ function mktgPlanView() {
     // and Loyalty Royalty each pay last year's winner a monthly stipend this year. $300 a month each unless changed;
     // set one to $0 for a year nobody earned it.
     const amtOf = (v) => v != null && v !== '' ? Math.max(0, Number(v) || 0) : MKP_STIPEND_MONTH;
-    const gpAmt = amtOf(_lb.gp), lrAmt = amtOf(_lb.lr), annualP = MON.map(() => gpAmt + lrAmt);
+    // Winners (per Isaac, Dec 16): more than one rep can earn each award, anyone who reaches its revenue minimum (Golden
+    // Phone $750,000 new revenue; Loyalty Royalty $1,200,000 saved ARR). The stipend is per winner, so a month costs
+    // winners \u00d7 the monthly amount. 1 winner unless typed; 0 for a year nobody earned it.
+    const nOf = (v) => v != null && v !== '' ? Math.max(0, Math.round(Number(v) || 0)) : 1;
+    const gpAmt = amtOf(_lb.gp), lrAmt = amtOf(_lb.lr), gpN = nOf(_lb.gpN), lrN = nOf(_lb.lrN), gpTot = gpAmt * gpN, lrTot = lrAmt * lrN, annualP = MON.map(() => gpTot + lrTot);
+    const winBox = (id, n, key, who) => { const b = inp(id, plain(n), (x) => setLab(L => { L[key] = Math.max(0, Math.round(x)); }), 34, 'Reps paid this stipend this year: everyone who reached ' + who + ' last year. 0 if nobody did.'); return b; };
     const laborP = MON.map((_, i) => LB.wagesP[i] + incProj[i] + annualP[i]);
     const allP = MON.map((_, i) => C.total[i] + laborP[i]);
     // Reps needed (per Isaac, Dec 1): the month's sales needed ÷ the sales one rep closes in a month. That figure is
@@ -1372,8 +1377,8 @@ function mktgPlanView() {
         { label: 'Hit rate', vals: CC.booked.map(k => k ? CC.hitOf(k) : null), total: '', f: (v) => v == null || v === '' ? '' : plain(v) + '%',
           edit: { id: 'labH', fmt: (v) => plain(v) + '%', only: (i) => !!CC.booked[i], tip: 'share of this competition\u2019s full payout you expect to pay (100% = all of it)', fn: (i, x) => setLab(L => { const h = Object.assign({}, L.hits || {}); h[CC.booked[i]] = x; L.hits = h; }) } }],
         { strong: true, band: true, blank: true, tip: 'The set competitions: prize pools at face value, per-rep prizes \u00d7 ' + isN + ' Inside Sales and ' + loyN + ' Loyalty reps active in the app \u00d7 each competition\u2019s hit rate. A month typed by hand wins. Actual = Spend \u2192 Incentives, read against these plus the annual stipends.' }),
-      ...cgroup('Golden Phone', setBox(inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 44, 'Monthly stipend paid this year to LAST year\u2019s Golden Phone winner (Inside Sales). $0 if nobody earned it.'), '/ mo'), null, [{ label: '', vals: MON.map(() => gpAmt) }], { indent: true, blank: true }),
-      ...cgroup('Loyalty Royalty', setBox(inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 44, 'Monthly stipend paid this year to LAST year\u2019s Loyalty Royalty winner. $0 if nobody earned it.'), '/ mo'), null, [{ label: '', vals: MON.map(() => lrAmt) }], { indent: true, blank: true }),
+      ...cgroup('Golden Phone', setBox(el('span', { class: 'inline-flex items-center gap-1' }, winBox('labGpN', gpN, 'gpN', '$750,000 in new revenue'), el('span', { class: 'text-[10px]', style: muted }, '\u00d7'), inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 44, 'Monthly stipend for each rep who earned Golden Phone last year (Inside Sales, $750,000 in new revenue). $0 if nobody earned it.')), '/ mo'), null, [{ label: '', vals: MON.map(() => gpTot) }], { indent: true, blank: true }),
+      ...cgroup('Loyalty Royalty', setBox(el('span', { class: 'inline-flex items-center gap-1' }, winBox('labLrN', lrN, 'lrN', '$1,200,000 in saved ARR'), el('span', { class: 'text-[10px]', style: muted }, '\u00d7'), inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 44, 'Monthly stipend for each rep who earned Loyalty Royalty last year ($1,200,000 in saved ARR). $0 if nobody earned it.')), '/ mo'), null, [{ label: '', vals: MON.map(() => lrTot) }], { indent: true, blank: true }),
       // On Projections the totals are under the seasonal curve; the card's header already carries the wages and
       // incentives total. Actuals has no curve card, so its totals stay here.
       ...(!actMode ? [] : [
@@ -1410,7 +1415,7 @@ function mktgPlanView() {
         el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
           el('thead', {}, el('tr', {}, ...['Competition', 'Runs', 'Prize', 'Paid to', 'Hit rate', 'Cost'].map(h => el('th', { class: TH2, style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, h)))),
           el('tbody', {}, ...CC.list.map(row),
-            el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD2, style: { fontWeight: '700' } }, 'Golden Phone + Loyalty Royalty'), el('td', { class: TD2, style: muted }, 'Jan \u2013 Dec'), el('td', { class: TD2 }, usd(gpAmt + lrAmt) + ' / mo'), el('td', { class: TD2 }, '\u00d7 12 months'), el('td', { class: TD2 }, ''), el('td', { class: TD2, style: { fontWeight: '800' } }, usd(sum(annualP)))),
+            el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: TD2, style: { fontWeight: '700' } }, 'Golden Phone + Loyalty Royalty'), el('td', { class: TD2, style: muted }, 'Jan \u2013 Dec'), el('td', { class: TD2 }, usd(gpTot + lrTot) + ' / mo'), el('td', { class: TD2 }, '\u00d7 12 months'), el('td', { class: TD2 }, ''), el('td', { class: TD2, style: { fontWeight: '800' } }, usd(sum(annualP)))),
             el('tr', { style: { borderTop: '2px solid var(--border-2)', background: 'var(--card-2)' } }, el('td', { class: TD2, colspan: 5, style: { fontWeight: '800' } }, 'Planned'), el('td', { class: TD2, style: { fontWeight: '800' } }, usd(planned)))))),
         typedMonths ? el('div', { class: 'px-5 py-2 text-[11px]', style: { color: '#A9441F', borderTop: '1px solid var(--border)' } }, 'A month of Incentives typed by hand in the table overrides these for that month.') : null);
       overlay.append(modal); document.body.appendChild(overlay); }
@@ -1423,8 +1428,8 @@ function mktgPlanView() {
     if (!actMode) {
       const sbox = (box, unit) => el('span', { class: 'inline-flex items-center gap-1.5' }, box, el('span', { class: 'text-[11px] whitespace-nowrap', style: muted }, unit));
       const commBox = inp('labComm', plain(LB.comm) + '%', (x) => setLab(L => { L.comm = x; }), 52, 'Wages as a percent of each month’s new-revenue goal (15% unless changed)');
-      const gpBox = inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 56, 'Monthly stipend paid this year to LAST year’s Golden Phone winner (Inside Sales). $0 if nobody earned it.');
-      const lrBox = inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 56, 'Monthly stipend paid this year to LAST year’s Loyalty Royalty winner. $0 if nobody earned it.');
+      const gpBox = el('span', { class: 'inline-flex items-center gap-1' }, winBox('labGpN', gpN, 'gpN', '$750,000 in new revenue'), '\u00d7', inp('labGp', fmt.usd0(gpAmt), (x) => setLab(L => { L.gp = x; }), 56, 'Monthly stipend for each rep who earned Golden Phone last year (Inside Sales, $750,000 in new revenue). $0 if nobody earned it.'));
+      const lrBox = el('span', { class: 'inline-flex items-center gap-1' }, winBox('labLrN', lrN, 'lrN', '$1,200,000 in saved ARR'), '\u00d7', inp('labLr', fmt.usd0(lrAmt), (x) => setLab(L => { L.lr = x; }), 56, 'Monthly stipend for each rep who earned Loyalty Royalty last year ($1,200,000 in saved ARR). $0 if nobody earned it.'));
       perBox.style.width = '52px'; rampBox.style.width = '44px';
       const typedN = LB.incTyped.filter(v => v != null).length;
       // The inputs row is gone on the desktop (per Isaac, Dec 14 2026: "Do we even need inputs here? I dont think so"). The
@@ -1474,8 +1479,8 @@ function mktgPlanView() {
         trow('Incentives budget', usd(budY), incBud, { tip: plain(LB.incPct) + '% of each month’s new-revenue goal: what there is for competitions and team activities' }),
         started ? trow('Actual', usd(actI.reduce((a, v) => a + (v || 0), 0)), actI, { sub: true, tip: 'Spend → Incentives' }) : null,
         ...CC.list.map(compRow),
-        trow('Golden Phone', inRow ? sbox(gpBox, '/ mo') : usd(gpAmt * 12), MON.map(() => gpAmt), { sub: true }),
-        trow('Loyalty Royalty', inRow ? sbox(lrBox, '/ mo') : usd(lrAmt * 12), MON.map(() => lrAmt), { sub: true }),
+        trow('Golden Phone', inRow ? sbox(gpBox, '/ mo') : usd(gpTot * 12), MON.map(() => gpTot), { sub: true }),
+        trow('Loyalty Royalty', inRow ? sbox(lrBox, '/ mo') : usd(lrTot * 12), MON.map(() => lrTot), { sub: true }),
         trow('Planned', usd(planY), incAll, { key: 'Planned', tip: 'The competitions and the two stipends' + (typedN ? '. A month typed by hand replaces that month’s competitions' : '') }),
         trow('Left to allocate', leftF2(leftY), runLeft, { total: true, f: leftF2, tip: 'The year’s incentives budget less everything planned through that month. The year column is what is left for the whole year' })]);
       const repsT = tbl('reps', [
