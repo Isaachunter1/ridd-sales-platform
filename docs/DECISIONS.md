@@ -4269,3 +4269,6 @@ Per Isaac. The top-level Commissions tab (`dashp` module `canView`) no longer op
 
 ## 2026-12-16 — Pulse box on the Media Plan tab folded into the Media calendar
 Per Isaac (the Dashboard sub-tab stays; it was the Pulse box on the Media Plan tab he meant). On desktop the separate "Pulse" card is gone. Its figures now ride on the tiles above the calendar for the month picked on the seasonal curve: Projected new revenue and Projected bookings carry the actual under the plan, and ROAS and CAC % / cost per job (plan = goal and budget, actual = FieldRoutes revenue and sales over QuickBooks spend plus wages and incentives) replace Blended cost / job. Phones keep the Pulse card.
+
+## 2026-12-16 — Media calendar tiles: projected revenue = spend x plan ROAS; bookings = revenue / ACV
+Per Isaac. In the tiles above the calendar, Projected new revenue is the month's projected marketing spend times the plan's ROAS (1 / the Marketing spend lever, `mkpRoasOf`), Projected bookings is that revenue divided by the contract value, and the ROAS tile's plan figure is the same lever (it was goal / budget). Replaces the earlier per-channel bookings sum plus organic, which stays on the Returns card.
