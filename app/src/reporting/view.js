@@ -1004,10 +1004,10 @@ function _healthQueueView(scored) {
         el('div', { class: 'px-3 py-2 flex items-center justify-between gap-2' },
           el('div', { class: 'text-xs font-black', style: { color: st.color } }, st.emoji + ' ' + st.label),
           el('span', { class: 'text-[11px] font-bold tabular-nums', style: { color: 'var(--text-muted)' } }, L.length.toLocaleString())),
-        el('div', { class: 'flex flex-col gap-1.5 px-2 pb-2', style: { maxHeight: '70vh', overflowY: 'auto' } },
+        _colKeep(el('div', { class: 'flex flex-col gap-1.5 px-2 pb-2', style: { maxHeight: '70vh', overflowY: 'auto' } },
           ...L.slice(0, CARD_LIMIT).map(c => card(c, st.key)),
           L.length > CARD_LIMIT ? btn('Show all ' + L.length.toLocaleString(), '', () => { state._healthBoardMore = true; mountApp(); }) : null,
-          !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null));
+          !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null), 'h:' + st.key));
       return colEl;
     };
     // renewal-board: on a phone the stages swipe one to a screen, as on Renewals (Dec 12 2026). The columns were 230px wide
@@ -1534,9 +1534,9 @@ function reportingRenewals(srcRows, opts) {
         onclick: () => { state._renewalBookedOpen = !bookedOpen; mountApp(); } }, el('span', {}, '📅 Follow-ups booked · ' + booked.length), el('span', {}, bookedOpen ? '▴' : '▾')),
       ...(bookedOpen ? booked.map(x => card(x, s.key)) : []),
       rest.length ? el('div', { class: 'text-[10px] font-black uppercase tracking-wider px-1 pt-1', style: { color: 'var(--text-subtle)' } }, 'Call order') : null] : [];
-    const body = el('div', { class: 'flex flex-col gap-2 p-2 overflow-y-auto', style: { maxHeight: '68vh', minHeight: '120px' } },
+    const body = _colKeep(el('div', { class: 'flex flex-col gap-2 p-2 overflow-y-auto', style: { maxHeight: '68vh', minHeight: '120px' } },
       ...(L.length ? [...due.map(x => card(x, s.key)), ...strip, ...rest.slice(0, shownN).map(x => card(x, s.key))] : [el('div', { class: 'text-[11px] text-center py-6', style: { color: 'var(--text-subtle)' } }, 'Nothing here' + (q ? ' for “' + q + '”' : ''))]),
-      rest.length > shownN ? el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { state['_renewalMore_' + s.key] = true; mountApp(); } }, 'Show all ' + rest.length.toLocaleString()) : null);
+      rest.length > shownN ? el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { state['_renewalMore_' + s.key] = true; mountApp(); } }, 'Show all ' + rest.length.toLocaleString()) : null), 'r:' + s.key);
     const col = el('div', { class: 'rounded-2xl border flex flex-col min-w-0', style: { borderColor: 'var(--text)', borderWidth: '1.5px', background: 'var(--card-2)', overflow: 'hidden' },
       ondragover: (e) => { if (!dragKey.cur) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.style.outline = '2px solid ' + s.color; },
       ondragleave: () => { col.style.outline = ''; },
@@ -1972,6 +1972,19 @@ function _renewalClaimTrack(cid) {
   try { state._renewalClaimCh.track({ cid: cid || null, name }); } catch (e) { /* presence is best effort */ }
 }
 // The "someone's on it" flag (per Isaac, Oct 28): amber pill on any card another rep has open right now.
+// Column bodies scroll on their own. A card click repaints the board (mountApp), which built fresh bodies at the top, so
+// the rep lost their place and had to scroll back down to disposition the call (Jackson, Dec 16). Each body remembers
+// its scroll spot in state and puts it back once it is on the page.
+function _colKeep(node, key) {
+  state._colScroll = state._colScroll || {};
+  node.addEventListener('scroll', () => { state._colScroll[key] = node.scrollTop; }, { passive: true });
+  const want = state._colScroll[key] || 0;
+  if (want > 0) {
+    const put = () => { try { if (node.isConnected && Math.abs(node.scrollTop - want) > 1) node.scrollTop = want; } catch (e) { /* gone */ } };
+    requestAnimationFrame(put); setTimeout(put, 80); setTimeout(put, 300);
+  }
+  return node;
+}
 function _renewalClaimChip(id) {
   const who = (state._renewalClaims || {})[String(id)];
   return who ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(169,68,31,.14)', color: '#A9441F' }, title: who + ' has this customer open right now' }, '📞 ' + who + ' on it') : null;
