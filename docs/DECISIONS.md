@@ -4131,3 +4131,10 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 - The daily DM is per department: Inside Sales gets the seven scorecard indicators; Loyalty gets save rate (colour = the scorecard save-rate zones: under 40 red, 40–50 yellow, 50–60 green, above 60 blue), saves, saved ARR and cancels, today and month, from `app_settings.save_rates` (months for the rate, days for the rest). The save job refreshes every 3 hours, so a Loyalty DM says when saves were pulled. The roll-up post has a Loyalty section.
 - Loyalty metrics are the ones the save job already produces. The January 2027 Loyalty indicators (3-month retention, renewal revenue, repeat cancels) are not built, so they are not in the DM yet.
 - `netlify/` and `server/` changes: need review.
+
+## 2026-12-16 — Settings → Connections simplified
+- The page is now a status line (All healthy, or which connection needs attention), one **Data feeds** table, and a collapsed **Diagnostics** section (Data integrity).
+- Data feeds has one row each for FieldRoutes, RevHawk, QuickBooks (via Windsor), Google Ads / LSA / Facebook (via Windsor), GoHighLevel and Plaibook: status, last pull, rows, and the same Pull now / Sync now / Test connection buttons as before.
+- FieldRoutes credentials (subdomain, domain, key, token, Save & test) sit behind Edit credentials; same fields, same save. RevHawk's last run and derive worker sit behind Run details. The RevHawk roadmap paragraph is gone.
+- Retired: the Setup checklist (its ticks repeated the status pills). Moved: the Windsor ad-accounts table (already in Marketing & lead sources → Ad accounts) and Brand assets (now at the bottom of Marketing & lead sources, still collapsed).
+- No integration, key, schedule or saved setting changes. Not checked in a browser here; open Settings → Connections once to confirm.

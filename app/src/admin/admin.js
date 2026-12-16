@@ -923,7 +923,8 @@ function adminConfigurations(part) {
         'Which channel each FieldRoutes account source counts as, so sales and leads land on the same row (per Isaac, Nov 9).') : null),
     section('targets', null,
       typeof reportingMarketingGoalsPanel === 'function' ? listCard('mgoals', 'Marketing goals & targets', 'CAC · ROAS · spend mix', reportingMarketingGoalsPanel,
-        'The CAC, ROAS and spend-mix targets behind the Marketing report’s projections.', ['Marketing targets']) : null));
+        'The CAC, ROAS and spend-mix targets behind the Marketing report’s projections.', ['Marketing targets']) : null),
+    section('brand', null, brandAssetsCard()));
   // ── Configurations (cleanup, Oct 16): sections top to bottom, the big lists collapsed.
   return el('div', { class: 'flex flex-col gap-4' },
     head('Configurations', 'How the customer book, churn and the Indicators are counted.', el('button', {
@@ -2201,6 +2202,35 @@ function d2dRepGoalsCard(partnerOnly) {
 }
 
 
+// Brand assets (moved from Connections, Dec 2026): the RIDD logo as hosted files. Collapsed.
+function brandAssetsCard() {
+  // Brand assets (per Isaac, Oct 2): the RIDD wordmark as a hosted PNG —
+  // charcoal on white — for outside flows that need an image URL
+  // (the Gmail API signature flow). Collapsed; tucked at the bottom.
+  const baOpen = state._dsBrandOpen === true;
+  const brandAsset = (file, desc, bg, h) => {
+    const url = location.origin + '/' + file;
+    return el('div', { class: 'flex items-center gap-4 flex-wrap' },
+      el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)', background: bg, padding: bg === '#FFFFFF' ? '12px' : '0' } },
+        el('img', { src: '/' + file, alt: 'RIDD logo', style: { height: h, display: 'block' }, onerror: (e) => { e.target.replaceWith(el('div', { class: 'text-[11px] px-3 py-2', style: { color: 'var(--text-muted)' } }, file + ' not uploaded yet')); } })),
+      el('div', { class: 'flex flex-col gap-2 min-w-0' },
+        el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, desc),
+        el('code', { class: 'text-[11px]', style: { wordBreak: 'break-all' } }, url),
+        el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { try { navigator.clipboard.writeText(url); toast('Logo URL copied', 'success'); } catch (e) { toast('Copy failed — select the URL above', 'warn'); } } }, 'Copy URL'),
+          el('a', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, href: '/' + file, download: file }, 'Download ' + (/\.svg$/i.test(file) ? 'SVG' : /\.gif$/i.test(file) ? 'GIF' : 'PNG')))));
+  };
+  const baCard = el('div', { class: 'card overflow-hidden' },
+    el('button', { class: 'w-full flex items-center justify-between gap-3 px-5 py-3 text-left', onclick: () => { state._dsBrandOpen = !baOpen; mountApp(); } },
+      el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Brand assets'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'The RIDD logo as hosted PNGs, SVG and GIF, for email signatures, profile pictures and API flows.')),
+      el('span', { class: 'text-[11px] text-muted-' }, baOpen ? '▲' : '▼')),
+    baOpen ? el('div', { class: 'px-5 pb-5 flex flex-col gap-4' },
+      brandAsset('ridd-logo.png', 'PNG · charcoal on white · 888 × 252', '#FFFFFF', '44px'),
+      brandAsset('ridd-logo-dark.png', 'PNG · cream on charcoal, padded · 1191 × 966', '#2D2C2A', '96px'),
+      brandAsset('ridd-mark-v2.gif', 'GIF · animated RIDD mark v2, orange on transparent — the email-signature version: full logo 10s, then the spider dissolves (~2.6s) while RIDD stays, loops · 245 × 340', '#FFFFFF', '96px')) : null);
+  return baCard;
+}
+
 // ── Settings → Data sources (per Isaac, Sep 23) ──────────────────────────
 // The product is being built to be sold: every external system it reads is
 // connected from here, per company, with a test button and live health —
@@ -2248,39 +2278,22 @@ function adminDataSources() {
   const btn = (label, fn, primary) => el('button', { class: 'rounded-lg px-3 py-1.5 text-[11px] font-bold transition hover:brightness-95', style: primary ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { border: '1px solid var(--border-2)', color: 'var(--text)' }, onclick: fn }, label);
   const row = (k, v) => el('div', { class: 'flex items-center justify-between gap-3 py-1 border-t text-[11px]', style: { borderColor: 'var(--border)' } }, el('span', { style: { color: 'var(--text-muted)' } }, k), el('span', { class: 'tabular-nums text-right' }, v));
   const connected = fst.last_test_ok === true && set.auth_key && set.auth_token;
-  const frCard = el('div', { class: 'card p-5' },
-    el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'FieldRoutes (CRM)'), el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'New subscriptions land in the Sales queues within 5 minutes; add-on tickets and the deleted-account scan use the same key.')),
-      pill(connected ? true : (fst.last_test_ok === false ? false : null), connected ? 'Connected' : fst.last_test_ok === false ? 'Not connected' : (set.auth_key ? 'Saved · untested' : 'Not set up'))),
+  // FieldRoutes credentials open only on Edit credentials (Connections cleanup, Dec 2026).
+  const frEditOpen = state._dsFrEdit === true;
+  const frEditCard = frEditOpen ? el('div', { class: 'card p-5' },
     el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' } },
       field('Subdomain', subIn, 'The first part of the address you sign in at — riddpest for riddpest.pestroutes.com.'),
       field('Domain', domSel),
       field('Authentication key', keyIn, 'FieldRoutes → Settings → API. Use a global key (all offices) with read access to subscriptions, customers, contracts and offices.'),
       field('Authentication token', tokIn)),
     el('div', { class: 'flex items-center gap-2 mt-3 flex-wrap' }, btn('Save & test', () => call('save'), true), btn('Test connection', () => call('test')),
-      el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Saved here overrides the Netlify environment variables; leave a secret blank to keep the saved one.')),
-    el('div', { class: 'mt-4' },
-      row('Last test', fst.last_test_at ? (fst.last_test_ok ? '✓ ' : '✗ ') + (fst.last_test_message || '') + ' · ' + ago(fst.last_test_at) : '—'),
-      row('Last live pull', fst.last_run_at ? (fst.last_run_ok ? '✓ ' : '✗ ') + ago(fst.last_run_at) + ' · ' + (fst.last_run_message || '') : 'not yet — runs every 5 min, 7am–11pm ET, once connected'),
-      fst.rate_limited ? row('Rate-limited retries (last run)', String(fst.rate_limited)) : null));
+      btn('Close', () => { state._dsFrEdit = false; mountApp(); }),
+      el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Saved here overrides the Netlify environment variables; leave a secret blank to keep the saved one.'))) : null;
   const rvOk = !!(st && st.lastRun && st.lastRun.ok);
-  const rvCard = el('div', { class: 'card p-5' },
-    el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'RevHawk (data warehouse)'), el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'Full-book snapshot every 30 minutes — Reporting, Retention, Indicators and the TV board read this. Service account lives in the Netlify environment (GCP_SA_EMAIL / GCP_SA_PRIVATE_KEY).')),
-      pill(st && st.lastRun ? rvOk : null, st && st.lastRun ? (rvOk ? 'Healthy' : 'Last run failed') : 'checking…')),
-    row('Last snapshot', st && st.recentSnapshots && st.recentSnapshots[0] ? ago(st.recentSnapshots[0].uploaded_at) + ' · ' + Number(st.recentSnapshots[0].rows || 0).toLocaleString() + ' rows' : '—'),
+  const rvOpen = state._dsRvOpen === true;
+  const rvDetail = rvOpen ? el('div', { class: 'card p-4' },
     row('Last run', st && st.lastRun ? (st.lastRun.stage || '') + (st.lastRun.ms ? ' · ' + Math.round(st.lastRun.ms / 1000) + 's' : '') : '—'),
-    row('Derive worker', st && st.lastDerive ? (st.lastDerive.ok ? '✓ ' : '') + (st.lastDerive.stage || '') + ' · ' + ago(st.lastDerive.at) : '—'),
-    el('div', { class: 'text-[10px] mt-3', style: { color: 'var(--text-subtle)' } }, 'Roadmap: a FieldRoutes-native mirror (nightly full pull + 5-minute changes into our own tables) makes this source optional for new customers.'));
-  const sbCard = el('div', { class: 'card p-5' },
-    el('h3', { class: 'text-base font-bold mb-2' }, 'Setup checklist'),
-    ...[
-      ['FieldRoutes connected', !!connected],
-      ['Commission Rules · Create sales from CRM subscriptions switched on (Configurations)', !!(state._autolog && state._autolog.enabled)],
-      ['RevHawk snapshot healthy', rvOk],
-      ['Reps linked to their FieldRoutes employee (Users)', (state.allProfiles || []).some(p => p.fieldroutes_employee_id)],
-      ['Slack notifications configured', !!(state.appSettings && state.appSettings.slack_channels && state.appSettings.slack_channels.length)],
-    ].map(([l, ok]) => el('div', { class: 'flex items-center gap-2 py-1 text-[12px]' }, el('span', { style: { color: ok ? '#5F6C5B' : 'var(--text-subtle)' } }, ok ? '✓' : '○'), el('span', { style: ok ? {} : { color: 'var(--text-muted)' } }, l))));
+    row('Derive worker', st && st.lastDerive ? (st.lastDerive.ok ? '✓ ' : '') + (st.lastDerive.stage || '') + ' · ' + ago(st.lastDerive.at) : '—')) : null;
   // Data integrity (per Isaac, Sep 23): moved here from the retired Admin
   // section — collapsed, since it is a diagnostic, not a setting.
   const diOpen = state._dsIntegrityOpen === true;
@@ -2289,30 +2302,6 @@ function adminDataSources() {
       el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Data integrity'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Every judgment call the bridge makes — fallbacks, name matching, cancel tagging — with the rows behind each count.')),
       el('span', { class: 'text-[11px] text-muted-' }, diOpen ? '▲' : '▼')),
     diOpen ? el('div', { class: 'px-5 pb-5 flex flex-col gap-4' }, dataIntegrityPanel(), adminDataHygiene()) : null);
-  // Brand assets (per Isaac, Oct 2): the RIDD wordmark as a hosted PNG —
-  // charcoal on white — for outside flows that need an image URL
-  // (the Gmail API signature flow). Collapsed; tucked at the bottom.
-  const baOpen = state._dsBrandOpen === true;
-  const brandAsset = (file, desc, bg, h) => {
-    const url = location.origin + '/' + file;
-    return el('div', { class: 'flex items-center gap-4 flex-wrap' },
-      el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)', background: bg, padding: bg === '#FFFFFF' ? '12px' : '0' } },
-        el('img', { src: '/' + file, alt: 'RIDD logo', style: { height: h, display: 'block' }, onerror: (e) => { e.target.replaceWith(el('div', { class: 'text-[11px] px-3 py-2', style: { color: 'var(--text-muted)' } }, file + ' not uploaded yet')); } })),
-      el('div', { class: 'flex flex-col gap-2 min-w-0' },
-        el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, desc),
-        el('code', { class: 'text-[11px]', style: { wordBreak: 'break-all' } }, url),
-        el('div', { class: 'flex items-center gap-2 flex-wrap' },
-          el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { try { navigator.clipboard.writeText(url); toast('Logo URL copied', 'success'); } catch (e) { toast('Copy failed — select the URL above', 'warn'); } } }, 'Copy URL'),
-          el('a', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, href: '/' + file, download: file }, 'Download ' + (/\.svg$/i.test(file) ? 'SVG' : /\.gif$/i.test(file) ? 'GIF' : 'PNG')))));
-  };
-  const baCard = el('div', { class: 'card overflow-hidden' },
-    el('button', { class: 'w-full flex items-center justify-between gap-3 px-5 py-3 text-left', onclick: () => { state._dsBrandOpen = !baOpen; mountApp(); } },
-      el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Brand assets'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'The RIDD logo as hosted PNGs, SVG and GIF, for email signatures, profile pictures and API flows.')),
-      el('span', { class: 'text-[11px] text-muted-' }, baOpen ? '▲' : '▼')),
-    baOpen ? el('div', { class: 'px-5 pb-5 flex flex-col gap-4' },
-      brandAsset('ridd-logo.png', 'PNG · charcoal on white · 888 × 252', '#FFFFFF', '44px'),
-      brandAsset('ridd-logo-dark.png', 'PNG · cream on charcoal, padded · 1191 × 966', '#2D2C2A', '96px'),
-      brandAsset('ridd-mark-v2.gif', 'GIF · animated RIDD mark v2, orange on transparent — the email-signature version: full logo 10s, then the spider dissolves (~2.6s) while RIDD stays, loops · 245 × 340', '#FFFFFF', '96px')) : null);
   // ── Marketing feeds (per Isaac, Nov 10): QuickBooks via Windsor, the Windsor ad accounts, GoHighLevel, Plaibook —
   //    what each last pulled, and a Pull now. A 401 anywhere means the sign-in expired, not the feed.
   const y = new Date().getFullYear();
@@ -2320,57 +2309,68 @@ function adminDataSources() {
   if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
   if (typeof ghlLoadLeads === 'function' && state._ghl === undefined) ghlLoadLeads();
   const CR = typeof _closeRatesStore === 'function' ? _closeRatesStore() : null;
-  const feedCard = (title, desc, status, rows, actions) => el('div', { class: 'card p-5' },
-    el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-2' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, desc)), status),
-    ...rows.filter(Boolean), actions ? el('div', { class: 'flex items-center gap-2 mt-3 flex-wrap' }, ...actions) : null);
   const authNote = state._authExpired ? el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap', style: { borderColor: 'rgba(220,38,38,.5)' } },
     el('div', { class: 'text-sm' }, el('span', { class: 'font-bold', style: { color: '#DC2626' } }, 'Your sign-in has expired (HTTP ' + state._authExpired + '). '), 'Every API feed below will fail until you sign in again.'),
     el('button', { class: 'ml-auto rounded-lg px-3 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => location.reload() }, 'Reload & sign in')) : null;
   const P = state.reportingIsSpendPayee, qboMonths = P && P.lines ? Object.keys(P.lines).sort() : [];
   const qboOk = state._isSpendSource === 'QuickBooks';
-  const qboCard = feedCard('QuickBooks (via Windsor)', 'The Advertising & Marketing expense lines behind Marketing → Spend and Metrics. Windsor pulls the QuickBooks ledger; the app reads Windsor.',
-    pill(state._isSpendLoading ? null : qboOk, state._isSpendLoading ? 'pulling…' : qboOk ? 'Connected' : state._authExpired ? 'Sign-in expired' : state._isSpendSource === 'none' ? 'Not loading' : 'checking…'),
-    [row('Last pull', state._isSpendPulledAt ? ago(state._isSpendPulledAt) + ' · ' + when(state._isSpendPulledAt) : '—'),
-     row('Months on file', qboMonths.length ? qboMonths.length + ' · ' + qboMonths[0] + ' → ' + qboMonths[qboMonths.length - 1] : '—'),
-     row('Lines (latest month)', qboMonths.length ? Number((P.lines[qboMonths[qboMonths.length - 1]] || []).length).toLocaleString() : '—'),
-     !qboOk && !state._isSpendLoading ? row('Last answer', state._authExpired ? 'HTTP ' + state._authExpired + ' — sign-in expired' : state._qboHttp ? 'HTTP ' + state._qboHttp : '—') : null],
-    [btn('Pull now', () => { state._isSpendRepoll = false; reportingLoadQboSpend(true); toast('Pulling QuickBooks…', 'success'); }, true),
-     el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Windsor refreshes QuickBooks on its own schedule; Pull now re-reads the latest Windsor copy and asks it to refresh.')]);
   const AS = (state._adSpend || {})[y] || {};
-  const accts = (() => { const m = new Map(); for (const r of AS.rows || []) { const k = r.platform + '|' + r.acct; const x = m.get(k) || m.set(k, { platform: r.platform, acct: r.acct, name: r.acctName || '', lsa: false, ppc: false, fb: r.platform === 'facebook', spend: 0 }).get(k); if (r.platform === 'google') { if (adProviderOf(r) === 'Google Local Services') x.lsa = true; else x.ppc = true; } x.spend += Number(r.spend) || 0; } return [...m.values()].sort((a2, b2) => b2.spend - a2.spend); })();
   const adOk = !!(AS.rows && AS.rows.length);
-  const adCard = feedCard('Windsor · Google Ads, Local Services, Facebook', 'Campaign spend, clicks and leads by account and month, plus Google’s metro report — what places platform spend by branch.',
-    pill(AS.loading ? null : adOk, AS.loading ? 'loading…' : adOk ? 'Connected' : AS.error ? 'Failed' : 'checking…'),
-    [row('Last pull', AS.pulledAt ? ago(AS.pulledAt) + ' · ' + when(AS.pulledAt) : '—'),
-     row('Rows this year', AS.rows ? Number(AS.rows.length).toLocaleString() + ' campaign-months · ' + Number((AS.geo || []).length).toLocaleString() + ' metro rows' : '—'),
-     AS.error ? row('Last error', String(AS.error)) : null,
-     (AS.errors || []).length ? row('Feed warnings', AS.errors.map(e => typeof e === 'string' ? e : (e.source || '') + ' ' + (e.message || e.error || '')).join(' · ')) : null,
-     accts.length ? el('div', { class: 'mt-2' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1', style: { color: 'var(--text-subtle)' } }, 'Accounts in the feed · ' + accts.length),
-       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...accts.map(a2 => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-         el('td', { class: 'px-2 py-1 font-semibold whitespace-nowrap' }, a2.fb ? 'Facebook' : a2.lsa && a2.ppc ? 'Google Ads + LSA' : a2.lsa ? 'Google LSA' : 'Google Ads'),
-         el('td', { class: 'px-2 py-1 tabular-nums whitespace-nowrap' }, a2.acct), el('td', { class: 'px-2 py-1', style: { color: 'var(--text-muted)' } }, a2.name || '—'),
-         el('td', { class: 'px-2 py-1 text-right tabular-nums whitespace-nowrap' }, fmt.usd0(a2.spend) + ' · ' + y))))))) : null],
-    [btn('Pull now', () => { reportingLoadAdSpend(y, true); toast('Pulling Windsor ad feeds…', 'success'); }, true),
-     el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Which branch each account counts for: Marketing & lead sources → Location IDs → office.')]);
+  const adAcctN = (() => { const m = new Set(); for (const r of AS.rows || []) m.add(r.platform + '|' + r.acct); return m.size; })();
   const G = state._ghl;
-  const ghlCard = feedCard('GoHighLevel', 'Leads (opportunities) by source — the lead counts on Metrics and the close rates by channel.',
-    pill(G === null || G === undefined ? null : !!(G && G.opps && G.opps.length), G === null || G === undefined ? 'loading…' : G && G.opps && G.opps.length ? 'Connected' : G && G.missing ? 'No sync yet' : G && G.error ? 'Failed' : 'Empty'),
-    [row('Last sync', G && G.at ? ago(G.at) + ' · ' + when(G.at) : '—'),
-     row('On file', G && G.rows ? Number(G.rows.length).toLocaleString() + ' contacts · ' + Number((G.opps || []).length).toLocaleString() + ' opportunities' + (G.backfillDone ? '' : ' · history still loading') : '—'),
-     G && G.error ? row('Last error', G.error) : null],
-    [typeof ghlSyncNow === 'function' ? btn('Sync now', () => ghlSyncNow(), true) : null, btn('Reload', () => { state._ghl = undefined; ghlLoadLeads(true); }),
-     el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Source labels → channel: Marketing & lead sources → GoHighLevel sources.')]);
+  const ghlOk = G === null || G === undefined ? null : !!(G && G.opps && G.opps.length);
   const crReps = CR && CR.reps ? Object.keys(CR.reps).length : 0;
-  const pbCard = feedCard('Plaibook', 'Close rates by rep (sold ÷ qualified) for the pay stub, the close-rate bonus and the TV board. Pulled hourly by the server job once it is deployed; until then, pasted in Configurations.',
-    pill(CR === null ? null : crReps > 0, CR === null ? 'loading…' : crReps ? 'Loaded' : 'Nothing yet'),
-    [row('Last pull', CR && CR.pulled_at ? ago(CR.pulled_at) + ' · ' + when(CR.pulled_at) : '—'), row('Reps with a close rate', crReps ? String(crReps) : '—'), row('Window', CR && CR.window && CR.window.label ? CR.window.label : '—')],
-    [el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Server job: plaibook-close-rates (needs PLAIBOOK_MCP_TOKEN on Cloud Run).')]);
+  const note = (t) => el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t);
+  // One row per connection: name, status, last pull, rows, buttons. `problem` explains a red/grey status.
+  const feeds = [
+    { name: 'FieldRoutes', sub: 'CRM · new subscriptions, add-on tickets, deleted-account scan',
+      ok: connected ? true : (fst.last_test_ok === false ? false : null), txt: connected ? 'Connected' : fst.last_test_ok === false ? 'Not connected' : (set.auth_key ? 'Saved · untested' : 'Not set up'),
+      at: fst.last_run_at || fst.last_test_at || null, rows: fst.last_run_at ? (fst.last_run_message || '') : 'runs every 5 min once connected',
+      problem: fst.last_test_ok === false ? fst.last_test_message : (fst.rate_limited ? 'Rate-limited retries last run: ' + fst.rate_limited : ''),
+      actions: [btn('Test connection', () => call('test')), btn(frEditOpen ? 'Hide credentials' : 'Edit credentials', () => { state._dsFrEdit = !frEditOpen; mountApp(); })] },
+    { name: 'RevHawk', sub: 'Data warehouse · full-book snapshot every 30 min',
+      ok: st && st.lastRun ? rvOk : null, txt: st && st.lastRun ? (rvOk ? 'Healthy' : 'Last run failed') : 'checking…',
+      at: st && st.recentSnapshots && st.recentSnapshots[0] ? st.recentSnapshots[0].uploaded_at : null,
+      rows: st && st.recentSnapshots && st.recentSnapshots[0] ? Number(st.recentSnapshots[0].rows || 0).toLocaleString() + ' rows' : '—',
+      problem: '', actions: [btn(rvOpen ? 'Hide details' : 'Run details', () => { state._dsRvOpen = !rvOpen; mountApp(); })] },
+    { name: 'QuickBooks', sub: 'via Windsor · Advertising & Marketing expense lines',
+      ok: state._isSpendLoading ? null : qboOk, txt: state._isSpendLoading ? 'pulling…' : qboOk ? 'Connected' : state._authExpired ? 'Sign-in expired' : state._isSpendSource === 'none' ? 'Not loading' : 'checking…',
+      at: state._isSpendPulledAt || null, rows: qboMonths.length ? qboMonths.length + ' months on file' : '—',
+      problem: !qboOk && !state._isSpendLoading ? (state._authExpired ? 'HTTP ' + state._authExpired + ' — sign-in expired' : state._qboHttp ? 'HTTP ' + state._qboHttp : '') : '',
+      actions: [btn('Pull now', () => { state._isSpendRepoll = false; reportingLoadQboSpend(true); toast('Pulling QuickBooks…', 'success'); }, true)] },
+    { name: 'Google Ads · LSA · Facebook', sub: 'via Windsor · spend, clicks, leads by account and month',
+      ok: AS.loading ? null : adOk, txt: AS.loading ? 'loading…' : adOk ? 'Connected' : AS.error ? 'Failed' : 'checking…',
+      at: AS.pulledAt || null, rows: AS.rows ? Number(AS.rows.length).toLocaleString() + ' campaign-months · ' + adAcctN + ' accounts' : '—',
+      problem: [AS.error ? String(AS.error) : '', ...(AS.errors || []).map(e => typeof e === 'string' ? e : (e.source || '') + ' ' + (e.message || e.error || ''))].filter(Boolean).join(' · '),
+      actions: [btn('Pull now', () => { reportingLoadAdSpend(y, true); toast('Pulling Windsor ad feeds…', 'success'); }, true), note('Accounts: Marketing & lead sources → Ad accounts')] },
+    { name: 'GoHighLevel', sub: 'Leads by source — lead counts and close rates by channel',
+      ok: ghlOk, txt: ghlOk === null ? 'loading…' : ghlOk ? 'Connected' : G && G.missing ? 'No sync yet' : G && G.error ? 'Failed' : 'Empty',
+      at: G && G.at || null, rows: G && G.rows ? Number(G.rows.length).toLocaleString() + ' contacts · ' + Number((G.opps || []).length).toLocaleString() + ' opps' + (G.backfillDone ? '' : ' · history loading') : '—',
+      problem: G && G.error ? String(G.error) : '',
+      actions: [typeof ghlSyncNow === 'function' ? btn('Sync now', () => ghlSyncNow(), true) : null, btn('Reload', () => { state._ghl = undefined; ghlLoadLeads(true); })] },
+    { name: 'Plaibook', sub: 'Close rates by rep · hourly server job',
+      ok: CR === null ? null : crReps > 0, txt: CR === null ? 'loading…' : crReps ? 'Loaded' : 'Nothing yet',
+      at: CR && CR.pulled_at || null, rows: crReps ? crReps + ' reps' + (CR.window && CR.window.label ? ' · ' + CR.window.label : '') : '—',
+      problem: crReps ? '' : 'Server job plaibook-close-rates needs PLAIBOOK_MCP_TOKEN on Cloud Run.', actions: [] },
+  ];
+  const bad = feeds.filter(f => f.ok !== true);
+  const summary = el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap', style: bad.length ? { borderColor: 'rgba(223,100,58,.5)' } : {} },
+    pill(bad.length ? false : true, bad.length ? 'Needs attention' : 'All healthy'),
+    el('span', { class: 'text-[12px]', style: { color: 'var(--text-muted)' } }, bad.length ? bad.map(f => f.name + ' · ' + f.txt).join('  ·  ') : 'Every connection below reports fine.'));
+  const feedRow = (f) => el('div', { class: 'px-5 py-3 border-t flex items-center gap-x-4 gap-y-2 flex-wrap', style: { borderColor: 'var(--border)' } },
+    el('div', { style: { flex: '1 1 220px', minWidth: 0 } }, el('div', { class: 'text-[13px] font-bold' }, f.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, f.sub),
+      f.problem ? el('div', { class: 'text-[11px] mt-1', style: { color: '#DC2626', overflowWrap: 'anywhere' } }, f.problem) : null),
+    el('div', { style: { flex: '0 0 110px' } }, pill(f.ok, f.txt)),
+    el('div', { class: 'text-[11px] tabular-nums', style: { flex: '1 1 180px', color: 'var(--text-muted)' } }, f.at ? ago(f.at) + ' · ' + when(f.at) : 'never pulled', el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, f.rows || '')),
+    el('div', { class: 'flex items-center gap-2 flex-wrap', style: { flex: '1 1 200px', justifyContent: 'flex-end' } }, ...f.actions.filter(Boolean)));
+  const feedsCard = el('div', { class: 'card overflow-hidden' },
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, 'Data feeds'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'One row per connection. A 401 anywhere means your sign-in expired, not the feed.')),
+    ...feeds.map(feedRow));
   return el('div', { class: 'flex flex-col gap-4' },
     el('div', { class: 'flex items-center gap-2' }, el('h2', { class: 'text-lg font-bold' }, 'Connections'), state._integrationsErr ? pill(false, 'run migrations/20260923_integrations.sql') : null),
-    authNote, frCard, rvCard,
-    el('div', { class: 'text-[10px] uppercase tracking-widest font-bold pt-2', style: { color: 'var(--text-subtle)' } }, 'Marketing feeds'),
-    qboCard, adCard, ghlCard, pbCard, sbCard, diCard, baCard);
+    authNote, summary, feedsCard, frEditCard, rvDetail,
+    el('div', { class: 'text-[10px] uppercase tracking-widest font-bold pt-2', style: { color: 'var(--text-subtle)' } }, 'Diagnostics'),
+    diCard);
 }
 
 // ── Upsells → ticket items (per Isaac, Sep 30) ───────────────────────────
