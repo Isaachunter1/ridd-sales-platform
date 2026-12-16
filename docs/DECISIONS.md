@@ -4233,3 +4233,6 @@ Per Isaac. (1) The Year | Month tab is gone on a desktop: the year table is the 
 
 ## 2026-12-16 — Media calendar header: "planned of … left to spend" line removed
 Per Isaac. The Total spend card above the table already says what is placed and what is left; only the "QuickBooks spend isn't loaded" warning stays in the header.
+
+## 2026-12-16 — Media calendar cards: Projected marketing spend and Actual spend
+Per Isaac: the Budget card is now "Projected marketing spend" (what the plan places for the month or year, with what is left of the budget underneath), and Total spend is now "Actual spend": QuickBooks marketing spend booked for the months shown (media plus fixed costs), with the projection to date underneath, red when it runs more than 10% over. Reads a dash until the year has started or QuickBooks spend is loaded.

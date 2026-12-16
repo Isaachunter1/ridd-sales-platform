@@ -1123,6 +1123,10 @@ function mktgPlanView() {
     const items = [{ ch: MKP_LSA_CH, m: C.lsa }, ...C.rows.map(r => ({ ch: r.ch, m: r.m }))].map(x => ({ v: pick(x.m), cpj: cpjOf(x.ch) }));
     let jobsT = 0, revT = 0, known = 0; items.forEach(x => { if (x.cpj > 0) { const j = x.v / x.cpj; jobsT += j; revT += j * acv; known += x.v; } });
     const blended = jobsT > 0 ? known / jobsT : null, scope = wholeYear ? String(year) : MON[i];
+    // Actual spend (per Isaac, Dec 16 2026): what QuickBooks has booked as marketing for the months shown, media plus fixed costs.
+    const _aM = actOf(paidKeys, false), _aF = actOf([agencyCh], false), _ks = wholeYear ? MON.map((_, k) => k) : [i];
+    const actHas = started && !spendOff && _ks.some(k => _aM[k] != null || _aF[k] != null);
+    const actSpend = _ks.reduce((t, k) => t + (_aM[k] || 0) + (_aF[k] || 0), 0), planTo = _ks.reduce((t, k) => t + (C.total[k] || 0) * (part[k] || 0), 0);
     const colOf = (cpj) => cpj == null || _cpjTarget == null ? undefined : cpj <= _cpjTarget ? '#5F6C5B' : cpj <= _cpjTarget * 1.25 ? '#A9441F' : '#DC2626';
     const tileB = (label, val, sub2, dark, color) => el('div', { 'data-mkp-tile': label, style: { flex: '1 1 140px', minWidth: '0', borderRadius: 'var(--r-ctl)', padding: '12px 14px', background: dark ? 'var(--text)' : 'var(--card)', color: dark ? 'var(--bg, #fff)' : 'var(--text)', border: '1px solid ' + (dark ? 'var(--text)' : 'var(--border)') } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { opacity: dark ? '.75' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, label),
@@ -1149,8 +1153,8 @@ function mktgPlanView() {
         el('button', { type: 'button', 'data-mkp-wholeyear': '1', 'aria-pressed': wholeYear ? 'true' : 'false', class: 'rounded-full border px-2.5 text-[11px] font-bold', style: wholeYear ? { background: 'var(--text)', color: 'var(--bg, #fff)', borderColor: 'var(--text)' } : { borderColor: 'var(--border-2)', color: 'var(--text-muted)', background: 'transparent' }, onclick: () => { state._mkpTopYear = !wholeYear; mountApp(); } }, 'Whole year')),
       svg);
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
-      tileB('Budget', usd(bud), 'for ' + scope + ' \u00b7 goal ' + usd(goal), true),
-      tileB('Total spend', usd(placed), left < -0.5 ? usd(-left) + ' over budget' : usd(left) + ' left to spend', false, left < -0.5 ? '#DC2626' : undefined),
+      tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', true, left < -0.5 ? '#FFB4A2' : undefined),
+      tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? usd(planTo) + ' projected to date' : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), false, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#DC2626' : undefined),
       tileB('It buys', jobsT > 0 ? int(jobsT) + ' jobs' : '\u2014', jobsT > 0 ? usd(revT) + ' new revenue at ' + usd(acv) + ' a job' : 'fills in once the channels have a cost per job'),
       tileB('Blended cost / job', blended != null ? usd(blended) : '\u2014', _cpjTarget != null ? 'target ' + usd(_cpjTarget) : '', false, colOf(blended))); })();
   const _calWrap = (tbl) => el('div', {}, topCards, tbl);
