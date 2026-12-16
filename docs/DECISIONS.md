@@ -4215,3 +4215,6 @@ Per Isaac ("same tab in multiple places" — no): the separate Loyalty nav entry
 
 ## 2026-12-16 — Spanish tag on the Loyalty boards (Renewals and Proactive Outreach)
 Only some reps can take Spanish-speaking calls. A "Spanish" badge shows on a customer's card when (a) the plan name says Spanish (e.g. "Pest 4 - Spanish"), or (b) any Loyalty rep or admin marked them by hand ("Mark as Spanish-speaking" inside the open card; "Remove Spanish tag" undoes it, including over an auto tag). A "Spanish only" button next to the search filters both boards. The manual tag is stored in `renewal_worklog` under an `s:<customer id>` key (result `Spanish` / `Not Spanish`), the same way the `h:` and `b:` rows share that table, so no migration is needed and any signed-in rep can write it (existing policy). The call-history modal and today's scoreboard skip `s:` rows. Auto-detection reads only plan names, so a customer who speaks Spanish on a regular plan needs the manual tag.
+
+## 2026-12-16 — Media calendar: Rank column removed
+Per Isaac ("this is the rank column on the media calendar we can get rid of"): the Rank column and its header are gone from the Media calendar table (Projections and Actuals). The Seasonal curve and Media calendar leading width stays 260 so their months still line up. Channel order is unchanged: lowest cost per job first until a move arrow is used.

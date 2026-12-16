@@ -921,14 +921,8 @@ function mktgPlanView() {
       n2.mix = [...keys.filter(x => x !== 'lsa').map(x => old[x]), ...old.filter((_, q) => !seen.has(q))].filter(Boolean); n2.manual = true; }); };
   const _arrow = (i, dir, off) => el('button', { type: 'button', 'data-mkp-move': (dir < 0 ? 'up' : 'down') + i, disabled: off ? true : null, title: dir < 0 ? 'Move up' : 'Move down', 'aria-label': dir < 0 ? 'Move up' : 'Move down',
     style: { fontSize: '9px', lineHeight: '1', padding: '1px 2px', color: off ? 'var(--text-subtle)' : 'var(--text)', opacity: off ? '.35' : '1', background: 'transparent', border: '0', cursor: off ? 'default' : 'pointer' }, onclick: off ? null : () => _move(i, dir) }, dir < 0 ? '\u25B2' : '\u25BC');
-  // Rank column (per Isaac, Dec 16 2026: "add a rank column. I think we can drop the cost per job column here for now"):
-  // the old Cost/job cell is now the channel's rank by cost per job, lowest first. It holds whatever order the lines
-  // are in; the cost per job itself is on hover. No record yet = a dash.
-  const _rankOf = new Map(_entries.filter(x => x.cpj != null).sort((a, b) => a.cpj - b.cpj || b.w - a.w).map((x, k) => [x.key, k + 1]));
+  // (The Rank column came off again, Dec 16 2026. The lines still list lowest cost per job first until an arrow is used.)
   const rankedRows = _ordered.flatMap((x, i) => { const c0 = x.rows[0] && x.rows[0].cells[0]; if (!c0) return x.rows;
-    const oldCost = x.rows[0].cells[3];
-    if (oldCost && !actMode) { const rk = _rankOf.get(x.key), cp = x.cpj;
-      oldCost.replaceWith(cCell(el('div', { 'data-mkp-rank': rk ? String(rk) : '', style: { fontWeight: '800' }, title: cp == null ? 'No QuickBooks spend with new sales in its last three closed months yet' : 'Rank ' + rk + ' of ' + _rankOf.size + ' on cost per job: ' + usd(cp) + ' (last three closed months)' }, rk ? String(rk) : '\u2014'))); }
     if (canEdit && !actMode) c0.prepend(el('span', { class: 'inline-flex flex-col', style: { marginRight: '6px', verticalAlign: 'middle' } }, _arrow(i, -1, i === 0), _arrow(i, 1, i === _ordered.length - 1)));
     return x.rows; });
   const budgetM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
@@ -1096,7 +1090,7 @@ function mktgPlanView() {
       phTiles(phTile('Budget', usd(bud), i != null ? 'goal ' + usd(C.goal[i]) : 'goal ' + usd(sum(C.goal))),
         phTile(left < -0.5 ? 'Over budget' : 'Left to spend', usd(Math.abs(left)), bud > 0 ? Math.round(Math.abs(left) / bud * 100) + '% ' + (left < -0.5 ? 'over' : 'unplaced') : '', left < -0.5 ? '#DC2626' : '#5F6C5B')),
       ...rows, phRow('Fixed costs', usd(fee)), phRow('Total spend \u00b7 ' + phLbl, usd(placed), { total: true }), btns)); })();
-  const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || cTable(heads.filter((_, k) => k !== 1), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [1]), [190, 104, 70], 1));   // the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
+  const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || cTable(heads.filter((_, k) => k !== 1 && k !== 3), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [3, 1]), [260, 104], 1));   // the Rank column is gone too (per Isaac, Dec 16 2026: "this is the rank column on the media calendar we can get rid of"); the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
   // 1 · Revenue plan
   const wide = (tr) => { if (tr && tr.firstChild) tr.firstChild.colSpan = 4; return tr; };   // the name cell spans the four leading columns
