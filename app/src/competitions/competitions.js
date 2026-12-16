@@ -892,7 +892,30 @@ function officeCompReps(rows) { const sold = new Set((rows || []).map(r => r.rep
 // "New revenue" = contract value of non-renewal sales, add-ons in (his rule, Dec 9). The number is what has been
 // serviced; revenue sold and still waiting on service is shown under it as pending.
 // → { loaded, cols: [label], rows: [{ name, cells: [{ t, sub, tone }], total, totalSub }], totalLabel } | null
+// ── LOYALTY ROYALTY (per Isaac, Dec 16 2026: "loyalty royalty needs a board just like we have one for golden phone for
+// the loyalty reps") ── every Loyalty rep who reaches $1,200,000 for the calendar year earns it. The year's number is
+// the card's own: saved ARR (the save job's daily rows, app_settings.save_rates.days, in and out of contract together)
+// plus loyalty resign revenue (renewal sales whose source is "Renewal - Loyalty"). Claude's reading of "resign", to be
+// confirmed. The saved-ARR days are only as old as the save job has kept them (days_since): a year that started before
+// that says so on each row rather than showing a short total as the full one.
+function loyRoyaltyBoard(year, now) {
+  const MIN = 1200000, from = year + '-01-01', to = year + '-12-31', S = officeCompSales(from, to), store = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null;
+  if (!S.loaded || store == null) return { loaded: false };
+  const usd = (n) => '$' + Math.round(n || 0).toLocaleString('en-US'), days = store.days || {}, dayKeys = Object.keys(days).filter(d => d >= from && d <= to).sort();
+  const since = store.days_since && store.days_since > from ? store.days_since : (!store.days_since && dayKeys.length && dayKeys[0] > from ? dayKeys[0] : null);
+  const reps = (state.allProfiles || []).filter(p => p && p.is_active !== false && typeof scorecardDeptOf === 'function' && scorecardDeptOf(p) === 'loyalty' && (typeof scorecardEligible !== 'function' || scorecardEligible(p) || p.rep_type === 'loyalty_rep'));
+  const n0 = now || new Date(), y0 = new Date(year, 0, 1), y1 = new Date(year + 1, 0, 1);
+  const frac = Math.max(0, Math.min(1, (new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() + 1) - y0) / (y1 - y0))), paceAt = MIN * frac;
+  const rows = reps.map(p => { let saved = 0;
+    for (const d of dayKeys) { const M = days[d]; if (!M) continue; const k = typeof _crMatchKey === 'function' ? _crMatchKey(M, {}, p.full_name) : null; if (k && M[k]) saved += (Number(M[k].ai) || 0) + (Number(M[k].ao) || 0); }
+    const resign = S.rows.filter(r => r.rep === p.id && r.ren && /renewal\s*-\s*loyalty/i.test(String(r.src || ''))).reduce((t, r) => t + r.rev, 0), v = saved + resign, gap = v - paceAt;
+    const sub = [v >= MIN ? '' : (gap >= 0 ? usd(gap) + ' ahead of pace' : usd(-gap) + ' behind pace'), usd(saved) + ' saved + ' + usd(resign) + ' resigns', since ? 'saves counted from ' + since : ''].filter(Boolean).join(' \u00b7 ');
+    return { name: p.full_name || 'Rep', cells: [{ t: v >= MIN ? 'Qualified' : usd(MIN - v) + ' to go', tone: v >= MIN ? 'good' : '', sub, bar: { pct: Math.max(0, Math.min(1, v / MIN)), pace: frac, ok: gap >= 0 } }], total: usd(v), totalSub: '', sort: v }; })
+    .sort((a, b) => b.sort - a.sort || String(a.name).localeCompare(String(b.name)));
+  return { loaded: true, cols: ['Pace to the $1,200,000 minimum'], wide: true, rows, totalLabel: 'Saved ARR + resigns' };
+}
 function officeCompBoard(k, dept, year, now) {
+  if (k === 'annual' && dept === 'loy') return loyRoyaltyBoard(year, now);
   if (dept !== 'is' || k === 'riddtopia' || k === 'riddmas') return null;
   const c = OFFICE_COMPS.find(x => x.k === k); if (!c && k !== 'annual') return null;
   const D = c ? officeCompDates(c, dept, year) : { start: new Date(year, 0, 1), end: new Date(year, 11, 31), seed: null };
@@ -1282,7 +1305,7 @@ function officeCompsCalendar() {
   const A = OFFICE_COMP_ANNUAL[dept];
   const annual = { k: 'annual', n: A.n, color: A.color, dates: 'January – December', live: false, done: false, status: 'ALL YEAR', statusTip: '', top: '$300 a month', sub: 'for 12 months', rules: A.rules,
     body: () => [el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
-      el('div', { class: 'pt-2 border-t flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months'))] };
+      el('div', { class: 'pt-2 border-t flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months, each rep who qualifies'))] };
   const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]), items = [...ordered.map(card), annual];
   // ── Layout (per Isaac, Dec 9: "i actually really like the poster tiles from A but then i like the live hero. Lets
   // do that combination") ── the live competition is one big card on top (the next one up when nothing is live, this
@@ -1496,7 +1519,7 @@ function officeCompsCalendar() {
     if (!B.loaded) return el('div', { 'data-oc-board': 'loading', class: 'text-[12px]', style: muted }, 'Sales are still loading.');
     const TONE = { good: '#1E6B45', wait: '#B45309', place: 'var(--text)' }, n = B.cols.length, w = n > 6 ? 70 : 96;
     const cols = '40px minmax(130px, 1.3fr) repeat(' + n + ', minmax(' + (B.wide ? 240 : w) + 'px, ' + (B.wide ? '2.4fr' : '1fr') + ')) minmax(120px, 1fr)';
-    const pacer = (cl) => el('div', { 'data-oc-pacer': '1', title: 'Bar: serviced new revenue against the minimum. Tick: an even pace through the year, today.' },
+    const pacer = (cl) => el('div', { 'data-oc-pacer': '1', title: 'Bar: the year so far against the minimum. Tick: an even pace through the year, today.' },
       el('div', { style: { position: 'relative', height: '10px', background: 'var(--card-2)' } }, el('div', { style: { height: '100%', width: (cl.bar.pct * 100) + '%', background: cl.tone === 'good' ? TONE.good : 'var(--cbc)' } }),
         el('i', { style: { position: 'absolute', top: '-4px', bottom: '-4px', left: 'calc(' + (cl.bar.pace * 100) + '% - 1px)', width: '2px', background: 'var(--text)' } })),
       el('div', { class: 'flex justify-between whitespace-nowrap', style: Object.assign({ fontSize: '11px', marginTop: '4px', gap: '10px' }, CB_MONO) }, el('span', { style: { fontWeight: cl.tone ? '700' : '400', color: TONE[cl.tone] || 'inherit' } }, cl.t), cl.sub ? el('span', { style: { color: cl.bar.ok ? TONE.good : TONE.wait } }, cl.sub) : null));
@@ -1649,7 +1672,8 @@ function officeCompsLiveCard() {
   const annualCard = (d, picker) => { const A = OFFICE_COMP_ANNUAL[d], open = () => { state._ocFocus = 'annual'; go(d, 'oc:' + d + ':annual', true); };
     // Golden Phone: the year's standings on serviced new revenue, and the pace to the $750,000 minimum (the same bar
     // and tick as its board on the Competitions tab).
-    let B = null; if (d === 'is' && typeof officeCompBoard === 'function') { try { B = officeCompBoard('annual', 'is', new Date().getFullYear()); } catch (e) { console.warn('[ridd] golden phone card skipped', e); B = null; } }
+    const minK = d === 'is' ? '$750K' : '$1.2M', unit = d === 'is' ? 'new revenue' : 'saved ARR + resigns';
+    let B = null; if (typeof officeCompBoard === 'function') { try { B = officeCompBoard('annual', d, new Date().getFullYear()); } catch (e) { console.warn('[ridd] golden phone card skipped', e); B = null; } }
     const rows = B && B.loaded && Array.isArray(B.rows) ? B.rows : null, meNm = String((state.profile && state.profile.full_name) || '').trim().toLowerCase();
     const i = rows && !admin && meNm ? rows.findIndex(r => String(r.name || '').trim().toLowerCase() === meNm) : -1;
     // LIVE \u00b7 DAY n OF 365 and the end date, like a dated competition's card (per Isaac, Dec 14 2026). The annual prize
@@ -1659,11 +1683,11 @@ function officeCompsLiveCard() {
     let kids;
     if (rows && i >= 0) { const me = rows[i], up = rows[i - 1], dn = rows[i + 1], c = (me.cells && me.cells[0]) || {}, bar = c.bar || { pct: 0, pace: null };
       const chase = up ? (up.sort - me.sort > 0.5 ? fmt.usd0(up.sort - me.sort) + ' behind ' + shortNm(up.name) : 'Level with ' + shortNm(up.name)) : dn ? fmt.usd0(me.sort - dn.sort) + ' clear of ' + shortNm(dn.name) : '';
-      kids = [head(d), name(A.n), standing(i + 1, fmt.usd0(me.sort) + ' new revenue', chase),
-        pacerBar(bar.pct, bar.pct >= 1 ? null : bar.pace, '#FFFFFF'), capLine(bar.pct >= 1 ? 'Qualified · $750K minimum passed' : [c.t, c.sub].filter(Boolean).join(' · '))]; }
-    else if (rows && rows.length && rows[0].sort > 0) kids = [head(d), name(A.n), podium(rows.map(r => ({ name: r.name, v: r.sort }))), capLine('$300 a month for 12 months · $750K minimum')];
+      kids = [head(d), name(A.n), standing(i + 1, fmt.usd0(me.sort) + ' ' + unit, chase),
+        pacerBar(bar.pct, bar.pct >= 1 ? null : bar.pace, '#FFFFFF'), capLine(bar.pct >= 1 ? 'Qualified · ' + minK + ' minimum passed' : [c.t, c.sub].filter(Boolean).join(' · '))]; }
+    else if (rows && rows.length && rows[0].sort > 0) kids = [head(d), name(A.n), podium(rows.map(r => ({ name: r.name, v: r.sort }))), capLine('$300 a month for 12 months · ' + minK + ' minimum')];
     else kids = [head(d), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')];
-    if (rows) kids.tick = Object.assign(rows.filter(r => r.sort > 0).map(r => disp(r.name) + ' ' + fmt.usd0(r.sort)), { label: 'Jan 1 \u2013 ' + md(_now) + ', ' + _y + ' \u00b7 new revenue, serviced' });
+    if (rows) kids.tick = Object.assign(rows.filter(r => r.sort > 0).map(r => disp(r.name) + ' ' + fmt.usd0(r.sort)), { label: 'Jan 1 \u2013 ' + md(_now) + ', ' + _y + ' \u00b7 ' + (d === 'is' ? 'new revenue, serviced' : 'saved ARR + resigns') });
     return shell(d, 'annual', A.color, A.blurb + ' Open it in Competitions.', open, kids, picker); };
   const leagueCard = (L, picker) => { const YEL = '#F6C915', INK = '#21221F';
     let mine = null;

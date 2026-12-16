@@ -35,11 +35,17 @@ export default job('loyalty-save-rates', {
   const token = await getAccessToken();
   const rows = await queryObjects(token, SAVE_SQL, { start });
   const value = shapeSaveRates(rows, now.toISOString());
-  // Saves and cancels by day, for the last 21 days (a two-week competition and its trailing week); 62 days are kept.
+  // Saves and cancels by day, for the last 21 days (a two-week competition and its trailing week); 400 days are kept.
   await ctx.stage('reading saves and cancels by day');
   const iso = (d) => d.toISOString().slice(0, 10);
-  const daysFrom = iso(new Date(now.getTime() - 21 * 864e5)), keepFrom = iso(new Date(now.getTime() - 62 * 864e5));
-  const dayRows = await queryObjects(token, DAYS_SQL, { start, days_from: daysFrom });
+  // Loyalty Royalty (per Isaac, Dec 16 2026) adds up saved ARR over the whole calendar year, so the days are kept for
+  // 400 days, and the first run after this change (days_since not yet at Jan 1) reads from Jan 1 to backfill the year.
+  const { data: cur0 } = await supabase.from('app_settings').select('value').eq('key', 'save_rates').maybeSingle();
+  const yearStart = now.getUTCFullYear() + '-01-01', since0 = cur0 && cur0.value && cur0.value.days_since, backfill = !since0 || since0 > yearStart;
+  let daysFrom = iso(new Date(now.getTime() - 21 * 864e5)); const keepFrom = iso(new Date(now.getTime() - 400 * 864e5));
+  let dstart = start;
+  if (backfill) { daysFrom = yearStart; if (yearStart < dstart) dstart = yearStart; }
+  const dayRows = await queryObjects(token, DAYS_SQL, { start: dstart, days_from: daysFrom });
   const counts = { months: Object.keys(value.months).length, reps: Object.values(value.months).reduce((n, m) => n + Object.keys(m.reps).length, 0), skipped: value.skipped.length, start };
   if (value.skipped.length) ctx.log.warn('save rates: ' + value.skipped.length + ' rep-month row(s) left out — the RevHawk user could not be matched to a FieldRoutes employee with confidence');
   if (ctx.dryRun) { value.days = shapeSaveDays(dayRows, {}, keepFrom).days;
@@ -51,6 +57,7 @@ export default job('loyalty-save-rates', {
   value.months = Object.assign({}, prev, value.months);
   const DY = shapeSaveDays(dayRows, (cur && cur.value && cur.value.days) || {}, keepFrom);
   value.days = DY.days; counts.days = Object.keys(DY.days).length;
+  value.days_since = backfill ? yearStart : since0; counts.backfill = backfill;
   if (DY.skipped.length) ctx.log.warn('save days: ' + DY.skipped.length + ' rep-day row(s) had their saves left out (weak RevHawk user match)');
   const { error } = await supabase.from('app_settings').upsert({ key: 'save_rates', value }, { onConflict: 'key' });
   if (error) throw new Error('app_settings.save_rates write failed: ' + error.message);
