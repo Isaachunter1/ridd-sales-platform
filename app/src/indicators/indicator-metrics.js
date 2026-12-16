@@ -31,6 +31,7 @@ const IND_METRIC_DEFS = [
   { key: 'avgInitial',  label: 'Avg Init',       def: 'Mean initial price.' },
   { key: 'avgPest',     label: 'Pest Init',      def: 'Mean initial price, Sentricon / German Roach / Interior Flea left out.', fixed: { addOns: false } },
   { key: 'myPct',       label: 'Multi-Year %',           def: 'Multi-year (18+ mo) ÷ (12-mo + multi-year). Other terms and the MY % excluded services are out of both sides.', fixed: { oneTime: false, addOns: false } },
+  { key: 'avgRecurring', label: 'Avg Recurring',    def: 'Mean recurring charge per service (annual recurring ÷ 12) across recurring sales. One-time services are always out.', fixed: { oneTime: false, addOns: false } },
   { key: 'autoPayPct',  label: 'Auto Pay %',         def: 'Sales with autopay on file ÷ sales.' },
   { key: 'servicedPct', label: 'Serviced %',     def: 'Sales with a completed service ÷ sales.', fixed: { pending: true, addOns: false } },
   { key: 'attrPct',     label: 'Attrition %',    def: 'Cancelled $ ÷ serviced $.', fixed: { oneTime: false, ror: false, addOns: false } },

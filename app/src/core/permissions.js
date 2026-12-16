@@ -44,7 +44,6 @@ const PERM_DEFS = [
   { id: 'tab_pay',          label: 'Sales · Pay',         group: 'Sales tabs', sensitive: 'pay stubs and commission amounts' },
   { id: 'tab_scorecards',   label: 'Sales · Scorecards',  group: 'Sales tabs' },
   { id: 'tab_calendar',     label: 'Sales · Calendar',    group: 'Sales tabs' },
-  { id: 'tab_hof',          label: 'Sales · Hall of Fame', group: 'Sales tabs' },
   { id: 'tab_loyalty',      label: 'Loyalty (Renewals · Proactive Outreach)', group: 'Tabs' },
   // Settings pages a non-admin may open (Permissions itself stays admin-only).
   { id: 'view_settings',    label: 'Settings',            group: 'Settings', sensitive: 'the Settings area' },
@@ -76,9 +75,9 @@ const PERM_DEFS = [
 // Settings to nobody but admins until switched on here.
 // Sales Reps' Sales + Pay tabs are still "Under construction" (per Isaac, Nov 7 — before the rep / team-lead
 // onboarding): off by default for all three D2D roles until they're built. Settings → Permissions turns them back on.
-const _PERM_D2D_TABS    = { tab_dashboard: 1, tab_sales: 0, tab_pay: 0, tab_hof: 1, view_pricing: 1 };
-const _PERM_OFFICE_TABS = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, tab_scorecards: 1, tab_calendar: 1, tab_hof: 1, view_pricing: 1, view_tv: 1, tab_loyalty: 1 };   // Loyalty tab (per Isaac, Sep 23): office staff only
-const _PERM_TECH_TABS   = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, tab_hof: 1, view_pricing: 1, view_tv: 1 };
+const _PERM_D2D_TABS    = { tab_dashboard: 1, tab_sales: 0, tab_pay: 0, view_pricing: 1 };
+const _PERM_OFFICE_TABS = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, tab_scorecards: 1, tab_calendar: 1, view_pricing: 1, view_tv: 1, tab_loyalty: 1 };   // Loyalty tab (per Isaac, Sep 23): office staff only
+const _PERM_TECH_TABS   = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, view_pricing: 1, view_tv: 1 };
 const PERM_DEFAULTS = {
   // Oct 16 (per Isaac — opening up for the leadership / rep rollout, cautiously): every selling role also gets
   // Records and Class Metrics — rep-vs-rep production they already see on the leaderboard, no pay, no company totals.
@@ -117,14 +116,14 @@ const PERM_DEFAULTS = {
   // Connections shows whether each secret is set, never a value. Tune in
   // Settings → Permissions like any role.
   developer:       { view_comps: 1, view_indicators: 1, view_reporting: 1, view_pricing: 1, view_tv: 1,
-                     tab_dashboard: 1, tab_sales: 1, tab_scorecards: 1, tab_calendar: 1, tab_hof: 1, tab_loyalty: 1,
+                     tab_dashboard: 1, tab_sales: 1, tab_scorecards: 1, tab_calendar: 1, tab_loyalty: 1,
                      ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1,
                      view_settings: 1, set_users: 1, set_teams: 1, set_goals: 1, set_commissions: 1, set_comps: 1, set_config: 1, set_marketing: 1, set_slack: 1, set_usage: 1 },
 };
 // Settings pages → the permission that opens each (Permissions itself is admin-only, always).
 const ADMIN_SECTION_PERM = { calendar: 'tab_calendar', users: 'set_users', teams: 'set_teams', goals: 'set_goals', comps: 'set_comps', pricing: 'set_commissions', config: 'set_config', marketing: 'set_marketing', slack: 'set_slack', usage: 'set_usage' };   // 'perms' and 'data' (Connections) are admin-only — plus the developer (per Isaac, Nov 3), Permissions read-only
 // Sub-tab view key → its Sales-tab permission (all three groups).
-const VIEW_TAB_PERM = { dashboard: 'tab_dashboard', sales: 'tab_sales', pay: 'tab_pay', scorecards: 'tab_scorecards', calendar: 'tab_calendar', hall_of_fame: 'tab_hof', d2d_hof: 'tab_hof', tech_hof: 'tab_hof',
+const VIEW_TAB_PERM = { dashboard: 'tab_dashboard', sales: 'tab_sales', pay: 'tab_pay', scorecards: 'tab_scorecards', calendar: 'tab_calendar',
   d2d_dashboard: 'tab_dashboard', d2d_sales: 'tab_sales', commission: 'tab_pay', techs: 'tab_dashboard', all_dashboard: 'tab_dashboard', tech_sales: 'tab_sales', tab_pay: 'tab_pay', tech_pay: 'tab_pay', loyalty_dashboard: 'tab_loyalty', loyalty_renewals: 'tab_loyalty', loyalty_health: 'tab_loyalty' };
 // Loyalty tab (per Isaac, Sep 24): every office rep, loyalty rep and loyalty / office lead — always; others via Settings → Permissions.
 function canOpenLoyalty(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || ['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff', 'creative_director'].includes(String(p.role || '')) || userCan('tab_loyalty', p)); }

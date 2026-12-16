@@ -4163,3 +4163,12 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Scorecards settings: the two template boxes match
 - Removed the "Scored from December 2026 with…" line from the Inside Sales box so both boxes are the same size. The same fact is the first section of the "How scorecards are scored" card (Which weights a month uses).
+
+## 2026-12-16 — Metric rules: Avg Recurring added
+- Settings → Configurations → Indicators → Metric rules has an **Avg Recurring** row (the leaderboard's Recurring column). Default is unchanged: every recurring sale counts; one-time services and add-ons are fixed out. Turning renewals, 3-day RORs or not-serviced-yet off for a user type now recomputes that column from the remaining sales (recurring charge = annual recurring ÷ 12). Rec mix, Signed agreement, New revenue, Renewal revenue and Renewal subscriptions were NOT added: they have no leaderboard column (Rec mix and Signed live only in the scorecard indicators, where renewals are deliberately out), so a rule would change nothing visible.
+
+## 2026-12-16 — Auditing: "Coded 3 Day ROR but cancelled late"
+- New subscription task (tag "ROR late", Rep section): a cancelled subscription whose reason is 3 Day ROR but whose cancel date is outside the ROR window of its sold date. Carried over from the retired Data Hygiene panel; not covered by the Cancellation checks.
+
+## 2026-12-16 — Hall of Fame code removed
+- Deleted the unreachable Hall of Fame page (`viewHallOfFame`, its data builder and label map) and the `tab_hof` entry in Settings → Permissions. The page was retired Oct 13 and old links already redirect to the world dashboard; those redirects stay. `recordStat` stays (the player card's records use it). The `hall_of_fame` feature key in `RIDD_FEATURE_KEYS` stays so existing company configs still load.

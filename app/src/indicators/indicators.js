@@ -5554,7 +5554,8 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
   // Recurring (per Isaac, Oct 15): the average recurring charge per service across the rep's recurring sales.
   // The feed's `recurring` is FieldRoutes' annual recurring value, which is always charge × 12 (verified on the
   // live snapshot: ARV ÷ recurringCharge = 12 for monthly, bi-monthly and quarterly alike), so ÷ 12 = the charge.
-  boardReps = boardReps.map(r => { let n = 0, t = 0; for (const x of (r.sales || [])) { const v = Number(x.recurring) || 0; if (v > 0) { n++; t += v / 12; } }
+  const _arCustom = (typeof indMetricRule === 'function') && IND_METRIC_DEPTS.some(([dp]) => _indMetricCustomized('avgRecurring', dp));
+  boardReps = boardReps.map(r => { let n = 0, t = 0; for (const x of (r.sales || [])) { if (_arCustom && !_indKeep(x, 'avgRecurring', state.indicatorDept || 'all')) continue; const v = Number(x.recurring) || 0; if (v > 0) { n++; t += v / 12; } }
     // Peak Revenue (per Isaac, Oct 15; Nov 23): every account as the rep sold it + the rep's own later changes + the service fee,
     // before later saves or upsells (same map as the player card's Peak — indicators/peak-values-v2.json).
     let pk = 0; const _pi = typeof _cardPeakIdx === 'function' ? _cardPeakIdx() : null;

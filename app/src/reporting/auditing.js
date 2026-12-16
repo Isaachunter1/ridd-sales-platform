@@ -1037,7 +1037,7 @@ const AUDIT_PLACE = [
   ['below minimum', 'pay', 'belowmin', 'Below minimum'],
   ['duplicates', 'cust'], ['agreement', 'cust'], ['one-time', 'cust'], ['autopay', 'cust'], ['not serviced', 'cust'], ['contract', 'cust'], ['sentricon', 'cust'], ['status', 'cust'],
   ['renewal', 'cust', 'renewals', 'Renewals', 0], ['renewal · not renewed', 'cust', 'renewals', 'Renewals', 1], ['renewal source', 'cust', 'renewals', 'Renewals', 2], ['renewal · not coded', 'cust', 'renewals', 'Renewals', 3],
-  ['zero arv', 'cust'], ['term length', 'cust'], ['not started', 'cust', 'unserviced', 'Sold, never serviced', 0], ['pending', 'cust', 'unserviced', 'Sold, never serviced', 1], ['deleted?', 'cust', 'unserviced', 'Sold, never serviced', 2],
+  ['ror late', 'rep'], ['zero arv', 'cust'], ['term length', 'cust'], ['not started', 'cust', 'unserviced', 'Sold, never serviced', 0], ['pending', 'cust', 'unserviced', 'Sold, never serviced', 1], ['deleted?', 'cust', 'unserviced', 'Sold, never serviced', 2],
   ['location', 'rep', 'office', 'Wrong office', 0], ['zip', 'rep', 'office', 'Wrong office', 1],
   ['source check', 'rep', 'attr', 'Attribution', -1], ['pestbooker', 'rep', 'attr', 'Attribution', -0.5], ['source', 'rep', 'attr', 'Attribution', 0], ['lead flow', 'rep', 'attr', 'Attribution', 1], ['no ghl lead', 'rep', 'attr', 'Attribution', 2], ['sellify', 'rep', 'attr', 'Attribution', 3], ['lead → opportunity', 'rep', 'attr', 'Attribution', 4], ['unmapped sources', 'rep', 'attr', 'Attribution', 5],
   ['cancellation', 'rep'], ['no reason', 'rep'],
@@ -1612,6 +1612,17 @@ function auditSubTasks() {
     tasks.push({ tag: 'Term length', title: 'Agreement length not 12, 18 or 24', noun: 'subscription', tone: 'check', rows: odd,
       ok: 'All clear — every active recurring plan is 12, 18 or 24 months.',
       todo: (n) => n + ' active recurring plan' + s(n) + ' with a nonstandard agreement length (0, 6, 13, 36…) — it pollutes term analytics; the products are 12, 18 and 24.' });
+  }
+  // Coded 3 Day ROR but cancelled late (from the retired Data Hygiene check): the reason says right-of-rescission, the dates say otherwise.
+  {
+    const _iso = (v) => String(v || '').slice(0, 10);
+    const win = (typeof crmRorWindowDays === 'function') ? crmRorWindowDays() : 3;
+    const late = rows.filter(r => r.subscription_date_canceled && r.sold_date && !isActive(r) && _rorReasonHit(r.subscription_cancellation_reason || '')
+        && !((new Date(r.subscription_date_canceled) - new Date(r.sold_date)) / 86400000 <= win && (new Date(r.subscription_date_canceled) - new Date(r.sold_date)) / 86400000 >= 0))
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · sold ' + _iso(r.sold_date) + ', cancelled ' + _iso(r.subscription_date_canceled) + ' · coded 3 Day ROR outside the ' + win + '-day window' }));
+    tasks.push({ tag: 'ROR late', title: 'Coded 3 Day ROR but cancelled late', noun: 'subscription', tone: 'check', rows: late,
+      ok: 'All clear — every 3 Day ROR cancel is inside the rescission window.',
+      todo: (n) => n + ' cancel' + s(n) + ' coded 3 Day ROR outside the ' + win + '-day window — a real cancel hiding as a ROR; fix the reason in FieldRoutes.' });
   }
   auditSubTasks._m = { src: rows, key, tasks };
   return tasks;
