@@ -4260,3 +4260,6 @@ Per Isaac ("do we even need these 2 sections?"): the Bookings (From spend, From 
 
 ## 2026-12-16 — Seasonal curve: Whole year button removed
 Per Isaac. The strip always reads the selected month (defaults to the current month).
+
+## 2026-12-16 — Media calendar tiles: "It buys" replaced by Projected new revenue and Projected bookings
+Per Isaac. Bookings = the plan's per-channel bookings from spend plus organic (last 12 months moved by the growth typed, spread by the seasonal curve) in the selected month; revenue = bookings from spend x contract value + organic. Sub-lines compare to the month's goal and bookings needed. Display only.

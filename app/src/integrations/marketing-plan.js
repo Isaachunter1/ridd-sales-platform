@@ -1171,6 +1171,12 @@ function mktgPlanView() {
     const items = [{ ch: MKP_LSA_CH, m: C.lsa }, ...C.rows.map(r => ({ ch: r.ch, m: r.m }))].map(x => ({ v: pick(x.m), cpj: cpjOf(x.ch) }));
     let jobsT = 0, revT = 0, known = 0; items.forEach(x => { if (x.cpj > 0) { const j = x.v / x.cpj; jobsT += j; revT += j * acv; known += x.v; } });
     const blended = jobsT > 0 ? known / jobsT : null, scope = wholeYear ? String(year) : MON[i];
+    // Projected bookings and new revenue (per Isaac, Dec 16 2026, in place of "It buys"): what the plan's spend buys at each
+    // channel's Lead \u2192 Booked rate and the contract value, plus organic (the last 12 months moved by the growth typed),
+    // the same sums the Returns card used to show.
+    const _o = _hist && _hist.org && _hist.org.rev > 0 ? _hist.org : null, _og = isFinite(Number(P.orgGrow)) ? Number(P.orgGrow) || 0 : 0;
+    const _orgM = MON.map((_, k) => _o && C.curveSum > 0 ? _o.rev * (1 + _og / 100) * C.curve[k] / C.curveSum : 0);
+    const projRev = pick(C.buysSales) * acv + pick(_orgM), projBk = acv > 0 ? projRev / acv : pick(C.buysSales), needBk = pick(C.subs);
     // Actual spend (per Isaac, Dec 16 2026): what QuickBooks has booked as marketing for the months shown, media plus fixed costs.
     const _aM = actOf(paidKeys, false), _aF = actOf([agencyCh], false), _ks = wholeYear ? MON.map((_, k) => k) : [i];
     const actHas = started && !spendOff && _ks.some(k => _aM[k] != null || _aF[k] != null);
@@ -1198,7 +1204,8 @@ function mktgPlanView() {
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
       tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
       tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? usd(planTo) + ' projected to date' : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), true, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#FFB4A2' : undefined),
-      tileB('It buys', jobsT > 0 ? int(jobsT) + ' jobs' : '\u2014', jobsT > 0 ? usd(revT) + ' new revenue at ' + usd(acv) + ' a job' : 'fills in once the channels have a cost per job'),
+      tileB('Projected new revenue', projRev > 0 ? usd(projRev) : '\u2014', goal > 0 ? (projRev >= goal ? usd(projRev - goal) + ' over the ' + usd(goal) + ' goal' : usd(goal - projRev) + ' short of the ' + usd(goal) + ' goal') : '', false, goal > 0 && projRev < goal - 0.5 ? '#DC2626' : undefined),
+      tileB('Projected bookings', projBk > 0 ? int(projBk) : '\u2014', needBk > 0 ? int(needBk) + ' needed for the goal' : '', false, needBk > 0 && projBk < needBk - 0.5 ? '#DC2626' : undefined),
       tileB('Blended cost / job', blended != null ? usd(blended) : '\u2014', _cpjTarget != null ? 'target ' + usd(_cpjTarget) : '', false, colOf(blended))); })();
   const _calWrap = (tbl) => el('div', {}, topCards, tbl);
   const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || _calWrap(officeTbl || cTable(heads.filter((_, k) => k !== 1 && k !== 3), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));   // the Rank column is gone too (per Isaac, Dec 16 2026: "this is the rank column on the media calendar we can get rid of"); the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
