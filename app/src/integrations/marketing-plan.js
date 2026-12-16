@@ -1479,9 +1479,13 @@ function mktgPlanView() {
           usd(c.cost), MON.map((_, k) => k === last ? c.cost : c.mo.includes(k) ? 'runs' : null), { sub: true, key: 'comp:' + c.k, f: (v) => v === 'runs' ? el('span', { style: { fontSize: '10px', color: 'var(--text-muted)' } }, 'runs') : usd(v), tip: c.n + ' runs ' + c.mo.map(k => MON[k]).join(' – ') + ' and is paid in ' + MON[last] }); };
       const stripOf = (kids) => inRow ? null : el('div', { 'data-mkp-labstrip': '1', class: 'flex items-center flex-wrap px-4 py-2.5', style: { gap: '8px 20px', borderTop: '1px solid var(--border)' } }, ...kids());   // a function, so a box is only moved into the strip when there is one
       void strip;
+      // Projected wages are the default (per Isaac, Dec 16 2026); Actuals is a toggle on the card, there once the year has started.
+      const wAct = started && state._mkpWagesView === 'act';
       const wagesT = tbl('wages', [
         trow('Wages', usd(sum(LB.wagesP)), LB.wagesP, { tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal' }),
-        started ? trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { sub: true, tip: 'Spend → Wages' }) : null]);
+        ...(wAct ? [trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { sub: true, tip: 'Spend → Wages' }),
+          trow('Difference', usd(actW.reduce((a, v) => a + (v || 0), 0) - LB.wagesP.reduce((a, v, k) => a + (v || 0) * part[k], 0)), actW.map((v, k) => v == null ? null : v - (LB.wagesP[k] || 0) * part[k]), { sub: true, tip: 'Actual wages less the projection to date (the part month prorated by days)' })] : [])]);
+      const wagesTog = !started ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-wagestog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['proj', 'Projected'], ['act', 'Actuals']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'act') === wAct ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpWagesView = k; mountApp(); } }, l)));
       const incT = tbl('incentives', [
         trow('Incentives budget', usd(budY), incBud, { tip: plain(LB.incPct) + '% of each month’s new-revenue goal: what there is for competitions and team activities' }),
         started ? trow('Actual', usd(actI.reduce((a, v) => a + (v || 0), 0)), actI, { sub: true, tip: 'Spend → Incentives' }) : null,
@@ -1537,7 +1541,7 @@ function mktgPlanView() {
         ...actRows]);
       void compUnder; void compsBtn;
       _mkpRepsCard = block('Reps needed · ' + (PHP ? phLbl : year), '', repsPeak != null ? plain(repsPeak) + ' peak' : '', el('div', {}, stripOf(() => [sbox(perBox, 'sales per rep a month'), sbox(staffBox, 'reps to staff')]), repsT));
-      _mkpWagesCard = block('Wages · ' + (PHP ? phLbl : year), '', usd(PHP ? phPk(LB.wagesP) : sum(LB.wagesP)), wagesT);
+      _mkpWagesCard = block('Wages · ' + (PHP ? phLbl : year), '', el('span', { class: 'inline-flex items-center gap-3 flex-wrap justify-end' }, wagesTog, el('span', {}, usd(PHP ? phPk(LB.wagesP) : sum(LB.wagesP)))), wagesT);
       return block('Incentives · ' + (PHP ? phLbl : year), '', el('span', {}, usd(budY) + ' budget · ' + usd(planY) + ' planned · ', el('span', { style: { color: leftY < -0.5 ? '#DC2626' : '#5F6C5B' } }, usd(Math.abs(leftY)) + (leftY < -0.5 ? ' over' : ' left'))),
         el('div', {}, stripOf(() => [sbox(gpBox, 'Golden Phone / mo'), sbox(lrBox, 'Loyalty Royalty / mo')]), incT, typedNote));
     }

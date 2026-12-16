@@ -4195,3 +4195,6 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — What the spend buys: no Organic row
 - The channel table on Media Plan → What the spend buys no longer has an Organic row, per Isaac ("this is mostly for lead providers"). The "All channels" footer now adds up only the channels listed: budget, jobs and revenue are the paid channels' (the fixed-costs figure that sat on the Organic row is not in the budget total). Organic is unchanged everywhere else: the Jobs tile still reads "bought + organic", New revenue and the by-month view still include it, and the growth box lives under "From organic" in the by-month view.
+
+## 2026-12-16 — Media Plan · Wages card: projected by default, Actuals toggle
+- The Wages card on Projections shows only the projected wages row by default (the plan's wages, month by month). Once the year has started a Projected | Actuals toggle sits in the card header; Actuals adds the Actual row (Spend → Wages) and a Difference row (actual less the projection to date, the part month prorated by days). The choice is per session. No wage figure changed.
