@@ -739,12 +739,10 @@ function mktgPlanView() {
     const signed = (v) => (v >= 0 ? '+' : '\u2212') + usd(Math.abs(v));
     return lines.map((L, k) => { const f = L.f || usd, isAct = !!L.act;
       const mcell = (v, i) => { if (!isAct && !actMode && L.edit && canEdit && (!L.edit.only || L.edit.only(i))) { const mx = o.heat ? Math.max(...L.vals.map(x => x || 0)) : 0, typed = !!(L.edit.mark && L.edit.mark(i));
-          // A month typed over its curve carries an accent line under it; heavier months read darker.
-          return el('td', { class: 'px-1 py-1 text-left', 'data-mkp-typed': typed ? '1' : '', style: Object.assign({}, RULE, mx > 0 && v > 0 ? { background: 'rgba(95,108,91,' + (0.04 + 0.2 * v / mx).toFixed(3) + ')' } : {}, typed ? { boxShadow: 'inset 0 -2px 0 var(--accent)' } : {}) },
+          // A month typed over its curve carries an accent line under it. (Heavier months no longer read darker: per Isaac, Dec 16 2026.)
+          return el('td', { class: 'px-1 py-1 text-left', 'data-mkp-typed': typed ? '1' : '', style: Object.assign({}, RULE, typed ? { boxShadow: 'inset 0 -2px 0 var(--accent)' } : {}) },
             inp(L.edit.id + '_' + i, (L.edit.fmt || fmt.usd0)(v || 0), (x) => L.edit.fn(i, x), 72, MON[i] + (L.edit.tipFn ? ' \u2014 ' + L.edit.tipFn(i, v) : L.edit.tip ? ' \u2014 ' + L.edit.tip : ''))); }
         if (!isAct) { const st = o.strong ? { fontWeight: '700' } : k > 0 || actMode ? muted : {};
-          // A channel's heavier months read darker (per Isaac, Dec 10 2026, from the by-month mockup).
-          if (o.heat && k === 0 && !actMode) { const mx = Math.max(...L.vals.map(x => x || 0)); if (mx > 0 && v > 0) return cell(f(v), Object.assign({}, st, { background: 'rgba(95,108,91,' + (0.04 + 0.2 * v / mx).toFixed(3) + ')' })); }
           return cell(f(v), st); }
         if (v == null) return cell('\u2014', subtle);
         // Difference: actual less the plan to date; coloured only when the actual is more than 10% off it.

@@ -4198,3 +4198,6 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Media Plan · Wages card: projected by default, Actuals toggle
 - The Wages card on Projections shows only the projected wages row by default (the plan's wages, month by month). Once the year has started a Projected | Actuals toggle sits in the card header; Actuals adds the Actual row (Spend → Wages) and a Difference row (actual less the projection to date, the part month prorated by days). The choice is per session. No wage figure changed.
+
+## 2026-12-16 — Media calendar: month cells are no longer shaded by size
+- The channel rows' month cells no longer get a darker green-gray the heavier the month is (the Dec 10 "heavier months read darker" shading). Per Isaac: not needed. A month typed over its curve still carries its accent underline. No numbers changed.
