@@ -4257,3 +4257,6 @@ Per Isaac: the card title is now "Returns · <year>" (both Channels and By month
 
 ## 2026-12-16 — Returns, By month: Bookings and Revenue sections removed
 Per Isaac ("do we even need these 2 sections?"): the Bookings (From spend, From organic, Needed) and Revenue (Projected, Goal, Short or over) blocks are gone from the By month grid. The Channels view tiles still show jobs and new revenue against the goal. Display only; the plan maths is unchanged.
+
+## 2026-12-16 — Seasonal curve: Whole year button removed
+Per Isaac. The strip always reads the selected month (defaults to the current month).

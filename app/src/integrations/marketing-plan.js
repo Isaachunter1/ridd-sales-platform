@@ -1165,7 +1165,7 @@ function mktgPlanView() {
   // ── Above the year table (per Isaac, Dec 16 2026: keep the Month tab's four cards, and a small bell curve in place of the
   // Jan\u2013Dec cards). The curve is the seasonal shape; click a month to read the cards for it, or Whole year.
   const topCards = PH || PHP ? null : (() => {
-    const wholeYear = state._mkpTopYear === true, i = calMonth, acv = Number(P.acv) || 0;
+    const wholeYear = false, i = calMonth, acv = Number(P.acv) || 0;
     const pick = (a) => wholeYear ? sum((a || []).map(v => v || 0)) : ((a || [])[i] || 0);
     const bud = pick(budgetM), placed = pick(C.total), left = bud - placed, goal = pick(C.goal);
     const items = [{ ch: MKP_LSA_CH, m: C.lsa }, ...C.rows.map(r => ({ ch: r.ch, m: r.m }))].map(x => ({ v: pick(x.m), cpj: cpjOf(x.ch) }));
@@ -1193,8 +1193,7 @@ function mktgPlanView() {
       return el('button', { type: 'button', 'data-mkp-mo': String(k), title: m + ' ' + year + ' \u00b7 ' + pct(C.curveSum > 0 ? cv[k] / C.curveSum : 0, 1) + ' of the year \u00b7 budget ' + usd(budgetM[k] || 0), class: 'text-[10px]', style: { flex: '1 1 0', minWidth: '0', padding: '2px 0', background: 'transparent', border: '0', cursor: 'pointer', color: on ? '#DF643A' : 'var(--text-muted)', fontWeight: on ? '800' : '500' }, onclick: () => { state._mkpTopYear = false; state._mkpCalMonth = k; mountApp(); } }, m.slice(0, 3)); }));
     const curveCard = el('div', { 'data-mkp-bell': '1', style: { flex: '1 1 100%', minWidth: '0' } },
       el('div', { class: 'flex items-center justify-between', style: { gap: '8px', marginBottom: '2px' } },
-        el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope),
-        el('button', { type: 'button', 'data-mkp-wholeyear': '1', 'aria-pressed': wholeYear ? 'true' : 'false', class: 'rounded-full border px-2.5 text-[11px] font-bold', style: wholeYear ? { background: 'var(--text)', color: 'var(--bg, #fff)', borderColor: 'var(--text)' } : { borderColor: 'var(--border-2)', color: 'var(--text-muted)', background: 'transparent' }, onclick: () => { state._mkpTopYear = !wholeYear; mountApp(); } }, 'Whole year')),
+        el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope)),
       svg, moRow);
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
       tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
