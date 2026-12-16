@@ -635,22 +635,32 @@ function openUserEditor(existing = null, prefill = null) {
       if (existing && existing.id) {
         const teamsBox = el('div', { class: 'flex flex-wrap gap-1.5' });
         const inviteBox = teamInviteLinksBox(existing.id);   // manager invite links, one per team led (per Isaac, Dec 15 2026)
+        // A dropdown of the teams not yet led, with the ones led shown as chips that take a click to remove (per Isaac,
+        // Dec 16: "we have enough teams now, lets turn this into a dropdown instead of buttons").
         const drawTeams = () => {
           teamsBox.innerHTML = '';
           const chosen = new Set(partnerTeamsOf(existing.id));
           const names = allTeamNames();
           if (!names.length) { teamsBox.append(el('span', { class: 'text-[11px] text-muted-' }, 'No teams set up yet (Indicators \u2192 Manage Teams).')); return; }
-          names.forEach(t => teamsBox.append(el('button', {
-            type: 'button',
+          const save = (c) => { setPartnerTeams(existing.id, [...c]); drawTeams(); if (inviteBox._redraw) inviteBox._redraw(); };
+          const rest = names.filter(t => !chosen.has(t));
+          if (rest.length) {
+            const sel = el('select', { 'aria-label': 'Add a team this partner leads', class: 'rounded-lg border px-2.5 py-1.5 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)', maxWidth: '260px' },
+              onchange: (e) => { const v = e.target.value; if (!v) return; const c = new Set(partnerTeamsOf(existing.id)); c.add(v); save(c); } },
+              el('option', { value: '' }, chosen.size ? 'Add another team\u2026' : 'Choose a team\u2026'), ...rest.map(t => el('option', { value: t }, t)));
+            teamsBox.append(sel);
+          }
+          [...chosen].forEach(t => teamsBox.append(el('button', {
+            type: 'button', title: 'Remove ' + t,
             class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border transition',
-            style: chosen.has(t) ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
-            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); if (c.has(t)) c.delete(t); else c.add(t); setPartnerTeams(existing.id, [...c]); drawTeams(); if (inviteBox._redraw) inviteBox._redraw(); },
-          }, t)));
+            style: { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' },
+            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); c.delete(t); save(c); },
+          }, t + ' \u00d7')));
         };
         drawTeams();
         const teamsSection = el('div', { class: 'flex flex-col gap-2' },
           el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold' }, 'Teams led'),
-          el('p', { class: 'text-[11px] text-muted-' }, 'This partner sees a team card, team trends and the drill-down for every rep on these teams. Saves as you click.'),
+          el('p', { class: 'text-[11px] text-muted-' }, 'This partner sees a team card, team trends and the drill-down for every rep on these teams. Saves as you pick.'),
           teamsBox);
         // Invite links: partners only (per Isaac, Dec 15 2026).
         const inviteSection = el('div', { class: 'flex flex-col gap-2' },

@@ -1098,10 +1098,9 @@ function mktgPlanView() {
   const curveCard = actMode ? null : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
-    phRow('New-revenue goal', usd(phPk(C.goal))), phRow('Total spend', usd(phPk(C.total))),
+    phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
-    Math.abs(phPk(C.left)) > 0.5 ? phRow('Left to spend', (phPk(C.left) < 0 ? '\u2212' : '') + usd(Math.abs(phPk(C.left)))) : null,
-    canEdit ? phRow('Total CAC $', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
+    canEdit ? phRow('Total spend', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
     canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
     // ones are taken out and their width goes to the names.
@@ -1112,12 +1111,11 @@ function mktgPlanView() {
       // can see total new revenue goal, spend goal, wages goal, incentives goal there"). Wages and incentives are the
       // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
       // Not bold, and a heavy rule above it (per Isaac, Dec 14 2026): the curve dictates every line under it.
-      ...(() => { const r = cgroup('New-revenue goal', null, null, [{ label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-      ...cgroup('Total spend', null, null, [{ label: '', vals: C.total }], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
+      ...(() => { const r = cgroup('New revenue', null, null, [{ label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
+      ...cgroup('Marketing spend', null, null, [{ label: '', vals: C.total }], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.
-      ...(Math.abs(C.leftYear) > 0.5 || C.left.some(v => Math.abs(v) > 0.5) ? cgroup('Left to spend', null, null, [{ label: '', vals: C.left, f: (v) => (v < -0.5 ? '\u2212' : '') + usd(Math.abs(v)), total: C.leftYear }], { blank: true, tip: 'The month\u2019s marketing budget no line of the Media calendar has taken yet' }) : []),
       ...(canEdit ? [
         ...cgroup('Wages', null, null, [{ label: '', vals: C.lab.wagesP }], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
         ...cgroup('Incentives', null, null, [{ label: '', vals: C.lab.incP }], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' }),
@@ -1130,8 +1128,8 @@ function mktgPlanView() {
           // the channels are given, not the whole budget; the difference is the calendar's Left over.)
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
-          return [...cgroup('Total CAC $', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'The marketing budget (total spend + left to spend) + wages + incentives' }),
-            ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, band: true, blank: true, tip: 'Total acquisition cost \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
+          return [...cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' }),
+            ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, band: true, blank: true, tip: 'Total spend \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
@@ -1295,13 +1293,26 @@ function mktgPlanView() {
     const perTyped = Number((P.labor || {}).perRep) || 0, perRep = perTyped > 0 ? perTyped : perBase;
     const repsNeed = C.subs.map(v => perRep > 0 ? v / perRep : null), repsPeak = perRep > 0 ? Math.max(...repsNeed) : null;
     const repsAct = Ds.map(D => D ? repStat(D).nR : null);
+    // Revenue per rep (per Isaac, Dec 16): the month's new revenue ÷ the reps needed that month. The year column is the
+    // year's new revenue ÷ the reps needed summed over the months, i.e. the average month.
+    const revPerRep = MON.map((_, i) => repsNeed[i] > 0 && C.goal[i] != null ? C.goal[i] / repsNeed[i] : null);
+    const revPerRepY = perRep > 0 && sum(repsNeed) > 0 ? sum(C.goal) / sum(repsNeed) : null;
+    const revPerRepTip = 'New revenue \u00f7 reps needed, month by month. The year column is the average month.';
     // Reps to start (per Isaac, Dec 4 — capacity as a hiring date): a rep hired the month they are needed is not selling
     // yet. With a ramp typed (weeks, rounded up to whole months), a month's hires are the reps who must START that month
     // to be selling when the plan needs them, on top of the Inside Sales reps active in the app today. Nobody is let go
     // in the count, and anything needed sooner than the ramp allows lands in January.
     const rampW = Math.max(0, Number((P.labor || {}).ramp) || 0), rampM = Math.ceil(rampW / 4.345);
+    // Reps to staff (per Isaac, Dec 16: "we also cant just hire reps for 1 month"; busy months can overflow to Loyalty): a
+    // steady Inside Sales headcount for the year. Typed, or left blank = the average month's need rounded up. Months that
+    // need more than that are not hired for: the sales above what the staffed reps close are Overflow to Loyalty.
+    const staffTyped = Number((P.labor || {}).staff) || 0;
+    const staffAvg = perRep > 0 ? Math.ceil(sum(repsNeed) / repsNeed.length - 0.05) : null;
+    const staff = staffTyped > 0 ? staffTyped : staffAvg;
+    const overflow = MON.map((_, i) => perRep > 0 && staff > 0 ? Math.max(0, C.subs[i] - staff * perRep) : null);
+    const overflowT = perRep > 0 && staff > 0 ? sum(overflow) : null;
     const hires = (() => { if (!(perRep > 0)) return MON.map(() => null); let have = isN;
-      return MON.map((_, k) => { let need = 0; for (let i = (k === 0 ? 0 : k + rampM); i <= Math.min(11, k + rampM); i++) need = Math.max(need, Math.ceil(repsNeed[i] - 0.05)); const h = Math.max(0, need - have); have += h; return h; }); })();
+      return MON.map((_, k) => { let need = 0; for (let i = (k === 0 ? 0 : k + rampM); i <= Math.min(11, k + rampM); i++) need = Math.max(need, Math.min(Math.ceil(repsNeed[i] - 0.05), staff)); const h = Math.max(0, need - have); have += h; return h; }); })();
     const hiresTotal = hires.reduce((a, v) => a + (v || 0), 0);
     const perBox = inp('labPer', perTyped > 0 ? plain(perTyped) : '', (x) => setLab(L => { if (x > 0) L.perRep = x; else delete L.perRep; }), 66, 'Sales one rep closes in a month. Leave blank to use what reps actually did over the last three closed months' + (perBase ? ': ' + plain(perBase) + ' a rep (reps with 10+ sales; PestBooker, Sellify AI and RIDD Account left out)' : ''));
     perBox.placeholder = perBase ? plain(perBase) : 'sales';
@@ -1311,6 +1322,8 @@ function mktgPlanView() {
     const setBox = (box, unit) => cCell(el('span', { class: 'inline-flex items-center gap-1' }, box, el('span', { class: 'text-[10px] whitespace-nowrap', style: muted }, unit)));
     const rampBox = (() => { const b = inp('labRamp', rampW > 0 ? plain(rampW) : '', (x) => setLab(L => { if (x > 0) L.ramp = x; else delete L.ramp; }), 44, 'Weeks from a rep\u2019s start date to selling at full pace. Moves \u201cReps to start\u201d that much earlier. Blank = no ramp.'); b.placeholder = '0'; return b; })();
     perBox.style.width = '44px';
+    const staffBox = (() => { const b = inp('labStaff', staffTyped > 0 ? plain(staffTyped) : '', (x) => setLab(L => { if (x > 0) L.staff = x; else delete L.staff; }), 44, 'Reps to staff all year. Leave blank to staff the average month\u2019s need' + (staffAvg ? ' (' + plain(staffAvg) + ')' : '') + '. Months that need more are not hired for: those sales overflow to Loyalty.'); b.placeholder = staffAvg ? plain(staffAvg) : 'reps'; return b; })();
+    const overTip = 'Sales above what ' + (staff > 0 ? plain(staff) : '\u2014') + ' staffed reps close in a month (' + (perRep > 0 ? plain(perRep) : '\u2014') + ' each). These calls go to the Loyalty department.';
     // plan, then (once the year has started) what was spent and the difference to date
     const pad = (plan, act, ed) => [{ label: actMode ? 'plan' : '', vals: plan, both: true, edit: ed || null },
       started && act ? { label: 'Actual', vals: act, act: true } : null,
@@ -1324,6 +1337,9 @@ function mktgPlanView() {
         { strong: true, band: true, blank: true, tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal. Actual wages = Spend \u2192 Wages.' }),
       ...cgroup('Reps needed', setBox(perBox, 'sales / rep'), null, [{ label: '', vals: repsNeed, f: (v) => v == null || !isFinite(v) ? '\u2014' : plain(v), total: repsPeak }],
         { indent: true, blank: true, tip: 'Sales needed \u00f7 ' + (perRep > 0 ? plain(perRep) : '\u2014') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. The year column is the peak month.' }),
+      ...cgroup('Revenue per rep', null, null, [{ label: '', vals: revPerRep, f: (v) => v == null || !isFinite(v) ? '\u2014' : usd(v), total: revPerRepY }], { indent: true, blank: true, tip: revPerRepTip }),
+      ...cgroup('Reps to staff', setBox(staffBox, 'all year'), null, [{ label: '', vals: MON.map(() => staff > 0 ? staff : null), f: (v) => v == null ? '\u2014' : plain(v), total: staff > 0 ? staff : '\u2014' }], { indent: true, blank: true, tip: 'A steady headcount: nobody is hired for one busy month' }),
+      ...cgroup('Overflow to Loyalty', null, null, [{ label: 'sales', vals: overflow, f: (v) => v == null ? '\u2014' : v > 0.5 ? int(v) : '', total: overflowT != null ? int(overflowT) : '\u2014' }], { indent: true, blank: true, tip: overTip }),
       ...cgroup('Reps to start', setBox(rampBox, 'wk ramp'), null, [{ label: '', vals: hires, total: perRep > 0 ? '+' + hiresTotal : '\u2014',
           f: (v) => typeof v === 'string' ? v : v == null ? '\u2014' : v > 0 ? el('span', { title: 'Start ' + v + ' rep' + (v === 1 ? '' : 's') + ' this month' + (rampM ? ' to be selling ' + rampM + ' month' + (rampM === 1 ? '' : 's') + ' later' : '') + '. Counted on top of the ' + isN + ' Inside Sales reps active in the app today.', style: { fontWeight: '800', color: '#A9441F' } }, '+' + v) : '' }],
         { indent: true, blank: true, tip: 'Reps who must start that month to be selling when the plan needs them' }),
@@ -1447,9 +1463,12 @@ function mktgPlanView() {
         trow('Reps needed', inRow ? el('span', { class: 'inline-flex items-center gap-2' }, sbox(perBox, 'sales / rep'), el('span', { class: 'text-[11px]', style: Object.assign({ fontWeight: '500' }, muted) }, (repsPeak != null ? plain(repsPeak) + ' peak' : '') + (perRep > 0 ? ' · +' + hiresTotal : ''))) : (repsPeak != null ? plain(repsPeak) + ' peak' : '—'),
           repsNeed, { f: (v) => plain(v), under: (k) => hires[k] > 0 ? el('div', { 'data-mkp-hire': String(hires[k]), style: { fontSize: '10px', fontWeight: '800', color: '#A9441F' } }, 'hire ' + hires[k]) : null,
             tip: 'Sales needed ÷ ' + (perRep > 0 ? plain(perRep) : '—') + ' sales a rep a month' + (perTyped > 0 ? '' : ' (last three closed months)') + '. “hire” = reps who must start that month, on top of the ' + isN + ' Inside Sales reps active in the app today' }),
+        trow('Revenue per rep', revPerRepY != null ? usd(revPerRepY) : '\u2014', revPerRep, { sub: true, f: (v) => v == null || !isFinite(v) ? '\u2014' : usd(v), tip: revPerRepTip }),
+        trow('Reps to staff', inRow ? sbox(staffBox, 'all year') : (staff > 0 ? plain(staff) : '\u2014'), MON.map(() => staff > 0 ? staff : null), { sub: true, f: (v) => v == null ? '\u2014' : plain(v), tip: 'A steady headcount for the year; nobody is hired for one busy month' }),
+        trow('Overflow to Loyalty', overflowT != null ? int(overflowT) + ' sales' : '\u2014', overflow, { sub: true, f: (v) => v == null ? '\u2014' : v > 0.5 ? int(v) : '', tip: overTip }),
         started ? trow('Reps selling', String(Math.max(0, ...repsAct.map(v => v || 0))), repsAct, { sub: true, f: (v) => plain(v), tip: 'Reps with 10 or more sales that month' }) : null]);
       void compUnder; void compsBtn;
-      _mkpRepsCard = block('Reps needed · ' + (PHP ? phLbl : year), '', repsPeak != null ? plain(repsPeak) + ' peak' : '', el('div', {}, stripOf(() => [sbox(perBox, 'sales per rep a month')]), repsT));
+      _mkpRepsCard = block('Reps needed · ' + (PHP ? phLbl : year), '', repsPeak != null ? plain(repsPeak) + ' peak' : '', el('div', {}, stripOf(() => [sbox(perBox, 'sales per rep a month'), sbox(staffBox, 'reps to staff')]), repsT));
       _mkpWagesCard = block('Wages · ' + (PHP ? phLbl : year), '', usd(PHP ? phPk(LB.wagesP) : sum(LB.wagesP)), wagesT);
       return block('Incentives · ' + (PHP ? phLbl : year), '', el('span', {}, usd(budY) + ' budget · ' + usd(planY) + ' planned · ', el('span', { style: { color: leftY < -0.5 ? '#DC2626' : '#5F6C5B' } }, usd(Math.abs(leftY)) + (leftY < -0.5 ? ' over' : ' left'))),
         el('div', {}, stripOf(() => [sbox(gpBox, 'Golden Phone / mo'), sbox(lrBox, 'Loyalty Royalty / mo')]), incT, typedNote));

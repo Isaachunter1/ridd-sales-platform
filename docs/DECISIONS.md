@@ -4060,3 +4060,36 @@ Per Isaac: "we need to be able to let team names be dynamic in case they change 
 
 ## 2026-12-16 — market_feed.reps team match ignores "Last, First" order
 First run of `20261215d_market_feed_reps_team.sql` gave 0 of 15 partners a team: Manage Teams keeps names as "Last, First", the app account is "First Last". The match now compares the words with commas, dots and order ignored. Run by Isaac in Supabase (second version).
+
+## 2026-12-16 Seasonal curve card: "Total spend" renamed "Marketing spend"
+Per Isaac. The row is the marketing placed in the Media calendar (fixed + variable); it excludes Left to spend, wages and incentives, which Total CAC $ adds. Label only (desktop and phone); no figures changed.
+
+## 2026-12-16 Seasonal curve card: Total CAC $ row renamed Total spend
+Per Isaac. Card order: Seasonal curve, New-revenue goal, Marketing spend, (Left to spend when not zero), Wages, Incentives, Total spend, CAC %. Total spend is the former Total CAC $ (marketing spend + left to spend + wages + incentives); CAC % is that over the goal. Labels only, desktop and phone; no figures changed.
+
+## 2026-12-16 Seasonal curve card: Left to spend row removed
+Per Isaac: Left to spend already sits under the variable costs table. The card's Total spend still counts it, so Total spend and CAC % are unchanged.
+
+## 2026-12-16 — A November review logged in December from November's row stays on November's row
+Jackson logged November reviews and their meeting dates from the November row in December, and the row still read not done: `reviewBoardMonth` filed any November-period review under December by the day it was typed in, while the date boxes sat on November's scorecards. It now goes by the review's own meeting date (November's row stamps November 1, December's row stamps today), so each row's write-up and date box belong to the same month. Nothing else about Done changed (write-up and meeting date both from December on; November and earlier by write-up alone).
+
+## 2026-12-16 — Seasonal curve card: "New-revenue goal" row renamed "New revenue"
+Label only, desktop and phone; the figures are unchanged.
+
+## 2026-12-16 — Revenue per rep under Reps needed
+New line on the Reps needed card (and the matching row in the labor table): the month's new revenue ÷ reps needed that month; the year column is the year's new revenue ÷ reps needed summed over the months (the average month). Display only, no plan figure changes.
+
+## 2026-12-16 — Reps to staff and Overflow to Loyalty (Marketing Plan labor)
+A steady Inside Sales headcount for the year (typed, or blank = the average month's need rounded up) and the sales above what those reps close each month, shown as Overflow to Loyalty. Reps to start no longer hires above the staffed level, so nobody is hired for one busy month. Reps needed and Revenue per rep are unchanged. No capacity figure for Loyalty is assumed.
+
+## 2026-12-16 — Teams led is a dropdown, and a team made in Manage Teams shows there at once
+The partner's Teams led is a dropdown of the teams not yet led, with the ones led as chips (click to remove). The list now includes teams in the Manage Teams registry, so a new team with no reps yet can be given to a partner straight away (before, only teams with a rep on them showed). Same save, same invite links.
+
+## 2026-12-16 — An App Only account matching an already-linked FieldRoutes ID reads as a duplicate
+On the Users table, an App Only account whose FieldRoutes match is already linked to another account (Brayden: App Only beside his Sales Rep - Partner account, same ID and phone) no longer says "confirm to link"; it says duplicate, same person as the linked account. Display only: nothing is merged, deactivated or deleted. Isaac deactivates the extra account.
+
+## 2026-12-16 — Competitions freeze after their service window (design; app side not built)
+Isaac: competition results must stop updating once the trailing period for accounts to be serviced has ended, because accounts change (cancel, upgrade, downgrade, upsell); snapshot ALL competitions and keep the record. Decided with him: each competition freezes at its end date plus its own service window, and the record goes in a new locked table. `db/migrations/20261216_competition_snapshots.sql` adds `competition_snapshots` (one current row per competition, insert only by an admin, update and delete blocked by a trigger, corrections as a new row with `supersedes`). Not run, and nothing in the app reads or writes it yet. Next: each competition type writes its snapshot once its window has passed and then reads the snapshot, never the live sales. The NRLA season already auto-archives to `app_settings` and is the first to move. Not decided: each competition's window in days.
+
+## 2026-12-16 — Competitions freeze after their service window (app side)
+Wired to `competition_snapshots`. Each scheduled competition run (Settings → Competitions dates, plus the board's own window when different) freezes once its end date plus its service window has passed (default 14 days, `COMP_SERVICE_DAYS`; a competition's schedule can set `serviceDays`). An admin session writes one insert per run: the sales inside the run, gzip + base64. The competitions page then reads those saved sales for that run in place of live ones, so a later cancel, upgrade, downgrade or upsell cannot move a result, and shows "Frozen <date>". Until the migration is run the table does not exist and every board stays live. Not covered: rosters, team assignments and rules are not in the record, so editing them can still change a board; the Inside Sales League keeps its own lock; Mystery Boxes, KOTH and anything with no dates in Settings → Competitions are not frozen. The 14-day default is mine, not Isaac's, and needs his number.
