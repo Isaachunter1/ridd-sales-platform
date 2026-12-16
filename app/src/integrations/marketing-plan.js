@@ -1483,6 +1483,39 @@ function mktgPlanView() {
         trow('Loyalty Royalty', inRow ? sbox(lrBox, '/ mo') : usd(lrTot * 12), MON.map(() => lrTot), { sub: true }),
         trow('Planned', usd(planY), incAll, { key: 'Planned', tip: 'The competitions and the two stipends' + (typedN ? '. A month typed by hand replaces that month’s competitions' : '') }),
         trow('Left to allocate', leftF2(leftY), runLeft, { total: true, f: leftF2, tip: 'The year’s incentives budget less everything planned through that month. The year column is what is left for the whole year' })]);
+      // Plan against actuals (per Isaac, Dec 16 2026: "we should be able to get better data on it to know if we are in line with
+      // our projections"). Wages per rep and per sale are plan figures (wages ÷ reps needed, wages ÷ sales needed); once the year has
+      // started each gets an actual beside it. Per-rep actuals read CLOSED months only, from reps with 10+ sales (the same people
+      // "Reps selling" counts), because a part month cannot show who has reached 10. Sales / revenue vs plan also read the part
+      // month, against the plan prorated by days.
+      const repAct = Ds.map((D, k) => { if (!D || !(part[k] >= 1)) return null; let nR = 0, sR = 0, cv = 0; for (const n in (D.rep || {})) { const c = D.rep[n]; if (NOT_A_PERSON.test(n) || !((c.s || 0) >= 10)) continue; nR++; sR += c.s || 0; cv += c.cv || 0; } return nR > 0 ? { nR, sR, cv } : null; });
+      const aSum = (f) => repAct.reduce((t, x) => t + (x ? f(x) : 0), 0);
+      const spRAct = repAct.map(x => x ? x.sR / x.nR : null), spRY = aSum(x => x.nR) > 0 ? aSum(x => x.sR) / aSum(x => x.nR) : null;
+      const rvRAct = repAct.map(x => x ? x.cv / x.nR : null), rvRY = aSum(x => x.nR) > 0 ? aSum(x => x.cv) / aSum(x => x.nR) : null;
+      const wRP = MON.map((_, i) => repsNeed[i] > 0 ? LB.wagesP[i] / repsNeed[i] : null), wRPY = sum(repsNeed) > 0 ? sum(LB.wagesP) / sum(repsNeed) : null;
+      const wSP = MON.map((_, i) => C.subs[i] > 0 ? LB.wagesP[i] / C.subs[i] : null), wSPY = sum(C.subs) > 0 ? sum(LB.wagesP) / sum(C.subs) : null;
+      const wRA = Ds.map((D, k) => repAct[k] && D && D.wages > 0 ? D.wages / repAct[k].nR : null), wRAY = (() => { let w = 0, n = 0; Ds.forEach((D, k) => { if (repAct[k] && D && D.wages > 0) { w += D.wages; n += repAct[k].nR; } }); return n > 0 ? w / n : null; })();
+      const wSA = Ds.map(D => D && D.wages > 0 && D.s > 0 ? D.wages / D.s : null), wSAY = (() => { let w = 0, n = 0; for (const D of Ds) if (D && D.wages > 0 && D.s > 0) { w += D.wages; n += D.s; } return n > 0 ? w / n : null; })();
+      const gapRep = repAct.map((x, k) => x ? repsNeed[k] - x.nR : null);
+      const gapF = (v) => v == null || !isFinite(v) ? '\u2014' : Math.abs(v) < 0.5 ? el('span', { style: { color: '#5F6C5B', fontWeight: '700' } }, 'on plan') : el('span', { style: { color: v > 0 ? '#DC2626' : '#A9441F', fontWeight: '700' } }, (v > 0 ? 'short ' : 'over ') + plain(Math.abs(Math.round(v * 10) / 10)));
+      const rvAct = started ? actOf(allKeys, true) : Ds.map(() => null);
+      const salesVs = Ds.map((D, k) => D && part[k] > 0 && C.subs[k] > 0 ? (D.s || 0) / (C.subs[k] * part[k]) : null);
+      const revVs = Ds.map((D, k) => D && part[k] > 0 && C.goal[k] > 0 && rvAct[k] != null ? rvAct[k] / (C.goal[k] * part[k]) : null);
+      const vsY = (act, plan) => { let a = 0, b = 0; Ds.forEach((D, k) => { if (D && part[k] > 0 && act(D, k) != null) { a += act(D, k); b += plan[k] * part[k]; } }); return b > 0 ? a / b : null; };
+      const vsF = (v) => v == null || !isFinite(v) ? '\u2014' : el('span', { style: { color: v >= 0.97 ? '#1E6B45' : v < 0.9 ? '#DC2626' : '#A9441F', fontWeight: '700' } }, Math.round(v * 100) + '%');
+      const usdF = (v) => v == null || !isFinite(v) ? '\u2014' : usd(v);
+      const spF = (v) => v == null || !isFinite(v) ? '\u2014' : plain(v);
+      const planRows = [
+        trow('Wages per rep', wRPY != null ? usd(wRPY) : '\u2014', wRP, { sub: true, f: usdF, tip: 'Projected wages \u00f7 reps needed, month by month' }),
+        trow('Wages per sale', wSPY != null ? usd(wSPY) : '\u2014', wSP, { sub: true, f: usdF, tip: 'Projected wages \u00f7 sales needed: what the plan spends on wages for each sale' })];
+      const actRows = !started ? [] : [
+        trow('Sales vs plan', vsF(vsY((D) => D.s || 0, C.subs)), salesVs, { sub: true, f: vsF, tip: 'Sales so far \u00f7 sales needed, the part month prorated by days. Green is on plan, red is more than 10% behind' }),
+        trow('Revenue vs plan', vsF(vsY((D, k) => rvAct[k], C.goal)), revVs, { sub: true, f: vsF, tip: 'New revenue so far \u00f7 the new-revenue goal, the part month prorated by days' }),
+        trow('Sales per rep \u00b7 actual', spRY != null ? plain(spRY) : '\u2014', spRAct, { sub: true, f: spF, tip: 'Sales \u00f7 reps with 10+ sales, closed months. The plan assumes ' + (perRep > 0 ? plain(perRep) : '\u2014') + '. If this runs lower, the reps needed above are too few' }),
+        trow('Revenue per rep \u00b7 actual', rvRY != null ? usd(rvRY) : '\u2014', rvRAct, { sub: true, f: usdF, tip: 'New revenue by reps with 10+ sales \u00f7 those reps, closed months. Read against Revenue per rep above' }),
+        trow('Reps short / over', '', gapRep, { sub: true, f: gapF, tip: 'Reps needed minus reps with 10+ sales, closed months. Short = more reps needed than were selling' }),
+        trow('Wages per rep \u00b7 actual', wRAY != null ? usd(wRAY) : '\u2014', wRA, { sub: true, f: usdF, tip: 'Actual wages (Spend \u2192 Wages) \u00f7 reps with 10+ sales, closed months' }),
+        trow('Wages per sale \u00b7 actual', wSAY != null ? usd(wSAY) : '\u2014', wSA, { sub: true, f: usdF, tip: 'Actual wages \u00f7 sales that month' })];
       const repsT = tbl('reps', [
         trow('Reps needed', inRow ? el('span', { class: 'inline-flex items-center gap-2' }, sbox(perBox, 'sales / rep'), el('span', { class: 'text-[11px]', style: Object.assign({ fontWeight: '500' }, muted) }, (repsPeak != null ? plain(repsPeak) + ' peak' : '') + (perRep > 0 ? ' · +' + hiresTotal : ''))) : (repsPeak != null ? plain(repsPeak) + ' peak' : '—'),
           repsNeed, { f: (v) => plain(v), under: (k) => hires[k] > 0 ? el('div', { 'data-mkp-hire': String(hires[k]), style: { fontSize: '10px', fontWeight: '800', color: '#A9441F' } }, 'hire ' + hires[k]) : null,
@@ -1492,7 +1525,9 @@ function mktgPlanView() {
         trow('Capacity used', capUsedY != null ? Math.round(capUsedY * 100) + '%' : '\u2014', capUsed, { sub: true, f: capF, tip: capTip }),
         trow('Idle reps', idleY != null ? plain(Math.round(idleY * 10) / 10) + ' avg' : '\u2014', idleReps, { sub: true, f: idleF, tip: idleTip }),
         trow('Overflow to Loyalty', overflowT != null ? int(overflowT) + ' sales' : '\u2014', overflow, { sub: true, f: (v) => v == null ? '\u2014' : v > 0.5 ? int(v) : '', tip: overTip }),
-        started ? trow('Reps selling', String(Math.max(0, ...repsAct.map(v => v || 0))), repsAct, { sub: true, f: (v) => plain(v), tip: 'Reps with 10 or more sales that month' }) : null]);
+        ...planRows,
+        started ? trow('Reps selling', String(Math.max(0, ...repsAct.map(v => v || 0))), repsAct, { sub: true, f: (v) => plain(v), tip: 'Reps with 10 or more sales that month' }) : null,
+        ...actRows]);
       void compUnder; void compsBtn;
       _mkpRepsCard = block('Reps needed · ' + (PHP ? phLbl : year), '', repsPeak != null ? plain(repsPeak) + ' peak' : '', el('div', {}, stripOf(() => [sbox(perBox, 'sales per rep a month'), sbox(staffBox, 'reps to staff')]), repsT));
       _mkpWagesCard = block('Wages · ' + (PHP ? phLbl : year), '', usd(PHP ? phPk(LB.wagesP) : sum(LB.wagesP)), wagesT);
