@@ -4138,3 +4138,10 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 - FieldRoutes credentials (subdomain, domain, key, token, Save & test) sit behind Edit credentials; same fields, same save. RevHawk's last run and derive worker sit behind Run details. The RevHawk roadmap paragraph is gone.
 - Retired: the Setup checklist (its ticks repeated the status pills). Moved: the Windsor ad-accounts table (already in Marketing & lead sources → Ad accounts) and Brand assets (now at the bottom of Marketing & lead sources, still collapsed).
 - No integration, key, schedule or saved setting changes. Not checked in a browser here; open Settings → Connections once to confirm.
+
+## 2026-12-16 — Settings → Usage: answers first
+- Top of the page: active-users-by-day chart (weekends lighter) beside four tiles (Active today, Active 7 days, Active in the range, Sessions). The old Adoption card and the Page views tile are gone; one range switch drives everything.
+- **Needs attention**, ranked from the period's own data with no thresholds: most frequent error, modal with the highest abandoned %, slowest page by median render (pages with at least 2 views), page with the fewest views.
+- Tabs: Pages & features (Pages with search, sort and Show all; Feature adoption as bars; Searches collapsed), People (By role; new **Not seen in 7 days** from `usage_events` over the last 30 days plus active profiles), Workflows (Actions, Time to complete, Modals with an Abandoned % column, leakiest first), Problems (Errors, count badge on the tab). Feedback notes stay below, with a link to the existing 30-day drill.
+- Adoption is shown as its own bars under Pages rather than a column, because feature names and page names do not match one to one.
+- No new tracking and no database change. `usage_events` loads through the existing `adoptionCard` cache. Not checked in a browser here.

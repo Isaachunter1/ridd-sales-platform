@@ -1997,13 +1997,15 @@ function adminUsage() {
       if (state.view === 'admin' && state.adminSection === 'usage') mountApp();
     });
   }
+  // usage_events (30 days) feeds Not seen in 7 days and the feedback notes. adoptionCard
+  // owns the cached load, so call it into a throwaway host to trigger it (Dec 2026 cleanup).
+  try { if (typeof adoptionCard === 'function') adoptionCard(document.createElement('div')); } catch (e) { /* best-effort */ }
+  const evRows = (state._usageStats && state._usageStats.rows) || [];
   const wrap = el('div', { class: 'flex flex-col gap-4' });
   wrap.append(el('div', { class: 'flex items-center justify-between gap-3 flex-wrap' },
-    el('div', {}, el('h2', { class: 'text-lg font-bold' }, 'Usage'), el('div', { class: 'text-[11px] text-muted-' }, 'Page views, time on page, actions, adoption, errors and abandoned flows — recorded by the app itself. Rows older than 90 days are pruned.')),
+    el('div', {}, el('h2', { class: 'text-lg font-bold' }, 'Usage'), el('div', { class: 'text-[11px] text-muted-' }, 'Recorded by the app itself. Rows older than 90 days are pruned.')),
     el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
       ...[7, 30, 90].map(d => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold transition', style: d === days ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._usageDays = d; mountApp(); } }, 'Last ' + d + ' days')))));
-  // Adoption (who's actually using the app) moved here from Users (per Isaac, Sep 23).
-  try { if (typeof adoptionCard === 'function') adoptionCard(wrap); } catch (e) { /* card is best-effort */ }
   if (!cached) { wrap.append(emptyCard('Loading usage…')); return wrap; }
   if (cached.error) {
     wrap.append(el('div', { class: 'card p-6 text-sm' }, el('div', { class: 'font-bold mb-1' }, 'Usage data is not available yet'),
@@ -2011,45 +2013,129 @@ function adminUsage() {
     return wrap;
   }
   const u = cached;
-  const tile = (label, v, sub) => el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'font-display text-2xl sm:text-4xl mt-1 tabular-nums' }, v), sub ? el('div', { class: 'text-[11px] text-muted- mt-0.5' }, sub) : null);
-  const totalViews = (u.views || []).reduce((a, v) => a + (Number(v.n) || 0), 0);
+  const secs = (n) => { n = Number(n) || 0; return n >= 60 ? Math.round(n / 60) + ' min' : n + ' s'; };
+  const pageName = (v) => (v.name || '?') + (v.sub ? ' · ' + v.sub : '');
   const totalErrors = (u.errors || []).reduce((a, v) => a + (Number(v.n) || 0), 0);
-  wrap.append(el('div', { class: 'grid gap-3 grid-cols-2 sm:grid-cols-4' },
-    tile('Active users', fmt.int(u.active_users || 0), fmt.int(u.active_users_7d || 0) + ' in the last 7 days'),
-    tile('Sessions', fmt.int(u.sessions || 0), 'sign-ins / app opens'),
-    tile('Page views', fmt.int(totalViews), 'across ' + (u.views || []).length + ' pages'),
-    tile('Errors', fmt.int(totalErrors), (u.errors || []).length + ' distinct')));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const daily = u.daily || [];
+  const todayRow = daily.find(d => String(d.d || '').slice(0, 10) === todayIso);
+  const dayAgo = Date.now() - 86400000;
+  const activeToday = todayRow ? Number(todayRow.users) || 0 : (evRows.length ? new Set(evRows.filter(r => new Date(r.at).getTime() >= dayAgo).map(r => r.profile_id)).size : null);
+
+  // ── Top: chart + tiles ──
+  const tile = (label, v, sub) => el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'font-display text-2xl sm:text-3xl mt-1 tabular-nums' }, v), sub ? el('div', { class: 'text-[11px] text-muted- mt-0.5' }, sub) : null);
+  const mx = Math.max(1, ...daily.map(d => Number(d.users) || 0));
+  const chart = el('div', { class: 'card p-4 flex flex-col gap-2', style: { flex: '1.5 1 360px', minWidth: 0 } },
+    el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Active users by day'),
+    daily.length ? el('div', { class: 'flex items-end gap-1', style: { height: '130px', borderBottom: '1px solid var(--border)' } }, ...daily.map(d => {
+      const dt = new Date(String(d.d).slice(0, 10) + 'T12:00:00'); const wk = dt.getDay() === 0 || dt.getDay() === 6;
+      return el('div', { class: 'flex-1', title: d.d + ' · ' + d.users + ' users · ' + d.views + ' views', style: { height: Math.max(2, Math.round((Number(d.users) || 0) / mx * 126)) + 'px', background: 'var(--accent)', opacity: wk ? 0.4 : 1, minWidth: '3px' } });
+    })) : el('div', { class: 'text-xs text-muted- italic py-8 text-center' }, 'Nothing recorded yet.'),
+    daily.length ? el('div', { class: 'flex justify-between text-[10px] text-muted-' }, el('span', {}, String(daily[0].d).slice(5, 10)), el('span', {}, 'weekends in a lighter bar'), el('span', {}, String(daily[daily.length - 1].d).slice(5, 10))) : null);
+  wrap.append(el('div', { class: 'flex gap-4 flex-wrap' }, chart,
+    el('div', { class: 'grid gap-3 grid-cols-2', style: { flex: '1 1 300px' } },
+      tile('Active today', activeToday == null ? '—' : fmt.int(activeToday)),
+      tile('Active · 7 days', fmt.int(u.active_users_7d || 0)),
+      tile('Active · ' + days + ' days', fmt.int(u.active_users || 0)),
+      tile('Sessions', fmt.int(u.sessions || 0), 'sign-ins / app opens'))));
+
+  // ── Needs attention: ranked from this period's data, no thresholds ──
+  const att = [];
+  const topErr = (u.errors || [])[0];
+  if (topErr) att.push(['Most frequent error', (topErr.name || '?') + ' · ' + fmt.int(topErr.n) + ' times · ' + fmt.int(topErr.users) + ' users' + (topErr.last ? ' · last ' + new Date(topErr.last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')]);
+  const modalsAb = (u.modals || []).filter(m => (m.opened || 0) > 0).map(m => Object.assign({}, m, { ab: Math.max(0, (m.opened || 0) - (m.completed || 0)) })).filter(m => m.ab > 0).sort((a2, b2) => (b2.ab / b2.opened) - (a2.ab / a2.opened) || b2.ab - a2.ab);
+  if (modalsAb[0]) att.push(['Leakiest flow', modalsAb[0].name + ' · ' + Math.round(modalsAb[0].ab / modalsAb[0].opened * 100) + '% abandoned · ' + fmt.int(modalsAb[0].opened) + ' opened']);
+  const slow = (u.views || []).filter(v => (Number(v.n) || 0) >= 2 && Number(v.render_ms) > 0).sort((a2, b2) => Number(b2.render_ms) - Number(a2.render_ms))[0];
+  if (slow) att.push(['Slowest page', pageName(slow) + ' · ' + (Number(slow.render_ms) || 0) + ' ms median render · ' + fmt.int(slow.n) + ' views']);
+  const rare = (u.views || []).slice().sort((a2, b2) => (Number(a2.n) || 0) - (Number(b2.n) || 0) || (Number(a2.users) || 0) - (Number(b2.users) || 0))[0];
+  if (rare) att.push(['Barely opened', pageName(rare) + ' · ' + fmt.int(rare.n) + ' views · ' + fmt.int(rare.users) + ' users']);
+  wrap.append(el('div', { class: 'card p-4', style: { background: 'var(--card-2)' } },
+    el('div', { class: 'flex items-center justify-between gap-2' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Needs attention · ranked from this period’s data'), el('div', { class: 'text-[11px] text-muted-' }, 'Errors: ' + fmt.int(totalErrors))),
+    att.length ? el('div', { class: 'mt-2' }, ...att.map(([k, v]) => el('div', { class: 'flex gap-3 py-1.5 border-t text-[12px]', style: { borderColor: 'var(--border)' } }, el('b', { style: { flex: '0 0 130px' } }, k), el('span', { style: { overflowWrap: 'anywhere' } }, v))))
+      : el('div', { class: 'text-xs text-muted- italic mt-2' }, 'Nothing to flag yet.')));
+
+  // ── Tables ──
   const th = (t, right) => el('th', { class: 'px-2 py-1.5 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (t, right) => el('td', { class: 'px-2 py-1.5 tabular-nums ' + (right ? 'text-right whitespace-nowrap' : 'text-left'), style: right ? {} : { overflowWrap: 'anywhere' } }, t);
-  const table = (title, sub, heads, rows, empty) => el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 py-3 border-b', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('div', { class: 'text-[11px] text-muted-' }, sub) : null),
+  const table = (title, sub, heads, rows, empty, extra) => el('div', { class: 'card overflow-hidden' },
+    el('div', { class: 'px-4 py-3 border-b flex items-center justify-between gap-2 flex-wrap', style: { borderColor: 'var(--border)' } }, el('div', {}, el('h3', { class: 'text-base font-bold' }, title), sub ? el('div', { class: 'text-[11px] text-muted-' }, sub) : null), extra || null),
     rows.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs frozen-table', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, ...heads.map(([h, r]) => th(h, r)))),
-      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...r.map(([v, right]) => td(v, right)))))))
+      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', 'data-name': String(r[0][0] || '').toLowerCase(), style: { borderColor: 'var(--border)' } }, ...r.map(([v, right]) => td(v, right)))))))
       : el('div', { class: 'px-4 py-6 text-center text-xs text-muted- italic' }, empty || 'Nothing recorded yet.'));
-  const pageName = (v) => (v.name || '?') + (v.sub ? ' · ' + v.sub : '');
-  const secs = (n) => { n = Number(n) || 0; return n >= 60 ? Math.round(n / 60) + ' min' : n + ' s'; };
-  wrap.append(el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' } },
-    table('Pages', 'Views, distinct users, average time on page and median render time.', [['Page'], ['Views', 1], ['Users', 1], ['Avg time', 1], ['Render', 1]],
-      (u.views || []).slice(0, 40).map(v => [[pageName(v)], [fmt.int(v.n), 1], [fmt.int(v.users), 1], [secs(v.sec), 1], [(Number(v.render_ms) || 0) + ' ms', 1]])),
-    table('By role', 'Who is using the app.', [['Role'], ['Users', 1], ['Views', 1]],
-      (u.by_role || []).map(r => [[(typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[r.role]) || r.role], [fmt.int(r.users), 1], [fmt.int(r.views), 1]])),
-    table('Actions', 'Workflow completions: audits, staging, payroll runs, save attempts, exports, drills, filters.', [['Action'], ['Times', 1], ['Users', 1]],
-      (u.actions || []).slice(0, 40).map(a => [[(a.name || '?') + (a.sub ? ' · ' + a.sub : '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]])),
-    table('Feature adoption', 'Share of active users who used each feature at least once.', [['Feature'], ['Users', 1], ['Adoption', 1]],
-      (u.adoption || []).map(a => [[a.name], [fmt.int(a.users), 1], [(Number(a.pct) || 0) + '%', 1]])),
-    table('Time to complete', 'Median seconds from opening the page to completing the action on it.', [['Action'], ['Median', 1], ['Samples', 1]],
-      (u.time_to || []).map(a => [[a.name], [secs(a.median_sec), 1], [fmt.int(a.n), 1]])),
-    table('Modals', 'Opened vs completed — the gap is abandonment.', [['Modal'], ['Opened', 1], ['Completed', 1], ['Abandoned', 1], ['Avg open', 1]],
-      (u.modals || []).map(m => [[m.name], [fmt.int(m.opened), 1], [fmt.int(m.completed), 1], [fmt.int(Math.max(0, (m.opened || 0) - (m.completed || 0))), 1], [secs(m.sec), 1]])),
-    table('Searches', 'Where people type to find things.', [['Search box'], ['Searches', 1], ['Users', 1]],
-      (u.searches || []).map(a => [[String(a.name || '').replace(/^search:/, '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]])),
-    table('Errors', 'Uncaught errors and failed renders, most frequent first.', [['Error'], ['Times', 1], ['Users', 1], ['Last', 1]],
-      (u.errors || []).map(e => [[e.name], [fmt.int(e.n), 1], [fmt.int(e.users), 1], [e.last ? new Date(e.last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—', 1]]), 'No errors recorded.')));
-  if ((u.daily || []).length) {
-    const mx = Math.max(1, ...u.daily.map(d => Number(d.users) || 0));
-    wrap.append(el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted- mb-2' }, 'Active users by day'),
-      el('div', { class: 'flex items-end gap-1', style: { height: '80px' } }, ...u.daily.map(d => el('div', { class: 'flex-1', title: d.d + ' · ' + d.users + ' users · ' + d.views + ' views', style: { height: Math.max(2, Math.round((Number(d.users) || 0) / mx * 76)) + 'px', background: 'var(--accent)', minWidth: '3px' } })))));
+  const tab = state._usageTab || 'pages';
+  const tabs = [['pages', 'Pages & features'], ['people', 'People'], ['workflows', 'Workflows'], ['problems', 'Problems']];
+  wrap.append(el('div', { class: 'flex gap-1 flex-wrap border-b', style: { borderColor: 'var(--border)' } }, ...tabs.map(([id, l]) => el('button', {
+    class: 'px-4 py-2 text-[13px] font-semibold', style: { borderBottom: '3px solid ' + (tab === id ? 'var(--accent)' : 'transparent'), color: tab === id ? 'var(--text)' : 'var(--text-muted)', marginBottom: '-1px' },
+    onclick: () => { state._usageTab = id; mountApp(); } }, l, id === 'problems' && totalErrors ? el('span', { class: 'ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full', style: { background: 'rgba(220,38,38,.12)', color: '#DC2626' } }, String(fmt.int(totalErrors))) : null))));
+
+  if (tab === 'pages') {
+    const sortKey = state._usagePageSort || 'n';
+    const allPages = (u.views || []).slice().sort((a2, b2) => sortKey === 'name' ? pageName(a2).localeCompare(pageName(b2)) : (Number(b2[sortKey]) || 0) - (Number(a2[sortKey]) || 0));
+    const showAll = state._usagePagesAll === true;
+    const shown = showAll ? allPages : allPages.slice(0, 12);
+    const search = el('input', { type: 'search', placeholder: 'Search pages', class: 'rounded-lg border px-2.5 py-1 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', minWidth: '160px' },
+      oninput: (e) => { const q = e.target.value.trim().toLowerCase(); wrap.querySelectorAll('tr[data-name]').forEach(tr => { if (tr.closest('[data-pages]')) tr.style.display = !q || tr.getAttribute('data-name').includes(q) ? '' : 'none'; }); } });
+    const sortSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._usagePageSort = e.target.value; mountApp(); } },
+      ...[['n', 'Views'], ['users', 'Users'], ['sec', 'Avg time'], ['render_ms', 'Render'], ['name', 'Name']].map(([v, l]) => el('option', { value: v, selected: v === sortKey }, 'Sort: ' + l)));
+    const pages = table('Pages', 'Views, distinct users, average time on page and median render time.', [['Page'], ['Views', 1], ['Users', 1], ['Avg time', 1], ['Render', 1]],
+      shown.map(v => [[pageName(v)], [fmt.int(v.n), 1], [fmt.int(v.users), 1], [secs(v.sec), 1], [(Number(v.render_ms) || 0) + ' ms', 1]]), null, el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, sortSel));
+    pages.setAttribute('data-pages', '1');
+    wrap.append(pages);
+    if (allPages.length > 12) wrap.append(el('button', { class: 'self-start rounded-lg border px-3 py-1.5 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._usagePagesAll = !showAll; mountApp(); } }, showAll ? 'Show 12' : 'Show all ' + allPages.length + ' pages'));
+    // Feature adoption: bar per feature (share of active users who used it at least once).
+    wrap.append(el('div', { class: 'card overflow-hidden' },
+      el('div', { class: 'px-4 py-3 border-b', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Feature adoption'), el('div', { class: 'text-[11px] text-muted-' }, 'Share of active users who used each feature at least once.')),
+      (u.adoption || []).length ? el('div', {}, ...(u.adoption || []).map(a => el('div', { class: 'px-4 py-2 border-t flex items-center gap-3 text-xs', style: { borderColor: 'var(--border)' } },
+        el('div', { style: { flex: '1 1 200px', minWidth: 0, overflowWrap: 'anywhere' } }, a.name),
+        el('div', { style: { flex: '1 1 160px', height: '8px', borderRadius: '4px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.min(100, Number(a.pct) || 0) + '%', height: '100%', background: 'var(--accent)' } })),
+        el('div', { class: 'tabular-nums text-right', style: { flex: '0 0 90px' } }, fmt.int(a.users) + ' · ' + (Number(a.pct) || 0) + '%')))) : el('div', { class: 'px-4 py-6 text-center text-xs text-muted- italic' }, 'Nothing recorded yet.')));
+    const sOpen = state._usageSearchOpen === true;
+    wrap.append(el('div', { class: 'card overflow-hidden' },
+      el('button', { class: 'w-full flex items-center justify-between gap-3 px-4 py-3 text-left', onclick: () => { state._usageSearchOpen = !sOpen; mountApp(); } },
+        el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Searches'), el('div', { class: 'text-[11px] text-muted-' }, 'Where people type to find things.')), el('span', { class: 'text-[11px] text-muted-' }, sOpen ? '▲' : '▼')),
+      sOpen ? el('div', { class: 'px-4 pb-4' }, table('', null, [['Search box'], ['Searches', 1], ['Users', 1]], (u.searches || []).map(a => [[String(a.name || '').replace(/^search:/, '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]]))) : null));
+  }
+
+  if (tab === 'people') {
+    wrap.append(table('By role', 'Who is using the app.', [['Role'], ['Users', 1], ['Views', 1]],
+      (u.by_role || []).map(r => [[(typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[r.role]) || r.role], [fmt.int(r.users), 1], [fmt.int(r.views), 1]])));
+    // Not seen in 7 days: active profiles with no usage_events row in the last 7 days (events cover the last 30).
+    if (!evRows.length) wrap.append(emptyCard('Loading who has been active…'));
+    else {
+      const wk = Date.now() - 7 * 86400000, last = new Map();
+      evRows.forEach(r => { const t = new Date(r.at).getTime(); if (!last.has(r.profile_id) || t > last.get(r.profile_id)) last.set(r.profile_id, t); });
+      const quiet = (state.allProfiles || []).filter(p => p.is_active !== false && p.full_name && !((last.get(p.id) || 0) >= wk))
+        .sort((a2, b2) => (last.get(a2.id) || 0) - (last.get(b2.id) || 0) || a2.full_name.localeCompare(b2.full_name));
+      wrap.append(table('Not seen in 7 days', 'Active accounts with no activity in the last 7 days (activity is checked over the last 30).', [['Name'], ['Role'], ['Last seen', 1]],
+        quiet.map(p => [[p.full_name], [(typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[p.role]) || p.role || '—'], [last.get(p.id) ? new Date(last.get(p.id)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'over 30 days ago', 1]]), 'Everyone active has been seen this week.'));
+    }
+  }
+
+  if (tab === 'workflows') {
+    wrap.append(el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' } },
+      table('Actions', 'Workflow completions: audits, staging, payroll runs, save attempts, exports, drills, filters.', [['Action'], ['Times', 1], ['Users', 1]],
+        (u.actions || []).slice(0, 40).map(a => [[(a.name || '?') + (a.sub ? ' · ' + a.sub : '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]])),
+      table('Time to complete', 'Median seconds from opening the page to completing the action on it.', [['Action'], ['Median', 1], ['Samples', 1]],
+        (u.time_to || []).map(a => [[a.name], [secs(a.median_sec), 1], [fmt.int(a.n), 1]]))));
+    const mrows = (u.modals || []).map(m => { const ab = Math.max(0, (m.opened || 0) - (m.completed || 0)); return { m, ab, pct: m.opened ? Math.round(ab / m.opened * 100) : 0 }; }).sort((a2, b2) => b2.pct - a2.pct || b2.ab - a2.ab);
+    wrap.append(table('Modals', 'Opened vs completed, leakiest first — the gap is abandonment.', [['Modal'], ['Opened', 1], ['Completed', 1], ['Abandoned', 1], ['Abandoned %', 1], ['Avg open', 1]],
+      mrows.map(({ m, ab, pct }) => [[m.name], [fmt.int(m.opened), 1], [fmt.int(m.completed), 1], [fmt.int(ab), 1], [pct + '%', 1], [secs(m.sec), 1]])));
+  }
+
+  if (tab === 'problems') {
+    wrap.append(table('Errors', 'Uncaught errors and failed renders, most frequent first.', [['Error'], ['Times', 1], ['Users', 1], ['Last', 1]],
+      (u.errors || []).map(e => [[e.name], [fmt.int(e.n), 1], [fmt.int(e.users), 1], [e.last ? new Date(e.last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—', 1]]), 'No errors recorded.'));
+  }
+
+  // ── Feedback notes (usage_events, last 30 days) ──
+  const fbRows = evRows.filter(r => r.event === 'feedback');
+  if (fbRows.length) {
+    const nameOf = (id) => ((state.allProfiles || []).find(p => p.id === id) || {}).full_name || 'Unknown';
+    wrap.append(el('div', { class: 'card p-4' },
+      el('div', { class: 'flex items-center justify-between gap-2' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Feedback · last three'),
+        typeof openAdoptionDrill === 'function' ? el('button', { class: 'text-[11px] font-bold', style: { color: 'var(--accent)' }, onclick: () => openAdoptionDrill('feedback', evRows, { since: 0, title: 'Feedback · last 30 days', sub: 'everything sent through the feedback button' }) }, 'See all 30 days (' + fbRows.length + ')') : null),
+      ...fbRows.slice(0, 3).map(r => el('div', { class: 'mt-2 text-[11px] rounded-lg border px-3 py-2', style: { borderColor: 'var(--border)' } }, el('span', { class: 'font-bold' }, nameOf(r.profile_id) + ': '), r.detail || ''))));
   }
   return wrap;
 }
