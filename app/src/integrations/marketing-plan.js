@@ -872,7 +872,8 @@ function mktgPlanView() {
     calTog,   // (Fit to budget and Round to $500 are gone, per Isaac, Dec 14 2026: the calendar keeps itself in $500 steps. mkpEven.)
     // Only the warning is left here (per Isaac, Dec 8): the "coloured by pace" note is gone.
     started && spendOff ? el('span', { class: 'text-[10px] font-normal', style: muted }, 'QuickBooks spend isn’t loaded, so actual spend is blank') : null,
-    el('span', {}, usd(sum(C.total)) + ' planned of ' + usd(C.budget) + ' · ', el('span', { style: { color: over ? '#DC2626' : '#5F6C5B' } }, over ? usd(-C.leftYear) + ' over budget' : usd(C.leftYear) + ' left to spend')));
+    // (The "planned of … left to spend" line is gone, per Isaac, Dec 16 2026: the Total spend card says it.)
+    null);
   const heads = actMode ? [th('Channel'), th(''), th(String(year), true), th('')] : [th('Channel'), th('Per month', true, 'A fixed dollar amount a month. Type a month\u2019s dollars on the right to move just that month'), th(String(year), true, 'The year\u2019s dollars'), th('Rank', true, 'Where each channel stands on cost per job, lowest first (its own last three closed months: marketing spend \u00f7 new sales). Hover a rank for the cost per job. Use the arrows to put the lines in your own order')];
   const pc1 = (v) => (Math.round(v * 10) / 10) + '%', lsaYearPct = C.media > 0 ? C.lsaYear / C.media * 100 : 0;
   const lsaTyped = !!(C.lsaD && C.lsaD.some(v => v != null)), lsaYrPct = C.budget > 0 ? C.lsaYear / C.budget * 100 : 0;

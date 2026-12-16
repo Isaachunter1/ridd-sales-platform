@@ -4230,3 +4230,6 @@ Per Isaac: on the Wages table the year's total now sits after December (as in th
 
 ## 2026-12-16 — Media calendar: year only, bell-curve month picker, By office view
 Per Isaac. (1) The Year | Month tab is gone on a desktop: the year table is the only view (phone layout unchanged). (2) The Month tab's four cards (Budget, Total spend, It buys, Blended cost / job) sit above the year table, with a small seasonal bell curve in place of the Jan–Dec cards: click a month to read the cards for it (defaults to the current month), or "Whole year". The Month tab's cheapest-first board and Fill button are not carried over. (3) A By channel | By office toggle: By office lists each office with its channels under it, month by month, from actual spend (QuickBooks spend with an office, `D.x[office][channel]`); plan dollars stay typed by channel, so the office view shows actuals only and months not yet closed read as a dash.
+
+## 2026-12-16 — Media calendar header: "planned of … left to spend" line removed
+Per Isaac. The Total spend card above the table already says what is placed and what is left; only the "QuickBooks spend isn't loaded" warning stays in the header.
