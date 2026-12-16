@@ -4078,3 +4078,6 @@ Label only, desktop and phone; the figures are unchanged.
 
 ## 2026-12-16 — Revenue per rep under Reps needed
 New line on the Reps needed card (and the matching row in the labor table): the month's new revenue ÷ reps needed that month; the year column is the year's new revenue ÷ reps needed summed over the months (the average month). Display only, no plan figure changes.
+
+## 2026-12-16 — Reps to staff and Overflow to Loyalty (Marketing Plan labor)
+A steady Inside Sales headcount for the year (typed, or blank = the average month's need rounded up) and the sales above what those reps close each month, shown as Overflow to Loyalty. Reps to start no longer hires above the staffed level, so nobody is hired for one busy month. Reps needed and Revenue per rep are unchanged. No capacity figure for Loyalty is assumed.
