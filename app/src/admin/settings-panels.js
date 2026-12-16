@@ -1442,7 +1442,12 @@ function adminReps() {
       el('td', { class: 'px-4 py-3' }, el('div', { class: 'flex items-center gap-3' },
         clickableAvatar(p),
         el('div', {}, el('div', { class: 'font-semibold' }, p.full_name),
-          fr && !p.fieldroutes_employee_id ? el('div', { class: 'text-[10px]', style: { color: 'var(--accent)' } }, '↔ match — confirm to link') : null))),
+          // A match whose FieldRoutes ID already belongs to another account is not a link to confirm, it is the same
+          // person twice (per Isaac, Dec 16: Brayden showed as App Only with "confirm to link" beside his Partner account).
+          (() => { if (!fr || p.fieldroutes_employee_id) return null;
+            const twin = appPeople.find(o => o.profile.id !== p.id && o.profile.fieldroutes_employee_id && String(o.profile.fieldroutes_employee_id) === String(fr.employee_id));
+            return twin ? el('div', { class: 'text-[10px]', style: { color: '#DC2626' }, title: 'FieldRoutes ID ' + fr.employee_id + ' is already linked to the ' + (typeof roleLabel === 'function' ? roleLabel(twin.profile.role) : twin.profile.role) + ' account. Deactivate this one.' }, 'duplicate \u2014 same person as the ' + (typeof roleLabel === 'function' ? roleLabel(twin.profile.role) : 'linked') + ' account')
+              : el('div', { class: 'text-[10px]', style: { color: 'var(--accent)' } }, '↔ match — confirm to link'); })()))),
       tdM(fr ? fr.username : null),                                       // User ID (CRM username)
       td(roleLabelOf(p), p.is_owner ? 'font-bold' : ''),                 // Access Profile (app role)
       tdM(p.phone || (fr ? fr.phone : null)),                             // Phone (profile wins, else CRM)

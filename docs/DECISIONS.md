@@ -4084,3 +4084,6 @@ A steady Inside Sales headcount for the year (typed, or blank = the average mont
 
 ## 2026-12-16 — Teams led is a dropdown, and a team made in Manage Teams shows there at once
 The partner's Teams led is a dropdown of the teams not yet led, with the ones led as chips (click to remove). The list now includes teams in the Manage Teams registry, so a new team with no reps yet can be given to a partner straight away (before, only teams with a rep on them showed). Same save, same invite links.
+
+## 2026-12-16 — An App Only account matching an already-linked FieldRoutes ID reads as a duplicate
+On the Users table, an App Only account whose FieldRoutes match is already linked to another account (Brayden: App Only beside his Sales Rep - Partner account, same ID and phone) no longer says "confirm to link"; it says duplicate, same person as the linked account. Display only: nothing is merged, deactivated or deleted. Isaac deactivates the extra account.
