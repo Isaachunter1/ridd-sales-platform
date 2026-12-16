@@ -55,11 +55,27 @@ exports.handler = async (event) => {
   // FieldRoutes' own delete events (per Isaac, Dec 16 2026): RevHawk now publishes FieldRoutesCustomerDeletion, one row per customer
   // FieldRoutes deleted. That is the record itself, not a guess from "the API no longer returns it", so it is read first and kept
   // under its own key; the app uses it ahead of the API check below. Needs only BigQuery, so it runs even without FieldRoutes keys.
+  // Never treat a customer as deleted when the money or the work says they were real (per Isaac, Dec 16 2026: "we should
+  // never delete a customer with a completed initial OR a paid invoice that never got a first service either"). Protected:
+  // a completed initial appointment, or successful payments that net above zero, or a ticket with something paid on it.
+  // Applies to both lists below. If this lookup fails, the delete-event list is not published tonight (yesterday's stays).
+  let protectIds = new Set(), protectOk = false;
   try {
+    const tokenP = await _bq.getAccessToken();
+    const TP = (n) => '`' + _bq.PROJECT + '.' + _bq.DATASET + '.' + n + '`';
+    const pr = await _bq.queryObjects(tokenP, 'WITH d AS (SELECT DISTINCT CAST(fieldRoutes_customerID AS STRING) cid FROM ' + TP('FieldRoutesCustomerDeletion') + ' WHERE fieldRoutes_customerID IS NOT NULL) '
+      + 'SELECT cid FROM d WHERE cid IN (SELECT CAST(fieldRoutes_customerID AS STRING) FROM ' + TP('FieldRoutesAppointment') + " WHERE fieldRoutes_isInitial = '1' AND fieldRoutes_status = '1') "
+      + 'OR cid IN (SELECT CAST(fieldRoutes_customerID AS STRING) FROM ' + TP('FieldRoutesPayment') + " WHERE fieldRoutes_status = '1' GROUP BY 1 HAVING SUM(SAFE_CAST(fieldRoutes_amount AS FLOAT64)) > 0) "
+      + 'OR cid IN (SELECT CAST(fieldRoutes_customerID AS STRING) FROM ' + TP('FieldRoutesTicket') + " WHERE fieldRoutes_active = '1' AND SAFE_CAST(fieldRoutes_total AS FLOAT64) > 0 AND SAFE_CAST(fieldRoutes_balance AS FLOAT64) < SAFE_CAST(fieldRoutes_total AS FLOAT64))");
+    protectIds = new Set(pr.map(r => String(r.cid || '').trim()).filter(Boolean)); protectOk = true;
+    console.log('[crm-deleted] protected from deletion (completed initial or paid):', protectIds.size);
+  } catch (e) { console.warn('[crm-deleted] protection lookup failed:', String(e && e.message || e).slice(0, 160)); }
+  try {
+    if (!protectOk) throw new Error('protection lookup failed, delete events not published tonight');
     const supabaseEv = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
     const tokenEv = await _bq.getAccessToken();
     const evRows = await _bq.queryObjects(tokenEv, 'SELECT CAST(fieldRoutes_customerID AS STRING) AS id, MIN(deletedAt) AS at FROM `' + _bq.PROJECT + '.' + _bq.DATASET + '.FieldRoutesCustomerDeletion` WHERE fieldRoutes_customerID IS NOT NULL GROUP BY id');
-    const evIds = [...new Set(evRows.map(r => String(r.id || '').trim()).filter(x => /^\d+$/.test(x)))].sort((a, b) => Number(a) - Number(b));
+    const evIds = [...new Set(evRows.map(r => String(r.id || '').trim()).filter(x => /^\d+$/.test(x) && !protectIds.has(x)))].sort((a, b) => Number(a) - Number(b));
     const evAt = evRows.map(r => { const v = r.at && (r.at.value || r.at); const t = v ? Date.parse(String(v)) : NaN; return Number.isFinite(t) ? t : 0; });
     // Safety: an empty or collapsed answer never replaces a good list (a broken view must not un-delete anyone).
     const { data: prevEv } = await supabaseEv.from('app_settings').select('value').eq('key', 'crm_deleted_events').maybeSingle();
@@ -154,7 +170,7 @@ exports.handler = async (event) => {
     const { data: prevRow } = await supabase.from('app_settings').select('value').eq('key', 'crm_deleted').maybeSingle();
     const prev = (prevRow && prevRow.value && Array.isArray(prevRow.value.ids)) ? prevRow.value.ids.map(String) : [];
     const keep = prev.filter(id => !checked.has(id) && !recent.has(id));
-    const ids = [...new Set([...deleted, ...keep])].sort((a, b) => Number(a) - Number(b));
+    const ids = [...new Set([...deleted, ...keep])].filter(id => !protectIds.has(String(id))).sort((a, b) => Number(a) - Number(b));
     const value = { ids, scanned_at: new Date().toISOString(), mirror: mirrorIds.length, checked: checked.size, skipped_batches: skipped, confirmed_batches: confirmed, calls, last_error: lastError, guarded_recent: recent.size };
     const { error } = await supabase.from('app_settings').upsert({ key: 'crm_deleted', value }, { onConflict: 'key' });
     if (error) throw error;
