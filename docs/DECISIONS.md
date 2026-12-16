@@ -4192,3 +4192,6 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Media calendar: the month header follows the page again
 - The months header of each Media Plan table is moved down the page by however far the pinned bars at the top cover (`_mkpHeadFollow`). It read only the single topmost element at the top of the screen; with an empty element sitting there it found no pinned bars, measured 0, and the months slid up behind the title bar and tabs (checked on the live page: the bars end at 157px, the header was parked at 1px). It now reads the whole stack of elements at a few points, so the header lands just under the last pinned bar. Nothing else on the page changed.
+
+## 2026-12-16 — What the spend buys: no Organic row
+- The channel table on Media Plan → What the spend buys no longer has an Organic row, per Isaac ("this is mostly for lead providers"). The "All channels" footer now adds up only the channels listed: budget, jobs and revenue are the paid channels' (the fixed-costs figure that sat on the Organic row is not in the budget total). Organic is unchanged everywhere else: the Jobs tile still reads "bought + organic", New revenue and the by-month view still include it, and the growth box lives under "From organic" in the by-month view.
