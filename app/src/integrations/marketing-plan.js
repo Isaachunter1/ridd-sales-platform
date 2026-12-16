@@ -1109,6 +1109,24 @@ function mktgPlanView() {
         el('td', { class: 'px-3 py-1.5', style: Object.assign({ fontWeight: o.strong ? '800' : '500', paddingLeft: o.indent ? '28px' : undefined, color: o.indent ? 'var(--text-muted)' : undefined, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, STK) }, label),
         cell('', null), num(vals.some(v => v != null) ? sum(vals.map(v => v || 0)) : null, { fontWeight: o.strong ? '800' : '600' }), cell('', null),
         ...vals.map(v => num(v, o.strong ? { fontWeight: '700' } : {}))); };
+    // Projections (per Isaac, Dec 16 2026: "the office amounts need to add up in total to the amount on the by channel box"):
+    // the plan's own office layer. An office's month is its share of the media pool on its flight calendar, and a channel's
+    // dollars in an office = that month x the channel's share of the month's pool, so every office's channels add up to the
+    // office, and the offices (plus any share no office has taken) add up to the channel table's Media pool, to the dollar.
+    if (!actMode) {
+      if (!C.offices.length) return el('div', { class: 'px-4 py-6 flex items-center flex-wrap', style: { gap: '12px' } },
+        el('span', { class: 'text-[12px]', style: muted }, 'No offices in this plan yet. Give each office a share of the media pool and a flight calendar and the channel dollars split across them.'),
+        canEdit ? el('button', { type: 'button', 'data-mkp-offstart': '1', class: 'rounded-lg px-3 text-[12px] font-bold', style: { minHeight: '32px', background: 'var(--accent)', color: 'var(--accent-text)' },
+          onclick: () => edit(n2 => { n2.offices = JSON.parse(JSON.stringify(MKP_AGENCY_OFFICES_2027)); }) }, 'Start from the agency\u2019s office plan') : null);
+      const chans = [{ n: 'Google Local Services', m: C.lsa }, ...C.rows.map(r => ({ n: r.n, m: r.m })), ...(C.left.some(v => Math.abs(v) > 0.5) ? [{ n: C.leftYear < 0 ? 'Over budget' : 'Left over', m: C.left }] : [])];
+      const split = (om, cm) => MON.map((_, k) => C.mediaM[k] > 0 ? om[k] * cm[k] / C.mediaM[k] : 0);
+      const offsP = [...C.offices.map(o => ({ n: o.n, m: o.m })), ...(Math.abs(C.offLeft) > 0.05 && C.offLeft > 0 ? [{ n: 'No office yet', m: C.offRestM }] : [])];
+      const prow = [];
+      offsP.forEach(o => { prow.push(orow(o.n, o.m, { strong: true, band: true, key: o.n })); chans.forEach(c => { const v = split(o.m, c.m); if (v.some(x => Math.abs(x) > 0.5)) prow.push(orow(c.n, v, { indent: true })); }); });
+      prow.push(orow('All offices', C.mediaM, { strong: true, band: true, key: 'all' }));
+      prow.push(orow('Fixed costs (not by office)', C.fee, { key: 'fixed' }));
+      prow.push(orow('Month\u2019s budget', budgetM, { strong: true, band: true, key: 'budget' }));
+      return cTable([th('Office'), th(String(year), true)], dropCols(prow, [3, 1]), [260, 104], 1); }
     const rows = [];
     data.forEach(o => { rows.push(orow(_titleCaseWords ? _titleCaseWords(o.b) : o.b, o.m, { strong: true, band: true, key: o.b })); o.chs.forEach(r => rows.push(orow(r.c, r.m, { indent: true }))); });
     if (data.length) rows.push(orow('All offices', MON.map((_, k) => data.some(o => o.m[k] != null) ? data.reduce((t, o) => t + (o.m[k] || 0), 0) : null), { strong: true, band: true, key: 'all' }));
