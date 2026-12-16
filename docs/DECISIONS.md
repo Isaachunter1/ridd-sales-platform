@@ -4034,3 +4034,29 @@ Per Isaac: "they should be held out of pay runs until they are audited." This ch
 - Not held: add-on rows on the same plan, the +service-fee step, sales already paid. No commission amount is changed; a held sale pays the same amount in the run after it is released.
 - Found while wiring this: the renewal gate's note (and its "It is a new sale" button) was built but never placed on the one-page pay run, so a renewal hold or its loading lock showed no reason. It is now shown beside the new note. The renewal hold itself is unchanged.
 - Checked: unit tests (`app/test/sale-change-hold.test.js`), and the pay run in demo mode with made-up sales (2 held of 3; picking a reviewer released one; loading and error lock, missing does not). Not run on live data.
+
+## 2026-12-15 — Lead flow: export by Source | Office
+Per Isaac: "give me a table export button. This is what im going to use to feed pest ai for fixing attribution issues. EVERYTHING should be Source | Office. If no Office is available or we cant tie anything to an office, we should do Source | Unknown."
+- "↓ Export (CSV)" on the Lead flow card (Marketing Dashboard): one row per Source | Office for the period on the page, columns Platform says, In Pest AI, Difference, Captured, New sales, Lead to Booked.
+- A lead's office is the one named in its Pest AI source label, then Pest AI's office tag, then its ZIP. None of those → Source | Unknown. A sale with no branch → Source | Unknown. Platform leads on a campaign not tied to an office → Source | Unknown.
+- The export's "In Pest AI" is the Dashboard's lead count (opportunity level, one per person per 30 days), because that is the count that carries an office. The on-screen "In Pest AI" column is the older contact-level count, so a channel's export rows may not add up to the on-screen figure. Not reconciled; flagged to Isaac.
+- Tests: `app/test/lead-flow-export.test.js` (4). Not run on live data.
+
+## Dec 15, 2026 — Lead flow table shows Pest AI leads only, one row per Source | Office
+Isaac: "lead flow here should follow the opportunity process we have with pest ai where all the leads should hypothetically all be Source | Office ... just pest ai data on leads coming in."
+The Marketing Dashboard Lead flow table now lists Pest AI opportunities counted as leads (the Dashboard's own lead list, one per person per 30 days), one row per Source | Office, with Leads and Share and an All sources total. Office = source label, then Pest AI office tag, then ZIP; none = Unknown. Platform counts, difference, captured, new sales and Lead to Booked are no longer on the card. The CSV export is unchanged and now uses the same lead counts as the table. Not checked on live data or in a browser (the card does not render in demo mode); unit tests only.
+
+## 2026-12-15 — Join link goes to whyridd.com/account; rep team in the whyridd.com feed (from Cam, relayed by Isaac)
+- After sign-up through a join link, the app now sends the person to `https://whyridd.com/account` instead of reloading the sales app. Cam says the login is shared, so they land on the checklist signed in. Not tested end to end (needs a real sign-up and the shared session on whyridd.com).
+- `db/migrations/20261215d_market_feed_reps_team.sql` (NOT run by Claude): `market_feed.reps` gains a last column `team` = the Manage Teams team for this year (then next year), matched on full name, else the team of the invite link they signed up through; null when neither. Existing columns unchanged. The view sits in `db/migrations`, which needs Isaac's review. Name matching is the same loose match Manage Teams uses, so a rep whose app name differs from their Manage Teams name shows no team.
+
+## 2026-12-15 — whyridd.com follow-ups from Cam (relayed by Isaac)
+- Redirect after join sign-up is now `https://whyridd.com/market/login?next=/account`: whyridd.com shares the credentials but not the session, so a straight `/account` hit shows its login. A one-time-token hand-off was Cam's other option; not built (it needs a session-exchange design on both sides).
+- `20261215d_market_feed_reps_team.sql` (not run) now also fills `office` from the rep's FieldRoutes office (it was null on every row because `profiles.office_id` is never set). Team stays Manage Teams first (the backfill, and follows a rep who moves), then the team of the invite link they signed up through.
+- NOT done: Cam asked for `GRANT EXECUTE ON market_feed.riddmade_grant(...) TO market_ro`. The migration deliberately gives EXECUTE only to the separate write login `market_rw` and keeps `market_ro` read-only, so a read login cannot create RIDDCOIN. Waiting on Isaac. `market_feed.my_rep` is not defined in this repo, so `team` was not added to it.
+
+## 2026-12-16 — Renaming a team now carries into Teams led and invite links
+Per Isaac: "we need to be able to let team names be dynamic in case they change names". `renameTeam` (Manage Teams) renamed the team in assignments, colours and exclusions but not in a partner's "Teams led" (so the team dropped out of that partner's reach and links) and not in `manager_invite_links.team` / `manager_invite_signups.team`, which keep the name as text. It now updates all three (database part: admin sessions only, best effort, skips a partner who already has a link under the new name). Troupe → Owners Department was renamed before this existed: its old link still says Troupe (SQL given to Isaac). Not tested in a browser or on live data.
+
+## 2026-12-16 — market_feed.reps team match ignores "Last, First" order
+First run of `20261215d_market_feed_reps_team.sql` gave 0 of 15 partners a team: Manage Teams keeps names as "Last, First", the app account is "First Last". The match now compares the words with commas, dots and order ignored. Run by Isaac in Supabase (second version).

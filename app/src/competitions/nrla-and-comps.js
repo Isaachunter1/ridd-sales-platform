@@ -6407,6 +6407,11 @@ function renameTeam(oldName, newNameRaw) {
   logActivity('team_change', { detail: 'Team renamed: ' + oldName + ' → ' + newName });
   // Rename in every rep assignment, across every year.
   _allTeamYearMaps().forEach(map => { Object.keys(map).forEach(r => { if (map[r] === oldName) map[r] = newName; }); _invalidateRepSigIndex(map); });
+  // A partner's "Teams led" (Settings → Users) holds team names too: carry the rename into it, or a renamed team drops out
+  // of that partner's reach and invite links (per Isaac, Dec 16 2026: team names must be able to change).
+  if (typeof partnerTeamsStore === 'function') { const _pt = partnerTeamsStore(); for (const k of Object.keys(_pt)) if (Array.isArray(_pt[k]) && _pt[k].includes(oldName)) _pt[k] = [...new Set(_pt[k].map(t => t === oldName ? newName : t))]; }
+  // Invite links and sign-ups store the team name as text: rename them in the database too (admin sessions; best effort).
+  if (typeof renameTeamInviteRecords === 'function') renameTeamInviteRecords(oldName, newName);
   // Carry the rename into the modal's active filter so the filter doesn't break
   if (state._indicatorManageTeamFilter === oldName) state._indicatorManageTeamFilter = newName;
   if (state._indicatorRepTeamFilter) state._indicatorRepTeamFilter = indTeamFilterList().map(t => t === oldName ? newName : t).join(IND_TEAM_SEP);
