@@ -74,19 +74,7 @@ const LOYALTY_TABS = [
   ['loyalty_health',   'Proactive Outreach'],
 ];
 const LOYALTY_TAB_KEYS = new Set(LOYALTY_TABS.map(([k]) => k));
-function loyaltySubTabs() {
-  const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
-  const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
-    ...LOYALTY_TABS.map(([k, label]) => el('button', {
-      class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
-      style: { borderBottom: state.view === k ? '2px solid var(--accent)' : '2px solid transparent', color: state.view === k ? 'var(--text)' : 'var(--text-muted)', marginBottom: '-1px' },
-      onclick: () => go(k),
-    }, label)));
-  const tabSelect = el('div', { class: 'sales-tab-select sm:hidden flex-1 min-w-0 py-1.5' },
-    el('select', { class: 'w-full rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => go(e.target.value) },
-      ...LOYALTY_TABS.map(([k, label]) => el('option', { value: k, selected: state.view === k }, label))));
-  return el('div', { class: 'sales-subtabs flex items-center flex-wrap gap-x-1 gap-y-0 border-b mb-4', style: { borderColor: 'var(--border)' } }, tabBar, tabSelect);
-}
+// (The Loyalty tab bar is gone — Renewals and Proactive Outreach ride in insideSalesSubTabs now, Dec 16 2026.)
 // Both Loyalty views read the reporting snapshot (same rows the Retention
 // tab uses); load it on first visit, then hand off to the section.
 function _loyaltyView(build) {
@@ -120,6 +108,13 @@ function insideSalesTabsFor(role) {
   // Settings → Permissions decides the sub-tabs per role (defaults = the old hardcoded lists).
   if (!isAdminRole(role)) tabs = tabs.filter(([k]) => !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]));
   if (isOfficeOfficeRole(role)) tabs = tabs.filter(([k]) => k !== 'scorecards');   // no scorecard for the non-selling office role (per Isaac, Oct 6)
+  // One home for the office team (per Isaac, Dec 16): Renewals and Proactive Outreach ride in this bar, ahead of Wallet,
+  // for whoever can open Loyalty (canOpenLoyalty), instead of a Loyalty entry of their own. The tabs are shared, so
+  // Scorecards, Calendar and the leaderboard exist once and show a Loyalty rep their own department's numbers.
+  if (typeof canOpenLoyalty === 'function' && canOpenLoyalty() && viewFeatureOn('loyalty_renewals') !== false) {
+    const wal = tabs.filter(([k]) => k === 'wallet');
+    tabs = [...tabs.filter(([k]) => k !== 'wallet'), ...LOYALTY_TABS, ...wal];
+  }
   return tabs;
 }
 // Admin-only segmented toggle between the two halves of "Sales":
@@ -154,7 +149,7 @@ function switchRepWorld(m, toDashboard) {
       ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
       : m === 'techs' ? 'techs'
       : m === 'all' ? 'all_dashboard'
-      : (INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) && state._lastIsTab !== 'competitions' ? state._lastIsTab : 'dashboard');
+      : ((INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) || LOYALTY_TAB_KEYS.has(state._lastIsTab)) && state._lastIsTab !== 'competitions' ? state._lastIsTab : 'dashboard');
     state.view = target;
     history.replaceState(null, '', VIEW_TO_HASH[target] || '#' + target);
     mountApp();
@@ -828,7 +823,7 @@ function _vcTryRestore(keepY) {
   const _isWorld = (v) => typeof IND_WORLD !== 'undefined' && !!IND_WORLD[v];
   const worldHop = _isWorld(state.view) && _isWorld(state._prevAnimView);
   state._lastAnimView = state.view; state._prevAnimView = state.view;
-  if (INSIDE_SALES_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
   if (D2D_SALES_TAB_KEYS.has(state.view)) state._lastD2dTab = state.view;
   if (LOYALTY_TAB_KEYS.has(state.view)) state._lastLoyaltyTab = state.view;
   if (hit.builders && typeof _indSectionBuilders !== 'undefined') Object.assign(_indSectionBuilders, hit.builders);
@@ -1126,10 +1121,9 @@ function _mountAppRender() {
     // Rep accounts: everyone gets Competitions + rep-lite Indicators.
     // Office Staff get the Inside Sales group; Sales Reps get "Sales" —
     // their commission home, the D2D counterpart to Inside Sales.
-    ...((isOfficeStaff || _isDev) ? [['inside_sales', 'Sales', iconSales()]]
+    ...((isOfficeStaff || _isDev) ? [['inside_sales', 'Home', iconSales()]]
       : isTechType ? [['techs', 'Sales', iconSales()]]
       : [['d2d_group', 'Sales', iconDollar()]]),
-    ...(canOpenLoyalty() ? [['loyalty_group', 'Loyalty', iconHeart()]] : []),
     ...(userCan('view_comps') && featureOn('competitions') ? [['nrla', 'Competitions', iconTrophy()]] : []),
     // (Indicators entry removed Oct 4 — it is the Dashboard inside Sales now.)
     ...(canOpenReporting() ? [['reporting', 'Reporting', iconPie()]] : []),   // granted in Settings → Permissions (the whole tab, or Retention only)
@@ -1137,8 +1131,7 @@ function _mountAppRender() {
     // Auditors only have the Sales tab, so call the entry what it is.
     // ONE "Sales" entry for every role — admins toggle Inside Sales ⇄ D2D
     // Sales inside the view itself (salesModeToggle).
-    ['inside_sales', 'Sales', iconSales()],
-    ...(isAdmin ? [['loyalty_group', 'Loyalty', iconHeart()]] : []),
+    ['inside_sales', isAuditor ? 'Sales' : 'Home', iconSales()],
     // Competitions — every comp (NRLA, Spring Cleaning, Top Gun, …) on its
     // own tab, visible to EVERYONE. Read-only for non-admins.
     ...((isAuditor && !userCan('view_comps')) || !featureOn('competitions') ? [] : [['nrla', 'Competitions', iconTrophy()]]),
@@ -1153,7 +1146,7 @@ function _mountAppRender() {
   if (_extLink && _extLink.url) navItems.push(['__whyridd', _extLink.label || _extLink.url, svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')]);
 
   // One "is this entry the open one" and one "go there", shared by the dropdown menu and the top bar's row of links.
-  const navActive = (k) => k === 'inside_sales' ? ((INSIDE_SALES_TAB_KEYS.has(state.view) && state.view !== 'competitions') || state.view === 'all_dashboard')
+  const navActive = (k) => k === 'inside_sales' ? ((INSIDE_SALES_TAB_KEYS.has(state.view) && state.view !== 'competitions') || LOYALTY_TAB_KEYS.has(state.view) || state.view === 'all_dashboard')
     : k === 'd2d_group' ? D2D_SALES_TAB_KEYS.has(state.view)
     : k === 'loyalty_group' ? LOYALTY_TAB_KEYS.has(state.view)
     : k === 'nrla' ? (state.view === 'nrla' || state.view === 'competitions')
@@ -1161,7 +1154,7 @@ function _mountAppRender() {
   const navGo = (k) => {
     if (k === '__whyridd') { window.open(_extLink.url, '_blank', 'noopener'); return; }
     const target = k === 'inside_sales'
-      ? (isAuditor ? 'sales' : (INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) ? state._lastIsTab : 'dashboard'))
+      ? (isAuditor ? 'sales' : ((INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) || LOYALTY_TAB_KEYS.has(state._lastIsTab)) ? state._lastIsTab : 'dashboard'))
       : k === 'd2d_group'
         ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
         : k === 'loyalty_group'
@@ -1607,7 +1600,7 @@ function _mountAppRender() {
     try { history.replaceState(null, '', VIEW_TO_HASH.sales || '#sales'); } catch (e) {}
     return mountApp();
   }
-  if (INSIDE_SALES_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
   if (D2D_SALES_TAB_KEYS.has(state.view)) state._lastD2dTab = state.view;
   if (LOYALTY_TAB_KEYS.has(state.view)) state._lastLoyaltyTab = state.view;
   // ── Paint first, build second (per Isaac, Nov 2 — "glitchy every time I first open a tab") ──
@@ -1695,7 +1688,7 @@ function _mountAppRender() {
     }
   };
   const _pinBar = (bar) => { const sp = (typeof reportingPinBar === 'function') ? reportingPinBar('subtabs', bar) : bar; sp.style.marginTop = '-8px'; sp.style.marginBottom = '20px'; bar.classList.remove('mb-4'); return sp; };
-  if (INSIDE_SALES_TAB_KEYS.has(state.view)) {
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) {
     const subTabBar = insideSalesSubTabs();
     _placeBar(subTabBar);
   } else if (D2D_SALES_TAB_KEYS.has(state.view)) {
@@ -1707,8 +1700,6 @@ function _mountAppRender() {
     _placeBar(subTabBar);
   } else if (state.view === 'all_dashboard') {
     _placeBar(d2dSalesSubTabs('all'));
-  } else if (LOYALTY_TAB_KEYS.has(state.view)) {
-    contentWrap.append(_pinBar(loyaltySubTabs()));
   }
   contentWrap.append(node);
   // The date-range dropdown rides in the sub-tab row (per Isaac, Sep 23) —
