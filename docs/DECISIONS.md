@@ -4160,3 +4160,6 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Settings → Scorecards: full-width layout
 - The templates page is no longer capped at 520px: Inside Sales and Loyalty sit side by side (one column on a narrow screen) and "How scorecards are scored" spans the full width. Reverses the Dec 15 narrow cap, which was there so a metric sat next to its weight; each card is now half the page, so it still does.
+
+## 2026-12-16 — Scorecards settings: the two template boxes match
+- Removed the "Scored from December 2026 with…" line from the Inside Sales box so both boxes are the same size. The same fact is the first section of the "How scorecards are scored" card (Which weights a month uses).

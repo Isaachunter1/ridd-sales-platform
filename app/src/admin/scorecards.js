@@ -1185,7 +1185,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
 // metric counts. Admin-only, as the button on the Scorecards tab was. Opens the same editor.
 function _adminScorecardTemplates() {
   const depts = typeof SCORECARD_DEPTS !== 'undefined' ? SCORECARD_DEPTS : [];
-  return el('div', { class: 'gap-4', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', alignItems: 'start' } },   // departments side by side at full width (per Isaac, Dec 16 2026: the page only used half the screen); a metric still sits next to its weight because each card is half the page
+  return el('div', { class: 'gap-4', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', alignItems: 'stretch' } },   // departments side by side at full width (per Isaac, Dec 16 2026: the page only used half the screen); a metric still sits next to its weight because each card is half the page
     el('h2', { class: 'text-lg font-bold', style: { gridColumn: '1 / -1' } }, 'Scorecard templates'),   // (the description lines under this and under each department are gone, per Isaac Dec 4)
     ...depts.map(d => { const tpl = getScorecardTemplate(d.id) || {}; const ms = Array.isArray(tpl.metrics) ? tpl.metrics : []; const tot = ms.reduce((t, m) => t + (Number(m.weight) || 0), 0);
       return el('div', { class: 'card p-4' },
@@ -1193,7 +1193,6 @@ function _adminScorecardTemplates() {
           el('div', {}, el('div', { class: 'text-sm font-bold' }, d.label),
             // Only speaks up when the weights are off: they should add to 100%.
             Math.abs(tot - 1) > 0.005 && Math.abs(tot - 100) > 0.5 ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' } }, 'Weights do not add to 100%') : null),
-            d.id === 'inside_sales' ? el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'Scored from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ' with: ' + Object.entries(SCORECARD_INDICATOR_WEIGHTS).map(([k, w]) => ({ close_pct: 'Close %', audit: 'Call Audits', indicators: 'Indicators', attendance: 'Attendance' })[k] + ' ' + Math.round(w * 100)).join(' · ') + '. Those weights are set in code, so Edit template changes earlier months only.') : null,
           el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openScorecardTemplateModal(d.id) }, 'Edit template')),
         ms.length ? el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...ms.map(m => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           el('td', { class: 'py-1.5 pr-3' }, m.label || m.id), el('td', { class: 'py-1.5 text-right tabular-nums font-semibold', style: { width: '70px' } }, (() => { const w = Number(m.weight) || 0; return (Math.round((tot <= 1.5 ? w * 100 : w) * 100) / 100) + '%'; })()))))) : null); }));   // weights are stored as shares of 1 (0.35 = 35%); a template saved in whole percents still reads right
