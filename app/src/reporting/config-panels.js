@@ -974,7 +974,7 @@ const _mktgDiv = (a, b) => (b > 0 ? a / b : null);
 function _mktgYearBar(sub) {
   const y = _mktgYearSel();
   // Attribution (lead reconciliation) is a tab of its own (per Isaac, Oct 2) — it lived behind a button on the right.
-  const SUBS = [['plan', 'Media Plan'], ['calendar', 'Content Calendar'], ['spend', 'Spend'], ['calls', 'Calls'], ['ledger', 'QuickBooks']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
+  const SUBS = [['providers', 'Dashboard'], ['plan', 'Media Plan'], ['calendar', 'Content Calendar'], ['spend', 'Spend'], ['calls', 'Calls'], ['ledger', 'QuickBooks']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
   const _recon = sub === 'providers' && state._mktProvView === 'recon';
   // Phones (per Isaac, Dec 12 2026: "top tabs here on marketing need to be fitted a bit better"): six tabs do not fit
   // across a phone, so "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. One full-width
@@ -1612,10 +1612,7 @@ function reportingMarketingPnl() {
   if (state._mktSub === 'pnl' || state._mktSub === 'recon') { state._mktSub = 'providers'; state._mktProvView = 'cac'; }   // P&L and Channels tabs retired (per Isaac, Nov 16) — the Metrics grid has By office / By channel
   if (state._mktSub === 'dash') state._mktSub = 'providers';   // the separate Dashboard tab folded into Metrics → Dashboard (per Isaac, Nov 18)
   if (state._mktSub === 'budget') state._mktSub = 'plan';   // the Budget tab is part of Media plan now
-  // The Dashboard (Pulse) sub-tab is retired (per Isaac, Dec 16 2026): its view lives inside the Media Plan, on Actuals. Only the
-  // Channels reconciliation view (recon) still answers to 'providers'.
-  if (state._mktSub === 'providers' && state._mktProvView !== 'recon') state._mktSub = 'plan';
-  const sub = ['providers', 'spend', 'disp', 'plan', 'calendar', 'ledger', 'calls'].includes(state._mktSub) ? state._mktSub : 'plan';   // Metrics opens first (per Isaac)
+  const sub = ['providers', 'spend', 'disp', 'plan', 'calendar', 'ledger', 'calls'].includes(state._mktSub) ? state._mktSub : 'providers';   // Metrics opens first (per Isaac)
   // Metrics (per Isaac, Sep 30): CAC on the page; Lead providers and Lead
   // reconciliation are buttons to the right of the Office dropdown.
   // Lead providers now sits directly under the CAC table (per Isaac, Sep 30).

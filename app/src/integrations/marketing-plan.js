@@ -1871,14 +1871,6 @@ function mktgPlanView() {
       canEdit ? el('button', { type: 'button', 'data-mkp-levedit': '1', 'aria-expanded': String(phLevOpen), style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)', flexShrink: '0', minHeight: '28px' }, onclick: () => { state._mkpPhLevers = !phLevOpen; mountApp(); } }, phLevOpen ? 'Done' : 'Edit ▸') : null);
     if (lr) { lr.parentNode.insertBefore(line, lr); if (!phLevOpen) lr.remove(); } } catch (e) { /* levers stay as they are */ } }
   const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
-  // The old Marketing → Dashboard (Pulse) view, wrapped into the Media Plan on Actuals (per Isaac, Dec 16 2026: "retire the pulse tab
-  // and wrap that inside of the media calendar"): its month picker and compare control ride in a bar above it.
-  let _perfDash = null;
-  if (actMode && !PHP && typeof mktgLeanView === 'function') { try {
-    const _ctl = typeof mklHeaderControls === 'function' ? mklHeaderControls() : [];
-    _perfDash = el('div', { 'data-mkp-perf': '1', class: 'flex flex-col gap-3' },
-      el('div', { class: 'flex items-center gap-2 flex-wrap justify-end' }, ..._ctl), mktgLeanView());
-  } catch (e) { console.warn('[marketing] performance view skipped', e); _perfDash = el('div', { class: 'card p-6 text-sm' }, 'Performance hit an error: ' + (e.message || e)); } }
-  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, phShow, levers, _perfDash, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, budgets);
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, phShow, levers, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, budgets);
 
 }
