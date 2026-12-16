@@ -4145,3 +4145,10 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 - Tabs: Pages & features (Pages with search, sort and Show all; Feature adoption as bars; Searches collapsed), People (By role; new **Not seen in 7 days** from `usage_events` over the last 30 days plus active profiles), Workflows (Actions, Time to complete, Modals with an Abandoned % column, leakiest first), Problems (Errors, count badge on the tab). Feedback notes stay below, with a link to the existing 30-day drill.
 - Adoption is shown as its own bars under Pages rather than a column, because feature names and page names do not match one to one.
 - No new tracking and no database change. `usage_events` loads through the existing `adoptionCard` cache. Not checked in a browser here.
+
+## 2026-12-16 — Data integrity and Data Hygiene folded into Auditing tasks
+- Settings → Connections no longer has Data integrity (its Diagnostics section is gone), and the Data Hygiene panel inside it is deleted. Their checks now live in the Auditing tasks list, each opening its rows with Review →.
+- Already covered by existing tasks, so not repeated: cancels with no reason (No reason), duplicate active subscriptions (Duplicates), quick cancels coded as something else and ROR coding (Cancellation), unspecified cancel reasons (No reason). Retired as not an error: reps selling in more than one office.
+- New tasks: **Cancelled before the initial service** (Dates), **Active recurring plans with $0 ARV** (Zero ARV), **Agreement length not 12, 18 or 24** (Term length), **Cancel reasons spelled more than one way**, **Rep type guessed from lead source**, **Rep names with no CRM match**, **Same name, more than one CRM employee ID**, **Sales with a blank rep name**. Same rules and the same rows as before.
+- One difference to check: the "Coded 3 Day ROR but cancelled late" hygiene card for Sales Rep sales has no exact twin in Cancellation (which re-codes the other direction and covers non-Sales-Rep ROR coding). It is not carried over; say if you want it as its own task.
+- Not checked in a browser here; open Auditing once to confirm the new rows appear.
