@@ -4063,3 +4063,6 @@ First run of `20261215d_market_feed_reps_team.sql` gave 0 of 15 partners a team:
 
 ## 2026-12-16 Seasonal curve card: "Total spend" renamed "Marketing spend"
 Per Isaac. The row is the marketing placed in the Media calendar (fixed + variable); it excludes Left to spend, wages and incentives, which Total CAC $ adds. Label only (desktop and phone); no figures changed.
+
+## 2026-12-16 Seasonal curve card: Total CAC $ row renamed Total spend
+Per Isaac. Card order: Seasonal curve, New-revenue goal, Marketing spend, (Left to spend when not zero), Wages, Incentives, Total spend, CAC %. Total spend is the former Total CAC $ (marketing spend + left to spend + wages + incentives); CAC % is that over the goal. Labels only, desktop and phone; no figures changed.
