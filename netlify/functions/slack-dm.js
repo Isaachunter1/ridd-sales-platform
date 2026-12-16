@@ -42,10 +42,11 @@ exports.handler = async (event) => {
   // Defaults: office on, D2D + technicians off. Admins/auditors always pass.
   try {
     const { data: ps } = await admin.from('app_settings').select('value').eq('key', 'pay_settings').maybeSingle();
-    const cfg = Object.assign({ office: true, d2d: false, tech: false }, (ps && ps.value && ps.value.slack_types) || {});
+    const cfg = Object.assign({ office: true, loyalty: true, d2d: false, tech: false }, (ps && ps.value && ps.value.slack_types) || {});
     const r = String(target.role || '');
     const type = /^tech_/.test(r) ? 'tech' : (r === 'rep_app_only' || r === 'rep_sales' || r === 'rep_partner' || r === 'rep_team_lead') ? 'd2d'
-      : (r === 'rep_office' || r === 'rep_office_lead' || r === 'rep_loyalty' || r === 'rep_loyalty_lead' || r === 'office_staff' || r === 'creative_director' || r === 'rep') ? 'office' : null;
+      : (r === 'rep_loyalty' || r === 'rep_loyalty_lead') ? 'loyalty'
+      : (r === 'rep_office' || r === 'rep_office_lead' || r === 'office_staff' || r === 'creative_director' || r === 'rep') ? 'office' : null;
     if (type && cfg[type] === false) return json(200, { ok: false, skipped: 'Slack is off for ' + type + ' reps (Configurations)' });
   } catch (e) { /* config unreadable — fall through and send */ }
 

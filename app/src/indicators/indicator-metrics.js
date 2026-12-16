@@ -31,6 +31,8 @@ const IND_METRIC_DEFS = [
   { key: 'avgInitial',  label: 'Avg Init',       def: 'Mean initial price.' },
   { key: 'avgPest',     label: 'Pest Init',      def: 'Mean initial price, Sentricon / German Roach / Interior Flea left out.', fixed: { addOns: false } },
   { key: 'myPct',       label: 'Multi-Year %',           def: 'Multi-year (18+ mo) ÷ (12-mo + multi-year). Other terms and the MY % excluded services are out of both sides.', fixed: { oneTime: false, addOns: false } },
+  { key: 'avgRecurring', label: 'Avg Recurring',    def: 'Mean recurring charge per service (annual recurring ÷ 12) across recurring sales. One-time services are always out.', fixed: { oneTime: false, addOns: false } },
+  { key: 'prodPct',     label: 'Production %',   def: 'FieldRoutes’ Production %: sales whose initial appointment was completed ÷ sales with an initial appointment scheduled (no-appointment sales are out of both sides). Sales with no initial status on file are skipped.', fixed: { pending: true, addOns: false } },
   { key: 'autoPayPct',  label: 'Auto Pay %',         def: 'Sales with autopay on file ÷ sales.' },
   { key: 'servicedPct', label: 'Serviced %',     def: 'Sales with a completed service ÷ sales.', fixed: { pending: true, addOns: false } },
   { key: 'attrPct',     label: 'Attrition %',    def: 'Cancelled $ ÷ serviced $.', fixed: { oneTime: false, ror: false, addOns: false } },
@@ -59,6 +61,13 @@ function setIndMetricRule(key, dept, dim, val) {
 }
 function _indMetricCustomized(key, dept) {
   return IND_METRIC_DIMS.some(([dim]) => indMetricRule(key, dept, dim) !== _indMetricDefault(key, dept, dim));
+}
+// Production % (FieldRoutes' Initial Service report): completed initial ÷ initial scheduled.
+// Returns null when the sale has no initial appointment on file, else true (completed) / false (scheduled, not completed).
+function _indProdState(s) {
+  const t = String(s && s.initialStatus || '').trim().toLowerCase();
+  if (!t || /^no\s*appointment/.test(t)) return null;
+  return t === 'completed' || !!String(s.servicedDate || '').trim() || (Number(s.services) || 0) > 0;
 }
 function _indSaleDept(s, fallback) { return (typeof _indicatorDeptOf === 'function' ? _indicatorDeptOf(s) : null) || fallback; }
 function _indKeep(s, key, deptView) {
@@ -142,6 +151,7 @@ function indMetricOverride(rep, deptView, bounds) {
       case 'avgInitial': patch.avgInitial = mean(ss); break;
       case 'avgPest': patch.avgPest = mean(ss.filter(s => avgPestEligible(s))); break;
       case 'myPct': { let m = 0, t = 0; for (const s of ss) { const b = typeof myBucketOf === 'function' ? myBucketOf(s) : null; if (b === 'multi') m++; else if (b === 'twelve') t++; } patch.myPct = (m + t) ? m / (m + t) : 0; patch.multi = m; patch.twelve = t; break; }
+      case 'prodPct': { let sc = 0, dn = 0; for (const s of ss) { const st = _indProdState(s); if (st === null) continue; sc++; if (st) dn++; } patch.schedN = sc; patch.prodN = dn; patch.prodPct = sc ? dn / sc : 0; break; }
       case 'autoPayPct': patch.autoPayPct = n ? ss.filter(s => s.autoPay && s.autoPay !== 'No').length / n : 0; break;
       case 'servicedPct': { const k = ss.filter(s => (Number(s.services) || 0) > 0 || !!s.servicedDate).length; patch.servicedPct = n ? k / n : 0; patch.servicedN = k; break; }
       case 'attrPct': { let sv = 0, cx = 0; for (const s of ss) { const p = typeof _attrRevParts === 'function' ? _attrRevParts(s) : { serv: 0, cxl: 0 }; sv += p.serv; cx += p.cxl; } patch.attrPct = sv ? cx / sv : 0; break; }

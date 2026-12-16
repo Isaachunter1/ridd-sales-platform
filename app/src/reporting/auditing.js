@@ -864,6 +864,7 @@ function _auditTaskItemsRaw() {
   try { if (typeof serviceChangeAuditItem === 'function') items.push(serviceChangeAuditItem()); } catch (e) { console.warn('[auditing] service-change task', e); }
   try { if (typeof saleChangeAuditItem === 'function') items.push(saleChangeAuditItem()); } catch (e) { console.warn('[auditing] sale-change task', e); }
   try { items.push(...auditSalesItems()); } catch (e) { console.warn('[auditing] sales tasks', e); }
+  try { items.push(...auditDataItems()); } catch (e) { console.warn('[auditing] data items', e); }
   try { const sc = auditSourceCheckItem(); if (sc) items.push(...(Array.isArray(sc) ? sc : [sc])); } catch (e) { console.warn('[auditing] source check', e); }
   for (const t of auditSubTasks()) {
     if (t.warn) { items.push({ key: t.title, tag: t.tag || 'Setup', title: t.title, sev: 'amber', count: null, text: t.warn }); continue; }
@@ -965,13 +966,78 @@ function crmDelReviewItem() {
 // and never serviced, attribution, below minimum). Presentation only: every member keeps its own key and its own
 // accounts, so nothing already ticked comes back and each list still opens on its own.
 const AUDIT_SECTIONS = [['rep', 'Affects reporting'], ['pay', 'Affects pay'], ['cust', 'Affects billing or the customer']];   // reporting first (per Isaac, Nov 25)
+// ── Rep names, rep types and cancel-reason spellings (folded in from Settings → Data integrity and Data Hygiene, Dec 2026) ──
+// Same checks, now tasks: each opens its rows with Review →. Dropped as duplicates of tasks that already exist:
+// cancels with no reason (No reason), duplicate active subscriptions (Duplicates), quick cancels coded as something else
+// (Cancellation) and, as not an error, reps selling in more than one office.
+function auditDataItems() {
+  const items = [];
+  const raw = state._indicatorRawSales || [];
+  const _sig = (n) => String(n || '').toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+  const money0 = (v) => '$' + Math.round(v || 0).toLocaleString();
+  const listTable = (cols, rows) => el('div', { class: 'scroll-x border-t', style: { borderColor: 'var(--border)', maxHeight: '320px', overflowY: 'auto' } },
+    el('table', { class: 'w-full text-[11px]' },
+      el('thead', { style: { position: 'sticky', top: 0, background: 'var(--card-2)' } }, el('tr', {},
+        ...cols.map((c, i) => el('th', { class: (i === 0 ? 'text-left pl-4 pr-2' : 'text-left px-2') + ' py-1.5 text-[9px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, c)))),
+      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+        ...r.map((v, i) => el('td', { class: (i === 0 ? 'pl-4 pr-2' : 'px-2') + ' py-1.5 whitespace-nowrap' }, v)))))));
+  const saleRow = (x) => [getCanonicalRepName(x.rep || '—'), x.customerId || '—', x.customer || '—', x.office || '—', x.source || '—', money0(x.contractValue), x.dateSold || '—'];
+  const SALE_COLS = ['Rep', 'Cust ID', 'Customer', 'Office', 'Source', 'Contract', 'Sold'];
+  const add = (tag, title, n, sev, text, build) => {
+    const it = { key: title, tag, title, sev: n ? sev : 'ok', count: n, text: n ? text : 'All clear.' };
+    if (n && build) Object.defineProperty(it, 'detail', { enumerable: true, get() { try { return build(); } catch (e) { return null; } } });
+    items.push(it);
+  };
+  if (raw.length) {
+    const typeMap = state._indicatorRepTypeBySig || {};
+    const rosterSigs = new Set();
+    (state.frRoster || []).forEach(e => { [(typeof _frEmpName === 'function') ? _frEmpName(e) : '', (typeof _frRealName === 'function') ? _frRealName(e) : ''].forEach(nm => { const g = _sig(nm); if (g) rosterSigs.add(g); }); });
+    const fallbackRows = [], blankRows = [], sigInfo = new Map(), repTotals = new Map();
+    let fallbackN = 0, blankRev = 0;
+    for (const x of raw) {
+      if (!x) continue;
+      if (!x.rep) { blankRows.push(x); blankRev += Number(x.contractValue) || 0; continue; }
+      const canon = getCanonicalRepName(x.rep), g = _sig(canon);
+      if (!String(x.repType || '').trim() && !typeMap[g]) { fallbackN++; if (fallbackRows.length < 120) fallbackRows.push(x); }
+      const inf = sigInfo.get(g) || { names: new Set(), ids: new Set(), n: 0 };
+      inf.names.add(canon); if (String(x.repId || '').trim()) inf.ids.add(String(x.repId).trim()); inf.n++; sigInfo.set(g, inf);
+      const t = repTotals.get(canon) || { n: 0, rev: 0, hasType: false }; t.n++; t.rev += Number(x.contractValue) || 0; if (String(x.repType || '').trim()) t.hasType = true; repTotals.set(canon, t);
+    }
+    const unmatched = [...repTotals.entries()].filter(([name, t]) => !t.hasType && !typeMap[_sig(name)] && !rosterSigs.has(_sig(name))).sort((a, b) => b[1].rev - a[1].rev);
+    const collisions = [...sigInfo.values()].filter(v => v.ids.size > 1).map(v => ({ names: [...v.names].join(' / '), ids: [...v.ids].join(', '), n: v.n }));
+    add('Rep type', 'Rep type guessed from lead source', fallbackN, 'amber',
+      fallbackN.toLocaleString() + ' sale' + (fallbackN === 1 ? '' : 's') + ' where the rep type comes from the lead source, not the CRM or the name map — the guess can put a sale in the wrong bucket. Link the rep in Manage Teams → Link Names to CRM.',
+      () => listTable(SALE_COLS, fallbackRows.map(saleRow)));
+    add('Rep names', 'Rep names with no CRM match', unmatched.length, 'amber',
+      unmatched.length + ' name' + (unmatched.length === 1 ? '' : 's') + ' in the sales data that match nobody in the FieldRoutes roster — usually spelling differences or departed reps. Resolve in Manage Teams → Link Names to CRM.' + (!(state.frRoster || []).length ? ' (Roster not loaded this session, so this list may be long.)' : ''),
+      () => listTable(['Rep name', 'Sales', 'Revenue'], unmatched.slice(0, 120).map(([n, t]) => [n, String(t.n), money0(t.rev)])));
+    add('Rep names', 'Same name, more than one CRM employee ID', collisions.length, 'red',
+      collisions.length + ' name' + (collisions.length === 1 ? '' : 's') + ' where two different CRM employee IDs share one stat line — verify and split or alias them deliberately.',
+      () => listTable(['Name variants', 'Employee IDs', 'Sales pooled'], collisions.map(c => [c.names, c.ids, String(c.n)])));
+    add('Rep names', 'Sales with a blank rep name', blankRows.length, 'amber',
+      blankRows.length.toLocaleString() + ' sale' + (blankRows.length === 1 ? '' : 's') + ' never counted in any rep metric (' + money0(blankRev) + ' of contract value). Office totals still include them.',
+      () => listTable(SALE_COLS, blankRows.slice(0, 120).map(saleRow)));
+  }
+  // Cancel-reason spellings: the same reason typed more than one way in the CRM pick-list.
+  const subs = state.reportingSubscriptions || [];
+  if (subs.length && typeof _normCancelReason === 'function') {
+    const byNorm = new Map();
+    subs.forEach(r => { if (!r.subscription_date_canceled) return; const rawR = String(r.subscription_cancellation_reason || '').trim(); if (!rawR) return; const k = _normCancelReason(rawR); let g = byNorm.get(k); if (!g) { g = new Map(); byNorm.set(k, g); } g.set(rawR, (g.get(rawR) || 0) + 1); });
+    const variants = []; byNorm.forEach((g) => { if (g.size > 1) variants.push([...g.entries()]); });
+    add('Cancel reasons', 'Cancel reasons spelled more than one way', variants.length, 'amber',
+      variants.length + ' reason' + (variants.length === 1 ? '' : 's') + ' typed several ways in the CRM pick-list (trailing spaces, punctuation). The app treats them as one; cleaning the list stops the drift.',
+      () => listTable(['Spellings and how often each is used'], variants.slice(0, 120).map(v => [v.map(([rawR, c]) => '"' + rawR + '" ×' + c).join('   ·   ')])));
+  }
+  return items;
+}
+
 const AUDIT_PLACE = [
   // [tag (lower-case), section, family key, family label, order inside the family]
   ['add-ons', 'pay'], ['renewal · paid as new', 'pay'], ['term', 'pay'], ['commission', 'pay'], ['seller type', 'pay'], ['seller', 'pay'], ['service fees', 'pay'], ['passed audit', 'pay'],
   ['below minimum', 'pay', 'belowmin', 'Below minimum'],
   ['duplicates', 'cust'], ['agreement', 'cust'], ['one-time', 'cust'], ['autopay', 'cust'], ['not serviced', 'cust'], ['contract', 'cust'], ['sentricon', 'cust'], ['status', 'cust'],
   ['renewal', 'cust', 'renewals', 'Renewals', 0], ['renewal · not renewed', 'cust', 'renewals', 'Renewals', 1], ['renewal source', 'cust', 'renewals', 'Renewals', 2], ['renewal · not coded', 'cust', 'renewals', 'Renewals', 3],
-  ['not started', 'cust', 'unserviced', 'Sold, never serviced', 0], ['pending', 'cust', 'unserviced', 'Sold, never serviced', 1], ['deleted?', 'cust', 'unserviced', 'Sold, never serviced', 2],
+  ['ror late', 'rep'], ['zero arv', 'cust'], ['term length', 'cust'], ['not started', 'cust', 'unserviced', 'Sold, never serviced', 0], ['pending', 'cust', 'unserviced', 'Sold, never serviced', 1], ['deleted?', 'cust', 'unserviced', 'Sold, never serviced', 2],
   ['location', 'rep', 'office', 'Wrong office', 0], ['zip', 'rep', 'office', 'Wrong office', 1],
   ['source check', 'rep', 'attr', 'Attribution', -1], ['pestbooker', 'rep', 'attr', 'Attribution', -0.5], ['source', 'rep', 'attr', 'Attribution', 0], ['lead flow', 'rep', 'attr', 'Attribution', 1], ['no ghl lead', 'rep', 'attr', 'Attribution', 2], ['sellify', 'rep', 'attr', 'Attribution', 3], ['lead → opportunity', 'rep', 'attr', 'Attribution', 4], ['unmapped sources', 'rep', 'attr', 'Attribution', 5],
   ['cancellation', 'rep'], ['no reason', 'rep'],
@@ -1525,6 +1591,38 @@ function auditSubTasks() {
     tasks.push({ tag: 'Below minimum', title: 'Technician sales with a free initial', noun: 'subscription', tone: 'check', rows: list,
       ok: 'All clear — no technician sold a new customer a plan with a free initial this year.',
       todo: (n) => n + ' technician sale' + s(n) + ' in ' + yr + ' of a customer’s first plan with a free initial — a free initial is for add-ons only; fix the initial price in FieldRoutes.' });
+  }
+  // From Settings → Data Hygiene (retired Dec 2026, folded in here): impossible dates, $0 recurring, odd terms.
+  {
+    const _iso = (v) => String(v || '').slice(0, 10);
+    const rf = (typeof reportingFilters === 'function') ? reportingFilters() : null;
+    const isRec = rf && rf.isRecurring ? rf.isRecurring : () => true;
+    const warp = rows.filter(r => r.subscription_date_canceled && r.initial_service && _iso(r.subscription_date_canceled) < _iso(r.initial_service))
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · cancelled ' + _iso(r.subscription_date_canceled) + ' before the initial service on ' + _iso(r.initial_service) }));
+    tasks.push({ tag: 'Dates', title: 'Cancelled before the initial service', noun: 'subscription', tone: 'check', rows: warp,
+      ok: 'All clear — no cancel is dated before its initial service.',
+      todo: (n) => n + ' subscription' + s(n) + ' cancelled before the initial service — someone backdated a cancel or the initial-service date is wrong; correct the dates in FieldRoutes.' });
+    const zero = rows.filter(r => isActive(r) && isRec(r) && (Number(r.annual_recurring_value) || 0) <= 0)
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · active recurring plan with $0 ARV' }));
+    tasks.push({ tag: 'Zero ARV', title: 'Active recurring plans with $0 ARV', noun: 'subscription', tone: 'check', rows: zero,
+      ok: 'All clear — every active recurring plan bills something.',
+      todo: (n) => n + ' active recurring plan' + s(n) + ' billing nothing — frozen billing, a bad price, or a plan that should be one-time or closed.' });
+    const odd = rows.filter(r => { const m = Number(r.agreement_length) || 0; return isActive(r) && isRec(r) && ![12, 18, 24].includes(m); })
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · agreement length ' + (Number(r.agreement_length) || 0) + ' months' }));
+    tasks.push({ tag: 'Term length', title: 'Agreement length not 12, 18 or 24', noun: 'subscription', tone: 'check', rows: odd,
+      ok: 'All clear — every active recurring plan is 12, 18 or 24 months.',
+      todo: (n) => n + ' active recurring plan' + s(n) + ' with a nonstandard agreement length (0, 6, 13, 36…) — it pollutes term analytics; the products are 12, 18 and 24.' });
+  }
+  // Coded 3 Day ROR but cancelled late (from the retired Data Hygiene check): the reason says right-of-rescission, the dates say otherwise.
+  {
+    const _iso = (v) => String(v || '').slice(0, 10);
+    const win = (typeof crmRorWindowDays === 'function') ? crmRorWindowDays() : 3;
+    const late = rows.filter(r => r.subscription_date_canceled && r.sold_date && !isActive(r) && _rorReasonHit(r.subscription_cancellation_reason || '')
+        && !((new Date(r.subscription_date_canceled) - new Date(r.sold_date)) / 86400000 <= win && (new Date(r.subscription_date_canceled) - new Date(r.sold_date)) / 86400000 >= 0))
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · sold ' + _iso(r.sold_date) + ', cancelled ' + _iso(r.subscription_date_canceled) + ' · coded 3 Day ROR outside the ' + win + '-day window' }));
+    tasks.push({ tag: 'ROR late', title: 'Coded 3 Day ROR but cancelled late', noun: 'subscription', tone: 'check', rows: late,
+      ok: 'All clear — every 3 Day ROR cancel is inside the rescission window.',
+      todo: (n) => n + ' cancel' + s(n) + ' coded 3 Day ROR outside the ' + win + '-day window — a real cancel hiding as a ROR; fix the reason in FieldRoutes.' });
   }
   auditSubTasks._m = { src: rows, key, tasks };
   return tasks;

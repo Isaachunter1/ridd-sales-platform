@@ -190,7 +190,9 @@ function adminCompetitionSchedule() {
     tabs,
     groupTab === 'Office Staff' ? (typeof officeCompsSettings === 'function' ? officeCompsSettings() : null)
       : el('div', { class: 'text-[11px] text-muted-' }, 'Set each comp’s first run + how it repeats; "Starts on" pins the weekday for monthly / quarterly / yearly repeats.'),
-    groupCard(groupTab));
+    // Office Staff has no schedule table (per Isaac, Dec 16 2026: "you can remove it"): its only row was the Inside Sales League,
+    // which runs on its own rounds, and the calendar above already dates the rest.
+    groupTab === 'Office Staff' ? null : groupCard(groupTab));
 
   // ── Month calendar ──
   if (!state._compCalYm) state._compCalYm = _csIso(today).slice(0, 7);
@@ -331,6 +333,17 @@ function officeCompsSettings() {
       el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: muted }, same ? fD(finalOf(r.is)) : fD(finalOf(r.is)) + ' / ' + fD(finalOf(r.loy)))]));
     if (open === c.k) body.push(detailTr(detail(r)));
   });
+  // Inside Sales League in the calendar (per Isaac, Dec 16 2026: "or just throw it inside the office staff calendar section"),
+  // in place of the schedule table it used to have. It runs on its own rounds from its own season start, which is set on the
+  // league's page; this row only shows that start.
+  { const isl = state._compExtras && state._compExtras.isl, st = isl && isl.start ? new Date(String(isl.start).slice(0, 10) + 'T12:00:00') : null, ok = st && !isNaN(st);
+    body.push(rowTr('isl', [
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, chev('isl'), dot('#1F3B8B'), 'Inside Sales League'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums' }, ok ? 'Season from ' + st.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Season start not set'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, 'Rounds'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014')]));
+    if (open === 'isl') body.push(detailTr([el('div', { class: 'text-[12px]', style: muted }, 'Runs on its own rounds and promotion / relegation. The season start and the rounds are set on the Inside Sales League page (Competitions \u2192 Office Staff).')])); }
   const A = typeof OFFICE_COMP_ANNUAL !== 'undefined' ? OFFICE_COMP_ANNUAL : null;
   if (A) {
     body.push(rowTr('annual', [
@@ -360,8 +373,8 @@ function adminSlack() {
   for (const k of ['sale_broadcast', 'first_blood']) if (s[k] && s[k].enabled) { s[k].enabled = false; _retired = true; }
   if (s.paystub_dm_enabled) { s.paystub_dm_enabled = false; _retired = true; }
   const E = s.eod_report || (s.eod_report = {});
-  const EOD_DEF = { enabled: false, send_hour: 18, acv_min: 700, my_min: 60, include: { revenue: true, subs: true, pace: true, acv: true, my: true, close: true }, channel_webhook: '' };
-  for (const k of Object.keys(EOD_DEF)) if (E[k] == null) E[k] = k === 'include' ? Object.assign({}, EOD_DEF.include) : EOD_DEF[k];
+  const EOD_DEF = { enabled: false, channel_webhook: '' };   // Daily indicators (Dec 16 2026): targets, Include boxes and the send hour retired — the scorecard bands and the Calendar decide
+  for (const k of Object.keys(EOD_DEF)) if (E[k] == null) E[k] = EOD_DEF[k];
   const persist = () => { saveDemoData(); clearTimeout(state._slackSaveT); state._slackSaveT = setTimeout(() => { if (typeof saveAppSettings === 'function') saveAppSettings(); }, 700); };
   if (_retired) persist();
 
@@ -403,41 +416,28 @@ function adminSlack() {
 
   // The admin override writes to profiles.slack_user_id (it never had a write path before — settings audit, Nov 18).
   const saveSlackId = (p) => { saveDemoData(); clearTimeout(p._slackIdT); p._slackIdT = setTimeout(async () => { if (typeof DEMO !== 'undefined' && DEMO) return; const { error } = await supabase.from('profiles').update({ slack_user_id: p.slack_user_id || null }).eq('id', p.id); if (error) toast('Slack ID not saved: ' + error.message, 'error'); }, 700); };
-  const HOURS = [15, 16, 17, 18, 19, 20, 21].map(h => [h, (h > 12 ? h - 12 : h) + ':00 ' + (h >= 12 ? 'PM' : 'AM')]);
-  const INCLUDE = [['revenue', 'Revenue'], ['subs', 'Subscriptions'], ['pace', 'Pace vs goal (day · week · month · year)'], ['acv', 'ACV'], ['my', 'Multi-year %'], ['close', 'Close rate (Plaibook)']];
 
   return el('div', { class: 'flex flex-col gap-5' },
     el('div', { class: 'flex items-center justify-between mb-1' }, el('h2', { class: 'text-xl font-bold' }, 'Notifications · Slack')),
 
-    // ── 1. End-of-day rep report ──
+    // ── 1. Daily indicators ──
     el('div', { class: 'card p-5' },
       el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-3' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold' }, 'End-of-day rep report'),
-          el('div', { class: 'text-[12px] mt-0.5', style: muted }, 'Every Inside Sales and Loyalty rep with a Slack ID gets a DM when the day closes: what they sold, how they are pacing for the day, week, month and year, ACV and multi-year % against the targets, and their Plaibook close rate. Same numbers as their Revenue Pacer and the TV board.')),
-        check(E.enabled, (e) => { E.enabled = e.target.checked; persist(); logActivity('config_change', { detail: 'End-of-day rep report ' + (E.enabled ? 'on' : 'off') }); }, el('span', { class: 'font-semibold' }, E.enabled ? 'On' : 'Off'))),
-      el('div', { class: 'grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4' },
-        el('div', {}, label('Sends at (Mountain)'),
-          el('select', { class: 'rounded-lg border px-2.5 py-1 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { E.send_hour = Number(e.target.value); persist(); } },
-            ...HOURS.map(([h, t]) => el('option', { value: String(h), selected: Number(E.send_hour) === h }, t))),
-          el('div', { class: 'text-[11px] mt-1', style: muted }, 'Work days only (Mon–Fri, company holidays off). The job checks hourly and sends once.')),
-        el('div', {}, label('ACV target'),
-          el('div', { class: 'flex items-center gap-1 text-sm' }, '$', numInput(E.acv_min, (e) => { E.acv_min = Math.max(0, Number(e.target.value) || 0); persist(); })),
-          el('div', { class: 'text-[11px] mt-1', style: muted }, 'Green at or above. The TV board uses the same $700 line.')),
-        el('div', {}, label('Multi-year target'),
-          el('div', { class: 'flex items-center gap-1 text-sm' }, numInput(E.my_min, (e) => { E.my_min = Math.max(0, Math.min(100, Number(e.target.value) || 0)); persist(); }, '70px'), '%'),
-          el('div', { class: 'text-[11px] mt-1', style: muted }, '18-month and longer contracts, Sentricon and renewals out.'))),
-      el('div', { class: 'mb-4' }, label('Include'),
-        el('div', { class: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1' },
-          ...INCLUDE.map(([k, t]) => check(E.include[k] !== false, (e) => { E.include[k] = e.target.checked; persist(); }, t)))),
+          el('h3', { class: 'text-base font-bold' }, 'Daily indicators'),
+          el('div', { class: 'text-[12px] mt-0.5', style: muted }, 'Each rep with a Slack ID gets their own department’s numbers as a DM when their shift ends on the Calendar. Inside Sales: Avg initial, Avg recurring, ACV, Multi-year %, Rec mix, Signed agreement and Auto Pay %, today and month to date, coloured by the scorecard bands. Loyalty: save rate, saves, saved ARR and cancels.')),
+        check(E.enabled, (e) => { E.enabled = e.target.checked; persist(); logActivity('config_change', { detail: 'Daily indicators ' + (E.enabled ? 'on' : 'off') }); }, el('span', { class: 'font-semibold' }, E.enabled ? 'On' : 'Off'))),
+      el('div', { class: 'mb-4' }, label('Sends at'),
+        el('div', { class: 'text-sm' }, 'The end of each rep’s shift on the Calendar'),
+        el('div', { class: 'text-[11px] mt-1', style: muted }, 'No shift that day, no message. The job checks hourly, so a DM lands within the hour after the shift ends.')),
       el('div', { class: 'mb-4' }, label('Team roll-up to a channel (optional)'),
         el('select', { class: 'rounded-lg border px-2.5 py-1 text-[12px] w-full sm:w-auto', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { E.channel_webhook = e.target.value; persist(); } },
           el('option', { value: '', selected: !E.channel_webhook }, 'No channel post — DMs only'),
           ...s.slack_channels.filter(ch => ch.webhook).map(ch => el('option', { value: ch.webhook, selected: E.channel_webhook === ch.webhook }, ch.name))),
-        el('div', { class: 'text-[11px] mt-1', style: muted }, 'One line per rep — today’s revenue and subs, month pace, ACV, multi-year — posted after the DMs.')),
+        el('div', { class: 'text-[11px] mt-1', style: muted }, 'One line per rep — Inside Sales: new sales today and the month’s ACV, multi-year %, Avg initial and Avg recurring; Loyalty: saves today, save rate and saved ARR — posted once the last shift of the day has been sent.')),
       el('div', { class: 'flex items-center gap-2 flex-wrap pt-3', style: { borderTop: '1px solid var(--border)' } },
         el('button', { class: 'px-3 py-1.5 rounded-lg border text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: (ev) => kick(ev.currentTarget, 'preview=' + encodeURIComponent(state.profile.id), 'Preview sent to you') }, 'Send me a preview'),
-        el('button', { class: 'px-3 py-1.5 rounded-lg text-[12px] font-semibold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => { if (confirm('DM every Inside Sales and Loyalty rep their end-of-day report right now?')) kick(ev.currentTarget, 'force=1', 'Sent to the team'); } }, 'Send to everyone now'),
+        el('button', { class: 'px-3 py-1.5 rounded-lg text-[12px] font-semibold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => { if (confirm('DM every Inside Sales and Loyalty rep their daily numbers right now?')) kick(ev.currentTarget, 'force=1', 'Sent to the team'); } }, 'Send to everyone now'),
         el('div', { class: 'flex-1' }), stateSlot),
       (!state.profile || !(state.profile.slack_member_id || state.profile.slack_user_id)) ? el('div', { class: 'text-[11px] mt-2', style: { color: 'var(--accent)' } }, 'Add your own Slack Member ID (⚙ My Settings) to receive the preview.') : null),
 

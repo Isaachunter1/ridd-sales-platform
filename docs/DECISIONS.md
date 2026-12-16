@@ -4093,3 +4093,89 @@ Isaac: competition results must stop updating once the trailing period for accou
 
 ## 2026-12-16 — Competitions freeze after their service window (app side)
 Wired to `competition_snapshots`. Each scheduled competition run (Settings → Competitions dates, plus the board's own window when different) freezes once its end date plus its service window has passed (default 14 days, `COMP_SERVICE_DAYS`; a competition's schedule can set `serviceDays`). An admin session writes one insert per run: the sales inside the run, gzip + base64. The competitions page then reads those saved sales for that run in place of live ones, so a later cancel, upgrade, downgrade or upsell cannot move a result, and shows "Frozen <date>". Until the migration is run the table does not exist and every board stays live. Not covered: rosters, team assignments and rules are not in the record, so editing them can still change a board; the Inside Sales League keeps its own lock; Mystery Boxes, KOTH and anything with no dates in Settings → Competitions are not frozen. The 14-day default is mine, not Isaac's, and needs his number.
+
+## 2026-12-16 — Media calendar: Rank column replaces Cost/job
+Isaac: "add a rank column. I think we can drop the cost per job column here for now." In the Media calendar's variable-costs table the fourth column is now Rank (1 = lowest cost per job, from each channel's last three closed months of QuickBooks spend ÷ new sales, mkbBaseline). It holds whatever order the arrows put the lines in; the cost per job itself is only on hover; a channel with no record shows a dash. The rank dot beside the channel name is gone. Display only: no spend, plan or cost-per-job calculation changed.
+
+## 2026-12-16 — Reps needed: Capacity used and Idle reps (from the call center staffing mockup)
+Isaac approved building the staffing mockup. Two rows under Reps to staff, in the labor table and the Reps needed card: Capacity used = sales needed ÷ (reps to staff × sales per rep), red over 100% (that is the Overflow to Loyalty), amber under 60%; Idle reps = reps to staff − reps needed (never below 0). Year column: capacity of the whole year, and average idle reps a month. Derived from numbers already in the plan; no new input. Not built: pitches-per-rep-per-day and hour-by-hour coverage (need Plaibook/Five9 feeds), and the Plaibook figures (8.7 qualified pitches a rep a day, ~$52K a rep a month, Sep 1 to Dec 15) stay in the mockup, not in the app.
+
+## 2026-12-16 — Golden Phone and Loyalty Royalty: every rep who reaches the minimum earns it
+Isaac: "i want to swap it to not just one rep but multiple reps can hit it based on whoever does that amount of revenue threshold"; Loyalty Royalty minimum $1,000,000 → $1,200,000 saved ARR ("really 1-2 reps should be hitting that every year"; five cleared $1M this year). Golden Phone stays at $750,000 new revenue (not changed; Isaac named only Loyalty Royalty's number). Rules cards now say every rep who reaches the minimum earns the $300 a month stipend. Marketing Plan: each annual row has a winners box (default 1, 0 for a year nobody earned it) × the monthly stipend per winner; cost = winners × amount × 12, paid the year after it is won. Older plans without the box read as 1 winner, so no saved number changes. Not done: Loyalty Royalty has no board or pacer checking the $1,200,000 yet (the minimum is rules text only), and any place that crowns a single top rep (Hall of Fame) is unchanged.
+
+## 2026-12-16 — Loyalty Royalty board (and the save job keeps the whole year)
+Isaac: "loyalty royalty needs a board just like we have one for golden phone for the loyalty reps." Competitions → Loyalty → Annual prize now ranks every active Loyalty rep on saved ARR plus loyalty resign revenue for the calendar year against the $1,200,000 minimum, with the same pace bar and tick as Golden Phone and "Qualified" once passed; the Loyalty reps' dashboard card shows the same (rank, chase, bar). Each row says how it splits ("$X saved + $Y resigns").
+Readings to confirm: (1) saved ARR = the saved subscription's annual recurring value, in and out of contract together (the same number RIDDMAS day "> $4,000 saved ARR" uses); (2) resigns = renewal sales whose source reads "Renewal - Loyalty", at their contract value, counted when sold; (3) a rep is matched to the save job's names the same way RIDDMAS does.
+Server (code-owner path, needs Isaac's review and a Cloud Run redeploy of loyalty-save-rates): the job used to keep 62 days of save rows, so a year total did not exist. It now keeps 400 days, and its next run reads from Jan 1 once (marker save_rates.days_since) to backfill the year, then goes back to the last 21 days. Until that run, the board says "saves counted from <date>" on each row instead of showing a short total as the full one. Not tested against BigQuery from here: check the job's first run (counts.backfill = true, counts.days) and a rep's total against RevHawk. Nothing pays anyone; the budget's winners box is still typed.
+
+## 2026-12-16 — Settings → Competitions → Office Staff: schedule table removed
+Isaac ("do we even need this on competitions?" / "you can remove it"): the Office Staff tab no longer shows the Start / End / Repeats / Starts on table or its "+ Competition" button. Its only row was Inside Sales League, which runs on its own rounds; the calendar table above dates the other office competitions. Sales Reps and Technicians keep theirs. The Inside Sales League entry stays in the schedule list underneath, so nothing saved is deleted.
+Follow-up, same day: Isaac ("or just throw it inside the office staff calendar section instead") — the Inside Sales League now has a row in the Office Staff calendar table (season start read from its own config, rounds, opens to a note pointing to its page) in place of the removed schedule table.
+
+## 2026-12-16 — Configurations cleanup
+- Settings → Configurations: the three exclusion lists (Excluded services, MY % exclusions, Pest initial exclusions) are one grid with a column each; each column still saves to its own list and matches names as before. "+ add service" adds to Every number.
+- Deleted-account rules grouped under one heading; the never-started days box shows only while that rule is on.
+- Definitions now sits behind the (i) next to the page title with How reporting works. The read-only Excluded teams line and the Nightly FieldRoutes deleted-customer card are off the page (nightly check stays off; code dormant; team exclusions still set in Settings → Teams).
+- Nothing saved changes: same settings keys and values.
+
+## 2026-12-16 — Slack: daily indicators DM at shift end
+- The end-of-day rep report is now **Daily indicators**: each Inside Sales / Loyalty rep with a Slack ID gets the seven scorecard indicators (Avg initial, Avg recurring, ACV, Multi-year %, Rec mix, Signed agreement, Auto Pay %), today and month to date. Dots are the MONTH value against the scorecard's own bands (copied from `SCORECARD_INDICATOR_BANDS`, same strict Rec-mix rule).
+- Send time = the end of the rep's shift on the Calendar (`calendar_store.data.shifts`, Mountain, latest shift end that day). No shift that day, or a company holiday not marked `holiday_ok` = no DM. The job still runs hourly, so a DM lands within the hour after shift end. Who was sent today is kept in `eod_report_state.sent_ids`.
+- Retired settings: ACV target, Multi-year target, the six Include boxes, the Sends-at hour. Revenue, pace and close rate leave the DM (still on the Revenue Pacer and scorecard). Stored `eod_report` keys are ignored, not deleted.
+- Numbers come from the indicators payload's `rawSales` (same pool as the TV board), with the scorecard's rules: renewals and 6 Brothers out of every number, one-time services out of the plan averages. **Known difference from the scorecard**: the scorecard works from the app's sales rows (and drops cancelled / NSF / rejected audit statuses and upsells), the DM from rawSales, so a rep's figure can differ slightly. Signed agreement is read from the `sales` table (`crm_contract_state`, by sold_date, same exclusions) and shows a dash if that read fails.
+- Team roll-up posts once a day, after the last rep with a shift has been sent (or on a manual send to everyone).
+- Not tested against live data (no Supabase/Slack access here); Preview is the check.
+
+## 2026-12-16 — Slack: one switch and one DM per department
+- Settings → Notifications → "Slack notifications by department": Inside Sales (`slack_types.office`) and Loyalty (`slack_types.loyalty`, new, default on) are separate switches, then D2D and Technicians. Loyalty used to ride on the office switch. `slackTypeOfProfile` and the `slack-dm` Netlify function treat `rep_loyalty` / `rep_loyalty_lead` as Loyalty, so audit and pay DMs follow the same switch.
+- The daily DM is per department: Inside Sales gets the seven scorecard indicators; Loyalty gets save rate (colour = the scorecard save-rate zones: under 40 red, 40–50 yellow, 50–60 green, above 60 blue), saves, saved ARR and cancels, today and month, from `app_settings.save_rates` (months for the rate, days for the rest). The save job refreshes every 3 hours, so a Loyalty DM says when saves were pulled. The roll-up post has a Loyalty section.
+- Loyalty metrics are the ones the save job already produces. The January 2027 Loyalty indicators (3-month retention, renewal revenue, repeat cancels) are not built, so they are not in the DM yet.
+- `netlify/` and `server/` changes: need review.
+
+## 2026-12-16 — Settings → Connections simplified
+- The page is now a status line (All healthy, or which connection needs attention), one **Data feeds** table, and a collapsed **Diagnostics** section (Data integrity).
+- Data feeds has one row each for FieldRoutes, RevHawk, QuickBooks (via Windsor), Google Ads / LSA / Facebook (via Windsor), GoHighLevel and Plaibook: status, last pull, rows, and the same Pull now / Sync now / Test connection buttons as before.
+- FieldRoutes credentials (subdomain, domain, key, token, Save & test) sit behind Edit credentials; same fields, same save. RevHawk's last run and derive worker sit behind Run details. The RevHawk roadmap paragraph is gone.
+- Retired: the Setup checklist (its ticks repeated the status pills). Moved: the Windsor ad-accounts table (already in Marketing & lead sources → Ad accounts) and Brand assets (now at the bottom of Marketing & lead sources, still collapsed).
+- No integration, key, schedule or saved setting changes. Not checked in a browser here; open Settings → Connections once to confirm.
+
+## 2026-12-16 — Settings → Usage: answers first
+- Top of the page: active-users-by-day chart (weekends lighter) beside four tiles (Active today, Active 7 days, Active in the range, Sessions). The old Adoption card and the Page views tile are gone; one range switch drives everything.
+- **Needs attention**, ranked from the period's own data with no thresholds: most frequent error, modal with the highest abandoned %, slowest page by median render (pages with at least 2 views), page with the fewest views.
+- Tabs: Pages & features (Pages with search, sort and Show all; Feature adoption as bars; Searches collapsed), People (By role; new **Not seen in 7 days** from `usage_events` over the last 30 days plus active profiles), Workflows (Actions, Time to complete, Modals with an Abandoned % column, leakiest first), Problems (Errors, count badge on the tab). Feedback notes stay below, with a link to the existing 30-day drill.
+- Adoption is shown as its own bars under Pages rather than a column, because feature names and page names do not match one to one.
+- No new tracking and no database change. `usage_events` loads through the existing `adoptionCard` cache. Not checked in a browser here.
+
+## 2026-12-16 — Data integrity and Data Hygiene folded into Auditing tasks
+- Settings → Connections no longer has Data integrity (its Diagnostics section is gone), and the Data Hygiene panel inside it is deleted. Their checks now live in the Auditing tasks list, each opening its rows with Review →.
+- Already covered by existing tasks, so not repeated: cancels with no reason (No reason), duplicate active subscriptions (Duplicates), quick cancels coded as something else and ROR coding (Cancellation), unspecified cancel reasons (No reason). Retired as not an error: reps selling in more than one office.
+- New tasks: **Cancelled before the initial service** (Dates), **Active recurring plans with $0 ARV** (Zero ARV), **Agreement length not 12, 18 or 24** (Term length), **Cancel reasons spelled more than one way**, **Rep type guessed from lead source**, **Rep names with no CRM match**, **Same name, more than one CRM employee ID**, **Sales with a blank rep name**. Same rules and the same rows as before.
+- One difference to check: the "Coded 3 Day ROR but cancelled late" hygiene card for Sales Rep sales has no exact twin in Cancellation (which re-codes the other direction and covers non-Sales-Rep ROR coding). It is not carried over; say if you want it as its own task.
+- Not checked in a browser here; open Auditing once to confirm the new rows appear.
+
+## 2026-12-16 — Settings → Scorecards: how a scorecard is scored
+- New collapsed card **How scorecards are scored** under the templates: which weights a month uses, the Close % / Save % points table, the Indicators bands and scoring line, the Call Audits blend, attendance, and the score colours. Each section is tagged Settings, Audits or Code so it is clear where a change is made. Weights, bands, the call-audit share and the switch months are read from the same constants the scoring uses; only the rate-score table and score colours are written out by hand (keep in step with `scorecardRateScore` and `scorecardBand`).
+- The Inside Sales card now says what it is scored with from December 2026 (Close 35, Call Audits 30, Indicators 25, Attendance 10). Before this the page showed Close 35 / Call Audits 30 / Accuracy 20 / Attendance 15 with nothing to say that Edit template no longer moves those months: from December 2026 the weights are `SCORECARD_INDICATOR_WEIGHTS` in code, and the editor changes earlier months and Loyalty only.
+- No scoring change. Not checked in a browser here.
+
+## 2026-12-16 — Settings → Scorecards: full-width layout
+- The templates page is no longer capped at 520px: Inside Sales and Loyalty sit side by side (one column on a narrow screen) and "How scorecards are scored" spans the full width. Reverses the Dec 15 narrow cap, which was there so a metric sat next to its weight; each card is now half the page, so it still does.
+
+## 2026-12-16 — Scorecards settings: the two template boxes match
+- Removed the "Scored from December 2026 with…" line from the Inside Sales box so both boxes are the same size. The same fact is the first section of the "How scorecards are scored" card (Which weights a month uses).
+
+## 2026-12-16 — Metric rules: Avg Recurring added
+- Settings → Configurations → Indicators → Metric rules has an **Avg Recurring** row (the leaderboard's Recurring column). Default is unchanged: every recurring sale counts; one-time services and add-ons are fixed out. Turning renewals, 3-day RORs or not-serviced-yet off for a user type now recomputes that column from the remaining sales (recurring charge = annual recurring ÷ 12). Rec mix, Signed agreement, New revenue, Renewal revenue and Renewal subscriptions were NOT added: they have no leaderboard column (Rec mix and Signed live only in the scorecard indicators, where renewals are deliberately out), so a rule would change nothing visible.
+
+## 2026-12-16 — Auditing: "Coded 3 Day ROR but cancelled late"
+- New subscription task (tag "ROR late", Rep section): a cancelled subscription whose reason is 3 Day ROR but whose cancel date is outside the ROR window of its sold date. Carried over from the retired Data Hygiene panel; not covered by the Cancellation checks.
+
+## 2026-12-16 — Hall of Fame code removed
+- Deleted the unreachable Hall of Fame page (`viewHallOfFame`, its data builder and label map) and the `tab_hof` entry in Settings → Permissions. The page was retired Oct 13 and old links already redirect to the world dashboard; those redirects stay. `recordStat` stays (the player card's records use it). The `hall_of_fame` feature key in `RIDD_FEATURE_KEYS` stays so existing company configs still load.
+
+## 2026-12-16 — Indicators: Production % (FieldRoutes' definition)
+- New leaderboard column **Production %** (hidden by default; Columns menu) and Metric rules row: sales whose initial appointment is completed ÷ sales with an initial appointment scheduled, per FieldRoutes' Initial Service report (per RevHawk's FieldRoutes report reference). "Scheduled" = the sale has an initial status other than blank / No Appointment (so Pending, Completed, Cancelled and No Show all count); "completed" = status Completed, or a serviced date / completed service on the sale. Sales with no initial status on file are left out of both sides and the cell shows — when none have one.
+- Serviced % is unchanged (completed initial ÷ all sales sold = FieldRoutes' Serviced Percent on the Sales Leaderboard); scorecards and the player card still read it. Not yet checked against FieldRoutes' own report on live data.
+
+## 2026-12-16 — Inside Sales League: new revenue only
+- Renewal sales (`metricIsRenewal`: renewal-class source, or a renewal by the source rules) no longer count toward Inside Sales League revenue, per Isaac ("it is new revenue only. Renewal revenue doesn't count… Add-ons DO count"). Add-ons are unchanged (`islAddOnRecs`). The rule sits in `islQualifies`, so the standings, the rep drill-down and the round results all use it. Rounds already locked keep their saved record; live and unlocked rounds recompute without renewals. The help modal says so.

@@ -237,7 +237,7 @@ function viewAdmin() {
       ['marketing', 'Marketing & lead sources', 'Sources, paid channels, ad accounts, GoHighLevel, targets'],
     ] },
     { label: 'System', items: [
-      ['slack',     'Notifications',        'Slack & the end-of-day rep report'],
+      ['slack',     'Notifications',        'Slack & the daily indicators DM'],
       ['data',      'Connections',          'FieldRoutes, data health, setup'],
       ['usage',     'Usage',                'Who uses the app'],
     ] },
@@ -326,154 +326,6 @@ function viewAdmin() {
   );
 
   return el('div', { class: 'flex flex-col sm:flex-row gap-4 w-full' }, mobileNav, sidebar, body);
-}
-
-// ═══ Settings ▸ Data Hygiene — the anomaly hunts that used to live in
-// one-off spreadsheets, permanent. Each check names the CRM fix; every
-// list exports for whoever cleans it up. Runs on the live snapshot.
-function adminDataHygiene() {
-  if (!isAdminRole(state.profile?.role)) return emptyCard('Admins only.');
-  // Lazy-load the snapshot rows (same pattern as Configurations).
-  const activeId = state.reportingActiveUploadId;
-  if (activeId && state.reportingSubscriptionsLoadedFor !== activeId
-      && typeof loadReportingSubscriptions === 'function' && !state._hygRowsLoading) {
-    state._hygRowsLoading = true;
-    loadReportingSubscriptions(activeId).then(rows => {
-      state._hygRowsLoading = false;
-      if (state.reportingActiveUploadId !== activeId || rows == null) return;
-      state.reportingSubscriptions = rows;
-      state.reportingSubscriptionsLoadedFor = activeId;
-      if (state.view === 'admin' && state.adminSection === 'hygiene') mountApp();
-    }).catch(() => { state._hygRowsLoading = false; });
-  }
-  if (!(state.reportingSubscriptions || []).length) {
-    return emptyCard(state._hygRowsLoading ? 'Loading the snapshot…' : 'No snapshot loaded yet.');
-  }
-  const { all, isRecurring, isActive } = reportingFilters();
-  const _iso = (v) => String(v || '').slice(0, 10);
-  const BASE_COLS = ['Customer ID', 'Customer', 'Phone', 'Office', 'Subscription', 'Status', 'Initial Service', 'Date Canceled', 'Cancel Reason', 'ARV', 'Agreement Length'];
-  const baseRow = (r) => [r.customer_id, _custDisplayName(r), r.phone || '', r.office_name, r.subscription, r.subscription_status, _iso(r.initial_service), _iso(r.subscription_date_canceled), reportingCancelReasonOf(r), Math.round(Number(r.annual_recurring_value) || 0), r.agreement_length];
-
-  const checks = [];
-  // 1. Cancel dated BEFORE the initial service — impossible timeline.
-  checks.push({
-    id: 'timewarp', icon: '⏱', title: 'Cancelled before initial service',
-    fix: 'Impossible dates — someone backdated a cancel or the initial-service date is wrong. Correct the dates in FieldRoutes.',
-    rows: all.filter(r => r.subscription_date_canceled && r.initial_service && _iso(r.subscription_date_canceled) < _iso(r.initial_service)),
-    sev: 'high',
-  });
-  // 2. Cancels with no usable reason.
-  checks.push({
-    id: 'noreason', icon: '❓', title: 'Cancels with blank / Unspecified reason',
-    fix: 'Unexplainable churn — make the cancellation reason mandatory in FieldRoutes and backfill these.',
-    rows: all.filter(r => r.subscription_date_canceled && /^(unspecified)?$/i.test(reportingCancelReasonOf(r).trim())),
-    sev: 'med',
-  });
-  // 2b + 2c. Cancel Hygiene (moved from the Retention tab, per Isaac):
-  // RORs hiding under other reason codes, and 3-day-ROR-coded cancels whose
-  // dates say otherwise. Recode the reason (or fix the dates) in FieldRoutes.
-  const _quickCxl = (r) => { if (!r.sold_date || !r.subscription_date_canceled) return false; const d = (new Date(r.subscription_date_canceled) - new Date(r.sold_date)) / 86400000; return d >= 0 && d <= crmRorWindowDays(); };
-  const _rorReason = (r) => crmVocab().reasons.ror ? crmReasonIs('ror', reportingCancelReasonOf(r)) : /^3\s*day\s*ror$/i.test(reportingCancelReasonOf(r));
-  const _salesRepSold = (r) => { const t = String(r.sold_by_type || '').trim(); return !t || crmSellerIs('sales_rep', t); };
-  const _cxlOnly = (r) => r.subscription_date_canceled && !/active/i.test(String(r.subscription_status || ''));
-  checks.push({
-    id: 'miscodedror', icon: '\ud83d\udd01', title: 'ROR hiding under another reason',
-    fix: 'Sales-rep sale cancelled within 3 days of sold but coded as something else \u2014 recode the reason to 3 Day ROR in FieldRoutes.',
-    rows: all.filter(r => _cxlOnly(r) && String(r.subscription_cancellation_reason || '').trim() && _salesRepSold(r) && _quickCxl(r) && !_rorReason(r)),
-    sev: 'med',
-  });
-  checks.push({
-    id: 'rorlate', icon: '\ud83d\udcc5', title: 'Coded 3 Day ROR but cancelled late',
-    fix: 'Reason says 3 Day ROR but the cancel is more than 3 days after the sale \u2014 either the reason or the dates are wrong in FieldRoutes.',
-    rows: all.filter(r => _cxlOnly(r) && _rorReason(r) && !_quickCxl(r)),
-    sev: 'med',
-  });
-  // 3. Active recurring subs carrying $0 ARV.
-  checks.push({
-    id: 'zeroarv', icon: '💤', title: 'Active recurring subs with $0 ARV',
-    fix: 'A recurring service billing nothing — frozen billing, a bad price, or a sub that should be one-time / closed.',
-    rows: all.filter(r => isActive(r) && isRecurring(r) && (Number(r.annual_recurring_value) || 0) <= 0),
-    sev: 'med',
-  });
-  // 4. Nonstandard agreement lengths on recurring subs.
-  checks.push({
-    id: 'oddterm', icon: '📄', title: 'Nonstandard agreement length (not 12 / 18 / 24)',
-    fix: 'Legacy or fat-fingered terms (0, 6, 13, 36…). They pollute term analytics — the products are 12/18/24.',
-    rows: all.filter(r => { const m = Number(r.agreement_length) || 0; return isRecurring(r) && isActive(r) && ![12, 18, 24].includes(m); }),
-    sev: 'low',
-  });
-  // 5. Duplicate ACTIVE subs — same customer, same service, twice.
-  checks.push({
-    id: 'dupes', icon: '👯', title: 'Duplicate active subscriptions',
-    fix: 'Same customer, same service type, active twice — usually a re-sign that never closed the old sub. Merge/close in FieldRoutes.',
-    rows: (() => {
-      const seen = new Map(), dupes = [];
-      all.forEach(r => {
-        if (!isActive(r) || !r.customer_id) return;
-        const k = r.customer_id + '|' + String(r.subscription || '').toLowerCase();
-        if (seen.has(k)) { if (seen.get(k) !== 'flagged') { dupes.push(seen.get(k)); seen.set(k, 'flagged'); } dupes.push(r); }
-        else seen.set(k, r);
-      });
-      return dupes;
-    })(),
-    sev: 'med',
-  });
-  // 6. Cancel-reason spelling variants (same reason, different strings).
-  const variantRows = (() => {
-    const byNorm = new Map();
-    all.forEach(r => {
-      if (!r.subscription_date_canceled) return;
-      const raw = String(r.subscription_cancellation_reason || '').trim();
-      if (!raw) return;
-      const k = _normCancelReason(raw);
-      let g = byNorm.get(k); if (!g) { g = new Map(); byNorm.set(k, g); }
-      g.set(raw, (g.get(raw) || 0) + 1);
-    });
-    const out = [];
-    byNorm.forEach((g, k) => { if (g.size > 1) out.push({ norm: k, variants: [...g.entries()] }); });
-    return out;
-  })();
-  checks.push({
-    id: 'variants', icon: '🔤', title: 'Cancel-reason spelling variants',
-    fix: 'The same reason spelled multiple ways in the CRM pick-list (trailing spaces, punctuation). The app normalizes them, but cleaning the source list stops the drift.',
-    rows: [], custom: variantRows,
-    sev: 'low',
-  });
-
-  const SEV = { high: '#DC2626', med: '#A9441F', low: '#7C857A' };
-  const total = checks.reduce((a, c) => a + (c.custom ? c.custom.length : c.rows.length), 0);
-  return el('div', { class: 'flex flex-col gap-4' },
-    el('div', { class: 'card p-4' },
-      el('h2', { class: 'text-lg font-bold' }, '🧹 Data Hygiene'),
-      el('p', { class: 'text-xs mt-0.5', style: { color: 'var(--text-muted)' } },
-        'The anomaly hunts, made permanent — every check runs on the live snapshot each time you open this page. Each card names the fix in FieldRoutes; exports go to whoever cleans it up. Goal: every count reads 0.'),
-      el('div', { class: 'text-sm font-black tabular-nums mt-1.5', style: { color: total > 0 ? '#A9441F' : '#DF643A' } },
-        total > 0 ? total.toLocaleString() + ' rows need attention across ' + checks.filter(c => (c.custom ? c.custom.length : c.rows.length) > 0).length + ' checks' : '✓ All clean')),
-    ...checks.map(c => {
-      const n = c.custom ? c.custom.length : c.rows.length;
-      const isOpen = state._hygOpen === c.id;
-      return el('div', { class: 'card p-4' + (n > 0 && !c.custom ? ' cursor-pointer' : ''), onclick: (n > 0 && !c.custom) ? () => { state._hygOpen = isOpen ? null : c.id; mountApp(); } : undefined },
-        el('div', { class: 'flex items-start justify-between gap-3 flex-wrap' },
-          el('div', { class: 'min-w-0' },
-            el('div', { class: 'flex items-center gap-2' },
-              el('span', {}, c.icon),
-              el('h3', { class: 'text-base font-bold' }, c.title),
-              el('span', { class: 'text-sm font-black tabular-nums px-2 py-0.5 rounded-full', style: { background: n > 0 ? SEV[c.sev] + '18' : 'rgba(223,100,58,.14)', color: n > 0 ? SEV[c.sev] : '#DF643A' } }, n.toLocaleString()),
-              (n > 0 && !c.custom) ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, isOpen ? '▴ close' : '▾ view rows') : null),
-            el('p', { class: 'text-[11px] mt-1', style: { color: 'var(--text-muted)' } }, c.fix))),
-        // Inline row table (per Isaac — no exports, just look through them).
-        (isOpen && !c.custom && n > 0) ? el('div', { class: 'mt-3 overflow-x-auto', style: { maxHeight: '380px', overflowY: 'auto' }, onclick: (e) => e.stopPropagation() },
-          el('table', { class: 'w-full text-[11px] tabular-nums' },
-            el('thead', { class: 'text-[9px] uppercase tracking-wider sticky top-0', style: { background: 'var(--card-2)', color: 'var(--text-muted)' } },
-              el('tr', {}, ...BASE_COLS.map(h => el('th', { class: 'text-left px-2 py-1.5 font-semibold whitespace-nowrap' }, h)))),
-            el('tbody', {},
-              ...c.rows.slice(0, 400).map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-                ...baseRow(r).map((v, i) => el('td', { class: 'px-2 py-1.5' + (i === 1 ? ' font-semibold' : '') + ' whitespace-nowrap' }, String(v ?? ''))))),
-              c.rows.length > 400 ? el('tr', {}, el('td', { class: 'px-2 py-2 text-center italic', colspan: BASE_COLS.length, style: { color: 'var(--text-subtle)' } }, 'Showing 400 of ' + c.rows.length.toLocaleString())) : null))) : null,
-        c.custom && c.custom.length > 0 ? el('div', { class: 'mt-2 flex flex-col gap-1' },
-          ...c.custom.slice(0, 12).map(v => el('div', { class: 'text-[11px] tabular-nums', style: { color: 'var(--text-muted)' } },
-            v.variants.map(([raw, cnt]) => '"' + raw + '" ×' + cnt).join('  ·  ')))) : null);
-    }));
 }
 
 // Settings ▸ Teams — the Manage Teams roster (teams, branches, tier, active)
@@ -599,14 +451,15 @@ function adminConfigurations(part) {
       { desc: 'Reactivated within this many days = never churned.', tip: 'A cancelled account that is active again within this many days is treated as retained. Reactivated later than this, the cancel stands as churn (revenue was missed) and the reactivation counts as a win-back. Needs the reactivation date from the CRM feed; until it arrives, an active account with an old cancel date is treated as reinstated in time.' }),
     row('At-risk after', [num(reportingAgingDays(), (v) => { setReportingAgingDays(v); mountApp(); }), el('span', { class: 'text-[11px] text-muted-' }, 'days past due')],
       { desc: 'Past due this long = at-risk.', tip: 'A sub counts as aging / at-risk when its days past due is greater than or equal to this number.' }),
+    sub('Deleted accounts'),
     row('Leave out accounts deleted in FieldRoutes', sw(autoOrph, () => { setReportingAutoExcludeOrphans(!autoOrph); mountApp(); }),
       { desc: el('span', {}, orphans.length
           ? [n(orphanCust) + ' customer' + (orphanCust === 1 ? '' : 's') + ' with no FieldRoutes record · ',
              el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => openReportingDrillModal({ chartTitle: 'Subscriptions with no FieldRoutes customer record', sliceLabel: n(orphans.length) + ' subscriptions · deleted in the CRM', rows: orphans, formatValue: fmt.usd0 }) }, 'View them'),
              '']
           : 'None right now.') }),
-    sub2('Treat never-started signups as deleted', [num(reportingStalePendingDays(), (v) => { setReportingStalePendingDays(v); mountApp(); }), el('span', { class: 'text-[11px] text-muted-' }, 'days'), sw(reportingExclStalePending(), () => { setReportingExclStalePending(!reportingExclStalePending()); mountApp(); })],
-      { desc: n(_stalePend) + ' customer' + (_stalePend === 1 ? '' : 's') + ' right now — active, never serviced, initial appointment this many days past.',
+    sub2('Treat never-started signups as deleted', [reportingExclStalePending() ? num(reportingStalePendingDays(), (v) => { setReportingStalePendingDays(v); mountApp(); }) : null, reportingExclStalePending() ? el('span', { class: 'text-[11px] text-muted-' }, 'days') : null, sw(reportingExclStalePending(), () => { setReportingExclStalePending(!reportingExclStalePending()); mountApp(); })],
+      { desc: n(_stalePend) + ' customer' + (_stalePend === 1 ? '' : 's') + ' right now — active, never serviced, initial appointment ' + reportingStalePendingDays() + ' days past.',
         tip: 'Accounts deleted in FieldRoutes right after signup stay Active + Pending in the mirror forever. Customers whose every subscription is active, never serviced, and whose initial appointment passed this many days ago (or has no appointment and was sold 14+ days ago) are treated as deleted and left out of every report.' }));
   // Off by default and known to over-flag — lives under Advanced (per Isaac, Nov 9).
   const nightlyCheck = card('Nightly FieldRoutes deleted-customer check', { sub: 'Off by default — it flagged live customers in September. On = customers the nightly check can’t find are removed app-wide.' },
@@ -830,16 +683,42 @@ function adminConfigurations(part) {
   const _exSvc = Array.isArray(state.indicatorExclServices) ? state.indicatorExclServices : [..._IND_EXCLUDED_SERVICES];
   const _exTeams = Array.isArray(state.indicatorExclTeams) ? state.indicatorExclTeams : [];
   const _exSvcTip = 'Services left out of every Indicators metric (fees, chargebacks, follow-ups, inspections, removals — not real new production). Starts from the built-in list.';
+  // One grid for the three exclusion lists (Configurations cleanup, Dec 16): each column still
+  // saves to its own list and matches names exactly as before.
+  const _exLists = [
+    { get: () => (Array.isArray(state.indicatorExclServices) ? state.indicatorExclServices : [..._IND_EXCLUDED_SERVICES]), set: (l) => { state.indicatorExclServices = l; saveIndicatorState(); } },
+    { get: () => myExcludeTerms(), set: (l) => { state.indicatorMyExclServiceTerms = l.length ? l : null; saveIndicatorState(); } },
+    { get: () => pestInitialExclList(), set: (l) => { _setAdminRule('pestInitialExcl', l.length ? l : []); } },
+  ];
+  const exclMatrix = () => {
+    const lists = _exLists.map(x => x.get());
+    const has = (l, nm) => l.some(t => String(t).toLowerCase() === nm.toLowerCase());
+    const names = []; const seen = new Set();
+    lists.forEach(l => l.forEach(t => { const k = String(t).toLowerCase(); if (!seen.has(k)) { seen.add(k); names.push(String(t)); } }));
+    const toggle = (ci, nm) => { const l = _exLists[ci].get(); const on = has(l, nm); _exLists[ci].set(on ? l.filter(t => String(t).toLowerCase() !== nm.toLowerCase()) : [...l, nm]); if (ci === 1 && on && l.length === 1) toast('MY % back to the default (sentricon)', 'success'); mountApp(); };
+    const th = (t, c) => el('th', { class: (c || 'text-center') + ' px-2 py-1.5 text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, t);
+    const dlId = 'excl-dl-' + Math.random().toString(36).slice(2, 8);
+    const addable = svcNames.filter(nm => !seen.has(nm.toLowerCase()));
+    return el('div', { class: 'flex flex-col gap-2' },
+      el('div', { class: 'rounded-lg border overflow-x-auto', style: { borderColor: 'var(--border)' } },
+        el('table', { class: 'text-xs', style: { width: '100%', borderCollapse: 'collapse' } },
+          el('thead', {}, el('tr', { style: { background: 'var(--card-2)' } }, th('Service', 'text-left'), th('Every number'), th('MY %'), th('Pest init'))),
+          el('tbody', {}, ...names.map(nm => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+            el('td', { class: 'px-2 py-1.5 font-semibold' }, nm),
+            ...[0, 1, 2].map(ci => el('td', { class: 'px-2 py-1.5 text-center' }, el('input', { type: 'checkbox', checked: has(lists[ci], nm), style: { width: '16px', height: '16px', accentColor: 'var(--accent)', cursor: 'pointer' }, onchange: () => toggle(ci, nm) }))))))),
+      ),
+      el('span', { class: 'inline-flex' },
+        el('input', { type: 'text', list: dlId, placeholder: '+ add service…', class: 'rounded-lg border px-2 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', width: '200px' },
+          onchange: (e) => { const v = String(e.target.value || '').trim(); if (!v) return; const hit = (addable.find(nm => nm.toLowerCase() === v.toLowerCase()) || v).toLowerCase(); const l = _exLists[0].get(); if (!has(l, hit)) _exLists[0].set([...l, hit]); e.target.value = ''; mountApp(); },
+          onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change')); } } }),
+        el('datalist', { id: dlId }, ...addable.map(nm => el('option', { value: nm })))));
+  };
   const indicators = card('Indicators', { sub: 'What the leaderboard, player cards, TV boards and competitions count.' },
-    sub('Left out of every Indicators number'),
-    row('Excluded services', svcPicker(_exSvc, (l) => { state.indicatorExclServices = l; saveIndicatorState(); toast(l.length + ' service' + (l.length === 1 ? '' : 's') + ' left out of Indicators', 'success'); mountApp(); }), { desc: 'Fees, follow-ups, removals — not new production.', stack: true, tip: _exSvcTip }),
-    _exTeams.length ? row('Excluded teams', el('span', { class: 'text-[11px] font-semibold' }, _exTeams.join(', ')), { desc: 'Set per team in Settings → Teams → a team’s Settings → Leave out of Indicators.' }) : null,
-    sub('Specific metrics'),
-    row('MY % exclusions', svcPicker(myExcludeTerms(), (l) => { state.indicatorMyExclServiceTerms = l.length ? l : null; saveIndicatorState(); toast(l.length ? l.length + ' service' + (l.length === 1 ? '' : 's') + ' excluded from MY %' : 'Reset to the default (sentricon)', 'success'); mountApp(); }), { desc: 'Left out of both sides of MY %.', stack: true, tip: 'Services dropped from both sides of the MY % (multi-year) ratio — they still count everywhere else.' }),
+    sub('Services left out of the numbers'),
+    exclMatrix(),
+    sub('Thresholds'),
     row('Last Resort · initial under', el('span', { class: 'inline-flex items-center gap-1 text-[11px]' }, '$', num(lastResortMin(), (v) => { const n = Number(v); _setAdminRule('lastResortMin', Number.isFinite(n) && n >= 0 && n !== LAST_RESORT_MIN_DEFAULT ? n : null); toast('Last Resort = initial under $' + lastResortMin(), 'success'); mountApp(); })),
       { desc: 'Last Resort % and every competition’s Failed bucket.', tip: 'Sales whose initial price is under this are “Last Resort”: shown in Last Resort %, and out of every competition (PRA, King of the Hill, Top Gun, raffles). Default $' + LAST_RESORT_MIN_DEFAULT + '. 0 turns it off.' }),
-    row('Pest initial exclusions', svcPicker(pestInitialExclList(), (l) => { _setAdminRule('pestInitialExcl', l.length ? l : []); toast(l.length ? l.length + ' service' + (l.length === 1 ? '' : 's') + ' left out of Pest Init' : 'Nothing left out of Pest Init', 'success'); mountApp(); }),
-      { desc: 'Left out of Avg Pest / Pest Init everywhere.', stack: true, tip: 'Services matched by name (partial, any case). Default Sentricon, German Roach, Interior Flea.' + (Array.isArray(_adminRules() && _adminRules().pestInitialExcl) ? '' : ' (default)') }),
   );   // (Failed-audit flag pointer removed Nov 9 — it is set in Commissions & payroll → Pay automation.)
 
   // ── 5. Lists — collapsed one-liners ──
@@ -896,26 +775,27 @@ function adminConfigurations(part) {
         'Which channel each FieldRoutes account source counts as, so sales and leads land on the same row (per Isaac, Nov 9).') : null),
     section('targets', null,
       typeof reportingMarketingGoalsPanel === 'function' ? listCard('mgoals', 'Marketing goals & targets', 'CAC · ROAS · spend mix', reportingMarketingGoalsPanel,
-        'The CAC, ROAS and spend-mix targets behind the Marketing report’s projections.', ['Marketing targets']) : null));
+        'The CAC, ROAS and spend-mix targets behind the Marketing report’s projections.', ['Marketing targets']) : null),
+    section('brand', null, brandAssetsCard()));
   // ── Configurations (cleanup, Oct 16): sections top to bottom, the big lists collapsed.
   return el('div', { class: 'flex flex-col gap-4' },
-    head('Configurations', 'How the customer book, churn and the Indicators are counted.', configInfoBtn('How reporting works', howItWorks())),
+    head('Configurations', 'How the customer book, churn and the Indicators are counted.', el('button', {
+      class: 'shrink-0 rounded-full flex items-center justify-center cursor-pointer transition hover:brightness-110',
+      style: { width: '20px', height: '20px', background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)', fontSize: '11px', fontWeight: '900' }, title: 'How reporting works · Definitions',
+      onclick: () => openInfoModal('How reporting works', el('div', { class: 'flex flex-col gap-4' }, howItWorks(),
+        typeof viewSemanticDefinitions === 'function' ? el('div', {}, el('div', { class: 'text-sm font-bold mb-2' }, 'Definitions'), viewSemanticDefinitions({ embedded: true })) : null)) }, 'ⓘ')),
     jump([['book', 'Customer book'], ['ind', 'Indicators'], ['lists', 'Services & cancels'], ['adv', 'Advanced']]),
     section('book', null, reportingRules),
     section('ind', null, indicators,
       typeof indicatorMetricRulesTable === 'function' ? listCard('metrics', 'Metric rules by user type', 'per metric', indicatorMetricRulesTable,
         'Which sales each Indicators metric counts (renewals, one-time, 3-day RORs, not serviced yet, add-ons) for Sales Reps, Office Staff and Technicians.') : null),
-    section('lists', 'Services, cancels & definitions',
+    section('lists', 'Services & cancels',
       listCard('service', 'Service types', svcCount, reportingServiceConfigPanel,
         'Recurring, one-time or retired for each service — drives churn, ARR and retention.', ['Service Types']),
       listCard('cancel', 'Cancel reasons', cxlCount, reportingCancelConfigPanel,
-        'Which cancel reasons count as real attrition (duplicates and moves don’t).', ['Cancellation Reasons']),
-      // Definitions moved here from its own Reporting tab (per Isaac, Oct 14).
-      typeof viewSemanticDefinitions === 'function' ? listCard('defs', 'Definitions', 'how every number is built', () => viewSemanticDefinitions({ embedded: true }),
-        'Plain-English formula for every metric, with the rule each one reads.') : null),
+        'Which cancel reasons count as real attrition (duplicates and moves don’t).', ['Cancellation Reasons'])),
     // (Shift templates + swap rules back on Settings → Calendar, Nov 9 — they are calendar settings, not reporting rules.)
     section('adv', 'Advanced — rarely changed',
-      nightlyCheck,
       typeof reportingCrmVocabPanel === 'function' ? listCard('vocab', 'CRM vocabulary', 'seller types · reasons · ROR window', reportingCrmVocabPanel,
         'How FieldRoutes words map into the app: seller types, cancel reasons, the right-of-rescission window.') : null,
       typeof reportingOpsBaselinePanel === 'function' ? listCard('ops', 'Operations baseline', 'benchmarks', reportingOpsBaselinePanel,
@@ -931,126 +811,6 @@ function adminConfigurations(part) {
 //   • App Activity — the full activity log (every logged action).
 // (adminUploads removed — unreferenced; settings audit, Sep 30)
 
-// ── 🧪 DATA INTEGRITY — every judgment call the app makes, quantified. ──
-// Bridging a CRM means fallbacks and text-matching; this panel makes each
-// one VISIBLE with a count and the actual rows behind it, so "why does this
-// number look off" always has a checkable answer.
-function dataIntegrityPanel() {
-  const raw = state._indicatorRawSales || [];
-  if (!raw.length) return emptyCard('No dataset loaded — hit ↻ sync first.');
-  const _sig = (n) => String(n || '').toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
-  const typeMap = state._indicatorRepTypeBySig || {};
-  const rosterSigs = new Set();
-  (state.frRoster || []).forEach(e => {
-    [(typeof _frEmpName === 'function') ? _frEmpName(e) : '', (typeof _frRealName === 'function') ? _frRealName(e) : '']
-      .forEach(nm => { const g = _sig(nm); if (g) rosterSigs.add(g); });
-  });
-
-  // ── compute all checks in one pass ──
-  const typeCls = { crm: 0, map: 0, fallback: 0 };
-  const fallbackRows = [];
-  const sigInfo = new Map();          // sig → { names:Set, ids:Set, n }
-  const blankRows = [];
-  let blankRev = 0;
-  const cancelCls = { explicitRor: 0, dateFallbackRor: 0, mistagSuspect: 0, unspecified: 0, total: 0 };
-  const mistagRows = [], unspecRows = [];
-  for (const x of raw) {
-    if (!x) continue;
-    if (!x.rep) { blankRows.push(x); blankRev += Number(x.contractValue) || 0; continue; }
-    // type classification source
-    if (String(x.repType || '').trim()) typeCls.crm++;
-    else if (typeMap[_sig(getCanonicalRepName(x.rep))]) typeCls.map++;
-    else { typeCls.fallback++; if (fallbackRows.length < 120) fallbackRows.push(x); }
-    // name/id collisions
-    const g = _sig(getCanonicalRepName(x.rep));
-    const inf = sigInfo.get(g) || { names: new Set(), ids: new Set(), n: 0 };
-    inf.names.add(getCanonicalRepName(x.rep)); if (String(x.repId || '').trim()) inf.ids.add(String(x.repId).trim());
-    inf.n++; sigInfo.set(g, inf);
-    // cancel classification
-    if (x.cancelDate) {
-      cancelCls.total++;
-      const reason = (x.cancelReason || '').trim();
-      const dateRor = (typeof _is3DayROR === 'function') && _is3DayROR({ ...x, cancelReason: '' });
-      if (_rorReasonHit(reason)) cancelCls.explicitRor++;
-      else if (!reason && dateRor) cancelCls.dateFallbackRor++;
-      else if (reason && dateRor && !_snsReasonHit(reason)) { cancelCls.mistagSuspect++; if (mistagRows.length < 120) mistagRows.push(x); }
-      if (!reason) { cancelCls.unspecified++; if (unspecRows.length < 120) unspecRows.push(x); }
-    }
-  }
-  // unmatched rep names (no CRM type AND not in roster)
-  const repTotals = new Map();
-  raw.forEach(x => { if (!x.rep) return; const k = getCanonicalRepName(x.rep); const t = repTotals.get(k) || { n: 0, rev: 0, hasType: false }; t.n++; t.rev += Number(x.contractValue) || 0; if (String(x.repType || '').trim()) t.hasType = true; repTotals.set(k, t); });
-  const unmatched = [...repTotals.entries()].filter(([name, t]) => !t.hasType && !typeMap[_sig(name)] && !rosterSigs.has(_sig(name)))
-    .sort((a, b) => b[1].rev - a[1].rev);
-  // same-sig, multiple CRM ids = two different people sharing a name
-  const collisions = [...sigInfo.entries()].filter(([, v]) => v.ids.size > 1)
-    .map(([g, v]) => ({ names: [...v.names].join(' / '), ids: [...v.ids].join(', '), n: v.n }));
-  // multi-office reps
-  const officeBySig = new Map();
-  raw.forEach(x => { if (!x.rep || !x.office) return; const g = _sig(getCanonicalRepName(x.rep)); const st = officeBySig.get(g) || { name: getCanonicalRepName(x.rep), offices: new Map() }; st.offices.set(x.office, (st.offices.get(x.office) || 0) + 1); officeBySig.set(g, st); });
-  const multiOffice = [...officeBySig.values()].filter(v => v.offices.size > 1)
-    .map(v => ({ name: v.name, offices: [...v.offices.entries()].sort((a, b) => b[1] - a[1]).map(([o, n]) => o + ' (' + n + ')').join(' · '), n: [...v.offices.values()].reduce((a, b) => a + b, 0) }))
-    .sort((a, b) => b.n - a.n);
-
-  // ── render helpers ──
-  if (!state._integrityOpen) state._integrityOpen = {};
-  const money0 = (v) => '$' + Math.round(v || 0).toLocaleString();
-  const listTable = (cols, rows) => el('div', { class: 'scroll-x rounded-lg border mt-2', style: { borderColor: 'var(--border)', maxHeight: '320px', overflowY: 'auto' } },
-    el('table', { class: 'w-full text-[11px]' },
-      el('thead', { style: { position: 'sticky', top: 0, background: 'var(--card-2)' } }, el('tr', {},
-        ...cols.map((c, i) => el('th', { class: (i === 0 ? 'text-left pl-3 pr-2' : 'text-left px-2') + ' py-1.5 text-[9px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, c)))),
-      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        ...r.map((v, i) => el('td', { class: (i === 0 ? 'pl-3 pr-2' : 'px-2') + ' py-1.5 whitespace-nowrap' }, v)))))));
-  const saleRow = (x) => [getCanonicalRepName(x.rep || '—'), x.customerId || '—', x.customer || '—', x.office || '—', x.source || '—', money0(x.contractValue), x.dateSold || '—'];
-  const SALE_COLS = ['Rep', 'Cust ID', 'Customer', 'Office', 'Source', 'Contract', 'Sold'];
-  const check = (key, title, count, tone, note, detail) => {
-    const open = !!state._integrityOpen[key];
-    const color = tone === 'bad' ? '#DC2626' : tone === 'warn' ? '#A9441F' : '#DF643A';
-    return el('div', { class: 'card p-4' },
-      el('div', { class: 'flex items-center gap-2.5 flex-wrap' + (detail ? ' cursor-pointer' : ''),
-        onclick: detail ? (() => { state._integrityOpen[key] = !open; mountApp(); }) : undefined },
-        el('span', { class: 'inline-block w-2.5 h-2.5 rounded-full shrink-0', style: { background: color } }),
-        el('span', { class: 'text-sm font-bold' }, title),
-        el('span', { class: 'text-sm font-black tabular-nums', style: { color } }, typeof count === 'number' ? count.toLocaleString() : count),
-        detail ? el('span', { class: 'text-[10px] ml-auto', style: { color: 'var(--text-muted)' } }, open ? '▴ hide rows' : '▾ see rows') : null),
-      el('div', { class: 'text-[11px] mt-1', style: { color: 'var(--text-muted)' } }, note),
-      open && detail ? detail() : null);
-  };
-  const pct = (n, d) => d > 0 ? ' (' + (n / d * 100).toFixed(1) + '% of dataset)' : '';
-
-  return el('div', { class: 'flex flex-col gap-3' },
-    el('div', { class: 'text-xs text-muted-' },
-      'Every judgment call quantified against the current dataset (' + raw.length.toLocaleString() + ' rows). Green = clean, amber = worth a look, red = actively skewing numbers.'),
-    check('fallback', 'Rep type guessed from lead source', typeCls.fallback,
-      typeCls.fallback === 0 ? 'good' : (typeCls.fallback / raw.length > 0.02 ? 'bad' : 'warn'),
-      'CRM per-sale type: ' + typeCls.crm.toLocaleString() + ' · name-map: ' + typeCls.map.toLocaleString() + ' · source-guess: ' + typeCls.fallback.toLocaleString() + pct(typeCls.fallback, raw.length) + '. Guessed rows are the crack technicians slipped through — fix by getting the name matched to the CRM.',
-      typeCls.fallback ? (() => listTable(SALE_COLS, fallbackRows.map(saleRow))) : null),
-    check('unmatched', 'Rep names with no CRM match', unmatched.length,
-      unmatched.length === 0 ? 'good' : (unmatched.length > 50 ? 'bad' : 'warn'),
-      'Names in the sales data that match nobody in the FieldRoutes roster — usually spelling differences or departed reps. Resolve in Manage Teams → Link Names to CRM.' + (!(state.frRoster || []).length ? ' (Roster not loaded this session — open Settings → Users once to load it, then revisit.)' : ''),
-      unmatched.length ? (() => listTable(['Rep name', 'Sales', 'Revenue'], unmatched.slice(0, 120).map(([n, t]) => [n, String(t.n), money0(t.rev)]))) : null),
-    check('collision', 'Same name, multiple CRM employee IDs', collisions.length,
-      collisions.length === 0 ? 'good' : 'bad',
-      'Two different people may be sharing one stat line — the name signature matches but the CRM employee IDs differ. Verify and split/alias these deliberately.',
-      collisions.length ? (() => listTable(['Name variants', 'Employee IDs', 'Sales pooled'], collisions.map(c => [c.names, c.ids, String(c.n)]))) : null),
-    check('mistag', 'Quick cancels with a non-ROR reason', cancelCls.mistagSuspect,
-      cancelCls.mistagSuspect === 0 ? 'good' : 'warn',
-      'Cancelled within 3 days of sale but the typed reason says something else. The app counts these as RORs (confirmed rule: quick cancel = ROR even when mistagged) — this is the list to clean up in FieldRoutes. Cancels overall: ' + cancelCls.total.toLocaleString() + ' · explicit ROR reason: ' + cancelCls.explicitRor.toLocaleString() + ' · date-inferred ROR: ' + cancelCls.dateFallbackRor.toLocaleString() + '.',
-      cancelCls.mistagSuspect ? (() => listTable(SALE_COLS.concat('Reason'), mistagRows.map(x => saleRow(x).concat(x.cancelReason || '—')))) : null),
-    check('unspec', 'Cancels with no reason at all', cancelCls.unspecified,
-      cancelCls.unspecified === 0 ? 'good' : (cancelCls.unspecified / Math.max(1, cancelCls.total) > 0.1 ? 'bad' : 'warn'),
-      'Blank cancel reasons land in "Unspecified" on Cancel Analysis and can\u2019t be classified as ROR/renewal/etc. beyond the 3-day date rule.',
-      cancelCls.unspecified ? (() => listTable(SALE_COLS, unspecRows.map(saleRow))) : null),
-    check('blank', 'Rows with a blank rep name', blankRows.length,
-      blankRows.length === 0 ? 'good' : 'warn',
-      'Never counted in any rep metric (' + money0(blankRev) + ' of contract value sits here). Office totals still include them.',
-      blankRows.length ? (() => listTable(SALE_COLS, blankRows.slice(0, 120).map(saleRow))) : null),
-    check('multioffice', 'Reps selling across multiple offices', multiOffice.length,
-      'good',
-      'Not an error — but their "primary office" label (leaderboard filters, Manage Teams) is a judgment call: sales count under the account\u2019s office, the rep label follows their biggest market.',
-      multiOffice.length ? (() => listTable(['Rep', 'Offices (sales)', 'Total sales'], multiOffice.slice(0, 120).map(m => [m.name, m.offices, String(m.n)]))) : null),
-  );
-}
 
 // ── 📚 Monthly Archive — the sync job writes one immutable rollup per
 // closed month (snapshots/metrics-YYYY-MM.json.gz): company, per-office,
@@ -1969,13 +1729,15 @@ function adminUsage() {
       if (state.view === 'admin' && state.adminSection === 'usage') mountApp();
     });
   }
+  // usage_events (30 days) feeds Not seen in 7 days and the feedback notes. adoptionCard
+  // owns the cached load, so call it into a throwaway host to trigger it (Dec 2026 cleanup).
+  try { if (typeof adoptionCard === 'function') adoptionCard(document.createElement('div')); } catch (e) { /* best-effort */ }
+  const evRows = (state._usageStats && state._usageStats.rows) || [];
   const wrap = el('div', { class: 'flex flex-col gap-4' });
   wrap.append(el('div', { class: 'flex items-center justify-between gap-3 flex-wrap' },
-    el('div', {}, el('h2', { class: 'text-lg font-bold' }, 'Usage'), el('div', { class: 'text-[11px] text-muted-' }, 'Page views, time on page, actions, adoption, errors and abandoned flows — recorded by the app itself. Rows older than 90 days are pruned.')),
+    el('div', {}, el('h2', { class: 'text-lg font-bold' }, 'Usage'), el('div', { class: 'text-[11px] text-muted-' }, 'Recorded by the app itself. Rows older than 90 days are pruned.')),
     el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
       ...[7, 30, 90].map(d => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold transition', style: d === days ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._usageDays = d; mountApp(); } }, 'Last ' + d + ' days')))));
-  // Adoption (who's actually using the app) moved here from Users (per Isaac, Sep 23).
-  try { if (typeof adoptionCard === 'function') adoptionCard(wrap); } catch (e) { /* card is best-effort */ }
   if (!cached) { wrap.append(emptyCard('Loading usage…')); return wrap; }
   if (cached.error) {
     wrap.append(el('div', { class: 'card p-6 text-sm' }, el('div', { class: 'font-bold mb-1' }, 'Usage data is not available yet'),
@@ -1983,45 +1745,129 @@ function adminUsage() {
     return wrap;
   }
   const u = cached;
-  const tile = (label, v, sub) => el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'font-display text-2xl sm:text-4xl mt-1 tabular-nums' }, v), sub ? el('div', { class: 'text-[11px] text-muted- mt-0.5' }, sub) : null);
-  const totalViews = (u.views || []).reduce((a, v) => a + (Number(v.n) || 0), 0);
+  const secs = (n) => { n = Number(n) || 0; return n >= 60 ? Math.round(n / 60) + ' min' : n + ' s'; };
+  const pageName = (v) => (v.name || '?') + (v.sub ? ' · ' + v.sub : '');
   const totalErrors = (u.errors || []).reduce((a, v) => a + (Number(v.n) || 0), 0);
-  wrap.append(el('div', { class: 'grid gap-3 grid-cols-2 sm:grid-cols-4' },
-    tile('Active users', fmt.int(u.active_users || 0), fmt.int(u.active_users_7d || 0) + ' in the last 7 days'),
-    tile('Sessions', fmt.int(u.sessions || 0), 'sign-ins / app opens'),
-    tile('Page views', fmt.int(totalViews), 'across ' + (u.views || []).length + ' pages'),
-    tile('Errors', fmt.int(totalErrors), (u.errors || []).length + ' distinct')));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const daily = u.daily || [];
+  const todayRow = daily.find(d => String(d.d || '').slice(0, 10) === todayIso);
+  const dayAgo = Date.now() - 86400000;
+  const activeToday = todayRow ? Number(todayRow.users) || 0 : (evRows.length ? new Set(evRows.filter(r => new Date(r.at).getTime() >= dayAgo).map(r => r.profile_id)).size : null);
+
+  // ── Top: chart + tiles ──
+  const tile = (label, v, sub) => el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'font-display text-2xl sm:text-3xl mt-1 tabular-nums' }, v), sub ? el('div', { class: 'text-[11px] text-muted- mt-0.5' }, sub) : null);
+  const mx = Math.max(1, ...daily.map(d => Number(d.users) || 0));
+  const chart = el('div', { class: 'card p-4 flex flex-col gap-2', style: { flex: '1.5 1 360px', minWidth: 0 } },
+    el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Active users by day'),
+    daily.length ? el('div', { class: 'flex items-end gap-1', style: { height: '130px', borderBottom: '1px solid var(--border)' } }, ...daily.map(d => {
+      const dt = new Date(String(d.d).slice(0, 10) + 'T12:00:00'); const wk = dt.getDay() === 0 || dt.getDay() === 6;
+      return el('div', { class: 'flex-1', title: d.d + ' · ' + d.users + ' users · ' + d.views + ' views', style: { height: Math.max(2, Math.round((Number(d.users) || 0) / mx * 126)) + 'px', background: 'var(--accent)', opacity: wk ? 0.4 : 1, minWidth: '3px' } });
+    })) : el('div', { class: 'text-xs text-muted- italic py-8 text-center' }, 'Nothing recorded yet.'),
+    daily.length ? el('div', { class: 'flex justify-between text-[10px] text-muted-' }, el('span', {}, String(daily[0].d).slice(5, 10)), el('span', {}, 'weekends in a lighter bar'), el('span', {}, String(daily[daily.length - 1].d).slice(5, 10))) : null);
+  wrap.append(el('div', { class: 'flex gap-4 flex-wrap' }, chart,
+    el('div', { class: 'grid gap-3 grid-cols-2', style: { flex: '1 1 300px' } },
+      tile('Active today', activeToday == null ? '—' : fmt.int(activeToday)),
+      tile('Active · 7 days', fmt.int(u.active_users_7d || 0)),
+      tile('Active · ' + days + ' days', fmt.int(u.active_users || 0)),
+      tile('Sessions', fmt.int(u.sessions || 0), 'sign-ins / app opens'))));
+
+  // ── Needs attention: ranked from this period's data, no thresholds ──
+  const att = [];
+  const topErr = (u.errors || [])[0];
+  if (topErr) att.push(['Most frequent error', (topErr.name || '?') + ' · ' + fmt.int(topErr.n) + ' times · ' + fmt.int(topErr.users) + ' users' + (topErr.last ? ' · last ' + new Date(topErr.last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')]);
+  const modalsAb = (u.modals || []).filter(m => (m.opened || 0) > 0).map(m => Object.assign({}, m, { ab: Math.max(0, (m.opened || 0) - (m.completed || 0)) })).filter(m => m.ab > 0).sort((a2, b2) => (b2.ab / b2.opened) - (a2.ab / a2.opened) || b2.ab - a2.ab);
+  if (modalsAb[0]) att.push(['Leakiest flow', modalsAb[0].name + ' · ' + Math.round(modalsAb[0].ab / modalsAb[0].opened * 100) + '% abandoned · ' + fmt.int(modalsAb[0].opened) + ' opened']);
+  const slow = (u.views || []).filter(v => (Number(v.n) || 0) >= 2 && Number(v.render_ms) > 0).sort((a2, b2) => Number(b2.render_ms) - Number(a2.render_ms))[0];
+  if (slow) att.push(['Slowest page', pageName(slow) + ' · ' + (Number(slow.render_ms) || 0) + ' ms median render · ' + fmt.int(slow.n) + ' views']);
+  const rare = (u.views || []).slice().sort((a2, b2) => (Number(a2.n) || 0) - (Number(b2.n) || 0) || (Number(a2.users) || 0) - (Number(b2.users) || 0))[0];
+  if (rare) att.push(['Barely opened', pageName(rare) + ' · ' + fmt.int(rare.n) + ' views · ' + fmt.int(rare.users) + ' users']);
+  wrap.append(el('div', { class: 'card p-4', style: { background: 'var(--card-2)' } },
+    el('div', { class: 'flex items-center justify-between gap-2' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Needs attention · ranked from this period’s data'), el('div', { class: 'text-[11px] text-muted-' }, 'Errors: ' + fmt.int(totalErrors))),
+    att.length ? el('div', { class: 'mt-2' }, ...att.map(([k, v]) => el('div', { class: 'flex gap-3 py-1.5 border-t text-[12px]', style: { borderColor: 'var(--border)' } }, el('b', { style: { flex: '0 0 130px' } }, k), el('span', { style: { overflowWrap: 'anywhere' } }, v))))
+      : el('div', { class: 'text-xs text-muted- italic mt-2' }, 'Nothing to flag yet.')));
+
+  // ── Tables ──
   const th = (t, right) => el('th', { class: 'px-2 py-1.5 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (t, right) => el('td', { class: 'px-2 py-1.5 tabular-nums ' + (right ? 'text-right whitespace-nowrap' : 'text-left'), style: right ? {} : { overflowWrap: 'anywhere' } }, t);
-  const table = (title, sub, heads, rows, empty) => el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 py-3 border-b', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('div', { class: 'text-[11px] text-muted-' }, sub) : null),
+  const table = (title, sub, heads, rows, empty, extra) => el('div', { class: 'card overflow-hidden' },
+    el('div', { class: 'px-4 py-3 border-b flex items-center justify-between gap-2 flex-wrap', style: { borderColor: 'var(--border)' } }, el('div', {}, el('h3', { class: 'text-base font-bold' }, title), sub ? el('div', { class: 'text-[11px] text-muted-' }, sub) : null), extra || null),
     rows.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs frozen-table', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, ...heads.map(([h, r]) => th(h, r)))),
-      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...r.map(([v, right]) => td(v, right)))))))
+      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', 'data-name': String(r[0][0] || '').toLowerCase(), style: { borderColor: 'var(--border)' } }, ...r.map(([v, right]) => td(v, right)))))))
       : el('div', { class: 'px-4 py-6 text-center text-xs text-muted- italic' }, empty || 'Nothing recorded yet.'));
-  const pageName = (v) => (v.name || '?') + (v.sub ? ' · ' + v.sub : '');
-  const secs = (n) => { n = Number(n) || 0; return n >= 60 ? Math.round(n / 60) + ' min' : n + ' s'; };
-  wrap.append(el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' } },
-    table('Pages', 'Views, distinct users, average time on page and median render time.', [['Page'], ['Views', 1], ['Users', 1], ['Avg time', 1], ['Render', 1]],
-      (u.views || []).slice(0, 40).map(v => [[pageName(v)], [fmt.int(v.n), 1], [fmt.int(v.users), 1], [secs(v.sec), 1], [(Number(v.render_ms) || 0) + ' ms', 1]])),
-    table('By role', 'Who is using the app.', [['Role'], ['Users', 1], ['Views', 1]],
-      (u.by_role || []).map(r => [[(typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[r.role]) || r.role], [fmt.int(r.users), 1], [fmt.int(r.views), 1]])),
-    table('Actions', 'Workflow completions: audits, staging, payroll runs, save attempts, exports, drills, filters.', [['Action'], ['Times', 1], ['Users', 1]],
-      (u.actions || []).slice(0, 40).map(a => [[(a.name || '?') + (a.sub ? ' · ' + a.sub : '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]])),
-    table('Feature adoption', 'Share of active users who used each feature at least once.', [['Feature'], ['Users', 1], ['Adoption', 1]],
-      (u.adoption || []).map(a => [[a.name], [fmt.int(a.users), 1], [(Number(a.pct) || 0) + '%', 1]])),
-    table('Time to complete', 'Median seconds from opening the page to completing the action on it.', [['Action'], ['Median', 1], ['Samples', 1]],
-      (u.time_to || []).map(a => [[a.name], [secs(a.median_sec), 1], [fmt.int(a.n), 1]])),
-    table('Modals', 'Opened vs completed — the gap is abandonment.', [['Modal'], ['Opened', 1], ['Completed', 1], ['Abandoned', 1], ['Avg open', 1]],
-      (u.modals || []).map(m => [[m.name], [fmt.int(m.opened), 1], [fmt.int(m.completed), 1], [fmt.int(Math.max(0, (m.opened || 0) - (m.completed || 0))), 1], [secs(m.sec), 1]])),
-    table('Searches', 'Where people type to find things.', [['Search box'], ['Searches', 1], ['Users', 1]],
-      (u.searches || []).map(a => [[String(a.name || '').replace(/^search:/, '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]])),
-    table('Errors', 'Uncaught errors and failed renders, most frequent first.', [['Error'], ['Times', 1], ['Users', 1], ['Last', 1]],
-      (u.errors || []).map(e => [[e.name], [fmt.int(e.n), 1], [fmt.int(e.users), 1], [e.last ? new Date(e.last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—', 1]]), 'No errors recorded.')));
-  if ((u.daily || []).length) {
-    const mx = Math.max(1, ...u.daily.map(d => Number(d.users) || 0));
-    wrap.append(el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted- mb-2' }, 'Active users by day'),
-      el('div', { class: 'flex items-end gap-1', style: { height: '80px' } }, ...u.daily.map(d => el('div', { class: 'flex-1', title: d.d + ' · ' + d.users + ' users · ' + d.views + ' views', style: { height: Math.max(2, Math.round((Number(d.users) || 0) / mx * 76)) + 'px', background: 'var(--accent)', minWidth: '3px' } })))));
+  const tab = state._usageTab || 'pages';
+  const tabs = [['pages', 'Pages & features'], ['people', 'People'], ['workflows', 'Workflows'], ['problems', 'Problems']];
+  wrap.append(el('div', { class: 'flex gap-1 flex-wrap border-b', style: { borderColor: 'var(--border)' } }, ...tabs.map(([id, l]) => el('button', {
+    class: 'px-4 py-2 text-[13px] font-semibold', style: { borderBottom: '3px solid ' + (tab === id ? 'var(--accent)' : 'transparent'), color: tab === id ? 'var(--text)' : 'var(--text-muted)', marginBottom: '-1px' },
+    onclick: () => { state._usageTab = id; mountApp(); } }, l, id === 'problems' && totalErrors ? el('span', { class: 'ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full', style: { background: 'rgba(220,38,38,.12)', color: '#DC2626' } }, String(fmt.int(totalErrors))) : null))));
+
+  if (tab === 'pages') {
+    const sortKey = state._usagePageSort || 'n';
+    const allPages = (u.views || []).slice().sort((a2, b2) => sortKey === 'name' ? pageName(a2).localeCompare(pageName(b2)) : (Number(b2[sortKey]) || 0) - (Number(a2[sortKey]) || 0));
+    const showAll = state._usagePagesAll === true;
+    const shown = showAll ? allPages : allPages.slice(0, 12);
+    const search = el('input', { type: 'search', placeholder: 'Search pages', class: 'rounded-lg border px-2.5 py-1 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', minWidth: '160px' },
+      oninput: (e) => { const q = e.target.value.trim().toLowerCase(); wrap.querySelectorAll('tr[data-name]').forEach(tr => { if (tr.closest('[data-pages]')) tr.style.display = !q || tr.getAttribute('data-name').includes(q) ? '' : 'none'; }); } });
+    const sortSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._usagePageSort = e.target.value; mountApp(); } },
+      ...[['n', 'Views'], ['users', 'Users'], ['sec', 'Avg time'], ['render_ms', 'Render'], ['name', 'Name']].map(([v, l]) => el('option', { value: v, selected: v === sortKey }, 'Sort: ' + l)));
+    const pages = table('Pages', 'Views, distinct users, average time on page and median render time.', [['Page'], ['Views', 1], ['Users', 1], ['Avg time', 1], ['Render', 1]],
+      shown.map(v => [[pageName(v)], [fmt.int(v.n), 1], [fmt.int(v.users), 1], [secs(v.sec), 1], [(Number(v.render_ms) || 0) + ' ms', 1]]), null, el('div', { class: 'flex items-center gap-2 flex-wrap' }, search, sortSel));
+    pages.setAttribute('data-pages', '1');
+    wrap.append(pages);
+    if (allPages.length > 12) wrap.append(el('button', { class: 'self-start rounded-lg border px-3 py-1.5 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._usagePagesAll = !showAll; mountApp(); } }, showAll ? 'Show 12' : 'Show all ' + allPages.length + ' pages'));
+    // Feature adoption: bar per feature (share of active users who used it at least once).
+    wrap.append(el('div', { class: 'card overflow-hidden' },
+      el('div', { class: 'px-4 py-3 border-b', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Feature adoption'), el('div', { class: 'text-[11px] text-muted-' }, 'Share of active users who used each feature at least once.')),
+      (u.adoption || []).length ? el('div', {}, ...(u.adoption || []).map(a => el('div', { class: 'px-4 py-2 border-t flex items-center gap-3 text-xs', style: { borderColor: 'var(--border)' } },
+        el('div', { style: { flex: '1 1 200px', minWidth: 0, overflowWrap: 'anywhere' } }, a.name),
+        el('div', { style: { flex: '1 1 160px', height: '8px', borderRadius: '4px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.min(100, Number(a.pct) || 0) + '%', height: '100%', background: 'var(--accent)' } })),
+        el('div', { class: 'tabular-nums text-right', style: { flex: '0 0 90px' } }, fmt.int(a.users) + ' · ' + (Number(a.pct) || 0) + '%')))) : el('div', { class: 'px-4 py-6 text-center text-xs text-muted- italic' }, 'Nothing recorded yet.')));
+    const sOpen = state._usageSearchOpen === true;
+    wrap.append(el('div', { class: 'card overflow-hidden' },
+      el('button', { class: 'w-full flex items-center justify-between gap-3 px-4 py-3 text-left', onclick: () => { state._usageSearchOpen = !sOpen; mountApp(); } },
+        el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Searches'), el('div', { class: 'text-[11px] text-muted-' }, 'Where people type to find things.')), el('span', { class: 'text-[11px] text-muted-' }, sOpen ? '▲' : '▼')),
+      sOpen ? el('div', { class: 'px-4 pb-4' }, table('', null, [['Search box'], ['Searches', 1], ['Users', 1]], (u.searches || []).map(a => [[String(a.name || '').replace(/^search:/, '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]]))) : null));
+  }
+
+  if (tab === 'people') {
+    wrap.append(table('By role', 'Who is using the app.', [['Role'], ['Users', 1], ['Views', 1]],
+      (u.by_role || []).map(r => [[(typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[r.role]) || r.role], [fmt.int(r.users), 1], [fmt.int(r.views), 1]])));
+    // Not seen in 7 days: active profiles with no usage_events row in the last 7 days (events cover the last 30).
+    if (!evRows.length) wrap.append(emptyCard('Loading who has been active…'));
+    else {
+      const wk = Date.now() - 7 * 86400000, last = new Map();
+      evRows.forEach(r => { const t = new Date(r.at).getTime(); if (!last.has(r.profile_id) || t > last.get(r.profile_id)) last.set(r.profile_id, t); });
+      const quiet = (state.allProfiles || []).filter(p => p.is_active !== false && p.full_name && !((last.get(p.id) || 0) >= wk))
+        .sort((a2, b2) => (last.get(a2.id) || 0) - (last.get(b2.id) || 0) || a2.full_name.localeCompare(b2.full_name));
+      wrap.append(table('Not seen in 7 days', 'Active accounts with no activity in the last 7 days (activity is checked over the last 30).', [['Name'], ['Role'], ['Last seen', 1]],
+        quiet.map(p => [[p.full_name], [(typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[p.role]) || p.role || '—'], [last.get(p.id) ? new Date(last.get(p.id)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'over 30 days ago', 1]]), 'Everyone active has been seen this week.'));
+    }
+  }
+
+  if (tab === 'workflows') {
+    wrap.append(el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' } },
+      table('Actions', 'Workflow completions: audits, staging, payroll runs, save attempts, exports, drills, filters.', [['Action'], ['Times', 1], ['Users', 1]],
+        (u.actions || []).slice(0, 40).map(a => [[(a.name || '?') + (a.sub ? ' · ' + a.sub : '')], [fmt.int(a.n), 1], [fmt.int(a.users), 1]])),
+      table('Time to complete', 'Median seconds from opening the page to completing the action on it.', [['Action'], ['Median', 1], ['Samples', 1]],
+        (u.time_to || []).map(a => [[a.name], [secs(a.median_sec), 1], [fmt.int(a.n), 1]]))));
+    const mrows = (u.modals || []).map(m => { const ab = Math.max(0, (m.opened || 0) - (m.completed || 0)); return { m, ab, pct: m.opened ? Math.round(ab / m.opened * 100) : 0 }; }).sort((a2, b2) => b2.pct - a2.pct || b2.ab - a2.ab);
+    wrap.append(table('Modals', 'Opened vs completed, leakiest first — the gap is abandonment.', [['Modal'], ['Opened', 1], ['Completed', 1], ['Abandoned', 1], ['Abandoned %', 1], ['Avg open', 1]],
+      mrows.map(({ m, ab, pct }) => [[m.name], [fmt.int(m.opened), 1], [fmt.int(m.completed), 1], [fmt.int(ab), 1], [pct + '%', 1], [secs(m.sec), 1]])));
+  }
+
+  if (tab === 'problems') {
+    wrap.append(table('Errors', 'Uncaught errors and failed renders, most frequent first.', [['Error'], ['Times', 1], ['Users', 1], ['Last', 1]],
+      (u.errors || []).map(e => [[e.name], [fmt.int(e.n), 1], [fmt.int(e.users), 1], [e.last ? new Date(e.last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—', 1]]), 'No errors recorded.'));
+  }
+
+  // ── Feedback notes (usage_events, last 30 days) ──
+  const fbRows = evRows.filter(r => r.event === 'feedback');
+  if (fbRows.length) {
+    const nameOf = (id) => ((state.allProfiles || []).find(p => p.id === id) || {}).full_name || 'Unknown';
+    wrap.append(el('div', { class: 'card p-4' },
+      el('div', { class: 'flex items-center justify-between gap-2' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Feedback · last three'),
+        typeof openAdoptionDrill === 'function' ? el('button', { class: 'text-[11px] font-bold', style: { color: 'var(--accent)' }, onclick: () => openAdoptionDrill('feedback', evRows, { since: 0, title: 'Feedback · last 30 days', sub: 'everything sent through the feedback button' }) }, 'See all 30 days (' + fbRows.length + ')') : null),
+      ...fbRows.slice(0, 3).map(r => el('div', { class: 'mt-2 text-[11px] rounded-lg border px-3 py-2', style: { borderColor: 'var(--border)' } }, el('span', { class: 'font-bold' }, nameOf(r.profile_id) + ': '), r.detail || ''))));
   }
   return wrap;
 }
@@ -2174,6 +2020,35 @@ function d2dRepGoalsCard(partnerOnly) {
 }
 
 
+// Brand assets (moved from Connections, Dec 2026): the RIDD logo as hosted files. Collapsed.
+function brandAssetsCard() {
+  // Brand assets (per Isaac, Oct 2): the RIDD wordmark as a hosted PNG —
+  // charcoal on white — for outside flows that need an image URL
+  // (the Gmail API signature flow). Collapsed; tucked at the bottom.
+  const baOpen = state._dsBrandOpen === true;
+  const brandAsset = (file, desc, bg, h) => {
+    const url = location.origin + '/' + file;
+    return el('div', { class: 'flex items-center gap-4 flex-wrap' },
+      el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)', background: bg, padding: bg === '#FFFFFF' ? '12px' : '0' } },
+        el('img', { src: '/' + file, alt: 'RIDD logo', style: { height: h, display: 'block' }, onerror: (e) => { e.target.replaceWith(el('div', { class: 'text-[11px] px-3 py-2', style: { color: 'var(--text-muted)' } }, file + ' not uploaded yet')); } })),
+      el('div', { class: 'flex flex-col gap-2 min-w-0' },
+        el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, desc),
+        el('code', { class: 'text-[11px]', style: { wordBreak: 'break-all' } }, url),
+        el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { try { navigator.clipboard.writeText(url); toast('Logo URL copied', 'success'); } catch (e) { toast('Copy failed — select the URL above', 'warn'); } } }, 'Copy URL'),
+          el('a', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, href: '/' + file, download: file }, 'Download ' + (/\.svg$/i.test(file) ? 'SVG' : /\.gif$/i.test(file) ? 'GIF' : 'PNG')))));
+  };
+  const baCard = el('div', { class: 'card overflow-hidden' },
+    el('button', { class: 'w-full flex items-center justify-between gap-3 px-5 py-3 text-left', onclick: () => { state._dsBrandOpen = !baOpen; mountApp(); } },
+      el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Brand assets'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'The RIDD logo as hosted PNGs, SVG and GIF, for email signatures, profile pictures and API flows.')),
+      el('span', { class: 'text-[11px] text-muted-' }, baOpen ? '▲' : '▼')),
+    baOpen ? el('div', { class: 'px-5 pb-5 flex flex-col gap-4' },
+      brandAsset('ridd-logo.png', 'PNG · charcoal on white · 888 × 252', '#FFFFFF', '44px'),
+      brandAsset('ridd-logo-dark.png', 'PNG · cream on charcoal, padded · 1191 × 966', '#2D2C2A', '96px'),
+      brandAsset('ridd-mark-v2.gif', 'GIF · animated RIDD mark v2, orange on transparent — the email-signature version: full logo 10s, then the spider dissolves (~2.6s) while RIDD stays, loops · 245 × 340', '#FFFFFF', '96px')) : null);
+  return baCard;
+}
+
 // ── Settings → Data sources (per Isaac, Sep 23) ──────────────────────────
 // The product is being built to be sold: every external system it reads is
 // connected from here, per company, with a test button and live health —
@@ -2221,71 +2096,22 @@ function adminDataSources() {
   const btn = (label, fn, primary) => el('button', { class: 'rounded-lg px-3 py-1.5 text-[11px] font-bold transition hover:brightness-95', style: primary ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { border: '1px solid var(--border-2)', color: 'var(--text)' }, onclick: fn }, label);
   const row = (k, v) => el('div', { class: 'flex items-center justify-between gap-3 py-1 border-t text-[11px]', style: { borderColor: 'var(--border)' } }, el('span', { style: { color: 'var(--text-muted)' } }, k), el('span', { class: 'tabular-nums text-right' }, v));
   const connected = fst.last_test_ok === true && set.auth_key && set.auth_token;
-  const frCard = el('div', { class: 'card p-5' },
-    el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'FieldRoutes (CRM)'), el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'New subscriptions land in the Sales queues within 5 minutes; add-on tickets and the deleted-account scan use the same key.')),
-      pill(connected ? true : (fst.last_test_ok === false ? false : null), connected ? 'Connected' : fst.last_test_ok === false ? 'Not connected' : (set.auth_key ? 'Saved · untested' : 'Not set up'))),
+  // FieldRoutes credentials open only on Edit credentials (Connections cleanup, Dec 2026).
+  const frEditOpen = state._dsFrEdit === true;
+  const frEditCard = frEditOpen ? el('div', { class: 'card p-5' },
     el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' } },
       field('Subdomain', subIn, 'The first part of the address you sign in at — riddpest for riddpest.pestroutes.com.'),
       field('Domain', domSel),
       field('Authentication key', keyIn, 'FieldRoutes → Settings → API. Use a global key (all offices) with read access to subscriptions, customers, contracts and offices.'),
       field('Authentication token', tokIn)),
     el('div', { class: 'flex items-center gap-2 mt-3 flex-wrap' }, btn('Save & test', () => call('save'), true), btn('Test connection', () => call('test')),
-      el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Saved here overrides the Netlify environment variables; leave a secret blank to keep the saved one.')),
-    el('div', { class: 'mt-4' },
-      row('Last test', fst.last_test_at ? (fst.last_test_ok ? '✓ ' : '✗ ') + (fst.last_test_message || '') + ' · ' + ago(fst.last_test_at) : '—'),
-      row('Last live pull', fst.last_run_at ? (fst.last_run_ok ? '✓ ' : '✗ ') + ago(fst.last_run_at) + ' · ' + (fst.last_run_message || '') : 'not yet — runs every 5 min, 7am–11pm ET, once connected'),
-      fst.rate_limited ? row('Rate-limited retries (last run)', String(fst.rate_limited)) : null));
+      btn('Close', () => { state._dsFrEdit = false; mountApp(); }),
+      el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Saved here overrides the Netlify environment variables; leave a secret blank to keep the saved one.'))) : null;
   const rvOk = !!(st && st.lastRun && st.lastRun.ok);
-  const rvCard = el('div', { class: 'card p-5' },
-    el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'RevHawk (data warehouse)'), el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'Full-book snapshot every 30 minutes — Reporting, Retention, Indicators and the TV board read this. Service account lives in the Netlify environment (GCP_SA_EMAIL / GCP_SA_PRIVATE_KEY).')),
-      pill(st && st.lastRun ? rvOk : null, st && st.lastRun ? (rvOk ? 'Healthy' : 'Last run failed') : 'checking…')),
-    row('Last snapshot', st && st.recentSnapshots && st.recentSnapshots[0] ? ago(st.recentSnapshots[0].uploaded_at) + ' · ' + Number(st.recentSnapshots[0].rows || 0).toLocaleString() + ' rows' : '—'),
+  const rvOpen = state._dsRvOpen === true;
+  const rvDetail = rvOpen ? el('div', { class: 'card p-4' },
     row('Last run', st && st.lastRun ? (st.lastRun.stage || '') + (st.lastRun.ms ? ' · ' + Math.round(st.lastRun.ms / 1000) + 's' : '') : '—'),
-    row('Derive worker', st && st.lastDerive ? (st.lastDerive.ok ? '✓ ' : '') + (st.lastDerive.stage || '') + ' · ' + ago(st.lastDerive.at) : '—'),
-    el('div', { class: 'text-[10px] mt-3', style: { color: 'var(--text-subtle)' } }, 'Roadmap: a FieldRoutes-native mirror (nightly full pull + 5-minute changes into our own tables) makes this source optional for new customers.'));
-  const sbCard = el('div', { class: 'card p-5' },
-    el('h3', { class: 'text-base font-bold mb-2' }, 'Setup checklist'),
-    ...[
-      ['FieldRoutes connected', !!connected],
-      ['Commission Rules · Create sales from CRM subscriptions switched on (Configurations)', !!(state._autolog && state._autolog.enabled)],
-      ['RevHawk snapshot healthy', rvOk],
-      ['Reps linked to their FieldRoutes employee (Users)', (state.allProfiles || []).some(p => p.fieldroutes_employee_id)],
-      ['Slack notifications configured', !!(state.appSettings && state.appSettings.slack_channels && state.appSettings.slack_channels.length)],
-    ].map(([l, ok]) => el('div', { class: 'flex items-center gap-2 py-1 text-[12px]' }, el('span', { style: { color: ok ? '#5F6C5B' : 'var(--text-subtle)' } }, ok ? '✓' : '○'), el('span', { style: ok ? {} : { color: 'var(--text-muted)' } }, l))));
-  // Data integrity (per Isaac, Sep 23): moved here from the retired Admin
-  // section — collapsed, since it is a diagnostic, not a setting.
-  const diOpen = state._dsIntegrityOpen === true;
-  const diCard = el('div', { class: 'card overflow-hidden' },
-    el('button', { class: 'w-full flex items-center justify-between gap-3 px-5 py-3 text-left', onclick: () => { state._dsIntegrityOpen = !diOpen; mountApp(); } },
-      el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Data integrity'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Every judgment call the bridge makes — fallbacks, name matching, cancel tagging — with the rows behind each count.')),
-      el('span', { class: 'text-[11px] text-muted-' }, diOpen ? '▲' : '▼')),
-    diOpen ? el('div', { class: 'px-5 pb-5 flex flex-col gap-4' }, dataIntegrityPanel(), adminDataHygiene()) : null);
-  // Brand assets (per Isaac, Oct 2): the RIDD wordmark as a hosted PNG —
-  // charcoal on white — for outside flows that need an image URL
-  // (the Gmail API signature flow). Collapsed; tucked at the bottom.
-  const baOpen = state._dsBrandOpen === true;
-  const brandAsset = (file, desc, bg, h) => {
-    const url = location.origin + '/' + file;
-    return el('div', { class: 'flex items-center gap-4 flex-wrap' },
-      el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)', background: bg, padding: bg === '#FFFFFF' ? '12px' : '0' } },
-        el('img', { src: '/' + file, alt: 'RIDD logo', style: { height: h, display: 'block' }, onerror: (e) => { e.target.replaceWith(el('div', { class: 'text-[11px] px-3 py-2', style: { color: 'var(--text-muted)' } }, file + ' not uploaded yet')); } })),
-      el('div', { class: 'flex flex-col gap-2 min-w-0' },
-        el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, desc),
-        el('code', { class: 'text-[11px]', style: { wordBreak: 'break-all' } }, url),
-        el('div', { class: 'flex items-center gap-2 flex-wrap' },
-          el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { try { navigator.clipboard.writeText(url); toast('Logo URL copied', 'success'); } catch (e) { toast('Copy failed — select the URL above', 'warn'); } } }, 'Copy URL'),
-          el('a', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, href: '/' + file, download: file }, 'Download ' + (/\.svg$/i.test(file) ? 'SVG' : /\.gif$/i.test(file) ? 'GIF' : 'PNG')))));
-  };
-  const baCard = el('div', { class: 'card overflow-hidden' },
-    el('button', { class: 'w-full flex items-center justify-between gap-3 px-5 py-3 text-left', onclick: () => { state._dsBrandOpen = !baOpen; mountApp(); } },
-      el('div', {}, el('div', { class: 'text-sm font-bold' }, 'Brand assets'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'The RIDD logo as hosted PNGs, SVG and GIF, for email signatures, profile pictures and API flows.')),
-      el('span', { class: 'text-[11px] text-muted-' }, baOpen ? '▲' : '▼')),
-    baOpen ? el('div', { class: 'px-5 pb-5 flex flex-col gap-4' },
-      brandAsset('ridd-logo.png', 'PNG · charcoal on white · 888 × 252', '#FFFFFF', '44px'),
-      brandAsset('ridd-logo-dark.png', 'PNG · cream on charcoal, padded · 1191 × 966', '#2D2C2A', '96px'),
-      brandAsset('ridd-mark-v2.gif', 'GIF · animated RIDD mark v2, orange on transparent — the email-signature version: full logo 10s, then the spider dissolves (~2.6s) while RIDD stays, loops · 245 × 340', '#FFFFFF', '96px')) : null);
+    row('Derive worker', st && st.lastDerive ? (st.lastDerive.ok ? '✓ ' : '') + (st.lastDerive.stage || '') + ' · ' + ago(st.lastDerive.at) : '—')) : null;
   // ── Marketing feeds (per Isaac, Nov 10): QuickBooks via Windsor, the Windsor ad accounts, GoHighLevel, Plaibook —
   //    what each last pulled, and a Pull now. A 401 anywhere means the sign-in expired, not the feed.
   const y = new Date().getFullYear();
@@ -2293,57 +2119,66 @@ function adminDataSources() {
   if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
   if (typeof ghlLoadLeads === 'function' && state._ghl === undefined) ghlLoadLeads();
   const CR = typeof _closeRatesStore === 'function' ? _closeRatesStore() : null;
-  const feedCard = (title, desc, status, rows, actions) => el('div', { class: 'card p-5' },
-    el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-2' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, desc)), status),
-    ...rows.filter(Boolean), actions ? el('div', { class: 'flex items-center gap-2 mt-3 flex-wrap' }, ...actions) : null);
   const authNote = state._authExpired ? el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap', style: { borderColor: 'rgba(220,38,38,.5)' } },
     el('div', { class: 'text-sm' }, el('span', { class: 'font-bold', style: { color: '#DC2626' } }, 'Your sign-in has expired (HTTP ' + state._authExpired + '). '), 'Every API feed below will fail until you sign in again.'),
     el('button', { class: 'ml-auto rounded-lg px-3 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => location.reload() }, 'Reload & sign in')) : null;
   const P = state.reportingIsSpendPayee, qboMonths = P && P.lines ? Object.keys(P.lines).sort() : [];
   const qboOk = state._isSpendSource === 'QuickBooks';
-  const qboCard = feedCard('QuickBooks (via Windsor)', 'The Advertising & Marketing expense lines behind Marketing → Spend and Metrics. Windsor pulls the QuickBooks ledger; the app reads Windsor.',
-    pill(state._isSpendLoading ? null : qboOk, state._isSpendLoading ? 'pulling…' : qboOk ? 'Connected' : state._authExpired ? 'Sign-in expired' : state._isSpendSource === 'none' ? 'Not loading' : 'checking…'),
-    [row('Last pull', state._isSpendPulledAt ? ago(state._isSpendPulledAt) + ' · ' + when(state._isSpendPulledAt) : '—'),
-     row('Months on file', qboMonths.length ? qboMonths.length + ' · ' + qboMonths[0] + ' → ' + qboMonths[qboMonths.length - 1] : '—'),
-     row('Lines (latest month)', qboMonths.length ? Number((P.lines[qboMonths[qboMonths.length - 1]] || []).length).toLocaleString() : '—'),
-     !qboOk && !state._isSpendLoading ? row('Last answer', state._authExpired ? 'HTTP ' + state._authExpired + ' — sign-in expired' : state._qboHttp ? 'HTTP ' + state._qboHttp : '—') : null],
-    [btn('Pull now', () => { state._isSpendRepoll = false; reportingLoadQboSpend(true); toast('Pulling QuickBooks…', 'success'); }, true),
-     el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Windsor refreshes QuickBooks on its own schedule; Pull now re-reads the latest Windsor copy and asks it to refresh.')]);
   const AS = (state._adSpend || {})[y] || {};
-  const accts = (() => { const m = new Map(); for (const r of AS.rows || []) { const k = r.platform + '|' + r.acct; const x = m.get(k) || m.set(k, { platform: r.platform, acct: r.acct, name: r.acctName || '', lsa: false, ppc: false, fb: r.platform === 'facebook', spend: 0 }).get(k); if (r.platform === 'google') { if (adProviderOf(r) === 'Google Local Services') x.lsa = true; else x.ppc = true; } x.spend += Number(r.spend) || 0; } return [...m.values()].sort((a2, b2) => b2.spend - a2.spend); })();
   const adOk = !!(AS.rows && AS.rows.length);
-  const adCard = feedCard('Windsor · Google Ads, Local Services, Facebook', 'Campaign spend, clicks and leads by account and month, plus Google’s metro report — what places platform spend by branch.',
-    pill(AS.loading ? null : adOk, AS.loading ? 'loading…' : adOk ? 'Connected' : AS.error ? 'Failed' : 'checking…'),
-    [row('Last pull', AS.pulledAt ? ago(AS.pulledAt) + ' · ' + when(AS.pulledAt) : '—'),
-     row('Rows this year', AS.rows ? Number(AS.rows.length).toLocaleString() + ' campaign-months · ' + Number((AS.geo || []).length).toLocaleString() + ' metro rows' : '—'),
-     AS.error ? row('Last error', String(AS.error)) : null,
-     (AS.errors || []).length ? row('Feed warnings', AS.errors.map(e => typeof e === 'string' ? e : (e.source || '') + ' ' + (e.message || e.error || '')).join(' · ')) : null,
-     accts.length ? el('div', { class: 'mt-2' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1', style: { color: 'var(--text-subtle)' } }, 'Accounts in the feed · ' + accts.length),
-       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...accts.map(a2 => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-         el('td', { class: 'px-2 py-1 font-semibold whitespace-nowrap' }, a2.fb ? 'Facebook' : a2.lsa && a2.ppc ? 'Google Ads + LSA' : a2.lsa ? 'Google LSA' : 'Google Ads'),
-         el('td', { class: 'px-2 py-1 tabular-nums whitespace-nowrap' }, a2.acct), el('td', { class: 'px-2 py-1', style: { color: 'var(--text-muted)' } }, a2.name || '—'),
-         el('td', { class: 'px-2 py-1 text-right tabular-nums whitespace-nowrap' }, fmt.usd0(a2.spend) + ' · ' + y))))))) : null],
-    [btn('Pull now', () => { reportingLoadAdSpend(y, true); toast('Pulling Windsor ad feeds…', 'success'); }, true),
-     el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Which branch each account counts for: Marketing & lead sources → Location IDs → office.')]);
+  const adAcctN = (() => { const m = new Set(); for (const r of AS.rows || []) m.add(r.platform + '|' + r.acct); return m.size; })();
   const G = state._ghl;
-  const ghlCard = feedCard('GoHighLevel', 'Leads (opportunities) by source — the lead counts on Metrics and the close rates by channel.',
-    pill(G === null || G === undefined ? null : !!(G && G.opps && G.opps.length), G === null || G === undefined ? 'loading…' : G && G.opps && G.opps.length ? 'Connected' : G && G.missing ? 'No sync yet' : G && G.error ? 'Failed' : 'Empty'),
-    [row('Last sync', G && G.at ? ago(G.at) + ' · ' + when(G.at) : '—'),
-     row('On file', G && G.rows ? Number(G.rows.length).toLocaleString() + ' contacts · ' + Number((G.opps || []).length).toLocaleString() + ' opportunities' + (G.backfillDone ? '' : ' · history still loading') : '—'),
-     G && G.error ? row('Last error', G.error) : null],
-    [typeof ghlSyncNow === 'function' ? btn('Sync now', () => ghlSyncNow(), true) : null, btn('Reload', () => { state._ghl = undefined; ghlLoadLeads(true); }),
-     el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Source labels → channel: Marketing & lead sources → GoHighLevel sources.')]);
+  const ghlOk = G === null || G === undefined ? null : !!(G && G.opps && G.opps.length);
   const crReps = CR && CR.reps ? Object.keys(CR.reps).length : 0;
-  const pbCard = feedCard('Plaibook', 'Close rates by rep (sold ÷ qualified) for the pay stub, the close-rate bonus and the TV board. Pulled hourly by the server job once it is deployed; until then, pasted in Configurations.',
-    pill(CR === null ? null : crReps > 0, CR === null ? 'loading…' : crReps ? 'Loaded' : 'Nothing yet'),
-    [row('Last pull', CR && CR.pulled_at ? ago(CR.pulled_at) + ' · ' + when(CR.pulled_at) : '—'), row('Reps with a close rate', crReps ? String(crReps) : '—'), row('Window', CR && CR.window && CR.window.label ? CR.window.label : '—')],
-    [el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Server job: plaibook-close-rates (needs PLAIBOOK_MCP_TOKEN on Cloud Run).')]);
+  const note = (t) => el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t);
+  // One row per connection: name, status, last pull, rows, buttons. `problem` explains a red/grey status.
+  const feeds = [
+    { name: 'FieldRoutes', sub: 'CRM · new subscriptions, add-on tickets, deleted-account scan',
+      ok: connected ? true : (fst.last_test_ok === false ? false : null), txt: connected ? 'Connected' : fst.last_test_ok === false ? 'Not connected' : (set.auth_key ? 'Saved · untested' : 'Not set up'),
+      at: fst.last_run_at || fst.last_test_at || null, rows: fst.last_run_at ? (fst.last_run_message || '') : 'runs every 5 min once connected',
+      problem: fst.last_test_ok === false ? fst.last_test_message : (fst.rate_limited ? 'Rate-limited retries last run: ' + fst.rate_limited : ''),
+      actions: [btn('Test connection', () => call('test')), btn(frEditOpen ? 'Hide credentials' : 'Edit credentials', () => { state._dsFrEdit = !frEditOpen; mountApp(); })] },
+    { name: 'RevHawk', sub: 'Data warehouse · full-book snapshot every 30 min',
+      ok: st && st.lastRun ? rvOk : null, txt: st && st.lastRun ? (rvOk ? 'Healthy' : 'Last run failed') : 'checking…',
+      at: st && st.recentSnapshots && st.recentSnapshots[0] ? st.recentSnapshots[0].uploaded_at : null,
+      rows: st && st.recentSnapshots && st.recentSnapshots[0] ? Number(st.recentSnapshots[0].rows || 0).toLocaleString() + ' rows' : '—',
+      problem: '', actions: [btn(rvOpen ? 'Hide details' : 'Run details', () => { state._dsRvOpen = !rvOpen; mountApp(); })] },
+    { name: 'QuickBooks', sub: 'via Windsor · Advertising & Marketing expense lines',
+      ok: state._isSpendLoading ? null : qboOk, txt: state._isSpendLoading ? 'pulling…' : qboOk ? 'Connected' : state._authExpired ? 'Sign-in expired' : state._isSpendSource === 'none' ? 'Not loading' : 'checking…',
+      at: state._isSpendPulledAt || null, rows: qboMonths.length ? qboMonths.length + ' months on file' : '—',
+      problem: !qboOk && !state._isSpendLoading ? (state._authExpired ? 'HTTP ' + state._authExpired + ' — sign-in expired' : state._qboHttp ? 'HTTP ' + state._qboHttp : '') : '',
+      actions: [btn('Pull now', () => { state._isSpendRepoll = false; reportingLoadQboSpend(true); toast('Pulling QuickBooks…', 'success'); }, true)] },
+    { name: 'Google Ads · LSA · Facebook', sub: 'via Windsor · spend, clicks, leads by account and month',
+      ok: AS.loading ? null : adOk, txt: AS.loading ? 'loading…' : adOk ? 'Connected' : AS.error ? 'Failed' : 'checking…',
+      at: AS.pulledAt || null, rows: AS.rows ? Number(AS.rows.length).toLocaleString() + ' campaign-months · ' + adAcctN + ' accounts' : '—',
+      problem: [AS.error ? String(AS.error) : '', ...(AS.errors || []).map(e => typeof e === 'string' ? e : (e.source || '') + ' ' + (e.message || e.error || ''))].filter(Boolean).join(' · '),
+      actions: [btn('Pull now', () => { reportingLoadAdSpend(y, true); toast('Pulling Windsor ad feeds…', 'success'); }, true), note('Accounts: Marketing & lead sources → Ad accounts')] },
+    { name: 'GoHighLevel', sub: 'Leads by source — lead counts and close rates by channel',
+      ok: ghlOk, txt: ghlOk === null ? 'loading…' : ghlOk ? 'Connected' : G && G.missing ? 'No sync yet' : G && G.error ? 'Failed' : 'Empty',
+      at: G && G.at || null, rows: G && G.rows ? Number(G.rows.length).toLocaleString() + ' contacts · ' + Number((G.opps || []).length).toLocaleString() + ' opps' + (G.backfillDone ? '' : ' · history loading') : '—',
+      problem: G && G.error ? String(G.error) : '',
+      actions: [typeof ghlSyncNow === 'function' ? btn('Sync now', () => ghlSyncNow(), true) : null, btn('Reload', () => { state._ghl = undefined; ghlLoadLeads(true); })] },
+    { name: 'Plaibook', sub: 'Close rates by rep · hourly server job',
+      ok: CR === null ? null : crReps > 0, txt: CR === null ? 'loading…' : crReps ? 'Loaded' : 'Nothing yet',
+      at: CR && CR.pulled_at || null, rows: crReps ? crReps + ' reps' + (CR.window && CR.window.label ? ' · ' + CR.window.label : '') : '—',
+      problem: crReps ? '' : 'Server job plaibook-close-rates needs PLAIBOOK_MCP_TOKEN on Cloud Run.', actions: [] },
+  ];
+  const bad = feeds.filter(f => f.ok !== true);
+  const summary = el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap', style: bad.length ? { borderColor: 'rgba(223,100,58,.5)' } : {} },
+    pill(bad.length ? false : true, bad.length ? 'Needs attention' : 'All healthy'),
+    el('span', { class: 'text-[12px]', style: { color: 'var(--text-muted)' } }, bad.length ? bad.map(f => f.name + ' · ' + f.txt).join('  ·  ') : 'Every connection below reports fine.'));
+  const feedRow = (f) => el('div', { class: 'px-5 py-3 border-t flex items-center gap-x-4 gap-y-2 flex-wrap', style: { borderColor: 'var(--border)' } },
+    el('div', { style: { flex: '1 1 220px', minWidth: 0 } }, el('div', { class: 'text-[13px] font-bold' }, f.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, f.sub),
+      f.problem ? el('div', { class: 'text-[11px] mt-1', style: { color: '#DC2626', overflowWrap: 'anywhere' } }, f.problem) : null),
+    el('div', { style: { flex: '0 0 110px' } }, pill(f.ok, f.txt)),
+    el('div', { class: 'text-[11px] tabular-nums', style: { flex: '1 1 180px', color: 'var(--text-muted)' } }, f.at ? ago(f.at) + ' · ' + when(f.at) : 'never pulled', el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, f.rows || '')),
+    el('div', { class: 'flex items-center gap-2 flex-wrap', style: { flex: '1 1 200px', justifyContent: 'flex-end' } }, ...f.actions.filter(Boolean)));
+  const feedsCard = el('div', { class: 'card overflow-hidden' },
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, 'Data feeds'), el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'One row per connection. A 401 anywhere means your sign-in expired, not the feed.')),
+    ...feeds.map(feedRow));
   return el('div', { class: 'flex flex-col gap-4' },
     el('div', { class: 'flex items-center gap-2' }, el('h2', { class: 'text-lg font-bold' }, 'Connections'), state._integrationsErr ? pill(false, 'run migrations/20260923_integrations.sql') : null),
-    authNote, frCard, rvCard,
-    el('div', { class: 'text-[10px] uppercase tracking-widest font-bold pt-2', style: { color: 'var(--text-subtle)' } }, 'Marketing feeds'),
-    qboCard, adCard, ghlCard, pbCard, sbCard, diCard, baCard);
+    authNote, summary, feedsCard, frEditCard, rvDetail);
 }
 
 // ── Upsells → ticket items (per Isaac, Sep 30) ───────────────────────────
@@ -2427,11 +2262,12 @@ function slackTypesCard() {
       el('span', { style: { position: 'absolute', top: '2px', left: on ? '18px' : '2px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.3)', transition: 'left .12s' } })));
   const row = (label, control, tip) => el('div', { class: 'flex items-center justify-between gap-3 py-1.5 border-t', style: { borderColor: 'var(--border)' }, title: tip || '' },
     el('div', { class: 'text-sm font-semibold' }, label), control);
-  const on = [['office', 'Inside Sales'], ['d2d', 'D2D'], ['tech', 'Technicians']].filter(([k]) => SL[k] !== false && !(k !== 'office' && SL[k] !== true)).map(([, l]) => l).join(' · ') || 'off';
+  const on = [['office', 'Inside Sales'], ['loyalty', 'Loyalty'], ['d2d', 'D2D'], ['tech', 'Technicians']].filter(([k]) => SL[k] !== false && !((k === 'd2d' || k === 'tech') && SL[k] !== true)).map(([, l]) => l).join(' · ') || 'off';
   return el('div', { class: 'card p-4' },
-    el('div', { class: 'flex items-center justify-between gap-3 mb-1' }, el('div', { class: 'text-sm font-bold' }, 'Slack notifications by rep type'),
+    el('div', { class: 'flex items-center justify-between gap-3 mb-1' }, el('div', { class: 'text-sm font-bold' }, 'Slack notifications by department'),
       el('span', { class: 'text-[10px] font-semibold px-2 py-0.5 rounded-full', style: { background: 'var(--card-2)', color: 'var(--text-muted)' } }, on)),
-    row('Inside Sales', sw(SL.office !== false, () => saveSL('office', !(SL.office !== false))), 'Office staff and loyalty reps can wire a Slack Member ID in ⚙ My Settings and get DMs (audit results, pay stubs and more). Default on.'),
+    row('Inside Sales', sw(SL.office !== false, () => saveSL('office', !(SL.office !== false))), 'Inside Sales and other office staff: a Slack Member ID in ⚙ My Settings gets DMs (daily indicators, audit results, pay stubs and more). Default on.'),
+    row('Loyalty', sw(SL.loyalty !== false, () => saveSL('loyalty', !(SL.loyalty !== false))), 'Loyalty reps get their own daily DM (save rate, saves, saved ARR, cancels) and the same audit and pay DMs. Default on.'),
     row('D2D sales reps', sw(SL.d2d === true, () => saveSL('d2d', !(SL.d2d === true))), 'Sales reps, partners and team leads. Off hides the Slack section from their settings and mutes DMs to them. Default off.'),
     row('Technicians', sw(SL.tech === true, () => saveSL('tech', !(SL.tech === true))), 'All technician roles. Default off.'));
 }
