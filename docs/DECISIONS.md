@@ -4172,3 +4172,7 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Hall of Fame code removed
 - Deleted the unreachable Hall of Fame page (`viewHallOfFame`, its data builder and label map) and the `tab_hof` entry in Settings → Permissions. The page was retired Oct 13 and old links already redirect to the world dashboard; those redirects stay. `recordStat` stays (the player card's records use it). The `hall_of_fame` feature key in `RIDD_FEATURE_KEYS` stays so existing company configs still load.
+
+## 2026-12-16 — Indicators: Production % (FieldRoutes' definition)
+- New leaderboard column **Production %** (hidden by default; Columns menu) and Metric rules row: sales whose initial appointment is completed ÷ sales with an initial appointment scheduled, per FieldRoutes' Initial Service report (per RevHawk's FieldRoutes report reference). "Scheduled" = the sale has an initial status other than blank / No Appointment (so Pending, Completed, Cancelled and No Show all count); "completed" = status Completed, or a serviced date / completed service on the sale. Sales with no initial status on file are left out of both sides and the cell shows — when none have one.
+- Serviced % is unchanged (completed initial ÷ all sales sold = FieldRoutes' Serviced Percent on the Sales Leaderboard); scorecards and the player card still read it. Not yet checked against FieldRoutes' own report on live data.

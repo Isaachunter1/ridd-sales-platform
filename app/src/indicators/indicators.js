@@ -3639,6 +3639,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     if (s.age > 0) r.aged++;
     // Serviced evidence — the same test the P/S gate uses (≥1 completed service or a serviced date).
     if ((Number(s.services) || 0) > 0 || !!s.servicedDate) r.servicedN = (r.servicedN || 0) + 1;
+    { const _ps = _indProdState(s); if (_ps !== null) { r.schedN = (r.schedN || 0) + 1; if (_ps) r.prodN = (r.prodN || 0) + 1; } }
   });
   // Serviced % = serviced ÷ sold (per Isaac, Sep 22), where "sold" is the same
   // Sales count the board and the player card's Sold tile show — so the column
@@ -3796,6 +3797,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       auditPct: count > 0 ? (count - (r.auditFail || 0)) / count : 0,
       servicedN: r.servicedN || 0, soldAll: count,
       servicedPct: count > 0 ? (r.servicedN || 0) / count : 0,
+      schedN: r.schedN || 0, prodN: r.prodN || 0, prodPct: (r.schedN || 0) > 0 ? (r.prodN || 0) / r.schedN : 0,
       bestDay:        bD.value,
       bestDayDate:    bD.key,
       bestDayTime:    Number.isFinite(bestDayTime)   ? bestDayTime   : 0,
@@ -5213,6 +5215,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
         }, (r.auditPct * 100).toFixed(1) + '%')) },
     // Serviced % (per Isaac, Sep 22): serviced accounts ÷ every account sold, cancelled-before-service included.
     { key: 'servicedPct', label: 'Serviced %', align: 'left', defaultDir: 'desc', defaultHidden: true, cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap', title: fmt.int(r.servicedN) + ' serviced of ' + fmt.int(r.soldAll) + ' sold \u00b7 same as the player card\u2019s Sold/Serviced' }, r.soldAll > 0 ? (r.servicedPct * 100).toFixed(1) + '%' : '—') },
+    { key: 'prodPct', label: 'Production %', align: 'left', defaultDir: 'desc', defaultHidden: true, cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap', title: fmt.int(r.prodN) + ' initials completed of ' + fmt.int(r.schedN) + ' scheduled \u00b7 FieldRoutes\u2019 Production %' }, r.schedN > 0 ? (r.prodPct * 100).toFixed(1) + '%' : '\u2014') },
     { key: 'myPct',      label: 'Multi-Year %',     align: 'left', defaultDir: 'desc', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, (r.myPct * 100).toFixed(1) + '%') },
     { key: 'autoPayPct', label: 'Auto Pay %', align: 'left', defaultDir: 'desc', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, (r.autoPayPct * 100).toFixed(1) + '%') },
     // (Cancels column retired from the leaderboard per Isaac, Sep 21 — fewer columns so the table fits without a scroll; Attrition % carries the read, and the player card keeps the count.)
@@ -5374,6 +5377,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     acvRen: 'Average contract value of renewals only.',
     auditPct: 'Share of your sales that did NOT fail audit (passed, no audit yet, or pending).',
     servicedPct: 'Share of your sales that have had their first service.',
+    prodPct: 'Initial appointments completed ÷ initial appointments scheduled (FieldRoutes’ Production %). Sales with no appointment yet are left out.',
     myPct: 'Multi-year (18+ month) contracts ÷ 12-month + multi-year contracts.',
     autoPayPct: 'Share of your sales with autopay on file.',
     attrPct: 'Cancelled revenue ÷ serviced revenue — how much of what you sold has been lost.',
@@ -5963,7 +5967,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
                 T.attrServRev += Number(r.attrServRev) || 0;
                 T.attrCxlRev += Number(r.attrCxlRev) || 0;
                 wAudit += (Number(r.auditPct) || 0) * c;
-                T.servicedN += Number(r.servicedN) || 0; T.soldAll += Number(r.soldAll) || 0;
+                T.servicedN += Number(r.servicedN) || 0; T.soldAll += Number(r.soldAll) || 0; T.schedN = (T.schedN || 0) + (Number(r.schedN) || 0); T.prodN = (T.prodN || 0) + (Number(r.prodN) || 0);
                 if (r._acv) for (const f of ['allRev', 'allN', 'coreRev', 'coreN', 'otsRev', 'otsN', 'renRev', 'renN']) T[f] = (T[f] || 0) + (r._acv[f] || 0);
                 wMy    += (Number(r.myPct) || 0) * c;
                 wAuto  += (Number(r.autoPayPct) || 0) * c;
@@ -5991,6 +5995,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
                 recRevenue: fmt.usd0(T.recRevenue || 0),
                 auditPct: pct(wAudit),
                 servicedPct: T.soldAll > 0 ? ((T.servicedN / T.soldAll) * 100).toFixed(1) + '%' : '—',
+                prodPct: T.schedN > 0 ? ((T.prodN / T.schedN) * 100).toFixed(1) + '%' : '—',
                 acv: T.coreN > 0 ? fmt.usd(T.coreRev / T.coreN) : '—',
                 acvW: T.allN > 0 ? fmt.usd(T.allRev / T.allN) : '—',
                 acvOts: T.otsN > 0 ? fmt.usd(T.otsRev / T.otsN) : '—',
@@ -6017,6 +6022,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
               const tips = {
                 auditPct: 'Sales-weighted average across the reps shown',
                 servicedPct: fmt.int(T.servicedN) + ' serviced of ' + fmt.int(T.soldAll) + ' sold across the reps shown',
+                prodPct: fmt.int(T.prodN || 0) + ' completed of ' + fmt.int(T.schedN || 0) + ' scheduled across the reps shown',
                 myPct: 'Every sale shown pooled: 18+ month ÷ 12+ month new contracts (renewals out)',
                 autoPayPct: 'Sales-weighted average across the reps shown',
                 acv: 'Recurring new revenue ÷ recurring new sales (one-time + renewals out)',
