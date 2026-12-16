@@ -1460,10 +1460,13 @@ function mktgPlanView() {
       // its own in the month it is paid, the two stipends, what is planned and what is left); Reps needed. The rows show
       // the same figures as before, with one change: Left to allocate by month is now what remains of the YEAR's budget
       // after that month (a running balance), so a competition is not read as "over" for landing in one month.
-      const tbl = (key, rows) => el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full', 'data-mkp-labtable': key, style: { borderCollapse: 'collapse', minWidth: PHP ? '0' : '1080px' } },
+      const tbl = (key, rows, yearRight) => { const w = el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full', 'data-mkp-labtable': key, style: { borderCollapse: 'collapse', minWidth: PHP ? '0' : '1080px' } },
         el('thead', {}, el('tr', { style: { background: 'var(--card-2)' } }, el('th', { class: TH3 + ' text-left', style: { color: 'var(--text-muted)', paddingLeft: '16px' } }, ''), PHP && !phYear ? null : el('th', { class: TH3 + (PHP ? ' text-right' : ' text-left'), style: { color: 'var(--text-muted)' } }, String(year)),
           ...(PHP ? (phYear ? [] : [MON[calMonth]]) : MON).map(m => el('th', { class: TH3 + ' text-right', style: { color: 'var(--text-muted)' } }, m)))),
         el('tbody', {}, ...rows.filter(Boolean))));
+        // yearRight (per Isaac, Dec 16 2026, on Wages): the year's total sits after December, as in the Media calendar.
+        if (yearRight && !(PHP && !phYear)) w.querySelectorAll('tr').forEach(tr => { if (tr.cells.length > 2) { tr.appendChild(tr.cells[1]); tr.lastChild.style.textAlign = 'right'; } });
+        return w; };
       const budY = sum(incBud), planY = sum(incAll), leftY = budY - planY;
       const runLeft = (() => { let t = budY; return incAll.map(v => { t -= v || 0; return t; }); })();
       const compRow = (c) => { const last = c.mo[c.mo.length - 1];
@@ -1475,15 +1478,15 @@ function mktgPlanView() {
       const wAct = started && state._mkpWagesView === 'act';
       const wagesT = tbl('wages', [
         trow('Wages', usd(sum(LB.wagesP)), LB.wagesP, { tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal' }),
-        ...(wAct ? [trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { sub: true, tip: 'Spend → Wages' }),
-          ...(() => {   // the reps whose wages add up to the Actual line (per Isaac, Dec 16 2026); the Difference row is gone
+        ...(wAct ? [...(() => {   // the reps whose wages add up to the Actual line (per Isaac, Dec 16 2026); the Difference row is gone
             const wOf = (D, n) => (D && D.rep && D.rep[n] && D.rep[n].wages) || 0;
             const names = [...new Set(Ds.flatMap(D => D && D.rep ? Object.keys(D.rep) : []))].filter(n => !NOT_A_PERSON.test(n) && Ds.some(D => wOf(D, n) > 0.5))
               .sort((x, y) => Ds.reduce((t, D) => t + wOf(D, y), 0) - Ds.reduce((t, D) => t + wOf(D, x), 0) || x.localeCompare(y));
             const rows = names.map(n => { const m = Ds.map(D => D ? wOf(D, n) : null); return trow(n, usd(sum(m.map(v => v || 0))), m.map(v => v ? v : null), { sub: true, tip: n + ' \u2014 wages in Spend \u2192 Wages' }); });
             const rest = Ds.map((D, k) => D ? Math.max(0, (D.wages || 0) - names.reduce((t, n) => t + wOf(D, n), 0)) : null);
             if (rest.some(v => v != null && v > 0.5)) rows.push(trow('Not tied to a rep', usd(sum(rest.map(v => v || 0))), rest.map(v => v > 0.5 ? v : null), { sub: true, tip: 'Wages in the month that are not on a named rep, so the reps above plus this line add up to Actual' }));
-            return rows; })()] : [])]);
+            rows.push(trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { total: true, tip: 'Spend \u2192 Wages. The reps above add up to this' }));   // the total goes last (per Isaac, Dec 16 2026)
+            return rows; })()] : [])], true);   // the year column on the right, after December
       const wagesTog = !started ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-wagestog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['proj', 'Projected'], ['act', 'Actuals']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'act') === wAct ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpWagesView = k; mountApp(); } }, l)));
       const incT = tbl('incentives', [
         trow('Incentives budget', usd(budY), incBud, { tip: plain(LB.incPct) + '% of each month’s new-revenue goal: what there is for competitions and team activities' }),

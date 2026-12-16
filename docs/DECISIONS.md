@@ -4224,3 +4224,6 @@ Per Isaac: under Actuals the Wages card now lists each rep whose wages add up to
 
 ## 2026-12-16 — Deleted customers: a completed initial or a paid invoice is never treated as deleted
 Per Isaac ("we should never delete a customer with a completed initial OR a paid invoice that never got a first service either"). The nightly worker (`netlify/functions/crm-deleted-scan-background.js`) now protects any customer in the RevHawk deletion log who has (a) a completed initial appointment, (b) successful payments netting above zero, or (c) a ticket with something paid on it, and leaves them out of both the delete-event list and the API-scan list, so they stay in every number. Against today's log that protects 169 of 6,028 (4 completed initials, 165 paid with no completed initial; the warehouse holds little history for deleted customers, so this can only protect what it can still see). If the protection lookup fails, the delete-event list is not republished that night; yesterday's list stays. Still behind the "Use the nightly check" switch (default OFF).
+
+## 2026-12-16 — Wages card: total on the right, Actual last
+Per Isaac: on the Wages table the year's total now sits after December (as in the Media calendar), and in the Actuals view the Actual line comes last, as the total the rep lines add up to. Incentives and Reps needed keep their year column on the left.
