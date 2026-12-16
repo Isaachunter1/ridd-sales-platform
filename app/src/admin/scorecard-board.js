@@ -48,8 +48,8 @@ function loadScorecardMetCloud(fromYm, toYm) {
 // │   · A review row's `period` is the month it SCORES (it always was). From REVIEW_LAG_FROM on, the month it belongs
 // │     to on the Scorecards table is the month after.
 // │   · Reviews of October 2026 and earlier were held inside the month they scored, and stay there.
-// │   · November 2026 is the hand-over month: a review of November written in December or later is December's review;
-// │     one written during November is November's (the old way).
+// │   · November 2026 is the hand-over month: a review of November dated December or later is December's review;
+// │     one dated in November (including one logged late from November's row) is November's.
 // └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const REVIEW_LAG_FROM = '2026-12';   // first month on the table whose review scores the month before
 const reviewScoreMonth = (boardYm) => (String(boardYm || '') >= REVIEW_LAG_FROM ? _scbShift(boardYm, -1) : boardYm);
@@ -58,7 +58,11 @@ function reviewBoardMonth(m) {
   if (!/^\d{4}-\d{2}$/.test(p)) return p;
   const first = _scbShift(REVIEW_LAG_FROM, -1);
   if (p > first) return _scbShift(p, 1);
-  if (p === first) return String((m && m.created_at) || '').slice(0, 7) >= REVIEW_LAG_FROM ? REVIEW_LAG_FROM : p;
+  // Which row it was logged from is the review's meeting date: logged from December's row it is dated this month, logged
+  // from November's row it is dated November 1 (startNew). Going by the day it was typed in sent a November review
+  // written in December to December's row, so November's row stayed open (per Isaac, Dec 16: Jackson logged the
+  // meetings and set the dates and November still read not done).
+  if (p === first) { const at = String((m && m.meeting_date) || (m && m.created_at) || '').slice(0, 7); return at >= REVIEW_LAG_FROM ? REVIEW_LAG_FROM : p; }
   return p;
 }
 const meetingIsAnnualMonth = (ym) => String(ym || '').slice(5, 7) === '12';
