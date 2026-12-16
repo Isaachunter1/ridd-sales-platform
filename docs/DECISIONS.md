@@ -4254,3 +4254,6 @@ Per Isaac: the Actual spend tile is the dark one and Projected marketing spend i
 
 ## 2026-12-16 — "What the spend buys" renamed "Returns"; its By month year column moved right
 Per Isaac: the card title is now "Returns · <year>" (both Channels and By month views), and in By month the year column sits after December like the Media calendar (`cTable(..., 2)`). Numbers unchanged.
+
+## 2026-12-16 — Returns, By month: Bookings and Revenue sections removed
+Per Isaac ("do we even need these 2 sections?"): the Bookings (From spend, From organic, Needed) and Revenue (Projected, Goal, Short or over) blocks are gone from the By month grid. The Channels view tiles still show jobs and new revenue against the goal. Display only; the plan maths is unchanged.

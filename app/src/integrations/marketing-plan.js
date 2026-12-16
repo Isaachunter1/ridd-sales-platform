@@ -1300,15 +1300,6 @@ function mktgPlanView() {
       ...one('Cost / lead needed', C.total.map((t, k) => leadsBuy[k] > 0 ? (t - (C.fee[k] || 0)) / leadsBuy[k] : null), usd, { total: sum(leadsBuy) > 0 ? (sum(C.total) - C.feeYear) / sum(leadsBuy) : null, tip: 'Variable spend \u00f7 leads needed: what a lead has to cost, on average, for this budget to reach the goal' }),
       ...(() => { const sp = MON.map((_, k) => (C.lsaCplEff > 0 ? C.lsa[k] : 0) + C.rows.reduce((t, r) => t + (r.per === 'lead' && r.cplEff > 0 ? r.m[k] : 0), 0)), T = sum(sp), B2 = sum(C.buys), need = sum(leadsBuy) > 0 ? (sum(C.total) - C.feeYear) / sum(leadsBuy) : null, got = B2 > 0 ? T / B2 : null;
         return one('Cost / lead actual', sp.map((v, k) => C.buys[k] > 0 ? v / C.buys[k] : null), (v) => v == null ? '\u2014' : el('span', { style: { color: need != null && v > need * 1.005 ? '#DC2626' : '#5F6C5B', fontWeight: '700' } }, usd(v)), { total: got, tip: 'Spend on the per-lead channels \u00f7 the leads they buy. Red = above what the plan needs.' }); })(),
-      sect('Bookings', ''),
-      ...one('From spend', C.buysSales, int, { strong: true, band: true, tip: 'Leads bought \u00d7 each channel\u2019s Lead → Booked rate' + (sum(C.jobs) > 0 ? ', plus the jobs bought per job' : '') }),
-      ...cgroup('From organic', canEdit ? cCell(el('span', { class: 'inline-flex items-center gap-1' }, inp('orgG', (orgG > 0 ? '+' : '') + orgG + '%', (x) => edit(n2 => { if (x) n2.orgGrow = x; else delete n2.orgGrow; }), 44, 'Growth on the last 12 months of unpaid revenue. 0% = the same as it was.'), el('span', { class: 'text-[10px]', style: muted }, 'growth'))) : null, null,
-        [{ label: '', vals: orgM.map(v => acv > 0 ? v / acv : 0), f: (v) => org ? int(v) : '\u2014', total: org ? sum(orgM) / (acv || 1) : 0 }], { blank: true, tip: orgTip }),
-      ...one('Needed', C.subs, int, { tip: 'Goal \u00f7 contract value' }),
-      sect('Revenue', ''),
-      ...one('Projected', revAll, usd, { strong: true, band: true, tip: 'Bookings from spend \u00d7 the contract value (' + usd(sum(revBuys)) + ') plus organic (' + (org ? usd(sum(orgM)) : 'not loaded') + ')' }),
-      ...one('Goal', C.goal, usd),
-      ...one('Short or over', revGap, gapUsd, { total: sum(revGap) }),
       C.noCpl.length ? el('tr', {}, el('td', { colspan: 16, class: 'px-3 py-2 text-[10px]', style: { color: '#A9441F' } }, 'Not counted, no cost: ' + C.noCpl.join(', '))) : null];
     // ── The card (per Isaac, Dec 10 2026, from the mockups: "I like this same style with a showing and then b to see the
     // year is the toggle"). Channels = one row per channel, the whole chain: budget ÷ cost per lead = leads, × the
