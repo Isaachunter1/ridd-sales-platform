@@ -1183,7 +1183,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
 
 // Settings → Scorecards (per Isaac, Dec 3): the template for each department — what is scored and how much each
 // metric counts. Admin-only, as the button on the Scorecards tab was. Opens the same editor.
-function adminScorecardTemplates() {
+function _adminScorecardTemplates() {
   const depts = typeof SCORECARD_DEPTS !== 'undefined' ? SCORECARD_DEPTS : [];
   return el('div', { class: 'flex flex-col gap-4', style: { maxWidth: '520px' } },   // narrow, so a metric sits next to its weight (per Isaac, Dec 15 2026: it "stretched the whole screen")
     el('h2', { class: 'text-lg font-bold' }, 'Scorecard templates'),   // (the description lines under this and under each department are gone, per Isaac Dec 4)
@@ -1193,9 +1193,56 @@ function adminScorecardTemplates() {
           el('div', {}, el('div', { class: 'text-sm font-bold' }, d.label),
             // Only speaks up when the weights are off: they should add to 100%.
             Math.abs(tot - 1) > 0.005 && Math.abs(tot - 100) > 0.5 ? el('div', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' } }, 'Weights do not add to 100%') : null),
+            d.id === 'inside_sales' ? el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'Scored from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ' with: ' + Object.entries(SCORECARD_INDICATOR_WEIGHTS).map(([k, w]) => ({ close_pct: 'Close %', audit: 'Call Audits', indicators: 'Indicators', attendance: 'Attendance' })[k] + ' ' + Math.round(w * 100)).join(' · ') + '. Those weights are set in code, so Edit template changes earlier months only.') : null,
           el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => openScorecardTemplateModal(d.id) }, 'Edit template')),
         ms.length ? el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('tbody', {}, ...ms.map(m => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           el('td', { class: 'py-1.5 pr-3' }, m.label || m.id), el('td', { class: 'py-1.5 text-right tabular-nums font-semibold', style: { width: '70px' } }, (() => { const w = Number(m.weight) || 0; return (Math.round((tot <= 1.5 ? w * 100 : w) * 100) / 100) + '%'; })()))))) : null); }));   // weights are stored as shares of 1 (0.35 = 35%); a template saved in whole percents still reads right
+}
+function _scMonthLabel(ym) { const m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m[2]) - 1] + ' ' + m[1] : String(ym || ''); }
+
+// Settings → Scorecards: how a scorecard is scored and where each rule is changed (Dec 2026, per Isaac: "should we add
+// more information here so we know how to change scorecards"). The numbers that live in code are read from the same
+// constants the scoring uses, so this card cannot drift from them. The two score lookups (rate score, colours) are
+// written out here by hand: keep them in step with scorecardRateScore and scorecardBand in indicators.js.
+function scorecardHowCard() {
+  const open = state._scHowOpen === true;
+  const pctW = (w) => Math.round(w * 100) + '%';
+  const sect = (title, where, ...lines) => el('div', { class: 'flex flex-col gap-1 pt-3 border-t', style: { borderColor: 'var(--border)' } },
+    el('div', { class: 'flex items-baseline justify-between gap-2 flex-wrap' }, el('div', { class: 'text-xs font-bold' }, title),
+      el('span', { class: 'text-[10px] font-semibold px-2 py-0.5 rounded-full', style: { background: 'var(--card-2)', color: 'var(--text-muted)' } }, where)),
+    ...lines.map(l => el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, l)));
+  const bands = SCORECARD_INDICATOR_BANDS.map(b => {
+    const u = b.unit === '$' ? (v) => '$' + v : (v) => v + '%';
+    return b.red === b.green ? b.label + ': red under ' + u(b.green) + ', green at ' + u(b.green) : b.label + ': red under ' + u(b.red) + ', green ' + (b.strict ? 'above ' : 'at ') + u(b.green);
+  });
+  const body = open ? el('div', { class: 'flex flex-col gap-3 mt-3' },
+    sect('Which weights a month uses', 'Settings + code',
+      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ', and every Loyalty month: the template above. Edit template changes these.',
+      'Inside Sales from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': Close % ' + pctW(SCORECARD_INDICATOR_WEIGHTS.close_pct) + ', Call Audits ' + pctW(SCORECARD_INDICATOR_WEIGHTS.audit) + ', Indicators ' + pctW(SCORECARD_INDICATOR_WEIGHTS.indicators) + ', Attendance ' + pctW(SCORECARD_INDICATOR_WEIGHTS.attendance) + '. Indicators takes the place of Accuracy. These weights are SCORECARD_INDICATOR_WEIGHTS in code.'),
+    sect('Close % and Save %', 'Code',
+      'The rate comes from Plaibook (close, sold ÷ qualified) or RevHawk saves (Loyalty); a typed override on the card beats it.',
+      'Rate to points: 60% and up scores 100. 50 to 60 scores 90 to 100. 40 to 50 scores 75 to 90. Under 40 scores the rate × 1.875. (scorecardRateScore)'),
+    sect('Indicators', 'Code',
+      'Each indicator scores 100 at green, 75 at the red line, a straight line between, and rate ÷ red line × 75 below. The Indicators score is the plain average of the indicators the rep has sales behind.',
+      ...bands, 'Renewals, add-on sales and 6 Brothers are out of every number; one-time services are out of the plan averages. (SCORECARD_INDICATOR_BANDS)'),
+    sect('Call Audits', 'Audits + code',
+      'From ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ' the score is ' + pctW(SCORECARD_AUDIT_CALL_SHARE) + ' call audit and ' + pctW(1 - SCORECARD_AUDIT_CALL_SHARE) + ' accuracy check. Each call is graded against the call-audit rubric; the section weights are in SCORECARD_CALL_RUBRICS.'),
+    sect('Attendance', 'Settings',
+      'Starts at 100 and loses the penalties in the template (Edit template): tardy, same-day call-out, left or late over an hour. A tardy is a flat -2 from ' + _scMonthLabel(TARDY_FLAT_FROM) + '; earlier months keep one day’s share.',
+      'Days scheduled come from the Calendar from ' + _scMonthLabel(SCORECARD_CAL_DAYS_FROM) + ', unless the card has a typed override.'),
+    sect('Score colours', 'Code',
+      '100 Perfect. 90 to 99 green (Strong). 80 to 89 yellow. 70 to 79 orange. Under 70 red (Intervene). (scorecardBand)'),
+    el('div', { class: 'text-[11px] pt-3 border-t', style: { borderColor: 'var(--border)', color: 'var(--text-muted)' } },
+      'Anything marked Code is changed in the app’s source, not on this page: ask before changing one, since it moves every score for the months it covers.')) : null;
+  return el('div', { class: 'card p-4' },
+    el('button', { class: 'w-full flex items-center justify-between gap-3 text-left', onclick: () => { state._scHowOpen = !open; mountApp(); } },
+      el('div', { class: 'text-sm font-bold' }, 'How scorecards are scored'), el('span', { class: 'text-[11px] text-muted-' }, open ? '▲' : '▼')),
+    body);
+}
+function adminScorecardTemplates() {
+  const base = _adminScorecardTemplates();
+  try { base.append(scorecardHowCard()); } catch (e) { console.warn('[scorecards] how card', e); }
+  return base;
 }
 function openScorecardTemplateModal(dept = 'inside_sales') {
   const overlay = el('div', { class: 'modal-overlay' });
