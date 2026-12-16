@@ -4179,3 +4179,6 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Inside Sales League: new revenue only
 - Renewal sales (`metricIsRenewal`: renewal-class source, or a renewal by the source rules) no longer count toward Inside Sales League revenue, per Isaac ("it is new revenue only. Renewal revenue doesn't count… Add-ons DO count"). Add-ons are unchanged (`islAddOnRecs`). The rule sits in `islQualifies`, so the standings, the rep drill-down and the round results all use it. Rounds already locked keep their saved record; live and unlocked rounds recompute without renewals. The help modal says so.
+
+## 2026-12-16 — RIDDMAS "PCI initial > $179": one-time services out
+- One-time services (same test the rest of the card uses: contract types 4 and 5, or a CRM sale with no term that is not Sentricon) no longer hit the PCI initial > $179 day. They were passing because the day only excluded renewals, add-ons and the high-ticket services. Per Isaac. Other RIDDMAS days are unchanged.
