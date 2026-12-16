@@ -1118,18 +1118,45 @@ function mktgPlanView() {
         el('span', { class: 'text-[12px]', style: muted }, 'No offices in this plan yet. Give each office a share of the media pool and a flight calendar and the channel dollars split across them.'),
         canEdit ? el('button', { type: 'button', 'data-mkp-offstart': '1', class: 'rounded-lg px-3 text-[12px] font-bold', style: { minHeight: '32px', background: 'var(--accent)', color: 'var(--accent-text)' },
           onclick: () => edit(n2 => { n2.offices = JSON.parse(JSON.stringify(MKP_AGENCY_OFFICES_2027)); }) }, 'Start from the agency\u2019s office plan') : null);
-      const chans = [{ n: 'Google Local Services', m: C.lsa }, ...C.rows.map(r => ({ n: r.n, m: r.m })), ...(C.left.some(v => Math.abs(v) > 0.5) ? [{ n: C.leftYear < 0 ? 'Over budget' : 'Left over', m: C.left }] : [])];
-      const split = (om, cm) => MON.map((_, k) => C.mediaM[k] > 0 ? om[k] * cm[k] / C.mediaM[k] : 0);
-      const offsP = [...C.offices.map(o => ({ n: o.n, m: o.m })), ...(Math.abs(C.offLeft) > 0.05 && C.offLeft > 0 ? [{ n: 'No office yet', m: C.offRestM }] : [])];
-      const prow = [];
-      // Fixed costs are shared equally across the offices (per Isaac, Dec 16 2026), so an office's month is its media plus 1/N of the
-      // fixed costs, and the offices add up to the month's whole budget. Media nobody has taken yet carries no fixed share.
-      const nOff = C.offices.length, fixShare = C.fee.map(v => (v || 0) / nOff);
-      offsP.forEach(o => { const isOff = o.n !== 'No office yet';
-        prow.push(orow(o.n, isOff ? o.m.map((v, k) => v + fixShare[k]) : o.m, { strong: true, band: true, key: o.n })); chans.forEach(c => { const v = split(o.m, c.m); if (v.some(x => Math.abs(x) > 0.5)) prow.push(orow(c.n, v, { indent: true })); });
-        if (isOff && fixShare.some(v => Math.abs(v) > 0.5)) prow.push(orow('Fixed costs, equal share', fixShare, { indent: true })); });
-      prow.push(orow('All offices', budgetM, { strong: true, band: true, key: 'all' }));
-      return cTable([th('Office'), th(String(year), true)], dropCols(prow, [3, 1]), [260, 104], 1); }
+      // Office x channel (per Isaac, Dec 16 2026: "i like the office x channel table the best but these should be editable ...
+      // they need to communicate with both ends so the numbers add up"). Rows are offices, columns are the channels. Each
+      // channel's column always adds up to the channel's own dollars from the By channel table, and each office's row is the
+      // sum of its cells, so the offices add up to the Media pool and (with the fixed costs, split equally) to the budget.
+      // Typing a cell sets that office's share of the channel for the year; the channel's other offices give up or take
+      // the difference in proportion to what they have, so the column still adds up. Saved in the plan as `ox`
+      // ({ channel: { office: share } }); a channel with nothing typed follows each office's own share and flight calendar.
+      const pick = state._mkpOxM == null ? 'y' : String(state._mkpOxM), ks = pick === 'y' ? MON.map((_, k) => k) : [Number(pick)], ALLK = MON.map((_, k) => k), editable = canEdit && pick === 'y';
+      const chs = [{ key: 'lsa', n: 'Google Local Services', m: C.lsa }, ...C.rows.map(r => ({ key: 'c:' + r.n, n: r.n, m: r.m }))];
+      const hasLeft = C.left.some(v => Math.abs(v) > 0.5);
+      const parts = [...C.offices.map(o => ({ n: o.n, m: o.m, off: true })), ...(C.offLeft > 0.05 ? [{ n: 'No office yet', m: C.offRestM, off: false }] : [])];
+      const OX = P.ox || {}, nOff = C.offices.length;
+      const tot = (m, kk) => (kk || ks).reduce((t, k) => t + (m[k] || 0), 0);
+      const flat = (ch) => { const o = OX[ch.key]; if (!o) return null; const raw = parts.map(q => Math.max(0, Number(o[q.n]) || 0)), S = raw.reduce((t, v) => t + v, 0); return S > 0 ? Object.fromEntries(parts.map((q, j) => [q.n, raw[j] / S])) : null; };
+      const defV = (q, cm, kk) => kk.reduce((t, k) => t + (C.mediaM[k] > 0 ? (cm[k] || 0) * q.m[k] / C.mediaM[k] : 0), 0);
+      const cellV = (q, ch, kk) => { const f = flat(ch); return f ? tot(ch.m, kk) * f[q.n] : defV(q, ch.m, kk); };
+      const setCell = (q, ch, v) => { const T = tot(ch.m, ALLK); if (T <= 0) return; const want = Math.min(1, Math.max(0, v / T)), cur = parts.map(x => ({ n: x.n, s: cellV(x, ch, ALLK) / T })), others = cur.filter(x => x.n !== q.n), os = others.reduce((t, x) => t + x.s, 0), vec = {};
+        vec[q.n] = want; others.forEach(x => { vec[x.n] = os > 0 ? x.s / os * (1 - want) : (1 - want) / others.length; });
+        edit(n2 => { n2.ox = n2.ox || {}; n2.ox[ch.key] = vec; }); };
+      const hasOX = Object.keys(OX).length > 0;
+      const mth = (t, right, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+      const usd0 = (v) => usd(v);
+      const tdN = (kids, st) => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap text-right', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, ...[].concat(kids));
+      const body = [];
+      parts.forEach((q, qi) => { let rowT = 0;
+        const cells = chs.map((ch, ci) => { const v = cellV(q, ch, ks); rowT += v;
+          return tdN(editable ? inp('ox_' + qi + '_' + ci, fmt.usd0(v), (x) => setCell(q, ch, x), 84, q.n + ' \u00b7 ' + ch.n + '. Type this office\u2019s dollars for the year; the other offices on this channel adjust so the channel still adds up') : usd0(v)); });
+        const leftCell = hasLeft ? (() => { const v = defV(q, C.left, ks); rowT += v; return tdN(usd0(v), { color: 'var(--text-muted)' }); })() : null;
+        const fixV = q.off && nOff > 0 ? tot(C.fee) / nOff : 0; rowT += fixV;
+        body.push(el('tr', { class: 'border-t', 'data-mkp-oxrow': q.n, style: { borderColor: 'var(--border)' } }, first(q.n, { fontWeight: '700' }), ...cells, leftCell, tdN(fixV ? usd0(fixV) : '\u2014', { color: 'var(--text-muted)' }), tdN(usd0(rowT), { fontWeight: '800' }))); });
+      body.push(el('tr', { class: 'border-t', style: { background: 'var(--card-2)', borderTop: '2px solid var(--border-2)' } }, first('All offices', { fontWeight: '800', background: 'var(--card-2)' }), ...chs.map(ch => tdN(usd0(tot(ch.m)), { fontWeight: '800' })), hasLeft ? tdN(usd0(tot(C.left)), { fontWeight: '800' }) : null, tdN(usd0(tot(C.fee)), { fontWeight: '800' }), tdN(usd0(tot(budgetM)), { fontWeight: '800' })));
+      const sel = el('select', { 'data-mp': 'oxM', class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._mkpOxM = e.target.value; mountApp(); } },
+        el('option', { value: 'y', selected: pick === 'y' }, 'Full year'), ...MON.map((m, k) => el('option', { value: String(k), selected: pick === String(k) }, m)));
+      const reset = canEdit && hasOX ? el('button', { type: 'button', 'data-mkp-oxreset': '1', class: 'rounded-lg border px-3 text-[11px] font-bold', style: { minHeight: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Clear what was typed and go back to each office\u2019s own share and flight calendar', onclick: () => edit(n2 => { delete n2.ox; }) }, 'Back to the offices\u2019 own split') : null;
+      return el('div', { 'data-mkp-oxmatrix': '1' },
+        el('div', { class: 'flex items-center flex-wrap', style: { gap: '8px', padding: '10px 16px' } }, sel, el('span', { class: 'flex-1' }), reset),
+        el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+          el('thead', {}, el('tr', {}, mth('Office'), ...chs.map(ch => mth(ch.n, true)), hasLeft ? mth(C.leftYear < 0 ? 'Over budget' : 'Left over', true) : null, mth('Fixed costs', true, 'Shared equally across the offices'), mth('Total', true))),
+          el('tbody', {}, ...body)))); }
     const rows = [];
     data.forEach(o => { rows.push(orow(_titleCaseWords ? _titleCaseWords(o.b) : o.b, o.m, { strong: true, band: true, key: o.b })); o.chs.forEach(r => rows.push(orow(r.c, r.m, { indent: true }))); });
     if (data.length) rows.push(orow('All offices', MON.map((_, k) => data.some(o => o.m[k] != null) ? data.reduce((t, o) => t + (o.m[k] || 0), 0) : null), { strong: true, band: true, key: 'all' }));
@@ -1728,7 +1755,7 @@ function mktgPlanView() {
     if (h3) { h3.style.cursor = 'pointer'; h3.title = open ? 'Hide this table' : 'Show this table'; h3.onclick = tog; }
     if (!open) while (card.children.length > 1) card.removeChild(card.lastChild);
     return card; };
-  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), C.offices.length ? fold(officeCard, 'off', false) : null /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(matrixCard, 'ox', false), fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
+  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), C.offices.length ? fold(officeCard, 'off', false) : null /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
   // ── Pulse (per Isaac, Dec 4): the ten-second read. Year to date: new revenue against the goal, marketing spend
   // against the plan, cost per job and acquisition cost against a guardrail typed here, then only what is off, worst
   // first. Cost per job = (marketing spend + wages + incentives) ÷ new sales; acquisition cost = the same dollars ÷ new
