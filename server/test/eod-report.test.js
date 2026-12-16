@@ -1,7 +1,7 @@
 // The end-of-day rep report (per Isaac, Nov 18) pinned with a small fixture. Run: npm test --workspace server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRepEod, renderEodBlocks, renderTeamBlocks, eodWindows, workDays, isWorkDay, goalFor, saleIso } from '../services/slack/functions/eodReport.js';
+import { buildRepEod, renderEodBlocks, renderTeamBlocks, eodWindows, workDays, isWorkDay, goalFor, saleIso, indicatorStats, indicatorTone, INDICATOR_BANDS, signedRowsFor } from '../services/slack/functions/eodReport.js';
 
 // Wed Nov 18 2026, 6:05pm Mountain (01:05Z Nov 19).
 const now = new Date('2026-11-19T01:05:00Z');
@@ -63,14 +63,48 @@ test('rep metrics: branch ids + name fallback, ACV and MY% exclusions, pace and 
   assert.equal(m.close_stale, null);
 });
 
-test('renders Slack blocks with the thresholds in the text', () => {
-  const m = buildRepEod({ prof, rosterRow: roster, rawSales, closeTv, renewalSources: null, now, cfg: { acv_min: 700, my_min: 60 } });
-  const s = renderEodBlocks(m, { acv_min: 700, my_min: 60 });
-  assert.ok(s.blocks.length >= 3);
-  const all = JSON.stringify(s.blocks);
-  assert.ok(/target \$700\+/.test(all));
-  assert.ok(/target 60%\+/.test(all));
-  assert.ok(/Close rate/.test(all));
-  const t = renderTeamBlocks([m], '2026-11-18');
-  assert.ok(/Drew Sauer/.test(JSON.stringify(t.blocks)));
+test('daily indicators: the seven scorecard indicators, renewals / one-time / Sentricon rules, signed from the sales table', () => {
+  const signedRows = [{ day: '2026-11-18', signed: true }, { day: '2026-11-18', signed: false }, { day: '2026-11-03', signed: true }];
+  const m = buildRepEod({ prof, rosterRow: roster, rawSales, closeTv, renewalSources: new Set(['Renewal - Outbound']), now, cfg: {}, signedRows });
+  const T = m.windows.today.ind, M = m.windows.month.ind;
+  assert.equal(T.n, 3);                                      // today: 2 by branch id + 1 by name, all new
+  assert.equal(M.n, 5);                                      // month: renewal out
+  assert.ok(Math.abs(T.acv - (631.57 * 2 + 851.57) / 3) < 0.01);
+  assert.equal(T.signedPct, 50);                             // 1 of 2 known today
+  assert.equal(M.signedPct, (2 / 3) * 100);
+  assert.equal(Math.round(M.recMix), 80);                    // 4 recurring of 5 new (the one-time is out of subs)
+  assert.ok(Math.abs(T.multiPct - 100 / 3) < 0.001);   // 1 multi of 3 (12, 18, 12)
+  assert.equal(indicatorStats([], null, []).acv, null);
+});
+
+test('indicator tone follows the scorecard bands (strict Rec mix, 100/100 lines)', () => {
+  const B = (k) => INDICATOR_BANDS.find(b => b.key === k);
+  assert.equal(indicatorTone(B('acv'), 700), 'green');
+  assert.equal(indicatorTone(B('acv'), 650), 'yellow');
+  assert.equal(indicatorTone(B('acv'), 599), 'red');
+  assert.equal(indicatorTone(B('recMix'), 90), 'yellow');    // strict: must be above 90
+  assert.equal(indicatorTone(B('recMix'), 91), 'green');
+  assert.equal(indicatorTone(B('signedPct'), 100), 'green');
+  assert.equal(indicatorTone(B('signedPct'), 99), 'red');
+  assert.equal(indicatorTone(B('acv'), null), null);
+});
+
+test('signedRowsFor keeps new sales only and renders blocks', () => {
+  const srcs = new Map([[1, 'Facebook'], [2, 'Renewal - Outbound'], [3, '6 Brothers']]);
+  const rows = [
+    { rep_id: 'p1', sold_date: '2026-11-18', crm_contract_state: 'signed', source_id: 1 },
+    { rep_id: 'p1', sold_date: '2026-11-18', crm_contract_state: 'none', source_id: 1 },
+    { rep_id: 'p1', sold_date: '2026-11-18', crm_contract_state: 'signed', source_id: 2 },   // renewal
+    { rep_id: 'p1', sold_date: '2026-11-18', crm_contract_state: 'signed', source_id: 3 },   // 6 Brothers
+    { rep_id: 'p1', sold_date: '2026-11-18', crm_contract_state: 'signed', source_id: 1, audit_status: 'cancelled' },
+    { rep_id: 'p1', sold_date: '2026-11-18', crm_contract_state: 'signed', source_id: 1, sale_kind: 'upsell' },
+    { rep_id: 'p2', sold_date: '2026-11-18', crm_contract_state: 'signed', source_id: 1 },
+    { rep_id: 'p1', sold_date: '2026-11-18', crm_contract_state: null, source_id: 1 },
+  ];
+  assert.equal(signedRowsFor(rows, 'p1', srcs, new Set(['Renewal - Outbound'])).length, 2);
+  const m = buildRepEod({ prof, rosterRow: roster, rawSales, closeTv, renewalSources: null, now, cfg: {}, signedRows: [] });
+  const all = JSON.stringify(renderEodBlocks(m).blocks);
+  for (const l of ['Avg initial', 'Avg recurring', 'ACV', 'Multi-year %', 'Rec mix', 'Signed agreement', 'Auto Pay %']) assert.ok(all.includes(l), l);
+  assert.ok(!/Close rate|target \$/.test(all));
+  assert.ok(/Drew Sauer/.test(JSON.stringify(renderTeamBlocks([m], '2026-11-18').blocks)));
 });

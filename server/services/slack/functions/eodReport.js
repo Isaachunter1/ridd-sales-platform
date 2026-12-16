@@ -24,10 +24,6 @@ import { localParts, BOARD_TZ } from '../../pay/functions/tvWindows.js';
 
 export const EOD_DEFAULTS = {
   enabled: false,
-  send_hour: 18,            // local hour (Mountain) the DMs go out; the job runs hourly and sends once a day
-  acv_min: 700,             // "ACV should be above $700" (per Isaac, Nov 18)
-  my_min: 60,               // "Multi-year % should be above 60%" (per Isaac, Nov 18)
-  include: { revenue: true, subs: true, pace: true, acv: true, my: true, close: true },
   channel_webhook: '',      // optional: a team roll-up to a channel as well
 };
 
@@ -49,6 +45,7 @@ function companyHolidays(year) {
   for (let d of list) { let k = isoOf(d); while (map[k]) { const nd = new Date(d); nd.setUTCDate(nd.getUTCDate() - (nd.getUTCDay() === 1 ? 3 : 1)); d = nd; k = isoOf(d); } map[k] = true; }
   return (holidayCache[year] = map);
 }
+export function isCompanyHoliday(iso) { const y = Number(String(iso).slice(0, 4)); return !!(companyHolidays(y)[iso] || companyHolidays(y + 1)[iso]); }
 export function isWorkDay(iso) {   // Office Staff rule: Mon–Fri, company holidays off
   const d = new Date(iso + 'T00:00:00Z'), w = d.getUTCDay();
   if (w === 0 || w === 6) return false;
@@ -119,13 +116,64 @@ export function goalFor(prof, win, todayIso) {
   return { annual, goal, total: inWin, done, left, sp: inWin ? done / inWin : 0 };
 }
 
+// ── Scorecard indicators (Dec 16 2026, per Isaac): the daily DM is the seven Indicators the scorecard scores, coloured by
+// the scorecard's own bands. BANDS are copied from app indicators.js SCORECARD_INDICATOR_BANDS (same lines as the TV board).
+export const INDICATOR_BANDS = [
+  { key: 'avgInitial', label: 'Avg initial',      red: 80,  green: 100, unit: '$' },
+  { key: 'avgMonthly', label: 'Avg recurring',    red: 60,  green: 70,  unit: '$' },
+  { key: 'acv',        label: 'ACV',              red: 600, green: 700, unit: '$' },
+  { key: 'multiPct',   label: 'Multi-year %',     red: 50,  green: 60,  unit: '%' },
+  { key: 'recMix',     label: 'Rec mix',          red: 80,  green: 90,  unit: '%', strict: true },
+  { key: 'signedPct',  label: 'Signed agreement', red: 100, green: 100, unit: '%' },
+  { key: 'autoPayPct', label: 'Auto Pay %',       red: 100, green: 100, unit: '%' },
+];
+export function indicatorTone(b, v) {   // same rule as scorecardIndicatorTone
+  if (v == null || !Number.isFinite(v)) return null;
+  if (b.strict ? v > b.green : v >= b.green) return 'green';
+  return v < b.red ? 'red' : 'yellow';
+}
+const isSixBrothers = (s) => /\b(6|six)\s*brothers\b/i.test(String((s && s.source) || ''));
+// rows = the rep's sales in the window; signedRows = [{ signed: bool }] for the same window (null when unknown).
+// Rules follow scorecardIndicatorStats: renewals and 6 Brothers out of every number; one-time services out of the plan averages.
+export function indicatorStats(rows, renewalSources, signedRows) {
+  const agentNR = (rows || []).filter(s => !isSixBrothers(s) && !isRenewal(s, renewalSources));
+  const subsNR = agentNR.filter(s => !isOneTime(s));
+  const mean = (xs, f) => xs.length ? xs.reduce((t, s) => t + (Number(f(s)) || 0), 0) / xs.length : null;
+  const my = subsNR.filter(s => !isSentricon(s));
+  const multi = my.filter(s => (Number(s.contract) || 0) >= 18).length, twelve = my.filter(s => Number(s.contract) === 12).length;
+  const sg = Array.isArray(signedRows) ? signedRows : [];
+  return {
+    n: agentNR.length,
+    avgInitial: mean(agentNR, s => s.initialPrice),
+    avgMonthly: mean(subsNR, s => (Number(s.recurring) || 0) / 12),
+    acv: mean(subsNR, s => s.contractValue),
+    multiPct: (multi + twelve) ? multi / (multi + twelve) * 100 : null,
+    recMix: agentNR.length ? subsNR.length / agentNR.length * 100 : null,
+    signedPct: sg.length ? sg.filter(x => x.signed).length / sg.length * 100 : null,
+    autoPayPct: agentNR.length ? agentNR.filter(s => s.autoPay && s.autoPay !== 'No').length / agentNR.length * 100 : null,
+  };
+}
+// The rep's signed-agreement rows from the app's sales table: new sales only (renewals, upsells, 6 Brothers and
+// cancelled / rejected rows out), one entry per sale with a known contract state.
+export function signedRowsFor(salesRows, profId, sourceNameById, renewalSources) {
+  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+  const out = [];
+  for (const r of salesRows || []) {
+    if (!r || r.rep_id !== profId || EXCL.has(r.audit_status) || r.sale_kind === 'upsell' || !r.crm_contract_state) continue;
+    const src = String(sourceNameById.get(r.source_id) || '');
+    if (isSixBrothers({ source: src }) || isRenewal({ source: src }, renewalSources)) continue;
+    out.push({ day: String(r.sold_date || '').slice(0, 10), signed: String(r.crm_contract_state) === 'signed' });
+  }
+  return out;
+}
+
 // One rep's numbers for every window + the verdicts the DM colors.
-export function buildRepEod({ prof, rosterRow, rawSales, closeTv, renewalSources, now, cfg }) {
+export function buildRepEod({ prof, rosterRow, rawSales, closeTv, renewalSources, now, cfg, signedRows }) {
   const C = Object.assign({}, EOD_DEFAULTS, cfg || {});
   const W = eodWindows(now);
   const todayIso = W.today.end;
   const mine = repSales(rawSales, prof, rosterRow).map(s => Object.assign({ _d: saleIso(s) }, s)).filter(s => s._d);
-  const out = { name: prof.full_name, date: todayIso, windows: {}, acv_min: Number(C.acv_min) || 700, my_min: Number(C.my_min) || 60, close_stale: null, close_pulled_at: closeTv && closeTv.pulled_at || null };
+  const out = { name: prof.full_name, date: todayIso, windows: {}, close_stale: null, close_pulled_at: closeTv && closeTv.pulled_at || null };
   const closeKey = String(prof.full_name || '').trim().toLowerCase();
   const closeAlias = closeTv && closeTv.aliases && closeTv.aliases[closeKey];
   for (const k of Object.keys(W)) {
@@ -148,7 +196,8 @@ export function buildRepEod({ prof, rosterRow, rawSales, closeTv, renewalSources
     let close = null;
     const blk = closeTv && closeTv.windows && closeTv.windows[win.id];
     if (blk) { const r = blk.reps && (blk.reps[closeKey] || (closeAlias ? blk.reps[String(closeAlias).toLowerCase()] : null)); if (r) close = { rate: r.rate == null ? null : r.rate * 100, sold: r.sold || 0, qualified: r.qualified || 0 }; }
-    out.windows[k] = { label: win.label, start: win.start, end: win.end, revenue: rev, subs: rows.length, renewals: renew.length, acv, acv_n: acvRows.length, my, my_n: multi + twelve, multi, pace, close };
+    const ind = indicatorStats(rows, renewalSources, (signedRows || []).filter(x => x.day >= win.start && x.day <= win.end));
+    out.windows[k] = { ind, label: win.label, start: win.start, end: win.end, revenue: rev, subs: rows.length, renewals: renew.length, acv, acv_n: acvRows.length, my, my_n: multi + twelve, multi, pace, close };
   }
   if (out.close_pulled_at) { const age = (now.getTime() - Date.parse(out.close_pulled_at)) / 3600000; out.close_stale = age > 6 ? Math.round(age) : null; }
   return out;
@@ -157,47 +206,37 @@ export function buildRepEod({ prof, rosterRow, rawSales, closeTv, renewalSources
 // ── Slack rendering ────────────────────────────────────────────────────────
 const usd = (v) => '$' + Math.round(Number(v) || 0).toLocaleString('en-US');
 const pct1 = (v) => v == null ? '—' : (Math.round(v * 10) / 10) + '%';
-const dot = (ok) => ok == null ? '▫️' : ok ? '🟢' : '🔴';
+const DOT = { green: '🟢', yellow: '🟡', red: '🔴' };
+const fmtInd = (b, v) => v == null ? '—' : b.unit === '$' ? usd(v) : pct1(v);
 
-export function renderEodBlocks(m, cfg) {
-  const C = Object.assign({}, EOD_DEFAULTS, cfg || {}); const inc = Object.assign({}, EOD_DEFAULTS.include, C.include || {});
-  const T = m.windows.today, first = (m.name || '').split(' ')[0] || 'there';
+// The daily DM: the seven scorecard indicators, today and month to date. The dot is the MONTH value against the scorecard band.
+export function renderEodBlocks(m) {
+  const T = m.windows.today, M = m.windows.month, first = (m.name || '').split(' ')[0] || 'there';
   const pretty = new Date(m.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
-  const head = T.subs ? `${first} — ${T.subs} sub${T.subs === 1 ? '' : 's'} · ${usd(T.revenue)} today` : `${first} — no sales landed today`;
-  const paceLine = (w) => {
-    const p = w.pace; if (!p) return `*${w.label}:* ${usd(w.revenue)} · ${w.subs} sub${w.subs === 1 ? '' : 's'} _(no goal set)_`;
-    const tail = p.status === 'start' ? `goal ${usd(p.goal)}` : `${p.status === 'ahead' ? '▲' : '▼'} ${usd(Math.abs(p.diff))} ${p.status === 'ahead' ? 'ahead of' : 'behind'} pace · ${Math.round(p.pct)}% of ${usd(p.goal)}`;
-    const need = p.left > 1 && p.need > 0 ? ` · ${usd(p.need)}/day needed, ${p.left} days left` : p.left === 1 && p.need > 0 && w.label !== 'Today' ? ` · ${usd(p.need)} to go` : '';
-    return `${dot(p.status === 'start' ? null : p.status === 'ahead')} *${w.label}:* ${usd(w.revenue)} · ${w.subs} sub${w.subs === 1 ? '' : 's'} · ${tail}${need}`;
-  };
-  const rows = [];
-  if (inc.pace || inc.revenue || inc.subs) rows.push(['today', 'week', 'month', 'year'].map(k => paceLine(m.windows[k])).join('\n'));
-  const q = [];
-  if (inc.acv) { const a = m.windows.month; q.push(`${dot(a.acv == null ? null : a.acv >= m.acv_min)} *ACV (month):* ${a.acv == null ? '—' : usd(a.acv)} · target ${usd(m.acv_min)}+` + (T.acv != null ? ` · today ${usd(T.acv)}` : '')); }
-  if (inc.my) { const a = m.windows.month; q.push(`${dot(a.my == null ? null : a.my >= m.my_min)} *Multi-year % (month):* ${pct1(a.my)} (${a.multi} of ${a.my_n}) · target ${m.my_min}%+` + (T.my != null ? ` · today ${pct1(T.my)}` : '')); }
-  if (inc.close) {
-    const a = m.windows.month, c = a.close;
-    q.push(c ? `${c.rate == null ? '▫️' : '📞'} *Close rate (month, Plaibook):* ${pct1(c.rate)} · ${c.sold} of ${c.qualified} qualified` + (T.close && T.close.qualified ? ` · today ${pct1(T.close.rate)} (${T.close.sold}/${T.close.qualified})` : '') + (m.close_stale ? ` _(Plaibook last pulled ${m.close_stale}h ago)_` : '') : '▫️ *Close rate:* no Plaibook seat found');
-  }
-  if (q.length) rows.push(q.join('\n'));
+  const head = T.ind.n ? `${first} — ${T.ind.n} new sale${T.ind.n === 1 ? '' : 's'} today` : `${first} — no new sales landed today`;
+  const lines = INDICATOR_BANDS.map(b => {
+    const tone = indicatorTone(b, M.ind[b.key]);
+    return `${tone ? DOT[tone] : '▫️'} *${b.label}*   ${fmtInd(b, T.ind[b.key])} today · ${fmtInd(b, M.ind[b.key])} month`;
+  });
   const blocks = [
     { type: 'header', text: { type: 'plain_text', text: head.slice(0, 150), emoji: true } },
-    { type: 'context', elements: [{ type: 'mrkdwn', text: `${pretty} · end-of-day report · all times Mountain` }] },
-    ...rows.map(t => ({ type: 'section', text: { type: 'mrkdwn', text: t } })),
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `${pretty} · your indicators · dot = this month against the scorecard bands · renewals left out · ${M.ind.n} new sale${M.ind.n === 1 ? '' : 's'} this month` }] },
+    { type: 'section', text: { type: 'mrkdwn', text: lines.join('\n') } },
   ];
-  const text = head + ' · ' + ['week', 'month', 'year'].map(k => `${m.windows[k].label} ${usd(m.windows[k].revenue)}`).join(' · ');
+  const text = head + ' · ' + ['acv', 'multiPct'].map(k => { const b = INDICATOR_BANDS.find(x => x.key === k); return `${b.label} ${fmtInd(b, M.ind[k])}`; }).join(' · ');
   return { blocks, text };
 }
 
-// Team roll-up for the optional channel post: one line per rep, sorted by today's revenue.
+// Team roll-up for the optional channel post: one line per rep (month indicators), most new sales today first.
 export function renderTeamBlocks(all, dateIso) {
   const pretty = new Date(dateIso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
-  const sorted = all.slice().sort((a, b) => b.windows.today.revenue - a.windows.today.revenue);
-  const tot = sorted.reduce((a, m) => ({ rev: a.rev + m.windows.today.revenue, n: a.n + m.windows.today.subs }), { rev: 0, n: 0 });
-  const line = (m) => { const t = m.windows.today, mo = m.windows.month; return `*${m.name}* — ${usd(t.revenue)} · ${t.subs} sub${t.subs === 1 ? '' : 's'}` + (mo.pace ? ` · month ${mo.pace.status === 'ahead' ? '▲' : mo.pace.status === 'behind' ? '▼' : '·'} ${Math.round(mo.pace.pct)}%` : '') + (mo.acv != null ? ` · ACV ${usd(mo.acv)}` : '') + (mo.my != null ? ` · MY ${pct1(mo.my)}` : ''); };
-  return { text: `End of day · ${pretty} · ${tot.n} subs · ${usd(tot.rev)}`, blocks: [
-    { type: 'header', text: { type: 'plain_text', text: `🌙 End of day — ${usd(tot.rev)} · ${tot.n} subs`, emoji: true } },
-    { type: 'context', elements: [{ type: 'mrkdwn', text: `${pretty} · Inside Sales & Loyalty · month = pace vs goal, ACV and multi-year month to date` }] },
+  const sorted = all.slice().sort((a, b) => b.windows.today.ind.n - a.windows.today.ind.n);
+  const tot = sorted.reduce((a, m) => a + m.windows.today.ind.n, 0);
+  const pick = ['acv', 'multiPct', 'avgInitial', 'avgMonthly'];
+  const line = (m) => { const M = m.windows.month.ind; return `*${m.name}* — ${m.windows.today.ind.n} new today · ` + pick.map(k => { const b = INDICATOR_BANDS.find(x => x.key === k); const t = indicatorTone(b, M[k]); return `${t ? DOT[t] : '▫️'} ${b.label} ${fmtInd(b, M[k])}`; }).join(' · '); };
+  return { text: `Daily indicators · ${pretty} · ${tot} new sales`, blocks: [
+    { type: 'header', text: { type: 'plain_text', text: `📊 Daily indicators — ${tot} new sale${tot === 1 ? '' : 's'}`, emoji: true } },
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `${pretty} · Inside Sales & Loyalty · month to date against the scorecard bands` }] },
     { type: 'section', text: { type: 'mrkdwn', text: sorted.map(line).join('\n') || '_No sellers with a Slack ID._' } },
   ] };
 }

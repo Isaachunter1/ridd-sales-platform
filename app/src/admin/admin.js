@@ -237,7 +237,7 @@ function viewAdmin() {
       ['marketing', 'Marketing & lead sources', 'Sources, paid channels, ad accounts, GoHighLevel, targets'],
     ] },
     { label: 'System', items: [
-      ['slack',     'Notifications',        'Slack & the end-of-day rep report'],
+      ['slack',     'Notifications',        'Slack & the daily indicators DM'],
       ['data',      'Connections',          'FieldRoutes, data health, setup'],
       ['usage',     'Usage',                'Who uses the app'],
     ] },

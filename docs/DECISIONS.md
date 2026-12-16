@@ -4117,3 +4117,11 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 - Deleted-account rules grouped under one heading; the never-started days box shows only while that rule is on.
 - Definitions now sits behind the (i) next to the page title with How reporting works. The read-only Excluded teams line and the Nightly FieldRoutes deleted-customer card are off the page (nightly check stays off; code dormant; team exclusions still set in Settings → Teams).
 - Nothing saved changes: same settings keys and values.
+
+## 2026-12-16 — Slack: daily indicators DM at shift end
+- The end-of-day rep report is now **Daily indicators**: each Inside Sales / Loyalty rep with a Slack ID gets the seven scorecard indicators (Avg initial, Avg recurring, ACV, Multi-year %, Rec mix, Signed agreement, Auto Pay %), today and month to date. Dots are the MONTH value against the scorecard's own bands (copied from `SCORECARD_INDICATOR_BANDS`, same strict Rec-mix rule).
+- Send time = the end of the rep's shift on the Calendar (`calendar_store.data.shifts`, Mountain, latest shift end that day). No shift that day, or a company holiday not marked `holiday_ok` = no DM. The job still runs hourly, so a DM lands within the hour after shift end. Who was sent today is kept in `eod_report_state.sent_ids`.
+- Retired settings: ACV target, Multi-year target, the six Include boxes, the Sends-at hour. Revenue, pace and close rate leave the DM (still on the Revenue Pacer and scorecard). Stored `eod_report` keys are ignored, not deleted.
+- Numbers come from the indicators payload's `rawSales` (same pool as the TV board), with the scorecard's rules: renewals and 6 Brothers out of every number, one-time services out of the plan averages. **Known difference from the scorecard**: the scorecard works from the app's sales rows (and drops cancelled / NSF / rejected audit statuses and upsells), the DM from rawSales, so a rep's figure can differ slightly. Signed agreement is read from the `sales` table (`crm_contract_state`, by sold_date, same exclusions) and shows a dash if that read fails.
+- Team roll-up posts once a day, after the last rep with a shift has been sent (or on a manual send to everyone).
+- Not tested against live data (no Supabase/Slack access here); Preview is the check.
