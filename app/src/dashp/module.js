@@ -106,11 +106,14 @@ function dashpView() {
     S.tab === 'office' ? salesSection(false) : null);
 }
 
+// Office reps do not see the Commissions tab for now (per Isaac, Dec 16 2026: "hide commissions from reps ... until we get it in a better
+// spot"). Flip to true to bring their own-pay view back. Admins, developers and auditors are unchanged.
+const DASHP_OFFICE_REPS_SEE_COMMISSIONS = false;
 registerRiddModule({
   id: 'dashp',                 // the view key and the URL hash (#dashp)
   label: 'Commissions',
   title: 'COMMISSIONS',
   icon: () => (typeof svg === 'function' ? svg('<path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>') : el('span', {}, '$')),
-  canView: () => { const r = state.profile && state.profile.role; return isAdminRole(r) || isDeveloperRole(r) || r === 'auditor' || (typeof dashpOfficeIsRep === 'function' && dashpOfficeIsRep(state.profile)); },   // office reps: their own pay (+ their sales, folded under it); auditors: the audit queue (per Isaac, Nov 18 / 23)
+  canView: () => { const r = state.profile && state.profile.role; return isAdminRole(r) || isDeveloperRole(r) || r === 'auditor' || (DASHP_OFFICE_REPS_SEE_COMMISSIONS && typeof dashpOfficeIsRep === 'function' && dashpOfficeIsRep(state.profile)); },   // office reps: their own pay (+ their sales, folded under it); auditors: the audit queue (per Isaac, Nov 18 / 23)
   render: () => dashpView(),
 });

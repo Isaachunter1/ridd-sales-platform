@@ -4263,3 +4263,6 @@ Per Isaac. The strip always reads the selected month (defaults to the current mo
 
 ## 2026-12-16 — Media calendar tiles: "It buys" replaced by Projected new revenue and Projected bookings
 Per Isaac. Bookings = the plan's per-channel bookings from spend plus organic (last 12 months moved by the growth typed, spread by the seasonal curve) in the selected month; revenue = bookings from spend x contract value + organic. Sub-lines compare to the month's goal and bookings needed. Display only.
+
+## 2026-12-16 — Commissions tab hidden from office reps for now
+Per Isaac. The top-level Commissions tab (`dashp` module `canView`) no longer opens for Inside Sales / Loyalty reps; admins, developers and auditors are unchanged. One switch, `DASHP_OFFICE_REPS_SEE_COMMISSIONS` in `app/src/dashp/module.js`, brings it back. Sales Reps (D2D) and technicians never had this tab. No pay calculation touched. Note this is a code switch, not a Permissions toggle, because the tab has no permission key today.
