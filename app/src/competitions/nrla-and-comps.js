@@ -13,6 +13,108 @@ const COMP_2026_WINDOWS = {
 };
 const COMP_ONE_OFFS = new Set(['mystery_box', 'avg_pest_initial', 'koth']);   // KOTH (biggest days of the summer) is a one-off too (per Isaac)
 
+// ┌─ Frozen competitions (per Isaac, Dec 16 2026) ──────────────────────────────────────────────────────────────────
+// │ "we need to freeze competitions and stop letting them update once the trailing period has ended for accounts to be
+// │  serviced. Accounts change over time, cancel, upgrade, downgrade, upsell, etc and we have to lock them in and
+// │  snapshot ALL competitions and keep that record."
+// │ A competition run is frozen once its end date plus its service window has passed. The sales that fell inside the run
+// │ are written once to public.competition_snapshots (db/migrations/20261216_competition_snapshots.sql); from then on
+// │ every board for that competition reads those saved sales, not the live ones, so a later cancel or upgrade cannot
+// │ move a result. The runs come from Settings → Competitions (each scheduled competition's dates). The window is
+// │ COMP_SERVICE_DAYS unless a competition's schedule sets its own `serviceDays`. Until the migration is run this does
+// │ nothing and every board stays live. Only an admin session writes a snapshot, one insert per run, never an update.
+// └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const COMP_SERVICE_DAYS = 14;
+const _cfIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function compServiceDays(id) {
+  const c = (typeof compScheduleStore === 'function' ? compScheduleStore() : {})[id];
+  const n = c && c.serviceDays !== '' && c.serviceDays != null ? Number(c.serviceDays) : NaN;
+  return n >= 0 ? n : COMP_SERVICE_DAYS;
+}
+// Every run of a competition that has dates: its schedule (each occurrence) and the window the board itself scores,
+// when that is different. Each is { key, start, end, freezeOn } (Dates at local midnight).
+function compRuns(id) {
+  const out = [], seen = new Set(), day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const add = (tag, st, en) => { if (!st || !en || isNaN(st) || isNaN(en)) return; const a = day0(st), b = day0(en), w = _cfIso(a) + '>' + _cfIso(b); if (seen.has(w)) return; seen.add(w);
+    const f = new Date(b); f.setDate(f.getDate() + compServiceDays(id) + 1);
+    out.push({ key: id + ':' + tag + _cfIso(a), start: a, end: b, freezeOn: f }); };
+  try { const cfg = (typeof compScheduleStore === 'function' ? compScheduleStore() : {})[id];
+    if (cfg && cfg.start && typeof compOccurrences === 'function') compOccurrences(cfg).forEach(o => add('', o.start, o.end)); } catch (e) { /* no schedule */ }
+  try { const c = (typeof getIndicatorCompetitions === 'function' ? getIndicatorCompetitions() : []).find(x => x.id === id);
+    const m = (v) => { const q = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return q ? new Date(Number(q[1]), Number(q[2]) - 1, Number(q[3])) : null; };
+    if (c && m(c.start) && m(c.end)) add('', m(c.start), m(c.end)); } catch (e) { /* no board window */ }
+  return out;
+}
+async function _cfPack(obj) {   // JSON → gzip → base64 (a season of sales is large; this keeps a row small)
+  const bytes = await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  let bin = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function _cfUnpack(b64) {
+  const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+const _cfOk = () => !((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase || typeof CompressionStream === 'undefined' || typeof DecompressionStream === 'undefined');
+// Which runs already have a record (one light query per session; a missing table = nothing is frozen and nothing breaks).
+function compSnapLoadIndex() {
+  if (state._compSnapIdx || !_cfOk()) return;
+  const ix = state._compSnapIdx = { loaded: false, off: false, keys: {} };
+  Promise.resolve(supabase.from('competition_snapshots').select('id,competition_key,period_start,period_end,frozen_at').order('frozen_at', { ascending: true }))
+    .then(({ data, error }) => { if (error) { ix.off = true; return; }
+      for (const r of (data || [])) ix.keys[r.competition_key] = r;   // a later correction row replaces the first
+      ix.loaded = true; if (state.view === 'nrla' || state.view === 'competitions') mountApp(); })
+    .catch(() => { ix.off = true; });
+}
+function compSnapSalesLoad(key, id) {
+  state._compSnapSales = state._compSnapSales || {}; state._compSnapBusy = state._compSnapBusy || {};
+  if (state._compSnapSales[key] || state._compSnapBusy[key]) return; state._compSnapBusy[key] = true;
+  Promise.resolve(supabase.from('competition_snapshots').select('counted_sales').eq('id', id).single())
+    .then(async ({ data, error }) => { if (error || !data) { state._compSnapBusy[key] = false; return; }
+      const cs = data.counted_sales; const arr = Array.isArray(cs) ? cs : (cs && cs.gz ? await _cfUnpack(cs.gz) : []);
+      state._compSnapSales[key] = arr; if (state.view === 'nrla' || state.view === 'competitions') mountApp(); })
+    .catch(() => { state._compSnapBusy[key] = false; });
+}
+// The sales a competition's boards should read: live everywhere except inside its frozen runs, where the saved ones stand in.
+function compFrozenRaw(raw, id) {
+  const ix = state._compSnapIdx; if (!ix || !ix.loaded || ix.off) return raw;
+  let out = raw;
+  for (const r of compRuns(id)) { const row = ix.keys[r.key]; if (!row) continue;
+    const fz = (state._compSnapSales || {})[r.key]; if (!fz) { compSnapSalesLoad(r.key, row.id); continue; }
+    const lo = _cfIso(r.start), hi = _cfIso(r.end);
+    out = out.filter(x => { const d = typeof _parseIndicatorDay === 'function' ? _parseIndicatorDay(x) : null; if (!d || isNaN(d)) return true; const k = _cfIso(d); return k < lo || k > hi; }).concat(fz); }
+  return out;
+}
+function compFrozenNote(id) {   // "Frozen Dec 16" for the run being shown, or null
+  const ix = state._compSnapIdx; if (!ix || !ix.loaded || ix.off) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const runs = compRuns(id).filter(r => ix.keys[r.key]).sort((a, b) => b.start - a.start);
+  const r = runs.find(x => x.start <= today) || runs[0]; return r ? { on: String(ix.keys[r.key].frozen_at || '').slice(0, 10), start: r.start, end: r.end } : null;
+}
+// Admin session: write the record of every run whose window has closed and has none yet (once a day's worth per open).
+async function compFreezeDue(raw) {
+  const ix = state._compSnapIdx; if (!ix || !ix.loaded || ix.off || state._compFreezing || !_cfOk() || !isAdminRole(state.profile && state.profile.role) || !raw || !raw.length) return;
+  state._compFreezing = true;
+  try {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const ids = new Set(Object.keys(compScheduleStore())); (getIndicatorCompetitions() || []).forEach(c => ids.add(c.id));
+    const names = {}; (typeof compScheduleList === 'function' ? compScheduleList() : []).forEach(c => { names[c.id] = c.name; });
+    let wrote = 0;
+    for (const id of ids) for (const r of compRuns(id)) {
+      if (r.freezeOn > today || ix.keys[r.key] || (state._compFreezeSkip || {})[r.key]) continue;
+      const lo = _cfIso(r.start), hi = _cfIso(r.end);
+      const sales = raw.filter(x => { const d = typeof _parseIndicatorDay === 'function' ? _parseIndicatorDay(x) : null; if (!d || isNaN(d)) return false; const k = _cfIso(d); return k >= lo && k <= hi; });
+      if (!sales.length) { (state._compFreezeSkip = state._compFreezeSkip || {})[r.key] = 1; continue; }   // nothing to keep (the data may not reach back that far): leave it live
+      const row = { competition_key: r.key, competition_name: names[id] || id, period_start: lo, period_end: hi, service_window_days: compServiceDays(id), frozen_by: state.profile.id,
+        counted_sales: { gz: await _cfPack(sales), n: sales.length },
+        rules: { schedule: (compScheduleStore() || {})[id] || null, note: 'sales as they stood when frozen; rosters and rules are not part of this record' } };
+      const { data, error } = await supabase.from('competition_snapshots').insert(row).select('id,competition_key,period_start,period_end,frozen_at').single();
+      if (error) { console.warn('[comps] freeze failed', r.key, error.message); continue; }
+      ix.keys[r.key] = data; state._compSnapSales = state._compSnapSales || {}; state._compSnapSales[r.key] = sales; wrote++;
+    }
+    if (wrote) { toast(wrote + ' competition' + (wrote === 1 ? '' : 's') + ' frozen: results no longer change', 'success'); mountApp(); }
+  } catch (e) { console.warn('[comps] freeze', e); } finally { state._compFreezing = false; }
+}
+
 // ── Shared by the Competitions landing page and each competition's own page (per Isaac, Dec 9 2026) ──
 // A competition's poster colour: by its place on the season calendar; off-calendar ones are charcoal.
 const COMP_POSTER_PAL = ['#8B5E3C', '#1D5FB8', '#B3202A', '#566579', '#C47A14', '#1E6B45', '#5B3F9E', '#2F4858', '#7A3B2E', '#3F5B2A'];
@@ -3834,7 +3936,8 @@ function _viewNrlaPublicPage() {
     for (const [id, win] of Object.entries(COMP_2026_WINDOWS)) { if (!sc[id] || !sc[id].start) { sc[id] = Object.assign({}, sc[id] || {}, { start: win[0], end: win[1], repeat: 'none' }); seeded++; } }
     if (seeded && typeof compScheduleSave === 'function') compScheduleSave();
   }
-  const raw = state._indicatorRawSales || [];
+  let raw = state._indicatorRawSales || [];
+  compSnapLoadIndex(); compFreezeDue(state._indicatorRawSales || []);   // frozen competitions: see above
   // Self-heal a stale dataset: if what we're holding is >3h old, force one
   // cloud check on open (the regular 10-min poll takes it from there).
   if (state.indicatorsUploadedAt && !state._nrlaStaleRepull
@@ -4051,7 +4154,9 @@ function _viewNrlaPublicPage() {
   if (!comps.some(c => c.id === selId)) selId = comps[0].id;
   const sel = comps.find(c => c.id === selId);
   if (sel.id !== 'mystery_box' && getActiveCompId() !== sel.id) state._indicatorActiveCompId = sel.id;
+  raw = compFrozenRaw(raw, sel.id);   // a closed competition reads its saved sales, not today's
   if (!_embed) wrap.append(compPageHero(sel.id, sel.name, comps.indexOf(sel)));   // the same band every competition page opens with (per Isaac, Dec 9)
+  { const _fz = compFrozenNote(sel.id); if (_fz && !_embed) wrap.append(el('div', { 'data-comp-frozen': sel.id, class: 'text-[11px] font-semibold', style: { color: 'var(--text-muted)' }, title: 'Its sales were saved on ' + _fz.on + ', after the window for accounts to be serviced closed. Later cancels and upgrades do not change this result.' }, '\ud83d\udd12 Frozen ' + new Date(_fz.on + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' \u00b7 results no longer change')); }
   // (Comp switcher pill bar retired — per Isaac; the landing page's
   // dropdown is the one place to pick a competition. Admins star the
   // default there too.)
