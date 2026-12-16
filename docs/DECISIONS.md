@@ -4189,3 +4189,6 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Media Plan: Reps needed table hidden
 - The Reps needed card (including the plan-vs-actual rows added earlier today) is no longer shown on Projections, per Isaac ("get rid of the reps needed table for now"). Its code and the inputs it held (sales per rep, reps to staff, ramp) are untouched, so nothing saved is lost; one line in `marketing-plan.js` shows it again. The Wages and Incentives cards are unchanged. Anything that read "Reps needed" for pay or goals is not affected: the card only displayed figures.
+
+## 2026-12-16 — Media calendar: the month header follows the page again
+- The months header of each Media Plan table is moved down the page by however far the pinned bars at the top cover (`_mkpHeadFollow`). It read only the single topmost element at the top of the screen; with an empty element sitting there it found no pinned bars, measured 0, and the months slid up behind the title bar and tabs (checked on the live page: the bars end at 157px, the header was parked at 1px). It now reads the whole stack of elements at a few points, so the header lands just under the last pinned bar. Nothing else on the page changed.

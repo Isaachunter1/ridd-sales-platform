@@ -553,10 +553,18 @@ function _mkpHeadFollow() {
   if (typeof window === 'undefined' || window._mkpHeadFollowOn) return; window._mkpHeadFollowOn = true;
   let off = 0, at = 0;
   const pinned = () => { const now = Date.now(); if (now - at < 1500) return off; at = now; let b = 0;
-    // Walk down from the top of the screen: whatever sits there and is pinned (sticky or fixed) pushes the line down.
-    for (let k = 0; k < 5; k++) { let n = document.elementFromPoint(window.innerWidth / 2, b + 3), hit = null;
-      for (; n && n !== document.body; n = n.parentElement) { if (n.hasAttribute('data-mkp-cal')) { hit = null; break; } const p = getComputedStyle(n).position; if (p === 'sticky' || p === 'fixed') hit = n; }
-      if (!hit || hit.closest('.modal-overlay')) break; const r = hit.getBoundingClientRect(); if (r.bottom <= b + 1 || r.bottom > window.innerHeight * 0.5) break; b = r.bottom; }
+    // Walk down from the top of the screen: whatever sits there and is pinned (sticky or fixed) and starts where the last
+    // one ended pushes the line down. Several points are tried at each step (Dec 16 2026): a zero-height wrapper sitting at
+    // the very top used to answer for the first point, so the pinned bars were missed and the months slid under them.
+    for (let k = 0; k < 6; k++) { let best = null;
+      for (const dy of [3, 20, 46]) {
+        for (const e0 of document.elementsFromPoint(window.innerWidth / 2, b + dy)) {   // the whole stack, so an empty overlay on top cannot hide the bars
+          let cand = null;
+          for (let n = e0; n && n !== document.body; n = n.parentElement) { if (n.hasAttribute('data-mkp-cal')) { cand = null; break; } const p = getComputedStyle(n).position; if (p === 'sticky' || p === 'fixed') cand = n; }
+          if (!cand || cand.closest('.modal-overlay')) continue;
+          const r = cand.getBoundingClientRect();
+          if (r.top <= b + 6 && r.bottom > b + 1 && r.bottom <= window.innerHeight * 0.5 && (!best || r.bottom > best)) best = r.bottom; } }
+      if (!best || best <= b + 1) break; b = best; }
     off = b; return off; };
   const run = () => { const top = pinned();
     document.querySelectorAll('[data-mkp-cal] table').forEach(t => { const h = t.tHead; if (!h) return; const r = t.getBoundingClientRect(), d = top - r.top, room = r.height - h.offsetHeight - 30;
