@@ -1320,8 +1320,8 @@ function mktgPlanView() {
       seg([['chain', 'Channels'], ['month', 'By month']], bView, (k) => { state._mkpBuysView = k; }, 'data-mkp-buystog'),
       bView === 'month' ? seg([['leads', 'Leads'], ['jobs', 'Jobs'], ['rev', 'New revenue']], bMetric, (k) => { state._mkpBuysMetric = k; }, 'data-mkp-buysmetric') : null,
       el('span', {}, int(sum(C.buys)) + ' of ' + int(sum(leadsBuy)) + ' leads needed'));
-    if (bView === 'month' && !PHP) return block('What the spend buys · ' + year, '', right,
-      cTable([th('Channel'), th('Cost', true, 'The cost per lead (or per job) each channel is read at. Type it here.'), th(String(year), true), th('ROAS', true, 'Revenue the channel should produce ÷ its spend')], rowsB, [176, 106, 90, 60]));
+    if (bView === 'month' && !PHP) return block('Returns · ' + year, '', right,
+      cTable([th('Channel'), th('Cost', true, 'The cost per lead (or per job) each channel is read at. Type it here.'), th(String(year), true), th('ROAS', true, 'Revenue the channel should produce ÷ its spend')], rowsB, [176, 106, 90, 60], 2));
     const cpjT = acv > 0 && roas > 0 ? acv / roas : null, toneCpj = (v) => v == null || cpjT == null ? undefined : v <= cpjT ? '#5F6C5B' : v <= cpjT * 1.25 ? '#A9441F' : '#DC2626';
     const list = ents.map(e => { const bud = sum(e.m), leads = e.per === 'lead' && e.q ? sum(e.q) : null, jobs = e.jobsM ? sum(e.jobsM) : null;
       return Object.assign({}, e, { bud, leads, jobs, cpj: jobs > 0 ? bud / jobs : null, rev: jobs != null ? jobs * acv : null, rv: jobs > 0 && bud > 0 ? jobs * acv / bud : null }); })
@@ -1374,7 +1374,7 @@ function mktgPlanView() {
     const footB = el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } }, el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'All channels'), btd(usd(sum(list.map(x => x.bud))), { fontWeight: '800' }), btd(leadsT > 0 ? usd(leadSpend / leadsT) : '—', { fontWeight: '800' }), btd(int(leadsT), { fontWeight: '800' }), btd(blend != null ? pct(blend, 1) : '—', { fontWeight: '800' }),
       btd(int(jobsPaid), { fontWeight: '800' }), btd(jobsPaid > 0 ? usd(paidBud / jobsPaid) : '—', { fontWeight: '800' }), btd(usd(sum(revBuys)), { fontWeight: '800' }), btd(rbar(paidBud > 0 ? jobsPaid * acv / paidBud : null, true)));
     const noCost = C.noCpl.length ? el('div', { class: 'px-4 py-2 text-[10px]', style: { color: '#A9441F', borderTop: '1px solid var(--border)' } }, 'Not counted, no cost: ' + C.noCpl.join(', ')) : null;
-    return block('What the spend buys · ' + year, '', right, el('div', { 'data-mkp-buyschain': '1' }, tilesB,
+    return block('Returns · ' + year, '', right, el('div', { 'data-mkp-buyschain': '1' }, tilesB,
       el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '1040px' } },
         el('thead', {}, el('tr', {}, bth('Channel'), bth('Budget', 'The year’s dollars, from the Media calendar'), bth('Cost / lead', 'What a lead costs on this channel (or a job, for channels paid per job). Type it here'), bth('Leads', 'Budget ÷ cost per lead'), bth('Lead → Booked', 'Share of this channel’s leads that book (initial scheduled or done)'), bth('Jobs', 'Leads × the Lead → Booked rate'), bth('Cost / job', 'Budget ÷ jobs. Lowest first'), bth('New revenue', 'Jobs × the plan’s contract value of ' + usd(acv)), bth('ROAS · line = ' + roas.toFixed(2) + 'x', 'New revenue ÷ budget, against the plan’s target'))),
         el('tbody', {}, ...cRows, footB))), noCost)); })();

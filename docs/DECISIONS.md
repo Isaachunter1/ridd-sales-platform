@@ -4251,3 +4251,6 @@ Per Isaac: the two rows keep their bold text but lose the shaded band and heavy 
 
 ## 2026-12-16 — Media calendar tiles: Actual dark, Projected light; seasonal curve is a thin full-width strip
 Per Isaac: the Actual spend tile is the dark one and Projected marketing spend is white. The seasonal curve is no longer a small card beside the tiles; it is a thin full-width bell curve above them with a month button row under it (selected month shaded; Whole year button kept). Display only.
+
+## 2026-12-16 — "What the spend buys" renamed "Returns"; its By month year column moved right
+Per Isaac: the card title is now "Returns · <year>" (both Channels and By month views), and in By month the year column sits after December like the Media calendar (`cTable(..., 2)`). Numbers unchanged.
