@@ -4072,3 +4072,6 @@ Per Isaac: Left to spend already sits under the variable costs table. The card's
 
 ## 2026-12-16 — A November review logged in December from November's row stays on November's row
 Jackson logged November reviews and their meeting dates from the November row in December, and the row still read not done: `reviewBoardMonth` filed any November-period review under December by the day it was typed in, while the date boxes sat on November's scorecards. It now goes by the review's own meeting date (November's row stamps November 1, December's row stamps today), so each row's write-up and date box belong to the same month. Nothing else about Done changed (write-up and meeting date both from December on; November and earlier by write-up alone).
+
+## 2026-12-16 — Seasonal curve card: "New-revenue goal" row renamed "New revenue"
+Label only, desktop and phone; the figures are unchanged.
