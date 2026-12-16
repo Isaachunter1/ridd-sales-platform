@@ -4266,3 +4266,6 @@ Per Isaac. Bookings = the plan's per-channel bookings from spend plus organic (l
 
 ## 2026-12-16 — Commissions tab hidden from office reps for now
 Per Isaac. The top-level Commissions tab (`dashp` module `canView`) no longer opens for Inside Sales / Loyalty reps; admins, developers and auditors are unchanged. One switch, `DASHP_OFFICE_REPS_SEE_COMMISSIONS` in `app/src/dashp/module.js`, brings it back. Sales Reps (D2D) and technicians never had this tab. No pay calculation touched. Note this is a code switch, not a Permissions toggle, because the tab has no permission key today.
+
+## 2026-12-16 — Pulse box on the Media Plan tab folded into the Media calendar
+Per Isaac (the Dashboard sub-tab stays; it was the Pulse box on the Media Plan tab he meant). On desktop the separate "Pulse" card is gone. Its figures now ride on the tiles above the calendar for the month picked on the seasonal curve: Projected new revenue and Projected bookings carry the actual under the plan, and ROAS and CAC % / cost per job (plan = goal and budget, actual = FieldRoutes revenue and sales over QuickBooks spend plus wages and incentives) replace Blended cost / job. Phones keep the Pulse card.

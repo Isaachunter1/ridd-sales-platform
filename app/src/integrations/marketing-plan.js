@@ -1181,6 +1181,15 @@ function mktgPlanView() {
     const _aM = actOf(paidKeys, false), _aF = actOf([agencyCh], false), _ks = wholeYear ? MON.map((_, k) => k) : [i];
     const actHas = started && !spendOff && _ks.some(k => _aM[k] != null || _aF[k] != null);
     const actSpend = _ks.reduce((t, k) => t + (_aM[k] || 0) + (_aF[k] || 0), 0), planTo = _ks.reduce((t, k) => t + (C.total[k] || 0) * (part[k] || 0), 0);
+    // The Pulse box's figures, now here (per Isaac, Dec 16 2026: the Pulse table folds into the media calendar): each tile's plan for the
+    // months shown with the actual under it once the year has started.
+    const _dA = (f) => _ks.reduce((t, k) => t + ((Ds[k] && Ds[k][f]) || 0), 0), actOn = started && _ks.some(k => Ds[k]);
+    const aRev = _dA('cv'), aJobs = _dA('svc'), aLab = _dA('labor'), aSp = _ks.reduce((t, k) => t + (Ds[k] && Ds[k].hasSpend ? (Ds[k].spend || 0) : 0), 0), aSpOn = _ks.some(k => Ds[k] && Ds[k].hasSpend);
+    const labP = C.lab && Array.isArray(C.lab.laborP) ? pick(C.lab.laborP) : 0;
+    const roasP = bud > 0 && goal > 0 ? goal / bud : null, roasA = actOn && aSpOn && aSp > 0 && aRev > 0 ? aRev / aSp : null;
+    const cacP = goal > 0 && bud + labP > 0 ? (bud + labP) / goal : null, cpjP = goal > 0 && acv > 0 && bud + labP > 0 ? (bud + labP) / (goal / acv) : null;
+    const cacA = actOn && aRev > 0 && aSp + aLab > 0 ? (aSp + aLab) / aRev : null, cpjA = actOn && aJobs > 0 && aSp + aLab > 0 ? (aSp + aLab) / aJobs : null;
+    const withA = (base, txt) => actOn ? (base ? base + ' \u00b7 ' : '') + 'Actual ' + txt : base;
     const colOf = (cpj) => cpj == null || _cpjTarget == null ? undefined : cpj <= _cpjTarget ? '#5F6C5B' : cpj <= _cpjTarget * 1.25 ? '#A9441F' : '#DC2626';
     const tileB = (label, val, sub2, dark, color) => el('div', { 'data-mkp-tile': label, style: { flex: '1 1 140px', minWidth: '0', borderRadius: 'var(--r-ctl)', padding: '12px 14px', background: dark ? 'var(--text)' : 'var(--card)', color: dark ? 'var(--bg, #fff)' : 'var(--text)', border: '1px solid ' + (dark ? 'var(--text)' : 'var(--border)') } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { opacity: dark ? '.75' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, label),
@@ -1204,9 +1213,10 @@ function mktgPlanView() {
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
       tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
       tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? usd(planTo) + ' projected to date' : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), true, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#FFB4A2' : undefined),
-      tileB('Projected new revenue', projRev > 0 ? usd(projRev) : '\u2014', goal > 0 ? (projRev >= goal ? usd(projRev - goal) + ' over the ' + usd(goal) + ' goal' : usd(goal - projRev) + ' short of the ' + usd(goal) + ' goal') : '', false, goal > 0 && projRev < goal - 0.5 ? '#DC2626' : undefined),
-      tileB('Projected bookings', projBk > 0 ? int(projBk) : '\u2014', needBk > 0 ? int(needBk) + ' needed for the goal' : '', false, needBk > 0 && projBk < needBk - 0.5 ? '#DC2626' : undefined),
-      tileB('Blended cost / job', blended != null ? usd(blended) : '\u2014', _cpjTarget != null ? 'target ' + usd(_cpjTarget) : '', false, colOf(blended))); })();
+      tileB('Projected new revenue', projRev > 0 ? usd(projRev) : '\u2014', withA(goal > 0 ? (projRev >= goal ? usd(projRev - goal) + ' over the ' + usd(goal) + ' goal' : usd(goal - projRev) + ' short of the ' + usd(goal) + ' goal') : '', usd(aRev)), false, goal > 0 && projRev < goal - 0.5 ? '#DC2626' : undefined),
+      tileB('Projected bookings', projBk > 0 ? int(projBk) : '\u2014', withA(needBk > 0 ? int(needBk) + ' needed for the goal' : '', int(aJobs)), false, needBk > 0 && projBk < needBk - 0.5 ? '#DC2626' : undefined),
+      tileB('ROAS', roasP != null ? roasP.toFixed(2) + 'x' : '\u2014', withA('goal \u00f7 marketing budget', roasA != null ? roasA.toFixed(2) + 'x' : '\u2014'), false, roasA != null && roasP != null && roasA < roasP ? '#A9441F' : undefined),
+      tileB('CAC % \u00b7 cost per job', (cacP != null ? pct(cacP, 1) : '\u2014') + ' \u00b7 ' + (cpjP != null ? usd(cpjP) : '\u2014'), withA('marketing + wages & incentives', (cacA != null ? pct(cacA, 1) : '\u2014') + ' \u00b7 ' + (cpjA != null ? usd(cpjA) : '\u2014')), false, cacA != null && cacP != null && cacA > cacP ? '#A9441F' : undefined)); })();
   const _calWrap = (tbl) => el('div', {}, topCards, tbl);
   const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || _calWrap(officeTbl || cTable(heads.filter((_, k) => k !== 1 && k !== 3), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));   // the Rank column is gone too (per Isaac, Dec 16 2026: "this is the rank column on the media calendar we can get rid of"); the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
@@ -1871,6 +1881,6 @@ function mktgPlanView() {
       canEdit ? el('button', { type: 'button', 'data-mkp-levedit': '1', 'aria-expanded': String(phLevOpen), style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)', flexShrink: '0', minHeight: '28px' }, onclick: () => { state._mkpPhLevers = !phLevOpen; mountApp(); } }, phLevOpen ? 'Done' : 'Edit ▸') : null);
     if (lr) { lr.parentNode.insertBefore(line, lr); if (!phLevOpen) lr.remove(); } } catch (e) { /* levers stay as they are */ } }
   const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
-  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, pulse, phShow, levers, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, budgets);
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, PH || PHP ? pulse : null /* desktop: the Pulse figures are the tiles above the calendar (per Isaac, Dec 16 2026) */, phShow, levers, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, budgets);
 
 }
