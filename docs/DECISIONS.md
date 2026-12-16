@@ -4266,3 +4266,7 @@ Per Isaac. Bookings = the plan's per-channel bookings from spend plus organic (l
 
 ## 2026-12-16 — Commissions tab hidden from office reps for now
 Per Isaac. The top-level Commissions tab (`dashp` module `canView`) no longer opens for Inside Sales / Loyalty reps; admins, developers and auditors are unchanged. One switch, `DASHP_OFFICE_REPS_SEE_COMMISSIONS` in `app/src/dashp/module.js`, brings it back. Sales Reps (D2D) and technicians never had this tab. No pay calculation touched. Note this is a code switch, not a Permissions toggle, because the tab has no permission key today.
+
+## 2026-12-16 — Marketing → Dashboard (Pulse) retired; its view lives in the Media Plan on Actuals
+Per Isaac: the Dashboard sub-tab duplicated what the Media calendar now does, so it is gone from the Marketing tab bar and Marketing opens on Media Plan.
+The same view (`mktgLeanView`: period picker, KPI tiles, spend vs new revenue, lead flow, Channel metrics by channel / office / month / rep / office x channel) is rendered inside the Media Plan when the Projections | Actuals switch is on Actuals, with its month picker and compare control in a bar above it. Nothing about how those numbers are computed changed. The Channels reconciliation view still answers to the old `providers` key; old links to `providers` land on Media Plan. Projections stays the default mode; say if Marketing should open on Actuals instead.
