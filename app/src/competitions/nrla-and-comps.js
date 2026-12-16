@@ -3334,6 +3334,7 @@ function islSchedule(cfg, now) {
 }
 function islQualifies(s) {
   if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(s) !== 'office') return false;
+  if (typeof metricIsRenewal === 'function' && metricIsRenewal(s)) return false;   // new revenue only: renewals do not count (per Isaac, Dec 16 2026); add-ons still do (islAddOnRecs)
   if (typeof frPendingServiced === 'function' && !frPendingServiced(s)) return false;
   if (!(s.autoPay && s.autoPay !== 'No')) return false;                     // AutoPay required
   // One-time jobs count (per Isaac, Dec 10 2026: "one time services count ... it is still revenue"; they still need AutoPay,
@@ -3396,7 +3397,7 @@ function openIslHelpModal() {
       block('\u2194 Who swaps', 'Only the Premier League and Division 1 swap with each other. Division 2 does not move up for now, and nobody drops into it from Division 1.'),
       block('\ud83d\uddd3 Two formats', 'An admin picks the format. 2-week rounds: each round counts its own dates and the divisions swap when it ends. Swaps Wed & Sat: the divisions swap after Wednesday\u2019s shift (new tables Thursday) and after Saturday\u2019s shift (new tables for the new week), and every swap counts the 14 days ending that day. The live board then shows the 14 days ending today.'),
       block('\ud83d\udcde The stakes', 'Premier League takes MORE inbound calls. Get relegated to a Division and you take fewer \u2014 climb back up to earn the call volume back.'),
-      block('\ud83d\udcb0 What counts', 'Pending/Serviced accounts only (the same gate every sales-rep comp uses \u2014 pre-service cancels never count), sold by Office Staff, with AutoPay ON. One-time jobs count. Add-ons count in the round they are added, for the rep FieldRoutes credits (one sold with the account is already in that sale).'),
+      block('\ud83d\udcb0 What counts', 'Pending/Serviced accounts only (the same gate every sales-rep comp uses \u2014 pre-service cancels never count), sold by Office Staff, with AutoPay ON. New revenue only: renewals do not count. One-time jobs count. Add-ons count in the round they are added, for the rep FieldRoutes credits (one sold with the account is already in that sale).'),
       block('\ud83e\uddfe The columns', 'Pending/Serviced Rev = CRM-synced subscription revenue passing the P/S gate. Upsells = upsell-source revenue. Add-ons = yearly value of add-ons added in the round. Failed = failed-audit revenue, which is DEDUCTED. Passed Revenue = Pending/Serviced + Upsells + Add-ons \u2212 Failed \u2014 that\u2019s the ranking number.'))));
   document.body.append(overlay);
 }
