@@ -432,7 +432,8 @@ function adminConfigurations(part) {
   const orphanCust = new Set(orphans.map(r => String(r.customer_id || ''))).size;
   const autoOrph = reportingAutoExcludeOrphans();
   const delIds = state.indicatorDeletedCustIds || [];
-  const crmDelN = (state._crmDeletedIdsRaw || state._crmDeletedIds || []).length;
+  const evN = (state._crmDeletedEventIds || []).length, evMeta = state._crmDeletedEventMeta;
+  const crmDelN = evN || (state._crmDeletedIdsRaw || state._crmDeletedIds || []).length;
   const useScan = reportingUseCrmDeletedScan();
   const crmMeta = state._crmDeletedMeta;
   // Nested option under the row above (per Isaac): indented behind a guide
@@ -445,7 +446,7 @@ function adminConfigurations(part) {
   // Customer book (Configurations cleanup, Oct 16): same controls, plain-English
   // labels; the deleted-account rules read as one rule plus two refinements.
   const _stalePend = (state._stalePendingCustIds || []).length;
-  const _scanDate = crmMeta && crmMeta.scanned_at ? new Date(crmMeta.scanned_at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+  const _scanDate = evN && evMeta && evMeta.built_at ? new Date(evMeta.built_at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : crmMeta && crmMeta.scanned_at ? new Date(crmMeta.scanned_at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
   const reportingRules = card('Customer book & churn', { sub: 'How the active book, churn and retention are counted on Reporting, Retention and the dashboards.' },
     row('Reinstatement grace', [num(reportingReinstateGraceDays(), (v) => { setReportingReinstateGraceDays(v); mountApp(); }), el('span', { class: 'text-[11px] text-muted-' }, 'days')],
       { desc: 'Reactivated within this many days = never churned.', tip: 'A cancelled account that is active again within this many days is treated as retained. Reactivated later than this, the cancel stands as churn (revenue was missed) and the reactivation counts as a win-back. Needs the reactivation date from the CRM feed; until it arrives, an active account with an old cancel date is treated as reinstated in time.' }),
@@ -462,13 +463,13 @@ function adminConfigurations(part) {
       { desc: n(_stalePend) + ' customer' + (_stalePend === 1 ? '' : 's') + ' right now — active, never serviced, initial appointment ' + reportingStalePendingDays() + ' days past.',
         tip: 'Accounts deleted in FieldRoutes right after signup stay Active + Pending in the mirror forever. Customers whose every subscription is active, never serviced, and whose initial appointment passed this many days ago (or has no appointment and was sold 14+ days ago) are treated as deleted and left out of every report.' }));
   // Off by default and known to over-flag — lives under Advanced (per Isaac, Nov 9).
-  const nightlyCheck = card('Nightly FieldRoutes deleted-customer check', { sub: 'Off by default — it flagged live customers in September. On = customers the nightly check can’t find are removed app-wide.' },
+  const nightlyCheck = card('Nightly FieldRoutes deleted-customer check', { sub: 'Off by default. On = customers FieldRoutes has deleted (its own delete log, read nightly through RevHawk) are removed app-wide. Until that log has loaded it falls back to the older API check, which flagged live customers in September.' },
     sub2('Use the nightly check', [isAdminRole(state.profile?.role) ? (() => { const btn = el('button', { class: 'rounded-lg border px-2 py-0.5 text-[11px] font-bold transition hover:brightness-95', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, title: 'Ask FieldRoutes which customer ids still exist (about two minutes), then reload',
         onclick: async (e) => { e.stopPropagation(); btn.disabled = true; btn.textContent = 'Starting\u2026';
           try { const h = await _apiAuthHeaders({ 'Content-Type': 'application/json' }); const r = await fetch('/api/crm-deleted-scan-now', { method: 'POST', headers: h }); const j = await r.json().catch(() => ({}));
             if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); toast(j.message || 'FieldRoutes check started', 'success'); btn.textContent = 'Running \u2014 reload in ~2 min';
           } catch (err) { toast('Could not start the check: ' + (err && err.message || err), 'error'); btn.disabled = false; btn.textContent = '\u21bb Run check now'; } } }, '\u21bb Run check now'); return btn; })() : null, sw(useScan, () => { setReportingUseCrmDeletedScan(!useScan); mountApp(); })],
-      { desc: (crmDelN ? n(crmDelN) + ' customer IDs the check couldn’t find' + (_scanDate ? ' (' + _scanDate + ')' : '') : 'The check hasn’t run yet') + '. Off by default — it flagged live customers in September.',
+      { desc: (crmDelN ? n(crmDelN) + (evN ? ' customers FieldRoutes deleted (its own delete log, via RevHawk' : ' customer IDs the check couldn’t find') + (_scanDate ? (evN ? ', ' : ' (') + _scanDate + ')' : (evN ? ')' : '')) : 'The check hasn’t run yet') + '. Off by default; turning it on removes these customers from every number in the app.',
         tip: 'Off by default. When on, customers the nightly FieldRoutes check could not find are removed app-wide (leaderboard, reporting, retention). Turned off Sep 29 after the check flagged 2,355 live customers.' }),
   );
 

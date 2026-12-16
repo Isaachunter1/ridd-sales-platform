@@ -276,15 +276,25 @@ function linkRenewalChains(rows) {
   state._renewalReasonsInferred = inferred;
   return rows;
 }
+// The ids left out when the "deleted in FieldRoutes" switch is on: FieldRoutes' own delete events when they are loaded,
+// else the nightly API check's list (what it was before the events existed). Off = nobody is left out.
+function _crmDeletedActive() {
+  if (!(typeof reportingUseCrmDeletedScan === 'function' && reportingUseCrmDeletedScan())) return [];
+  return (state._crmDeletedEventIds && state._crmDeletedEventIds.length) ? state._crmDeletedEventIds : (state._crmDeletedIdsRaw || []);
+}
 async function _loadCrmDeletedIds() {
   if (state._crmDeletedLoaded || DEMO || !supabase) return;
   try {
     const { data } = await supabase.from('app_settings').select('value').eq('key', 'crm_deleted').maybeSingle();
     const v = data && data.value;
+    // FieldRoutes' own delete events via RevHawk (Dec 16 2026) — preferred over the API check when the switch is on.
+    try { const ev = await supabase.from('app_settings').select('value').eq('key', 'crm_deleted_events').maybeSingle();
+      const ve = ev && ev.data && ev.data.value; state._crmDeletedEventIds = (ve && Array.isArray(ve.ids)) ? ve.ids.map(x => String(x).trim()).filter(Boolean) : [];
+      state._crmDeletedEventMeta = ve ? { built_at: ve.built_at || null, last_deleted: ve.last_deleted || null } : null; } catch (e) { state._crmDeletedEventIds = []; }
     state._crmDeletedIdsRaw = (v && Array.isArray(v.ids)) ? v.ids.map(x => String(x).trim()).filter(Boolean) : [];
     // Default OFF (Sep 29): the scan list wrongly held live customers, so it
     // only applies when an admin turns it on in Configurations.
-    state._crmDeletedIds = (typeof reportingUseCrmDeletedScan === 'function' && reportingUseCrmDeletedScan()) ? state._crmDeletedIdsRaw : [];
+    state._crmDeletedIds = _crmDeletedActive();
     state._crmDeletedMeta = v ? { scanned_at: v.scanned_at || null, checked: v.checked || 0, mirror: v.mirror || 0, skipped: v.skipped_batches || 0, last_error: v.last_error || null } : null;
   } catch (e) { state._crmDeletedIds = state._crmDeletedIds || []; }
   state._crmDeletedLoaded = true;
@@ -349,7 +359,7 @@ function _filterDeletedRows(rows) {
 }
 function _applyLiveDataRules() {
   if (!Array.isArray(state._snapshotAllRows) || !state._snapshotAllRows.length) return;
-  state._crmDeletedIds = (typeof reportingUseCrmDeletedScan === 'function' && reportingUseCrmDeletedScan()) ? (state._crmDeletedIdsRaw || []) : [];
+  state._crmDeletedIds = _crmDeletedActive();
   state.reportingSubscriptions = _filterDeletedRows(state._snapshotAllRows);
   if (typeof _indCfgRev !== 'undefined') _indCfgRev++;
 }

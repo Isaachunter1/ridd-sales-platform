@@ -52,6 +52,23 @@ exports.handler = async (event) => {
   const SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!SUPABASE_URL || !SERVICE_ROLE) return { statusCode: 500, body: 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY required' };
   try { await applyFieldRoutesEnv(createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })); } catch (e) { /* env fallback */ }
+  // FieldRoutes' own delete events (per Isaac, Dec 16 2026): RevHawk now publishes FieldRoutesCustomerDeletion, one row per customer
+  // FieldRoutes deleted. That is the record itself, not a guess from "the API no longer returns it", so it is read first and kept
+  // under its own key; the app uses it ahead of the API check below. Needs only BigQuery, so it runs even without FieldRoutes keys.
+  try {
+    const supabaseEv = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+    const tokenEv = await _bq.getAccessToken();
+    const evRows = await _bq.queryObjects(tokenEv, 'SELECT CAST(fieldRoutes_customerID AS STRING) AS id, MIN(deletedAt) AS at FROM `' + _bq.PROJECT + '.' + _bq.DATASET + '.FieldRoutesCustomerDeletion` WHERE fieldRoutes_customerID IS NOT NULL GROUP BY id');
+    const evIds = [...new Set(evRows.map(r => String(r.id || '').trim()).filter(x => /^\d+$/.test(x)))].sort((a, b) => Number(a) - Number(b));
+    const evAt = evRows.map(r => { const v = r.at && (r.at.value || r.at); const t = v ? Date.parse(String(v)) : NaN; return Number.isFinite(t) ? t : 0; });
+    // Safety: an empty or collapsed answer never replaces a good list (a broken view must not un-delete anyone).
+    const { data: prevEv } = await supabaseEv.from('app_settings').select('value').eq('key', 'crm_deleted_events').maybeSingle();
+    const prevN = prevEv && prevEv.value && Array.isArray(prevEv.value.ids) ? prevEv.value.ids.length : 0;
+    if (evIds.length && evIds.length >= prevN * 0.9) {
+      const { error: evErr } = await supabaseEv.from('app_settings').upsert({ key: 'crm_deleted_events', value: { ids: evIds, built_at: new Date().toISOString(), last_deleted: evAt.length ? new Date(Math.max(...evAt)).toISOString() : null, source: 'RevHawk FieldRoutesCustomerDeletion' } }, { onConflict: 'key' });
+      if (evErr) console.warn('[crm-deleted] events save failed:', evErr.message); else console.log('[crm-deleted] delete events saved:', evIds.length);
+    } else console.warn('[crm-deleted] delete events not saved: got', evIds.length, 'had', prevN);
+  } catch (e) { console.warn('[crm-deleted] delete events skipped:', String(e && e.message || e).slice(0, 160)); }
   if (frBase() && process.env.FIELDROUTES_AUTH_KEY) { fr.officeIDs = await require('../lib/integrations.js').frOfficeIds(fr); console.log('[fieldroutes] offices visible:', fr.officeIDs.length); }
   if (!frBase() || !process.env.FIELDROUTES_AUTH_KEY || !process.env.FIELDROUTES_AUTH_TOKEN) {
     console.log('[crm-deleted] FieldRoutes API env not set — skipping');
