@@ -4218,3 +4218,6 @@ Only some reps can take Spanish-speaking calls. A "Spanish" badge shows on a cus
 
 ## 2026-12-16 — Media calendar: Rank column removed
 Per Isaac ("this is the rank column on the media calendar we can get rid of"): the Rank column and its header are gone from the Media calendar table (Projections and Actuals). The Seasonal curve and Media calendar leading width stays 260 so their months still line up. Channel order is unchanged: lowest cost per job first until a move arrow is used.
+
+## 2026-12-16 — Wages card, Actuals view: reps listed, Difference row removed
+Per Isaac: under Actuals the Wages card now lists each rep whose wages add up to the Actual line (from Spend → Wages, by rep and month), biggest first, plus a "Not tied to a rep" line only when some wages in a month are not on a named rep (PestBooker, Sellify AI, RIDD Account and similar), so the lines always add up to Actual. The Difference row is gone.

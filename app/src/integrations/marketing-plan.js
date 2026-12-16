@@ -1476,7 +1476,14 @@ function mktgPlanView() {
       const wagesT = tbl('wages', [
         trow('Wages', usd(sum(LB.wagesP)), LB.wagesP, { tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal' }),
         ...(wAct ? [trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { sub: true, tip: 'Spend → Wages' }),
-          trow('Difference', usd(actW.reduce((a, v) => a + (v || 0), 0) - LB.wagesP.reduce((a, v, k) => a + (v || 0) * part[k], 0)), actW.map((v, k) => v == null ? null : v - (LB.wagesP[k] || 0) * part[k]), { sub: true, tip: 'Actual wages less the projection to date (the part month prorated by days)' })] : [])]);
+          ...(() => {   // the reps whose wages add up to the Actual line (per Isaac, Dec 16 2026); the Difference row is gone
+            const wOf = (D, n) => (D && D.rep && D.rep[n] && D.rep[n].wages) || 0;
+            const names = [...new Set(Ds.flatMap(D => D && D.rep ? Object.keys(D.rep) : []))].filter(n => !NOT_A_PERSON.test(n) && Ds.some(D => wOf(D, n) > 0.5))
+              .sort((x, y) => Ds.reduce((t, D) => t + wOf(D, y), 0) - Ds.reduce((t, D) => t + wOf(D, x), 0) || x.localeCompare(y));
+            const rows = names.map(n => { const m = Ds.map(D => D ? wOf(D, n) : null); return trow(n, usd(sum(m.map(v => v || 0))), m.map(v => v ? v : null), { sub: true, tip: n + ' \u2014 wages in Spend \u2192 Wages' }); });
+            const rest = Ds.map((D, k) => D ? Math.max(0, (D.wages || 0) - names.reduce((t, n) => t + wOf(D, n), 0)) : null);
+            if (rest.some(v => v != null && v > 0.5)) rows.push(trow('Not tied to a rep', usd(sum(rest.map(v => v || 0))), rest.map(v => v > 0.5 ? v : null), { sub: true, tip: 'Wages in the month that are not on a named rep, so the reps above plus this line add up to Actual' }));
+            return rows; })()] : [])]);
       const wagesTog = !started ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-wagestog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['proj', 'Projected'], ['act', 'Actuals']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'act') === wAct ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpWagesView = k; mountApp(); } }, l)));
       const incT = tbl('incentives', [
         trow('Incentives budget', usd(budY), incBud, { tip: plain(LB.incPct) + '% of each month’s new-revenue goal: what there is for competitions and team activities' }),
