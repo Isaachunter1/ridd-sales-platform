@@ -4248,3 +4248,6 @@ Per Isaac ("i like the office x channel table the best but these should be edita
 
 ## 2026-12-16 — Total spend and CAC % rows under the seasonal curve no longer highlighted
 Per Isaac: the two rows keep their bold text but lose the shaded band and heavy top border (`band` removed in `marketing-plan.js`). No numbers changed.
+
+## 2026-12-16 — Media calendar tiles: Actual dark, Projected light; seasonal curve is a thin full-width strip
+Per Isaac: the Actual spend tile is the dark one and Projected marketing spend is white. The seasonal curve is no longer a small card beside the tiles; it is a thin full-width bell curve above them with a month button row under it (selected month shaded; Whole year button kept). Display only.

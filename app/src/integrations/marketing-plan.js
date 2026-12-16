@@ -1180,29 +1180,25 @@ function mktgPlanView() {
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { opacity: dark ? '.75' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, label),
       el('div', { class: 'font-display tabular-nums', style: { fontSize: '28px', lineHeight: '1.1', marginTop: '2px', color: color || 'inherit' } }, val),
       el('div', { class: 'text-[11px]', style: { opacity: dark ? '.8' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, sub2));
-    // The bell curve: twelve points of the seasonal curve joined by a smooth line; each month is a click target.
-    const cv = C.curve.map(v => Number(v) || 0), mx = Math.max(1e-9, ...cv), W = 260, H = 64, px = (k) => 12 + k * ((W - 24) / 11), py = (v) => 8 + (H - 30) * (1 - v / mx);
+    // The bell curve (per Isaac, Dec 16 2026: "a super thin bell curve above the cards"): one full-width strip, the seasonal
+    // curve drawn smooth with the selected month shaded, and a row of month buttons under it. Click a month to read the tiles for it.
+    const cv = C.curve.map(v => Number(v) || 0), mx = Math.max(1e-9, ...cv), W = 1200, H = 34, px = (k) => (k + 0.5) * (W / 12), py = (v) => 3 + (H - 6) * (1 - v / mx);
     let d = 'M' + px(0).toFixed(1) + ' ' + py(cv[0]).toFixed(1); for (let k = 0; k < 11; k++) { const x0 = px(k), x1 = px(k + 1), mxp = (x0 + x1) / 2; d += ' C' + mxp.toFixed(1) + ' ' + py(cv[k]).toFixed(1) + ' ' + mxp.toFixed(1) + ' ' + py(cv[k + 1]).toFixed(1) + ' ' + x1.toFixed(1) + ' ' + py(cv[k + 1]).toFixed(1); }
     const NS = 'http://www.w3.org/2000/svg', mk = (tag, at) => { const n = document.createElementNS(NS, tag); Object.keys(at).forEach(k => n.setAttribute(k, at[k])); return n; };
-    const svg = mk('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Seasonal curve by month. Click a month to read the cards for it.', style: 'display:block;max-width:300px' });
-    svg.appendChild(mk('path', { d: d + ' L' + px(11).toFixed(1) + ' ' + (H - 20) + ' L' + px(0).toFixed(1) + ' ' + (H - 20) + ' Z', fill: wholeYear ? 'rgba(95,108,91,.28)' : 'rgba(95,108,91,.12)', stroke: 'none' }));
-    svg.appendChild(mk('path', { d, fill: 'none', stroke: '#5F6C5B', 'stroke-width': '2', 'stroke-linecap': 'round' }));
-    MON.forEach((m, k) => { const on = !wholeYear && k === i;
-      const g = mk('g', { 'data-mkp-mo': String(k), style: 'cursor:pointer' });
-      const t = mk('title', {}); t.textContent = m + ' ' + year + ' \u00b7 ' + pct(C.curveSum > 0 ? cv[k] / C.curveSum : 0, 1) + ' of the year \u00b7 budget ' + usd(budgetM[k] || 0); g.appendChild(t);
-      g.appendChild(mk('rect', { x: px(k) - 9, y: 0, width: 18, height: H, fill: 'transparent' }));
-      if (on) g.appendChild(mk('line', { x1: px(k), x2: px(k), y1: py(cv[k]), y2: H - 20, stroke: '#DF643A', 'stroke-width': '1.5' }));
-      g.appendChild(mk('circle', { cx: px(k), cy: py(cv[k]), r: on ? 4.5 : 2.5, fill: on ? '#DF643A' : '#5F6C5B' }));
-      const tx = mk('text', { x: px(k), y: H - 6, 'text-anchor': 'middle', 'font-size': '8.5', fill: on ? '#323230' : '#8a8f86', 'font-weight': on ? '700' : '400' }); tx.textContent = m.slice(0, 1); g.appendChild(tx);
-      g.addEventListener('click', () => { state._mkpTopYear = false; state._mkpCalMonth = k; mountApp(); }); svg.appendChild(g); });
-    const curveCard = el('div', { 'data-mkp-bell': '1', style: { flex: '0 0 300px', maxWidth: '100%', borderRadius: 'var(--r-ctl)', padding: '10px 12px', border: '1px solid var(--border)', background: 'var(--card)' } },
-      el('div', { class: 'flex items-center justify-between', style: { gap: '8px' } },
+    const svg = mk('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', width: '100%', height: String(H), role: 'img', 'aria-label': 'Seasonal curve by month', style: 'display:block;height:' + H + 'px' });
+    if (!wholeYear) svg.appendChild(mk('rect', { x: i * (W / 12), y: 0, width: W / 12, height: H, fill: 'rgba(223,100,58,.14)' }));
+    svg.appendChild(mk('path', { d: d + ' L' + px(11).toFixed(1) + ' ' + H + ' L' + px(0).toFixed(1) + ' ' + H + ' Z', fill: wholeYear ? 'rgba(95,108,91,.28)' : 'rgba(95,108,91,.12)', stroke: 'none' }));
+    svg.appendChild(mk('path', { d, fill: 'none', stroke: '#5F6C5B', 'stroke-width': '2', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
+    const moRow = el('div', { style: { display: 'flex' } }, ...MON.map((m, k) => { const on = !wholeYear && k === i;
+      return el('button', { type: 'button', 'data-mkp-mo': String(k), title: m + ' ' + year + ' \u00b7 ' + pct(C.curveSum > 0 ? cv[k] / C.curveSum : 0, 1) + ' of the year \u00b7 budget ' + usd(budgetM[k] || 0), class: 'text-[10px]', style: { flex: '1 1 0', minWidth: '0', padding: '2px 0', background: 'transparent', border: '0', cursor: 'pointer', color: on ? '#DF643A' : 'var(--text-muted)', fontWeight: on ? '800' : '500' }, onclick: () => { state._mkpTopYear = false; state._mkpCalMonth = k; mountApp(); } }, m.slice(0, 3)); }));
+    const curveCard = el('div', { 'data-mkp-bell': '1', style: { flex: '1 1 100%', minWidth: '0' } },
+      el('div', { class: 'flex items-center justify-between', style: { gap: '8px', marginBottom: '2px' } },
         el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope),
         el('button', { type: 'button', 'data-mkp-wholeyear': '1', 'aria-pressed': wholeYear ? 'true' : 'false', class: 'rounded-full border px-2.5 text-[11px] font-bold', style: wholeYear ? { background: 'var(--text)', color: 'var(--bg, #fff)', borderColor: 'var(--text)' } : { borderColor: 'var(--border-2)', color: 'var(--text-muted)', background: 'transparent' }, onclick: () => { state._mkpTopYear = !wholeYear; mountApp(); } }, 'Whole year')),
-      svg);
+      svg, moRow);
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
-      tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', true, left < -0.5 ? '#FFB4A2' : undefined),
-      tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? usd(planTo) + ' projected to date' : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), false, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#DC2626' : undefined),
+      tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
+      tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? usd(planTo) + ' projected to date' : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), true, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#FFB4A2' : undefined),
       tileB('It buys', jobsT > 0 ? int(jobsT) + ' jobs' : '\u2014', jobsT > 0 ? usd(revT) + ' new revenue at ' + usd(acv) + ' a job' : 'fills in once the channels have a cost per job'),
       tileB('Blended cost / job', blended != null ? usd(blended) : '\u2014', _cpjTarget != null ? 'target ' + usd(_cpjTarget) : '', false, colOf(blended))); })();
   const _calWrap = (tbl) => el('div', {}, topCards, tbl);
