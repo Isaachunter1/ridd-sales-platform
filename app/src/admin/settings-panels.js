@@ -190,7 +190,9 @@ function adminCompetitionSchedule() {
     tabs,
     groupTab === 'Office Staff' ? (typeof officeCompsSettings === 'function' ? officeCompsSettings() : null)
       : el('div', { class: 'text-[11px] text-muted-' }, 'Set each comp’s first run + how it repeats; "Starts on" pins the weekday for monthly / quarterly / yearly repeats.'),
-    groupCard(groupTab));
+    // Office Staff has no schedule table (per Isaac, Dec 16 2026: "you can remove it"): its only row was the Inside Sales League,
+    // which runs on its own rounds, and the calendar above already dates the rest.
+    groupTab === 'Office Staff' ? null : groupCard(groupTab));
 
   // ── Month calendar ──
   if (!state._compCalYm) state._compCalYm = _csIso(today).slice(0, 7);
