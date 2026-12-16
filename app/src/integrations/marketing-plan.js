@@ -1122,10 +1122,13 @@ function mktgPlanView() {
       const split = (om, cm) => MON.map((_, k) => C.mediaM[k] > 0 ? om[k] * cm[k] / C.mediaM[k] : 0);
       const offsP = [...C.offices.map(o => ({ n: o.n, m: o.m })), ...(Math.abs(C.offLeft) > 0.05 && C.offLeft > 0 ? [{ n: 'No office yet', m: C.offRestM }] : [])];
       const prow = [];
-      offsP.forEach(o => { prow.push(orow(o.n, o.m, { strong: true, band: true, key: o.n })); chans.forEach(c => { const v = split(o.m, c.m); if (v.some(x => Math.abs(x) > 0.5)) prow.push(orow(c.n, v, { indent: true })); }); });
-      prow.push(orow('All offices', C.mediaM, { strong: true, band: true, key: 'all' }));
-      prow.push(orow('Fixed costs (not by office)', C.fee, { key: 'fixed' }));
-      prow.push(orow('Month\u2019s budget', budgetM, { strong: true, band: true, key: 'budget' }));
+      // Fixed costs are shared equally across the offices (per Isaac, Dec 16 2026), so an office's month is its media plus 1/N of the
+      // fixed costs, and the offices add up to the month's whole budget. Media nobody has taken yet carries no fixed share.
+      const nOff = C.offices.length, fixShare = C.fee.map(v => (v || 0) / nOff);
+      offsP.forEach(o => { const isOff = o.n !== 'No office yet';
+        prow.push(orow(o.n, isOff ? o.m.map((v, k) => v + fixShare[k]) : o.m, { strong: true, band: true, key: o.n })); chans.forEach(c => { const v = split(o.m, c.m); if (v.some(x => Math.abs(x) > 0.5)) prow.push(orow(c.n, v, { indent: true })); });
+        if (isOff && fixShare.some(v => Math.abs(v) > 0.5)) prow.push(orow('Fixed costs, equal share', fixShare, { indent: true })); });
+      prow.push(orow('All offices', budgetM, { strong: true, band: true, key: 'all' }));
       return cTable([th('Office'), th(String(year), true)], dropCols(prow, [3, 1]), [260, 104], 1); }
     const rows = [];
     data.forEach(o => { rows.push(orow(_titleCaseWords ? _titleCaseWords(o.b) : o.b, o.m, { strong: true, band: true, key: o.b })); o.chs.forEach(r => rows.push(orow(r.c, r.m, { indent: true }))); });
