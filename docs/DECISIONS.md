@@ -4081,3 +4081,6 @@ New line on the Reps needed card (and the matching row in the labor table): the 
 
 ## 2026-12-16 — Reps to staff and Overflow to Loyalty (Marketing Plan labor)
 A steady Inside Sales headcount for the year (typed, or blank = the average month's need rounded up) and the sales above what those reps close each month, shown as Overflow to Loyalty. Reps to start no longer hires above the staffed level, so nobody is hired for one busy month. Reps needed and Revenue per rep are unchanged. No capacity figure for Loyalty is assumed.
+
+## 2026-12-16 — Teams led is a dropdown, and a team made in Manage Teams shows there at once
+The partner's Teams led is a dropdown of the teams not yet led, with the ones led as chips (click to remove). The list now includes teams in the Manage Teams registry, so a new team with no reps yet can be given to a partner straight away (before, only teams with a rep on them showed). Same save, same invite links.

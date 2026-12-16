@@ -1554,7 +1554,10 @@ function setPartnerTeams(profileId, teams) {
   if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {});
 }
 function allTeamNames() {
+  // Teams made in Manage Teams are in the registry even before a rep is on them, so a new team can be given to a
+  // partner right away (per Isaac, Dec 16: "if i create a team, we need to add that to the teams led").
   const set = new Set(Object.values(_activeTeamMap() || {}).filter(Boolean));
+  (state._indicatorTeams || []).forEach(t => { if (t) set.add(t); });
   return [...set].sort((a, b) => a.localeCompare(b));
 }
 function myReachTeams() {
