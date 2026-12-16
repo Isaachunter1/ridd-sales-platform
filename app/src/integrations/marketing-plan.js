@@ -1100,7 +1100,6 @@ function mktgPlanView() {
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
     phRow('New-revenue goal', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
-    Math.abs(phPk(C.left)) > 0.5 ? phRow('Left to spend', (phPk(C.left) < 0 ? '\u2212' : '') + usd(Math.abs(phPk(C.left)))) : null,
     canEdit ? phRow('Total spend', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
     canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
@@ -1117,7 +1116,6 @@ function mktgPlanView() {
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.
-      ...(Math.abs(C.leftYear) > 0.5 || C.left.some(v => Math.abs(v) > 0.5) ? cgroup('Left to spend', null, null, [{ label: '', vals: C.left, f: (v) => (v < -0.5 ? '\u2212' : '') + usd(Math.abs(v)), total: C.leftYear }], { blank: true, tip: 'The month\u2019s marketing budget no line of the Media calendar has taken yet' }) : []),
       ...(canEdit ? [
         ...cgroup('Wages', null, null, [{ label: '', vals: C.lab.wagesP }], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
         ...cgroup('Incentives', null, null, [{ label: '', vals: C.lab.incP }], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' }),
@@ -1130,7 +1128,7 @@ function mktgPlanView() {
           // the channels are given, not the whole budget; the difference is the calendar's Left over.)
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
-          return [...cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + left to spend + wages + incentives' }),
+          return [...cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, band: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' }),
             ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, band: true, blank: true, tip: 'Total spend \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
 
   // 3 · What the spend buys

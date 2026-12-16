@@ -4066,3 +4066,6 @@ Per Isaac. The row is the marketing placed in the Media calendar (fixed + variab
 
 ## 2026-12-16 Seasonal curve card: Total CAC $ row renamed Total spend
 Per Isaac. Card order: Seasonal curve, New-revenue goal, Marketing spend, (Left to spend when not zero), Wages, Incentives, Total spend, CAC %. Total spend is the former Total CAC $ (marketing spend + left to spend + wages + incentives); CAC % is that over the goal. Labels only, desktop and phone; no figures changed.
+
+## 2026-12-16 Seasonal curve card: Left to spend row removed
+Per Isaac: Left to spend already sits under the variable costs table. The card's Total spend still counts it, so Total spend and CAC % are unchanged.
