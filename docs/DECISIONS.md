@@ -4110,3 +4110,4 @@ Server (code-owner path, needs Isaac's review and a Cloud Run redeploy of loyalt
 
 ## 2026-12-16 — Settings → Competitions → Office Staff: schedule table removed
 Isaac ("do we even need this on competitions?" / "you can remove it"): the Office Staff tab no longer shows the Start / End / Repeats / Starts on table or its "+ Competition" button. Its only row was Inside Sales League, which runs on its own rounds; the calendar table above dates the other office competitions. Sales Reps and Technicians keep theirs. The Inside Sales League entry stays in the schedule list underneath, so nothing saved is deleted.
+Follow-up, same day: Isaac ("or just throw it inside the office staff calendar section instead") — the Inside Sales League now has a row in the Office Staff calendar table (season start read from its own config, rounds, opens to a note pointing to its page) in place of the removed schedule table.

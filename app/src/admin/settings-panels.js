@@ -333,6 +333,17 @@ function officeCompsSettings() {
       el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: muted }, same ? fD(finalOf(r.is)) : fD(finalOf(r.is)) + ' / ' + fD(finalOf(r.loy)))]));
     if (open === c.k) body.push(detailTr(detail(r)));
   });
+  // Inside Sales League in the calendar (per Isaac, Dec 16 2026: "or just throw it inside the office staff calendar section"),
+  // in place of the schedule table it used to have. It runs on its own rounds from its own season start, which is set on the
+  // league's page; this row only shows that start.
+  { const isl = state._compExtras && state._compExtras.isl, st = isl && isl.start ? new Date(String(isl.start).slice(0, 10) + 'T12:00:00') : null, ok = st && !isNaN(st);
+    body.push(rowTr('isl', [
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, chev('isl'), dot('#1F3B8B'), 'Inside Sales League'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums' }, ok ? 'Season from ' + st.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Season start not set'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, 'Rounds'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014')]));
+    if (open === 'isl') body.push(detailTr([el('div', { class: 'text-[12px]', style: muted }, 'Runs on its own rounds and promotion / relegation. The season start and the rounds are set on the Inside Sales League page (Competitions \u2192 Office Staff).')])); }
   const A = typeof OFFICE_COMP_ANNUAL !== 'undefined' ? OFFICE_COMP_ANNUAL : null;
   if (A) {
     body.push(rowTr('annual', [
