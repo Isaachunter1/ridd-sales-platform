@@ -218,6 +218,57 @@ function dashpOfficeBuckets() {
   return { notStarted, held, archived, pendingBackend, chargebacks, history };
 }
 
+// Red flags on an account (per Isaac, Dec 17 2026: "do the same thing we do on the tv display for reps, they'll be looking here often").
+// Same rules as the TV board's Latest sales: an add-on on this account (its own plan, or the same customer within a day of the sale) that is
+// credited to nobody in FieldRoutes, and a sale with no source. Plus one the TV doesn't have: a Renewal contract that isn't under a Renewal
+// source, or the reverse. A sale that IS an add-on needs no source (Dec 14 2026). Fees, taxes and discounts are never add-ons.
+const _dashpFeeLike = /\bfee\b|\btax\b|discount|surcharge/i;
+const _dashpCredited = (a) => { const e = String(a.credited_employee_id == null ? '' : a.credited_employee_id).trim(); return ('credited_employee_id' in a) ? (!!e && e !== '0' && e !== '-1') : !!a.credited_profile_id; };
+let _dashpAoIdx = null, _dashpAoAt = 0;
+function dashpOfficePullAddOns() {
+  // Same call and same state key as the TV board, so either one feeds the other; the rep sees add-ons nobody is credited with.
+  if (typeof supabase === 'undefined' || Date.now() - _dashpAoAt < 120000) return;
+  _dashpAoAt = Date.now();
+  const since = new Date(); since.setDate(since.getDate() - 400);
+  supabase.rpc('tv_add_ons', { since: since.toISOString().slice(0, 10) }).then(({ data, error }) => {
+    if (!error && Array.isArray(data)) { const first = !Array.isArray(state._tvAddOns); state._tvAddOns = data; if (first && typeof mountApp === 'function') mountApp(); }
+  }, () => {});
+}
+function dashpOfficeAddOnsFor(sale) {
+  const src = Array.isArray(state._tvAddOns) ? state._tvAddOns : Array.isArray(state.addOns) ? state.addOns : [];
+  if (!_dashpAoIdx || _dashpAoIdx.src !== src || _dashpAoIdx.n !== src.length) {
+    const bySub = new Map(), byCust = new Map(), push = (m, k, a) => { if (!m.has(k)) m.set(k, []); m.get(k).push(a); };
+    for (const a of src) {
+      if (!a || a.removed_at || _dashpFeeLike.test(String(a.service_name || ''))) continue;
+      if (a.subscription_id) push(bySub, String(a.subscription_id), a);
+      if (a.customer_id) push(byCust, String(a.customer_id), a);
+    }
+    _dashpAoIdx = { src, n: src.length, bySub, byCust };
+  }
+  const out = new Set(_dashpAoIdx.bySub.get(String(sale.crm_subscription_id || '')) || []);
+  const day = String(sale.sold_date || '').slice(0, 10);
+  if (day && sale.customer_number) {
+    const d0 = new Date(day + 'T00:00').getTime();
+    for (const a of (_dashpAoIdx.byCust.get(String(sale.customer_number)) || [])) { const t = new Date(String(a.added_at || '').slice(0, 10) + 'T00:00').getTime(); if (Math.abs(t - d0) <= 86400000) out.add(a); }
+  }
+  return [...out];
+}
+function dashpOfficeFlags(x) {
+  const out = [];
+  const un = dashpOfficeAddOnsFor(x).filter(a => !_dashpCredited(a));
+  if (un.length) out.push('Add-on not assigned to a rep: ' + un.map(a => a.service_name || 'Add-on').join(', '));
+  if (x.sale_kind !== 'upsell') {
+    const byId = x.source_id != null ? (state.sources || []).find(o => o.id === x.source_id) : null;
+    if (!(byId && byId.name) && !String(x.source || '').trim()) out.push('No source');
+    else if (typeof isRenewalSource === 'function' && typeof contractTypeLabelForSale === 'function' && byId) {
+      const asRenewal = /^renewal/i.test(String(contractTypeLabelForSale(x) || '')), srcRenewal = isRenewalSource(x);
+      if (asRenewal && !srcRenewal) out.push('Renewal contract under a new-sale source');
+      else if (!asRenewal && srcRenewal) out.push('Renewal source on a new-sale contract');
+    }
+  }
+  return out;
+}
+
 // One account as two lines (the Upfront pattern, per Isaac, Dec 17 2026: every tab follows it): FR ID, customer + package, a small line of facts,
 // an amount and a status control on the right. o = { amount, amountSub, sub, status, tone }.
 function dashpOfficeTwoLine(x, o) {
@@ -225,13 +276,16 @@ function dashpOfficeTwoLine(x, o) {
   const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pk = (x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : '')) || '';
   const pkg = (pk && pk !== '\u2014' ? pk : (typeof contractTypeLabelForSale === 'function' ? contractTypeLabelForSale(x) : 'Sale')) + (x.contract_months ? ' \u00b7 ' + x.contract_months + ' mo' : '');
-  return el('div', { style: { display: 'grid', gridTemplateColumns: '88px minmax(0,1fr) 120px 150px', gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
+  dashpOfficePullAddOns();
+  const flags = dashpOfficeFlags(x);   // red = something to fix in FieldRoutes (see dashpOfficeFlags)
+  return el('div', { 'data-office-flagged': flags.length ? '1' : null, style: Object.assign({ display: 'grid', gridTemplateColumns: '88px minmax(0,1fr) 120px 150px', gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' }, flags.length ? { background: 'rgba(220,38,38,.07)', boxShadow: 'inset 3px 0 0 #DC2626' } : {}) },
     el('div', { style: Object.assign({ fontSize: '12px' }, MONO) }, String(x.customer_number || '\u2014')),
     el('div', { style: { minWidth: '0' } },
       el('div', { style: { fontSize: '13px' } },
         el('button', { class: 'text-left font-semibold', style: { overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true, backend: !!o.backend }); } }, x.customer_name || '\u2014'),
         el('span', { style: { color: 'var(--text-muted)' } }, ' \u00b7 ' + pkg)),
-      el('div', { style: { fontSize: '11px', color: o.tone || 'var(--text-muted)', marginTop: '2px', overflowWrap: 'anywhere' } }, o.sub || '')),
+      el('div', { style: { fontSize: '11px', color: o.tone || 'var(--text-muted)', marginTop: '2px', overflowWrap: 'anywhere' } }, o.sub || ''),
+      flags.length ? el('div', { 'data-office-flag': '1', style: { fontSize: '11px', fontWeight: '700', color: '#DC2626', marginTop: '3px', overflowWrap: 'anywhere' } }, flags.join(' \u00b7 ')) : null),
     el('div', { class: 'text-right' }, o.amount == null ? el('div', { style: { color: 'var(--text-subtle)' } }, '\u2014') : el('div', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '14px', color: Number(o.amount) < 0 ? '#9A3A15' : 'var(--text)' }, MONO) }, m2(o.amount)),
       o.amountSub ? el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '10px', color: 'var(--text-subtle)' }, MONO) }, o.amountSub) : null),
     el('div', {}, o.status || null));
