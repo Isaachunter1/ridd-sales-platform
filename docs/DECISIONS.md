@@ -4462,3 +4462,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Player card stat tiles: Revenue first on desktop too
 - Isaac: swap Total Revenue and Subscriptions so revenue shows first. Phones already led with revenue; the desktop grid now does the same (revenue, then the rest in their usual order).
+
+## 2026-12-17 — Cancel-reason benchmark: peers must have sold more than $20,000 (replaces the $10,000 serviced floor)
+- Isaac: only compare against reps who have sold more than $20k of revenue, so reps who barely sell don't skew the average and the middle half. The floor is now revenue sold (contract value of the sales dated inside the card's range), same range as the rest of the card, instead of serviced dollars. A peer also still needs some serviced dollars (the rate divides by them). Still same rep type only, active reps only, at least 5 peers or the strips are hidden. `CXL_PEER_FLOOR` in `cancelPeerStats`.
