@@ -234,7 +234,7 @@ function myGoalCard(compact) {
   const isoOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const field = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const inp = el('input', { type: 'number', min: '0', step: '1000', value: cur > 0 ? String(Math.round(cur)) : '', placeholder: 'e.g. 250000',
-    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px' } });
+    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px', flex: compact ? '1 1 0' : undefined, minWidth: '0' } });
   const dS = el('input', { type: 'date', value: isoOf(win.start), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const dE = el('input', { type: 'date', value: isoOf(win.end), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const preview = el('div', { class: 'text-[11px] tabular-nums', style: { color: 'var(--text-muted)' } });
@@ -246,7 +246,7 @@ function myGoalCard(compact) {
   };
   [inp, dS, dE].forEach(x => { x.oninput = paint; x.onchange = paint; });
   paint();
-  const btn = el('button', { type: 'button', class: 'rounded-lg px-3 py-1 text-[11px] font-bold self-start', style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
+  const btn = el('button', { type: 'button', class: 'rounded-lg text-[11px] font-bold ' + (compact ? 'shrink-0 px-5' : 'px-3 py-1 self-start'), style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
   btn.onclick = async () => {
     const n = Math.max(0, Math.round(Number(inp.value) || 0));
     const s0 = dS.value || null, e0 = dE.value || null;
@@ -272,13 +272,20 @@ function myGoalCard(compact) {
   };
   const lab = (t) => el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, t);
   const body = el('div', { class: 'flex flex-col gap-2.5' },
-    el('div', { class: 'flex flex-col gap-1' }, lab('Annual revenue goal'), el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[12px] font-semibold' }, '$'), inp)),
+    // In My Settings (compact) the section title already says Goals, so the goal sits on one row with its Save button
+    // and the "253 work days …" line is dropped (per Isaac, Dec 17 2026).
+    el('div', { class: 'flex flex-col gap-1' }, compact ? null : lab('Annual revenue goal'), el('div', { class: 'flex gap-2 ' + (compact ? 'items-stretch' : 'items-center') }, el('span', { class: 'text-[12px] font-semibold self-center' }, '$'), inp, compact ? btn : null)),   // compact: Save stretches to the field's height
     // Labels live inside the boxes (per Isaac, Nov 7): "Start date" / "End date" beside the picker, no caption under them.
+    // My Settings (compact): the dates are ordinary single-border fields like the goal and password boxes, label above
+    // (per Isaac, Dec 17 2026: the box-in-a-box read wrong next to the other fields).
+    compact ? el('div', { class: 'flex items-start gap-2' },
+      ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'rounded-lg border px-2.5 py-1 text-[12px] w-full'; d.style.cssText = 'border-color: var(--border-2); background: var(--card); color: var(--text); min-width: 0; width: 100%';
+        return el('label', { class: 'flex flex-col gap-1 flex-1', style: { minWidth: '0' }, title: t }, lab(t), d); })) :
     el('div', { class: 'flex items-center gap-2' },
       ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'text-[12px] bg-transparent border-0 outline-none p-0 w-full'; d.style.cssText = 'color: var(--text); min-width: 0; width: 100%';
         return el('label', { class: 'flex flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 flex-1', style: Object.assign({}, field, { minWidth: '0' }), title: t }, el('span', { class: 'text-[9px] uppercase tracking-widest font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, t), d); })),
-    preview,
-    btn);
+    compact ? null : preview,
+    compact ? null : btn);
   if (compact) return body;
   return el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), body);
 }
@@ -346,7 +353,7 @@ const _pacerDayKey = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDa
 // nothing gatekeeping a rep from making a renewal on those days"): a day with no goal still gets a cell (state 'off',
 // goal 0) and what came in on it counts in the week's figure. The goal itself is not spread onto those days: the week's
 // goal and the pace are unchanged. Used for the renewal week (and a Loyalty rep's own week, which is mostly renewals).
-function _pacerWeek(R, win, goalFn, byDay, allDays) {
+function _pacerWeek(R, win, goalFn, byDay, allDays, showNoGoal) {
   if (!win) return null;
   const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const days = []; let goal = 0, actual = 0, extra = 0, left = 0;
@@ -361,7 +368,7 @@ function _pacerWeek(R, win, goalFn, byDay, allDays) {
     goal += g; actual += a;
     days.push({ label: DN[d.getDay()], date: (d.getMonth() + 1) + '/' + d.getDate(), goal: g, actual: a, state: st, today });
   }
-  return days.some(d => d.goal > 0) ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
+  return (showNoGoal || days.some(d => d.goal > 0)) ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
 }
 // The same strip for a longer range (per Isaac, Dec 11 2026: "have that pacer be tied to the date range at the top ... if
 // someone selected this month, it could show the weeks theyve had in that month. If they select this year, the boxes
@@ -529,7 +536,10 @@ function deptRangePacer(dept) {
       S.tip = R.label + ': ' + fmt.usd0(goal) + ' goal — the ' + fmt.usd0(def.annual) + ' annual goal by its monthly allocation, ' + (_calUsed ? 'split across the month by the reps on the Calendar each day' : 'over the range’s work days (' + goalWorkRule(_wt) + ')');
       if (_weekOf) S.sub = (S.sub ? S.sub + ' · ' : '') + 'this week';
       S.week = _pacerWeek(R, WK, (d) => d.getFullYear() === yr ? dayGoal(d, def) : 0, wkA[def.key], def.key === 'renewal');
-    } else if (!(def.annual > 0)) S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
+    } else if (!(def.annual > 0)) { S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
+      // Sales Reps with no goal yet still get the day strip, dollars only (per Isaac, Dec 17 2026: match Office Staff).
+      if (dept === 'd2d' && WK) S.week = _pacerWeek(R, WK, () => 0, wkA[def.key], true, true);
+    }
     else S.hint = R.oneDay ? (_calUsed ? 'Nobody is on the Calendar this day, so there is no goal for it' : 'Not a work day, so there is no goal for it') : 'No work days in this range';
     if (def.annual > 0) {
       const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);

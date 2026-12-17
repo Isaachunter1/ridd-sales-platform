@@ -237,13 +237,9 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, label),
     el('span', { class: 'text-sm font-black tabular-nums', style: color ? { color } : {} }, value));
   // On a phone the dropdowns lead the strip (per Isaac, Dec 14 2026: "can you fit the dropdowns up at the top?").
-  out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
+  if (controls) out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
     _scPhone && controls ? el('div', { 'data-scb-controls': 'top', style: { width: '100%' } }, controls) : null,
-    ...(canScoreRoster ? [
-      stat('Reviews', reviews + ' of ' + ids.length, reviews === ids.length && ids.length ? C.done : null),
-      stat('Coaching', coachings + ' of ' + ids.length, coachings === ids.length && ids.length ? C.done : null),
-      stat(ym === curYm ? 'Past due' : 'Missed', String(tot.late), tot.late ? C.late : C.done),
-      openAll ? stat('Open items', String(openAll), C.due) : null] : []),
+    // (The Reviews / Coaching / Past due / Open items counts are gone — per Isaac, Dec 17 2026.)
     controls && !_scPhone ? el('div', { class: 'ml-auto' }, controls) : null));
 
   // Reps who have since gone inactive (per Isaac, Dec 4: "some reps get performance reviews and coaching done but then

@@ -4287,3 +4287,120 @@ Per Isaac. In the tiles above the calendar, Projected new revenue is the month's
 
 ## 2026-12-17 — Desktop matches the phone fixes where it can
 Per Isaac ("identical where we can"): the Trends "Showing …" line and the Calendar ⚙ Settings button are gone on desktop too (calendar settings stay under Settings → Calendar). The Sales Rep pacer, divider line and opaque dropdown panels already applied on every screen. Left phone-only: the one-column RIDD default on Indicators (desktop is the office-by-office comparison), the leaderboard stat dropdown (desktop has the Columns checklist) and the calendar's two-row grid.
+
+## 2026-12-17 — Sales Rep pacer: no stream title row, day strip without a goal
+Isaac's desktop screenshot showed the Sales Rep pacer still carrying its "Sales Rep Revenue" title row and no Sun–Sat strip. The Office layout has no stream title (the picker is the title), so the Sales Reps card drops it; the "No goal set" hint now sits beside the big number. With no Sales Rep goal the card still draws the Sun–Sat day strip, dollars only (no hit/miss colouring). The Year/Goal/Tracking block and the black bar need a goal in Settings → Goals → Sales Rep.
+
+## 2026-12-17 — Scorecards: month count strip removed
+Per Isaac: the "Reviews 4 of 12 · Coaching 0 of 12 · Past due · Open items" line at the top of Scorecards is gone. The month/department controls stay (the card only renders when there are controls). Per-rep review status chips are unchanged.
+
+## 2026-12-17 — Competitions moves inside Home (and the Sales / Technician bars)
+Per Isaac. The top-level Competitions nav entry is gone; Competitions is a sub-tab in the Home bar (between Calendar/Renewals/Proactive Outreach and Wallet), and in the Sales Rep, Technician and All bars so no one loses it. Same visibility as before (feature switch, `view_comps`). The view key is still `nrla`, so `#nrla` links and the live-competition links keep working; it is deliberately not in the Inside Sales / D2D / Tech key sets, so no world-redirect guard changes. The page wears the bar you came from (`state._barKind`), else the one for your rep type. `app/src/shell/nav-mount.js` is shared nav code; flag it in the PR.
+
+## 2026-12-17 — Commissions, Commission Credit and Market move inside Home
+Per Isaac. Home's sub-tab bar (and the Sales Rep / Technician / All bars) now reads …, Competitions, Commissions, Commission Credit, Market ↗, Wallet. Commissions (`dashp`) and Commission Credit (`ticketdata`) are still the same registered modules with their own `canView` (nothing in `app/src/dashp/` or `app/src/ticketdata/` changed, and the office-reps-hidden switch still applies); they just no longer have top-level nav entries, and their pages now render under the bar you came from. Market keeps opening whyridd.com/market in a new tab (it is a link, not a page here). Other registered modules stay in the top nav. Only `app/src/shell/nav-mount.js` changed.
+
+## 2026-12-17 — Home tab order
+Per Isaac: Dashboard, Competitions, Commissions, Commission Credit, Scorecards, Renewals, Calendar, Market. Proactive Outreach sits after Renewals and Wallet stays last (phone-only on the bar; a desktop has it on the top bar). Applied to every sub-tab bar (`HOME_TAB_ORDER` in `nav-mount.js`).
+
+## 2026-12-17 — Account button opens your own account
+Per Isaac: the top-bar Account button used to open the admin Settings page for admins (and anyone with Settings access), which is not an account page. It now always opens My Settings, which gains a Profile block at the top: photo (Change photo / Add a photo, the same crop-and-save the admin user editor uses via `changeProfileAvatar`), name and email. Below it as before: time zone, Slack, goals, change password, sign out. No migration: `profiles.avatar_url` is already the one column the 20261212 self-update guard lets a user write. Admins reach Settings from the gear. The page-style account view (theme, sessions) is not built; add if wanted.
+
+## 2026-12-17 — My Settings: the phone-install card sits beside the photo
+Per Isaac. The "Get RIDD on your phone" card moves from a full-width banner to the right of the profile photo (photo and Change photo link on the left, the card filling the rest); the email sits on its own line under them. Once the app is installed the card is gone and the email takes its place beside the photo.
+
+## 2026-12-17 — My Settings → Goals tidy
+Per Isaac: the Goals block in My Settings no longer repeats its title ("Goals" then "Annual revenue goal"), puts the Save button on the goal's own row, and drops the "253 work days … per work day" line. The full My Goal card (Settings page) keeps its label, line and button. Same save path.
+
+## 2026-12-17 — Slack notifications are no longer a user option
+Per Isaac: reps do not choose Slack notifications (mandatory for them), and admins decide who gets Slacks. The Slack section is gone from My Settings. `netlify/functions/slack-dm.js` no longer requires `profiles.slack_notify` (a Slack Member ID on file is what counts; the per-rep-type switch in Settings → Configurations still applies), otherwise nobody who never opted in would be reached. NOT changed (needs Isaac's call + a Cloud Run redeploy): `server/services/slack/jobs/rep-eod.js` still skips anyone with `slack_notify = false`. Code-owner path `netlify/` changed: review before merge.
+
+## 2026-12-17 — My Settings: email removed
+Per Isaac, the email line under the photo is gone (the name and role are already in the header).
+
+## 2026-12-17 — My Settings → Goals: date fields match the other fields
+The Start / End date pickers were a bordered label box around a bordered input. In My Settings they are now plain single-border fields (label above), like the goal and password boxes. The full My Goal card is unchanged.
+
+## 2026-12-17 — My Settings → Goals: Save matches the field's height
+Per Isaac, the Save button beside the goal amount now stretches to the same height as the field (wider padding too).
+
+## 2026-12-17 — My Settings: photo column matches the install card's height
+Per Isaac: the photo + "Change photo" column and the "Get RIDD on your phone" card are the same height (photo at the top, the link at the bottom edge).
+
+## 2026-12-17 — Reporting follows the Home look (Level 2 skin)
+Per Isaac ("same trends … font, etc"). Reporting now gets `data-skin="l2"` (the Sales / Competitions surface: no boxed cards, a heavy ink rule on top of each section, uppercase display section titles, square pills) and its tab strip matches Home's: mono face, ink underline, no orange tint or rounded top. Nothing in any report's numbers or layout order changed. To undo: drop `|| state.view === 'reporting'` from the l2 line in `nav-mount.js`. Not checked in a browser here — look through each Reporting tab (tables with sticky headers, the filter bars and the P&L are the likeliest to need a nudge).
+
+## 2026-12-17 — Commission Credit back on the top bar
+Per Isaac: Commission Credit (admins and developers only; the FieldRoutes "Commission To" audit) sits on the top bar beside Home and Reporting instead of inside Home. Commissions stays in the Home bar. One constant in `nav-mount.js` (`HOME_MODULE_IDS`).
+
+## 2026-12-17 — Office Staff Commissions: the current period is a pay run (RevHawk style)
+Isaac, after the mockups: "lets do revhawk style". For the CURRENT pay period the Office Staff table is now a pay run: one row per rep that expands to the accounts behind the number (FieldRoutes IDs only, no customer names), a tick to approve each rep, Approve all, and Run payroll (top right) which pays only the approved reps. Run payroll calls the existing `processPayroll` (same confirm, same paid flag, same `pay_runs` snapshot, same Slack stubs) on the reps' existing ready lists, so no rate, rule or amount is new. Reps with no app account stay held. Past periods and the full-year view keep the old table. Not built yet (from the mockups): Backend progress view, run history screen, sheet-vs-app comparison. Touches `app/src/dashp/office.js` (Isaac asked for it; flag for the other developer).
+
+## 2026-12-17 — Pay run account rows: customer, package, add-ons, dates, invoices
+Isaac: "add more info like customer name, package, add ons included" and "date sold and date service and invoices paid". The expanded rep in the pay run now shows per account: FieldRoutes ID, customer name, package (FieldRoutes subscription, else the sale's service type) with term, add-ons (ticket-item add-ons on the sale; a later-added one is tagged "upsell"), sold date, serviced date, paid invoices, revenue, commission, check. Display only; no amount changes. Names show in the app to admins who already see them on the pay stub.
+
+## 2026-12-17 — Office Staff Commissions: Pay run | Backend
+Isaac: "build out backend tab too". Office Staff now has two views for admins/developers: Pay run (upfront) and Backend. Backend is a READ view over the lock status the sync already sets (4 paid invoices, 2 for renewals and pay-per-service) and the same engine figures payroll uses (`backendFigures`, `getBackendAmount`): per rep what pays this run, chargebacks (an estimate from today's rates; the run screen reads the stored upfront lines), what is still building toward the lock, and accounts with an open balance; each rep expands to its accounts (FR ID, customer, package, sold, invoices x/need, backend, status). From Feb 1 2027 the run is the month before (accounts decided before this month; later locks wait for next month), as the Sales tab run already does. "Run backend payroll" opens the existing payroll run screen (review, then confirm) with only the decided accounts. No lock rule, rate or amount changed. Chargebacks appear only here, never in the upfront pay run. Open for Isaac: Office Staff lock checks paid invoices only (no balance / days-past-due test, unlike technicians) — "up to date on payments" would be a server change in `stageRules.js`, not made.
+
+## 2026-12-17 — Pays now poster is green
+Isaac: "pays now can be green not yellow". The Office Staff "Pays now" poster (label pill, big figure, bar) uses green #6EDC8F instead of yellow. Colour only.
+
+## 2026-12-17 — Commissions opens on each user's favorite rep type
+Isaac: "default to the favorite that each user has selected (mine is Office Staff)". The Commissions tab's first landing uses the same star as the Sales dashboard (`getFavWorld`: Inside Sales → Office Staff, Sales Reps → Sales Reps, Technicians → Technicians). No star = the first tab as before; a tab picked this session is never overridden. Touches `app/src/dashp/module.js` (flag for the other developer).
+
+## 2026-12-17 — Pays now poster uses the app's payroll green
+Isaac: "the green for payroll can match the green we use though you made it a weird green". The Office Staff "Pays now" poster uses #15803D, the same green as the Pays now stage and the OK marks, instead of the one-off light green. Colour only.
+
+## 2026-12-17 — Pay checks rebuilt; Pay run and Backend are tabs; only active app accounts
+Isaac: "fix what you can i like these suggestions"; "put pay run and backend just as two tabs in the same row as sales reps, technicians, office staff"; "we only need to track commissions for reps that have active accounts in the app".
+- Pay checks (Commissions, Office Staff, Auditing): "Passed Audit with no autopay" replaced (the flag stopped being the gate Dec 14) by Commissionable with no payment, Payment on file but not on autopay, Same service sold twice, Lock with an open balance, Term other than 12/18/24, Not Payable sales, Renewal with no earlier plan. Service fees demoted from red to amber (Dec 14: fees count in revenue and needn't be assigned to a rep) — Isaac to confirm. Flags only; no pay amount or lock rule changed. Not built (no data behind them in the app): add-on swapped after pay, value up after pay, upsell credited to the plan's rep, ticket items missing on initial vs recurring.
+- Commissions bar: Technicians | Sales Reps | Office Staff | Pay run | Backend. Office Staff stays the rep summary; Pay run is the current period as an approve-and-run table; Backend is the monthly backend view.
+- Only reps with an active app account are listed: FieldRoutes sellers with no app account are off the Office Staff list (flag `DASHP_OFFICE_SHOW_UNLINKED` in office.js brings them back) and off the Backend. Payroll itself is unchanged: sales with no linked rep are still never paid.
+
+## 2026-12-17 — The Sales & audit queue's working parts move into Pay run and Backend
+Isaac: "if that has things that are important how can we just incorporate that into what we have with the revhawk style". Pay run now has Ready | Held | Archived; Backend has This run | History. Held / Archived / History are flat account tables (FR ID, rep, customer, package, sold, status, reason; search; most recent 300). Each pay-run account row has the queue's own status dropdown (`statusSelect`) and each backend account row the queue's lock dropdown (`lockStatusSelect`) — admins and auditors only, manual changes flagged for audit exactly as before; a customer name opens the same commission breakdown card the queue opens. Only reps with active app accounts. Left in the old queue (still collapsed at the foot of the Office Staff tabs): logging a sale. Once reps are off the sheets and onto auto-logging, the queue can be retired.
+
+## 2026-12-17 — Logging a sale is retired
+Isaac: "get rid of logging a sale that shouldnt ever happen any longer". The New Sale button (office staff phone/desktop FAB) is gone, and the "Sales & audit queue" section no longer folds open under the Office Staff, Pay run and Backend tabs (its working parts moved into Pay run and Backend). Not removed: the auditor's own landing screen (still the queue), editing an existing sale, the claim-an-unlogged-CRM-sale flow reachable from it, and the `openNewSaleModal` code itself. Sales reach the app from FieldRoutes.
+
+## 2026-12-17 — Backend holds locked accounts with a past-due balance
+Isaac: chargebacks belong to backend payrolls only, and "we dont want to pay out to customers who have met the 4 invoices qualification but have a past due balance". In the Backend view, a locked account with crm_balance > 0 moves to a "Held · past-due balance, not paid" group and is left out of the monthly run and its totals; it stays locked and pays in the first run after the balance clears. Chargebacks are not held. App-side only: lock_status is still set by the server rule (paid-invoice count only), so the lock itself is unchanged; no stored amounts changed. Upfront pay run mockups no longer show chargebacks.
+
+## 2026-12-17 — "Pay run" tab renamed "Upfront"
+Isaac: the Commissions bar reads Office Staff | Upfront | Backend. Label change only.
+
+## 2026-12-17 — Upfront and Backend stand on their own
+Isaac: they are their own tabs, not part of Office Staff. The Office Staff "Pay checks" card no longer shows on the Backend tab (it stays on Office Staff and Upfront, where it gates the upfront run).
+
+## 2026-12-17 — Upfront tab follows the life of an account; the "up to date on payments" rule is dropped
+Isaac: the Upfront tab holds the account's whole path — Upfront (ready to pay) → Sold not started → Held → Pending backend → Chargebacks or Sales history. Once upfront is paid an account sits in Pending backend; it either pays 4 paid invoices and locks (Sales history) or does not and is charged back (Chargebacks). "Take away the up to date rule, it's literally just 4 invoices": the balance hold added earlier today in the Backend view is removed (restored to the paid-invoice test only) and so is the "Lock with an open balance" pay check. Sold not started = pending and no first service yet; Held = NSF, re-audit, not payable, or serviced and still waiting on a paid initial. Archived = cancelled, reschedule, skipped. No pay amounts or rules changed; this is a re-sort of the same sales.
+
+## 2026-12-17 — The Upfront run is the Office Staff view
+Isaac: clicking Office Staff should open the Upfront pay run (poster, tiles, Upfront | Sold not started | Held | Pending backend | Chargebacks | Sales history | Archived). The separate Upfront tab is gone; the bar reads Technicians | Sales Reps | Office Staff | Backend. Past periods and the Office-only (non-admin) view keep the rep summary table, since the run's approve/Run payroll controls are for admins.
+
+## 2026-12-17 — Backend tab folded into Pending backend
+Isaac: the commissions belong in the account tabs, so the top-level Backend tab is gone (Technicians | Sales Reps | Office Staff). The monthly backend run (tiles, rep rows, "Run backend payroll", the lock override) is now the "Pending backend" tab under Office Staff; paid locked accounts are in Sales history and chargebacks in Chargebacks. Same payout code as before (openPayrollRun / processBackendPayroll); the Backend History sub-tab is dropped because Sales history shows the same accounts.
+
+## 2026-12-17 — Upfront account list: two-line rows grouped by check
+Isaac liked mockup D's look and F's grouping. Inside an expanded rep on the Upfront tab, accounts are now grouped (Needs a fix, Below minimums, Commissionable, Renewals, One-time), each group with its count and subtotal, and each account is two lines: FR ID, customer, package and term, with add-ons, sold and serviced dates and paid invoices (x of 4) underneath, commission on the right and the status dropdown. Same sales and amounts as before; display only.
+
+## 2026-12-17 — Tab order: Upfront, Archived, Pending backend, Chargebacks, Sales history
+Isaac: the Upfront view's tabs are Upfront | Archived | Pending backend | Chargebacks | Sales history. Archived takes sold-not-started, not payable, cancelled, reschedule and skipped accounts. Held accounts (declined card, re-audit, serviced but waiting on a paid initial) stay on the Upfront tab as a "Held · needs audit" group under the rep table, with the status dropdown for manual audit.
+
+## 2026-12-17 — Upfront cards follow the tabs; view tabs fill the row
+Isaac: the two cards on the right were sitting at $0, and the Upfront/Archived/... tab bar left blank space. The cards on the current period are now Held · needs audit (count), Pays now, Waiting on the lock, Next backend run and Chargebacks (the stale "waiting on Passed Audit" card is gone). The tab bar stretches each tab across the row. Display only; no amounts or rules changed. Past periods keep their old cards.
+
+## 2026-12-17 — Held accounts live inside each rep
+Isaac: no separate Held table. Each rep's expanded row on the Upfront tab now ends with a "Held · needs audit" group (declined card, re-audit, serviced but waiting on a paid initial) with the reason and the status dropdown. Reps that only have held accounts still get a row. Display only.
+
+## 2026-12-17 — Pay checks card removed from Office Staff
+Isaac: with held accounts inside each rep, the "Pay checks · Office Staff" card is not needed on the tab; the audit tasks stay in Reporting > Auditing (the full task list there already includes every pay check). Auditors' own landing screen still shows the card. No checks were removed.
+
+## 2026-12-17 — "Waiting on the lock" card renamed "Pending backend"
+Isaac: matches the tab. Label only.
+
+## 2026-12-17 — Past pay periods use the same run layout
+Isaac: only the current period looked right; switching dates showed the old table. Any single pay period now opens the same view (rep rows that expand to grouped accounts, the same tabs). For a past period the Approve / Run payroll controls are replaced by "Paid in this run" and a Paid chip, and the held group is not shown (held accounts are open items, not part of a paid run). "Full year" still shows the rep summary table. Display only.
+
+## 2026-12-17 — Archived, Pending backend, Chargebacks and Sales history follow the Upfront pattern
+Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that expand to grouped two-line accounts. Archived is grouped by why (sold not started, not payable, cancelled, parked for reschedule) with the status dropdown to move one back. Pending backend keeps its monthly run header, cards and Run backend payroll button, and its accounts are grouped by how they are looking: locked in this run, chargebacks in this run, locked and waiting for next run, one invoice from locking, open balance (watch), building. Chargebacks are grouped To take back / Taken back with the estimated upfront. Sales history is grouped by the month the backend was paid, status Locked. Display only: no rule, amount or payout code changed.

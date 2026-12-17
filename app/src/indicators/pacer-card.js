@@ -170,7 +170,7 @@ function _pacerStream(s, o) {
   }
   return el('div', { class: 'flex flex-col min-w-0', style: { gap: '10px' } },
     // With the New / Total / Renewal dropdown (now in the card's top right corner) the stream has no title row of its own.
-    o.pick && !s.sub ? null : el('div', { class: 'flex items-center justify-between gap-2 min-w-0' },
+    (o.pick || o.office) && !s.sub ? null : el('div', { class: 'flex items-center justify-between gap-2 min-w-0' },   // the Office layout has no stream title row either (Sales Reps too, per Isaac, Dec 17 2026)
       el('div', { class: 'flex items-center gap-2 min-w-0' },
         el('span', { style: { width: '9px', height: '9px', background: barColor, flexShrink: 0 }, 'aria-hidden': 'true' }),
         o.pick ? null : el('span', { class: 'font-bold whitespace-nowrap', style: { fontSize: phone ? '13px' : '14px' } }, s.label),   // the picker is the title when the card can switch streams
@@ -187,6 +187,7 @@ function _pacerStream(s, o) {
         gapEl && scoreboard ? el('span', { class: 'font-bold tabular-nums whitespace-nowrap', 'data-pacer-pill': v.kind, style: { alignSelf: 'center', fontSize: '13px', color: '#fff', background: v.color, borderRadius: '999px', padding: '5px 12px' } }, gapEl, v.kind === 'hit' ? ' over goal' : v.kind === 'missed' ? ' to goal' : v.gap >= 0 ? ' ahead of pace' : ' behind pace')
           : gapEl ? el('span', { class: 'font-bold tabular-nums', style: { fontSize: '15px', color: v.color } }, gapEl) : null,
         gapNote ? el('span', { class: 'text-[12px]', style: { color: 'var(--text-muted)' } }, gapNote) : null,
+        o.office && !o.pick && v.kind === 'none' && leftTxt ? el('span', { class: 'text-[11px] font-semibold', style: { color: 'var(--accent)', alignSelf: 'center' } }, leftTxt) : null,   // no goal yet: the hint sits by the number now the title row is gone
         o.office && !annualA ? annual : null),
       annualA,
       rightTxt && !o.office ? el('span', { class: 'shrink-0 text-[11px] tabular-nums font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)' } }, rightTxt) : null),
