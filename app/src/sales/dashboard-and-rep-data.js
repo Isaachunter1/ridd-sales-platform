@@ -4075,7 +4075,7 @@ function openIndicatorRepCard(rep, allReps = []) {
                 el('div', { style: { position: 'absolute', top: '5px', height: '8px', left: pos(P.p25), width: 'calc(' + pos(P.p75) + ' - ' + pos(P.p25) + ')', background: 'var(--card)', border: '1px solid var(--border-2)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', bottom: '2px', width: '2px', left: pos(P.pool), background: 'var(--text)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', width: '14px', height: '14px', left: pos(rate), marginLeft: '-7px', borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card-2)', boxSizing: 'border-box' } })));
-            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75), 'Percent of serviced dollars lost to this reason \u00b7 average is the mean of the reps\u2019 percents'] });
+            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75)] });
             return node;
           })() : null)),
         (_peerStats && !_peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },

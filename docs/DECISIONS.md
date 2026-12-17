@@ -4631,3 +4631,6 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 
 ## 2026-12-17 — Loading screen: shimmer (per Isaac: "do the shimmer")
 - The boot splash in `app/public/index.html` and the in-app loading screen (`mountLoading` in `app/src/core/lifecycle.js`) now show the RIDDMADE wordmark faint with a light band sweeping across it, centered, instead of the wordmark plus spinner. Pure CSS (`#splash-css` in index.html), follows the light/dark theme, slows to 5s under reduced-motion. The 12-second watchdog (Retry / Sign out) is unchanged.
+
+## 2026-12-17 — Why accounts cancelled hover: last line dropped (per Isaac)
+- The hover box on a reason's strip shows only You / Average rep / Most reps (middle half); the "Percent of serviced dollars lost…" line is gone. Display only.
