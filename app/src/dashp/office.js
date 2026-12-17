@@ -344,7 +344,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   const nBkTicked = Object.keys(S.bkAppr || {}).filter(k => S.bkAppr[k]).length;   // reps ticked on the Pending backend tab ride along in this run
   const nClean = list.filter(payable).length;
   const chip = (txt, bg, fg) => el('span', { class: 'font-semibold whitespace-nowrap', style: { display: 'inline-block', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', background: bg, color: fg } }, txt);
-  const GRID = '34px minmax(150px,1.5fr) repeat(7, minmax(76px,1fr)) 1.1fr 28px';
+  const GRID = '34px minmax(150px,1.5fr) repeat(6, minmax(76px,1fr)) 1.1fr 28px';
   const cellR = (t, extra) => el('div', { class: 'tabular-nums text-right', style: Object.assign({}, MONO, extra || {}) }, t);
   const run = () => {
     const sales = approved.flatMap(r => r.readySales || []);
@@ -374,7 +374,6 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     const lines = r.lines || [];
     // Pending backend (per Isaac, Dec 17 2026): the backend these accounts would pay if every one becomes commissionable — what moves to the Pending backend tab once this payroll runs.
     const pendBk = (r.readySales || []).reduce((a, x) => a + (typeof getBackendAmount === 'function' ? (Number(getBackendAmount(x)) || 0) : 0), 0);
-    const bmPay = lines.filter(l => l.status === 'below_minimums').reduce((a, l) => a + (Number(l.amount) || 0), 0);
     const box = el('button', { 'aria-label': 'Approve ' + r.name, disabled: !can, onclick: (e) => { e.stopPropagation(); if (can) { S.prAppr[id] = !S.prAppr[id]; mountApp(); } },
       style: { width: '22px', height: '22px', borderRadius: '6px', border: '2px solid ' + (can ? (on ? 'var(--accent)' : 'var(--text-subtle)') : 'var(--border)'), background: on ? 'var(--accent)' : 'transparent', color: '#1D1D1B', fontSize: '13px', lineHeight: '1', padding: '0', cursor: can ? 'pointer' : 'default' } }, on ? '\u2713' : '');
     const status = r.prof._unlinked ? chip('No app account \u00b7 held', '#FBDCCF', '#7A2E12')
@@ -386,10 +385,9 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
       box,
       el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.prof._unlinked ? (r.prof._seller ? 'FieldRoutes #' + r.prof._seller : 'No seller in FieldRoutes') : (r.prof.rep_type === 'loyalty_rep' ? 'Loyalty' : 'Inside Sales'))),
       cellR(r.heldN ? fmt.int(r.heldN) : '\u2014', { color: 'var(--text-muted)' }),
-      cellR(r.heldRev ? m2(r.heldRev) : '\u2014', { color: 'var(--text-muted)' }),
       cellR(fmt.int(r.stubN)),
+      cellR(r.heldRev ? m2(r.heldRev) : '\u2014', { color: 'var(--text-muted)' }),
       cellR(r.revenue ? m2(r.revenue) : '\u2014'),
-      cellR(bmPay ? m2(bmPay) : '\u2014', { color: bmPay ? 'var(--text)' : 'var(--text-subtle)' }),
       cellR(m2(r.total), { fontWeight: '700' }),
       cellR(pendBk ? m2(pendBk) : '\u2014', { color: 'var(--text-muted)' }),
       el('div', {}, status),
@@ -470,9 +468,9 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeRepList(S, 'pr-' + view, LIST, CFG[view] || CFG.archived));
   }
   return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
-    el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1120px' } },
+    el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1000px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
-        el('div', {}), th('Rep'), th('Pending accounts', 1), th('Pending revenue', 1), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Below minimums pay', 1), th('Sales pay', 1), th('Pending backend', 1), th('Status'), el('div', {})),
+        el('div', {}), th('Rep'), th('Pending accounts', 1), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th('Pending revenue', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Sales pay', 1), th('Pending backend', 1), th('Status'), el('div', {})),
       ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 
