@@ -879,7 +879,7 @@ async function recordPayRun(kind, repId, period, sales, totals, inputs) {
   try {
     const row = { rep_id: repId, pay_year: Number(state.payYear) || (period && period.start ? period.start.getFullYear() : new Date().getFullYear()), period_id: Number(period.id), period_label: period.label, kind, totals, inputs, sale_ids: sales.map(s => s.id), run_by: state.profile?.id };
     const { error } = await supabase.from('pay_runs').insert(row);
-    if (error) { console.warn('pay run snapshot failed:', error.message); toast('Paid, but the run snapshot was not saved (' + error.message + ')', 'warn'); return; }
+    if (error) { console.warn('pay run snapshot failed:', error.message); toast('Paid, but the run snapshot for one rep was NOT saved (' + error.message + ') — note it and tell Isaac before the next run', 'error'); if (typeof logActivity === 'function') logActivity('pay_run_snapshot_failed', { detail: repId + ' · ' + (period && period.label) + ' · ' + kind + ' · ' + error.message }); return; }
     state._payRuns = state._payRuns || {}; const k = repId + '|' + state.payYear; state._payRuns[k] = [Object.assign({ run_at: new Date().toISOString() }, row), ...(state._payRuns[k] || [])];
   } catch (e) { console.warn('pay run snapshot failed:', e && e.message); }
 }

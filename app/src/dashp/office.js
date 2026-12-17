@@ -42,7 +42,9 @@ function dashpOfficeFigures(prof, year, period, isCurrent) {
   const stub = (list, per) => list.length ? payrollRunStub(repId, list, per) : { total: 0, salesPay: 0, revenue: 0, lines: [] };
   const est = (list, per) => list.length ? stub(list.map(s => Object.assign({}, s, { audit_status: 'serviced' })), per).salesPay : 0;
   const estRev = (list, per) => list.length ? stub(list.map(s => Object.assign({}, s, { audit_status: 'serviced' })), per).revenue : 0;
-  const backend = mine.filter(s => s.payroll_processed_at && (s.lock_status || 'pending') === 'pending' && !s.backend_payroll_processed_at);
+  // Not window-limited: imported paid accounts sold before the feed start still wait on a lock.
+  const backend = all.filter(s => isMine(s) && (s.queue_type || 'office') === 'office' && !(typeof isNonCommSale === 'function' && isNonCommSale(s)))
+    .filter(s => s.payroll_processed_at && (s.lock_status || 'pending') === 'pending' && !s.backend_payroll_processed_at);
   const backendPay = backend.reduce((a, s) => a + (typeof getBackendAmount === 'function' ? getBackendAmount(s) : 0), 0);
   const pending = mine.filter(s => unpaid(s) && booked(s) && s.audit_status === 'pending');
   const held = mine.filter(s => unpaid(s) && ((booked(s) && (s.audit_status === 'nsf' || s.audit_status === 're_audit')) || (!booked(s) && ['pending', 'serviced', 'below_minimums'].includes(s.audit_status))));
@@ -203,9 +205,13 @@ function dashpOfficeListRun(S) {
 // have with the revhawk style"): the three lists the Sales & audit queue held that the new tabs did not. A flat table of FieldRoutes ID,
 // rep, customer, package, sold, status and reason. The status is the SAME dropdown the queue uses (statusSelect / lockStatusSelect:
 // admins and auditors only, manual changes flagged for audit exactly as before), so an account can be recovered or parked from here.
+// Accounts sold before the feed start that were already paid upfront (the Commission Calculator import) still wait on
+// their backend lock, so they belong on the backend tabs even though they sit before the window (per Isaac, Dec 17 2026:
+// "they should show cause those accounts are still pending a backend lock"). Unpaid old sales stay out.
+function dashpOfficeInFeed(s) { return String(s.sold_date || '') >= SALES_FEED_START || (!!s.payroll_processed_at && !s.backend_payroll_processed_at); }
 function dashpOfficeActive() {
   const ids = new Set((state.allProfiles || []).filter(dashpOfficeIsRep).map(p => p.id));
-  return (state.allSales || []).filter(x => x.rep_id && ids.has(x.rep_id) && (x.queue_type || 'office') === 'office' && String(x.sold_date || '') >= SALES_FEED_START
+  return (state.allSales || []).filter(x => x.rep_id && ids.has(x.rep_id) && (x.queue_type || 'office') === 'office' && dashpOfficeInFeed(x)
     && !(typeof isNonCommSale === 'function' && isNonCommSale(x)));
 }
 function dashpOfficeInitialCancelled(x) { return /cancel/i.test(String((x && x.crm_initial_status) || '')); }
@@ -342,7 +348,7 @@ function dashpOfficeBackendDecided() {
   const monthly = typeof backendIsMonthly === 'function' && typeof BACKEND_MONTHLY_FIRST_RUN !== 'undefined' && today.toISOString().slice(0, 10) >= BACKEND_MONTHLY_FIRST_RUN;
   const bm = monthly ? backendRunMonth(today) : null;
   const activeIds = new Set((state.allProfiles || []).filter(dashpOfficeIsRep).map(p => p.id));
-  return (state.allSales || []).filter(x => x.rep_id && activeIds.has(x.rep_id) && (x.queue_type || 'office') === 'office' && String(x.sold_date || '') >= SALES_FEED_START
+  return (state.allSales || []).filter(x => x.rep_id && activeIds.has(x.rep_id) && (x.queue_type || 'office') === 'office' && dashpOfficeInFeed(x)
     && !(typeof isNonCommSale === 'function' && isNonCommSale(x)) && x.audit_status !== 'pending' && !!x.payroll_processed_at && !x.backend_payroll_processed_at
     && (x.lock_status === 'lock' || x.lock_status === 'chargeback') && (!monthly || String(x.audit_2_at || '').slice(0, 10) < bm.end));
 }
@@ -512,7 +518,7 @@ function dashpOfficeBackend(S) {
   const bm = monthly ? backendRunMonth(today) : null;
   const decidedByNow = (x) => !monthly || String(x.audit_2_at || '').slice(0, 10) < bm.end;
   const _activeIds = new Set((state.allProfiles || []).filter(dashpOfficeIsRep).map(p => p.id));
-  const all = (state.allSales || []).filter(x => x.rep_id && _activeIds.has(x.rep_id) && (x.queue_type || 'office') === 'office' && String(x.sold_date || '') >= SALES_FEED_START
+  const all = (state.allSales || []).filter(x => x.rep_id && _activeIds.has(x.rep_id) && (x.queue_type || 'office') === 'office' && dashpOfficeInFeed(x)
     && !(typeof isNonCommSale === 'function' && isNonCommSale(x)) && x.audit_status !== 'pending' && !!x.payroll_processed_at && !x.backend_payroll_processed_at);
   const decided = all.filter(x => lockOf(x) === 'lock' || lockOf(x) === 'chargeback');
   const thisRun = decided.filter(decidedByNow), nextRun = decided.filter(x => !decidedByNow(x));

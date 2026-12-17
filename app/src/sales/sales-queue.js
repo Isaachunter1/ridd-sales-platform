@@ -3105,6 +3105,20 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
   if (typeof DEMO !== 'undefined' && DEMO) { toast('Demo mode — payroll not written', 'warn'); return; }
   const now = new Date().toISOString();
   backendSales = backendSales || [];
+  // Double-pay guard (outside audit, Dec 17 2026): the lists above come from this browser's copy of the sales. Re-read
+  // the live rows first and refuse the whole run if any account was already paid by another run since this screen
+  // loaded (two admins, a double click, a stale tab). Nothing is written until every account checks out.
+  {
+    const chk = async (list, col) => {
+      if (!list.length) return;
+      const { data, error } = await supabase.from('sales').select('id, ' + col).in('id', list.map(x => x.id));
+      if (error) throw new Error('Could not re-check the accounts before paying (' + error.message + ') — nothing was paid');
+      const paid = (data || []).filter(r => r[col]);
+      if (paid.length) throw new Error(paid.length + ' account' + (paid.length === 1 ? ' was' : 's were') + ' already paid by another run — nothing was paid. Refresh and open the run again.');
+    };
+    await chk(sales, 'payroll_processed_at');
+    await chk(backendSales, 'backend_payroll_processed_at');
+  }
   // Not Payable accounts this run went past (per Isaac, Nov 7): stamped, so they move from Upfront to Archived.
   // Nothing is paid on them; if one recovers the pricing-floors job clears the stamp and it comes back to Upfront.
   if (skipped && skipped.length) {
@@ -3116,8 +3130,9 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
     const bRep = new Map(); backendSales.forEach(s => { if (!bRep.has(s.rep_id)) bRep.set(s.rep_id, []); bRep.get(s.rep_id).push(s); });
     const bSnaps = [...bRep.entries()].map(([rid, list]) => { const st = payrollRunStub(rid, [], period, list); return [rid, list, { backend_pay: Math.round(st.backendPay * 100) / 100, close_rate_bonus: st.closeBonus ? st.closeBonus.amount : 0, locked: list.filter(x => x.lock_status === 'lock').length, chargebacks: list.filter(x => x.lock_status === 'chargeback').length, accounts: list.length },
       isPayInputsSnapshot(rid, st.prof, { backend_lines: st.backendLines, close_rate_bonus: st.closeBonus, source: 'sales_tab_run' })]; });
-    const { error: eb } = await supabase.from('sales').update({ backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', backendSales.map(s => s.id));
+    const { data: bDone, error: eb } = await supabase.from('sales').update({ backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', backendSales.map(s => s.id)).is('backend_payroll_processed_at', null).select('id');
     if (eb) throw eb;
+    if ((bDone || []).length !== backendSales.length) toast('Backend: ' + (backendSales.length - (bDone || []).length) + ' account(s) were already stamped by another run — check Payments for a duplicate', 'error');
     for (const [rid, list, totals, inputs] of bSnaps) await recordPayRun('backend', rid, period, list, totals, inputs);
     if (typeof logActivity === 'function') logActivity('backend_payroll_processed', { detail: period.label + ' · ' + backendSales.length + ' accounts (Sales tab run)' });
   }
@@ -3128,8 +3143,9 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
     { sales_pay: Math.round(st.salesPay * 100) / 100, total: Math.round(st.total * 100) / 100, accounts: list.length, revenue: Math.round(st.revenue * 100) / 100, extras: st.extras },
     isPayInputsSnapshot(rid, st.prof, { lines: st.lines, upfront_pct: st.pct, upfront_mult: st.mult, source: 'sales_tab_run' })]; });
   const ids = sales.map(s => s.id);
-  const { error } = await supabase.from('sales').update({ staged_for_payroll: false, payroll_processed_at: now, payroll_period_id: period.id }).in('id', ids);
+  const { data: upDone, error } = await supabase.from('sales').update({ staged_for_payroll: false, payroll_processed_at: now, payroll_period_id: period.id }).in('id', ids).is('payroll_processed_at', null).select('id');
   if (error) throw error;
+  if ((upDone || []).length !== ids.length) toast((ids.length - (upDone || []).length) + ' account(s) were already paid by another run while this one ran — check Payments for a duplicate', 'error');
   // One-time services have no backend: straight to History. Add-ons and plans wait for 4 paid invoices.
   // The sync writes contract_months = agreement length || 12, so a one-time service with no agreement length arrives
   // as 12 months and waited on a backend it does not have. Its service name says one-time, so go by that too (from
