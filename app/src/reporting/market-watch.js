@@ -26,12 +26,12 @@
 const MARKET_WATCH = {
   asOf: '2026-11-24',
   sources: {
-    rolQ3: ['Rollins Q3 2026 results release (Oct 21 2026)', 'https://www.morningstar.com/news/pr-newswire/20261021cl77936/rollins-inc-reports-third-quarter-2026-financial-results'],
-    rolCall: ['Rollins Q3 2026 earnings call transcript (Oct 22 2026)', 'https://www.fool.com/earnings/call-transcripts/2026/10/22/rollins-rol-q3-2026-earnings-call-transcript/'],
+    rolQ3: ['Rollins Q3 2026 results release (Oct 21 2026)', 'https://www.morningstar.com/news/pr-newswire/20261021cl77936/rollins-inc-reports-third-quarter-2026-financial-results', '2026-10-21'],
+    rolCall: ['Rollins Q3 2026 earnings call transcript (Oct 22 2026)', 'https://www.fool.com/earnings/call-transcripts/2026/10/22/rollins-rol-q3-2026-earnings-call-transcript/', '2026-10-22'],
     rolFy: ['Rollins Q4 and full-year 2025 results release', 'https://www.rollins.com/investors/press-releases/detail/426/rollins-inc-reports-fourth-quarter-and-full-year-2025-financial-results'],
-    rol10k: ['Rollins 2025 Form 10-K (filed Feb 12 2026)', 'https://www.rollins.com/investors/financial-information/sec-filings/content/0000084839-26-000008/rol-20251231.htm'],
+    rol10k: ['Rollins 2025 Form 10-K (filed Feb 12 2026)', 'https://www.rollins.com/investors/financial-information/sec-filings/content/0000084839-26-000008/rol-20251231.htm', '2026-02-12'],
     rolEvents: ['Rollins investor events page', 'https://www.rollins.com/investors/events-presentations'],
-    rtoH1: ['Rentokil Initial 2026 interim results (Jul 30 2026)', 'https://www.rentokil-initial.com/~/media/Files/R/Rentokil/documents/2026-interim-result-statement.pdf'],
+    rtoH1: ['Rentokil Initial 2026 interim results (Jul 30 2026)', 'https://www.rentokil-initial.com/~/media/Files/R/Rentokil/documents/2026-interim-result-statement.pdf', '2026-07-30'],
   },
   // Rollins, Q3 2026 vs Q3 2025 and nine months — results release tables.
   rollinsQuarter: {
@@ -89,11 +89,11 @@ const MARKET_WATCH = {
     last: 'Q3 2026, released Oct 21 2026 (call Oct 22).', also: 'Before then: Rollins presents at the Bernstein industrials forum on Dec 9 2026.' },
   // Top-of-mind items: [title, what Rollins said (paraphrased), the question for RIDD (a suggestion, not a finding), source key]
   plays: [
-    ['Leads: AI search is changing how people find a provider', 'Rollins blamed its residential slowdown (2.3% organic) on discovery, not demand: digital leads weakened again and organic site traffic fell. It is now buying ads on ChatGPT and Gemini.', 'Check the Marketing tab for the same drift in organic and paid-search leads, and whether RIDD shows up when someone asks an AI assistant for pest control in each branch city.', 'rolCall'],
+    ['Leads: AI search is changing how people find a provider', 'Rollins blamed its residential slowdown (2.3% organic) on discovery, not demand: digital leads weakened again and organic site traffic fell. It is now buying ads on ChatGPT and Gemini.', 'Check the Marketing tab for the same drift in organic and paid-search leads, and whether RIDD shows up when someone asks an AI assistant for pest control in each branch city.', 'rolCall', ['rolQ3']],
     ['Speed and price up front', 'Their fix list: prices shown up front, same-day or next-day availability, more local content and listings.', 'Time to close and calls by hour show how fast a new lead gets a first service. Decide whether same-day or next-day start is a promise RIDD can make by branch.', 'rolCall'],
     ['Door-to-door is working for them too', 'Rollins said its door-to-door brands outperformed and grew double digits while inbound residential slowed.', 'RIDD already leans on this channel. The benchmark rows above show what it costs: growth far ahead, selling cost far ahead. The lever is keeping those accounts through the first winter.', 'rolCall'],
     ['Price increases of 3%\u20134%', 'Rollins reported price realization of about 3%\u20134% across the portfolio.', 'Compare with RIDD\u2019s last renewal and loyalty price changes on the Price Sheet, and decide the 2027 increase before renewals go out.', 'rolCall'],
-    ['Insurance and fleet are squeezing margins', 'Rollins\u2019 gross margin fell about 90 bps, mostly insurance and claims plus fleet costs.', 'Watch Auto/Fuel and Insurance as a % of revenue on the P&L tab; the cost-structure table in the detail below shows both companies line by line.', 'rolCall'],
+    ['Insurance and fleet are squeezing margins', 'Rollins\u2019 gross margin fell about 90 bps, mostly insurance and claims plus fleet costs.', 'Watch Auto/Fuel and Insurance as a % of revenue on the P&L tab; the cost-structure table in the detail below shows both companies line by line.', 'rolCall', ['rolQ3']],
   ],
   // What management said — paraphrased. [text, source key]
   saying: [
@@ -328,23 +328,28 @@ function mkwNewsBar() {
     return el('a', { href: 'https://www.google.com/finance/quote/ROL:NYSE', target: '_blank', rel: 'noopener', 'data-mkw-price': '1', class: 'shrink-0 font-bold whitespace-nowrap underline', style: { color: 'var(--accent)', fontSize: '11px' },
       title: Q && Q.unavailable ? 'The price feed is not answering; opens the live quote' : 'Loading the price\u2026' }, Q && Q.unavailable ? 'ROL \u2197' : 'ROL \u2026');
   };
-  const src = (k) => { const x = M.sources[k]; return x ? el('a', { href: x[1], target: '_blank', rel: 'noopener', class: 'text-[10px] underline', style: muted, title: x[0] }, x[0] + ' \u2197') : null; };
+  const dFmt = (iso) => iso ? new Date(iso + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const src = (k) => { const x = M.sources[k]; return x ? el('a', { href: x[1], target: '_blank', rel: 'noopener', class: 'text-[10px] underline', style: muted, title: x[0] + (x[2] ? ' \u00b7 ' + dFmt(x[2]) : '') }, x[0] + ' \u2197') : null; };
+  // Every item shows its date (the date of its main source) and a link to each document it rests on, so Isaac can read the original
+  // (per Isaac, Dec 17 2026: "include the date ... hyperlink everything you are referencing ... articles, 10-Ks").
+  const itemDate = (x) => { const s0 = M.sources[x[3]]; return s0 && s0[2] ? s0[2] : ''; };
+  const srcs = (x) => el('div', { class: 'flex flex-wrap gap-x-3 items-center', style: { marginTop: '2px' } }, itemDate(x) ? el('span', { class: 'text-[10px] font-bold', style: muted }, dFmt(itemDate(x))) : null, src(x[3]), ...((x[4] || []).map(src)));
   const draw = () => {
     const i = ((Number(state._mwBarIdx) || 0) % items.length + items.length) % items.length, it = items[i], open = !!state._mwBarOpen;
     const step = (d) => { state._mwBarIdx = i + d; draw(); };
     const btn = (t, f, tip) => el('button', { type: 'button', title: tip, class: 'shrink-0 rounded-lg font-bold', style: { background: 'var(--card-2)', color: 'var(--text)', height: '24px', minWidth: '24px', padding: '0 7px', fontSize: '11px' }, onclick: f }, t);
     const bar = el('div', { class: 'flex items-center gap-2.5', style: { height: '38px', padding: '0 12px' } },
       el('span', { class: 'shrink-0 font-black uppercase', style: { color: 'var(--accent)', fontSize: '10px', letterSpacing: '.12em' } }, 'Market'),
-      el('span', { class: 'min-w-0 flex-1 font-semibold', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '12.5px' }, title: it[1] }, open ? 'Public pest-control news \u00b7 paraphrased from filings and call transcripts' : it[0]),
+      el('span', { class: 'min-w-0 flex-1 font-semibold', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '12.5px' }, title: it[1] }, open ? 'Public pest-control news \u00b7 paraphrased from filings and call transcripts' : [itemDate(it) ? el('span', { class: 'font-normal', style: { color: 'var(--text-muted)', marginRight: '8px' } }, new Date(itemDate(it) + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : null, it[0]]),
       chip(),
       open ? null : btn('\u2039', () => step(-1), 'Previous'), open ? null : btn('\u203A', () => step(1), 'Next'),
       el('button', { type: 'button', 'data-mkw-all': '1', class: 'shrink-0 font-bold underline', style: { color: 'var(--accent)', fontSize: '11px', textUnderlineOffset: '2px' }, onclick: () => { state._mwBarOpen = !open; draw(); } }, open ? 'Hide' : 'All'));
     const panel = !open ? null : el('div', { style: { borderTop: '1px solid var(--border)', padding: '4px 12px 12px' } },
       ...items.map(x => el('div', { style: { padding: '9px 0', borderBottom: '1px solid var(--border)' } }, el('div', { class: 'font-bold', style: { fontSize: '12.5px' } }, x[0]),
         el('div', { style: Object.assign({ fontSize: '12px' }, muted) }, x[1]),
-        x[2] ? el('div', { style: { fontSize: '12px', marginTop: '2px' } }, el('b', {}, 'For RIDD: '), x[2]) : null, el('div', { style: { marginTop: '2px' } }, src(x[3])))),
+        x[2] ? el('div', { style: { fontSize: '12px', marginTop: '2px' } }, el('b', {}, 'For RIDD: '), x[2]) : null, srcs(x))),
       el('div', { class: 'flex justify-between gap-3 flex-wrap', style: Object.assign({ fontSize: '11px', paddingTop: '8px' }, muted) },
-        el('span', {}, 'Last updated ' + M.asOf + ' \u00b7 refreshed each quarter'),
+        el('span', {}, 'Last updated ' + dFmt(M.asOf) + ' \u00b7 refreshed each quarter'),
         M.nextEarnings ? el('span', {}, 'Next: Rollins ' + M.nextEarnings.label + ', ' + (M.nextEarnings.date || M.nextEarnings.expected.toLowerCase())) : null));
     host.replaceChildren(bar, ...(panel ? [panel] : []));
   };

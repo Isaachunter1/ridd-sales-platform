@@ -410,7 +410,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
   // with a Month | Year toggle: Month = the page's month (the last month of a range), Year = January through that month, or the
   // page's range itself when it already is one, so a channel's year to date sits one click away.
   const _base = _RNG0 ? _RNG0.through : _ym0;
-  const _span = state._lfSpan === 'year' ? 'year' : 'month';
+  const _span = _RNG0 ? 'year' : 'month';   // the page's own range drives everything; the old Month | Year toggle is gone (per Isaac, Dec 17 2026)
   const ym = _base, _by = Number(String(_base).slice(0, 4)), _bmi = Number(String(_base).slice(5, 7)) - 1;
   const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const RNG = _span === 'year' ? (_RNG0 || { year: _by, last: _bmi, cap: 0, kind: 'ytd', through: _base, label: 'Jan\u2013' + MONS[_bmi] + ' ' + _by }) : null;
@@ -476,18 +476,31 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
       const crm = _mkmOfficeCrmIndex(); if (!crm) return null;
       const start = y + '-' + String(_pf + 1).padStart(2, '0') + '-01', UNKO = /^(no branch|unknown|n\/?a)$/i;
       const conv = semLeadConversions(_AL.leads.filter(l => String(l.d || '') >= start), crm, _win);
-      const bySrc = new Map(), byKey = new Map(); let n = 0;
+      const bySrc = new Map(), byKey = new Map(), byMo = new Map(), moAll = new Map(); let n = 0;
       for (const x of conv) {
         const l = x.lead, ld = String(l.d || ''), lmi = Number(ld.slice(5, 7)) - 1;
         if (ld.slice(0, 4) !== String(y) || lmi < _pf || lmi > _pl || (_pc > 0 && lmi === _pl && Number(ld.slice(8, 10)) > _pc)) continue;
         const sl = x.sale, ist = sl ? String(sl.initial_status || '').trim().toLowerCase() : '';
         if (!x.converted || !sl || !(sl.initial_serviced_date || ist === 'completed' || ist === 'pending')) continue;
         const o = String(l.market || '').trim(), off = !o || UNKO.test(o) ? 'Unknown' : o, src = l.prov === 'Unmapped' ? 'Unmapped' : l.prov;
-        bySrc.set(src, (bySrc.get(src) || 0) + 1); byKey.set(src + '|' + off, (byKey.get(src + '|' + off) || 0) + 1); n++;
+        bySrc.set(src, (bySrc.get(src) || 0) + 1); byKey.set(src + '|' + off, (byKey.get(src + '|' + off) || 0) + 1); byMo.set(src + '|' + lmi, (byMo.get(src + '|' + lmi) || 0) + 1); moAll.set(lmi, (moAll.get(lmi) || 0) + 1); n++;
       }
-      return { bySrc, byKey, n };
+      return { bySrc, byKey, byMo, moAll, n };
     } catch (e) { return null; }
   })();
+  // Month by month (per Isaac, Dec 17 2026): leads per channel per month of the page range (same counting as the table), and the
+  // FieldRoutes month (bookings, revenue) for each, so the grid and the month rows under each channel read the same numbers.
+  const MIDX = []; for (let i = _pf; i <= _pl; i++) MIDX.push(i);
+  const ML = new Map();
+  for (const l of (_AL ? _AL.leads : [])) {
+    const d = String(l.d || ''); if (d.slice(0, 4) !== String(y)) continue;
+    const mi = Number(d.slice(5, 7)) - 1; if (mi < _pf || mi > _pl) continue;
+    if (_pc > 0 && mi === _pl && Number(d.slice(8, 10)) > _pc) continue;
+    const src = l.prov === 'Unmapped' ? 'Unmapped' : l.prov; ML.set(src + '|' + mi, (ML.get(src + '|' + mi) || 0) + 1); ML.set('*|' + mi, (ML.get('*|' + mi) || 0) + 1);
+  }
+  const MO = MIDX.map(mi => { try { return typeof mklMonth === 'function' ? mklMonth(y + '-' + String(mi + 1).padStart(2, '0'), mi === _pl ? _pc : 0) : null; } catch (e) { return null; } });
+  const moLbl = (mi) => MONS[mi] + ' ' + y + (mi === _pl && (_pc > 0 || (Number(y) === now.getFullYear() && mi === now.getMonth())) ? ' (to date)' : '');
+  const dlt = (a, b, pp) => !(b > 0) && !pp ? null : el('span', { class: 'text-[10px] ml-1', style: { color: a >= b ? '#1F9D5C' : '#DC2626' } }, (a >= b ? '\u25B2 ' : '\u25BC ') + (pp ? Math.abs((a - b) * 100).toFixed(1) + ' pt' : Math.abs(Math.round((a - b) / b * 100)) + '%'));
   const rateCell = (b, n, st) => pcell0(b == null || !(n > 0) ? '\u2014' : el('span', { title: b + ' of ' + n + ' leads in this period have booked within ' + _win + ' days' }, (b / n * 100).toFixed(1) + '%'), Object.assign({ fontWeight: '800' }, st || {}));
   // Pipeline = one row per channel (▸ opens its office breakdown): a bar of where its leads sit now, the share in a Sold stage,
   // and the lead to booked rate from FieldRoutes (the channel's new sales, same figure as Channel metrics, over its Pest AI leads).
@@ -506,6 +519,22 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
     const legend = el('div', { class: 'px-5 py-2 flex gap-x-4 gap-y-1 flex-wrap', style: { borderTop: '1px solid var(--border)' } }, ...order.map(n => el('span', { class: 'text-[11px] inline-flex items-center gap-1.5', style: { color: 'var(--text-muted)' } },
       el('span', { style: { width: '10px', height: '10px', background: col.get(n), display: 'inline-block' } }), n + ' \u00b7 ' + fmt.int(names.get(n)))));
     const pcell = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v);
+    const sub = (t) => el('tr', {}, el('td', { colspan: '10', class: 'px-3 py-1 text-[10px] uppercase tracking-wider font-semibold', style: { paddingLeft: '34px', background: 'var(--card-2)', color: 'var(--text-muted)', borderTop: '1px solid var(--border)' } }, t));
+    const moRows = (g, frOk) => MIDX.slice().reverse().map(mi => {
+      const k = MIDX.indexOf(mi), ls = mktgLeadFlowPick(_AL ? _AL.leads : [], y, mi, mi, mi === _pl ? _pc : 0, g.src, null), st = new Map();
+      for (const l of ls) { const nm = _lfStageName(l.stage); st.set(nm, (st.get(nm) || 0) + 1); }
+      const n = ls.length, osold = [...st].filter(([nm]) => soldRx.test(nm)).reduce((t, [, v]) => t + v, 0), o = { n, st };
+      const mc = (MO[k] && MO[k].ch && MO[k].ch[g.src]) || {}, has = frOk && mc.s > 0, dash = { color: 'var(--text-subtle)' }, pn = k > 0 ? (ML.get(g.src + '|' + MIDX[k - 1]) || 0) : 0;
+      const mbar = el('div', { style: { display: 'flex', height: '14px', width: '100%', minWidth: '320px', background: 'var(--card)' } },
+        ...order.filter(nm => st.get(nm)).map(nm => el('div', { title: moLbl(mi) + ' \u00b7 ' + nm + ': ' + st.get(nm), style: { flex: String(st.get(nm)) + ' 1 0', background: col.get(nm), minWidth: '2px', borderRight: '1px solid var(--card-2)', cursor: 'pointer' },
+          onclick: () => mktgLeadFlowContactsModal(g.src + ' \u00b7 ' + moLbl(mi) + ' \u00b7 ' + nm, mktgLeadFlowPick(_AL ? _AL.leads : [], y, mi, mi, mi === _pl ? _pc : 0, g.src, null, nm), moLbl(mi)) })));
+      return el('tr', { class: 'border-t', 'data-flow-month': g.src + '|' + mi, style: { borderColor: 'var(--border)', background: 'var(--card-2)' } },
+        el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: { paddingLeft: '34px' } }, el('button', { type: 'button', class: 'underline text-left', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'Open this month\u2019s contacts', onclick: () => mktgLeadFlowContactsModal(g.src + ' \u00b7 ' + moLbl(mi), ls, moLbl(mi)) }, moLbl(mi))),
+        pcell(el('span', {}, fmt.int(n), k > 0 ? dlt(n, pn) : null)), el('td', { class: 'px-3 py-1.5', style: { borderLeft: '1px solid var(--border)' } }, mbar),
+        pcell(osold ? fmt.int(osold) + ' \u00b7 ' + (n ? osold / n * 100 : 0).toFixed(1) + '%' : '\u2014'), lossCell(o, lostRx, avgLost), lossCell(o, ncRx, avgNc),
+        pcell(has ? fmt.int(mc.s) : '\u2014', has ? {} : dash), rateCell(COH ? (COH.byMo.get(g.src + '|' + mi) || 0) : null, n),
+        pcell(has ? fmt.usd0((Number(mc.cv) || 0) / mc.s) : '\u2014', has ? {} : dash), pcell(has ? fmt.usd0(Number(mc.cv) || 0) : '\u2014', has ? {} : dash));
+    });
     const bodyRows = chans.slice(0, pipeShown).flatMap(g => {
       const sold = [...g.st].filter(([k]) => soldRx.test(k)).reduce((t, [, v]) => t + v, 0), fr = (CH[g.src] && CH[g.src].s) || 0, frOk = g.src !== 'Unmapped' && frOf(g.src).length > 0;
       const bar = el('div', { 'data-lf-bar': g.src, style: { display: 'flex', height: '20px', width: '100%', minWidth: '320px', background: 'var(--card-2)' } },
@@ -532,7 +561,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
             return [pcell(has ? fmt.int(xc.s) : '\u2014', has ? {} : dash), rateCell(COH ? (COH.byKey.get(g.src + '|' + r.office) || 0) : null, o.n),
               pcell(has ? fmt.usd0((xc.cv || 0) / xc.s) : '\u2014', has ? {} : dash), pcell(has ? fmt.usd0(xc.cv || 0) : '\u2014', has ? {} : dash)]; })());
       });
-      return [main, ...kidRows];
+      return MIDX.length > 1 ? [main, sub('By month'), ...moRows(g, frOk), sub('By office'), ...kidRows] : [main, ...kidRows];
     });
     const tb = chans.filter(g => g.src !== 'Unmapped' && frOf(g.src).length > 0), tBk = tb.reduce((t, g) => t + ((CH[g.src] && CH[g.src].s) || 0), 0), tRev = tb.reduce((t, g) => t + ((CH[g.src] && CH[g.src].cv) || 0), 0), tBkLeads = tb.reduce((t, g) => t + g.n, 0), tSold = [...names].filter(([k]) => soldRx.test(k)).reduce((t, [, v]) => t + v, 0);
     const totalRow = el('tr', { 'data-flow-row': 'All', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
@@ -552,13 +581,61 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
       el('tbody', {}, ...bodyRows, totalRow)),
       left > 0 ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { pipeShown += STEP; drawPipe(); } }, 'Show ' + Math.min(STEP, left) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(pipeShown, chans.length) + ' of ' + chans.length + ' channels')) : null));
   };
-  const root = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
-    el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead flow'), el('span', { class: 'flex-1' }),
-      el('div', { class: 'inline-flex border', 'data-lf-span': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content' } },
-        ...[['month', 'Month'], ['year', 'Year']].map(([k, l]) => el('button', { type: 'button', 'data-m': k, class: 'text-[11px] font-bold', style: { width: '64px', textAlign: 'center', background: _span === k ? 'var(--text)' : 'transparent', color: _span === k ? 'var(--card)' : 'var(--text)' }, onclick: () => { if (_span !== k) { state._lfSpan = k; mountApp(); } } }, l))),
+  const pipeCard = el('div', { class: 'card overflow-hidden' },
+    el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, MIDX.length > 1 ? 'Lead flow \u00b7 pipeline' : 'Lead flow'), el('span', { class: 'flex-1' }),
       el('button', { type: 'button', 'data-flow-export-contacts': '1', 'aria-label': 'Export contacts (CSV)', class: 'inline-flex items-center justify-center border text-sm font-bold', style: { borderColor: 'var(--border-2)', height: '28px', width: '28px', color: 'var(--text)' }, title: 'Export contacts (CSV): one row per lead with phone, email, Pest AI source, channel, office and why each was put there',
         onclick: () => mktgLeadFlowContactsCsv(pick(null, null), _plab) }, '\u2193')),
     pipeView);
+  // By-month grid (per Isaac, Dec 17 2026, "A + B"): one metric at a time, channels down, months of the page range across, the range
+  // on the right. Clicking a channel opens its months in the pipeline table underneath.
+  const GM = ['Leads', 'Bookings', 'Lead \u2192 Booked', 'ACV', 'Revenue'];
+  let gridMet = 'Leads', gridAll = false;
+  const gridView = el('div', { 'data-lf-grid': '1' });
+  const drawGrid = () => {
+    const ok = (src) => src !== 'Unmapped' && frOf(src).length > 0;
+    const srcs = [...new Set([...ML.keys()].map(k => k.split('|')[0]).filter(k => k !== '*'))].map(k => [k, MIDX.reduce((t, mi) => t + (ML.get(k + '|' + mi) || 0), 0)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const val = (src, k, m) => { const mi = MIDX[k], n = ML.get(src + '|' + mi) || 0, mc = (MO[k] && MO[k].ch && MO[k].ch[src]) || {};
+      if (m === 'Leads') return n; if (!ok(src)) return null;
+      if (m === 'Bookings') return mc.s || 0; if (m === 'Revenue') return Number(mc.cv) || 0;
+      if (m === 'ACV') return mc.s > 0 ? (Number(mc.cv) || 0) / mc.s : null;
+      return COH && n > 0 ? (COH.byMo.get(src + '|' + mi) || 0) / n : null; };
+    const rng = (src, m) => { const ks = MIDX.map((_, k) => k), sum = (f) => ks.reduce((t, k) => t + (f(k) || 0), 0);
+      if (m === 'Leads' || m === 'Bookings' || m === 'Revenue') return !ok(src) && m !== 'Leads' ? null : sum(k => val(src, k, m));
+      if (!ok(src)) return null;
+      if (m === 'ACV') { const b = sum(k => val(src, k, 'Bookings')); return b > 0 ? sum(k => val(src, k, 'Revenue')) / b : null; }
+      const n = sum(k => ML.get(src + '|' + MIDX[k])); return COH && n > 0 ? (COH.bySrc.get(src) || 0) / n : null; };
+    const F = m => m === 'Leads' || m === 'Bookings' ? fmt.int : m === 'Lead \u2192 Booked' ? (v => (v * 100).toFixed(1) + '%') : fmt.usd0, f = F(gridMet);
+    const shownS = gridAll ? srcs : srcs.slice(0, STEP);
+    const gh = (t, st) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-right', style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)' }, st || {}) }, t);
+    const cellTd = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-right', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v == null ? '\u2014' : f(v));
+    const chg = (a, b) => a == null || b == null ? null : gridMet === 'Lead \u2192 Booked' ? dlt(a, b, true) : dlt(a, b);
+    const L1 = MIDX.length - 1;
+    const body = shownS.map(src => { const vs = MIDX.map((_, k) => val(src, k, gridMet)), nn = vs.filter(v => v != null), mx = Math.max(...nn), mn = Math.min(...nn);
+      return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2 whitespace-nowrap font-bold' }, el('button', { type: 'button', 'data-lf-open': src, class: 'font-bold underline text-left', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'Open this channel\u2019s months in the pipeline table below',
+        onclick: () => { openPipe.add(src); let g = 0; drawPipe(); while (g++ < 40 && !pipeView.querySelector('[data-flow-toggle="' + src.replace(/"/g, '\\"') + '"]')) { pipeShown += STEP; drawPipe(); } const t = pipeView.querySelector('[data-flow-toggle="' + src.replace(/"/g, '\\"') + '"]'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, src)),
+        ...vs.map((v, k) => cellTd(v, { fontWeight: k === L1 ? '800' : undefined, background: v == null || mx === mn ? undefined : 'rgba(63,166,107,' + (0.05 + 0.2 * (v - mn) / (mx - mn)).toFixed(2) + ')' })),
+        cellTd(null, {}) && el('td', { class: 'px-3 py-2 whitespace-nowrap text-right', style: { borderLeft: '1px solid var(--border)' } }, chg(vs[L1], vs[L1 - 1])),
+        cellTd(rng(src, gridMet), { fontWeight: '800' })); });
+    const allV = (k, m) => { const mi = MIDX[k], n = ML.get('*|' + mi) || 0, tb = srcs.filter(ok), bk = tb.reduce((t, c) => t + (val(c, k, 'Bookings') || 0), 0), rv = tb.reduce((t, c) => t + (val(c, k, 'Revenue') || 0), 0);
+      return m === 'Leads' ? n : m === 'Bookings' ? bk : m === 'Revenue' ? rv : m === 'ACV' ? (bk > 0 ? rv / bk : null) : (COH && n > 0 ? (COH.moAll.get(mi) || 0) / n : null); };
+    const av = MIDX.map((_, k) => allV(k, gridMet));
+    const allRng = (() => { if (gridMet === 'Leads' || gridMet === 'Bookings' || gridMet === 'Revenue') return av.reduce((t, v) => t + (v || 0), 0);
+      if (gridMet === 'ACV') { const b = MIDX.reduce((t, _, k) => t + allV(k, 'Bookings'), 0); return b > 0 ? MIDX.reduce((t, _, k) => t + allV(k, 'Revenue'), 0) / b : null; }
+      const n = MIDX.reduce((t, mi) => t + (ML.get('*|' + mi) || 0), 0); return COH && n > 0 ? COH.n / n : null; })();
+    const totalTr = el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } }, el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'All channels'), ...av.map(v => cellTd(v, { fontWeight: '800' })),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap text-right', style: { borderLeft: '1px solid var(--border)' } }, chg(av[L1], av[L1 - 1])), cellTd(allRng, { fontWeight: '800' }));
+    const more = srcs.length > STEP ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { gridAll = !gridAll; drawGrid(); } }, gridAll ? 'Show top ' + STEP : 'Show all ' + srcs.length + ' channels')) : null;
+    gridView.replaceChildren(el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Channel'), ...MIDX.map((mi, k) => gh(MONS[mi] + (k === L1 && (_pc > 0 || (Number(y) === now.getFullYear() && mi === now.getMonth())) ? ' *' : ''), { borderLeft: '1px solid var(--border)' })), gh('vs prior mo', { borderLeft: '1px solid var(--border)' }), gh('Range', { borderLeft: '1px solid var(--border)' }))),
+      el('tbody', {}, ...body, totalTr)), more));
+  };
+  const gridCard = MIDX.length > 1 ? el('div', { class: 'card overflow-hidden', 'data-lf-gridcard': '1' },
+    el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 by month'), el('span', { class: 'flex-1' }),
+      el('div', { class: 'inline-flex border', 'data-lf-metric': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content' } },
+        ...GM.map(m => el('button', { type: 'button', 'data-m': m, class: 'text-[11px] font-bold px-3', style: { background: gridMet === m ? 'var(--text)' : 'transparent', color: gridMet === m ? 'var(--card)' : 'var(--text)' }, onclick: () => { gridMet = m; for (const b of gridCard.querySelectorAll('[data-lf-metric] button')) { const on = b.getAttribute('data-m') === m; b.style.background = on ? 'var(--text)' : 'transparent'; b.style.color = on ? 'var(--card)' : 'var(--text)'; } drawGrid(); } }, m)))),
+    gridView) : null;
+  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, gridCard, pipeCard);
+  if (gridCard) drawGrid();
   drawPipe();
   return root;
 }

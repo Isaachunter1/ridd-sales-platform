@@ -4824,3 +4824,12 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Lead flow / leads CSV exports open correctly in Excel
 - The CSV exports now start with a UTF-8 byte-order mark and declare charset=utf-8. Without it Excel read the file as Mac Roman and turned quotes, arrows and dashes into garbage (e.g. ,Äú). Contents unchanged.
+
+## 2026-12-17 — Lead flow month over month (grid + months under each channel)
+- Removed the Month | Year toggle: Lead flow follows the page date range (a month = one column; a range such as YTD = one column per month).
+- New card "Lead flow · by month": channels down, months of the range across, a "vs prior mo" change and the range total on the right, with a metric switch (Leads, Bookings, Lead → Booked, ACV, Revenue) and an All channels row. Clicking a channel opens it in the pipeline table.
+- Pipeline table: the ▸ arrow on a channel now shows "By month" rows (newest first, same columns, Leads with change vs the month before) above the existing "By office" rows. A single-month range keeps only the office rows and hides the grid.
+- Definitions unchanged: leads stay in the month they landed (cohort Lead → Booked), Bookings/Revenue are the FieldRoutes month (initial pending or serviced, last-touch channel). Only channels with a FieldRoutes source show bookings, as before. The last month of a partial range is capped to the same day on leads and bookings.
+
+## 2026-12-17 — Market bar: dates and source links
+- Each Market bar item now shows the date of its main source (Rollins Q3 release Oct 21, call Oct 22, 10-K Feb 12, Rentokil H1 Jul 30 2026) in the one-line view and in the All list, plus a link to every document it rests on (items can list extra sources; the AI-search and insurance/fleet items also link the Q3 results release). Only links already in MARKET_WATCH.sources are used; no new URLs or figures were added.
