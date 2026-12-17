@@ -88,11 +88,7 @@ function viewCalendar() {
         calendarWindowLabel(anchor, state.calendarView)),
       el('div', { class: 'cal-toolbar-gap flex-1' }),
       // (Min / shift input removed per Isaac, Oct 13; the coverage floor is off — see calendarMinReps.)
-      isAdmin && el('button', {
-        class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
-        style: { background: 'var(--accent)', color: 'var(--accent-text)' },
-        onclick: () => openNewShiftModal(isoDate(today)),
-      }, '+ New shift'),
+      // (The toolbar's + New shift is gone, per Isaac Dec 17 2026: a shift is added by clicking the day in the week view, the + on a day in the month view, or + Shift on a phone's day.)
       // (The ⚙ Settings button is gone on every screen — per Isaac, Dec 17 2026; the same page is Settings → Calendar.)
       // (Includes you / Others only legend removed per Isaac, Oct 13.)
     ),

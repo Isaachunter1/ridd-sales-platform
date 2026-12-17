@@ -4680,3 +4680,6 @@ Per Isaac (customer 115086): a card in the Renewed column showed "Marked renewed
 
 ## 2026-12-17 — Proactive Outreach header: one row on a desktop
 Per Isaac. The two buttons no longer sit on a row of their own above the office picker. On a desktop the header is one row: the search (exactly one board column wide, as wide as To call), then on the right How this list is built, Results, Spanish only and the office picker. Phone layout unchanged. Layout only (`app/src/reporting/view.js`).
+
+## 2026-12-17 — Calendar: toolbar "+ New shift" button removed
+Per Isaac ("do we need the new shift button on the calendar?"). Settings → Calendar holds the calendar's settings, not individual shifts, so shifts are still added on the calendar itself: click the day in the week view, the + on a day in the month view, or + Shift on a phone's day sheet (each opens the same New shift form). Only the redundant toolbar button is gone; nothing about who can add shifts changed.
