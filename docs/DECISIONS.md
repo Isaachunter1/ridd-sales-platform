@@ -4290,3 +4290,6 @@ Per Isaac ("identical where we can"): the Trends "Showing …" line and the Cale
 
 ## 2026-12-17 — Sales Rep pacer: no stream title row, day strip without a goal
 Isaac's desktop screenshot showed the Sales Rep pacer still carrying its "Sales Rep Revenue" title row and no Sun–Sat strip. The Office layout has no stream title (the picker is the title), so the Sales Reps card drops it; the "No goal set" hint now sits beside the big number. With no Sales Rep goal the card still draws the Sun–Sat day strip, dollars only (no hit/miss colouring). The Year/Goal/Tracking block and the black bar need a goal in Settings → Goals → Sales Rep.
+
+## 2026-12-17 — Scorecards: month count strip removed
+Per Isaac: the "Reviews 4 of 12 · Coaching 0 of 12 · Past due · Open items" line at the top of Scorecards is gone. The month/department controls stay (the card only renders when there are controls). Per-rep review status chips are unchanged.
