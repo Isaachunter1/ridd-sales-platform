@@ -608,13 +608,11 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
     const shownS = gridAll ? srcs : srcs.slice(0, STEP);
     const gh = (t, st) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-right', style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)' }, st || {}) }, t);
     const cellTd = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-right', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v == null ? '\u2014' : f(v));
-    const chg = (a, b) => a == null || b == null ? null : gridMet === 'Lead \u2192 Booked' ? dlt(a, b, true) : dlt(a, b);
     const L1 = MIDX.length - 1;
     const body = shownS.map(src => { const vs = MIDX.map((_, k) => val(src, k, gridMet)), nn = vs.filter(v => v != null), mx = Math.max(...nn), mn = Math.min(...nn);
       return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2 whitespace-nowrap font-bold' }, el('button', { type: 'button', 'data-lf-open': src, class: 'font-bold underline text-left', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'Open this channel\u2019s months in the pipeline table below',
         onclick: () => { openPipe.add(src); let g = 0; drawPipe(); while (g++ < 40 && !pipeView.querySelector('[data-flow-toggle="' + src.replace(/"/g, '\\"') + '"]')) { pipeShown += STEP; drawPipe(); } const t = pipeView.querySelector('[data-flow-toggle="' + src.replace(/"/g, '\\"') + '"]'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, src)),
         ...vs.map((v, k) => cellTd(v, { fontWeight: k === L1 ? '800' : undefined, background: v == null || mx === mn ? undefined : 'rgba(63,166,107,' + (0.05 + 0.2 * (v - mn) / (mx - mn)).toFixed(2) + ')' })),
-        cellTd(null, {}) && el('td', { class: 'px-3 py-2 whitespace-nowrap text-right', style: { borderLeft: '1px solid var(--border)' } }, chg(vs[L1], vs[L1 - 1])),
         cellTd(rng(src, gridMet), { fontWeight: '800' })); });
     const allV = (k, m) => { const mi = MIDX[k], n = ML.get('*|' + mi) || 0, tb = srcs.filter(ok), bk = tb.reduce((t, c) => t + (val(c, k, 'Bookings') || 0), 0), rv = tb.reduce((t, c) => t + (val(c, k, 'Revenue') || 0), 0);
       return m === 'Leads' ? n : m === 'Bookings' ? bk : m === 'Revenue' ? rv : m === 'ACV' ? (bk > 0 ? rv / bk : null) : (COH && n > 0 ? (COH.moAll.get(mi) || 0) / n : null); };
@@ -623,10 +621,10 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
       if (gridMet === 'ACV') { const b = MIDX.reduce((t, _, k) => t + allV(k, 'Bookings'), 0); return b > 0 ? MIDX.reduce((t, _, k) => t + allV(k, 'Revenue'), 0) / b : null; }
       const n = MIDX.reduce((t, mi) => t + (ML.get('*|' + mi) || 0), 0); return COH && n > 0 ? COH.n / n : null; })();
     const totalTr = el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } }, el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'All channels'), ...av.map(v => cellTd(v, { fontWeight: '800' })),
-      el('td', { class: 'px-3 py-2 whitespace-nowrap text-right', style: { borderLeft: '1px solid var(--border)' } }, chg(av[L1], av[L1 - 1])), cellTd(allRng, { fontWeight: '800' }));
+      cellTd(allRng, { fontWeight: '800' }));
     const more = srcs.length > STEP ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { gridAll = !gridAll; drawGrid(); } }, gridAll ? 'Show top ' + STEP : 'Show all ' + srcs.length + ' channels')) : null;
     gridView.replaceChildren(el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Channel'), ...MIDX.map((mi, k) => gh(MONS[mi] + (k === L1 && (_pc > 0 || (Number(y) === now.getFullYear() && mi === now.getMonth())) ? ' *' : ''), { borderLeft: '1px solid var(--border)' })), gh('vs prior mo', { borderLeft: '1px solid var(--border)' }), gh('Range', { borderLeft: '1px solid var(--border)' }))),
+      el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Channel'), ...MIDX.map((mi, k) => gh(MONS[mi] + (k === L1 && (_pc > 0 || (Number(y) === now.getFullYear() && mi === now.getMonth())) ? ' *' : ''), { borderLeft: '1px solid var(--border)' })), gh('Range', { borderLeft: '1px solid var(--border)' }))),
       el('tbody', {}, ...body, totalTr)), more));
   };
   const gridCard = MIDX.length > 1 ? el('div', { class: 'card overflow-hidden', 'data-lf-gridcard': '1' },
