@@ -4556,3 +4556,7 @@ Run payroll, Approve all / Clear approvals, and Run backend payroll buttons in `
 
 ## 2026-12-17 — Pay run: Amount column on each account row
 One-line account rows (`dashp/office.js`) get an Amount column — the account's commission pay from the run (`l.amount`, the same figure the group subtotals add up). Held accounts show a dash (they are not in the run). Display only.
+
+
+## 2026-12-17 — Pay run: every tab uses the one-line account table
+Archived, Chargebacks, Sales history and Pending backend (`dashp/office.js`) now show their accounts with the same one-line, column-divided rows as Upfront (shared `dashpOfficeOneLine` / `dashpOfficeOneLineHead`): Cust ID, Package, Contract, Source, Initial, Monthly, ACV, Sold, Service, Amount, Status. The old note under each account (reason, paid-invoice count) is now the row's hover text. Amount is blank where a tab has none (Archived). Display only.
