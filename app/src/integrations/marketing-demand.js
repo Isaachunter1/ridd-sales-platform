@@ -418,7 +418,9 @@ function mktgLeadFlowCard(ym, RNG, cur) {
   const ghlN = new Map(); for (const l of G.leads) if (_inPer(l)) ghlN.set(l.prov, (ghlN.get(l.prov) || 0) + 1);
   const platOf = (pv) => { if (!AP || !AP.has.has(pv)) return null; let t = 0; for (let i = (_per ? _per.first : 0); i <= (_per ? _per.last : 11); i++) t += AP.cell([pv], null, i, 'leads') || 0; return t; };
   const now = new Date(), last = Number(y) === now.getFullYear() ? now.getMonth() : 11;
-  let CH = {}; try { CH = (cur && cur.ch) || (typeof mklRange === 'function' ? (mklRange(Number(y), last, 0) || {}).ch : null) || {}; } catch (e) { CH = {}; }
+  let CH = {}, XO = {}; try { const _rg = (cur && cur.ch && cur.x) ? cur : (typeof mklRange === 'function' ? (mklRange(Number(y), last, 0) || {}) : {}); CH = (cur && cur.ch) || _rg.ch || {}; XO = (cur && cur.x) || _rg.x || {}; } catch (e) { CH = {}; XO = {}; }
+  const _xk = new Map(Object.keys(XO).map(k => [String(k).trim().toLowerCase(), k]));
+  const xOf = (off, src) => { const k = _xk.get(String(off || '').trim().toLowerCase()); return k && XO[k] && XO[k][src] ? XO[k][src] : null; };
   const shown = (k) => typeof _mkxShown !== 'function' || _mkxShown(k);
   const names = [...new Set([...(AP ? [...AP.has] : []), ...ghlN.keys(), ...Object.keys(CH).filter(k => (CH[k].leads || 0) > 0)])].filter(shown);
   const rows = names.map(pv => { const plat = platOf(pv), g = ghlN.get(pv) || 0, c = CH[pv] || {};
@@ -436,7 +438,9 @@ function mktgLeadFlowCard(ym, RNG, cur) {
   // FieldRoutes sources (Configurations > FieldRoutes sources, mapped to channels by frChannelOf) that land on this channel, and the
   // new sales FieldRoutes booked on it in the period. No FieldRoutes source = leads that can never tie to a sale; Unmapped = Pest AI
   // source no channel claims. Top 15 sources, then "Show more" adds 15 at a time; the All sources total stays at the bottom.
-  const frNames = (typeof mkpFrSources === 'function') ? mkpFrSources() : [];
+  // FieldRoutes sources INCLUDING hidden ones (Pest Net is hidden in FieldRoutes but still books sales; per Isaac, Dec 17 2026).
+  // mkpFrSources() skips fr_visible === false, so it is not used here.
+  const frNames = (() => { const o = new Set(); for (const x of (state.sources || [])) { if (!x || !x.fr_source_id || x.is_active === false) continue; if (typeof sourceIsRenewal === 'function' && sourceIsRenewal(x)) continue; const n = String(x.name || '').trim(); if (n) o.add(n); } return [...o].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1); })();
   const frOf = (prov) => frNames.filter(n => { try { return frChannelOf(n) === prov; } catch (e) { return false; } });
   const groups = new Map();
   for (const r of PA.rows) { const g = groups.get(r.source) || groups.set(r.source, { source: r.source, leads: 0, kids: [] }).get(r.source); g.leads += r.leads; g.kids.push(r); }
@@ -489,7 +493,9 @@ function mktgLeadFlowCard(ym, RNG, cur) {
           el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: { paddingLeft: '34px' } }, el('button', { type: 'button', class: 'underline text-left', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'Open these contacts: phone, email and why each was put on this office', onclick: () => mktgLeadFlowContactsModal(g.src + ' \u00b7 ' + r.key + ' \u00b7 ' + _plab, ls, _plab) }, r.key)),
           pcell(fmt.int(o.n)), el('td', { class: 'px-3 py-1.5', style: { borderLeft: '1px solid var(--border)' } }, obar),
           pcell(osold ? fmt.int(osold) + ' \u00b7 ' + (osold / o.n * 100).toFixed(1) + '%' : '\u2014'), lossCell(o, lostRx, avgLost), lossCell(o, ncRx, avgNc),
-          pcell('\u2014', { color: 'var(--text-subtle)' }), pcell('\u2014', { color: 'var(--text-subtle)' }), pcell('\u2014', { color: 'var(--text-subtle)' }), pcell('\u2014', { color: 'var(--text-subtle)' }));
+          ...(() => { const xc = r.office === 'Unknown' ? null : xOf(r.office, g.src), has = frOk && xc && xc.s > 0, dash = { color: 'var(--text-subtle)' };
+            return [pcell(has ? fmt.int(xc.s) : '\u2014', has ? {} : dash), pcell(has && o.n > 0 ? (xc.s / o.n * 100).toFixed(1) + '%' : '\u2014', has ? { fontWeight: '800' } : dash),
+              pcell(has ? fmt.usd0((xc.cv || 0) / xc.s) : '\u2014', has ? {} : dash), pcell(has ? fmt.usd0(xc.cv || 0) : '\u2014', has ? {} : dash)]; })());
       });
       return [main, ...kidRows];
     });
