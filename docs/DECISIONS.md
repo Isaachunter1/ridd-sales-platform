@@ -4758,3 +4758,6 @@ Per Isaac. (1) Lead flow has a Sources / Pipeline toggle. Pipeline: one row per 
 
 ## 2026-12-17 — LTV / CAC colours: one green-to-red scale, no orange
 Per Isaac. LTV / CAC (the Marketing card, its Full breakdown popup, and the office and FieldRoutes-source tables in it) was three colour steps (green 3x+, orange 2-3x, red under 2x). It is now a smooth scale from red (1x or under) through a quiet grey at 2x to RIDD green (3x and up), and the table cells carry a light wash of the same colour. Colour only; the numbers and the thresholds' meaning are unchanged. If you meant a different table (the Retention LTV card is currently not shown), tell me which.
+
+## 2026-12-17 — Pipeline view stage order
+Per Isaac, the Lead flow Pipeline view orders stages as Pest AI does: New Lead - Calls, New Lead - Forms, Text Preferred, AI Calls, No Contact, Needs Follow Up, Sold, Lost, Current Customer. Any other stage name that appears in the data sorts after those (and shows in the legend), so a stage missing from this list is visible rather than dropped. I cannot see the live stage names from here: check the legend against Pest AI.
