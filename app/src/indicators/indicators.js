@@ -6502,7 +6502,7 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
               firstCol('truncate font-black', 'Total'),
               // Player cards (per Isaac, Oct 16): just the count, no bars.
               opts.noBars ? el('div', { class: (_nb2 ? '' : 'w-14 ') + 'text-left tabular-nums font-black shrink-0' }, fmt.int(T.n)) :
-              el('div', { class: 'flex-1 rounded-full', style: { background: 'var(--text)', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
+              el('div', { class: 'flex-1', style: { background: 'var(--text)', borderRadius: '0', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
                 el('span', { class: 'tabular-nums font-black', style: { color: 'var(--accent)', fontSize: '11.5px', lineHeight: '1' } }, fmt.int(T.n))),
               ...cols.map(c => { const n = c.total(); if (_nb2) { n.style.width = 'auto'; n.style.minWidth = '0'; } return n; })),
             ...topSubscriptions.map((s, i) => {

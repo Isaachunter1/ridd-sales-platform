@@ -4424,3 +4424,4 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Records default (Office Staff)
 - Records opens on New Revenue for Office Staff (was Total Revenue). Sales Reps / Technicians still open on Total Revenue; a choice made in the dropdown is kept.
+- (later, same day) Sales Mix Total row bar squared off too (it was still `rounded-full`).
