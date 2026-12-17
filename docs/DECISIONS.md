@@ -4782,3 +4782,6 @@ Added ACV (sum of annual_recurring_value) and Revenue (sum of subscription_contr
 
 ## 2026-12-17 — Lead flow toggle: "Sources" renamed "Attribution"
 Label only; the view and its internal key are unchanged.
+
+## 2026-12-17 — Lead flow toggle order and size
+Pipeline now sits left of Attribution, and both buttons are the same fixed width (88px) so the two boxes match.
