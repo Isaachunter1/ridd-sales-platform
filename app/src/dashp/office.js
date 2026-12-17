@@ -217,6 +217,61 @@ function dashpOfficeBuckets() {
   const history = A.filter(x => lockOf(x) === 'lock' && !!x.backend_payroll_processed_at);
   return { notStarted, held, archived, pendingBackend, chargebacks, history };
 }
+
+// One account as two lines (the Upfront pattern, per Isaac, Dec 17 2026: every tab follows it): FR ID, customer + package, a small line of facts,
+// an amount and a status control on the right. o = { amount, amountSub, sub, status, tone }.
+function dashpOfficeTwoLine(x, o) {
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+  const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pk = (x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : '')) || '';
+  const pkg = (pk && pk !== '\u2014' ? pk : (typeof contractTypeLabelForSale === 'function' ? contractTypeLabelForSale(x) : 'Sale')) + (x.contract_months ? ' \u00b7 ' + x.contract_months + ' mo' : '');
+  return el('div', { style: { display: 'grid', gridTemplateColumns: '88px minmax(0,1fr) 120px 150px', gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
+    el('div', { style: Object.assign({ fontSize: '12px' }, MONO) }, String(x.customer_number || '\u2014')),
+    el('div', { style: { minWidth: '0' } },
+      el('div', { style: { fontSize: '13px' } },
+        el('button', { class: 'text-left font-semibold', style: { overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true, backend: !!o.backend }); } }, x.customer_name || '\u2014'),
+        el('span', { style: { color: 'var(--text-muted)' } }, ' \u00b7 ' + pkg)),
+      el('div', { style: { fontSize: '11px', color: o.tone || 'var(--text-muted)', marginTop: '2px', overflowWrap: 'anywhere' } }, o.sub || '')),
+    el('div', { class: 'text-right' }, o.amount == null ? el('div', { style: { color: 'var(--text-subtle)' } }, '\u2014') : el('div', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '14px', color: Number(o.amount) < 0 ? '#9A3A15' : 'var(--text)' }, MONO) }, m2(o.amount)),
+      o.amountSub ? el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '10px', color: 'var(--text-subtle)' }, MONO) }, o.amountSub) : null),
+    el('div', {}, o.status || null));
+}
+function dashpOfficeGroupHead(g, n, total) {
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+  const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return el('div', { class: 'flex items-center gap-2', style: { padding: '12px 0 6px' } }, el('span', { class: 'font-semibold', style: { fontSize: '13px' } }, g.label),
+    el('span', { class: 'font-semibold whitespace-nowrap', style: { display: 'inline-block', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', background: g.bg, color: g.fg } }, String(n)),
+    el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, g.note || ''),
+    total == null ? null : el('span', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '13px' }, MONO) }, m2(total)));
+}
+// Rep rows that open to grouped two-line accounts. cfg = { groups: [{ label, bg, fg, note, test }], amount(x), amountSub(x), sub(x), status(x), tone(x), colLabel, empty, backend }.
+function dashpOfficeRepList(S, key, list, cfg) {
+  S.rgOpen = S.rgOpen || {};
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+  const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const th = (t, right) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (right ? 'text-right' : ''), style: { color: 'var(--text-subtle)' } }, t);
+  const GRID = 'minmax(150px,1.6fr) 1fr 1.2fr 28px';
+  const byRep = new Map(); list.forEach(x => { const k = x.rep_id || '?'; if (!byRep.has(k)) byRep.set(k, []); byRep.get(k).push(x); });
+  const reps = [...byRep.entries()].map(([id, L]) => { const p = (state.allProfiles || []).find(q => q.id === id) || {}; return { id, L, name: p.full_name || '\u2014', team: p.rep_type === 'loyalty_rep' ? 'Loyalty' : 'Inside Sales', total: L.reduce((a, x) => a + (Number(cfg.amount ? cfg.amount(x) : 0) || 0), 0) }; })
+    .sort((a, b) => b.L.length - a.L.length);
+  const block = (r) => {
+    const k = key + ':' + r.id, isOpen = !!S.rgOpen[k];
+    const parts = cfg.groups.map(g => [g, r.L.filter(g.test)]).filter(([g, L]) => L.length);
+    const top = el('div', { class: 'cursor-pointer', onclick: () => { S.rgOpen[k] = !isOpen; mountApp(); }, style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', alignItems: 'center', padding: '11px 14px' } },
+      el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, parts.map(([g, L]) => L.length + ' ' + g.label.toLowerCase()).join(' \u00b7 ') || r.team)),
+      el('div', { class: 'tabular-nums text-right', style: MONO }, fmt.int(r.L.length)),
+      el('div', { class: 'tabular-nums text-right font-semibold', style: MONO }, cfg.amount ? m2(r.total) : '\u2014'),
+      el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
+    if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
+    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
+      ...parts.flatMap(([g, L]) => [dashpOfficeGroupHead(g, L.length, cfg.amount ? L.reduce((a, x) => a + (Number(cfg.amount(x)) || 0), 0) : null),
+        ...L.slice().sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || ''))).slice(0, 200).map(x => dashpOfficeTwoLine(x, { amount: cfg.amount ? cfg.amount(x) : null, amountSub: cfg.amountSub ? cfg.amountSub(x) : '', sub: cfg.sub(x), status: cfg.status(x), tone: cfg.tone ? cfg.tone(x) : null, backend: cfg.backend }))]))));
+    return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
+  };
+  return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
+    el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } }, th('Rep'), th('Accounts', 1), th(cfg.colLabel || '', 1), el('div', {})),
+    ...(reps.length ? reps.map(block) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, cfg.empty || 'Nothing here.')]))));
+}
 function dashpOfficeAcctTable(S, key, list, opts) {
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
   const dt = (v) => { const d = String(v || '').slice(0, 10); if (d.length < 10) return '\u2014'; const t = new Date(d + 'T00:00:00'); return isNaN(t) ? '\u2014' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }); };
@@ -369,14 +424,24 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   if (view !== 'ready') {
     const lockCell = (x) => (typeof lockStatusSelect === 'function' ? lockStatusSelect(x.id) : (x.lock_status || ''));
     const stCell = (x) => (typeof statusSelect === 'function' ? statusSelect(x.id) : (x.audit_status || ''));
-    const need = (x) => (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4);
     const dd = (v) => String(v || '').slice(0, 10) || '\u2014';
-    const V = {
-      chargebacks: { list: B.chargebacks, status: lockCell, backend: true, empty: 'No chargebacks.', reason: (x) => (x.backend_payroll_processed_at ? 'Taken back in the backend run ' + dd(x.backend_payroll_processed_at) : 'Upfront to be taken back at the next backend run') },
-      history: { list: B.history, status: lockCell, backend: true, empty: 'No locked accounts have been paid yet.', reason: (x) => 'Locked \u00b7 backend paid ' + dd(x.backend_payroll_processed_at) },
-      archived: { list: B.archived, status: stCell, empty: 'Nothing archived.', reason: (x) => (x.audit_status === 'pending' ? 'Sold, service not started yet' : (DASHP_REASON[x.audit_status] || x.audit_status || '')) } }[view] || {};
-    return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
-      dashpOfficeAcctTable(S, 'pr-' + view, V.list || [], { statusCell: V.status, reason: V.reason, backend: !!V.backend, empty: V.empty }));
+    const sold = (x) => 'sold ' + dd(x.sold_date);
+    const ba = (x) => (typeof getBackendAmount === 'function' ? Number(getBackendAmount(x)) || 0 : 0);
+    const cbOf = (x) => (typeof backendFigures === 'function' && x.rep_id ? -(Number(backendFigures(x.rep_id, [x]).chargebacks) || 0) : 0);
+    const GR = (label, bg, fg, note, test) => ({ label, bg, fg, note, test });
+    const CFG = {
+      archived: { colLabel: '', empty: 'Nothing archived.', status: stCell, sub: (x) => (x.audit_status === 'pending' ? 'Sold, service not started yet' : (DASHP_REASON[x.audit_status] || x.audit_status || '')) + ' \u00b7 ' + sold(x),
+        groups: [GR('Sold not started', '#EFEBDA', '#323230', 'no first service yet \u2014 moves to Upfront once serviced and paid', (x) => x.audit_status === 'pending'), GR('Not payable', '#FBDCCF', '#7A2E12', 'priced below loyalty or no signed contract \u2014 no upfront, no backend', (x) => x.audit_status === 'not_payable'),
+          GR('Cancelled', '#FBDCCF', '#7A2E12', '', (x) => x.audit_status === 'cancelled'), GR('Parked for reschedule', '#F4EBC2', '#5C4A00', '', (x) => x.audit_status === 'reschedule')] },
+      chargebacks: { colLabel: 'Upfront to take back', empty: 'No chargebacks.', status: lockCell, amount: cbOf, amountSub: () => 'est. upfront', backend: true, tone: () => '#7A2E12',
+        sub: (x) => 'Cancelled before locking \u00b7 ' + sold(x) + ' \u00b7 ' + (Number(x.crm_paid_invoices) || 0) + ' of ' + (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4) + ' paid invoices',
+        groups: [GR('To take back', '#FBDCCF', '#7A2E12', 'comes off the next backend run', (x) => !x.backend_payroll_processed_at), GR('Taken back', 'var(--card)', 'var(--text-muted)', 'settled in a past backend run', (x) => !!x.backend_payroll_processed_at)] },
+      history: { colLabel: 'Backend paid', empty: 'No locked accounts have been paid yet.', status: (x) => lockStatusChipOf(x), amount: ba, amountSub: () => 'backend', backend: true,
+        sub: (x) => 'Locked \u00b7 backend paid ' + dd(x.backend_payroll_processed_at) + ' \u00b7 ' + sold(x),
+        groups: [...new Set(B.history.map(x => dd(x.backend_payroll_processed_at).slice(0, 7)))].sort().reverse().map(mo => GR('Paid ' + (mo.length === 7 ? new Date(mo + '-15T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : mo), '#E3EBDF', '#2E4A2B', '', (x) => dd(x.backend_payroll_processed_at).slice(0, 7) === mo)) } };
+    const lockStatusChipOf = (x) => (typeof lockStatusChip === 'function' ? lockStatusChip('lock') : 'Locked');
+    const LIST = { archived: B.archived, chargebacks: B.chargebacks, history: B.history }[view] || [];
+    return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeRepList(S, 'pr-' + view, LIST, CFG[view] || CFG.archived));
   }
   return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '820px' } },
@@ -473,12 +538,24 @@ function dashpOfficeBackend(S) {
       el('div', {}, r.stuckN ? chip(r.stuckN + ' with a balance', '#FBDCCF', '#7A2E12') : r.run.length ? chip(r.run.length + ' in this run', '#E3EBDF', '#2E4A2B') : chip('Nothing decided', 'var(--card-2)', 'var(--text-muted)')),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
-    const group = (title, list, kindOf) => list.length ? [el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', padding: '10px 0 2px' } }, title + ' \u00b7 ' + list.length), ...list.map(x => acctRow(x, kindOf(x)))] : [];
-    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1040px' } },
-      el('div', { style: { display: 'grid', gridTemplateColumns: AG, gap: '8px', padding: '8px 0' } }, th('FR ID'), th('Customer'), th('Package'), th('Sold'), th('Invoices', 1), th('Backend', 1), th('Status'), th('Lock')),
-      ...group('In this run', r.run, x => lockOf(x) === 'lock' ? 'lock' : 'cb'),
-      ...group('Locked this month \u00b7 next run', r.next, () => 'next'),
-      ...group('Building toward lock', r.build.slice().sort((a, b) => bal(b) - bal(a) || (Number(b.crm_paid_invoices) || 0) - (Number(a.crm_paid_invoices) || 0)), () => 'build'))));
+    // Same two-line pattern as the Upfront tab (per Isaac, Dec 17 2026); the building accounts are grouped by how close they are, since this tab is for watching them lock or charge back.
+    const lockSel = (x) => (typeof lockStatusSelect === 'function' ? lockStatusSelect(x.id) : null);
+    const inv = (x) => (Number(x.crm_paid_invoices) || 0), left = (x) => Math.max(0, need(x) - inv(x));
+    const soldOn = (x) => 'sold ' + (String(x.sold_date || '').slice(0, 10) || '\u2014');
+    const mkRows = (L, f) => L.map(x => dashpOfficeTwoLine(x, Object.assign({ backend: true, status: lockSel(x) }, f(x))));
+    const GH = (label, bg, fg, note, L) => dashpOfficeGroupHead({ label, bg, fg, note }, L.length, null);
+    const runLock = r.run.filter(x => lockOf(x) === 'lock'), runCb = r.run.filter(x => lockOf(x) !== 'lock');
+    const sortB = (L) => L.slice().sort((a, b) => left(a) - left(b));
+    const bBal = r.build.filter(x => bal(x) > 0), bNear = sortB(r.build.filter(x => !(bal(x) > 0) && left(x) <= 1)), bRest = sortB(r.build.filter(x => !(bal(x) > 0) && left(x) > 1));
+    const blocks = [
+      [runLock, 'Locked \u00b7 in this run', '#E3EBDF', '#2E4A2B', 'pays in the monthly run', (x) => ({ amount: amt(x), amountSub: 'backend', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + soldOn(x) })],
+      [runCb, 'Chargebacks \u00b7 in this run', '#FBDCCF', '#7A2E12', 'upfront taken back', (x) => ({ amount: typeof backendFigures === 'function' ? -(Number(backendFigures(x.rep_id, [x]).chargebacks) || 0) : 0, amountSub: 'upfront', tone: '#7A2E12', sub: 'Cancelled before locking \u00b7 ' + inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + soldOn(x) })],
+      [r.next, 'Locked this month \u00b7 next run', 'var(--card)', 'var(--text-muted)', 'decided after this run\u2019s cut-off', (x) => ({ amount: lockOf(x) === 'lock' ? amt(x) : null, amountSub: 'backend', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + soldOn(x) })],
+      [bNear, 'One invoice from locking', '#E3EBDF', '#2E4A2B', 'about to lock', (x) => ({ amount: amt(x), amountSub: 'when it locks', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + left(x) + ' more \u00b7 ' + soldOn(x) })],
+      [bBal, 'Open balance', '#FBDCCF', '#7A2E12', 'watch \u2014 not earning invoices until it is paid', (x) => ({ amount: amt(x), amountSub: 'when it locks', tone: '#7A2E12', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 open balance ' + m2(bal(x)) + ' \u00b7 ' + soldOn(x) })],
+      [bRest, 'Building toward lock', '#EFEBDA', '#323230', 'earning paid invoices', (x) => ({ amount: amt(x), amountSub: 'when it locks', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + left(x) + ' more \u00b7 ' + soldOn(x) })]];
+    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
+      ...blocks.filter(b => b[0].length).flatMap(b => [GH(b[1], b[2], b[3], b[4], b[0]), ...mkRows(b[0], b[5])]))));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
   // Backend is the "Pending backend" tab under Office Staff (per Isaac, Dec 17 2026); settled accounts live in Sales history.

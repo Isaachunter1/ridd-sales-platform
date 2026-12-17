@@ -4401,3 +4401,6 @@ Isaac: matches the tab. Label only.
 
 ## 2026-12-17 — Past pay periods use the same run layout
 Isaac: only the current period looked right; switching dates showed the old table. Any single pay period now opens the same view (rep rows that expand to grouped accounts, the same tabs). For a past period the Approve / Run payroll controls are replaced by "Paid in this run" and a Paid chip, and the held group is not shown (held accounts are open items, not part of a paid run). "Full year" still shows the rep summary table. Display only.
+
+## 2026-12-17 — Archived, Pending backend, Chargebacks and Sales history follow the Upfront pattern
+Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that expand to grouped two-line accounts. Archived is grouped by why (sold not started, not payable, cancelled, parked for reschedule) with the status dropdown to move one back. Pending backend keeps its monthly run header, cards and Run backend payroll button, and its accounts are grouped by how they are looking: locked in this run, chargebacks in this run, locked and waiting for next run, one invoice from locking, open balance (watch), building. Chargebacks are grouped To take back / Taken back with the estimated upfront. Sales history is grouped by the month the backend was paid, status Locked. Display only: no rule, amount or payout code changed.
