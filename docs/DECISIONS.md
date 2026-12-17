@@ -4689,3 +4689,6 @@ Per Isaac. Left to right on a desktop: the month's (or week's) name, Today with 
 
 ## 2026-12-17 — Calendar toolbar: controls on the right
 Per Isaac. Only the month's (or week's) name stays on the left; Today with its arrows, Week / Month and the Department picker sit together on the right, department last. Layout only.
+
+## 2026-12-17 — Calendar toolbar: the month's name moves right too
+Per Isaac. The whole toolbar sits on the right: the month's (or week's) name, Today with its arrows, Week / Month, then the Department picker last. Layout only (phone unchanged).
