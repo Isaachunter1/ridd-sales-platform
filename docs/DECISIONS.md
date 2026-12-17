@@ -4275,3 +4275,12 @@ Per Isaac. In the tiles above the calendar, Projected new revenue is the month's
 
 ## 2026-12-17 — Deploy was failing CI on a missing Tailwind class
 `sm:text-3xl` on the Usage tiles (`app/src/admin/admin.js`, from commit 46601ea) is not in `tailwind.css`, so `ci-check.js` step 4 failed and Netlify kept the previous version live. Dropped the `sm:` size (tiles stay `text-2xl`). No other CI step failed on a full local run of `app/scripts/ci-check.js`.
+
+## 2026-12-17 — Phone fixes (Isaac's 7-point list)
+- Indicators table opens on one column, RIDD (pick an office to add it beside RIDD); a vertical line separates the metric names from the numbers.
+- Dropdown panels that use the card class (Filters, scope presets, Pick reps, competitions) get an opaque background; the l2 skin made `.card` transparent unless it had an inline background.
+- Trends header on phones: Compare and the metric dropdown sit beside the title; the "Showing …" line is dropped; the rep search is the row below.
+- Sales Reps Revenue Pacer uses the Office Staff layout (no "where it's coming from" list); the day strip appears once a Sales Rep goal is set in Settings → Goals. Technicians unchanged.
+- Leaderboard: the stat dropdown (Peak Rev etc.) shares the row with Search rep on phones.
+- Calendar on phones: Settings button hidden (it lives in Settings); month name moves to its own row below the controls.
+- Touches Sales Rep views (`indicators.js` pacer); `app/src/dashp/` not touched this round.

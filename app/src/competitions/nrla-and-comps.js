@@ -6545,7 +6545,7 @@ function powerRankPickerBtn() {
   let mode = _rankExcludeMode();
   const panel = el('div', {
     class: 'card',
-    style: { position: 'absolute', right: '0', top: 'calc(100% + 6px)', zIndex: '70', minWidth: '270px', maxHeight: '340px', overflowY: 'auto', padding: '6px', boxShadow: 'var(--shadow-lg)', display: 'none' },
+    style: { position: 'absolute', background: 'var(--card)', right: '0', top: 'calc(100% + 6px)', zIndex: '70', minWidth: '270px', maxHeight: '340px', overflowY: 'auto', padding: '6px', boxShadow: 'var(--shadow-lg)', display: 'none' },
   });
   const titleCase = (x) => String(x || '').split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w).join(' ');
   const optionsFor = (m) => {

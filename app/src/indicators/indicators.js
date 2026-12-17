@@ -539,7 +539,9 @@ function deptRangePacer(dept) {
     return S;
   });
   const total = Object.values(byOffice).reduce((a, b) => a + b, 0);
-  const side = (!isOffice && total > 0) ? (() => {
+  // Sales Reps wear the Office Staff layout too (per Isaac, Dec 17 2026), so no "where it's coming from" list either.
+  const _officeLook = isOffice || dept === 'd2d';
+  const side = (!_officeLook && total > 0) ? (() => {
     const rows = Object.entries(byOffice).sort((x, y) => y[1] - x[1]);
     // Every office, in a list that scrolls past five rows (per Isaac, Nov 8) — no "more below the fold" note.
     const max = rows[0][1] || 1;
@@ -551,7 +553,7 @@ function deptRangePacer(dept) {
   try {
     return pacerCard({ title: 'Revenue Pacer', subtitle: (isOffice ? 'Office Staff' : dept === 'techs' ? 'Technicians' : 'Sales Reps') + ' · ' + R.label + ' · follows the date picker',
       note: _calUsed ? 'goal = the month’s goal × reps on the Calendar that day ÷ rep-days in the month · Settings → Goals' : 'goal = annual goal × the month’s share ÷ its work days · Settings → Goals', rangeLabel: R.label, streams, side,
-      projection: isAdminRole(state.profile?.role), office: isOffice });   // office: the Office Staff layout of the card (Dec 10); other departments are unchanged
+      projection: isAdminRole(state.profile?.role), office: _officeLook });   // office: the Office Staff layout of the card (Dec 10); Sales Reps match it (Dec 17); technicians are unchanged
   } finally { state.dashDateRange = _keep; }
 }
 function _mktgTCish(o) { return String(o || '').split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w).join(' '); }
@@ -1941,7 +1943,7 @@ function viewIndicators() {
             ..._tiers.filter(p => p.id === 'rookie' || p.id === 'vet').map(p => el('option', { value: p.id, selected: _staged.tier === p.id }, p.id === 'rookie' ? 'Rookies' : 'Vets'))) : null;
           const panel = el('div', {
             class: 'card',
-            style: { position: 'absolute', right: '0', top: 'calc(100% + 6px)', zIndex: '60', minWidth: 'min(290px, calc(100vw - 32px))', maxHeight: '78vh', overflowY: 'auto', padding: '12px', boxShadow: 'var(--shadow-lg)', display: state._indFiltersOpen ? 'block' : 'none' },
+            style: { position: 'absolute', background: 'var(--card)', right: '0', top: 'calc(100% + 6px)', zIndex: '60', minWidth: 'min(290px, calc(100vw - 32px))', maxHeight: '78vh', overflowY: 'auto', padding: '12px', boxShadow: 'var(--shadow-lg)', display: state._indFiltersOpen ? 'block' : 'none' },
           },
             el('div', { class: 'flex flex-col gap-3' },
               // Off-default filters get an orange outline so the badge count
@@ -2093,7 +2095,7 @@ function viewIndicators() {
             }, label);
             menu = el('div', {
               class: 'card',
-              style: { position: 'absolute', right: '0', top: 'calc(100% + 6px)', zIndex: '50', minWidth: '170px', padding: '6px', boxShadow: 'var(--shadow-lg)' },
+              style: { position: 'absolute', background: 'var(--card)', right: '0', top: 'calc(100% + 6px)', zIndex: '50', minWidth: '170px', padding: '6px', boxShadow: 'var(--shadow-lg)' },
             },
               opt('⬆ Import CSV…', () => hiddenImport.click()),
               opt(state.indicatorsComps ? '⬇ Export Competition (.xlsx)' : '⬇ Export CSV', async () => {
@@ -2581,7 +2583,8 @@ function viewIndicators() {
           // Everyone opens on a branch beside RIDD (per Isaac, Dec 14 2026: "Lets make this indicators table default to
           // show another branch"). Admins opened on RIDD alone; they now open on the first branch in the table's order.
           // Picking RIDD in the dropdown still shows RIDD alone.
-          : (sortedBranches.includes(homeBranch) ? homeBranch : sortedBranches[0]);
+          : 'ridd';
+        // Per Isaac, Dec 17 2026: the phone table opens on ONE column, RIDD. Picking a branch still shows it beside RIDD.
         const _lblB = (b) => b.split(' ').map(w => (w[0] || '') + w.slice(1).toLowerCase()).join(' ');
         // The picker lives IN the first column's header now (per Isaac, Oct 18) — the column name + ▾, with an
         // invisible native <select> over it so a tap opens the phone's picker. No separate Office row on top.
@@ -2609,7 +2612,7 @@ function viewIndicators() {
           el('table', { class: 'w-full text-xs', style: { display: 'table', width: '100%' } },
             el('thead', {},
               el('tr', {},
-                el('th', { class: 'text-left px-3 py-2 sticky left-0', style: { background: 'var(--card)', zIndex: 2 } },
+                el('th', { class: 'text-left px-3 py-2 sticky left-0', style: { background: 'var(--card)', zIndex: 2, borderRight: '1px solid var(--border)' } },
                   el('h3', { class: 'text-base font-bold', style: { textTransform: 'none', letterSpacing: 'normal', color: 'var(--text)' } }, 'Indicators')),   // card-title font, like Leaderboard / Records (per Isaac, Oct 16)
                 // Column headers click through to a pooled entity player card
                 // (branch or team, matching the grouping mode) ranked against
@@ -2676,7 +2679,7 @@ function viewIndicators() {
                   (() => {
                     const cell = el('td', {
                       class: 'px-3 py-2 font-semibold text-xs sticky left-0 select-none',
-                      style: { background: 'var(--card)', zIndex: 1, cursor: 'pointer', color: isSorting ? 'var(--accent)' : '' },
+                      style: { background: 'var(--card)', zIndex: 1, cursor: 'pointer', color: isSorting ? 'var(--accent)' : '', borderRight: '1px solid var(--border)' },
                     },
                       indicatorMetricLabel(m),
                       // "hide" hides this row for the current Type (per
@@ -5728,7 +5731,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
             const cur = new Set(_pickArr || []);
             const panel = el('div', {
               class: 'card',
-              style: { width: '260px', padding: '8px', boxShadow: 'var(--shadow-lg)' },
+              style: { width: '260px', padding: '8px', boxShadow: 'var(--shadow-lg)', background: 'var(--card)' },
             },
               el('div', { class: 'flex items-center justify-between gap-2 px-1 pb-2' },
                 el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- font-bold' }, 'Downline'),
@@ -5773,7 +5776,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
             // Phone (per Isaac, Oct 15): the cards show ONE stat under each rep, so Columns is a plain
             // dropdown that picks which stat that is — not the desktop show/hide checklist.
             if (_lbPhone) return el('select', {
-              class: 'rounded-lg border ' + _lbBtnPad + ' py-1 text-[11px] font-semibold cursor-pointer', title: 'Which stat each rep card shows',
+              class: 'lb-stat rounded-lg border ' + _lbBtnPad + ' py-1 text-[11px] font-semibold cursor-pointer', title: 'Which stat each rep card shows',
               style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', maxWidth: '130px' },
               onchange: (e) => { state._lbPhoneColBy[_lbPhoneStore] = e.target.value; try { localStorage.setItem(_lbPhoneStore, e.target.value); } catch (er) { /* session only */ } mountApp(); },
             }, ..._lbPhoneCols.map(c => el('option', { value: c.key, selected: c.key === _lbPhoneColKey }, _lbColLabel(c))));
@@ -12058,6 +12061,7 @@ function indicatorYoYTrendChart() {
           title: 'Whose trend the lines show',
           onchange: (e) => { state._indTrendView = e.target.value; mountApp(); },
         }, ..._yoyViewOpts.map(([v, l]) => el('option', { value: v, selected: v === _yoyView }, v === 'all' && _yoyView === 'all' && _yoyShowingLab ? l + ' \u00b7 ' + _yoyShowingLab : l))))
+    : _yoyPhone ? null   // phones drop the "Showing All Office Staff" line (per Isaac, Dec 17 2026) so Compare + metric fit beside the title
     : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, 'Showing ',
         el('strong', { style: { color: 'var(--text)' } }, _yoyLensOn
           ? (_yoyView === 'me' ? (typeof flipLastFirst === 'function' ? flipLastFirst(_yoyMeName) : _yoyMeName) : _yoyViewTeam ? _yoyViewTeam + ' team' : (_yoySelScopes.length === 1 ? _scopeLabelOf(_yoySelScopes[0]) : _yoySelScopes.length + ' lines'))
@@ -12072,10 +12076,10 @@ function indicatorYoYTrendChart() {
     // on Me / My Team the rep search is redundant (the lens already says whose numbers), so it only shows on All.
     // Phones (per Isaac, Oct 28): the title keeps its own row and the search / Compare / metric controls drop to a
     // full-width row under it — on one row the title got cut to "Tr".
-    el('div', { class: 'flex items-center justify-between gap-2 mb-3', style: { flexWrap: _yoyPhone ? 'wrap' : 'nowrap', rowGap: '10px' } },
+    el('div', { class: 'flex items-center justify-between gap-2 mb-3' + (_yoyPhone ? ' yoy-head' : ''), style: { flexWrap: _yoyPhone ? 'wrap' : 'nowrap', rowGap: '10px' } },
       el('div', { class: 'flex items-center gap-2 min-w-0', style: { flexWrap: 'nowrap', overflow: 'hidden' } },
         el('h3', { class: 'text-base font-bold whitespace-nowrap' }, 'Trends'),   // shortened (per Isaac, Oct 18)   // same title size as every other card (per Isaac, Oct 16)
-        el('div', { class: 'min-w-0', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, _yoyViewPick)),
+        _yoyPhone ? null : el('div', { class: 'min-w-0', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, _yoyViewPick)),
       el('div', { class: 'flex items-center gap-2' + (_yoyPhone ? ' yoy-ctl-phone' : ' shrink-0'), style: _yoyPhone ? { flex: '1 1 100%', minWidth: '0' } : {} }, ...((_yoyLensOn && _yoyView !== 'all') ? [] : (comboWrap ? [comboWrap] : [
         scopesWrap,   // search box first, then the Compare switch (per Isaac, Oct 28)
         // Compare on/off switch (per Isaac, Oct 28): off → the rep search only; on → offices + teams join it.
@@ -12087,7 +12091,9 @@ function indicatorYoYTrendChart() {
             'Compare',
             el('span', { class: 'inline-flex items-center', style: { width: '26px', height: '14px', borderRadius: '999px', padding: '2px', boxSizing: 'border-box', background: on ? 'var(--accent)' : 'var(--border-2)', justifyContent: on ? 'flex-end' : 'flex-start', transition: 'background .15s' } },
               el('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: '#fff', display: 'block' } }))); })() : null,
-      ].filter(Boolean))), metricSel)),
+      ].filter(Boolean))), metricSel),
+      // Phones keep the whose-trend picker (when there is more than one choice), on a row of its own.
+      (_yoyPhone && _yoyViewOpts.length > 1 && !_yoyLensOn) ? el('div', { style: { order: '3', flex: '1 1 100%' } }, _yoyViewPick) : null),
     cvsWrap);
 }
 
