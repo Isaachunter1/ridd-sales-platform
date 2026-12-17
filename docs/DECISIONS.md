@@ -4179,3 +4179,96 @@ Follow-up, same day: Isaac ("or just throw it inside the office staff calendar s
 
 ## 2026-12-16 — Inside Sales League: new revenue only
 - Renewal sales (`metricIsRenewal`: renewal-class source, or a renewal by the source rules) no longer count toward Inside Sales League revenue, per Isaac ("it is new revenue only. Renewal revenue doesn't count… Add-ons DO count"). Add-ons are unchanged (`islAddOnRecs`). The rule sits in `islQualifies`, so the standings, the rep drill-down and the round results all use it. Rounds already locked keep their saved record; live and unlocked rounds recompute without renewals. The help modal says so.
+
+## 2026-12-16 — RIDDMAS "PCI initial > $179": one-time services out
+- One-time services (same test the rest of the card uses: contract types 4 and 5, or a CRM sale with no term that is not Sentricon) no longer hit the PCI initial > $179 day. They were passing because the day only excluded renewals, add-ons and the high-ticket services. Per Isaac. Other RIDDMAS days are unchanged.
+
+## 2026-12-16 — Media Plan · Reps needed: cost per rep and plan vs actual
+- Reps needed table gains **Wages per rep** (projected wages ÷ reps needed) and **Wages per sale** (projected wages ÷ sales needed), always. Once the year has started it also gets: **Sales vs plan** and **Revenue vs plan** (so far ÷ plan, the part month prorated by days; green ≥ 97%, red < 90%); **Sales per rep · actual** and **Revenue per rep · actual** (closed months, reps with 10+ sales, the same people "Reps selling" counts — PestBooker, Sellify, RIDD Account etc. left out); **Reps short / over** (reps needed − reps with 10+ sales); **Wages per rep · actual** and **Wages per sale · actual** (Spend → Wages). Nothing in the plan's own numbers changed; no inputs added.
+- Caveats: per-rep actuals skip the current part month (10+ sales cannot be read mid-month); "Revenue per rep · actual" counts only the 10+ reps' sales while Revenue vs plan counts every channel, so the two are not the same base; sales are D.s from the month's actuals and have not been checked against the plan's "sales needed" definition on live data.
+
+## 2026-12-16 — Media Plan: Reps needed table hidden
+- The Reps needed card (including the plan-vs-actual rows added earlier today) is no longer shown on Projections, per Isaac ("get rid of the reps needed table for now"). Its code and the inputs it held (sales per rep, reps to staff, ramp) are untouched, so nothing saved is lost; one line in `marketing-plan.js` shows it again. The Wages and Incentives cards are unchanged. Anything that read "Reps needed" for pay or goals is not affected: the card only displayed figures.
+
+## 2026-12-16 — Media calendar: the month header follows the page again
+- The months header of each Media Plan table is moved down the page by however far the pinned bars at the top cover (`_mkpHeadFollow`). It read only the single topmost element at the top of the screen; with an empty element sitting there it found no pinned bars, measured 0, and the months slid up behind the title bar and tabs (checked on the live page: the bars end at 157px, the header was parked at 1px). It now reads the whole stack of elements at a few points, so the header lands just under the last pinned bar. Nothing else on the page changed.
+
+## 2026-12-16 — What the spend buys: no Organic row
+- The channel table on Media Plan → What the spend buys no longer has an Organic row, per Isaac ("this is mostly for lead providers"). The "All channels" footer now adds up only the channels listed: budget, jobs and revenue are the paid channels' (the fixed-costs figure that sat on the Organic row is not in the budget total). Organic is unchanged everywhere else: the Jobs tile still reads "bought + organic", New revenue and the by-month view still include it, and the growth box lives under "From organic" in the by-month view.
+
+## 2026-12-16 — Media Plan · Wages card: projected by default, Actuals toggle
+- The Wages card on Projections shows only the projected wages row by default (the plan's wages, month by month). Once the year has started a Projected | Actuals toggle sits in the card header; Actuals adds the Actual row (Spend → Wages) and a Difference row (actual less the projection to date, the part month prorated by days). The choice is per session. No wage figure changed.
+
+## 2026-12-16 — Media calendar: month cells are no longer shaded by size
+- The channel rows' month cells no longer get a darker green-gray the heavier the month is (the Dec 10 "heavier months read darker" shading). Per Isaac: not needed. A month typed over its curve still carries its accent underline. No numbers changed.
+
+## 2026-12-16 — Deleted customers: read FieldRoutes' own delete log (RevHawk FieldRoutesCustomerDeletion)
+- RevHawk added `FieldRoutesCustomerDeletion` (one row per customer FieldRoutes deleted; 6,028 customers Jan 5 – Dec 8 2026 at the time, 3,980 of them still in the warehouse customer table). The nightly `crm-deleted-scan-background` function now reads it first and saves the ids to `app_settings.crm_deleted_events` (an empty or sharply smaller answer never replaces a good list). It needs only BigQuery, so it runs even where FieldRoutes keys are not set. **`netlify/` change: needs Isaac's review and a deploy; the list fills at the next nightly run, or "Run check now".**
+- App: the existing switch (Configurations → Advanced → "Use the nightly check", still OFF by default) now leaves out the delete-log customers when that list has loaded; before it loads it falls back to the old API check's list, as it was. Nothing changes until the switch is turned on. Turning it on removes ~6,000 customers from every number (sales, indicators, reporting): look at Pay and the leaderboards before flipping it.
+- Checked by hand: of three recent ids in the log, one was gone from FieldRoutes and two still return from `customer/get` with office -1 and a negative bill-to account (both deleted within days of signup), which is likely why the API check could not be trusted. Not checked: whether the log lags (only 3 deletions in December, last Dec 8, against 294 in October), so ask RevHawk how often it refreshes.
+
+## 2026-12-16 — Loyalty board keeps its place when a card is opened
+Renewals and Proactive Outreach columns scroll on their own; opening a card repainted the board and every column snapped to the top, so reps had to scroll back down to disposition the call (Jackson). Each column body now remembers its scroll position (`_colKeep` in `app/src/reporting/view.js`) and puts it back after the repaint. View-only; no data or rules changed.
+
+## 2026-12-16 — One home for the office team: Loyalty folded into the Sales nav entry (renamed "Home")
+Per Isaac ("same tab in multiple places" — no): the separate Loyalty nav entry is gone. Renewals and Proactive Outreach now sit in the same sub-tab bar as Dashboard / Scorecards / Calendar / Wallet (`insideSalesTabsFor` in `app/src/shell/nav-mount.js`), shown to whoever `canOpenLoyalty()` allows, so Scorecards, Calendar and the leaderboard exist once. The nav entry for office staff and admins reads "Home" (auditors still see "Sales"; D2D reps and technicians keep "Sales"). View keys, hashes, permission keys (`tab_loyalty`) and redirects are unchanged, so old #loyalty links still land. Access was not changed: anyone who could open Loyalty before still can. If Loyalty should be limited to Loyalty reps only, that is a Permissions change at the user-type level, not code.
+
+## 2026-12-16 — Spanish tag on the Loyalty boards (Renewals and Proactive Outreach)
+Only some reps can take Spanish-speaking calls. A "Spanish" badge shows on a customer's card when (a) the plan name says Spanish (e.g. "Pest 4 - Spanish"), or (b) any Loyalty rep or admin marked them by hand ("Mark as Spanish-speaking" inside the open card; "Remove Spanish tag" undoes it, including over an auto tag). A "Spanish only" button next to the search filters both boards. The manual tag is stored in `renewal_worklog` under an `s:<customer id>` key (result `Spanish` / `Not Spanish`), the same way the `h:` and `b:` rows share that table, so no migration is needed and any signed-in rep can write it (existing policy). The call-history modal and today's scoreboard skip `s:` rows. Auto-detection reads only plan names, so a customer who speaks Spanish on a regular plan needs the manual tag.
+
+## 2026-12-16 — Media calendar: Rank column removed
+Per Isaac ("this is the rank column on the media calendar we can get rid of"): the Rank column and its header are gone from the Media calendar table (Projections and Actuals). The Seasonal curve and Media calendar leading width stays 260 so their months still line up. Channel order is unchanged: lowest cost per job first until a move arrow is used.
+
+## 2026-12-16 — Wages card, Actuals view: reps listed, Difference row removed
+Per Isaac: under Actuals the Wages card now lists each rep whose wages add up to the Actual line (from Spend → Wages, by rep and month), biggest first, plus a "Not tied to a rep" line only when some wages in a month are not on a named rep (PestBooker, Sellify AI, RIDD Account and similar), so the lines always add up to Actual. The Difference row is gone.
+
+## 2026-12-16 — Deleted customers: a completed initial or a paid invoice is never treated as deleted
+Per Isaac ("we should never delete a customer with a completed initial OR a paid invoice that never got a first service either"). The nightly worker (`netlify/functions/crm-deleted-scan-background.js`) now protects any customer in the RevHawk deletion log who has (a) a completed initial appointment, (b) successful payments netting above zero, or (c) a ticket with something paid on it, and leaves them out of both the delete-event list and the API-scan list, so they stay in every number. Against today's log that protects 169 of 6,028 (4 completed initials, 165 paid with no completed initial; the warehouse holds little history for deleted customers, so this can only protect what it can still see). If the protection lookup fails, the delete-event list is not republished that night; yesterday's list stays. Still behind the "Use the nightly check" switch (default OFF).
+
+## 2026-12-16 — Wages card: total on the right, Actual last
+Per Isaac: on the Wages table the year's total now sits after December (as in the Media calendar), and in the Actuals view the Actual line comes last, as the total the rep lines add up to. Incentives and Reps needed keep their year column on the left.
+
+## 2026-12-16 — Media calendar: year only, bell-curve month picker, By office view
+Per Isaac. (1) The Year | Month tab is gone on a desktop: the year table is the only view (phone layout unchanged). (2) The Month tab's four cards (Budget, Total spend, It buys, Blended cost / job) sit above the year table, with a small seasonal bell curve in place of the Jan–Dec cards: click a month to read the cards for it (defaults to the current month), or "Whole year". The Month tab's cheapest-first board and Fill button are not carried over. (3) A By channel | By office toggle: By office lists each office with its channels under it, month by month, from actual spend (QuickBooks spend with an office, `D.x[office][channel]`); plan dollars stay typed by channel, so the office view shows actuals only and months not yet closed read as a dash.
+
+## 2026-12-16 — Media calendar header: "planned of … left to spend" line removed
+Per Isaac. The Total spend card above the table already says what is placed and what is left; only the "QuickBooks spend isn't loaded" warning stays in the header.
+
+## 2026-12-16 — Media calendar cards: Projected marketing spend and Actual spend
+Per Isaac: the Budget card is now "Projected marketing spend" (what the plan places for the month or year, with what is left of the budget underneath), and Total spend is now "Actual spend": QuickBooks marketing spend booked for the months shown (media plus fixed costs), with the projection to date underneath, red when it runs more than 10% over. Reads a dash until the year has started or QuickBooks spend is loaded.
+
+## 2026-12-16 — Media calendar By office: projections come from the plan's office layer
+Per Isaac: on Projections the By office view splits the channel table across the plan's offices so the office amounts add up to the channel table's Media pool (and, with fixed costs, to the month's budget). An office's month is its share of the media pool on its flight calendar (the Offices card, existing); a channel's dollars in an office = the office's month × the channel's share of that month's pool, the same rule as the Office × channel card. Any share no office has taken shows as "No office yet"; Left over / Over budget is split the same way. A plan with no offices shows a button to start from the agency's 2027 office plan (the existing starting point; shares and flights are edited in the Offices card). Actuals mode still reads actual QuickBooks spend by office.
+
+## 2026-12-16 — By office: fixed costs split equally across the offices
+Per Isaac. In the projected By office view each office carries 1/N of every month's fixed costs (N = offices in the plan) as its own "Fixed costs, equal share" line, so an office's total is its media plus that share, and All offices adds up to the month's whole budget (media pool + fixed costs). Media no office has taken yet ("No office yet") carries no fixed share.
+
+## 2026-12-16 — By office is the editable Office × channel table
+Per Isaac ("i like the office x channel table the best but these should be editable ... they need to communicate with both ends so the numbers add up"). The projected By office view on the Media calendar is now the Office × channel table (it replaces the separate Office × channel card): offices down the side, channels across, then Left over, Fixed costs (equal share) and Total, with a Full year / month picker. Every channel's column adds up to that channel's dollars in the By channel table, and every office's row is the sum of its cells, so the offices add up to the Media pool and, with fixed costs, to the month's budget. In Full year a cell can be typed: that sets the office's share of the channel for the year and the channel's other offices give up or take the difference in proportion to what they have, so the column still adds up; changing a channel's dollars in By channel re-splits it by the same shares. Typed shares are saved in the plan as `ox` ({channel: {office: share}}); a channel with nothing typed follows each office's own share and flight calendar. "Back to the offices' own split" clears them. Typing does not change the office budget shares in the Offices card.
+
+## 2026-12-16 — Total spend and CAC % rows under the seasonal curve no longer highlighted
+Per Isaac: the two rows keep their bold text but lose the shaded band and heavy top border (`band` removed in `marketing-plan.js`). No numbers changed.
+
+## 2026-12-16 — Media calendar tiles: Actual dark, Projected light; seasonal curve is a thin full-width strip
+Per Isaac: the Actual spend tile is the dark one and Projected marketing spend is white. The seasonal curve is no longer a small card beside the tiles; it is a thin full-width bell curve above them with a month button row under it (selected month shaded; Whole year button kept). Display only.
+
+## 2026-12-16 — "What the spend buys" renamed "Returns"; its By month year column moved right
+Per Isaac: the card title is now "Returns · <year>" (both Channels and By month views), and in By month the year column sits after December like the Media calendar (`cTable(..., 2)`). Numbers unchanged.
+
+## 2026-12-16 — Returns, By month: Bookings and Revenue sections removed
+Per Isaac ("do we even need these 2 sections?"): the Bookings (From spend, From organic, Needed) and Revenue (Projected, Goal, Short or over) blocks are gone from the By month grid. The Channels view tiles still show jobs and new revenue against the goal. Display only; the plan maths is unchanged.
+
+## 2026-12-16 — Seasonal curve: Whole year button removed
+Per Isaac. The strip always reads the selected month (defaults to the current month).
+
+## 2026-12-16 — Media calendar tiles: "It buys" replaced by Projected new revenue and Projected bookings
+Per Isaac. Bookings = the plan's per-channel bookings from spend plus organic (last 12 months moved by the growth typed, spread by the seasonal curve) in the selected month; revenue = bookings from spend x contract value + organic. Sub-lines compare to the month's goal and bookings needed. Display only.
+
+## 2026-12-16 — Commissions tab hidden from office reps for now
+Per Isaac. The top-level Commissions tab (`dashp` module `canView`) no longer opens for Inside Sales / Loyalty reps; admins, developers and auditors are unchanged. One switch, `DASHP_OFFICE_REPS_SEE_COMMISSIONS` in `app/src/dashp/module.js`, brings it back. Sales Reps (D2D) and technicians never had this tab. No pay calculation touched. Note this is a code switch, not a Permissions toggle, because the tab has no permission key today.
+
+## 2026-12-16 — Pulse box on the Media Plan tab folded into the Media calendar
+Per Isaac (the Dashboard sub-tab stays; it was the Pulse box on the Media Plan tab he meant). On desktop the separate "Pulse" card is gone. Its figures now ride on the tiles above the calendar for the month picked on the seasonal curve: Projected new revenue and Projected bookings carry the actual under the plan, and ROAS and CAC % / cost per job (plan = goal and budget, actual = FieldRoutes revenue and sales over QuickBooks spend plus wages and incentives) replace Blended cost / job. Phones keep the Pulse card.
+
+## 2026-12-16 — Media calendar tiles: projected revenue = spend x plan ROAS; bookings = revenue / ACV
+Per Isaac. In the tiles above the calendar, Projected new revenue is the month's projected marketing spend times the plan's ROAS (1 / the Marketing spend lever, `mkpRoasOf`), Projected bookings is that revenue divided by the contract value, and the ROAS tile's plan figure is the same lever (it was goal / budget). Replaces the earlier per-channel bookings sum plus organic, which stays on the Returns card.

@@ -701,8 +701,8 @@ function officeCompDates(c, dept, year) {
 //                                       the same customer dated the same day
 //   6     "2 add-ons"                   two add-ons (ticket items) on the day (was "Sell a RIDD Package" until Dec 10 2026)
 //   7     "2 sales > $850 ACV"          contract value over $850, any sale
-//   8     "PCI initial > $179"          read as a pest initial: a non-renewal sale that is not one of the high-ticket
-//                                       services left out of Avg Pest Initial, with an initial over $179
+//   8     "PCI initial > $179"          read as a pest initial: a non-renewal, non-one-time sale that is not one of the
+//                                       high-ticket services left out of Avg Pest Initial, with an initial over $179
 //   10    "$4,000 in total revenue"     contract value of every sale that day, renewals and add-ons included
 // Loyalty's days run on saves, which this does not read yet, so Loyalty has no table.
 // hit(s) = this sale counts toward the day's target. A money day adds up contract value instead of counting sales.
@@ -856,7 +856,7 @@ function officeCompSales(fromIso, toIso) {
   const rows = kept.map(s => { const svc = svcOf(s), day = dayOf(s), addon = s.sale_kind === 'upsell', ren = s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
     const ots = s._crm ? (!/sentricon/i.test(svc) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
     return { rep: s.rep_id, day, svc, src: srcOf(s), cust: s.customer_number != null ? String(s.customer_number) : '', custName: String(s.customer_name || ''), addon, ren, ots, months: Number(s.contract_months) || 0, rev: Number(s.revenue_amount) || 0, init: Number(s.initial_amount) || 0,
-      pest: !addon && !ren && !pestOut.test(svc), combo: !addon && !ots && /pest|rodent/i.test(svc) && s.customer_number != null && mosq.has(String(s.customer_number) + '|' + day),
+      pest: !addon && !ren && !ots && !pestOut.test(svc),   // one-time services are out of the PCI initial day (per Isaac, Dec 16 2026) combo: !addon && !ots && /pest|rodent/i.test(svc) && s.customer_number != null && mosq.has(String(s.customer_number) + '|' + day),
       // An add-on ticket goes on an account that is already a customer, so it is not waiting on a first service.
       serviced: s._crm ? !!s._crmServiced : !!(addon || s.crm_serviced_at || /^completed$/i.test(String(s.crm_initial_status || '').trim())),
       // The initial service's date and where it stands, for the day drill-downs (per Isaac, Dec 15 2026: "i also need to

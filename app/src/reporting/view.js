@@ -664,7 +664,7 @@ function openLoyaltyResults(kind, branch) {
     const to = win === 'last' ? ymd(new Date(now.getFullYear(), now.getMonth(), 1)) : '9999-99-99';
     const IDX = _loyaltyCustIndex(), LOG = state._renewalLog || {};
     const rows = [];
-    for (const k of Object.keys(LOG)) { const g = LOG[k]; if (!g || k.slice(0, 2) === 'b:') continue;
+    for (const k of Object.keys(LOG)) { const g = LOG[k]; if (!g || k.slice(0, 2) === 'b:' || k.slice(0, 2) === 's:') continue;
       const h = k.slice(0, 2) === 'h:'; if (h !== isHealth) continue;
       const id = h ? k.slice(2) : k, c = IDX.get(String(id)) || null;
       if (scope === 'branch' && branch && String((c && c.office) || '') !== String(branch)) continue;
@@ -760,6 +760,7 @@ function _healthQueueView(scored) {
   scored.forEach(c => {
     if (!inScope(c) || String(c.office) !== fBranch) return;
     const g = logOf(c);
+    if (state._spanishOnly && !_isSpanish(c.id, (c.subs || []).join(' '))) return;
     if (!q || (c.name + ' ' + c.id + ' ' + (c.phone || '')).toLowerCase().includes(q)) boardAll.push(c);
     if (HEALTH_DONE_RE.test(String(g.result || ''))) { done.push(c); return; }
     const cb = _renewalCallback(g);
@@ -906,6 +907,7 @@ function _healthQueueView(scored) {
       oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } }),
     undo ? btn('↶ Undo last', 'Put your last disposition back the way it was', () => { _renewalLogSave(_healthKey(undo.id), Object.assign({ result: '', attempts: 0, notes: '' }, undo.prev)); state._healthUndo = null; toast('Undone', 'success'); mountApp(); }) : null,
     // (Per Isaac, Dec 4: the "N to call / checked in / today" line is gone and the office picker sits on the right.)
+    _spanishFilterBtn(),
     _hPhone ? null : el('span', { style: { marginLeft: 'auto' } }),
     _hPhone ? null : _hBranchSel);
   // ── Board view (per Isaac, Oct 29 — same as Renewals): one column per stage; drag a card (or use its stage
@@ -966,6 +968,7 @@ function _healthQueueView(scored) {
             el('div', { class: 'flex items-start gap-1.5' },
               el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, c.name),
               _renewalClaimChip(_healthKey(c.id)),
+              _spanishChip(c.id, (c.subs || []).join(' ')),
               n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
             el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + c.id + ' · ' + c.subs.join(', ')),
             _custAddressEl(c.id),
@@ -980,6 +983,7 @@ function _healthQueueView(scored) {
             stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
             stat('ACV', fmt.usd0(c.arr)))),
         isOpen ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
+            _spanishToggleBtn(c.id, (c.subs || []).join(' ')),
             working ? actions(c) : null,
             // A follow-up can be handed to another rep without logging a call, as on Renewals.
             stKey === 'followup' ? (() => { const opts = _renewalAssignees(c.office), meId2 = String((state.profile && state.profile.id) || '');
@@ -1004,10 +1008,10 @@ function _healthQueueView(scored) {
         el('div', { class: 'px-3 py-2 flex items-center justify-between gap-2' },
           el('div', { class: 'text-xs font-black', style: { color: st.color } }, st.emoji + ' ' + st.label),
           el('span', { class: 'text-[11px] font-bold tabular-nums', style: { color: 'var(--text-muted)' } }, L.length.toLocaleString())),
-        el('div', { class: 'flex flex-col gap-1.5 px-2 pb-2', style: { maxHeight: '70vh', overflowY: 'auto' } },
+        _colKeep(el('div', { class: 'flex flex-col gap-1.5 px-2 pb-2', style: { maxHeight: '70vh', overflowY: 'auto' } },
           ...L.slice(0, CARD_LIMIT).map(c => card(c, st.key)),
           L.length > CARD_LIMIT ? btn('Show all ' + L.length.toLocaleString(), '', () => { state._healthBoardMore = true; mountApp(); }) : null,
-          !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null));
+          !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null), 'h:' + st.key));
       return colEl;
     };
     // renewal-board: on a phone the stages swipe one to a screen, as on Renewals (Dec 12 2026). The columns were 230px wide
@@ -1375,7 +1379,7 @@ function reportingRenewals(srcRows, opts) {
   const fWin = 'all';   // window picker removed (per Isaac, Oct 28) — every eligible account, in priority order
   const inWin = (x) => x.crm || fWin === 'all' || (fWin === 'ending' ? x.pastBy < 0 : x.pastBy >= 0);
   const matchQ = (x) => (!q || String(x.name).toLowerCase().includes(q) || String(x.id).includes(q) || String(x.phone || '').includes(q) || String(x.office).toLowerCase().includes(q))
-    && (!fBranch || String(x.office) === fBranch) && inWin(x);
+    && (!fBranch || String(x.office) === fBranch) && inWin(x) && (!state._spanishOnly || _isSpanish(x.id, x.svc));
   const allRecs = expiring.concat(past);
   // Branch only (per Isaac, Oct 28): nobody works renewals out of All offices. Default = the viewer's own office,
   // else the first branch; the pick is kept for the session.
@@ -1477,6 +1481,7 @@ function reportingRenewals(srcRows, opts) {
           el('div', { class: 'flex items-start', style: { flexWrap: 'wrap', columnGap: '6px', rowGap: '4px' } },
             el('div', { class: 'text-xs font-bold', style: { flex: '1 1 96px', minWidth: '96px', overflowWrap: 'break-word' } }, x.name),
             x.crm ? null : _renewalClaimChip(x.id),
+            _spanishChip(x.id, x.svc),
             verifyChip(x, g),
             x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? { background: 'rgba(95,108,91,.12)', color: 'var(--ok)', border: '1px solid transparent' } : { background: 'transparent', color: 'var(--ok)', border: '1px solid var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + _renewalFirstName(x.soldBy) : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
               : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
@@ -1498,6 +1503,7 @@ function reportingRenewals(srcRows, opts) {
             stat('Tenure', tn == null ? '\u2014' : Math.floor(tn) + ' mo'),
             stat('ACV', fmt.usd0(x.arv))); })()),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
+        _spanishToggleBtn(x.id, x.svc),
         // How did the call go? — the outcomes, full width. The stage menu and the "Log the call" button are gone (per
         // Isaac, Dec 3): an outcome IS the stage move, and it counts the attempt. Drag still moves a card by hand.
         _renewalDispPanel(x, g, { today: _today, assignees: _renewalAssignees(x.office), save: (patch, msg) => { _renewalLogSave(x.id, patch); if (msg) toast(msg, 'success'); mountApp(); } }),
@@ -1534,9 +1540,9 @@ function reportingRenewals(srcRows, opts) {
         onclick: () => { state._renewalBookedOpen = !bookedOpen; mountApp(); } }, el('span', {}, '📅 Follow-ups booked · ' + booked.length), el('span', {}, bookedOpen ? '▴' : '▾')),
       ...(bookedOpen ? booked.map(x => card(x, s.key)) : []),
       rest.length ? el('div', { class: 'text-[10px] font-black uppercase tracking-wider px-1 pt-1', style: { color: 'var(--text-subtle)' } }, 'Call order') : null] : [];
-    const body = el('div', { class: 'flex flex-col gap-2 p-2 overflow-y-auto', style: { maxHeight: '68vh', minHeight: '120px' } },
+    const body = _colKeep(el('div', { class: 'flex flex-col gap-2 p-2 overflow-y-auto', style: { maxHeight: '68vh', minHeight: '120px' } },
       ...(L.length ? [...due.map(x => card(x, s.key)), ...strip, ...rest.slice(0, shownN).map(x => card(x, s.key))] : [el('div', { class: 'text-[11px] text-center py-6', style: { color: 'var(--text-subtle)' } }, 'Nothing here' + (q ? ' for “' + q + '”' : ''))]),
-      rest.length > shownN ? el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { state['_renewalMore_' + s.key] = true; mountApp(); } }, 'Show all ' + rest.length.toLocaleString()) : null);
+      rest.length > shownN ? el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { state['_renewalMore_' + s.key] = true; mountApp(); } }, 'Show all ' + rest.length.toLocaleString()) : null), 'r:' + s.key);
     const col = el('div', { class: 'rounded-2xl border flex flex-col min-w-0', style: { borderColor: 'var(--text)', borderWidth: '1.5px', background: 'var(--card-2)', overflow: 'hidden' },
       ondragover: (e) => { if (!dragKey.cur) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.style.outline = '2px solid ' + s.color; },
       ondragleave: () => { col.style.outline = ''; },
@@ -1575,7 +1581,7 @@ function reportingRenewals(srcRows, opts) {
     const me = (state.profile && state.profile.full_name) || '';
     let tCalls = 0, tRenewed = 0, mCalls = 0, mRenewed = 0;
     Object.values(LOG).forEach(g => {
-      if (!g || /^[hb]:/.test(String(g.customer_id || '')) || _renewalLocalDay(g.updated_at) !== _today) return;
+      if (!g || /^[hbs]:/.test(String(g.customer_id || '')) || _renewalLocalDay(g.updated_at) !== _today) return;
       const ren = g.result === 'Renewed' || g.result === 'Resigned';
       tCalls++; if (ren) tRenewed++;
       if (me && g.worked_by === me) { mCalls++; if (ren) mRenewed++; }
@@ -1591,10 +1597,10 @@ function reportingRenewals(srcRows, opts) {
       // and then put the branch to the right of assign reps button"): who works the office, Assign reps and the office
       // picker on the first row; the search on a row of its own under it.
       (() => { let phone = false; try { phone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { phone = false; }
-        if (!phone) return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean));   // office on the right, Assign reps to its left (per Isaac, Dec 4)
+        if (!phone) return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, _spanishFilterBtn(), el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean));   // office on the right, Assign reps to its left (per Isaac, Dec 4)
         search.style.width = '100%'; search.style.minWidth = '0'; search.style.boxSizing = 'border-box';
         return el('div', { class: 'flex flex-col', 'data-renewal-head': 'phone', style: { gap: '8px' } },
-          el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean)), search); })(),
+          el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[renewalBranchRepsLine(fBranch, allBranches), branchSel, _spanishFilterBtn()].filter(Boolean)), search); })(),
       el('div', { class: 'grid gap-3 renewal-board', style: { gridTemplateColumns: 'repeat(' + STAGES.length + ', minmax(0, 1fr))' } }, ...STAGES.map(column)));
   }
   return el('div', { class: 'flex flex-col gap-4' },
@@ -1972,6 +1978,48 @@ function _renewalClaimTrack(cid) {
   try { state._renewalClaimCh.track({ cid: cid || null, name }); } catch (e) { /* presence is best effort */ }
 }
 // The "someone's on it" flag (per Isaac, Oct 28): amber pill on any card another rep has open right now.
+// Column bodies scroll on their own. A card click repaints the board (mountApp), which built fresh bodies at the top, so
+// the rep lost their place and had to scroll back down to disposition the call (Jackson, Dec 16). Each body remembers
+// its scroll spot in state and puts it back once it is on the page.
+function _colKeep(node, key) {
+  state._colScroll = state._colScroll || {};
+  node.addEventListener('scroll', () => { state._colScroll[key] = node.scrollTop; }, { passive: true });
+  const want = state._colScroll[key] || 0;
+  if (want > 0) {
+    const put = () => { try { if (node.isConnected && Math.abs(node.scrollTop - want) > 1) node.scrollTop = want; } catch (e) { /* gone */ } };
+    requestAnimationFrame(put); setTimeout(put, 80); setTimeout(put, 300);
+  }
+  return node;
+}
+// ── Spanish-speaking customers (per Isaac, Dec 16) — only some reps can take these calls.
+// Auto: the plan name says Spanish (e.g. "Pest 4 - Spanish"). Manual: any Loyalty rep or admin flips the tag; it is
+// shared like every other disposition, as a row in renewal_worklog under an 's:<customer id>' key (result 'Spanish' =
+// tagged by hand, 'Not Spanish' = untagged by hand over an auto tag, '' = follow the plan name). No new table.
+const _SPANISH_RE = /spanish|espa[\u00f1n]ol/i;
+function _isSpanish(id, planText) {
+  const g = (state._renewalLog || {})['s:' + id], r = g && g.result;
+  if (r === 'Spanish') return true;
+  if (r === 'Not Spanish') return false;
+  return _SPANISH_RE.test(String(planText || ''));
+}
+function _spanishToggle(id, planText) {
+  const now = _isSpanish(id, planText), auto = _SPANISH_RE.test(String(planText || '')), want = !now;
+  _renewalLogSave('s:' + id, { result: want === auto ? '' : (want ? 'Spanish' : 'Not Spanish') });
+  mountApp();
+}
+function _spanishChip(id, planText) {
+  return _isSpanish(id, planText) ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(15,118,110,.14)', color: '#0F766E' }, title: 'Spanish-speaking customer' }, 'Spanish') : null;
+}
+function _spanishToggleBtn(id, planText) {
+  const on = _isSpanish(id, planText);
+  return el('button', { class: 'self-start text-[10px] font-semibold rounded-md border px-2 py-0.5', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', background: 'transparent' },
+    onclick: (e) => { e.stopPropagation(); _spanishToggle(id, planText); } }, on ? 'Remove Spanish tag' : 'Mark as Spanish-speaking');
+}
+function _spanishFilterBtn() {
+  const on = !!state._spanishOnly;
+  return el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: on ? { background: '#0F766E', color: '#fff', borderColor: '#0F766E' } : { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
+    title: 'Show only Spanish-speaking customers', onclick: () => { state._spanishOnly = !state._spanishOnly; mountApp(); } }, 'Spanish only');
+}
 function _renewalClaimChip(id) {
   const who = (state._renewalClaims || {})[String(id)];
   return who ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(169,68,31,.14)', color: '#A9441F' }, title: who + ' has this customer open right now' }, '📞 ' + who + ' on it') : null;

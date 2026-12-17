@@ -2009,7 +2009,7 @@ function setReportingExclStalePending(b) { _setAdminRule('exclStalePending', !!b
 function reportingStalePendingDays() { const r = _adminRules(); return (r && Number.isFinite(r.stalePendingDays) && r.stalePendingDays >= 1) ? r.stalePendingDays : 2; }   // per Isaac: initial appt passed ≥ 2 days
 function setReportingStalePendingDays(n) { _setAdminRule('stalePendingDays', Math.max(1, parseInt(n, 10) || 2));  if (typeof _applyLiveDataRules === 'function') _applyLiveDataRules(); }
 function reportingUseCrmDeletedScan() { const r = _adminRules(); return !!(r && r.useCrmDeletedScan === true); }
-function setReportingUseCrmDeletedScan(b) { _setAdminRule('useCrmDeletedScan', !!b); state._crmDeletedIds = b ? (state._crmDeletedIdsRaw || []) : [];  if (typeof _applyLiveDataRules === 'function') _applyLiveDataRules(); }
+function setReportingUseCrmDeletedScan(b) { _setAdminRule('useCrmDeletedScan', !!b); state._crmDeletedIds = typeof _crmDeletedActive === 'function' ? _crmDeletedActive() : (b ? (state._crmDeletedIdsRaw || []) : []);  if (typeof _applyLiveDataRules === 'function') _applyLiveDataRules(); }
 function reportingArrExclPastDue() { const r = _adminRules(); return !!(r && r.arrExclPastDue === true); }
 function setReportingArrExclPastDue(b) { _setAdminRule('arrExclPastDue', !!b); }
 function reportingAgingDays() {
