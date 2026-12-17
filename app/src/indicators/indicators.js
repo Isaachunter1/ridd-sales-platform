@@ -6552,7 +6552,7 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
   return el('div', { class: 'card p-5' },
       el('div', { class: 'flex items-center justify-between mb-4 gap-2', style: narrow ? { flexWrap: 'nowrap' } : { flexWrap: 'wrap', gap: '12px' } },
         el('div', { class: 'min-w-0', style: narrow ? { overflow: 'hidden' } : {} },
-          el('h3', { class: 'text-base font-bold whitespace-nowrap', title: opts.title || '', style: narrow ? { overflow: 'hidden', textOverflow: 'ellipsis' } : {} }, narrow ? String(opts.title || 'Sales Mix').split(' \u00b7 ')[0] : (opts.title || 'Sales Mix')),   // phone: the scope lives in the lens / tooltip
+          el('h3', { class: 'card-h whitespace-nowrap', title: opts.title || '', style: narrow ? { overflow: 'hidden', textOverflow: 'ellipsis' } : {} }, narrow ? String(opts.title || 'Sales Mix').split(' \u00b7 ')[0] : (opts.title || 'Sales Mix')),   // phone: the scope lives in the lens / tooltip
         ),
         el('div', { class: 'flex items-center gap-1.5 shrink-0', style: narrow ? { flexWrap: 'nowrap' } : { flexWrap: 'wrap', gap: '8px' } }, opts.headerExtra || null, mobileSel),
       ),
@@ -8018,7 +8018,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
       clampDropdownPanel(panel);
       _trendControlsHost.prepend(wrap);   // Filters leads the right cluster
       return el('div', { class: 'flex items-center gap-2 flex-wrap mb-3' },
-        el('h3', { class: 'text-base font-bold mr-1' }, '📈 Metric Trends'),
+        el('h3', { class: 'card-h mr-1' }, '📈 Metric Trends'),
         _trendControlsHost);
     })();
 
@@ -8028,7 +8028,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
     // of silently falling back to company-wide charts.
     (_trendRepOnly && !state._indicatorRepDrillDown)
       ? el('div', {},
-          el('h3', { class: 'text-base font-bold mb-2' }, _perfTitle),
+          el('h3', { class: 'card-h mb-2' }, _perfTitle),
           el('div', { class: 'text-xs py-6 text-center', style: { color: 'var(--text-muted)' } },
             'No synced sales under your name yet — your trend charts appear as soon as your first accounts land in the sync.'))
       : drillPanel,
@@ -12087,7 +12087,7 @@ function indicatorYoYTrendChart() {
     // full-width row under it — on one row the title got cut to "Tr".
     el('div', { class: 'flex items-center justify-between gap-2 mb-3' + (_yoyPhone ? ' yoy-head' : ''), style: { flexWrap: _yoyPhone ? 'wrap' : 'nowrap', rowGap: '10px' } },
       el('div', { class: 'flex items-center gap-2 min-w-0', style: { flexWrap: 'nowrap', overflow: 'hidden' } },
-        el('h3', { class: 'text-base font-bold whitespace-nowrap' }, 'Trends'),   // shortened (per Isaac, Oct 18)   // same title size as every other card (per Isaac, Oct 16)
+        el('h3', { class: 'card-h whitespace-nowrap' }, 'Trends'),   // shortened (per Isaac, Oct 18)   // same title size as every other card (per Isaac, Oct 16)
         _yoyPhone ? null : el('div', { class: 'min-w-0', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, _yoyViewPick)),
       el('div', { class: 'flex items-center gap-2' + (_yoyPhone ? ' yoy-ctl-phone' : ' shrink-0'), style: _yoyPhone ? { flex: '1 1 100%', minWidth: '0' } : {} }, ...((_yoyLensOn && _yoyView !== 'all') ? [] : (comboWrap ? [comboWrap] : [
         scopesWrap,   // search box first, then the Compare switch (per Isaac, Oct 28)
