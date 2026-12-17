@@ -496,17 +496,17 @@ function mktgLeadFlowCard(ym, RNG, cur) {
       const bar = el('div', { 'data-lf-bar': g.src, style: { display: 'flex', height: '20px', width: '100%', minWidth: '320px', background: 'var(--card-2)' } },
         ...order.filter(n => g.st.get(n)).map(n => el('div', { title: g.src + ' \u00b7 ' + n + ': ' + g.st.get(n) + ' (' + (g.st.get(n) / g.n * 100).toFixed(0) + '%)', style: { flex: String(g.st.get(n)) + ' 1 0', background: col.get(n), cursor: 'pointer', minWidth: '2px', borderRight: '1px solid var(--card)' },
           onclick: () => mktgLeadFlowContactsModal(g.src + ' \u00b7 ' + n + ' \u00b7 ' + _plab, mktgLeadFlowPick(_AL ? _AL.leads : [], y, _pf, _pl, _pc, g.src, null, n), _plab) })));
-      return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2 whitespace-nowrap font-bold' }, g.src), pcell(fmt.int(g.n), { fontWeight: '700' }),
+      return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2 whitespace-nowrap font-bold' }, el('button', { type: 'button', 'data-flow-contacts': '1', class: 'font-bold underline text-left', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'Open this channel\u2019s contacts: phone, email and why each was put here', onclick: () => mktgLeadFlowContactsModal(g.src + ' \u00b7 ' + _plab, pick(g.src, null), _plab) }, g.src)), pcell(fmt.int(g.n), { fontWeight: '700' }),
         el('td', { class: 'px-3 py-2', style: { borderLeft: '1px solid var(--border)', width: '46%' } }, bar),
         pcell(sold ? fmt.int(sold) + ' \u00b7 ' + (sold / g.n * 100).toFixed(1) + '%' : '\u2014'), lossCell(g, lostRx, avgLost), lossCell(g, ncRx, avgNc),
         pcell(frOk ? fmt.int(fr) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }),
-        pcell(frOk && g.n > 0 ? (fr / g.n * 100).toFixed(1) + '%' : '\u2014', { fontWeight: '800' }), cbtn(g.src, null, g.src));
+        pcell(frOk && g.n > 0 ? (fr / g.n * 100).toFixed(1) + '%' : '\u2014', { fontWeight: '800' }));
     });
     const left = chans.length - pipeShown;
     pipeView.replaceChildren(legend, el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, th('Channel'), th('Leads', 'Pest AI leads counted in the period'), th('Where they are in the pipeline now', 'Each segment is a stage; width = share of the channel\u2019s leads sitting there today. Click a segment for the contacts. Only the current stage is kept, not how far a lead got'),
+      el('thead', {}, el('tr', {}, th('Channel'), th('Leads', 'Pest AI leads counted in the period'), th('Where they are in the pipeline now', 'Each segment is a stage; width = share of the channel\u2019s leads sitting there today. Click a segment, or the channel name, for the contacts. Only the current stage is kept, not how far a lead got'),
         th('Sold', 'Leads sitting in the Sold stage in Pest AI'), th('Lost', 'Leads sitting in a Lost / abandoned stage. Red = a bigger share than the all-channel average'), th('No contact', 'Leads sitting in No Contact: never reached. Red = a bigger share than the all-channel average'), th('FR new sales', 'New sales FieldRoutes booked on this channel in the period (last touch)'),
-        th('Lead \u2192 Booked', 'FieldRoutes new sales \u00f7 Pest AI leads for the channel. Blank when no FieldRoutes source ties to the channel'), th('Contacts'))),
+        th('Lead \u2192 Booked', 'FieldRoutes new sales \u00f7 Pest AI leads for the channel. Blank when no FieldRoutes source ties to the channel'))),
       el('tbody', {}, ...bodyRows)),
       left > 0 ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { pipeShown += STEP; drawPipe(); } }, 'Show ' + Math.min(STEP, left) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(pipeShown, chans.length) + ' of ' + chans.length + ' channels')) : null));
   };

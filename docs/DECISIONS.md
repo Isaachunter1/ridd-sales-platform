@@ -4773,3 +4773,6 @@ The Lead flow card now defaults to the Pipeline view (toggle shows Pipeline sele
 
 ## 2026-12-17 — Lead flow Pipeline: "In a Sold stage" column renamed "Sold"
 Header label only; tooltip now says the Sold stage in Pest AI.
+
+## 2026-12-17 — Lead flow Pipeline: channel name opens the contacts
+The Pipeline table's Contacts column is gone; the channel name on the left is the link that opens the same contacts popup (the Sources table keeps its Contacts column because clicking a source row expands its offices). No logic change.
