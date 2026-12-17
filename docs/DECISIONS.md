@@ -4474,3 +4474,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Cancel-reason benchmark hover box (Isaac, mockup option B)
 - The strip's hover (and tap, on phones) box now reads: verdict heading ("Worse than 62% of Office Staff reps" / "Better than …"), then You, Average rep, Most reps (middle half) range, and a line saying the numbers are the share of serviced dollars lost to the reason. It uses the app's shared `attachExplainer` tooltip instead of the plain browser title.
+
+## 2026-12-17 — Competitions: Sales Reps / Office Staff / Technicians tabs match the top tab font
+- Isaac: the rep-type tabs under Competitions were Archivo bold while the tabs above (Dashboard, Competitions, Commissions…) are Plex Mono. They now share the Sales / Reporting sub-tab rule (`.sales-subtabs`, `.rpt-subtabs`): Plex Mono, regular weight, .1em letter spacing (`[data-comp-tabs] button` in app.css).
