@@ -1324,3 +1324,8 @@ input[type=checkbox] { border-radius: 4px; }
   a[href^="tel:"] { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; margin: -8px -6px; }
 }
 @media (max-width: 640px) { .office-pipe { grid-template-columns: 1fr 1fr !important; } }
+
+/* Accounts tables scroll inside their own box with the header row pinned (per Isaac, Dec 17, 2026). The first two
+   header cells are also frozen sideways by _freezeFirstCols (z-index 4), so they sit above this row's 3. */
+.acct-scroll { overflow: auto; }
+.acct-scroll > table > thead th { position: sticky; top: 0; z-index: 3; background: var(--card-2); }

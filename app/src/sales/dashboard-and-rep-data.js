@@ -3435,13 +3435,15 @@ const showRep = !!(opts && opts.showRep);
       onSort({ key, dir: sort.key === key && sort.dir === 'desc' ? 'asc' : 'desc' });
     },
   }, label);
-  return el('div', { class: 'overflow-x-auto rounded border', style: { borderColor: 'var(--border)', background: 'var(--card)' } },
+  // The table scrolls inside its own box and the header row stays pinned (per Isaac, Dec 17, 2026). A caller that
+  // already sits in a scroll box passes opts.maxHeight instead of wrapping it again, so the header sticks to the right one.
+  return el('div', { class: 'acct-scroll rounded border', style: { borderColor: 'var(--border)', background: 'var(--card)', maxHeight: (opts && opts.maxHeight) || 'min(70vh, 640px)' } },
     el('table', { class: 'w-full text-[11px]', style: { minWidth: '880px' } },
       el('thead', { class: 'text-[9px] uppercase tracking-wider text-muted-' },
         el('tr', { style: { background: 'var(--card-2)' } },
           showRep ? hSort('rep', 'Rep', 'text-left px-2 py-1.5 whitespace-nowrap') : null,
           hSort('customer',     'Customer',      'text-left px-2 py-1.5 whitespace-nowrap'),
-          hSort('customerId',   'Cust ID',       'text-left px-2 py-1.5'),
+          hSort('customerId',   'Customer ID',   'text-left px-2 py-1.5 whitespace-nowrap'),
           hSort('subscription', 'Subscription',  'text-left px-2 py-1.5 whitespace-nowrap'),
           // Initial + Recurring columns hidden (per Isaac, Nov 18 — were added Oct 15); ACV carries the money. The sort keys stay.
           hSort('value',        'ACV',           'text-right px-2 py-1.5'),
@@ -4622,7 +4624,7 @@ function openIndicatorRepCard(rep, allReps = []) {
               },
                 el('tr', {},
                   el('th', { class: 'text-left pl-4 pr-2 py-2' }, 'Customer'),
-                  el('th', { class: 'text-left px-2 py-2 desktop-only' }, 'Cust ID'),
+                  el('th', { class: 'text-left px-2 py-2 desktop-only whitespace-nowrap' }, 'Customer ID'),
                   el('th', { class: 'text-left px-2 py-2' }, 'Subscription'),
                   el('th', { class: 'text-left px-2 py-2 desktop-only' }, 'Sold'),
                   el('th', { class: 'text-right px-2 py-2 desktop-only' }, 'Contract'),
@@ -4796,7 +4798,7 @@ function openIndicatorRepCard(rep, allReps = []) {
           el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => { retDrill = null; renderBody(); } }, '×')),
         rows.length === 0
           ? el('div', { class: 'p-4 text-center text-xs text-muted- italic' }, 'No accounts in this bucket.')
-          : el('div', { style: { maxHeight: '420px', overflowY: 'auto' } }, accountsTable(rows)));
+          : accountsTable(rows, { maxHeight: '420px' }));
     };
     return el('div', { class: 'flex flex-col gap-4' },
       group('Production', [
