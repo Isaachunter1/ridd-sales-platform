@@ -902,13 +902,19 @@ function _healthQueueView(scored) {
   let _hPhone = false; try { _hPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _hPhone = false; }
   const _hBranchSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
     ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b))));
+  const _hSearch = el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign(_hPhone ? { flex: '1 1 100%', width: '100%', minWidth: '0', boxSizing: 'border-box' } : { minWidth: '0', flex: 'none', boxSizing: 'border-box' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
+      oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } });
+  // One row on a desktop (per Isaac, Dec 17 2026): the search is one board column wide; on the right, How this list is built, Results, Spanish only and the office.
+  const _hBtnSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  const _hHow = el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: _hBtnSty, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built');
+  const _hRes = el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: _hBtnSty, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results');
   const header = el('div', { class: 'flex items-center gap-2 flex-wrap' },
-    el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign(_hPhone ? { flex: '1 1 100%', width: '100%', minWidth: '0', boxSizing: 'border-box' } : { minWidth: '200px' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
-      oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } }),
+    _hSearch,
     undo ? btn('↶ Undo last', 'Put your last disposition back the way it was', () => { _renewalLogSave(_healthKey(undo.id), Object.assign({ result: '', attempts: 0, notes: '' }, undo.prev)); state._healthUndo = null; toast('Undone', 'success'); mountApp(); }) : null,
     // (Per Isaac, Dec 4: the "N to call / checked in / today" line is gone and the office picker sits on the right.)
-    _spanishFilterBtn(),
     _hPhone ? null : el('span', { style: { marginLeft: 'auto' } }),
+    _hPhone ? null : _hHow, _hPhone ? null : _hRes,
+    _spanishFilterBtn(),
     _hPhone ? null : _hBranchSel);
   // ── Board view (per Isaac, Oct 29 — same as Renewals): one column per stage; drag a card (or use its stage
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
@@ -1018,6 +1024,7 @@ function _healthQueueView(scored) {
     // there, which left the card's left side too narrow for the phone number and its copy button: they ran into the numbers panel.
     return el('div', { class: 'grid gap-3 renewal-board', 'data-health-board': '1', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(230px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
   };
+  if (!_hPhone) { const _n = H_STAGES.length; _hSearch.style.width = 'calc((100% - ' + ((_n - 1) * 12) + 'px) / ' + _n + ')'; }   // as wide as the To call column
   state._healthBoard = true;   // board only (per Isaac, Nov 4) — the call list below is kept for reference, never shown
   const body = state._healthBoard ? boardBody() : first ? el('div', { class: 'flex flex-col gap-2' },
       first._triedToday ? el('div', { class: 'text-[12px] font-bold text-center py-2', style: { color: 'var(--ok)' } }, '🎉 Everyone here has been tried today — what is left are second attempts.') : null,
@@ -1027,12 +1034,12 @@ function _healthQueueView(scored) {
       rest.length > LIMIT ? btn('Show all ' + rest.length.toLocaleString(), '', () => { state._healthMore = true; mountApp(); }) : null)
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
   return el('div', { class: 'card p-4 flex flex-col gap-3', style: _hPhone ? { padding: '10px' } : {} },   // less padding on a phone: the cards get the width
-    el('div', { class: 'flex items-center gap-2 flex-wrap' },
+    _hPhone ? el('div', { class: 'flex items-center gap-2 flex-wrap' },
       // (The "Proactive Outreach" headline is gone, per Isaac Dec 4: the tab already says it. The two buttons sit top right.)
       el('span', { style: { marginRight: 'auto' } }),
       // Top right (per Isaac, Dec 4): who is put on this tab and in what order; leads and admins can reorder the rules there.
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built'),
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results'), _hPhone ? _hBranchSel : null),   // (description under the header removed, per Isaac Dec 4)
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results'), _hBranchSel) : null,   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 

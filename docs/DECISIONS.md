@@ -4677,3 +4677,6 @@ Per Isaac. Desktop header order is now search, then (right side) reps line + Ass
 
 ## 2026-12-17 — Renewals: no "no Renewal subscription" warning on a card FieldRoutes already confirms
 Per Isaac (customer 115086): a card in the Renewed column showed "Marked renewed 2026-12-03 by Jason · no Renewal subscription in FieldRoutes" even though FieldRoutes has the renewal (subscription 198691, source "Renewal - Outbound", active, sold Dec 3). The card was the confirmed CRM card; the warning came from the rep's own mark in the worklog, which turns "unconfirmed" 14 days after it was made and does not know the CRM card exists. The warning now shows only on cards that are not CRM-confirmed. Display only; the 14-day send-back to Eligible for a mark with no Renewal subscription is unchanged (it never applied to this customer, who is off the Eligible list because the Renewal-source plan exists).
+
+## 2026-12-17 — Proactive Outreach header: one row on a desktop
+Per Isaac. The two buttons no longer sit on a row of their own above the office picker. On a desktop the header is one row: the search (exactly one board column wide, as wide as To call), then on the right How this list is built, Results, Spanish only and the office picker. Phone layout unchanged. Layout only (`app/src/reporting/view.js`).
