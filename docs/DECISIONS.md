@@ -4854,3 +4854,9 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Media calendar tiles: Actual spend before Projected marketing spend
 - The two spend tiles swap places: Actual spend on the left, Projected marketing spend to its right. Per Isaac.
+
+## 2026-12-17 — Content Calendar: promotions table, builder and weather table out; 7-day high/low beside each market (Isaac)
+- Per Isaac: the grid's "Promotions" rows (Standard / Warm dropdowns), the Builder card and the "Weather and demand" table are removed. Markets are the FieldRoutes locations and are no longer added, renamed or removed on the page (✕, "+ Add a market" and the name boxes are gone; satellites and climate stay editable).
+- New "Next 7 days" column right after Market: warmest day (H) and coldest night (L) from the same National Weather Service forecast the weather table used (cached 3 hours; colour steps unchanged). Phone shows it under the market name.
+- Promotion library is now four seasonal boxes (Winter Nov–mid Feb, Spring mid Feb–Apr, Summer May–Aug, Fall Sep–Oct) and a Holiday box; the box for the current period is open by default. Each lists the promotions that can run in it with offer line, headline and primary text (Copy buttons). Prices come from the offer price and regular prices at the top; no new prices. The promotion sets per box and the holiday list are Claude's proposal for Isaac to edit.
+- Not touched: saved calendar data (focus per period, saved promo rows, custom promotions) stays in the saved config, unused by the page for now; nothing is deleted.
