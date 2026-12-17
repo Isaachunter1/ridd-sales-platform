@@ -300,28 +300,37 @@ function dashpOfficePayRun(S, rows, period, label, open) {
       el('div', {}, status),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
-    const LG = '84px minmax(130px,1.2fr) minmax(130px,1.2fr) minmax(110px,1fr) 62px 62px 56px 86px 86px minmax(150px,1.1fr) 150px';
     const byId = new Map((r.readySales || []).map(x => [x.id, x]));
     const dt = (v) => { const d = String(v || '').slice(0, 10); if (d.length < 10) return '\u2014'; const t = new Date(d + 'T00:00:00'); return isNaN(t) ? '\u2014' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
     const pkg = (x) => (x && (x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : ''))) || '\u2014';
     const addons = (x) => (x && Array.isArray(x.commission_split) ? x.commission_split.filter(c => c && c.kind === 'addon') : []).map(c => String(c.name || 'Add-on') + (typeof addonLineIsPlan === 'function' && !addonLineIsPlan(c, x) ? ' (upsell)' : ''));
-    const cell = (t, extra) => el('div', { style: Object.assign({ minWidth: '0', overflowWrap: 'anywhere' }, extra || {}) }, t);
+    // Grouped by check, two lines per account (per Isaac, Dec 17 2026: "D's look, F's grouping"): problems first, each group with its count and subtotal.
+    const oneTime = (x) => !!x && typeof _indIsOneTimeSale === 'function' && _indIsOneTimeSale(x);
+    const groupOf = (l, x) => (!(Number(l.amount) > 0) ? 'fix' : l.status === 'below_minimums' ? 'below' : l.renewal ? 'renewal' : oneTime(x) ? 'onetime' : 'comm');
+    const G = [['fix', 'Needs a fix', '#FBDCCF', '#7A2E12', 'Commission is $0 \u00b7 check the add-ons and who they are credited to'], ['below', 'Below minimums', '#F4EBC2', '#5C4A00', 'half upfront \u00b7 backend pays in full'],
+      ['comm', 'Commissionable', '#E3EBDF', '#2E4A2B', ''], ['renewal', 'Renewals', '#E3EBDF', '#2E4A2B', 'flat rate'], ['onetime', 'One-time', 'var(--card)', 'var(--text)', 'half rate \u00b7 no backend']];
+    const buckets = {}; lines.forEach(l => { const x = byId.get(l.sale_id), k = groupOf(l, x); (buckets[k] = buckets[k] || []).push({ l, x }); });
+    const AG2 = '88px minmax(0,1fr) 120px 150px';
+    const acct = ({ l, x }) => {
+      const ao = addons(x), need = x && typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4;
+      const sub = [ao.length ? '+ ' + ao.join(', ') : 'no add-ons', 'sold ' + dt(l.sold_date || (x && x.sold_date)), x && x.crm_serviced_at ? 'serviced ' + dt(x.crm_serviced_at) : 'not serviced yet',
+        x && x.crm_paid_invoices != null ? (Number(x.crm_paid_invoices) || 0) + ' of ' + need + ' paid invoices' : null].filter(Boolean).join(' \u00b7 ');
+      return el('div', { style: { display: 'grid', gridTemplateColumns: AG2, gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
+        el('div', { style: Object.assign({ fontSize: '12px' }, MONO) }, String(l.customer_number || '\u2014')),
+        el('div', { style: { minWidth: '0' } },
+          el('div', { style: { fontSize: '13px' } },
+            el('button', { class: 'text-left font-semibold', style: { overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (x && typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true }); } }, l.customer || '\u2014'),
+            el('span', { style: { color: 'var(--text-muted)' } }, ' \u00b7 ' + ((pkg(x) !== '\u2014' ? pkg(x) : (l.contract || 'Sale')) + (l.months ? ' \u00b7 ' + l.months + ' mo' : '')))),
+          el('div', { style: { fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', overflowWrap: 'anywhere' } }, sub)),
+        el('div', { class: 'text-right' }, el('div', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '14px' }, MONO) }, m2(l.amount)), el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '10px', color: 'var(--text-subtle)' }, MONO) }, 'on ' + m2(l.revenue))),
+        el('div', {}, typeof statusSelect === 'function' && x ? statusSelect(x.id) : null));
+    };
+    const sections = G.filter(g => (buckets[g[0]] || []).length).flatMap(g => { const L = buckets[g[0]], tot = L.reduce((a, o) => a + (Number(o.l.amount) || 0), 0);
+      return [el('div', { class: 'flex items-center gap-2', style: { padding: '12px 0 6px' } }, el('span', { class: 'font-semibold', style: { fontSize: '13px' } }, g[1]), chip(String(L.length), g[2], g[3]),
+        el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, g[4]), el('span', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '13px' }, MONO) }, m2(tot))), ...L.map(acct)]; });
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
-      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1240px' } },
-        el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '8px 0' } }, th('FR ID'), th('Customer'), th('Package'), th('Add-ons'), th('Sold'), th('Serviced'), th('Invoices', 1), th('Revenue', 1), th('Commission', 1), th('Check'), th('Status')),
-        ...(lines.length ? lines.map(l => { const x = byId.get(l.sale_id), ao = addons(x);
-          return el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '7px 0', borderTop: '1px solid var(--border)', alignItems: 'center', fontSize: '12px' } },
-            cell(String(l.customer_number || '\u2014'), MONO),
-            el('button', { class: 'text-left', style: { fontWeight: '600', overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (x && typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true }); } }, l.customer || '\u2014'),
-            cell((pkg(x) !== '\u2014' ? pkg(x) : (l.contract || 'Sale')) + (l.months ? ' \u00b7 ' + l.months + ' mo' : '')),
-            cell(ao.length ? ao.join(', ') : '\u2014', { color: ao.length ? 'var(--text)' : 'var(--text-subtle)' }),
-            cell(dt(l.sold_date || (x && x.sold_date))),
-            cell(dt(x && x.crm_serviced_at), { color: x && x.crm_serviced_at ? 'var(--text)' : 'var(--text-subtle)' }),
-            cellR(x && x.crm_paid_invoices != null ? String(x.crm_paid_invoices) : '\u2014'),
-            cellR(m2(l.revenue)), cellR(m2(l.amount), { fontWeight: '600' }),
-            el('div', {}, l.status === 'below_minimums' ? chip('Below minimums \u00b7 half upfront', '#F4EBC2', '#5C4A00') : l.pif ? chip('Paid in full \u00b7 no backend', '#E3EBDF', '#2E4A2B') : l.renewal ? chip('Renewal', '#E3EBDF', '#2E4A2B') : chip('Commissionable', '#E3EBDF', '#2E4A2B')),
-            el('div', {}, typeof statusSelect === 'function' && x ? statusSelect(x.id) : null));
-        }) : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
+      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
+        ...(sections.length ? sections : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
       el('div', { class: 'flex justify-end', style: { paddingTop: '10px' } }, btn('Open full pay stub \u2192', () => open(r), false)));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };

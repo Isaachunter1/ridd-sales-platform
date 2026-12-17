@@ -4380,3 +4380,6 @@ Isaac: clicking Office Staff should open the Upfront pay run (poster, tiles, Upf
 
 ## 2026-12-17 — Backend tab folded into Pending backend
 Isaac: the commissions belong in the account tabs, so the top-level Backend tab is gone (Technicians | Sales Reps | Office Staff). The monthly backend run (tiles, rep rows, "Run backend payroll", the lock override) is now the "Pending backend" tab under Office Staff; paid locked accounts are in Sales history and chargebacks in Chargebacks. Same payout code as before (openPayrollRun / processBackendPayroll); the Backend History sub-tab is dropped because Sales history shows the same accounts.
+
+## 2026-12-17 — Upfront account list: two-line rows grouped by check
+Isaac liked mockup D's look and F's grouping. Inside an expanded rep on the Upfront tab, accounts are now grouped (Needs a fix, Below minimums, Commissionable, Renewals, One-time), each group with its count and subtotal, and each account is two lines: FR ID, customer, package and term, with add-ons, sold and serviced dates and paid invoices (x of 4) underneath, commission on the right and the status dropdown. Same sales and amounts as before; display only.
