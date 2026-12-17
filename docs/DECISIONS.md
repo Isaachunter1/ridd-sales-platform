@@ -4851,3 +4851,6 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Seasonal curve card: heavy rule above Total spend
 - Total spend adds the rows above it (marketing spend, wages, incentives), so it gets the same 2px rule the New revenue row has. Per Isaac.
+
+## 2026-12-17 — Media calendar tiles: Actual spend before Projected marketing spend
+- The two spend tiles swap places: Actual spend on the left, Projected marketing spend to its right. Per Isaac.

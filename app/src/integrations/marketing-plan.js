@@ -1258,8 +1258,9 @@ function mktgPlanView() {
         el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope)),
       svg, moRow);
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
-      tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
+      // Actual spend first, projected marketing spend beside it (per Isaac, Dec 17 2026).
       tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? usd(planTo) + ' projected to date' : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), true, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#FFB4A2' : undefined),
+      tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
       tileB('Projected new revenue', projRev > 0 ? usd(projRev) : '\u2014', withA(goal > 0 ? (projRev >= goal ? usd(projRev - goal) + ' over the ' + usd(goal) + ' goal' : usd(goal - projRev) + ' short of the ' + usd(goal) + ' goal') : '', usd(aRev)), false, goal > 0 && projRev < goal - 0.5 ? '#DC2626' : undefined),
       tileB('Projected bookings', projBk > 0 ? int(projBk) : '\u2014', withA(needBk > 0 ? int(needBk) + ' needed for the goal' : '', int(aJobs)), false, needBk > 0 && projBk < needBk - 0.5 ? '#DC2626' : undefined),
       tileB('ROAS', roasP != null ? roasP.toFixed(2) + 'x' : '\u2014', withA('plan', roasA != null ? roasA.toFixed(2) + 'x' : '\u2014'), false, roasA != null && roasP != null && roasA < roasP ? '#A9441F' : undefined),
