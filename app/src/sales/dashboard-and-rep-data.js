@@ -3985,8 +3985,7 @@ function openIndicatorRepCard(rep, allReps = []) {
       }
       if (!(lost > 0)) return null;
       const all = [...by.values()].sort((a, b) => b.amt - a.amt);
-      const top = all.slice(0, 6), rest = all.slice(6);
-      if (rest.length) top.push({ label: 'Other reasons', amt: rest.reduce((t, g) => t + g.amt, 0), n: rest.reduce((t, g) => t + g.n, 0) });
+      const shown = _cxlMore ? all : all.slice(0, 6), hiddenN = all.length - 6;   // the rest sit behind a "more" button (per Isaac, Dec 17 2026)
       const k1 = (v) => v >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : fmt.usd0(v);
       return el('div', { class: 'mb-5', style: { border: '1px solid var(--border)', background: 'var(--card-2)', padding: '12px 14px' } },
         el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' } },
@@ -3995,12 +3994,15 @@ function openIndicatorRepCard(rep, allReps = []) {
         el('div', { style: { margin: '6px 0 2px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' } },
           el('span', { class: 'tabular-nums', style: { fontSize: '24px', fontWeight: '800' } }, serv > 0 ? (lost / serv * 100).toFixed(1) + '%' : '\u2014'),
           el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, 'attrition \u00b7 ' + k1(lost) + ' of ' + k1(serv))),
-        ...top.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) },
+        ...shown.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) },
           el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '12px' } },
             el('b', { style: { fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, g.label),
             el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, k1(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '%')),
           el('div', { style: { height: '14px', background: 'var(--border)', marginTop: '3px' } },
-            el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })))));
+            el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })))),
+        hiddenN > 0 ? el('button', { type: 'button', onclick: (e) => { e.stopPropagation(); _cxlMore = !_cxlMore; renderBody(); },
+          style: { marginTop: '10px', width: '100%', border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', fontSize: '11px', fontWeight: '800', padding: '5px 0', cursor: 'pointer' } },
+          _cxlMore ? 'Show fewer' : hiddenN + ' more reason' + (hiddenN === 1 ? '' : 's') + ' \u203a') : null);
     } catch (e) { console.warn('[ridd] cancel reasons block skipped', e); return null; }
   }
 
@@ -4014,6 +4016,7 @@ function openIndicatorRepCard(rep, allReps = []) {
   let _acctSort = { key: 'sold', dir: 'desc' };   // accounts-table sort (click headers)
   let _calMode = 'calendar';          // 'calendar' | 'clock' — one card, two views
   let _calDrillIso = null;            // tapped day → inline account list
+  let _cxlMore = false;               // Why accounts cancelled: show every reason, not just the top six
   const _isPhoneCard = () => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } };
   const _whenToggle = () => el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: { borderColor: 'var(--border-2)' } },
     // Phones (per Isaac, Oct 17): shorter labels so the switch fits top-right beside the month.
