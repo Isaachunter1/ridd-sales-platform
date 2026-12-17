@@ -276,6 +276,11 @@ function myGoalCard(compact) {
     // and the "253 work days …" line is dropped (per Isaac, Dec 17 2026).
     el('div', { class: 'flex flex-col gap-1' }, compact ? null : lab('Annual revenue goal'), el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[12px] font-semibold' }, '$'), inp, compact ? btn : null)),
     // Labels live inside the boxes (per Isaac, Nov 7): "Start date" / "End date" beside the picker, no caption under them.
+    // My Settings (compact): the dates are ordinary single-border fields like the goal and password boxes, label above
+    // (per Isaac, Dec 17 2026: the box-in-a-box read wrong next to the other fields).
+    compact ? el('div', { class: 'flex items-start gap-2' },
+      ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'rounded-lg border px-2.5 py-1 text-[12px] w-full'; d.style.cssText = 'border-color: var(--border-2); background: var(--card); color: var(--text); min-width: 0; width: 100%';
+        return el('label', { class: 'flex flex-col gap-1 flex-1', style: { minWidth: '0' }, title: t }, lab(t), d); })) :
     el('div', { class: 'flex items-center gap-2' },
       ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'text-[12px] bg-transparent border-0 outline-none p-0 w-full'; d.style.cssText = 'color: var(--text); min-width: 0; width: 100%';
         return el('label', { class: 'flex flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 flex-1', style: Object.assign({}, field, { minWidth: '0' }), title: t }, el('span', { class: 'text-[9px] uppercase tracking-widest font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, t), d); })),

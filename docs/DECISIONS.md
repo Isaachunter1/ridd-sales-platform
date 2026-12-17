@@ -4317,3 +4317,6 @@ Per Isaac: reps do not choose Slack notifications (mandatory for them), and admi
 
 ## 2026-12-17 — My Settings: email removed
 Per Isaac, the email line under the photo is gone (the name and role are already in the header).
+
+## 2026-12-17 — My Settings → Goals: date fields match the other fields
+The Start / End date pickers were a bordered label box around a bordered input. In My Settings they are now plain single-border fields (label above), like the goal and password boxes. The full My Goal card is unchanged.
