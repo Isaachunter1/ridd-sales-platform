@@ -4813,3 +4813,6 @@ Per Isaac: 12 months pays 0% backend (still 4 paid invoices before the upfront l
 - Applies to every Office Staff account not yet locked, including the imported Pending Backend handover accounts (per Isaac). Accounts already locked or backend-paid are never touched, so no historical amount changes. The revenue the % applies to is not changed by this rule.
 - Not changed: the legacy `netlify/functions/revhawk-sync-background.js` staging copy (it was not updated for the Dec 14 paid-invoice rules either), upfront commission, the 4-invoice lock.
 Needs Isaac: run the migration, then deploy `server/`.
+
+## 2026-12-17 — Lead flow follows the page's date range, with a Month | Year toggle
+Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow card follows the Marketing page's own date range, and a Month | Year toggle sits top right: Month = the page's month (the last month when the page is on a range), Year = January through that month (or the page's range itself when it already is one), so a channel's year to date is one click away. Leads, stage bars, bookings, revenue and the cohort Lead → Booked rate (leads that landed anywhere in the period, matched to sales within the conversion window) all use the chosen span. Default is Month.
