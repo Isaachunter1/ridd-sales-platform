@@ -305,9 +305,12 @@ exports.handler = async (event) => {
       const cv = Number(s.contractValue) || 0;
       // Straight from the subscription (per Isaac): Initial = FieldRoutes'
       // initial service total, Monthly = its recurring charge — no deriving.
-      const initial = Number(s.initialServiceTotal) || 0;
+      // No recurring charge (a one-time service): the whole contract value, service fee included, is the initial and
+      // recurring is 0 (per Isaac, Dec 17 2026: sub 199115 read $199 + $0.44 instead of $203.87 + $0).
+      const _noRec = !(Number(s.recurringCharge) > 0) && cv > 0;
+      const initial = _noRec ? cv : (Number(s.initialServiceTotal) || 0);
       const months = Number(s.agreementLength) || 12;
-      const monthly = Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
+      const monthly = _noRec ? 0 : Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
       batch.push({
         rep_id: prof ? prof.id : null,
         ...(prof ? {} : { crm_seller_id: masterOf.get(soldById) || soldById, crm_seller_name: nameOfEmp.get(soldById) || nameOfEmp.get(masterOf.get(soldById) || '') || null }),
@@ -557,8 +560,9 @@ exports.handler = async (event) => {
             const row = auto.find(r => String(r.crm_subscription_id) === String(s.subscriptionID));
             if (!row) continue;
             const cv = Number(s.contractValue) || 0;
-            const initial = Number(s.initialServiceTotal) || 0;
-            const monthly = Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Number(row.monthly_amount) || 0;
+            const _noRec = !(Number(s.recurringCharge) > 0) && cv > 0;   // one-time service: all initial, recurring 0 (Dec 17 2026)
+            const initial = _noRec ? cv : (Number(s.initialServiceTotal) || 0);
+            const monthly = _noRec ? 0 : Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Number(row.monthly_amount) || 0;
             const patch = {};
             if (Math.abs((Number(row.initial_amount) || 0) - initial) >= 0.01) patch.initial_amount = initial;
             if (Math.abs((Number(row.monthly_amount) || 0) - monthly) >= 0.01) patch.monthly_amount = monthly;
