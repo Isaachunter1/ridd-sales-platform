@@ -80,7 +80,7 @@ test('renewal: serviced on/after the save, no appointment needed', () => {
 
 test('paid since the sale: a decline and no payment → NSF; a later payment flips it back', () => {
   const nsfNow = new Set();
-  const x = { id: 's1', customer_number: '#184', sold_date: '2026-10-20', audit_status: 'pending', notes: '', queue_type: 'office' };
+  const x = { id: 's1', customer_number: '#184', sold_date: '2026-10-20', audit_status: 'pending', notes: '', queue_type: 'office', crm_days_past_due: 12 };
   const decl = new Map([['184', [{ cid: '184', d: '2026-10-21', st: '0' }]]]);
   const a = paidSinceDecision(x, decl, { stamp: 'T', _autoApproveOn: S._autoApproveOn, nsfNow });
   assert.equal(a.upd.audit_status, 'nsf');
@@ -89,6 +89,22 @@ test('paid since the sale: a decline and no payment → NSF; a later payment fli
   const b = paidSinceDecision({ ...x, audit_status: 'nsf', notes: 'Auto: NSF' }, paid, { stamp: 'T', _autoApproveOn: S._autoApproveOn, nsfNow: new Set() });
   assert.equal(b.upd.audit_status, 'pending');
   assert.equal(b.v.paidAt, '2026-10-23');
+});
+
+test('NSF needs an overdue invoice: a decline with nothing overdue stays Pending; a reversed decline is no decline; an auto-NSF with nothing overdue goes back', () => {
+  const x = { id: 's2', customer_number: '#186', sold_date: '2026-12-10', audit_status: 'pending', notes: '', queue_type: 'office', crm_days_past_due: 0, crm_balance: 0 };
+  const decl = new Map([['186', [{ cid: '186', d: '2026-12-11', st: '0', amt: 103.87 }]]]);
+  assert.equal(paidSinceDecision(x, decl, { stamp: 'T', _autoApproveOn: S._autoApproveOn, nsfNow: new Set() }).upd.audit_status, undefined);   // declined, nothing overdue
+  const rev = new Map([['186', [{ cid: '186', d: '2026-12-11', st: '0', amt: 103.87 }, { cid: '186', d: '2026-12-11', st: '0', amt: -103.87 }]]]);
+  const r = paidSinceDecision({ ...x, crm_days_past_due: 9 }, rev, { stamp: 'T', _autoApproveOn: S._autoApproveOn, nsfNow: new Set() });
+  assert.equal(r.upd.audit_status, undefined);   // declined then reversed, even with something overdue
+  assert.equal(r.v.declinedAt, null);
+  const back = paidSinceDecision({ ...x, audit_status: 'nsf', notes: 'Auto: NSF — card declined' }, decl, { stamp: 'T', _autoApproveOn: S._autoApproveOn, nsfNow: new Set() });
+  assert.equal(back.upd.audit_status, 'pending');
+  const keep = paidSinceDecision({ ...x, audit_status: 'nsf', notes: 'Auto: NSF — card declined', crm_days_past_due: 5 }, decl, { stamp: 'T', _autoApproveOn: S._autoApproveOn, nsfNow: new Set() });
+  assert.equal(keep.upd.audit_status, undefined);   // still overdue, stays NSF
+  const manual = paidSinceDecision({ ...x, audit_status: 'nsf', notes: 'sent back by hand' }, decl, { stamp: 'T', _autoApproveOn: S._autoApproveOn, nsfNow: new Set() });
+  assert.equal(manual.upd.audit_status, undefined);   // a manual NSF is never undone
 });
 
 test('paid initial approved before the appointment, cancels pre-service before payroll → taken off', () => {
