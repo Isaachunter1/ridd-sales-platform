@@ -1296,7 +1296,7 @@ function reportingSubTabs() {
     // ['ops', 'Operations'] hidden for now (per Isaac, Nov 18) — reportingOpsHub() stays in the code; a saved 'ops' tab lands on Overview.
     ['putis',      'P&L'],
     ['collections', 'Collections'],   // past-due customers by days owed (per Isaac, Nov 25) — between P&L and Market Watch
-    ['market',     'Market Watch'],   // public pest-control companies vs RIDD (per Isaac, Nov 24) — admins only
+    // (Market Watch tab dropped — per Isaac, Dec 17 2026: a news bar with the Rollins price sits at the top of the Marketing dashboard instead, see mkwNewsBar.)
     // (Definitions moved to Settings → Reporting rules, per Isaac, Oct 14.)
   ].filter(([k]) => isAdminRole(state.profile?.role) || devSampleData() || !['marketing', 'putis', 'market'].includes(k))
    .filter(([k]) => !(typeof reportingRetentionOnly === 'function' && reportingRetentionOnly()) || k === 'waterfall');   // a role granted Retention only sees that one tab   // developer: the UI, with sample data   // granted non-admins: read-only tabs only

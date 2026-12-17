@@ -304,3 +304,55 @@ function reportingMarketWatch() {
       el('div', { class: 'flex flex-col gap-4 mt-3' }, sayCard,
         el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' } }, qCard, kCard), tCard)));
 }
+
+
+// ── Market news bar (per Isaac, Dec 17 2026) ─────────────────────────────────
+// Replaces the Market Watch tab: one line at the top of the Marketing dashboard with the latest headline from the public
+// Rollins / Rentokil reports (MARKET_WATCH.plays, paraphrased, each with its source link), arrows to flip through them,
+// "All" to open the list, and the Rollins (ROL) share price from /api/market-quote (the function Market Watch already used;
+// if the feed is down the chip is a link to the quote, never a made-up number). Nothing is computed here.
+function mkwNewsBar() {
+  const M = MARKET_WATCH, items = (M.plays || []).slice(0, 8);
+  if (!items.length) return null;
+  const muted = { color: 'var(--text-muted)' };
+  const host = el('div', { class: 'card overflow-hidden', 'data-mkw-bar': '1' });
+  const q = () => state._mwQuote;
+  const chip = () => {
+    const Q = q();
+    if (Q && Q.price > 0) {
+      const up = (Q.change || 0) >= 0, col = Q.change == null ? 'var(--text-muted)' : up ? '#5F6C5B' : '#DC2626';
+      return el('a', { href: 'https://www.google.com/finance/quote/ROL:NYSE', target: '_blank', rel: 'noopener', 'data-mkw-price': '1', class: 'shrink-0 tabular-nums font-bold whitespace-nowrap', style: { color: 'var(--text)', fontSize: '12px', textDecoration: 'none' },
+        title: 'Rollins (NYSE: ROL)' + (Q.asOf ? ' \u00b7 as of ' + new Date(Q.asOf).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + (Q.source ? ' \u00b7 ' + Q.source : '') },
+        'ROL $' + Q.price.toFixed(2), Q.changePct != null ? el('span', { style: { color: col, marginLeft: '6px' } }, (up ? '\u25B2 ' : '\u25BC ') + Math.abs(Q.changePct * 100).toFixed(2) + '%') : null);
+    }
+    return el('a', { href: 'https://www.google.com/finance/quote/ROL:NYSE', target: '_blank', rel: 'noopener', 'data-mkw-price': '1', class: 'shrink-0 font-bold whitespace-nowrap underline', style: { color: 'var(--accent)', fontSize: '11px' },
+      title: Q && Q.unavailable ? 'The price feed is not answering; opens the live quote' : 'Loading the price\u2026' }, Q && Q.unavailable ? 'ROL \u2197' : 'ROL \u2026');
+  };
+  const src = (k) => { const x = M.sources[k]; return x ? el('a', { href: x[1], target: '_blank', rel: 'noopener', class: 'text-[10px] underline', style: muted, title: x[0] }, x[0] + ' \u2197') : null; };
+  const draw = () => {
+    const i = ((Number(state._mwBarIdx) || 0) % items.length + items.length) % items.length, it = items[i], open = !!state._mwBarOpen;
+    const step = (d) => { state._mwBarIdx = i + d; draw(); };
+    const btn = (t, f, tip) => el('button', { type: 'button', title: tip, class: 'shrink-0 rounded-lg font-bold', style: { background: 'var(--card-2)', color: 'var(--text)', height: '24px', minWidth: '24px', padding: '0 7px', fontSize: '11px' }, onclick: f }, t);
+    const bar = el('div', { class: 'flex items-center gap-2.5', style: { height: '38px', padding: '0 12px' } },
+      el('span', { class: 'shrink-0 font-black uppercase', style: { color: 'var(--accent)', fontSize: '10px', letterSpacing: '.12em' } }, 'Market'),
+      el('span', { class: 'min-w-0 flex-1 font-semibold', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '12.5px' }, title: it[1] }, open ? 'Public pest-control news \u00b7 paraphrased from filings and call transcripts' : it[0]),
+      chip(),
+      open ? null : btn('\u2039', () => step(-1), 'Previous'), open ? null : btn('\u203A', () => step(1), 'Next'),
+      el('button', { type: 'button', 'data-mkw-all': '1', class: 'shrink-0 font-bold underline', style: { color: 'var(--accent)', fontSize: '11px', textUnderlineOffset: '2px' }, onclick: () => { state._mwBarOpen = !open; draw(); } }, open ? 'Hide' : 'All'));
+    const panel = !open ? null : el('div', { style: { borderTop: '1px solid var(--border)', padding: '4px 12px 12px' } },
+      ...items.map(x => el('div', { style: { padding: '9px 0', borderBottom: '1px solid var(--border)' } }, el('div', { class: 'font-bold', style: { fontSize: '12.5px' } }, x[0]),
+        el('div', { style: Object.assign({ fontSize: '12px' }, muted) }, x[1]),
+        x[2] ? el('div', { style: { fontSize: '12px', marginTop: '2px' } }, el('b', {}, 'For RIDD: '), x[2]) : null, el('div', { style: { marginTop: '2px' } }, src(x[3])))),
+      el('div', { class: 'flex justify-between gap-3 flex-wrap', style: Object.assign({ fontSize: '11px', paddingTop: '8px' }, muted) },
+        el('span', {}, 'Last updated ' + M.asOf + ' \u00b7 refreshed each quarter'),
+        M.nextEarnings ? el('span', {}, 'Next: Rollins ' + M.nextEarnings.label + ', ' + (M.nextEarnings.date || M.nextEarnings.expected.toLowerCase())) : null));
+    host.replaceChildren(bar, ...(panel ? [panel] : []));
+  };
+  draw();
+  if (!state._mwQuote && !state._mwQuoteLoading) {
+    state._mwQuoteLoading = true;
+    fetch('/api/market-quote').then(r => r.ok ? r.json() : null).then(j => { state._mwQuote = (j && j.price > 0) ? j : { unavailable: true }; }).catch(() => { state._mwQuote = { unavailable: true }; })
+      .finally(() => { state._mwQuoteLoading = false; try { if (host.isConnected) draw(); } catch (e) { /* next draw picks it up */ } });
+  }
+  return host;
+}
