@@ -405,9 +405,9 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     const buckets = {}; lines.forEach(l => { const x = byId.get(l.sale_id), k = groupOf(l, x); (buckets[k] = buckets[k] || []).push({ l, x }); });
     // One line per account (per Isaac, Dec 17 2026, "option B"): Cust ID, Package, Contract length, Source, Initial, Monthly, ACV, Sold, Service, Status,
     // with a thin line between each column. IDs only, no customer names. Cust ID opens the commission breakdown.
-    const OL = '76px minmax(110px,1.4fr) 58px minmax(80px,1fr) 78px 78px 88px 64px 72px 150px';
+    const OL = '76px minmax(110px,1.4fr) 58px minmax(80px,1fr) 78px 78px 88px 64px 72px 84px 150px';
     const srcName = (x) => { const so = x && x.source_id ? (state.sources || []).find(o => o.id === x.source_id) : null; return so ? String(so.name || '') : ''; };
-    const olCell = (child, o) => el('div', { class: o && o.r ? 'text-right' : '', style: Object.assign({ minWidth: '0', borderLeft: '1px solid var(--border)', paddingLeft: '8px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: o && o.r ? 'flex-end' : 'flex-start', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, o && o.mono ? MONO : {}) }, child);
+    const olCell = (child, o) => el('div', { class: o && o.r ? 'text-right' : '', style: Object.assign({ minWidth: '0', borderLeft: '1px solid var(--border)', paddingLeft: '8px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: o && o.r ? 'flex-end' : 'flex-start', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, o && o.mono ? MONO : {}, o && o.bold ? { fontWeight: '700' } : {}) }, child);
     const oneLine = (x, l, why) => {
       const sx = x || {}, mo = Number(sx.contract_months || (l && l.months)) || 0;
       const cur = (v) => (v == null || v === '' ? '\u2014' : m2(v));
@@ -421,10 +421,11 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
         olCell(cur(sx.revenue_amount != null ? sx.revenue_amount : (l && l.revenue)), { r: true, mono: true }),
         olCell(dt((l && l.sold_date) || sx.sold_date), { r: true }),
         olCell(sx.crm_serviced_at ? dt(sx.crm_serviced_at) : '\u2014', { r: true }),
+        olCell(l && l.amount != null ? m2(l.amount) : '\u2014', { r: true, mono: true, bold: true }),
         olCell(typeof statusSelect === 'function' && x ? statusSelect(x.id) : null));
     };
     const olHead = el('div', { style: { display: 'grid', gridTemplateColumns: OL, gap: '8px', padding: '10px 0 6px 16px' } },
-      ...[['Cust ID'], ['Package'], ['Contract', 1], ['Source'], ['Initial', 1], ['Monthly', 1], ['ACV', 1], ['Sold', 1], ['Service', 1], ['Status']].map(([t, rr], ix) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (rr ? 'text-right' : ''), style: { color: 'var(--text-subtle)', paddingLeft: ix ? '8px' : '0' } }, t)));
+      ...[['Cust ID'], ['Package'], ['Contract', 1], ['Source'], ['Initial', 1], ['Monthly', 1], ['ACV', 1], ['Sold', 1], ['Service', 1], ['Amount', 1], ['Status']].map(([t, rr], ix) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (rr ? 'text-right' : ''), style: { color: 'var(--text-subtle)', paddingLeft: ix ? '8px' : '0' } }, t)));
     const acct = ({ l, x }) => oneLine(x, l);
     const sections = G.filter(g => (buckets[g[0]] || []).length).flatMap(g => { const L = buckets[g[0]], tot = L.reduce((a, o) => a + (Number(o.l.amount) || 0), 0);
       return [el('div', { class: 'flex items-center gap-2', style: { padding: '12px 0 6px' } }, el('span', { class: 'font-semibold', style: { fontSize: '13px' } }, g[1]), chip(String(L.length), g[2], g[3]),
@@ -436,7 +437,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
         el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, 'not in the run until fixed \u2014 change the status when it is sorted')),
       ...myHeld.map(x => oneLine(x, null, heldWhy(x) + ' \u00b7 sold ' + dt(x.sold_date)))] : [];
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
-      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '960px' } },
+      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1050px' } },
         ...(sections.length || heldRows.length ? [olHead, ...sections, ...heldRows] : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
       );   // no "Open full pay stub" link (per Isaac, Dec 17 2026): everything is in the expanded rep
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);

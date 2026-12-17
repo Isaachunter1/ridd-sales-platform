@@ -4552,3 +4552,7 @@ Removed the link at the bottom of an expanded rep in the Upfront table (`dashp/o
 The no-box select (`plain`) could not work: app.css forces a border on every select (`input, select, textarea { border: ... !important }`) and a chevron padding. The `plain` option is removed again; Year / Pay period / Quarter / Version use the normal boxed select like the rest of the app. 'Pay period' label stays.
 
 Run payroll, Approve all / Clear approvals, and Run backend payroll buttons in `dashp/office.js` are square-cornered (radius 0).
+
+
+## 2026-12-17 — Pay run: Amount column on each account row
+One-line account rows (`dashp/office.js`) get an Amount column — the account's commission pay from the run (`l.amount`, the same figure the group subtotals add up). Held accounts show a dash (they are not in the run). Display only.
