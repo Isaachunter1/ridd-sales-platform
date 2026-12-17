@@ -132,8 +132,8 @@ function manageTeamsPanel(opts) {
     const teamSelect = state._indicatorManageTeamFilter || ''; // '' = all, '(unassigned)' = no team
     // Tier filter is independent of the team filter — admin can cross them
     // (e.g. "show me Avanti's rookies") or use them separately. '' = all,
-    // 'untagged' = reps with no tier set.
-    const tierSelect = state._indicatorManageTierFilter || '';
+    // 'unassigned' = no confirmed tier (none, or only a guess).
+    const tierSelect = (v => (v === 'auto' || v === 'untagged') ? 'unassigned' : v)(state._indicatorManageTierFilter || '');
     const teamView = state._indicatorManageTeamView || '';   // '' = every team, a team name, or '(unassigned)'
     // Active/Inactive filter — '' = all, 'active' = only Active reps,
     // 'inactive' = only reps the admin flipped Inactive in this modal.
@@ -165,15 +165,16 @@ function manageTeamsPanel(opts) {
       counts[t] = (counts[t] || 0) + 1;
     });
     // Counts per tier for the second filter row — same exclusion.
-    const tierCounts = { rookie: 0, vet: 0, na: 0, untagged: 0, auto: 0 };
+    const tierCounts = { rookie: 0, vet: 0, na: 0, unassigned: 0 };
     reps.forEach(r => {
       if (isAlias(r)) return;
       const t = getRepTier(r);
-      if (repTierIsAuto(r)) tierCounts.auto++;   // a guessed tier nobody has confirmed
-      if (t === 'rookie') tierCounts.rookie++;
+      // Unassigned = no tier at all OR only a guessed one nobody has confirmed (per Isaac, Dec 17).
+      if (!t || repTierIsAuto(r)) tierCounts.unassigned++;
+      else if (t === 'rookie') tierCounts.rookie++;
       else if (t === 'vet') tierCounts.vet++;
       else if (t === 'na') tierCounts.na++;
-      else tierCounts.untagged++;
+      else tierCounts.unassigned++;
     });
     // Last active (per Isaac): each rep's most recent sold date in the
     // shared dataset — shown under the Active/Inactive badge.
@@ -255,9 +256,8 @@ function manageTeamsPanel(opts) {
       filteredReps = filteredReps.filter(r => {
         if (_pin.has(r)) return true;
         const t = getRepTier(r);
-        if (tierSelect === 'auto') return repTierIsAuto(r);
-        if (tierSelect === 'untagged') return !t;
-        return t === tierSelect;
+        if (tierSelect === 'unassigned' || tierSelect === 'auto' || tierSelect === 'untagged') return !t || repTierIsAuto(r) || (t !== 'rookie' && t !== 'vet' && t !== 'na');
+        return t === tierSelect && !repTierIsAuto(r);
       });
     }
     if (activeSelect === 'active') {
@@ -476,9 +476,8 @@ function manageTeamsPanel(opts) {
       // N/A (non-D2D rep types) and Untagged (no tier at all) only appear when they have someone in
       // them (per Isaac, Nov 5) — on the Sales Reps tab both are normally 0 since every rep is
       // auto-tagged Rookie/Vet; Unconfirmed is the one that needs a look.
-      tierCounts.na       ? tierChip('na',       'N/A',      '#8A8A88', tierCounts.na)       : null,
-      tierCounts.untagged ? tierChip('untagged', 'Untagged', '#9B6B2C', tierCounts.untagged) : null,
-      tierChip('auto',     'Unconfirmed', '#A9441F', tierCounts.auto),
+      tierCounts.na ? tierChip('na', 'N/A', '#8A8A88', tierCounts.na) : null,
+      tierChip('unassigned', 'Unassigned', '#A9441F', tierCounts.unassigned),
     );
 
     // ── Active / Inactive status chips ──
@@ -1278,13 +1277,12 @@ function manageTeamsPanel(opts) {
         title: 'Create a new ' + (tabType === 'office' ? 'Office Staff' : tabType === 'techs' ? 'Technician' : 'Sales Rep') + ' team',
       }, '+ New Team'),
       mkFilter('Tier', tierSelect, [
-        { value: '', label: 'All · ' + (tierCounts.rookie + tierCounts.vet + tierCounts.na + tierCounts.untagged) },
+        { value: '', label: 'All · ' + (tierCounts.rookie + tierCounts.vet + tierCounts.na + tierCounts.unassigned) },
         { value: 'rookie', label: 'Rookie · ' + tierCounts.rookie },
         { value: 'vet', label: 'Vet · ' + tierCounts.vet },
         // N/A / Untagged only when non-empty (per Isaac, Nov 5) — see the chips above.
         ...(tierCounts.na       || tierSelect === 'na'       ? [{ value: 'na',       label: 'N/A · ' + tierCounts.na }] : []),
-        ...(tierCounts.untagged || tierSelect === 'untagged' ? [{ value: 'untagged', label: 'Untagged · ' + tierCounts.untagged }] : []),
-        { value: 'auto', label: 'Unconfirmed · ' + tierCounts.auto },
+        { value: 'unassigned', label: 'Unassigned · ' + tierCounts.unassigned },
       ], (v) => { state._indicatorManageTierFilter = v; render(); }),
       mkFilter('Status', activeSelect, [
         { value: '', label: 'All' },

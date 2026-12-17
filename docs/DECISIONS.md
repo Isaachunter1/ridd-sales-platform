@@ -4506,3 +4506,7 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 - Isaac: the orange "↔ match — confirm to link" under a name on the Users table should be a clickable link that opens a pop-up with the details and a confirm. It is now a link; clicking opens "Link to FieldRoutes?" (`openFieldRoutesLinkConfirm`): the app user and the matched FieldRoutes employee side by side (name, email, phone, user name, ID, type, ticks where they agree), how it matched (same email / same name), what confirming does (saves the FieldRoutes ID; an App Only user also becomes Sales Rep - Rep, as `applyFieldRoutesLink` already does), and a warning if that ID is already on another account. Confirm calls the existing `applyFieldRoutesLink`; Cancel or Esc changes nothing. No new write path.
 
 - Same day (Isaac): the "↔ FieldRoutes links to review" box that sat at the bottom of the Users tab now sits at the top. Its per-person button is "Review" and opens the same compare-and-confirm pop-up as the link under a name (it used to link straight away); "Link all" is unchanged. The pop-up also shows the FieldRoutes office.
+
+
+## 2026-12-17 — Manage Teams tier filter: Rookie / Vet / N/A / Unassigned
+Untagged and Unconfirmed merged into one **Unassigned** bucket = no tier at all, or only a guessed tier nobody confirmed. Rookie/Vet now count confirmed tiers only, N/A stays manual, so the counts add up to All. Old saved filter values `auto`/`untagged` map to Unassigned. UI only; no tier data changed.
