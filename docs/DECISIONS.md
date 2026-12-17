@@ -4350,3 +4350,9 @@ Isaac: "default to the favorite that each user has selected (mine is Office Staf
 
 ## 2026-12-17 — Pays now poster uses the app's payroll green
 Isaac: "the green for payroll can match the green we use though you made it a weird green". The Office Staff "Pays now" poster uses #15803D, the same green as the Pays now stage and the OK marks, instead of the one-off light green. Colour only.
+
+## 2026-12-17 — Pay checks rebuilt; Pay run and Backend are tabs; only active app accounts
+Isaac: "fix what you can i like these suggestions"; "put pay run and backend just as two tabs in the same row as sales reps, technicians, office staff"; "we only need to track commissions for reps that have active accounts in the app".
+- Pay checks (Commissions, Office Staff, Auditing): "Passed Audit with no autopay" replaced (the flag stopped being the gate Dec 14) by Commissionable with no payment, Payment on file but not on autopay, Same service sold twice, Lock with an open balance, Term other than 12/18/24, Not Payable sales, Renewal with no earlier plan. Service fees demoted from red to amber (Dec 14: fees count in revenue and needn't be assigned to a rep) — Isaac to confirm. Flags only; no pay amount or lock rule changed. Not built (no data behind them in the app): add-on swapped after pay, value up after pay, upsell credited to the plan's rep, ticket items missing on initial vs recurring.
+- Commissions bar: Technicians | Sales Reps | Office Staff | Pay run | Backend. Office Staff stays the rep summary; Pay run is the current period as an approve-and-run table; Backend is the monthly backend view.
+- Only reps with an active app account are listed: FieldRoutes sellers with no app account are off the Office Staff list (flag `DASHP_OFFICE_SHOW_UNLINKED` in office.js brings them back) and off the Backend. Payroll itself is unchanged: sales with no linked rep are still never paid.

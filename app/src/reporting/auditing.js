@@ -809,7 +809,7 @@ function feeCreditAuditCard(opts) {
       el('span', { class: 'shrink-0', style: { minWidth: '140px', color: 'var(--text-muted)' } }, (r.base_service || '') + ' · sub ' + r.subscription_id),
       el('span', { class: 'flex-1 min-w-0' }, fees.map(l => l.name + ' ' + fmt.usd(Number(l.per_service) || 0) + ' credited to ' + ((l.credited_profile_id && ((state.profiles || []).find(x => x.id === l.credited_profile_id) || {}).full_name) || empName(l.credited_employee_id))).join(' · ')));
   })) : null;
-  if (opts && opts.item) return { rvIds: rows.map(r => String(r.subscription_id)), key: 'fee', tag: 'Service fees', sev: !Array.isArray(d) || state.frRoster == null ? 'amber' : rows.length ? 'red' : 'ok', count: Array.isArray(d) && state.frRoster != null ? rows.length : null, text: status, detail: list, title: 'Service fees credited to a person' };
+  if (opts && opts.item) return { rvIds: rows.map(r => String(r.subscription_id)), key: 'fee', tag: 'Service fees', sev: !Array.isArray(d) || state.frRoster == null ? 'amber' : rows.length ? 'amber' : 'ok', count: Array.isArray(d) && state.frRoster != null ? rows.length : null, text: status, detail: list, title: 'Service fees credited to a person' };
   return el('div', { class: 'card overflow-hidden' }, head, list);
 }
 
@@ -1093,15 +1093,59 @@ function auditSalesItems() {
     return { key: title, tag, title, sev: n ? (tone === 'check' ? 'amber' : 'red') : 'ok', count: n, text: n ? todo(n) : ok, onClick: n ? () => drill(rows) : null,
       rvIds: rows.map(r => String(r.subscription_id)), rvOpen: (ids) => drill(rows.filter(r => ids.has(String(r.subscription_id)))) }; };
   const live = (s) => s.sale_kind !== 'upsell' && !/^cancel/i.test(String(s.audit_status || '')) && !(typeof isRenewalSource === 'function' && isRenewalSource(s));
-  // Passed Audit is what makes an Office Staff new account payable (Nov 24) — so a pass on an account with no autopay is worth a look.
-  const passed = S.filter(s => live(s) && s.crm_audit === 'passed' && s.crm_autopay === false && !s.payroll_processed_at)
-    .map(s => rowOf(s, 'Passed Audit, but not on autopay' + (s.crm_paid_since_sale === true ? ' — a payment has gone through since the sale' : ' and no payment since the sale'))).filter(Boolean);
-  const noPay = passed.filter(r => /no payment since/.test(r._flagReason)).length;
-  const below = S.filter(s => live(s) && s.crm_below_min && !s.payroll_processed_at).map(s => rowOf(s, 'Under the pricing minimum: ' + s.crm_below_min)).filter(Boolean);
+  // The Passed Audit flag stopped being the gate on Dec 14 2026 (a new Office Staff account is payable on a paid initial of
+  // $39+), so the old "Passed Audit with no autopay" check is replaced (per Isaac, Dec 17 2026) by what the new gate can get wrong.
+  const O = S.filter(s => s.rep_id !== undefined && (s.queue_type || 'office') === 'office' && String(s.sold_date || '') >= (typeof SALES_FEED_START !== 'undefined' ? SALES_FEED_START : '')
+    && !(typeof isNonCommSale === 'function' && isNonCommSale(s)));
+  const isRen = (s) => typeof isRenewalSource === 'function' && isRenewalSource(s);
+  const payableNow = (s) => (s.audit_status === 'serviced' || s.audit_status === 'below_minimums') && !s.payroll_processed_at;
+  // 1. On the run with no payment since the sale: the sync only approves a new account after $39 is paid, so this is a status set by hand.
+  const noPaid = O.filter(s => payableNow(s) && s.sale_kind !== 'upsell' && !isRen(s) && s.crm_paid_since_sale !== true)
+    .map(s => rowOf(s, 'Commissionable, but no payment has gone through since the sale — was the status set by hand?')).filter(Boolean);
+  // 2. Card on file but not on autopay (Nov 23): the next invoice may not be charged.
+  const noAuto = O.filter(s => !s.payroll_processed_at && s.audit_status !== 'cancelled' && s.crm_card_on_file === true && s.crm_autopay === false && s.sale_kind !== 'upsell')
+    .map(s => rowOf(s, 'Payment on file, but the account is not on autopay')).filter(Boolean);
+  // 3. Duplicates: the same customer sold the same service twice (never two of the same thing).
+  const live2 = O.filter(s => s.sale_kind !== 'upsell' && !/^cancel/i.test(String(s.audit_status || '')) && !isRen(s) && s.customer_number && (s.crm_subscription || s.service_type_id));
+  const byKey = new Map(); for (const s of live2) { const k = String(s.customer_number) + '|' + String(s.crm_subscription || s.service_type_id).toLowerCase(); (byKey.get(k) || byKey.set(k, []).get(k)).push(s); }
+  const dupes = []; for (const g of byKey.values()) if (g.length > 1) for (const s of g) { const r = rowOf(s, 'Same customer, same service sold ' + g.length + ' times' + (g.some(x => x.payroll_processed_at) ? ' (one already paid)' : '')); if (r) dupes.push(r); }
+  // 4. An account that has its paid invoices for the lock but still has a balance: the lock has no balance test, so it would pay.
+  const lockBal = O.filter(s => s.payroll_processed_at && !s.backend_payroll_processed_at && (s.lock_status || 'pending') === 'pending' && Number(s.crm_balance) > 0
+    && Number(s.crm_paid_invoices) >= (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(s) : 4))
+    .map(s => rowOf(s, 'Has its paid invoices for the lock but an open balance of $' + Number(s.crm_balance).toFixed(2))).filter(Boolean);
+  // 5. Terms: only 12, 18 and 24 months are commissionable; longer than 24 pays as 24 (Dec 14).
+  const term = O.filter(s => !s.backend_payroll_processed_at && !/^cancel/i.test(String(s.audit_status || '')) && s.sale_kind !== 'upsell' && Number(s.contract_months) > 0 && ![12, 18, 24].includes(Number(s.contract_months)))
+    .map(s => rowOf(s, Number(s.contract_months) > 24 ? s.contract_months + ' months — pays as 24' : s.contract_months + ' months — not a commissionable term')).filter(Boolean);
+  // 6. Not Payable (below the loyalty price or no signed contract): no upfront, no backend — worth a look before it is archived.
+  const notPay = O.filter(s => s.audit_status === 'not_payable' && !s.payroll_processed_at && !s.payroll_skipped_at)
+    .map(s => rowOf(s, 'Not Payable: priced below loyalty or no signed contract')).filter(Boolean);
+  // 7. A renewal source with no earlier plan on the customer: sourced as a renewal but nothing behind it (a flat amount instead of the full %).
+  const priorOf = (s) => { const r = bySid.get(String(s.crm_subscription_id)); if (!r || r.customer_id == null) return true;
+    return subs.some(z => z.customer_id === r.customer_id && String(z.subscription_id) !== String(r.subscription_id) && String(z.sold_date || '').slice(0, 10) && String(z.sold_date).slice(0, 10) < String(s.sold_date || '').slice(0, 10)); };
+  const renNoPrior = O.filter(s => !s.payroll_processed_at && isRen(s) && s.sale_kind !== 'upsell' && !/^cancel/i.test(String(s.audit_status || '')) && !priorOf(s))
+    .map(s => rowOf(s, 'Sourced as a Renewal, but the customer has no earlier plan')).filter(Boolean);
   return [
-    mk('Passed Audit with no autopay', 'Passed audit', passed, noPay ? 'fix' : 'check',
-      (n) => n + ' Office Staff sale' + (n === 1 ? '' : 's') + ' flagged Passed Audit and not yet paid, with the account not on autopay' + (noPay ? ' (' + noPay + ' with no payment since the sale)' : '') + ' — check the payment before payroll.',
-      'All clear — every unpaid Passed Audit sale is on autopay.'),
+    mk('Commissionable with no payment', 'Payable, unpaid', noPaid, 'fix',
+      (n) => n + ' new Office Staff sale' + (n === 1 ? '' : 's') + ' on the run with no payment since the sale — the $39 initial is the gate, so check who set the status.',
+      'All clear — every new sale on the run has a payment behind it.'),
+    mk('Payment on file, not on autopay', 'Autopay', noAuto, 'check',
+      (n) => n + ' unpaid Office Staff sale' + (n === 1 ? '' : 's') + ' with a card on file but not on autopay — the next invoice may not be charged.',
+      'All clear — every unpaid sale with a card on file is on autopay.'),
+    mk('Same service sold twice', 'Duplicate', dupes, 'fix',
+      (n) => n + ' Office Staff sale' + (n === 1 ? '' : 's') + ' where the same customer was sold the same service more than once — only one should pay.',
+      'All clear — no customer was sold the same service twice.'),
+    mk('Lock with an open balance', 'Lock balance', lockBal, 'fix',
+      (n) => n + ' account' + (n === 1 ? '' : 's') + ' with enough paid invoices to lock but an open balance — the lock does not test the balance, so these would pay backend.',
+      'All clear — no account at its lock has an open balance.'),
+    mk('Term other than 12, 18 or 24 months', 'Term length', term, 'check',
+      (n) => n + ' sale' + (n === 1 ? '' : 's') + ' on a term other than 12, 18 or 24 months — longer than 24 pays as 24; anything else is a rep error.',
+      'All clear — every sale is on a commissionable term.'),
+    mk('Not Payable sales', 'Not payable', notPay, 'check',
+      (n) => n + ' unpaid sale' + (n === 1 ? '' : 's') + ' marked Not Payable (below the loyalty price or no signed contract) — fix and it pays, otherwise it archives after the next run.',
+      'All clear — nothing is sitting as Not Payable.'),
+    mk('Renewal with no earlier plan', 'Renewal check', renNoPrior, 'check',
+      (n) => n + ' sale' + (n === 1 ? '' : 's') + ' sourced as a Renewal where the customer has no earlier plan — a renewal pays a flat amount, a new sale the full percentage.',
+      'All clear — every renewal has an earlier plan behind it.'),
     mk('Office Staff sales under the pricing minimum', 'Below minimum', below, 'check',
       (n) => n + ' Office Staff sale' + (n === 1 ? '' : 's') + ' not yet paid that the pricing check marked under the minimum — fix the price in FieldRoutes or confirm the sale pays at the below-minimum rate.',
       'All clear — no unpaid Office Staff sale is under the pricing minimum.')];
@@ -1293,7 +1337,7 @@ function renewalPaidAsNew() {
 // The Affects-pay tasks an Office Staff auditor works from, for the Commissions tab (per Isaac, Dec 14 2026: "pull
 // those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is
 // where the auditors will work out of"). The same rows and the same Review tables as Auditing, nothing separate.
-const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term', 'changed after sale']);
+const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term', 'changed after sale', 'payable, unpaid', 'autopay', 'duplicate', 'lock balance', 'term length', 'not payable', 'renewal check', 'below minimum']);
 function payAuditTasksCard() { return auditTasksCard({ title: 'Pay checks · Office Staff', only: (i) => PAY_TASK_TAGS.has(String((i && i.tag) || '').trim().toLowerCase()) }); }
 function auditTasksCard(opts) {
   const _only = opts && opts.only, _title = (opts && opts.title) || 'Auditing tasks';

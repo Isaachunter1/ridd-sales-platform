@@ -28,7 +28,7 @@ function dashpView() {
   const _canSales = typeof viewSales === 'function' && (isAdminRole(_r) || _aud || typeof VIEW_TAB_PERM === 'undefined' || !VIEW_TAB_PERM.sales || (typeof userCan === 'function' && userCan(VIEW_TAB_PERM.sales)));
   // Sales sub-tab retired (per Isaac, Nov 23): the same screen (log a sale, the sales list, the auditing queue) now
   // folds open at the foot of Office Staff. Auditors have no pay to look at, so they land straight on it.
-  const _tabs = _officeOnly ? [['office', 'Office Staff']] : [['tech', 'Technicians'], ['d2d', 'Sales Reps'], ['office', 'Office Staff']];
+  const _tabs = _officeOnly ? [['office', 'Office Staff']] : [['tech', 'Technicians'], ['d2d', 'Sales Reps'], ['office', 'Office Staff'], ['run', 'Pay run'], ['backend', 'Backend']];   // Pay run + Backend sit in the same row (per Isaac, Dec 17 2026)
   // Opens on the user's starred rep type (per Isaac, Dec 17 2026: "default to the favorite that each user has selected"): the same
   // star as the Sales dashboard (getFavWorld); no star keeps the first tab. Only sets the first landing, never overrides a pick.
   if (!S.tab && typeof getFavWorld === 'function') { const _f = { inside: 'office', d2d: 'd2d', techs: 'tech' }[getFavWorld()]; if (_f) S.tab = _f; }
@@ -91,22 +91,23 @@ function dashpView() {
   }
 
   // Build the list first: the technician list works out which quarter to show, and the bar's select reads it.
-  const body = S.tab === 'tech' ? dashpTechList(S) : S.tab === 'office' ? dashpOfficeList(S) : dashpD2dList(S);
+  const _off = S.tab === 'office' || S.tab === 'run' || S.tab === 'backend';
+  const body = S.tab === 'tech' ? dashpTechList(S) : S.tab === 'backend' ? dashpOfficeBackend(S) : _off ? dashpOfficeList(S) : dashpD2dList(S);
   return el('div', { class: 'flex flex-col gap-4' },
     addOnFirst,
-    S.tab === 'office' ? payChecks() : null,
+    _off ? payChecks() : null,
     el('div', { class: 'card p-3 flex items-center gap-3 flex-wrap' },
       dashpTabs(_tabs, S.tab, (v) => { S.tab = v; S.detail = null; mountApp(); }),
       dashpSelect('Year', S.year, years, (v) => { S.year = Number(v); S.techQuarter = null; mountApp(); }),
-      S.tab === 'office'
+      S.tab === 'backend' ? null : _off
         ? dashpSelect('Period', S.osPeriodShown == null ? 'year' : S.osPeriodShown, [['year', 'Full year'], ...getPayPeriods(S.year).map(p => [p.id, p.label])], (v) => { S.osPeriod = v === 'year' ? 'year' : Number(v); mountApp(); })
         : S.tab === 'tech'
         ? dashpSelect('Quarter', S.techQuarterShown || 'year', [['year', 'Full year'], [1, 'Q1'], [2, 'Q2'], [3, 'Q3'], [4, 'Q4']], (v) => { S.techQuarter = v === 'year' ? 'year' : Number(v); mountApp(); })
         : dashpSelect('Version', S.d2dType || 'live', [['live', 'Live'], ['pinned', 'Pinned'], ['final', 'Final']], (v) => { S.d2dType = v; mountApp(); }),
-      el('div', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, S.tab === 'office' ? '' /* no description on Office Staff (per Isaac, Dec 11 2026) */ : 'Read-only · calculated by DASHP, refreshed hourly'),
-      S.tab === 'office' ? null : el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => dashpRefresh() }, '↻ Refresh')),
+      el('div', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, _off ? '' /* no description on Office Staff (per Isaac, Dec 11 2026) */ : 'Read-only · calculated by DASHP, refreshed hourly'),
+      _off ? null : el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => dashpRefresh() }, '↻ Refresh')),
     body,
-    S.tab === 'office' ? salesSection(false) : null);
+    _off ? salesSection(false) : null);
 }
 
 // Office reps do not see the Commissions tab for now (per Isaac, Dec 16 2026: "hide commissions from reps ... until we get it in a better

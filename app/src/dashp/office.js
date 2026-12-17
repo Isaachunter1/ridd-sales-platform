@@ -17,6 +17,9 @@
 
 // Inside Sales + Loyalty reps only (per Isaac, Nov 23): the Office Staff pay is theirs. Office-office staff
 // (role office_staff, e.g. Cameron Prymak) aren't paid on it, so they stay off the list and the rep picker.
+// Only reps with an active app account are tracked (per Isaac, Dec 17 2026: "we only need to track commissions for reps that have
+// active accounts in the app"). Flip to true to bring back one row per FieldRoutes seller with no app account.
+const DASHP_OFFICE_SHOW_UNLINKED = false;
 const OFFICE_PAY_ROLES = new Set(['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead']);
 function dashpOfficeIsRep(p) {
   return !!p && OFFICE_PAY_ROLES.has(String(p.role || '')) && p.is_active !== false;
@@ -83,7 +86,7 @@ function dashpOfficeListRun(S) {
   if (!all && !reps.length && state.profile) reps = [state.profile];
   // Sellers with Office Staff sales but no app account (admins only): one row each, flagged, so a payable account
   // never hides because the login isn't set up. Payroll still holds them until the account is linked.
-  if (all) {
+  if (all && DASHP_OFFICE_SHOW_UNLINKED) {
     const seen = new Map();
     for (const s of (state.allSales || [])) {
       if (s.rep_id || (s.queue_type || 'office') !== 'office' || String(s.sold_date || '') < SALES_FEED_START) continue;
@@ -172,7 +175,7 @@ function dashpOfficeListRun(S) {
             el('span', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, sub),
             el('div', { style: { marginTop: 'auto', paddingTop: '4px' } }, barOf(v, color, 'var(--border)'))))));
     })(),
-    isCurrent ? dashpOfficePayRun(S, rows, period, label, open) : dashpTable(S, 'office-period', {
+    (isCurrent && S.tab === 'run') ? dashpOfficePayRun(S, rows, period, label, open) : dashpTable(S, 'office-period', {
       title: 'Office Staff · ' + label, rows, search, placeholder: 'Search name', defaultSort: { id: 'total', dir: 'desc' },
       filters: [['has', 'With pay activity', r => r.has], ['all', 'Everyone']], defaultFilter: 'has',
       onRow: open, empty: 'No office staff pay for ' + label + ' yet.',
@@ -274,14 +277,9 @@ function dashpOfficePayRun(S, rows, period, label, open) {
       ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 
-// Office Staff = two views (per Isaac, Dec 17 2026: "build out backend tab too"): the upfront Pay run and the Backend.
-function dashpOfficeList(S) {
-  if (!dashpOfficeCanSeeAll()) return dashpOfficeListRun(S);
-  const view = S.osView || 'run';
-  return el('div', { class: 'flex flex-col gap-4' },
-    dashpTabs([['run', 'Pay run'], ['backend', 'Backend']], view, (v) => { S.osView = v; mountApp(); }),
-    view === 'backend' ? dashpOfficeBackend(S) : dashpOfficeListRun(S));
-}
+// Office Staff, Pay run and Backend are three tabs in the Commissions bar (per Isaac, Dec 17 2026). Pay run is the current period as a run;
+// Office Staff stays the rep summary for any period.
+function dashpOfficeList(S) { return dashpOfficeListRun(S); }
 
 // The Backend (per Isaac, Dec 17 2026): from Jan 1 it is monthly — the accounts that locked (4 paid invoices; 2 for renewals
 // and pay-per-service) pay, and cancelled ones charge back, on the first run of the next month. This view READS the same
@@ -297,7 +295,8 @@ function dashpOfficeBackend(S) {
   const monthly = typeof backendIsMonthly === 'function' && typeof BACKEND_MONTHLY_FIRST_RUN !== 'undefined' && today.toISOString().slice(0, 10) >= BACKEND_MONTHLY_FIRST_RUN;
   const bm = monthly ? backendRunMonth(today) : null;
   const decidedByNow = (x) => !monthly || String(x.audit_2_at || '').slice(0, 10) < bm.end;
-  const all = (state.allSales || []).filter(x => x.rep_id && (x.queue_type || 'office') === 'office' && String(x.sold_date || '') >= SALES_FEED_START
+  const _activeIds = new Set((state.allProfiles || []).filter(dashpOfficeIsRep).map(p => p.id));
+  const all = (state.allSales || []).filter(x => x.rep_id && _activeIds.has(x.rep_id) && (x.queue_type || 'office') === 'office' && String(x.sold_date || '') >= SALES_FEED_START
     && !(typeof isNonCommSale === 'function' && isNonCommSale(x)) && x.audit_status !== 'pending' && !!x.payroll_processed_at && !x.backend_payroll_processed_at);
   const decided = all.filter(x => lockOf(x) === 'lock' || lockOf(x) === 'chargeback');
   const thisRun = decided.filter(decidedByNow), nextRun = decided.filter(x => !decidedByNow(x));
