@@ -243,15 +243,27 @@ function dashpOfficePayRun(S, rows, period, label, open) {
       el('div', {}, status),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
-    const LG = '110px minmax(160px,1.6fr) 1fr 1fr 1.4fr';
+    const LG = '84px minmax(130px,1.2fr) minmax(130px,1.2fr) minmax(110px,1fr) 62px 62px 56px 86px 86px minmax(150px,1.1fr)';
+    const byId = new Map((r.readySales || []).map(x => [x.id, x]));
+    const dt = (v) => { const d = String(v || '').slice(0, 10); if (d.length < 10) return '\u2014'; const t = new Date(d + 'T00:00:00'); return isNaN(t) ? '\u2014' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    const pkg = (x) => (x && (x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : ''))) || '\u2014';
+    const addons = (x) => (x && Array.isArray(x.commission_split) ? x.commission_split.filter(c => c && c.kind === 'addon') : []).map(c => String(c.name || 'Add-on') + (typeof addonLineIsPlan === 'function' && !addonLineIsPlan(c, x) ? ' (upsell)' : ''));
+    const cell = (t, extra) => el('div', { style: Object.assign({ minWidth: '0', overflowWrap: 'anywhere' }, extra || {}) }, t);
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
-      el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '8px 0' } }, th('FieldRoutes ID'), th('Sale'), th('Revenue', 1), th('Commission', 1), th('Check')),
-      ...(lines.length ? lines.map(l => el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '7px 0', borderTop: '1px solid var(--border)', alignItems: 'center', fontSize: '12px' } },
-        el('div', { style: MONO }, String(l.customer_number || '\u2014')),
-        el('div', {}, (l.contract || 'Sale') + (l.months ? ' \u00b7 ' + l.months + ' mo' : '')),
-        cellR(m2(l.revenue)), cellR(m2(l.amount), { fontWeight: '600' }),
-        el('div', {}, l.status === 'below_minimums' ? chip('Below minimums \u00b7 half upfront', '#F4EBC2', '#5C4A00') : l.pif ? chip('Paid in full \u00b7 no backend', '#E3EBDF', '#2E4A2B') : l.renewal ? chip('Renewal', '#E3EBDF', '#2E4A2B') : chip('Commissionable', '#E3EBDF', '#2E4A2B'))))
-        : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]),
+      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1080px' } },
+        el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '8px 0' } }, th('FR ID'), th('Customer'), th('Package'), th('Add-ons'), th('Sold'), th('Serviced'), th('Invoices', 1), th('Revenue', 1), th('Commission', 1), th('Check')),
+        ...(lines.length ? lines.map(l => { const x = byId.get(l.sale_id), ao = addons(x);
+          return el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '7px 0', borderTop: '1px solid var(--border)', alignItems: 'center', fontSize: '12px' } },
+            cell(String(l.customer_number || '\u2014'), MONO),
+            cell(l.customer || '\u2014', { fontWeight: '600' }),
+            cell((pkg(x) !== '\u2014' ? pkg(x) : (l.contract || 'Sale')) + (l.months ? ' \u00b7 ' + l.months + ' mo' : '')),
+            cell(ao.length ? ao.join(', ') : '\u2014', { color: ao.length ? 'var(--text)' : 'var(--text-subtle)' }),
+            cell(dt(l.sold_date || (x && x.sold_date))),
+            cell(dt(x && x.crm_serviced_at), { color: x && x.crm_serviced_at ? 'var(--text)' : 'var(--text-subtle)' }),
+            cellR(x && x.crm_paid_invoices != null ? String(x.crm_paid_invoices) : '\u2014'),
+            cellR(m2(l.revenue)), cellR(m2(l.amount), { fontWeight: '600' }),
+            el('div', {}, l.status === 'below_minimums' ? chip('Below minimums \u00b7 half upfront', '#F4EBC2', '#5C4A00') : l.pif ? chip('Paid in full \u00b7 no backend', '#E3EBDF', '#2E4A2B') : l.renewal ? chip('Renewal', '#E3EBDF', '#2E4A2B') : chip('Commissionable', '#E3EBDF', '#2E4A2B')));
+        }) : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
       el('div', { class: 'flex justify-end', style: { paddingTop: '10px' } }, btn('Open full pay stub \u2192', () => open(r), false)));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
