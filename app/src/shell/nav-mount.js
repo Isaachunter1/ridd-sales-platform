@@ -1502,7 +1502,7 @@ function _mountAppRender() {
   // (the Pricing quote stuck to <main>'s top instead of the viewport).
   const main = el('main', { class: 'flex-1 overflow-x-clip- pt-[76px] px-4 sm:px-6' });
   // Level 2 of the RIDDMADE surface (no boxes; see the end of app.css) on the Sales tab and Competitions (per Isaac, Dec 15 2026).
-  if (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard' || state.view === 'nrla' || state.view === 'competitions' || state.view === 'reporting') main.setAttribute('data-skin', 'l2');   // Reporting wears Level 2 too (Dec 17 2026)
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard' || state.view === 'nrla' || state.view === 'competitions' || state.view === 'reporting' || state.view === 'indicators') main.setAttribute('data-skin', 'l2');   // 'indicators' = the Sales dashboard before it is mapped to the user's home view; without it the first paint on a refresh had no skin (RIDDMAS green, then black) — Dec 17 2026   // Reporting wears Level 2 too (Dec 17 2026)
   // Apple-feel: crossfade + rise ONLY when the view actually changes —
   // in-place re-renders (filters, toggles) stay instant and steady.
   const _viewChanged = state._lastAnimView !== state.view;
