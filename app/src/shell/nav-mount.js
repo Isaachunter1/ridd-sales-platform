@@ -219,8 +219,8 @@ function _homeExtraTabs(tabs) {
   return out;
 }
 // The bar's order (per Isaac, Dec 17 2026): Dashboard, Competitions, Commissions, Commission Credit, Scorecards,
-// Renewals, Calendar, Market. Proactive Outreach follows Renewals; Wallet stays last (a desktop shows it on the top bar).
-const HOME_TAB_ORDER = ['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'nrla', 'dashp', 'ticketdata', 'scorecards', 'loyalty_renewals', 'loyalty_health', 'calendar', '__market', 'wallet'];
+// Renewals, Calendar, Market. Proactive Outreach follows Renewals; Wallet sits just above Market, which is last (a desktop shows Wallet on the top bar; per Isaac, Dec 17 2026).
+const HOME_TAB_ORDER = ['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'nrla', 'dashp', 'ticketdata', 'scorecards', 'loyalty_renewals', 'loyalty_health', 'calendar', 'wallet', '__market'];
 function _homeOrder(tabs) {
   const rank = (k) => { const i = HOME_TAB_ORDER.indexOf(k); return i < 0 ? HOME_TAB_ORDER.indexOf('__market') - 0.5 : i; };
   return tabs.map((t, i) => [t, i]).sort((a, b) => rank(a[0][0]) - rank(b[0][0]) || a[1] - b[1]).map(x => x[0]);

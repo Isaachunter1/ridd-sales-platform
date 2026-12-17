@@ -4417,3 +4417,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — One card-header style (the Revenue Pacer's, bigger and bolder)
 - New `.card-h` (13px, weight 800, uppercase, tracked) replaces `text-base font-bold` on Indicators-page card titles (Indicators, Leaderboard, Records, Sales Mix, Trends…) and the Revenue Pacer title (was 10px bold); RIDDMAS "day by day" headers use the same look instead of the display font.
+
+## 2026-12-17 — Phone tab dropdown: Market last, Wallet just above it
+- `HOME_TAB_ORDER` now ends `…, calendar, wallet, __market`.
