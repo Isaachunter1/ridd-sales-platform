@@ -1562,6 +1562,7 @@ const CARD_SCOPE_PRESETS = [
   { id: 'last_30',     label: 'Last 30 days' },
   { id: 'last_90',     label: 'Last 90 days' },
   { id: 'ytd',         label: 'Year to date' },
+  { id: 'last_year',   label: 'Last year' },   // the whole previous calendar year (per Isaac, Dec 17 2026)
 ];
 function getCardScopeBounds(preset) {
   if (!preset || preset === 'all') return null;
@@ -1589,6 +1590,7 @@ function getCardScopeBounds(preset) {
     case 'last_30':    { const s = new Date(anchor); s.setDate(s.getDate() - 29); return { start: s, end: endOfDay(anchor) }; }
     case 'last_90':    { const s = new Date(anchor); s.setDate(s.getDate() - 89); return { start: s, end: endOfDay(anchor) }; }
     case 'ytd':        { const ys = new Date(anchor.getFullYear(), 0, 1); return { start: ys, end: endOfDay(anchor) }; }
+    case 'last_year':  { const ys = new Date(anchor.getFullYear() - 1, 0, 1), ye = new Date(anchor.getFullYear() - 1, 11, 31); return { start: ys, end: endOfDay(ye) }; }
     default: return null;
   }
 }

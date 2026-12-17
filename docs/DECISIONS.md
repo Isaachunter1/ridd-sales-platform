@@ -4625,3 +4625,6 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 ## 2026-12-17 — Player card: dark banner header (option C) and no emoji on the calendar toggle (per Isaac)
 - Header is now a charcoal banner: photo, name + tier chip, Selling days and Last sale (both in the card's date window), and the close button. Sales | Retention and the date controls sit on their own bar underneath, on desktop and phone (the phone no longer moves the date picker into the name row). Team, office and rank are not shown: team/office were removed from here on purpose earlier, and rank has no agreed definition yet.
 - Calendar / Time of day switch: the calendar and clock emoji are gone, text only. Display only.
+
+## 2026-12-17 — Player card: "Last year" date option (per Isaac)
+- Added `last_year` to the card's date dropdown: January 1 to December 31 of the previous calendar year, relative to the data's latest day. Display only.
