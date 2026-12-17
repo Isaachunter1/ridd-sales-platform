@@ -4844,3 +4844,7 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Lead flow by-month grid: "vs prior mo" column removed
 - Per Isaac. The Range column stays: totals for Leads, Bookings and Revenue; ACV = range revenue ÷ range bookings; Lead → Booked = leads in the range that booked ÷ leads in the range. The month rows under each channel keep their change-vs-last-month arrows.
+
+## 2026-12-17 — Marketing tiles: MoM and YoY always on (footer layout)
+- The "No change / MoM change / YoY change" dropdown is gone. Every Marketing tile now has a two-cell footer: vs the month before and vs the same month last year, each with the old figure and a coloured % (green/red by whether up is good for that tile). A range (YTD / full year) keeps one cell, vs the same stretch of last year, as it always compared.
+- The month-by-month grid that followed the dropdown keeps its month-over-month default.
