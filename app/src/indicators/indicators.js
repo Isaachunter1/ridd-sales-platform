@@ -234,7 +234,7 @@ function myGoalCard(compact) {
   const isoOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const field = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const inp = el('input', { type: 'number', min: '0', step: '1000', value: cur > 0 ? String(Math.round(cur)) : '', placeholder: 'e.g. 250000',
-    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px' } });
+    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px', flex: compact ? '1 1 0' : undefined, minWidth: '0' } });
   const dS = el('input', { type: 'date', value: isoOf(win.start), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const dE = el('input', { type: 'date', value: isoOf(win.end), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const preview = el('div', { class: 'text-[11px] tabular-nums', style: { color: 'var(--text-muted)' } });
@@ -246,7 +246,7 @@ function myGoalCard(compact) {
   };
   [inp, dS, dE].forEach(x => { x.oninput = paint; x.onchange = paint; });
   paint();
-  const btn = el('button', { type: 'button', class: 'rounded-lg px-3 py-1 text-[11px] font-bold self-start', style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
+  const btn = el('button', { type: 'button', class: 'rounded-lg px-3 py-1 text-[11px] font-bold ' + (compact ? 'shrink-0' : 'self-start'), style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
   btn.onclick = async () => {
     const n = Math.max(0, Math.round(Number(inp.value) || 0));
     const s0 = dS.value || null, e0 = dE.value || null;
@@ -272,13 +272,15 @@ function myGoalCard(compact) {
   };
   const lab = (t) => el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, t);
   const body = el('div', { class: 'flex flex-col gap-2.5' },
-    el('div', { class: 'flex flex-col gap-1' }, lab('Annual revenue goal'), el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[12px] font-semibold' }, '$'), inp)),
+    // In My Settings (compact) the section title already says Goals, so the goal sits on one row with its Save button
+    // and the "253 work days …" line is dropped (per Isaac, Dec 17 2026).
+    el('div', { class: 'flex flex-col gap-1' }, compact ? null : lab('Annual revenue goal'), el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[12px] font-semibold' }, '$'), inp, compact ? btn : null)),
     // Labels live inside the boxes (per Isaac, Nov 7): "Start date" / "End date" beside the picker, no caption under them.
     el('div', { class: 'flex items-center gap-2' },
       ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'text-[12px] bg-transparent border-0 outline-none p-0 w-full'; d.style.cssText = 'color: var(--text); min-width: 0; width: 100%';
         return el('label', { class: 'flex flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 flex-1', style: Object.assign({}, field, { minWidth: '0' }), title: t }, el('span', { class: 'text-[9px] uppercase tracking-widest font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, t), d); })),
-    preview,
-    btn);
+    compact ? null : preview,
+    compact ? null : btn);
   if (compact) return body;
   return el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), body);
 }

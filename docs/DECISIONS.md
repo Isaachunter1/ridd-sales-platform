@@ -4308,3 +4308,6 @@ Per Isaac: the top-bar Account button used to open the admin Settings page for a
 
 ## 2026-12-17 — My Settings: the phone-install card sits beside the photo
 Per Isaac. The "Get RIDD on your phone" card moves from a full-width banner to the right of the profile photo (photo and Change photo link on the left, the card filling the rest); the email sits on its own line under them. Once the app is installed the card is gone and the email takes its place beside the photo.
+
+## 2026-12-17 — My Settings → Goals tidy
+Per Isaac: the Goals block in My Settings no longer repeats its title ("Goals" then "Annual revenue goal"), puts the Save button on the goal's own row, and drops the "253 work days … per work day" line. The full My Goal card (Settings page) keeps its label, line and button. Same save path.
