@@ -4498,3 +4498,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Call Audits bar uses the app's score colours
 - Isaac: use the proper colours for the bar. Segments now take `scorecardBand(score).color`, the same colours as the Score column and the scorecard (Dec 11 rule: 100 platinum, 90+ green, 80–89 yellow, 70–79 orange, under 70 red), and the legend lists those five. This replaces my own 90 / 75 cut-offs and grey.
+
+## 2026-12-17 — View-as eye: the app's line icon instead of the colour emoji
+- Isaac: keep just the eye icon, but use the mono line version. The Users page's View-as button (next to + User) and the "Viewing as …" pill at the top now draw the same thin outline eye as the app's other icons (`svg(...)`, `currentColor`), so it follows the theme. Same size, position, hover text and click behaviour.

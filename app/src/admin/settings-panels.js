@@ -1194,7 +1194,7 @@ function adminReps() {
               if (!wrap.contains(ev.target)) { menu.style.display = 'none'; document.removeEventListener('mousedown', closer); }
             }), 0);
           },
-        }, '\ud83d\udc41');
+        }, svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 16));   // the app's thin line eye, not the colour emoji (per Isaac, Dec 17 2026)
         wrap.append(btn, menu);
         return wrap;
       })(),
