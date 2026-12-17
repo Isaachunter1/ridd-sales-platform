@@ -24,6 +24,8 @@ const OFFICE_PAY_ROLES = new Set(['rep_office', 'rep_office_lead', 'rep_loyalty'
 function dashpOfficeIsRep(p) {
   return !!p && OFFICE_PAY_ROLES.has(String(p.role || '')) && p.is_active !== false;
 }
+// The total-amount poster and tiles are for admins only (per Isaac, Dec 17 2026); auditors see the tables.
+function dashpOfficeShowTotals() { const r = state.profile && state.profile.role; return typeof isAdminRole === 'function' && isAdminRole(r); }
 function dashpOfficeCanSeeAll() { const r = state.profile && state.profile.role; return isAdminRole(r) || (typeof isDeveloperRole === 'function' && isDeveloperRole(r)); }
 
 // One rep's numbers for a period (or 'year'), through the same engine as the Pay tab (pay-live.js buckets).
@@ -142,8 +144,8 @@ function dashpOfficeListRun(S) {
   }
   return el('div', { class: 'flex flex-col gap-4' },
     // Pay as a pipeline (per Isaac, Nov 24 — in place of the separate tiles): where the period's commission sits, left
-    // to right. Same numbers the tiles showed; the stage that pays is the dark one.
-    (() => {
+    // to right. Same numbers the tiles showed; the stage that pays is the dark one. Admins only (per Isaac, Dec 17 2026): auditors just need the table.
+    !dashpOfficeShowTotals() ? null : (() => {
       const stages = isCurrent
         ? (() => {
           // Cards follow the tabs below (per Isaac, Dec 17 2026): what is held for audit, what is waiting on the lock, what the next backend run pays, what comes back as chargebacks.
@@ -613,7 +615,7 @@ function dashpOfficeBackend(S) {
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
   // Backend is the "Pending backend" tab under Office Staff (per Isaac, Dec 17 2026); settled accounts live in Sales history.
-  return el('div', { class: 'flex flex-col gap-3' }, head, tiles,
+  return el('div', { class: 'flex flex-col gap-3' }, head, dashpOfficeShowTotals() ? tiles : null,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '800px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
         el('div', {}), th('Rep'), th('Pays this run', 1), th('Chargebacks', 1), th('Building', 1), th('Accounts', 1), th('Status'), el('div', {})),

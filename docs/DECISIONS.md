@@ -4582,3 +4582,7 @@ Acct 186109 was NSF but had no overdue invoice: RevHawk shows one declined card 
 ## 2026-12-17 — Sales load reads every page (Pending backend count looked too low)
 The Pending backend tab showed 235 accounts where the import plan has ~745 sold on/after Oct 12 (515 building + 230 locked) and chargebacks showed 14 vs 21. Cause found in the loader: `core/data-loaders.js` read `sales` with one `select('*').order(sold_date desc)` request, which returns at most the API row cap (1,000 by default). The Pending Backend import took the table past that, so the app held only the newest ~1,000 rows and everything older vanished from Pending backend, Chargebacks, Sales history and the pay screens. `_fetchAllSalesRows()` now reads 1,000-row pages in a stable order until a short page comes back, at both load sites. Not verified against the live database from here (cannot reach it) — Isaac to confirm the tab counts after loading.
 Separate, by design: the Pay run screens only show sales sold on/after `SALES_FEED_START` (2026-10-12), so the ~1,565 imported accounts sold before that (999 locked, 448 pending, 118 chargebacks) are in the database but not on these tabs. If they should be, that window is a decision for Isaac.
+
+
+## 2026-12-17 — Pay run: totals poster and tiles are admin-only
+`dashpOfficeShowTotals()` (`dashp/office.js`): the Pays now poster + stage tiles (Office Staff) and the Backend tab's four tiles show only to admin roles (`isAdminRole`). Auditors and other roles see just the tables. Display only; the data they can load is unchanged.
