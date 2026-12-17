@@ -714,7 +714,7 @@ function openFieldRoutesLinkConfirm(p, fr) {
       el('div', { class: 'flex items-center gap-2 min-w-0' }, avatarNode(p.avatar_url, p.initials, 'w-9 h-9 text-[10px]'), el('div', { class: 'min-w-0' }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, 'App user'), el('div', { class: 'text-sm font-bold truncate' }, p.full_name || '\u2014'))),
       el('div', { class: 'min-w-0' }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, 'FieldRoutes'), el('div', { class: 'text-sm font-bold truncate' }, frName))),
     row('Name', p.full_name, frName), row('Email', p.email, fr.email), row('Phone', p.phone, fr.phone),
-    row('User name', '', fr.username), row('ID', '', String(fr.employee_id)),
+    row('User name', '', fr.username), row('ID', '', String(fr.employee_id)), row('Office', '', fr.office_name),
     row('Type', typeof roleLabelOf === 'function' ? roleLabelOf(p) : (p.role || ''), fr.type_label),
     el('div', { class: 'text-[11px] mt-3 p-2.5 rounded', style: { background: 'var(--card-2)', lineHeight: '1.45' } },
       'Confirming saves FieldRoutes ID ' + fr.employee_id + ' on ' + (p.full_name || 'this user') + '\u2019s profile, so their sales and reports line up.'
@@ -1619,7 +1619,7 @@ function adminReps() {
       if (hit && !linkedIds.has(hit.employee_id)) suggestions.push({ p, e: hit });
     }
     if (suggestions.length) {
-      host.append(el('div', { class: 'card p-4' },
+      host.prepend(el('div', { class: 'card p-4' },   // at the top of the Users tab (per Isaac, Dec 17 2026), not under the table
         el('div', { class: 'flex items-center justify-between flex-wrap gap-2 mb-3' },
           el('div', {},
             el('h3', { class: 'text-base font-bold' }, '↔ FieldRoutes links to review'),
@@ -1633,7 +1633,7 @@ function adminReps() {
               el('span', { class: 'text-muted-' }, ' → ' + _frEmpName(e) + (e.office_name ? ' · ' + e.office_name : '') + (e.type_label ? ' · ' + e.type_label : '')),
               el('div', { class: 'text-[11px] text-muted-' }, p.email)),
             el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border font-semibold transition hover:brightness-95', style: { borderColor: 'var(--border-2)' },
-              onclick: () => applyFieldRoutesLink(p.id, e.employee_id) }, 'Link'))))));
+              onclick: () => openFieldRoutesLinkConfirm(p, e) }, 'Review'))))));   // opens the same compare-and-confirm box as the link under a name
     }
   }
 
