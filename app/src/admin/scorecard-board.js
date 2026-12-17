@@ -524,6 +524,28 @@ function openAnnualReviewModal(profile, year, canEdit) {
               style: v != null ? { background: scorecardBand(v).bg, color: scorecardBand(v).color, fontWeight: '700' } : { color: 'var(--text-subtle)' } }, v != null ? String(Math.round(v)) : '\u00b7'))),
             SY[S.id] ? el('div', { 'data-annual-synopsis': S.id, class: 'text-[12px] font-semibold tabular-nums mb-2', style: { lineHeight: '1.35' } }, SY[S.id]) : null,
             area(() => N[S.label], (v) => { N[S.label] = v; }, S.label + ' notes (optional)', 2)); })),
+      // Every rep goal set at this year's monthly reviews (per Isaac, Dec 17 2026: "pull in all of the goals that they set for
+      // the rep goals tab on the scorecards into the annual performance review"). Read from each review's Overview-step
+      // "Rep Goals" box, oldest first, so the year's goals sit next to the year's scores. Read-only: edit them on the review.
+      (() => { const goalRows = []; try {
+          for (const rv of (typeof meetingsFor === 'function' ? meetingsFor(profile.id) : [])) {
+            if (rv.kind !== 'review' || !rv.notes) continue;
+            const day = String(rv.meeting_date || '').slice(0, 10), yr = (day || String(rv.period || '')).slice(0, 4);
+            if (yr !== String(year)) continue;
+            const t0 = scorecardTplFor(getScorecardTemplate(dept), String(rv.period || day).slice(0, 7)) || {};
+            const labels = [...(t0.metrics || []).filter(x => x.source === 'manual').map(x => x.label), 'Attendance', 'Rep Goals'];
+            const g = String(_mtgNotesParse(rv.notes, labels)['Rep Goals'] || '').trim();
+            if (g) goalRows.push({ day, g, by: rv.lead_name || '' });
+          }
+        } catch (e) { /* no goals block */ }
+        goalRows.sort((x, y) => x.day.localeCompare(y.day));
+        const fmtDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Review';
+        return el('div', { 'data-annual-goals': '1', class: 'rounded-lg border p-3 mb-3', style: { borderColor: 'var(--border)', background: 'var(--card)' } },
+          lab('Rep goals set this year \u00b7 ' + goalRows.length + (goalRows.length === 1 ? ' review' : ' reviews')),
+          goalRows.length ? el('div', { class: 'flex flex-col gap-2' }, ...goalRows.map(r => el('div', { class: 'grid gap-3', style: { gridTemplateColumns: '64px 1fr' } },
+            el('div', { class: 'text-[11px] font-bold tabular-nums', style: muted }, fmtDay(r.day)),
+            el('div', { class: 'text-xs', style: { whiteSpace: 'pre-wrap', lineHeight: '1.4' } }, r.g))))
+            : el('div', { class: 'text-xs italic', style: muted }, 'No rep goals were set at this year\u2019s reviews.')); })(),
       el('div', { class: 'flex flex-col gap-3 rounded-lg border p-3 mb-3', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } },
         el('div', { class: 'flex items-center gap-3 flex-wrap text-[11px]' },
           // (No meeting date here: it is the date box in December's column on the Scorecards table, as for every other meeting.)

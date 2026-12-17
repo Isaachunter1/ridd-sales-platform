@@ -4483,3 +4483,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Scorecards: no black bar above the controls row
 - Isaac: get rid of the top bar above the tabs; follow the same template as the other tabs. The black bar was the `.card` top border on the strip holding the department, Meetings | Scores and month pickers. The strip (Meetings board, Scores board, and the empty-roster state) is now a plain row on a thin line, like Competitions and Commissions. Pickers unchanged.
+
+## 2026-12-17 — Annual review: pulls in every rep goal set at the year's monthly reviews
+- Isaac: pull all of the goals set for the Rep Goals column on the Scorecards table into the annual performance review. A new read-only block, "Rep goals set this year", sits above the Attended by / Strengths / Areas to grow box in the annual review modal (`openAnnualReviewModal`). It lists, oldest first, the "Rep Goals" text saved on each of that rep's monthly review meetings (kind `review`) dated in the review's year, with the meeting date. Same source as the Rep goals column (the review's Overview-step box, parsed with the same labels); nothing is copied or stored, so editing a goal on its review updates the annual view. Months with no goal are left out; none at all shows a one-line note.
