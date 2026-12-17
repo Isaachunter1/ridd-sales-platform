@@ -4284,3 +4284,6 @@ Per Isaac. In the tiles above the calendar, Projected new revenue is the month's
 - Leaderboard: the stat dropdown (Peak Rev etc.) shares the row with Search rep on phones.
 - Calendar on phones: Settings button hidden (it lives in Settings); month name moves to its own row below the controls.
 - Touches Sales Rep views (`indicators.js` pacer); `app/src/dashp/` not touched this round.
+
+## 2026-12-17 — Desktop matches the phone fixes where it can
+Per Isaac ("identical where we can"): the Trends "Showing …" line and the Calendar ⚙ Settings button are gone on desktop too (calendar settings stay under Settings → Calendar). The Sales Rep pacer, divider line and opaque dropdown panels already applied on every screen. Left phone-only: the one-column RIDD default on Indicators (desktop is the office-by-office comparison), the leaderboard stat dropdown (desktop has the Columns checklist) and the calendar's two-row grid.

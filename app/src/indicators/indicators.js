@@ -12061,7 +12061,7 @@ function indicatorYoYTrendChart() {
           title: 'Whose trend the lines show',
           onchange: (e) => { state._indTrendView = e.target.value; mountApp(); },
         }, ..._yoyViewOpts.map(([v, l]) => el('option', { value: v, selected: v === _yoyView }, v === 'all' && _yoyView === 'all' && _yoyShowingLab ? l + ' \u00b7 ' + _yoyShowingLab : l))))
-    : _yoyPhone ? null   // phones drop the "Showing All Office Staff" line (per Isaac, Dec 17 2026) so Compare + metric fit beside the title
+    : true ? null   // phones AND desktop drop the "Showing All Office Staff" line (per Isaac, Dec 17 2026) so Compare + metric fit beside the title
     : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, 'Showing ',
         el('strong', { style: { color: 'var(--text)' } }, _yoyLensOn
           ? (_yoyView === 'me' ? (typeof flipLastFirst === 'function' ? flipLastFirst(_yoyMeName) : _yoyMeName) : _yoyViewTeam ? _yoyViewTeam + ' team' : (_yoySelScopes.length === 1 ? _scopeLabelOf(_yoySelScopes[0]) : _yoySelScopes.length + ' lines'))
