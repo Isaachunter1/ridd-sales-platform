@@ -40,11 +40,6 @@ function dashpOfficeFigures(prof, year, period, isCurrent) {
   const stub = (list, per) => list.length ? payrollRunStub(repId, list, per) : { total: 0, salesPay: 0, revenue: 0, lines: [] };
   const est = (list, per) => list.length ? stub(list.map(s => Object.assign({}, s, { audit_status: 'serviced' })), per).salesPay : 0;
   const estRev = (list, per) => list.length ? stub(list.map(s => Object.assign({}, s, { audit_status: 'serviced' })), per).revenue : 0;
-  // Eligible backend (per Isaac, Dec 17 2026): locked accounts the next backend run would pay — same figure the Backend tab shows as "Pays this run".
-  const _bkToday = new Date(), _bkMonthly = typeof backendIsMonthly === 'function' && typeof BACKEND_MONTHLY_FIRST_RUN !== 'undefined' && _bkToday.toISOString().slice(0, 10) >= BACKEND_MONTHLY_FIRST_RUN;
-  const _bkEnd = _bkMonthly && typeof backendRunMonth === 'function' ? backendRunMonth(_bkToday).end : null;
-  const backendElig = mine.filter(s => s.payroll_processed_at && !s.backend_payroll_processed_at && s.lock_status === 'lock' && (!_bkMonthly || !_bkEnd || String(s.audit_2_at || '').slice(0, 10) < _bkEnd));
-  const backendEligPay = backendElig.length && typeof backendFigures === 'function' ? (Number(backendFigures(repId, backendElig).pending) || 0) : 0;
   const backend = mine.filter(s => s.payroll_processed_at && (s.lock_status || 'pending') === 'pending' && !s.backend_payroll_processed_at);
   const backendPay = backend.reduce((a, s) => a + (typeof getBackendAmount === 'function' ? getBackendAmount(s) : 0), 0);
   const pending = mine.filter(s => unpaid(s) && booked(s) && s.audit_status === 'pending');
@@ -64,7 +59,7 @@ function dashpOfficeFigures(prof, year, period, isCurrent) {
     const cur = getPayPeriods(year).find(p => p.id === currentPayPeriodId(year)) || getPayPeriods(year)[0];
     const sold = mine.filter(s => String(s.sold_date || '').slice(0, 4) === String(year));
     return { prof, sold: sold.length, soldRev: sold.reduce((a, s) => a + (Number(s.revenue_amount) || 0), 0), paid, paidN, revenue, backendPaid, ready: est(ready, cur), readyN: ready.length,
-      pending: est(pending, cur), pendingN: pending.length, held: est(held, cur), heldN: held.length, heldRev: estRev(held, cur), backendElig: backendEligPay, backend: backendPay, backendN: backend.length, total: paid + backendPaid };
+      pending: est(pending, cur), pendingN: pending.length, held: est(held, cur), heldN: held.length, heldRev: estRev(held, cur), backend: backendPay, backendN: backend.length, total: paid + backendPaid };
   }
   const ready = mine.filter(s => unpaid(s) && booked(s) && (s.audit_status === 'serviced' || s.audit_status === 'below_minimums'));
   const paidHere = mine.filter(s => s.payroll_processed_at && Number(s.payroll_period_id) === Number(period.id) && new Date(s.payroll_processed_at).getFullYear() === Number(year));
@@ -75,7 +70,7 @@ function dashpOfficeFigures(prof, year, period, isCurrent) {
   return { prof, sold: sold.length, soldRev: sold.reduce((a, s) => a + (Number(s.revenue_amount) || 0), 0), total: x.total, stubN: stubSales.length, revenue: x.revenue, pct: x.pct, mult: x.mult,
     lines: x.lines || [], readySales: stubSales,
     paidHere: isCurrent && paidHere.length ? stub(paidHere, period).total : 0, paidHereN: paidHere.length,
-    pending: est(pending, period), pendingN: pending.length, held: est(held, period), heldN: held.length, heldRev: estRev(held, period), backendElig: backendEligPay, backend: backendPay, backendN: backend.length };
+    pending: est(pending, period), pendingN: pending.length, held: est(held, period), heldN: held.length, heldRev: estRev(held, period), backend: backendPay, backendN: backend.length };
 }
 
 function dashpOfficeListRun(S) {
@@ -327,7 +322,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   const approvedTotal = approved.reduce((a, r) => a + (r.total || 0), 0);
   const nClean = list.filter(payable).length;
   const chip = (txt, bg, fg) => el('span', { class: 'font-semibold whitespace-nowrap', style: { display: 'inline-block', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', background: bg, color: fg } }, txt);
-  const GRID = '34px minmax(150px,1.5fr) repeat(8, minmax(76px,1fr)) 1.1fr 28px';
+  const GRID = '34px minmax(150px,1.5fr) repeat(7, minmax(76px,1fr)) 1.1fr 28px';
   const cellR = (t, extra) => el('div', { class: 'tabular-nums text-right', style: Object.assign({}, MONO, extra || {}) }, t);
   const run = () => {
     const sales = approved.flatMap(r => r.readySales || []);
@@ -356,6 +351,8 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   const repRow = (r) => {
     const id = r.prof.id, can = payable(r), on = can && !!S.prAppr[id], isOpen = !!S.prOpen[id];
     const lines = r.lines || [];
+    // Pending backend (per Isaac, Dec 17 2026): the backend these accounts would pay if every one becomes commissionable — what moves to the Pending backend tab once this payroll runs.
+    const pendBk = (r.readySales || []).reduce((a, x) => a + (typeof getBackendAmount === 'function' ? (Number(getBackendAmount(x)) || 0) : 0), 0);
     const bmPay = lines.filter(l => l.status === 'below_minimums').reduce((a, l) => a + (Number(l.amount) || 0), 0);
     const box = el('button', { 'aria-label': 'Approve ' + r.name, disabled: !can, onclick: (e) => { e.stopPropagation(); if (can) { S.prAppr[id] = !S.prAppr[id]; mountApp(); } },
       style: { width: '22px', height: '22px', borderRadius: '6px', border: '2px solid ' + (can ? (on ? 'var(--accent)' : 'var(--text-subtle)') : 'var(--border)'), background: on ? 'var(--accent)' : 'transparent', color: '#1D1D1B', fontSize: '13px', lineHeight: '1', padding: '0', cursor: can ? 'pointer' : 'default' } }, on ? '\u2713' : '');
@@ -373,8 +370,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
       cellR(r.revenue ? m2(r.revenue) : '\u2014'),
       cellR(bmPay ? m2(bmPay) : '\u2014', { color: bmPay ? 'var(--text)' : 'var(--text-subtle)' }),
       cellR(m2(r.total), { fontWeight: '700' }),
-      cellR(r.backend ? m2(r.backend) : '\u2014', { color: 'var(--text-muted)' }),
-      cellR(r.backendElig ? m2(r.backendElig) : '\u2014'),
+      cellR(pendBk ? m2(pendBk) : '\u2014', { color: 'var(--text-muted)' }),
       el('div', {}, status),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
@@ -453,9 +449,9 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeRepList(S, 'pr-' + view, LIST, CFG[view] || CFG.archived));
   }
   return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
-    el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1240px' } },
+    el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1120px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
-        el('div', {}), th('Rep'), th('Pending accounts', 1), th('Pending revenue', 1), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Below minimums pay', 1), th('Sales pay', 1), th('Pending backend', 1), th('Eligible backend', 1), th('Status'), el('div', {})),
+        el('div', {}), th('Rep'), th('Pending accounts', 1), th('Pending revenue', 1), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Below minimums pay', 1), th('Sales pay', 1), th('Pending backend', 1), th('Status'), el('div', {})),
       ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 
