@@ -299,17 +299,26 @@ function dashpOfficeRepList(S, key, list, cfg) {
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
   const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const th = (t, right) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (right ? 'text-right' : ''), style: { color: 'var(--text-subtle)' } }, t);
-  const GRID = 'minmax(150px,1.6fr) 1fr 1.2fr 28px';
+  const MUTED = { color: 'var(--text-muted)' };
+  const chip = (txt, bg, fg) => el('span', { class: 'font-semibold whitespace-nowrap', style: { display: 'inline-block', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', background: bg, color: fg } }, txt);
+  const cellR = (t, extra) => el('div', { class: 'tabular-nums text-right', style: Object.assign({}, MONO, extra || {}) }, t);
+  // The Upfront table's look on every tab (per Isaac, Dec 17 2026): rep name over its team, right-aligned mono figures
+  // (accounts, revenue, a count per group, the amount), a Status chip, and a chevron. cfg.groupCols adds a count per group; cfg.repStatus(r, chip) draws the chip.
+  const colsOf = () => [{ label: 'Accounts', v: (r) => fmt.int(r.L.length) }, { label: 'Revenue', v: (r) => (r.rev ? m2(r.rev) : '\u2014'), muted: true },
+    ...(cfg.groupCols ? cfg.groups.map(g => ({ label: g.label, v: (r) => { const n = r.L.filter(g.test).length; return n ? fmt.int(n) : '\u2014'; }, muted: true })) : []),
+    ...(cfg.amount ? [{ label: cfg.colLabel || 'Amount', v: (r) => m2(r.total), bold: true }] : [])];
+  const COLS = colsOf();
+  const GRID = 'minmax(150px,1.5fr) repeat(' + COLS.length + ', minmax(76px,1fr))' + (cfg.repStatus ? ' 1.2fr' : '') + ' 28px';
   const byRep = new Map(); list.forEach(x => { const k = x.rep_id || '?'; if (!byRep.has(k)) byRep.set(k, []); byRep.get(k).push(x); });
-  const reps = [...byRep.entries()].map(([id, L]) => { const p = (state.allProfiles || []).find(q => q.id === id) || {}; return { id, L, name: p.full_name || '\u2014', team: p.rep_type === 'loyalty_rep' ? 'Loyalty' : 'Inside Sales', total: L.reduce((a, x) => a + (Number(cfg.amount ? cfg.amount(x) : 0) || 0), 0) }; })
+  const reps = [...byRep.entries()].map(([id, L]) => { const p = (state.allProfiles || []).find(q => q.id === id) || {}; return { id, L, name: p.full_name || '\u2014', team: p.rep_type === 'loyalty_rep' ? 'Loyalty' : 'Inside Sales', rev: L.reduce((a, x) => a + (Number(x.revenue_amount) || 0), 0), total: L.reduce((a, x) => a + (Number(cfg.amount ? cfg.amount(x) : 0) || 0), 0) }; })
     .sort((a, b) => b.L.length - a.L.length);
   const block = (r) => {
     const k = key + ':' + r.id, isOpen = !!S.rgOpen[k];
     const parts = cfg.groups.map(g => [g, r.L.filter(g.test)]).filter(([g, L]) => L.length);
     const top = el('div', { class: 'cursor-pointer', onclick: () => { S.rgOpen[k] = !isOpen; mountApp(); }, style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', alignItems: 'center', padding: '11px 14px' } },
       el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, parts.map(([g, L]) => L.length + ' ' + g.label.toLowerCase()).join(' \u00b7 ') || r.team)),
-      el('div', { class: 'tabular-nums text-right', style: MONO }, fmt.int(r.L.length)),
-      el('div', { class: 'tabular-nums text-right font-semibold', style: MONO }, cfg.amount ? m2(r.total) : '\u2014'),
+      ...COLS.map(c => cellR(c.v(r), Object.assign({}, c.muted ? MUTED : {}, c.bold ? { fontWeight: '700' } : {}))),
+      ...(cfg.repStatus ? [el('div', {}, cfg.repStatus(r, chip))] : []),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1150px' } },
@@ -318,8 +327,8 @@ function dashpOfficeRepList(S, key, list, cfg) {
         ...L.slice().sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || ''))).slice(0, 200).map(x => dashpOfficeTwoLine(x, { amount: cfg.amount ? cfg.amount(x) : null, amountSub: cfg.amountSub ? cfg.amountSub(x) : '', sub: cfg.sub(x), status: cfg.status(x), tone: cfg.tone ? cfg.tone(x) : null, backend: cfg.backend }))]))));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
-  return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
-    el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } }, th('Rep'), th('Accounts', 1), th(cfg.colLabel || '', 1), el('div', {})),
+  return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: Math.max(640, 190 + COLS.length * 92 + (cfg.repStatus ? 150 : 0)) + 'px' } },
+    el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } }, th('Rep'), ...COLS.map(c => th(c.label, 1)), ...(cfg.repStatus ? [th('Status')] : []), el('div', {})),
     ...(reps.length ? reps.map(block) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, cfg.empty || 'Nothing here.')]))));
 }
 function dashpOfficeAcctTable(S, key, list, opts) {
@@ -499,13 +508,13 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     const cbOf = (x) => (typeof backendFigures === 'function' && x.rep_id ? -(Number(backendFigures(x.rep_id, [x]).chargebacks) || 0) : 0);
     const GR = (label, bg, fg, note, test) => ({ label, bg, fg, note, test });
     const CFG = {
-      archived: { colLabel: '', empty: 'Nothing archived.', status: stCell, sub: (x) => (x.audit_status === 'pending' ? 'Sold, service not started yet' : (DASHP_REASON[x.audit_status] || x.audit_status || '')) + ' \u00b7 ' + sold(x),
+      archived: { colLabel: '', groupCols: true, empty: 'Nothing archived.', status: stCell, sub: (x) => (x.audit_status === 'pending' ? 'Sold, service not started yet' : (DASHP_REASON[x.audit_status] || x.audit_status || '')) + ' \u00b7 ' + sold(x),
         groups: [GR('Sold not started', '#EFEBDA', '#323230', 'no first service yet \u2014 moves to Upfront once serviced and paid', (x) => (x.audit_status === 'pending' || dashpOfficeNsfNotReal(x)) && !dashpOfficeInitialCancelled(x)), GR('Not payable', '#FBDCCF', '#7A2E12', 'priced below loyalty or no signed contract \u2014 no upfront, no backend', (x) => x.audit_status === 'not_payable'),
           GR('Cancelled', '#FBDCCF', '#7A2E12', 'includes accounts whose initial appointment was cancelled', (x) => x.audit_status === 'cancelled' || dashpOfficeCancelledBeforeService(x)), GR('Parked for reschedule', '#F4EBC2', '#5C4A00', '', (x) => x.audit_status === 'reschedule')] },
-      chargebacks: { colLabel: 'Upfront to take back', empty: 'No chargebacks.', status: lockCell, amount: cbOf, amountSub: () => 'est. upfront', backend: true, tone: () => '#7A2E12',
+      chargebacks: { colLabel: 'Upfront to take back', groupCols: true, empty: 'No chargebacks.', repStatus: (r, chip) => { const n = r.L.filter(x => !x.backend_payroll_processed_at).length; return n ? chip(n + ' to take back', '#FBDCCF', '#7A2E12') : chip('Settled', '#E3EBDF', '#2E4A2B'); }, status: lockCell, amount: cbOf, amountSub: () => 'est. upfront', backend: true, tone: () => '#7A2E12',
         sub: (x) => 'Cancelled before locking \u00b7 ' + sold(x) + ' \u00b7 ' + (Number(x.crm_paid_invoices) || 0) + ' of ' + (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4) + ' paid invoices',
         groups: [GR('To take back', '#FBDCCF', '#7A2E12', 'comes off the next backend run', (x) => !x.backend_payroll_processed_at), GR('Taken back', 'var(--card)', 'var(--text-muted)', 'settled in a past backend run', (x) => !!x.backend_payroll_processed_at)] },
-      history: { colLabel: 'Backend paid', empty: 'No locked accounts have been paid yet.', status: (x) => lockStatusChipOf(x), amount: ba, amountSub: () => 'backend', backend: true,
+      history: { colLabel: 'Backend paid', empty: 'No locked accounts have been paid yet.', repStatus: (r, chip) => chip('Paid', '#E3EBDF', '#2E4A2B'), status: (x) => lockStatusChipOf(x), amount: ba, amountSub: () => 'backend', backend: true,
         sub: (x) => 'Locked \u00b7 backend paid ' + dd(x.backend_payroll_processed_at) + ' \u00b7 ' + sold(x),
         groups: [...new Set(B.history.map(x => dd(x.backend_payroll_processed_at).slice(0, 7)))].sort().reverse().map(mo => GR('Paid ' + (mo.length === 7 ? new Date(mo + '-15T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : mo), '#E3EBDF', '#2E4A2B', '', (x) => dd(x.backend_payroll_processed_at).slice(0, 7) === mo)) } };
     const lockStatusChipOf = (x) => (typeof lockStatusChip === 'function' ? lockStatusChip('lock') : 'Locked');
