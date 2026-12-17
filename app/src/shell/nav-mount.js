@@ -193,8 +193,25 @@ function repWorldPicker(mode, cls) {
   return el('div', { class: cls || 'flex items-stretch shrink-0', 'data-world-pick': '1' },
     el('div', { class: 'inline-flex items-stretch rounded-xl border overflow-hidden', style: { borderColor: on ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card)' } }, sel, star));
 }
+// Competitions rides in every sub-tab bar now (per Isaac, Dec 17 2026: "put competitions inside of the home tab too"),
+// ahead of Wallet. Same visibility rule the top-level entry had: everyone, unless the feature is off, an auditor without
+// view_comps, or a rep without view_comps. The view key stays 'nrla'; it is not in any tab-key set (so no world guards fire).
+function _compsSubTab(tabs) {
+  const r = state.profile?.role;
+  if (!featureOn('competitions')) return tabs;
+  if (isAuditorRole(r) ? !userCan('view_comps') : (!isAdminRole(r) && !userCan('view_comps'))) return tabs;
+  const out = tabs.filter(([k]) => k !== 'nrla'), at = out.findIndex(([k]) => k === 'wallet');
+  out.splice(at < 0 ? out.length : at, 0, ['nrla', 'Competitions']);
+  return out;
+}
+// Which bar the Competitions page wears: the one you came from (set when a bar renders), else your rep type's.
+function _compsBarKind() {
+  if (state._barKind) return state._barKind;
+  const g = state.profile ? repTypeGroup(state.profile) : 'office';
+  return g === 'tech' ? 'techs' : g === 'd2d' ? 'd2d' : 'inside';
+}
 function insideSalesSubTabs() {
-  const tabs = insideSalesTabsFor(state.profile?.role);
+  const tabs = _compsSubTab(insideSalesTabsFor(state.profile?.role));
   // A one-tab bar is just noise — auditors land straight on Sales.
   if (tabs.length < 2) return null;
   const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
@@ -232,6 +249,7 @@ function d2dSalesSubTabs(mode) {
   const tabs = (mode === 'all' ? [['all_dashboard', 'Dashboard']] : mode === 'techs' ? TECH_TABS : D2D_SALES_TABS).filter(([k]) => viewFeatureOn(k))
     .filter(([k]) => isAdminRole(state.profile?.role) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]))   // Settings → Permissions
     .filter(([k]) => !isOfficeOfficeRole(state.profile?.role) || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
+  tabs.splice(0, tabs.length, ..._compsSubTab(tabs));
   const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
     ...tabs.map(([k, label]) => {
@@ -1124,7 +1142,7 @@ function _mountAppRender() {
     ...((isOfficeStaff || _isDev) ? [['inside_sales', 'Home', iconSales()]]
       : isTechType ? [['techs', 'Sales', iconSales()]]
       : [['d2d_group', 'Sales', iconDollar()]]),
-    ...(userCan('view_comps') && featureOn('competitions') ? [['nrla', 'Competitions', iconTrophy()]] : []),
+    // (Competitions moved into the Home / Sales sub-tab bar — Dec 17 2026.)
     // (Indicators entry removed Oct 4 — it is the Dashboard inside Sales now.)
     ...(canOpenReporting() ? [['reporting', 'Reporting', iconPie()]] : []),   // granted in Settings → Permissions (the whole tab, or Retention only)
   ] : [
@@ -1134,7 +1152,6 @@ function _mountAppRender() {
     ['inside_sales', isAuditor ? 'Sales' : 'Home', iconSales()],
     // Competitions — every comp (NRLA, Spring Cleaning, Top Gun, …) on its
     // own tab, visible to EVERYONE. Read-only for non-admins.
-    ...((isAuditor && !userCan('view_comps')) || !featureOn('competitions') ? [] : [['nrla', 'Competitions', iconTrophy()]]),
     ...((isAuditor && userCan('view_indicators')) ? [['indicators', 'Indicators', iconChart()]] : []),   // admins: it's the Sales dashboard now
     ...(canOpenReporting() ? [['reporting',     'Reporting',     iconPie()]]       : []),   // canOpenReporting is true for every admin except the Director of Inside Sales
   ];
@@ -1146,10 +1163,12 @@ function _mountAppRender() {
   if (_extLink && _extLink.url) navItems.push(['__whyridd', _extLink.label || _extLink.url, svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')]);
 
   // One "is this entry the open one" and one "go there", shared by the dropdown menu and the top bar's row of links.
-  const navActive = (k) => k === 'inside_sales' ? ((INSIDE_SALES_TAB_KEYS.has(state.view) && state.view !== 'competitions') || LOYALTY_TAB_KEYS.has(state.view) || state.view === 'all_dashboard')
-    : k === 'd2d_group' ? D2D_SALES_TAB_KEYS.has(state.view)
+  const _nrlaIn = (b) => state.view === 'nrla' && _compsBarKind() === b;
+  const navActive = (k) => k === 'inside_sales' ? (_nrlaIn('inside') || (INSIDE_SALES_TAB_KEYS.has(state.view) && state.view !== 'competitions') || LOYALTY_TAB_KEYS.has(state.view) || state.view === 'all_dashboard')
+    : k === 'd2d_group' ? (D2D_SALES_TAB_KEYS.has(state.view) || _nrlaIn('d2d'))
     : k === 'loyalty_group' ? LOYALTY_TAB_KEYS.has(state.view)
     : k === 'nrla' ? (state.view === 'nrla' || state.view === 'competitions')
+    : k === 'techs' ? (state.view === 'techs' || _nrlaIn('techs'))
     : state.view === k;
   const navGo = (k) => {
     if (k === '__whyridd') { window.open(_extLink.url, '_blank', 'noopener'); return; }
@@ -1688,17 +1707,21 @@ function _mountAppRender() {
     }
   };
   const _pinBar = (bar) => { const sp = (typeof reportingPinBar === 'function') ? reportingPinBar('subtabs', bar) : bar; sp.style.marginTop = '-8px'; sp.style.marginBottom = '20px'; bar.classList.remove('mb-4'); return sp; };
-  if (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) {
+  const _bk = (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) ? 'inside'
+    : D2D_SALES_TAB_KEYS.has(state.view) ? 'd2d' : TECH_TAB_KEYS.has(state.view) ? 'techs' : state.view === 'all_dashboard' ? 'all'
+    : state.view === 'nrla' ? _compsBarKind() : '';
+  if (_bk && state.view !== 'nrla') state._barKind = _bk;
+  if (_bk === 'inside') {
     const subTabBar = insideSalesSubTabs();
     _placeBar(subTabBar);
-  } else if (D2D_SALES_TAB_KEYS.has(state.view)) {
+  } else if (_bk === 'd2d') {
     // D2D Sales group — its own sub-tab bar (admin toggle rides in front).
     const subTabBar = d2dSalesSubTabs();
     _placeBar(subTabBar);
-  } else if (TECH_TAB_KEYS.has(state.view)) {
+  } else if (_bk === 'techs') {
     const subTabBar = d2dSalesSubTabs('techs');
     _placeBar(subTabBar);
-  } else if (state.view === 'all_dashboard') {
+  } else if (_bk === 'all') {
     _placeBar(d2dSalesSubTabs('all'));
   }
   contentWrap.append(node);

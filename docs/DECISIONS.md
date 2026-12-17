@@ -4293,3 +4293,6 @@ Isaac's desktop screenshot showed the Sales Rep pacer still carrying its "Sales 
 
 ## 2026-12-17 — Scorecards: month count strip removed
 Per Isaac: the "Reviews 4 of 12 · Coaching 0 of 12 · Past due · Open items" line at the top of Scorecards is gone. The month/department controls stay (the card only renders when there are controls). Per-rep review status chips are unchanged.
+
+## 2026-12-17 — Competitions moves inside Home (and the Sales / Technician bars)
+Per Isaac. The top-level Competitions nav entry is gone; Competitions is a sub-tab in the Home bar (between Calendar/Renewals/Proactive Outreach and Wallet), and in the Sales Rep, Technician and All bars so no one loses it. Same visibility as before (feature switch, `view_comps`). The view key is still `nrla`, so `#nrla` links and the live-competition links keep working; it is deliberately not in the Inside Sales / D2D / Tech key sets, so no world-redirect guard changes. The page wears the bar you came from (`state._barKind`), else the one for your rep type. `app/src/shell/nav-mount.js` is shared nav code; flag it in the PR.
