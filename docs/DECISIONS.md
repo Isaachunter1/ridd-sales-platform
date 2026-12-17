@@ -4788,3 +4788,6 @@ Pipeline now sits left of Attribution, and both buttons are the same fixed width
 
 ## 2026-12-17 — Lead flow: "FR new sales" renamed Bookings; ACV = Revenue ÷ Bookings
 Per Isaac: Bookings are FieldRoutes accounts whose initial is pending or serviced (the existing `booked()` rule, unchanged); Revenue is the contract value of those same bookings; ACV on the Pipeline table is Revenue ÷ Bookings, not annual recurring value. These can move slightly as pending accounts are serviced or cancel. Reverted the per-channel `acv` total I had added in marketing-lean.js; no figure changed.
+
+## 2026-12-17 — Lead flow: Attribution tab folded into the Pipeline table
+Per Isaac: the Pipeline | Attribution toggle is gone. Each channel row in Pipeline has a ▸ arrow that opens its office rows (Pest AI office tag, same grouping the Attribution table used): leads, stage bar, Sold, Lost, No contact, each clickable to the contacts popup. Office rows show "—" for Bookings, Lead → Booked, ACV and Revenue because FieldRoutes bookings are only tied to a channel, not to Pest AI's office tag. The FieldRoutes-tie check survives as a red/amber "⚠ No FieldRoutes source" / "Not mapped to a channel" tag next to any channel that cannot tie. Only the Export contacts arrow remains in the header.
