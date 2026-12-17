@@ -4767,3 +4767,6 @@ Per Isaac, from the Pest AI board: New Lead (Calls and Forms combined into one s
 
 ## 2026-12-17 — Lead flow header: view toggle top right, export as an arrow
 The Sources | Pipeline toggle moved onto the Lead flow title row, right-aligned, with "Export contacts (CSV)" shrunk to a 28px download-arrow button to its right (tooltip keeps the description). No logic change.
+
+## 2026-12-17 — Lead flow opens on Pipeline
+The Lead flow card now defaults to the Pipeline view (toggle shows Pipeline selected); Sources is one click away. No logic change.

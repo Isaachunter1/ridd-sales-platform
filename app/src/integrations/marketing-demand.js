@@ -510,11 +510,12 @@ function mktgLeadFlowCard(ym, RNG, cur) {
       el('tbody', {}, ...bodyRows)),
       left > 0 ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { pipeShown += STEP; drawPipe(); } }, 'Show ' + Math.min(STEP, left) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(pipeShown, chans.length) + ' of ' + chans.length + ' channels')) : null));
   };
-  let _mode = 'sources', modeSeg = null;
-  const setMode = (m) => { _mode = m; if (m === 'pipeline') drawPipe(); pipeView.style.display = m === 'pipeline' ? '' : 'none'; const sv = document.querySelector('[data-arrange-id="mkt-leadflow"] [data-lf-view="sources"]'); if (sv) sv.style.display = m === 'pipeline' ? 'none' : ''; [...modeSeg.children].forEach(b => { b.style.background = b.dataset.m === m ? 'var(--text)' : 'transparent'; b.style.color = b.dataset.m === m ? 'var(--card)' : 'var(--text)'; }); };
+  let _mode = 'pipeline', modeSeg = null;
+  let srcView = null;
+  const setMode = (m) => { _mode = m; if (m === 'pipeline') drawPipe(); pipeView.style.display = m === 'pipeline' ? '' : 'none'; const sv = srcView; if (sv) sv.style.display = m === 'pipeline' ? 'none' : ''; [...modeSeg.children].forEach(b => { b.style.background = b.dataset.m === m ? 'var(--text)' : 'transparent'; b.style.color = b.dataset.m === m ? 'var(--card)' : 'var(--text)'; }); };
   modeSeg = el('div', { class: 'inline-flex border', 'data-lf-mode': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content' } },
-    ...[['sources', 'Sources'], ['pipeline', 'Pipeline']].map(([m, l]) => el('button', { type: 'button', 'data-m': m, class: 'px-3 text-[11px] font-bold', style: { background: m === 'sources' ? 'var(--text)' : 'transparent', color: m === 'sources' ? 'var(--card)' : 'var(--text)' }, onclick: () => setMode(m) }, l)));
-  return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
+    ...[['sources', 'Sources'], ['pipeline', 'Pipeline']].map(([m, l]) => el('button', { type: 'button', 'data-m': m, class: 'px-3 text-[11px] font-bold', style: { background: m === 'pipeline' ? 'var(--text)' : 'transparent', color: m === 'pipeline' ? 'var(--card)' : 'var(--text)' }, onclick: () => setMode(m) }, l)));
+  const root = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
     el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y)), el('span', { class: 'flex-1' }),
       modeSeg,
       el('button', { type: 'button', 'data-flow-export-contacts': '1', 'aria-label': 'Export contacts (CSV)', class: 'inline-flex items-center justify-center border text-sm font-bold', style: { borderColor: 'var(--border-2)', height: '28px', width: '28px', color: 'var(--text)' }, title: 'Export contacts (CSV): one row per lead with phone, email, Pest AI source, channel, office and why each was put there',
@@ -526,6 +527,8 @@ function mktgLeadFlowCard(ym, RNG, cur) {
         th('FieldRoutes source', 'Does this Pest AI source tie to a source in FieldRoutes? Shows the FieldRoutes source mapped to this channel; red / amber = nothing to tie to'), th('FR new sales', 'New sales FieldRoutes booked on this channel in the period (last touch)'), th('Contacts', 'The Pest AI contacts behind this row: phone, email and why each was put on this source and office'))),
       tb)),
     more));
+  srcView = root.querySelector('[data-lf-view="sources"]'); setMode(_mode);
+  return root;
 }
 
 // ── Marketing task: CRM ZIP / office fixes (per Isaac, Oct 9) ────────────
