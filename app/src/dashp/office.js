@@ -438,7 +438,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
       el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '960px' } },
         ...(sections.length || heldRows.length ? [olHead, ...sections, ...heldRows] : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
-      el('div', { class: 'flex justify-end', style: { paddingTop: '10px' } }, btn('Open full pay stub \u2192', () => open(r), false)));
+      );   // no "Open full pay stub" link (per Isaac, Dec 17 2026): everything is in the expanded rep
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
   const B = dashpOfficeBuckets(), view = (['held', 'notstarted'].includes(S.prView) ? 'ready' : S.prView) || 'ready';

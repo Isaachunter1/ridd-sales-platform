@@ -4542,3 +4542,7 @@ Upfront table order is now Pending accounts, Eligible accounts, Pending revenue,
 
 ## 2026-12-17 — Pay run: account rows are one line each (option B)
 Expanded rep in the Upfront table (`dashp/office.js`): each account is one row with a thin line between columns — Cust ID, Package, Contract, Source, Initial, Monthly, ACV, Sold, Service, Status (existing status dropdown). Cust ID opens the commission breakdown; per-account pay no longer shown on the row (group subtotals remain). Customer names dropped (IDs only). Held accounts use the same row. Display only.
+
+
+## 2026-12-17 — Pay run: no 'Open full pay stub' link
+Removed the link at the bottom of an expanded rep in the Upfront table (`dashp/office.js`); the expanded rep shows every account. The pay-stub view itself is untouched.
