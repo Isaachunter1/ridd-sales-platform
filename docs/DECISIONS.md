@@ -4389,3 +4389,6 @@ Isaac: the Upfront view's tabs are Upfront | Archived | Pending backend | Charge
 
 ## 2026-12-17 — Upfront cards follow the tabs; view tabs fill the row
 Isaac: the two cards on the right were sitting at $0, and the Upfront/Archived/... tab bar left blank space. The cards on the current period are now Held · needs audit (count), Pays now, Waiting on the lock, Next backend run and Chargebacks (the stale "waiting on Passed Audit" card is gone). The tab bar stretches each tab across the row. Display only; no amounts or rules changed. Past periods keep their old cards.
+
+## 2026-12-17 — Held accounts live inside each rep
+Isaac: no separate Held table. Each rep's expanded row on the Upfront tab now ends with a "Held · needs audit" group (declined card, re-audit, serviced but waiting on a paid initial) with the reason and the status dropdown. Reps that only have held accounts still get a row. Display only.

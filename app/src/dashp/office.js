@@ -259,7 +259,8 @@ function dashpOfficePayRun(S, rows, period, label, open) {
   S.prAppr = S.prAppr || {}; S.prOpen = S.prOpen || {};
   const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
-  const list = rows.filter(r => r.has).sort((a, b) => (b.total || 0) - (a.total || 0));
+  const _heldBy = {}; dashpOfficeBuckets().held.forEach(x => { (_heldBy[x.rep_id] = _heldBy[x.rep_id] || []).push(x); });
+  const list = rows.filter(r => r.has || (_heldBy[r.prof.id] || []).length).sort((a, b) => (b.total || 0) - (a.total || 0));
   const payable = (r) => !r.prof._unlinked && r.stubN > 0;
   const approved = list.filter(r => payable(r) && S.prAppr[r.prof.id]);
   const approvedTotal = approved.reduce((a, r) => a + (r.total || 0), 0);
@@ -336,9 +337,23 @@ function dashpOfficePayRun(S, rows, period, label, open) {
     const sections = G.filter(g => (buckets[g[0]] || []).length).flatMap(g => { const L = buckets[g[0]], tot = L.reduce((a, o) => a + (Number(o.l.amount) || 0), 0);
       return [el('div', { class: 'flex items-center gap-2', style: { padding: '12px 0 6px' } }, el('span', { class: 'font-semibold', style: { fontSize: '13px' } }, g[1]), chip(String(L.length), g[2], g[3]),
         el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, g[4]), el('span', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '13px' }, MONO) }, m2(tot))), ...L.map(acct)]; });
+    // Held accounts sit inside their rep (per Isaac, Dec 17 2026), under the ones that pay, for manual audit.
+    const myHeld = (_heldBy[id] || []).slice().sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
+    const heldWhy = (x) => (x.audit_status === 'pending' ? 'Serviced, waiting on a paid initial of $39+' : (DASHP_REASON[x.audit_status] || x.audit_status || ''));
+    const heldRows = myHeld.length ? [el('div', { class: 'flex items-center gap-2', style: { padding: '12px 0 6px' } }, el('span', { class: 'font-semibold', style: { fontSize: '13px' } }, 'Held \u00b7 needs audit'), chip(String(myHeld.length), '#FBDCCF', '#7A2E12'),
+        el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, 'not in the run until fixed \u2014 change the status when it is sorted')),
+      ...myHeld.map(x => el('div', { style: { display: 'grid', gridTemplateColumns: AG2, gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
+        el('div', { style: Object.assign({ fontSize: '12px' }, MONO) }, String(x.customer_number || '\u2014')),
+        el('div', { style: { minWidth: '0' } },
+          el('div', { style: { fontSize: '13px' } },
+            el('button', { class: 'text-left font-semibold', style: { overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true }); } }, x.customer_name || '\u2014'),
+            el('span', { style: { color: 'var(--text-muted)' } }, ' \u00b7 ' + (pkg(x) !== '\u2014' ? pkg(x) : 'Sale') + (x.contract_months ? ' \u00b7 ' + x.contract_months + ' mo' : ''))),
+          el('div', { style: { fontSize: '11px', color: '#7A2E12', marginTop: '2px' } }, heldWhy(x) + ' \u00b7 sold ' + dt(x.sold_date))),
+        el('div', {}),
+        el('div', {}, typeof statusSelect === 'function' ? statusSelect(x.id) : null)))] : [];
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
       el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
-        ...(sections.length ? sections : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
+        ...(sections.length || heldRows.length ? [...sections, ...heldRows] : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
       el('div', { class: 'flex justify-end', style: { paddingTop: '10px' } }, btn('Open full pay stub \u2192', () => open(r), false)));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
@@ -362,12 +377,7 @@ function dashpOfficePayRun(S, rows, period, label, open) {
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '820px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
         el('div', {}), th('Rep'), th('Accounts', 1), th('Pays now', 1), th('Below min', 1), th('Held', 1), th('Building backend', 1), th('Status'), el('div', {})),
-      ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))),
-    B.held.length ? el('div', { class: 'flex flex-col gap-2', style: { marginTop: '8px' } },
-      el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'font-semibold' }, 'Held \u00b7 needs audit'), chip(String(B.held.length), '#FBDCCF', '#7A2E12'),
-        el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'not in the run until fixed \u2014 change the status when it is sorted')),
-      dashpOfficeAcctTable(S, 'pr-held', B.held, { statusCell: (x) => (typeof statusSelect === 'function' ? statusSelect(x.id) : (x.audit_status || '')),
-        reason: (x) => (x.audit_status === 'pending' ? 'Serviced, waiting on a paid initial of $39+' : (DASHP_REASON[x.audit_status] || x.audit_status || '')), empty: 'Nothing is being held.' })) : null);
+      ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 
 // Office Staff, Pay run and Backend are three tabs in the Commissions bar (per Isaac, Dec 17 2026). Pay run is the current period as a run;
