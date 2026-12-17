@@ -254,9 +254,13 @@
     .lb-head { justify-content: flex-start !important; }
     .lb-head .lb-title { order: 1; margin-right: auto; }
     .lb-head .lb-tools > * { order: 2; }
-    /* Dec 17 2026: the stat dropdown (Peak Rev etc.) shares the search row; the search takes the room left. */
-    .lb-head .lb-search { order: 3; flex: 1 1 0 !important; min-width: 0 !important; }
-    .lb-head .lb-tools > .lb-stat { order: 3; flex: 0 0 auto; max-width: 42% !important; }
+    /* Dec 17 2026 (per Isaac): top row = title + All teams + the stat dropdown (Peak Rev etc.); bottom row = Search rep + Pick.
+       A full-width zero-height spacer (order 3) forces the break so the two rows never merge. */
+    .lb-head .lb-tools::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+    .lb-head .lb-tools > select { flex: 0 1 auto; min-width: 0; max-width: 40% !important; }
+    .lb-head .lb-tools > .lb-stat { order: 2; }
+    .lb-head .lb-search { order: 4; flex: 1 1 0 !important; min-width: 0 !important; }
+    .lb-head .lb-tools > .lb-pick { order: 4; flex: 0 0 auto; }
     /* Stat tiles built with inline minWidth flex rows stack cleaner. */
     .flex.gap-2.flex-wrap > .flex-1[style*="min-width: 105px"],
     .flex.gap-2.flex-wrap > .flex-1[style*="minWidth"] { min-width: 46% !important; }

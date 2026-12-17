@@ -4404,3 +4404,7 @@ Isaac: only the current period looked right; switching dates showed the old tabl
 
 ## 2026-12-17 — Archived, Pending backend, Chargebacks and Sales history follow the Upfront pattern
 Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that expand to grouped two-line accounts. Archived is grouped by why (sold not started, not payable, cancelled, parked for reschedule) with the status dropdown to move one back. Pending backend keeps its monthly run header, cards and Run backend payroll button, and its accounts are grouped by how they are looking: locked in this run, chargebacks in this run, locked and waiting for next run, one invoice from locking, open balance (watch), building. Chargebacks are grouped To take back / Taken back with the estimated upfront. Sales history is grouped by the month the backend was paid, status Locked. Display only: no rule, amount or payout code changed.
+
+## 2026-12-17 — Phone Leaderboard header; Sales Reps team/My pace day boxes
+- Phone Leaderboard: top row = title + All teams + stat dropdown; bottom row = Search rep + Pick (CSS only, `.lb-pick` class added).
+- Sales Reps "My pace" / team pace card now uses the Office Staff layout (`office: isOffice || dept === 'd2d'`), so its day boxes, week total box and $K formatting match the Office Staff pacer. Technicians unchanged.

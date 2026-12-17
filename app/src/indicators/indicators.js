@@ -767,7 +767,7 @@ function dashLensPacer(dept) {
       rangeLabel: R.label, streams: [S], side, pickStreams: _mePick, pickDefault: _loy ? 'total' : 'new',
       // Office Staff: no Today / Week / Year buttons on the card; it follows the date range picked at the top of the page (per Isaac, Dec 11 2026).
       rangeToggle: isOffice ? null : (['today', 'this_week', 'this_year'].includes(R.pre) && !_weekOf ? R.pre : (R.pre || null)),
-      projection: true, office: isOffice });   // Office Staff: the same layout as the team's Revenue Pacer (per Isaac, Dec 11 2026: "the Me pacer can match the team tab")
+      projection: true, office: isOffice || dept === 'd2d' });   // Sales Reps (Dec 17 2026) wear the Office Staff day boxes too; Office Staff: the same layout as the team's Revenue Pacer (per Isaac, Dec 11 2026: "the Me pacer can match the team tab")
     const plan = v === 'me' && !isOffice ? _dailyGamePlan() : null;   // so no "Today" line under it for Office Staff either
     if (card && plan) card.append(plan);
     return card;
@@ -5733,7 +5733,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
               title: 'Pick specific reps (a downline). Save the selection with the Presets ribbon on the left edge.',
               onclick: (e) => { e.stopPropagation(); state._indRepPickOpen = !state._indRepPickOpen; mountApp(); },
             }, repPick ? (repPick.size + (_lbPhone ? ' picked' : ' reps picked')) : (_lbPhone ? 'Pick' : 'Pick reps'));
-            if (!state._indRepPickOpen) return el('span', { style: { position: 'relative' } }, btn);
+            if (!state._indRepPickOpen) return el('span', { class: 'lb-pick', style: { position: 'relative' } }, btn);
             const setPick = (arr) => {
               state._indicatorRepPick = (arr && arr.length) ? arr : null;
               mountApp();
@@ -5779,7 +5779,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
               el('div', { class: 'text-[10px] text-muted- px-1 pt-2' },
                 'Save this selection from the Presets ribbon on the left edge.'));
             _anchorPopover(panel, btn, 'left');
-            return el('span', { style: { position: 'relative' } }, btn, panel);
+            return el('span', { class: 'lb-pick', style: { position: 'relative' } }, btn, panel);
           })(),
           // Columns — per-user show / hide (see _lbPickable above).
           (() => {
