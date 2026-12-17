@@ -1319,8 +1319,8 @@ function reportingSubTabs() {
           position: 'relative',
           borderBottom: active ? '2px solid var(--accent)' : '2px solid transparent',
           color: active ? 'var(--text)' : 'var(--text-muted)',
-          background: active ? 'rgba(223,100,58,.10)' : 'transparent',   // super-light orange on the open tab (per Isaac)
-          borderRadius: '6px 6px 0 0',
+          background: 'transparent',   // no tint on the open tab: the ink underline says it, as on Home (per Isaac, Dec 17 2026)
+          borderRadius: '0',
           marginBottom: '-1px',
         },
         onclick: () => go(k),

@@ -4326,3 +4326,6 @@ Per Isaac, the Save button beside the goal amount now stretches to the same heig
 
 ## 2026-12-17 — My Settings: photo column matches the install card's height
 Per Isaac: the photo + "Change photo" column and the "Get RIDD on your phone" card are the same height (photo at the top, the link at the bottom edge).
+
+## 2026-12-17 — Reporting follows the Home look (Level 2 skin)
+Per Isaac ("same trends … font, etc"). Reporting now gets `data-skin="l2"` (the Sales / Competitions surface: no boxed cards, a heavy ink rule on top of each section, uppercase display section titles, square pills) and its tab strip matches Home's: mono face, ink underline, no orange tint or rounded top. Nothing in any report's numbers or layout order changed. To undo: drop `|| state.view === 'reporting'` from the l2 line in `nav-mount.js`. Not checked in a browser here — look through each Reporting tab (tables with sticky headers, the filter bars and the P&L are the likeliest to need a nudge).
