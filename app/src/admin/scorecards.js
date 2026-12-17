@@ -118,7 +118,7 @@ function viewScorecards() {
   );
 
   if (roster.length === 0) {
-    container.append(el('div', { class: 'card px-4 py-2.5 flex justify-end' }, header),
+    container.append(el('div', { class: 'px-1 pb-2 flex justify-end border-b', style: { borderColor: 'var(--border)' } }, header),
       el('div', { class: 'card p-8 text-center' },
         el('div', { class: 'text-3xl mb-3' }, '📋'),
         el('h3', { class: 'text-base font-bold mb-1' }, 'No app users yet'),
@@ -956,6 +956,19 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           ...focusSuggest.filter(x => !m.focus.includes(x)).slice(0, 8).map(x => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { m.focus.push(x); render(); } }, '+ ' + x)))),
         // Renamed from "Anything else" (per Isaac, Dec 4). Still the same saved note, so what was written there before shows here.
         el('div', {}, lab('Focus Area Specifics'), noteBox('_other', 'Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc.', 4)),
+        // The goals set at last year's annual review (per Isaac, Dec 17 2026: carry the annual review's goals onto the monthly cards).
+        // Tick one off here and it saves back onto the annual review.
+        (() => { const Y = Number(String(m.period || '').slice(0, 4)); if (!Y || typeof scorecardGoalsFor !== 'function') return null;
+          const G = scorecardGoalsFor(profile, String(Y - 1)); if (!G) return null;
+          const done = G.items.filter(g => g.done).length;
+          return el('div', { 'data-annual-goals-ro': '1' },
+            el('div', { class: 'flex items-baseline gap-2' }, lab(Y + ' goals \u00b7 from the annual review'), el('span', { class: 'ml-auto text-[11px] font-bold tabular-nums text-muted-' }, done + ' of ' + G.items.length + ' done')),
+            el('div', { class: 'flex flex-col gap-1.5' }, ...G.items.map((g, i) => el('div', { class: 'flex items-start gap-2' },
+              el('button', { type: 'button', disabled: canEdit ? null : true, 'aria-label': g.done ? 'Done' : 'Not done', title: canEdit ? (g.done ? 'Done \u2014 click to undo' : 'Click when they hit it') : (g.done ? 'Done' : 'Not done yet'),
+                style: { width: '20px', height: '20px', flexShrink: '0', border: '1.5px solid ' + (g.done ? '#16A34A' : 'var(--border-2)'), background: g.done ? '#16A34A' : 'transparent', color: '#fff', fontSize: '12px', fontWeight: '900', lineHeight: '1', borderRadius: '4px', cursor: canEdit ? 'pointer' : 'default' },
+                onclick: async () => { if (await scorecardToggleAnnualGoal(profile, String(Y - 1), i, !g.done)) render(); } }, g.done ? '\u2713' : ''),
+              el('div', { class: 'text-xs', style: { lineHeight: '1.4', textDecoration: g.done ? 'line-through' : 'none', opacity: g.done ? '.7' : '1' } }, g.t)))));
+        })(),
         el('div', {}, lab('Rep Goals'), noteBox('Rep Goals', 'Specific goals for the rep to hit before the next review\u2026', 3))];
       else if (S.ind) { const I = scorecardIndicators(profile.id, m.period) || { items: [], score: null, n: 0, loaded: false };
         const TONE = { green: '#3E5A3A', yellow: '#A9441F', red: '#DC2626' };
@@ -1056,7 +1069,20 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
         // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
         fromCalls ? (S.key === 'audit'
-          ? oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }))
+          ? (() => {
+            // Once calls are logged: a thin bar, one segment per call section in the order of the call, coloured by its score
+            // (per Isaac, Dec 17 2026, "option A"). Hover a segment for its name, weight and score. Before any call is
+            // logged the section pills stay, so the weights still show.
+            const secs = rub.call.map(sec => ({ sec, v: secAvg(sec), name: String(sec.label).replace(/\s*\(if necessary\)/i, '') }));
+            if (!secs.some(x => x.v != null)) return oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }));
+            const colr = (v) => v == null ? 'var(--border)' : scorecardBand(v).color;   // the app's score colours (Dec 11): 100 platinum, 90+ green, 80s yellow, 70s orange, under 70 red
+            const lg = (c, t) => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: { width: '8px', height: '8px', background: c, display: 'inline-block' } }), t);
+            const mutedS = { color: 'var(--text-muted)' };
+            return el('div', { 'data-call-bar': '1' },
+              el('div', { class: 'flex', style: { gap: '2px', height: '10px' } }, ...secs.map(x => el('div', { style: { flex: '1 1 0', background: colr(x.v) }, title: x.name + ' \u00b7 ' + x.sec.weight + '% of the call score \u00b7 ' + (x.v != null ? x.v : 'not scored') }))),
+              el('div', { class: 'flex justify-between mt-1 text-[9px] uppercase tracking-widest font-semibold', style: mutedS }, el('span', {}, 'Start of call'), el('span', {}, 'End of call')),
+              el('div', { class: 'flex gap-3 mt-1 text-[10px]', style: mutedS }, lg(scorecardBand(100).color, '100'), lg(scorecardBand(95).color, '90\u201399'), lg(scorecardBand(85).color, '80\u201389'), lg(scorecardBand(75).color, '70\u201379'), lg(scorecardBand(50).color, 'under 70'), lg('var(--border)', 'not scored')));
+          })()
           : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })))) : null,
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
         // Jan 2027 on: the accuracy check is part of Call Audits, so its lines and rows sit under the calls.
@@ -2670,11 +2696,15 @@ document.addEventListener('visibilitychange', () => {
     spinBubble();
     try {
       _indCloudCheckedAt = 0;                                         // bypass the 2-min throttle — this is an explicit gesture
+      const _stampBefore = state.indicatorsUploadedAt, _isRep = !!(state.profile && !isAdminRole(state.profile?.role)), _y = window.scrollY;
       await Promise.allSettled([
         (typeof refreshIndicatorsFromCloud === 'function') ? refreshIndicatorsFromCloud(true) : null,
         (typeof refreshSalesData === 'function' && state.profile && !isAdminRole(state.profile?.role)) ? refreshSalesData() : null,
       ]);
-      if (typeof mountApp === 'function') mountApp();
+      // One redraw at most (per Isaac, Dec 17 2026: the page flashed the Trends section, then jumped back to Indicators on every pull).
+      // New data already schedules its own remount inside refreshIndicatorsFromCloud, so a pull that brings nothing new draws nothing.
+      if (_isRep && state.indicatorsUploadedAt === _stampBefore && typeof mountApp === 'function') mountApp();
+      setTimeout(() => { try { window.scrollTo(0, _y); } catch (e) { /* ignore */ } }, 600);
     } catch (e) { console.warn('[ridd] pull-to-refresh failed', e); }
     finally {
       // keep the spinner visible ≥400ms so a 304 doesn't feel like a misfire

@@ -3105,6 +3105,42 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
   if (typeof DEMO !== 'undefined' && DEMO) { toast('Demo mode — payroll not written', 'warn'); return; }
   const now = new Date().toISOString();
   backendSales = backendSales || [];
+  // Double-pay guard (outside audit, Dec 17 2026): the lists above come from this browser's copy of the sales. Re-read
+  // the live rows first and refuse the whole run if any account was already paid by another run since this screen
+  // loaded (two admins, a double click, a stale tab). Nothing is written until every account checks out.
+  {
+    const chk = async (list, col) => {
+      if (!list.length) return;
+      const { data, error } = await supabase.from('sales').select('id, ' + col).in('id', list.map(x => x.id));
+      if (error) throw new Error('Could not re-check the accounts before paying (' + error.message + ') — nothing was paid');
+      const paid = (data || []).filter(r => r[col]);
+      if (paid.length) throw new Error(paid.length + ' account' + (paid.length === 1 ? ' was' : 's were') + ' already paid by another run — nothing was paid. Refresh and open the run again.');
+    };
+    await chk(sales, 'payroll_processed_at');
+    await chk(backendSales, 'backend_payroll_processed_at');
+  }
+  // One-transaction path (db/migrations/20261217_confirm_payroll_run.sql): stamps + pay_runs snapshots all succeed or none do.
+  // Until that migration is applied the function is missing and the older step-by-step path below runs instead.
+  {
+    const mk = (map, fn) => [...map.entries()].map(([rid, list]) => fn(rid, list));
+    const grp = (rows) => { const m = new Map(); rows.forEach(x => { if (!m.has(x.rep_id)) m.set(x.rep_id, []); m.get(x.rep_id).push(x); }); return m; };
+    const upPayload = mk(grp(sales), (rid, list) => { const st = payrollRunStub(rid, list, period);
+      return { rep_id: rid, sale_ids: list.map(x => x.id), totals: { sales_pay: Math.round(st.salesPay * 100) / 100, total: Math.round(st.total * 100) / 100, accounts: list.length, revenue: Math.round(st.revenue * 100) / 100, extras: st.extras },
+        inputs: isPayInputsSnapshot(rid, st.prof, { lines: st.lines, upfront_pct: st.pct, upfront_mult: st.mult, source: 'sales_tab_run' }) }; });
+    const bkPayload = mk(grp(backendSales), (rid, list) => { const st = payrollRunStub(rid, [], period, list);
+      return { rep_id: rid, sale_ids: list.map(x => x.id), totals: { backend_pay: Math.round(st.backendPay * 100) / 100, close_rate_bonus: st.closeBonus ? st.closeBonus.amount : 0, locked: list.filter(x => x.lock_status === 'lock').length, chargebacks: list.filter(x => x.lock_status === 'chargeback').length, accounts: list.length },
+        inputs: isPayInputsSnapshot(rid, st.prof, { backend_lines: st.backendLines, close_rate_bonus: st.closeBonus, source: 'sales_tab_run' }) }; });
+    const oneTimeIds = sales.filter(x => x.sale_kind !== 'upsell' && (!!x.paid_in_full || !(Number(x.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(x.crm_subscription || '')))).map(x => x.id);
+    const { error: er } = await supabase.rpc('confirm_payroll_run', { p_period_id: Number(period.id), p_pay_year: Number(state.payYear) || (period.start ? period.start.getFullYear() : new Date().getFullYear()), p_period_label: period.label,
+      p_upfront: upPayload, p_backend: bkPayload, p_one_time: oneTimeIds, p_skipped: (skipped || []).map(x => x.id) });
+    if (!er) {
+      if (typeof logActivity === 'function') { if (backendSales.length) logActivity('backend_payroll_processed', { detail: period.label + ' · ' + backendSales.length + ' accounts (atomic run)' }); if (sales.length) logActivity('payroll_processed', { detail: period.label + ' · ' + sales.length + ' accounts (atomic run)' }); }
+      state._payRunHist = null; state._payRuns = {};
+      toast('Payroll confirmed — ' + (sales.length + backendSales.length) + ' accounts', 'success');
+      await refreshSalesData(); mountApp(); return;
+    }
+    if (!/confirm_payroll_run|PGRST202|42883|Could not find the function/i.test((er.code || '') + ' ' + (er.message || ''))) throw er;   // a real failure: nothing was written
+  }
   // Not Payable accounts this run went past (per Isaac, Nov 7): stamped, so they move from Upfront to Archived.
   // Nothing is paid on them; if one recovers the pricing-floors job clears the stamp and it comes back to Upfront.
   if (skipped && skipped.length) {
@@ -3116,8 +3152,9 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
     const bRep = new Map(); backendSales.forEach(s => { if (!bRep.has(s.rep_id)) bRep.set(s.rep_id, []); bRep.get(s.rep_id).push(s); });
     const bSnaps = [...bRep.entries()].map(([rid, list]) => { const st = payrollRunStub(rid, [], period, list); return [rid, list, { backend_pay: Math.round(st.backendPay * 100) / 100, close_rate_bonus: st.closeBonus ? st.closeBonus.amount : 0, locked: list.filter(x => x.lock_status === 'lock').length, chargebacks: list.filter(x => x.lock_status === 'chargeback').length, accounts: list.length },
       isPayInputsSnapshot(rid, st.prof, { backend_lines: st.backendLines, close_rate_bonus: st.closeBonus, source: 'sales_tab_run' })]; });
-    const { error: eb } = await supabase.from('sales').update({ backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', backendSales.map(s => s.id));
+    const { data: bDone, error: eb } = await supabase.from('sales').update({ backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', backendSales.map(s => s.id)).is('backend_payroll_processed_at', null).select('id');
     if (eb) throw eb;
+    if ((bDone || []).length !== backendSales.length) toast('Backend: ' + (backendSales.length - (bDone || []).length) + ' account(s) were already stamped by another run — check Payments for a duplicate', 'error');
     for (const [rid, list, totals, inputs] of bSnaps) await recordPayRun('backend', rid, period, list, totals, inputs);
     if (typeof logActivity === 'function') logActivity('backend_payroll_processed', { detail: period.label + ' · ' + backendSales.length + ' accounts (Sales tab run)' });
   }
@@ -3128,8 +3165,9 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
     { sales_pay: Math.round(st.salesPay * 100) / 100, total: Math.round(st.total * 100) / 100, accounts: list.length, revenue: Math.round(st.revenue * 100) / 100, extras: st.extras },
     isPayInputsSnapshot(rid, st.prof, { lines: st.lines, upfront_pct: st.pct, upfront_mult: st.mult, source: 'sales_tab_run' })]; });
   const ids = sales.map(s => s.id);
-  const { error } = await supabase.from('sales').update({ staged_for_payroll: false, payroll_processed_at: now, payroll_period_id: period.id }).in('id', ids);
+  const { data: upDone, error } = await supabase.from('sales').update({ staged_for_payroll: false, payroll_processed_at: now, payroll_period_id: period.id }).in('id', ids).is('payroll_processed_at', null).select('id');
   if (error) throw error;
+  if ((upDone || []).length !== ids.length) toast((ids.length - (upDone || []).length) + ' account(s) were already paid by another run while this one ran — check Payments for a duplicate', 'error');
   // One-time services have no backend: straight to History. Add-ons and plans wait for 4 paid invoices.
   // The sync writes contract_months = agreement length || 12, so a one-time service with no agreement length arrives
   // as 12 months and waited on a backend it does not have. Its service name says one-time, so go by that too (from

@@ -287,9 +287,23 @@ function refreshSalesData() {
   _salesRefreshFlight = _refreshSalesDataNow().finally(() => { _salesRefreshFlight = null; });
   return _salesRefreshFlight;
 }
+// Every sales row, not just the first page (Dec 17 2026): one request returns at most the API's row cap (1,000 by default), and the sales table
+// passed that with the Pending Backend import — the app was silently loading only the newest ~1,000 rows, so older accounts (Pending backend,
+// Chargebacks, Sales history) were missing from every screen. Pages are read in a stable order (sold_date, then id) until a short page comes back.
+async function _fetchAllSalesRows() {
+  const PAGE = 1000, out = [];
+  for (let from = 0; ; from += PAGE) {
+    const r = await supabase.from('sales').select('*').order('sold_date', { ascending: false }).order('id', { ascending: true }).range(from, from + PAGE - 1);
+    if (r.error) return { data: null, error: r.error };
+    const part = r.data || [];
+    for (const row of part) out.push(row);
+    if (part.length < PAGE) break;
+  }
+  return { data: out, error: null };
+}
 async function _refreshSalesDataNow() {
   const [salesRes, lb, gh, ao] = await Promise.all([
-    supabase.from('sales').select('*').order('sold_date', { ascending: false }),
+    _fetchAllSalesRows(),
     supabase.from('leaderboard').select('*'),
     loadUnloggedSales(),
     loadAddOns(),
@@ -380,7 +394,7 @@ async function loadData() {
   // rows, the Dashboard will quietly show just their own data; loosen
   // the SELECT policy on `sales` to let authenticated users read all
   // rows if you want the full company view.
-  const salesQuery = supabase.from('sales').select('*').order('sold_date', { ascending: false });
+  const salesQuery = _fetchAllSalesRows();
   // Admins see every rep on the Users tab and need names + avatars across the
   // sales/queue tables. Reps can only read their own profile per RLS, so for
   // them this select returns just one row — same as state.profile.

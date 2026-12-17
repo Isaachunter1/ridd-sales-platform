@@ -219,8 +219,8 @@ function _homeExtraTabs(tabs) {
   return out;
 }
 // The bar's order (per Isaac, Dec 17 2026): Dashboard, Competitions, Commissions, Commission Credit, Scorecards,
-// Renewals, Calendar, Market. Proactive Outreach follows Renewals; Wallet stays last (a desktop shows it on the top bar).
-const HOME_TAB_ORDER = ['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'nrla', 'dashp', 'ticketdata', 'scorecards', 'loyalty_renewals', 'loyalty_health', 'calendar', '__market', 'wallet'];
+// Renewals, Calendar, Market. Proactive Outreach follows Renewals; Wallet sits just above Market, which is last (a desktop shows Wallet on the top bar; per Isaac, Dec 17 2026).
+const HOME_TAB_ORDER = ['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'nrla', 'dashp', 'ticketdata', 'scorecards', 'loyalty_renewals', 'loyalty_health', 'calendar', 'wallet', '__market'];
 function _homeOrder(tabs) {
   const rank = (k) => { const i = HOME_TAB_ORDER.indexOf(k); return i < 0 ? HOME_TAB_ORDER.indexOf('__market') - 0.5 : i; };
   return tabs.map((t, i) => [t, i]).sort((a, b) => rank(a[0][0]) - rank(b[0][0]) || a[1] - b[1]).map(x => x[0]);
@@ -1542,7 +1542,7 @@ function _mountAppRender() {
                padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '10px',
                boxShadow: 'var(--shadow-lg)', border: '1px solid var(--accent)' },
     },
-      el('span', { class: 'text-xs font-semibold', title: 'Every screen, tab, button and data pull runs exactly as this user type — the only thing not mimicked is the database\u2019s row-level security, since your login is still an admin.' }, '\ud83d\udc41 Viewing as ' + (state.profile && state.profile._viewAs ? (state.profile.full_name + ' \u00b7 ') : '') + ((typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[viewAsRole()]) || viewAsRole())),
+      el('span', { class: 'text-xs font-semibold', style: { display: 'inline-flex', alignItems: 'center', gap: '4px' }, title: 'Every screen, tab, button and data pull runs exactly as this user type — the only thing not mimicked is the database\u2019s row-level security, since your login is still an admin.' }, svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 14), ' Viewing as ' + (state.profile && state.profile._viewAs ? (state.profile.full_name + ' \u00b7 ') : '') + ((typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[viewAsRole()]) || viewAsRole())),
       el('button', {
         class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95 whitespace-nowrap shrink-0',
         style: { background: 'var(--accent)', color: 'var(--accent-text)' },

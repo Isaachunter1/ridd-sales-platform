@@ -2353,12 +2353,38 @@ function _attrRevIsAct(x) { return (x.status || '').toLowerCase() === 'active' |
 function _attrRevIsOTS(x) { return _indIsOneTimeSale(x); }
 // Returns { serv, cxl } contract-value contributions of ONE sale to the
 // attrition fraction (zeros when the sale doesn't count).
+// ATTRITION FREEZE POINTS, Sales Reps only (per Isaac, Dec 17 2026): "one on the last day of August every year, the end of
+// the summer block; then the last day of January is the official lock date." Office Staff stay on plain YTD attrition, and
+// Sales Reps keep the live YTD number too: `_attrRevParts` below is unchanged and live. The frozen read is separate.
+//   Aug 31 of year Y freezes every sale sold Jan 1 - Aug 31 of Y (the provisional number);
+//   Jan 31 of year Y+1 freezes every sale sold in Y (the official number, which replaces the August one).
+// Once a sale's freeze point has passed, a cancel dated AFTER it no longer counts against it (the sale still counts as
+// serviced). Before its first freeze point a sale has no frozen number. Limit: the dollar value is the subscription's
+// value today (an upgrade or downgrade after the freeze is not rolled back; that needs a stored snapshot).
+function attrFreezeDate(sold, today) {
+  if (!sold || isNaN(sold)) return null;
+  const t = today || new Date(), y = sold.getFullYear();
+  const jan = new Date(y + 1, 0, 31), aug = new Date(y, 7, 31);
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (day(t) > jan) return jan;
+  if (day(t) > aug && day(sold) <= aug) return aug;
+  return null;
+}
 function _attrRevParts(x) {
   if (!x || !_attrRevIsSvc(x)) return { serv: 0, cxl: 0 };
   if ((_is3DayROR(x) && !_isSoldNotStarted(x)) || _attrRevIsOTS(x)) return { serv: 0, cxl: 0 };
   const cv = Number(x.contractValue) || 0;
   const cxl = !!x.cancelDate && !_attrRevIsAct(x);
   return { serv: cv, cxl: cxl ? cv : 0 };
+}
+// The frozen read of one sale: { serv, cxl, frozen } where frozen = its freeze point has passed (otherwise zeros).
+function _attrRevPartsFrozen(x, today) {
+  const p = _attrRevParts(x);
+  if (!(p.serv > 0)) return { serv: 0, cxl: 0, frozen: false };
+  const fz = attrFreezeDate(_parseSlashDate(x.dateSold), today);
+  if (!fz) return { serv: 0, cxl: 0, frozen: false };
+  const cd = p.cxl > 0 ? _parseSlashDate(x.cancelDate) : null;
+  return { serv: p.serv, cxl: (p.cxl > 0 && !(cd && cd > fz)) ? p.cxl : 0, frozen: true };
 }
 function _repCancelCounts(s) {
   if (!s) return false;
@@ -3724,8 +3750,8 @@ function openIndicatorRepCard(rep, allReps = []) {
     const sellDays = new Set(allSales.map(s => dateSoldToIso(s.dateSold)).filter(Boolean)).size;
     const _isRen = (x) => typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(x);
     const revSales = (cardRevMode === 'total' || cardRevMode === 'peak') ? allSales : allSales.filter(x => cardRevMode === 'renewal' ? _isRen(x) : !_isRen(x));
-    // Peak (per Isaac + CSO, Oct 15; Nov 23): each account as the rep sold it + the rep's own later changes + the
-    // $4.87 service fee — office / tech saves (which lower it) and upsells (which raise it) don't count. No entry = unchanged = today's value.
+    // Peak (per Isaac + CSO, Oct 15; Dec 17): each account as it stood when signed + the $4.87 service fee —
+    // every later change (office, tech or the rep's own, up or down) doesn't count. No entry = unchanged = today's value.
     const _peakOf = (x) => { const v = Number(x.contractValue) || 0; const hit = _cardPeakIdx().get(String(x.customerId || '') + '|' + String(x.subscription || '').trim().toLowerCase()); return hit != null ? hit : v; };
     const revAmt = cardRevMode === 'peak' ? revSales.reduce((a, x) => a + _peakOf(x), 0)
       : cardRevMode === 'total' && _mo.revenue == null ? (scopedRep.revenue || 0) : revSales.reduce((a, x) => a + (Number(x.contractValue) || 0), 0);
@@ -3733,17 +3759,21 @@ function openIndicatorRepCard(rep, allReps = []) {
     const revDays = new Set(revSales.map(x => dateSoldToIso(x.dateSold)).filter(Boolean)).size;
     // One row (per Isaac, Oct 28, reversing the Oct 17 2×2 grid): New / Total / Renewal / Peak side by side with
     // tighter buttons, so the revenue tile stays the same height as the others.
-    const _rt4 = state.indicatorDept === 'office';
-    const revToggle = el('span', { class: 'inline-flex rounded overflow-hidden', style: { border: '1px solid var(--border-2)', maxWidth: '100%' }, onclick: (e) => e.stopPropagation() },
-      // Office Staff: New / Total / Renewal / Peak · everyone else: Revenue / Peak (per Isaac, Oct 15).
-      ...(state.indicatorDept === 'office' ? [['new', 'New'], ['total', 'Total'], ['renewal', 'Renewal'], ['peak', 'Peak']] : [['total', 'Revenue'], ['peak', 'Peak']]).map(([v, l]) => el('button', { type: 'button',
-        style: { fontSize: _rt4 ? '8px' : '9px', fontWeight: '700', padding: _rt4 ? '0 4px' : '0 5px', lineHeight: '14px', border: '0', cursor: 'pointer', whiteSpace: 'nowrap', background: cardRevMode === v ? 'var(--accent)' : 'transparent', color: cardRevMode === v ? 'var(--accent-text)' : 'var(--text-muted)' },
-        title: v === 'new' ? 'New business only' : v === 'renewal' ? 'Renewal-source sales only' : v === 'peak' ? 'Every account as the rep sold it, plus anything the rep added later and the $4.87 service fee \u2014 office and tech changes don\u2019t count' : 'Everything',
-        onclick: (e) => { e.stopPropagation(); cardRevMode = v; renderBody(); } }, l)));
+    // Arrows instead of a button row (per Isaac, Dec 17 2026: "make this one card have arrows where reps can click through
+    // their different revenue numbers"): the label above the number names the one on show; the arrows step through them.
+    const _revModes = state.indicatorDept === 'office' ? [['new', 'New'], ['total', 'Total'], ['renewal', 'Renewal'], ['peak', 'Peak']] : [['total', 'Revenue'], ['peak', 'Peak']];
+    const _revIdx = Math.max(0, _revModes.findIndex(m => m[0] === cardRevMode));
+    const _revStep = (d) => (e) => { e.stopPropagation(); cardRevMode = _revModes[(_revIdx + d + _revModes.length) % _revModes.length][0]; renderBody(); };
+    const _arrowBtn = (glyph, d, tip) => el('button', { type: 'button', title: tip, 'aria-label': tip, onclick: _revStep(d),
+      style: { border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', borderRadius: '0', cursor: 'pointer', fontSize: '13px', fontWeight: '800', lineHeight: '16px', width: '26px', height: '18px', padding: '0' } }, glyph);
+    const revToggle = el('span', { class: 'inline-flex items-center justify-center', style: { gap: '8px', maxWidth: '100%' }, onclick: (e) => e.stopPropagation() },
+      _arrowBtn('\u2039', -1, 'Previous revenue number'),
+      el('span', { class: 'tabular-nums', style: { fontSize: '9px', fontWeight: '700', color: 'var(--text-muted)', minWidth: '22px', textAlign: 'center' } }, (_revIdx + 1) + '/' + _revModes.length),
+      _arrowBtn('\u203a', 1, 'Next revenue number'));
     scopedStats = [
       { key: 'sales',      label: 'Subscriptions',      value: fmt.int(count) },
       { key: 'revenue',    label: cardRevMode === 'new' ? 'New Revenue' : cardRevMode === 'renewal' ? 'Renewal Revenue' : cardRevMode === 'peak' ? 'Peak Revenue' : 'Total Revenue', value: fmt.usd0(revAmt), sub: revToggle,
-        title: cardRevMode === 'peak' ? 'Peak ' + fmt.usd0(revAmt) + ' = every account as sold + the rep\u2019s own adds + the service fee \u00b7 today ' + fmt.usd0(_nowAmt) + ' (' + (_nowAmt >= revAmt ? '+' : '\u2212') + fmt.usd0(Math.abs(_nowAmt - revAmt)) + ' from later upsells and saves) \u00b7 change history from ' + _peakSinceLabel() : 'Sales sold in this window · New = renewal-source sales out (the leaderboard default for Office Staff) · Production/Day follows this toggle' },
+        title: cardRevMode === 'peak' ? 'Peak ' + fmt.usd0(revAmt) + ' = every account as signed + the service fee \u00b7 today ' + fmt.usd0(_nowAmt) + ' (' + (_nowAmt >= revAmt ? '+' : '\u2212') + fmt.usd0(Math.abs(_nowAmt - revAmt)) + ' from later changes) \u00b7 change history from ' + _peakSinceLabel() : 'Sales sold in this window · New = renewal-source sales out (the leaderboard default for Office Staff) · Production/Day follows this toggle' },
       { key: 'revPerDay',  label: 'Production/Day',
         value: _mo.revPerDay != null && cardRevMode === 'total' ? fmt.usd0(_mo.revPerDay) + (_mo.acctsPerDay != null ? ' / ' + Math.round(_mo.acctsPerDay) : '') : revDays > 0 ? fmt.usd0(revAmt / revDays) + ' / ' + Math.round(revSales.length / revDays) : '—' },   // whole accounts/day — decimals clipped the tile (per Isaac)
       { key: 'acv',        label: 'ACV',        value: fmt.usd(acv) },
@@ -3911,7 +3941,7 @@ function openIndicatorRepCard(rep, allReps = []) {
         el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginBottom: '6px' } }, rev ? big(rev, true) : null, ...two.map((x, i) => big(x, two.length === 1))),
         ...scopedStats.filter(x => !used.has(x)).map(row)); }
     return el('div', { class: 'grid gap-2 sm:gap-3 mb-5 rep-stats-grid', 'data-tip-below': '1', style: (_wide && scopedStats.length === 11) ? { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' } : {} },
-      ...(_wide ? scopedStats : [...scopedStats.filter(x => x.key === 'revenue'), ...scopedStats.filter(x => x.key !== 'revenue')]).map(stat => {
+      ...[...scopedStats.filter(x => x.key === 'revenue'), ...scopedStats.filter(x => x.key !== 'revenue')].map(stat => {   // revenue first on desktop too (per Isaac, Dec 17 2026)
         // Not clickable any more (per Isaac, Oct 16): the Sales table under the card has every account and exports.
         return el('div', {
           class: 'rounded-lg border p-3 text-center',
@@ -3938,6 +3968,123 @@ function openIndicatorRepCard(rep, allReps = []) {
     );
   }
 
+  // ── Why accounts cancelled (per Isaac, Dec 17 2026, "option A"): the rep's attrition by cancellation reason, ranked.
+  // Same accounts and dollars as the Attrition tile (cancelled $ in `_attrRevParts`), grouped by the cancel reason on the
+  // sale. The card's date scope applies. No "controllable" tags yet: which reasons are the rep's to fix is Isaac's call.
+  // Benchmark (per Isaac, Dec 17 2026, mockup option E): for each cancel reason, where this rep sits among the OTHER reps of
+  // the SAME rep type (the page's department, never mixed), over the card's date range, on the same live attrition
+  // definition. The number compared is a RATE: dollars lost to that reason / the rep's serviced dollars. Peers = active
+  // reps who sold more than CXL_PEER_FLOOR of revenue in the range, at least CXL_PEER_MIN of them; reps see only their
+  // own position (percent of reps, the middle half, the type's pooled average), never another rep's name or number.
+  const CXL_PEER_FLOOR = 20000, CXL_PEER_MIN = 5;   // floor = revenue SOLD in the range (per Isaac, Dec 17 2026: don't compare against reps who barely sell)
+  let _cxlPeerMemo = null;
+  function cancelPeerStats() {
+    try {
+      const dept = state.indicatorDept;
+      if (rep._entity || Array.isArray(rep._members)) return null;
+      // Rep type: the page's department when it is one; on the All view (or a card opened from anywhere else) the type
+      // the rep's own sales carry in the CRM, so a card never silently loses its benchmark (per Isaac, Dec 17 2026).
+      const _kindOf = (x) => ['office_staff', 'technician', 'sales_rep'].find(k => typeof crmSellerIs === 'function' && crmSellerIs(k, x.repType)) || '';
+      let want = '';
+      if (!dept || dept === 'all') {
+        const tally = {}; for (const x of (rep.sales || [])) { const k = _kindOf(x); if (k) tally[k] = (tally[k] || 0) + 1; }
+        want = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0] || '';
+        if (!want) return null;
+      }
+      const src = (typeof indicatorSales === 'function') ? indicatorSales() : null;
+      if (!src) return null;
+      const bounds = getCardScopeBounds(cardScope);
+      const mk = dept + '|' + want + '|' + cardScope + '|' + (bounds ? +bounds.start + '-' + +bounds.end : '') + '|' + rep.name;
+      if (_cxlPeerMemo && _cxlPeerMemo.src === src && _cxlPeerMemo.key === mk) return _cxlPeerMemo.out;
+      const me = (typeof getCanonicalRepName === 'function') ? getCanonicalRepName(rep.name) : rep.name;
+      const per = new Map();
+      for (const x of src) {
+        if (bounds) { const d = _parseIndicatorDay(x); if (!d || d < bounds.start || d > bounds.end) continue; }
+        const nm = (typeof getCanonicalRepName === 'function') ? getCanonicalRepName(x.rep) : x.rep;
+        if (!nm || nm === me) continue;
+        if (want && _kindOf(x) !== want) continue;
+        const p = _attrRevParts(x);
+        let r = per.get(nm); if (!r) { r = { serv: 0, sold: 0, by: new Map() }; per.set(nm, r); }
+        r.sold += Number(x.contractValue) || 0;
+        if (!(p.serv > 0)) continue;
+        r.serv += p.serv;
+        if (p.cxl > 0) {
+          const raw = String(x.cancelReason || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '') || 'Unspecified';
+          const k = (typeof _normCancelReason === 'function' ? _normCancelReason(raw) : raw.toLowerCase()) || 'unspecified';
+          r.by.set(k, (r.by.get(k) || 0) + p.cxl);
+        }
+      }
+      const peers = [...per.entries()].filter(([nm, r]) => r.sold > CXL_PEER_FLOOR && r.serv > 0 && (typeof isRepActive !== 'function' || isRepActive(nm))).map(([, r]) => r);
+      const out = peers.length >= CXL_PEER_MIN ? { n: peers.length, peers, want } : { n: peers.length, peers: null, want };
+      _cxlPeerMemo = { src, key: mk, out };
+      return out;
+    } catch (e) { return null; }
+  }
+  // One reason: the peers' rates sorted, the pooled average, and where `rate` falls.
+  function cancelPeerPos(stats, k, rate) {
+    const rates = stats.peers.map(r => (r.by.get(k) || 0) / r.serv).sort((a, b) => a - b);
+    const q = (f) => rates[Math.min(rates.length - 1, Math.max(0, Math.round((rates.length - 1) * f)))];
+    const pool = stats.peers.reduce((t, r) => t + (r.by.get(k) || 0), 0) / (stats.peers.reduce((t, r) => t + r.serv, 0) || 1);
+    const lower = rates.filter(v => v < rate - 1e-12).length / rates.length, higher = rates.filter(v => v > rate + 1e-12).length / rates.length;
+    const max = Math.max(q(0.95), rate, pool, 1e-9) * 1.08;
+    return { p25: q(0.25), p75: q(0.75), pool, lower, higher, max, worse: rate > q(0.5) };
+  }
+  function cancelReasonsBlock() {
+    try {
+      let serv = 0, lost = 0; const by = new Map();
+      for (const x of (scopedRep.sales || [])) {
+        const p = _attrRevParts(x); serv += p.serv;
+        if (!(p.cxl > 0)) continue;
+        lost += p.cxl;
+        const raw = String(x.cancelReason || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '') || 'Unspecified';
+        const k = (typeof _normCancelReason === 'function' ? _normCancelReason(raw) : raw.toLowerCase()) || 'unspecified';
+        const g = by.get(k) || { label: raw, amt: 0, n: 0 };
+        g.amt += p.cxl; g.n += 1; by.set(k, g);
+      }
+      if (!(lost > 0)) return null;
+      const all = [...by.entries()].map(([k, g]) => Object.assign(g, { k })).sort((a, b) => b.amt - a.amt);
+      const _peerStats = cancelPeerStats();
+      const shown = _cxlMore ? all : all.slice(0, 6), hiddenN = all.length - 6;   // the rest sit behind a "more" button (per Isaac, Dec 17 2026)
+      const k1 = (v) => v >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : fmt.usd0(v);
+      return el('div', { class: 'mb-5', style: { border: '1px solid var(--border)', background: 'var(--card-2)', padding: '12px 14px' } },
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' } },
+          el('span', { style: { fontSize: '10px', fontWeight: '800', letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--text)' } }, 'Why accounts cancelled'),
+          el('span', { style: { fontSize: '10px', color: 'var(--text-muted)' } }, ((CARD_SCOPE_PRESETS.find(p => p.id === cardScope) || {}).label || ''))),
+        el('div', { style: { margin: '6px 0 2px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' } },
+          el('span', { class: 'tabular-nums', style: { fontSize: '24px', fontWeight: '800' } }, serv > 0 ? (lost / serv * 100).toFixed(1) + '%' : '\u2014'),
+          el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, 'attrition \u00b7 ' + k1(lost) + ' of ' + k1(serv))),
+        ...shown.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) },
+          el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '12px' } },
+            el('b', { style: { fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, g.label),
+            el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, k1(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '%')),
+          el('div', { style: { height: '14px', background: 'var(--border)', marginTop: '3px' } },
+            el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })),
+          (_peerStats && _peerStats.peers && serv > 0) ? (() => {
+            const rate = g.amt / serv, P = cancelPeerPos(_peerStats, g.k, rate), pos = (v) => Math.min(100, Math.max(0, v / P.max * 100)) + '%';
+            const who = (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d')) ? 'Sales Reps' : (_peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office')) ? 'Office Staff reps' : (_peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs')) ? 'technicians' : 'reps';
+            const txt = P.worse ? 'worse than ' + Math.round(P.lower * 100) + '% of reps' : 'better than ' + Math.round(P.higher * 100) + '% of reps';
+            const pc = (v) => (v * 100).toFixed(1) + '%';
+            // Hover / tap box (per Isaac, Dec 17 2026, mockup option B): verdict, then You / Average / Middle half.
+            const node = el('div', { style: { marginTop: '5px', cursor: 'help' } },
+              el('div', { style: { fontSize: '10px', fontWeight: '800', color: P.worse ? 'var(--accent)' : 'var(--sage)', textAlign: 'right' } }, txt),
+              el('div', { style: { position: 'relative', height: '18px' } },
+                el('div', { style: { position: 'absolute', left: '0', right: '0', top: '8px', height: '2px', background: 'var(--border)' } }),
+                el('div', { style: { position: 'absolute', top: '5px', height: '8px', left: pos(P.p25), width: 'calc(' + pos(P.p75) + ' - ' + pos(P.p25) + ')', background: 'var(--card)', border: '1px solid var(--border-2)' } }),
+                el('div', { style: { position: 'absolute', top: '2px', bottom: '2px', width: '2px', left: pos(P.pool), background: 'var(--text)' } }),
+                el('div', { style: { position: 'absolute', top: '2px', width: '14px', height: '14px', left: pos(rate), marginLeft: '-7px', borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card-2)', boxSizing: 'border-box' } })));
+            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75), 'Share of serviced dollars lost to this reason'] });
+            return node;
+          })() : null)),
+        (_peerStats && !_peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
+          'Rep comparison needs ' + CXL_PEER_MIN + ' other reps of your type with more than ' + fmt.usd0(CXL_PEER_FLOOR) + ' sold in this range \u00b7 ' + _peerStats.n + ' so far') : null,
+        (_peerStats && _peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
+          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d') ? 'Sales Reps' : _peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office') ? 'Office Staff reps' : _peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs') ? 'technicians' : 'reps') + ' \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
+        hiddenN > 0 ? el('button', { type: 'button', onclick: (e) => { e.stopPropagation(); _cxlMore = !_cxlMore; renderBody(); },
+          style: { marginTop: '10px', width: '100%', border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', fontSize: '11px', fontWeight: '800', padding: '5px 0', cursor: 'pointer' } },
+          _cxlMore ? 'Show fewer' : hiddenN + ' more reason' + (hiddenN === 1 ? '' : 's') + ' \u203a') : null);
+    } catch (e) { console.warn('[ridd] cancel reasons block skipped', e); return null; }
+  }
+
   // ── Selling-days calendar ────────────────────────────────────────────────
   // A real month calendar, defaulting to the CURRENT month, with ‹ › arrows.
   // Each day is shaded by accounts sold that day (tooltip: count + revenue),
@@ -3948,6 +4095,7 @@ function openIndicatorRepCard(rep, allReps = []) {
   let _acctSort = { key: 'sold', dir: 'desc' };   // accounts-table sort (click headers)
   let _calMode = 'calendar';          // 'calendar' | 'clock' — one card, two views
   let _calDrillIso = null;            // tapped day → inline account list
+  let _cxlMore = false;               // Why accounts cancelled: show every reason, not just the top six
   const _isPhoneCard = () => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } };
   const _whenToggle = () => el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: { borderColor: 'var(--border-2)' } },
     // Phones (per Isaac, Oct 17): shorter labels so the switch fits top-right beside the month.
@@ -4933,12 +5081,12 @@ function openIndicatorRepCard(rep, allReps = []) {
         // player card (audits, serviced/active/cancelled revenue, attrition)
         // computed from this rep's sales in the shared dataset, so reps can
         // see it without the admin-only Reporting snapshot.
-        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: Object.assign({ borderColor: 'var(--border-2)' }, _hPh ? { width: '100%' } : {}) },
+        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: Object.assign({ borderColor: 'var(--border-2)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' }, _hPh ? { width: '100%' } : {}) },   // all the header controls are 28px tall (per Isaac, Dec 17 2026)
           ...[['sales', 'Sales'], ['retention', 'Retention']].map(([vid, lab]) => el('button', {
-            class: 'px-2.5 py-1 text-[11px] font-semibold transition' + (_hPh ? ' flex-1' : ''),
-            style: cardView === vid
+            class: 'px-2.5 text-[11px] font-semibold transition' + (_hPh ? ' flex-1' : ''),
+            style: Object.assign({ height: '100%', lineHeight: '26px' }, cardView === vid
               ? { background: 'var(--accent)', color: 'var(--accent-text)' }
-              : { background: 'transparent', color: 'var(--text)' },
+              : { background: 'transparent', color: 'var(--text)' }),
             onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } },
           }, lab)),
         ) : el('span', {}),
@@ -4957,15 +5105,15 @@ function openIndicatorRepCard(rep, allReps = []) {
               style: p.id === cardScope ? { background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: '700' } : { background: 'transparent', color: 'var(--text)', fontWeight: '500' },
               onclick: (e) => { e.stopPropagation(); cardScope = p.id; _trendWkOff = 0; renderBody(); } }, p.label)));
           const close = (ev) => { if (!wrap.contains(ev.target)) { panel.style.display = 'none'; document.removeEventListener('mousedown', close); } };
-          const btn = el('button', { type: 'button', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer bg-transparent inline-flex items-center gap-1.5', style: { borderColor: 'var(--border-2)' },
+          const btn = el('button', { type: 'button', class: 'rounded-lg border px-2.5 text-[11px] font-semibold cursor-pointer bg-transparent inline-flex items-center gap-1.5', style: { borderColor: 'var(--border-2)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
             onclick: () => { const open = panel.style.display === 'none'; panel.style.display = open ? 'block' : 'none'; if (open) document.addEventListener('mousedown', close); else document.removeEventListener('mousedown', close); } },
             cur.label, el('span', { style: { fontSize: '9px', color: 'var(--text-muted)' } }, '\u25BE'));
           const wrap = el('span', { 'data-pc-scope': '1', style: { position: 'relative', display: 'inline-block' } }, btn, panel);
           return wrap;
         })(),
         scopeRangeLabel && el('span', { 'data-pc-range': '1',
-          class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 py-0.5 rounded',
-          style: { background: 'var(--card-2)', border: '1px solid var(--border)' },
+          class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 rounded inline-flex items-center',
+          style: { background: 'var(--card-2)', border: '1px solid var(--border)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
         }, scopeRangeLabel),
         // Retention "as of" (per Isaac, Nov 17): replay the card to a past date. Blank = today.
         cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Audit and aging are as of today.' },
@@ -5040,7 +5188,7 @@ function openIndicatorRepCard(rep, allReps = []) {
     const list = [..._plan, ..._ao].sort((a, b) => ((typeof dateSoldToIso === 'function' && dateSoldToIso(b.dateSold)) || '').localeCompare((typeof dateSoldToIso === 'function' && dateSoldToIso(a.dateSold)) || ''));
     const total = _plan.reduce((a, x) => a + (Number(x.contractValue) || 0), 0);   // add-on $ folded into the plan rows already
     const aoTotal = _ao.reduce((a, x) => a + (Number(x.contractValue) || 0), 0);
-    return el('div', { class: 'card overflow-hidden mt-5' },
+    return el('div', { class: 'card overflow-hidden mt-5 pc-tint' },
       el('div', { class: 'px-4 py-2.5 border-b flex items-center justify-between gap-2', style: { borderColor: 'var(--border)', flexWrap: 'nowrap' } },
         // Just "Sales" + Export on one row (per Isaac, Oct 18) — the counts live in the title's tooltip.
         el('div', { class: 'text-sm font-bold', title: (scopedRep.sales || []).length.toLocaleString() + ' sale' + ((scopedRep.sales || []).length === 1 ? '' : 's') + ' · ' + fmt.usd0(total) + (_ao.length ? ' + ' + _ao.length + ' add-on' + (_ao.length === 1 ? '' : 's') + ' · ' + fmt.usd0(aoTotal) : '') }, 'Sales'),
@@ -5138,10 +5286,11 @@ function openIndicatorRepCard(rep, allReps = []) {
       (_calMode === 'calendar' ? sellDaysCalendarBlock() : dayHourHeatmapBlock()),
       trendsBlock(),
       powerHourBlock(),
+      ...(() => { const c = cancelReasonsBlock(); return c ? [c] : []; })(),   // under Power Hour (per Isaac, Dec 17 2026)
       // Full Subscription Mix table (same one as the Indicators page),
       // scoped to this rep's accounts in the current date scope.
       (scopedRep.sales && scopedRep.sales.length)
-        ? el('div', { class: 'mb-5' }, indicatorSubscriptionMixCard(scopedRep.sales, { subtitleSuffix: ' · ' + (rep.name || 'this rep'), noBars: true }))
+        ? el('div', { class: 'mb-5 pc-tint' }, indicatorSubscriptionMixCard(scopedRep.sales, { subtitleSuffix: ' · ' + (rep.name || 'this rep'), noBars: true }))
         : topSubsBlock(),
       drillBlock() || el('div', {}),
       salesListBlock(),

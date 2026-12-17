@@ -4404,3 +4404,200 @@ Isaac: only the current period looked right; switching dates showed the old tabl
 
 ## 2026-12-17 — Archived, Pending backend, Chargebacks and Sales history follow the Upfront pattern
 Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that expand to grouped two-line accounts. Archived is grouped by why (sold not started, not payable, cancelled, parked for reschedule) with the status dropdown to move one back. Pending backend keeps its monthly run header, cards and Run backend payroll button, and its accounts are grouped by how they are looking: locked in this run, chargebacks in this run, locked and waiting for next run, one invoice from locking, open balance (watch), building. Chargebacks are grouped To take back / Taken back with the estimated upfront. Sales history is grouped by the month the backend was paid, status Locked. Display only: no rule, amount or payout code changed.
+
+## 2026-12-17 — Phone Leaderboard header; Sales Reps team/My pace day boxes
+- Phone Leaderboard: top row = title + All teams + stat dropdown; bottom row = Search rep + Pick (CSS only, `.lb-pick` class added).
+- Sales Reps "My pace" / team pace card now uses the Office Staff layout (`office: isOffice || dept === 'd2d'`), so its day boxes, week total box and $K formatting match the Office Staff pacer. Technicians unchanged.
+
+## 2026-12-17 — Pull-to-refresh no longer double-redraws
+- The pull gesture called `mountApp()` after `refreshIndicatorsFromCloud`, which already schedules its own remount when new data lands, so every pull redrew twice (Trends flash, then back to Indicators). Now: no explicit redraw unless a rep's sales refresh ran with no new indicators data; scroll position is restored after the redraw.
+
+## 2026-12-17 — Sales Mix total bars squared off
+- The count bars in Sales Mix (track and fill) are square-cornered again (per Isaac), reversing the Dec 11 rounding.
+
+## 2026-12-17 — One card-header style (the Revenue Pacer's, bigger and bolder)
+- New `.card-h` (13px, weight 800, uppercase, tracked) replaces `text-base font-bold` on Indicators-page card titles (Indicators, Leaderboard, Records, Sales Mix, Trends…) and the Revenue Pacer title (was 10px bold); RIDDMAS "day by day" headers use the same look instead of the display font.
+
+## 2026-12-17 — Phone tab dropdown: Market last, Wallet just above it
+- `HOME_TAB_ORDER` now ends `…, calendar, wallet, __market`.
+- (later, same day) `.card-h` now forces the Revenue Pacer's Archivo caps with !important: the global `h1,h2,h3` Anton rule was winning, so Indicators/Leaderboard titles still looked different from the pacer.
+
+## 2026-12-17 — Records default (Office Staff)
+- Records opens on New Revenue for Office Staff (was Total Revenue). Sales Reps / Technicians still open on Total Revenue; a choice made in the dropdown is kept.
+- (later, same day) Sales Mix Total row bar squared off too (it was still `rounded-full`).
+- (later, same day) `card-h` also applied to the Sales Mix, Trends and Metric Trends titles, which carried extra classes and were missed the first time.
+
+## 2026-12-17 — Cards no longer swap places after a render (Trends / Indicators table / Leaderboard)
+- Cause (reproduced live): the lazy cards draw as a "Loading…" placeholder that the page arranger (shell/arrange.js) cannot name, so the saved card order was only applied to the finished card ~600ms later: Trends drew above the Indicators table, then jumped below the Leaderboard on every re-render (date change, background refresh, pull to refresh).
+- Fix: a placeholder now carries the arranger's name for its card once that card has been built once, and a finished lazy card asks for an arrange pass straight away instead of waiting for the 600ms timer. The very first load of a session can still move once; every later render keeps order.
+
+## 2026-12-17 — Attrition freeze points (Sales Reps only), as a separate "Locked Attrition" tile
+- Per Isaac: two freeze points a year. Aug 31 of year Y freezes sales sold Jan 1–Aug 31 of Y (provisional). Jan 31 of Y+1 freezes all of year Y's sales (official, replaces the August freeze). A sale sold after Aug 31 has no frozen number until Jan 31.
+- Rule: once a sale's freeze point has passed, a cancel dated after it no longer counts against that sale (it still counts as serviced).
+- Scope (Isaac, same day): freeze is for Sales Rep types only. Office Staff keep plain YTD attrition, and Sales Reps KEEP the live YTD Attrition % too. So `_attrRevParts` (the live definition behind the leaderboard, Indicators table, Sales Mix and the YTD tile) is unchanged; the frozen read is `_attrRevPartsFrozen` (`attrFreezeDate`), shown only as a "Locked Attrition" tile beside Attrition on the Sales Reps player/landing cards.
+- Known limit: the dollar value is the subscription's value today. An upgrade/downgrade after the freeze is not rolled back; that needs a stored snapshot (a Supabase table, code-owner review). Not built.
+- Not changed: the D2D Pay attrition adjustment (own Jan 31 lock, `pay/commission-engine.js`), and Reporting → Retention attrition.
+- Acquisition-cost context from Isaac (not built): Sales Rep accounts are paid only after they lock on Jan 31 of the following year. Inside Sales always carries the marketing spend up front, but wages are paid only when accounts lock at 4 months.
+
+## 2026-12-17 — Player card revenue tile: arrows instead of the button row
+- The player card's revenue tile (New / Total / Renewal / Peak for Office Staff, Revenue / Peak for everyone else) now steps through those numbers with ‹ n/N › arrows; the tile's label already names the one on show. Same numbers, same rules; the wide button row that squeezed the figure is gone.
+
+## 2026-12-17 — "Why accounts cancelled" on the rep player card (mockup option A)
+- New block under the stat tiles on the player card: the rep's attrition split by cancellation reason, ranked, dollars and share of what was lost (top 6 + "Other reasons"). Same accounts and dollars as the live Attrition tile (`_attrRevParts`), the card's date scope applies, hidden when the rep has no cancels. Reasons are grouped by the existing `_normCancelReason`.
+- Not built, awaiting Isaac: "Controllable" tags (which reasons are the rep's to fix), a Locked/frozen toggle, and whether the leaderboard row drill shows it (it does, since that opens this same card).
+- (later) The block sits directly under Power Hour on the player card, not under the stat tiles (per Isaac).
+- (later) No "Other reasons" bucket: the top six show, and a "N more reasons ›" button opens the rest in place (Show fewer closes it).
+- Player card header: the Sales | Retention switch, the date-range menu and the date chip are all 28px tall with the same corner radius (per Isaac).
+
+## 2026-12-17 — Rep player card: "Where you sit" benchmark under each cancel reason (Isaac, mockup option E)
+- Under each reason bar on the Why accounts cancelled block: a dot strip showing the rep (dot) against the other reps of the SAME rep type (the page's department; hidden on the All view and on team/aggregate cards), the middle half of reps (shaded) and the type's average (black line), plus "worse than N% of reps" / "better than N% of reps".
+- Compared number is a rate: dollars lost to that reason / the rep's serviced dollars, same live attrition definition and the card's date range. Average is pooled (sum lost / sum serviced), not an average of rates.
+- Defaults (adjustable): peer must be active and have at least $10,000 serviced in the range; at least 5 peers or the strips are hidden; reps never see another rep's name or figures.
+- Code: `cancelPeerStats` / `cancelPeerPos` in `app/src/sales/dashboard-and-rep-data.js`. No new data, no schema change.
+
+## 2026-12-17 — Peak revenue = as signed + service fee only (rep's own later changes no longer count)
+- Isaac: "Peak revenue should be the revenue immediately after contracts are signed with sales reps. Things happen to accounts after the fact so we are trying to just take all the variables out. Then the only thing is to also attribute service fee revenue too."
+- Supersedes the Nov 23 rule that also kept the selling rep's own later changes. `computePeaks` now undoes every later change (office, tech and the rep's own), except a recurring-charge change of exactly +$4.87, which stays. Rep-ID matching (`sameRep`) is no longer used by the rule.
+- Needs: server redeploy (code-owner path `server/`), then the `peak-values` job to run (daily 9:40 UTC) before the file changes. App text changed to match; the Pay > Accounts "Peak revenue" tile (pay-accounts.js) is a separate definition and was not touched.
+
+## 2026-12-17 — Player card stat tiles: Revenue first on desktop too
+- Isaac: swap Total Revenue and Subscriptions so revenue shows first. Phones already led with revenue; the desktop grid now does the same (revenue, then the rest in their usual order).
+
+## 2026-12-17 — Cancel-reason benchmark: peers must have sold more than $20,000 (replaces the $10,000 serviced floor)
+- Isaac: only compare against reps who have sold more than $20k of revenue, so reps who barely sell don't skew the average and the middle half. The floor is now revenue sold (contract value of the sales dated inside the card's range), same range as the rest of the card, instead of serviced dollars. A peer also still needs some serviced dollars (the rate divides by them). Still same rep type only, active reps only, at least 5 peers or the strips are hidden. `CXL_PEER_FLOOR` in `cancelPeerStats`.
+
+## 2026-12-17 — Player card: Sales Mix and Sales tables on the same cream as the other blocks
+- Isaac: match the shade of the other tables on the rep player card. The stat tiles, Trends, and Why accounts cancelled sit on `--card-2` (cream); the Sales Mix and Sales tables sat on `--card` (white). New `.pc-tint` class (app.css) re-points `--card` / `--card-2` inside those two blocks (light and dark), so the table, its sticky columns and Show more bar follow with no per-element edits. Player card only; the Indicators page is unchanged.
+
+## 2026-12-17 — Cancel-reason benchmark: no silent disappearing
+- Isaac didn't see the benchmark on Drew Sauer's card. Two ways it could vanish: the card was opened from a page whose department is "All" (the old code needed one department), or fewer than 5 peers cleared the $20k floor. Now the rep type comes from the page's department, or on All / anywhere else from the CRM seller type on the rep's own sales (Office Staff / Technician / Sales Rep) and peers are filtered to that type. When too few peers qualify, a one-line note says how many do ("needs 5 … · N so far") instead of showing nothing.
+
+## 2026-12-17 — Cancel-reason benchmark hover box (Isaac, mockup option B)
+- The strip's hover (and tap, on phones) box now reads: verdict heading ("Worse than 62% of Office Staff reps" / "Better than …"), then You, Average rep, Most reps (middle half) range, and a line saying the numbers are the share of serviced dollars lost to the reason. It uses the app's shared `attachExplainer` tooltip instead of the plain browser title.
+
+## 2026-12-17 — Competitions: Sales Reps / Office Staff / Technicians tabs match the top tab font
+- Isaac: the rep-type tabs under Competitions were Archivo bold while the tabs above (Dashboard, Competitions, Commissions…) are Plex Mono. They now share the Sales / Reporting sub-tab rule (`.sales-subtabs`, `.rpt-subtabs`): Plex Mono, regular weight, .1em letter spacing (`[data-comp-tabs] button` in app.css).
+
+## 2026-12-17 — Commissions: the Competitions look for the tab row
+- Isaac: Commissions should follow the Competitions tab format, with no box around the Technicians / Sales Reps / Office Staff tabs and no box around that row. The tabs are now plain Plex Mono text with the open one underlined (`dashpTabs(..., line)` in `app/src/dashp/ui.js`, same style as the Competitions rep-type tabs), and the row of tabs + Year + Period sits on a single line rule instead of inside a card. The Year / Period / Version selects keep their own outline. The red add-on warning above is unchanged. Touches `app/src/dashp/` (Isaac asked for Commissions changes directly; flag for the other developer working on technicians / sales-rep pay).
+
+## 2026-12-17 — Scorecards: no black bar above the controls row
+- Isaac: get rid of the top bar above the tabs; follow the same template as the other tabs. The black bar was the `.card` top border on the strip holding the department, Meetings | Scores and month pickers. The strip (Meetings board, Scores board, and the empty-roster state) is now a plain row on a thin line, like Competitions and Commissions. Pickers unchanged.
+
+## 2026-12-17 — Annual review: pulls in every rep goal set at the year's monthly reviews
+- Isaac: pull all of the goals set for the Rep Goals column on the Scorecards table into the annual performance review. A new read-only block, "Rep goals set this year", sits above the Attended by / Strengths / Areas to grow box in the annual review modal (`openAnnualReviewModal`). It lists, oldest first, the "Rep Goals" text saved on each of that rep's monthly review meetings (kind `review`) dated in the review's year, with the meeting date. Same source as the Rep goals column (the review's Overview-step box, parsed with the same labels); nothing is copied or stored, so editing a goal on its review updates the annual view. Months with no goal are left out; none at all shows a one-line note.
+
+## 2026-12-17 — Annual review: "Goals for next year" is a checklist, shown on the monthly review cards
+- Isaac: turn the Goals for next year box into a checkbox list where the lead sets goals, and carry it into the month-over-month review cards so they show there too.
+- Annual review: each goal is a row with a checkbox, an editable line, and a remove ×; "+ Add goal" adds one. Saved in the same notes field and heading as before, one goal per line (`[ ] goal` / `[x] goal`; a plain line saved before this change reads as a goal not yet done), so no table change and older reviews open fine.
+- Monthly review (Overview step): a new block "{year} goals · from the annual review" above Rep Goals lists the goals set at the previous year's annual review, with "N of M done". Leads tick a box there and it saves straight back onto the annual review, so both places always agree; reps who can't edit see it read-only. No annual review or no goals for the year shows nothing. The Rep goals column on the Scorecards table and the monthly Rep Goals box are unchanged.
+- Replaces nothing from the earlier "Rep goals set this year" block (read-only monthly goals) on the annual review; both stay.
+
+## 2026-12-17 — Call Audits card: the section pills become a thin timeline bar once calls are logged
+- Isaac (mockup option A): one thin bar, a segment per call section in call order, equal widths, coloured by the section's average (90+ green, under 75 red, otherwise grey; same cut-offs the pills used; no score = empty). Hover a segment for its name, weight and score; "Start of call" / "End of call" and a one-line legend sit under it. Before any call is logged the old pills stay so the weights still show. Accuracy rows and the Jan 2027 merged accuracy pills are unchanged. `scorecards.js`, the review's Call Audits step.
+
+## 2026-12-17 — Call Audits bar uses the app's score colours
+- Isaac: use the proper colours for the bar. Segments now take `scorecardBand(score).color`, the same colours as the Score column and the scorecard (Dec 11 rule: 100 platinum, 90+ green, 80–89 yellow, 70–79 orange, under 70 red), and the legend lists those five. This replaces my own 90 / 75 cut-offs and grey.
+
+## 2026-12-17 — View-as eye: the app's line icon instead of the colour emoji
+- Isaac: keep just the eye icon, but use the mono line version. The Users page's View-as button (next to + User) and the "Viewing as …" pill at the top now draw the same thin outline eye as the app's other icons (`svg(...)`, `currentColor`), so it follows the theme. Same size, position, hover text and click behaviour.
+
+## 2026-12-17 — Users: "match — confirm to link" opens a confirm box
+- Isaac: the orange "↔ match — confirm to link" under a name on the Users table should be a clickable link that opens a pop-up with the details and a confirm. It is now a link; clicking opens "Link to FieldRoutes?" (`openFieldRoutesLinkConfirm`): the app user and the matched FieldRoutes employee side by side (name, email, phone, user name, ID, type, ticks where they agree), how it matched (same email / same name), what confirming does (saves the FieldRoutes ID; an App Only user also becomes Sales Rep - Rep, as `applyFieldRoutesLink` already does), and a warning if that ID is already on another account. Confirm calls the existing `applyFieldRoutesLink`; Cancel or Esc changes nothing. No new write path.
+
+- Same day (Isaac): the "↔ FieldRoutes links to review" box that sat at the bottom of the Users tab now sits at the top. Its per-person button is "Review" and opens the same compare-and-confirm pop-up as the link under a name (it used to link straight away); "Link all" is unchanged. The pop-up also shows the FieldRoutes office.
+
+
+## 2026-12-17 — Manage Teams tier filter: Rookie / Vet / N/A / Unassigned
+Untagged and Unconfirmed merged into one **Unassigned** bucket = no tier at all, or only a guessed tier nobody confirmed. Rookie/Vet now count confirmed tiers only, N/A stays manual, so the counts add up to All. Old saved filter values `auto`/`untagged` map to Unassigned. UI only; no tier data changed.
+
+
+## 2026-12-17 — Commissions: Year / Period selects on the right
+In `app/src/dashp/module.js` the note spacer now sits before the Year and Period/Quarter/Version selects, so they sit at the right end of the row beside Refresh. Layout only.
+
+
+## 2026-12-17 — Pay run table columns
+Upfront table in `app/src/dashp/office.js` now reads: Pending accounts (was Held), Pending revenue (revenue on those held accounts, via the same payroll stub), Eligible accounts (was Accounts), Eligible revenue (the stub revenue), Below minimums pay, Sales pay (was Pays now, same figure), Pending backend (was Building backend), Eligible backend (locked accounts the next backend run pays, same `backendFigures` figure as the Backend tab). Past periods say Paid instead of Eligible. Display only; no pay figure changed.
+
+
+## 2026-12-17 — Pay run: Eligible backend dropped, Pending backend redefined
+Eligible backend column removed. Pending backend (Upfront table, `office.js`) is now the backend (`getBackendAmount`) of the accounts in this payroll run — what moves to the Pending backend tab once payroll runs, assuming every account becomes commissionable. Previously it showed backend on accounts already waiting on the lock. Display only.
+
+
+## 2026-12-17 — Pending backend tab: tick reps, one combined payroll run
+Pending backend tab (`dashpOfficeBackend`) gets a tick per rep + Approve all, like Upfront. Run backend payroll now runs only the ticked reps. Combining: ticks on both tabs persist (`S.prAppr`, `S.bkAppr`); whichever Run button is pressed sends the ticked upfront accounts and the ticked backend accounts through the existing `openPayrollRun(rows, { backend, includeBackend })` review screen together. Only-upfront ticked still uses `processPayroll` directly. No rate, rule or amount changed.
+
+
+## 2026-12-17 — Commissions: no boxes on the selects, 'Pay period'
+`dashpSelect` gets an optional `plain` flag (no border or fill); only the Commissions top row in `dashp/module.js` passes it (Year, Pay period, Quarter, Version). 'Period' is labelled 'Pay period'. `ticketdata` callers are untouched.
+
+
+## 2026-12-17 — Pay poster green is the brand sage
+The 'Pays now' / 'Paid' poster in `dashp/office.js` used a stock green (#15803D); it now uses brand sage #5F6C5B (pill, big figure, bar and stage colour). Colour only.
+
+
+## 2026-12-17 — Pay run: Below minimums pay column dropped
+Upfront table order is now Pending accounts, Eligible accounts, Pending revenue, Eligible revenue, Sales pay, Pending backend. Display only; below-minimum accounts are still paid inside Sales pay as before.
+
+
+## 2026-12-17 — Pay run: account rows are one line each (option B)
+Expanded rep in the Upfront table (`dashp/office.js`): each account is one row with a thin line between columns — Cust ID, Package, Contract, Source, Initial, Monthly, ACV, Sold, Service, Status (existing status dropdown). Cust ID opens the commission breakdown; per-account pay no longer shown on the row (group subtotals remain). Customer names dropped (IDs only). Held accounts use the same row. Display only.
+
+
+## 2026-12-17 — Pay run: no 'Open full pay stub' link
+Removed the link at the bottom of an expanded rep in the Upfront table (`dashp/office.js`); the expanded rep shows every account. The pay-stub view itself is untouched.
+
+
+## 2026-12-17 — Commissions: selects keep the app-wide boxed look
+The no-box select (`plain`) could not work: app.css forces a border on every select (`input, select, textarea { border: ... !important }`) and a chevron padding. The `plain` option is removed again; Year / Pay period / Quarter / Version use the normal boxed select like the rest of the app. 'Pay period' label stays.
+
+Run payroll, Approve all / Clear approvals, and Run backend payroll buttons in `dashp/office.js` are square-cornered (radius 0).
+
+
+## 2026-12-17 — Pay run: Amount column on each account row
+One-line account rows (`dashp/office.js`) get an Amount column — the account's commission pay from the run (`l.amount`, the same figure the group subtotals add up). Held accounts show a dash (they are not in the run). Display only.
+
+
+## 2026-12-17 — Pay run: every tab uses the one-line account table
+Archived, Chargebacks, Sales history and Pending backend (`dashp/office.js`) now show their accounts with the same one-line, column-divided rows as Upfront (shared `dashpOfficeOneLine` / `dashpOfficeOneLineHead`): Cust ID, Package, Contract, Source, Initial, Monthly, ACV, Sold, Service, Amount, Status. The old note under each account (reason, paid-invoice count) is now the row's hover text. Amount is blank where a tab has none (Archived). Display only.
+
+
+## 2026-12-17 — Pay run: pending accounts on Upfront; cancelled initials are cancelled
+(1) An unpaid sale whose FieldRoutes initial status is cancelled (e.g. acct 186996) is shown as **Cancelled** on the Archived tab (group Cancelled, status chip 'Initial cancelled') instead of 'Sold not started'. Display only: the stored `audit_status` is still 'pending' — if the sync should set it to cancelled itself, that is a business-logic change for Isaac to approve.
+(2) Upfront now lists sold-not-started accounts waiting on their first service ('Pending · waiting on initial service', FieldRoutes IDs) under each rep, above Held. The Pending accounts column = waiting + held; Pending revenue = sum of their contract revenue (`revenue_amount`). Archived still lists them too.
+
+
+## 2026-12-17 — Pay run: NSF/re-audit with a cancelled initial is cancelled
+`dashpOfficeCancelledBeforeService`: an unpaid sale whose FieldRoutes initial is cancelled and has no service yet is treated as Cancelled on the Pay run tabs even when its stored status is NSF or re-audit (acct 185996). It leaves Held and shows under Archived > Cancelled. Display only; stored `audit_status` is unchanged — changing it in the sync is a business-logic call for Isaac.
+
+
+## 2026-12-17 — NSF means an overdue invoice (display now, sync rule needs approval)
+Acct 186109 was NSF but had no overdue invoice: RevHawk shows one declined card attempt on Dec 11 followed by a reversal of the same amount the same day, and no open ticket balance. The sync's auto-NSF (`netlify/functions/revhawk-sync-background.js`, mirrored in `server/services/sync/functions/stageRules.js` `paidSinceDecision`) fires on ANY declined payment since the sale with no successful payment — it ignores reversals and invoices.
+**Done (display only, `dashp/office.js`):** an auto-NSF sale with no `crm_balance` and no `crm_days_past_due` now shows as pending (Upfront 'waiting on initial service' / Archived 'Sold not started', chip 'Pending · no overdue invoice'). Hand-set NSFs are untouched; stored `audit_status` is unchanged.
+**Proposed, NOT done (needs Isaac's approval, code-owner paths):** make the sync's NSF test look at invoices — NSF only when a ticket is past due with balance > 0 — and ignore declined attempts that have a matching reversal; then un-NSF existing auto-NSFs that fail the new test.
+
+**Update (Isaac approved: 'yes thats the rule'):** the sync rule is now changed in both copies — `netlify/functions/revhawk-sync-background.js` and `server/services/sync/functions/stageRules.js` (+ `jobs/staging.js` select adds `crm_days_past_due, crm_balance`). A sale goes NSF only when a non-reversed declined payment exists, nothing was paid since, AND the customer's `crm_days_past_due > 0` or `crm_balance > 0`. A declined attempt with an equal opposite-sign payment is ignored. An existing **auto** NSF (note 'Auto: NSF') with a known zero balance and zero days past due flips back to Pending on the next sync ('Auto: no overdue invoice — back to Pending'); hand-set NSFs are never touched. Tests added in `server/test/stage-rules.test.js`. Takes effect after the sync deploys (Netlify + server redeploy). The Pay run display override stays as a safety net until then. Review: code-owner paths `netlify/`, `server/`.
+
+
+## 2026-12-17 — Sales load reads every page (Pending backend count looked too low)
+The Pending backend tab showed 235 accounts where the import plan has ~745 sold on/after Oct 12 (515 building + 230 locked) and chargebacks showed 14 vs 21. Cause found in the loader: `core/data-loaders.js` read `sales` with one `select('*').order(sold_date desc)` request, which returns at most the API row cap (1,000 by default). The Pending Backend import took the table past that, so the app held only the newest ~1,000 rows and everything older vanished from Pending backend, Chargebacks, Sales history and the pay screens. `_fetchAllSalesRows()` now reads 1,000-row pages in a stable order until a short page comes back, at both load sites. Not verified against the live database from here (cannot reach it) — Isaac to confirm the tab counts after loading.
+Separate, by design: the Pay run screens only show sales sold on/after `SALES_FEED_START` (2026-10-12), so the ~1,565 imported accounts sold before that (999 locked, 448 pending, 118 chargebacks) are in the database but not on these tabs. If they should be, that window is a decision for Isaac.
+
+
+## 2026-12-17 — Pay run: totals poster and tiles are admin-only
+`dashpOfficeShowTotals()` (`dashp/office.js`): the Pays now poster + stage tiles (Office Staff) and the Backend tab's four tiles show only to admin roles (`isAdminRole`). Auditors and other roles see just the tables. Display only; the data they can load is unchanged.
+
+
+## 2026-12-17 — Pay run cards: Eligible upfront, Pending upfront, Pending backend, Eligible backend, Chargebacks
+Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becomes **Pending upfront** (estimated commission on accounts waiting on first service or held for audit = figures' `pending` + `held` estimates; the sub line counts those accounts from the same lists the table uses). 'Pays now' → **Eligible upfront**, 'Next backend run' → **Eligible backend**; Pending backend and Chargebacks unchanged. The dollar figure and the account count come from the two existing computations, so they can differ slightly at the edges.
+
+## 2026-12-17 — Outside audit fixes (Pay run)
+- **Pre-window accounts on backend tabs (per Isaac: "they should show cause those accounts are still pending a backend lock").** `dashpOfficeInFeed(s)` = sold on/after `SALES_FEED_START` OR already paid upfront with the backend not run. Used by the Pay run buckets, Pending backend and decided-backend lists, and the per-rep Pending backend figure. Unpaid sales before the window stay out; paid-this-period and upfront figures are unchanged.
+- **Double-pay guard (audit finding 1, per Isaac: "go ahead and fix your findings").** `confirmPayrollRun` re-reads the live `sales` rows and refuses the whole run if any account is already stamped; the stamp updates now carry `payroll_processed_at is null` / `backend_payroll_processed_at is null` and warn if fewer rows matched. A failed `pay_runs` snapshot now raises an error toast and an activity-log entry. No commission amount or rule changed.
+- Still open (needs Isaac's approval): moving stamp + snapshot into one database function; sync writing cancelled/NSF to stored status; unique key on pay_runs.
+
+## 2026-12-17 — Atomic payroll run (audit finding 1, per Isaac: "go ahead")
+- New `db/migrations/20261217_confirm_payroll_run.sql`: `public.confirm_payroll_run(...)` (admin-only, security definer) stamps upfront/backend/one-time/skipped sales and writes every rep's `pay_runs` snapshot in ONE transaction; it raises (so nothing is written) if any account was already paid.
+- `confirmPayrollRun` calls it first; if the function is not installed yet it falls back to the step-by-step path (which keeps the live re-check and guarded stamps from the earlier commit). Any other error aborts with nothing written.
+- No unique key on `pay_runs(rep, period, kind)`: a rep can legitimately have more than one run in a period, so double-pay is prevented by the guarded stamp inside the function instead. Corrects the audit doc's earlier suggestion.
+- No commission amount or rule changed. Isaac pastes the SQL into Supabase.

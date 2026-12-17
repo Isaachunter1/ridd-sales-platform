@@ -1859,7 +1859,7 @@ exports.handler = async (event) => {
         try {
           const _from = (/^\d{4}-\d{2}-\d{2}$/.test(String(AL2.auto_approve_from || '')) ? String(AL2.auto_approve_from) : '2026-10-12');
           const { data: pc, error: pe } = await selectAll(() => supabase.from('sales')
-            .select('id, customer_number, sold_date, audit_status, notes, queue_type, sale_kind, rep_id, payroll_processed_at, crm_paid_since_sale, crm_payment_checked_at')
+            .select('id, customer_number, sold_date, audit_status, notes, queue_type, sale_kind, rep_id, payroll_processed_at, crm_paid_since_sale, crm_payment_checked_at, crm_days_past_due, crm_balance')
             .gte('sold_date', _from).is('payroll_processed_at', null).in('audit_status', ['pending', 'nsf', 'serviced', 'below_minimums']));
           if (pe) throw new Error(pe.message);
           const RECHECK = 20 * 60000;   // unpaid-yet sales re-checked every 20 min (was 3h — per Isaac, Oct 15: as fast as we can)
@@ -1892,18 +1892,26 @@ QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_paymentID ORDER BY updatedAt
               const mine = (byCust.get(String(x.customer_number).replace(/[^0-9]/g, '')) || []).filter(t => String(t.d || '') >= day);
               const ok = mine.filter(isOk).map(t => t.d).sort();
               const paidSum = Math.round(mine.filter(isOk).reduce((a2, t) => a2 + (Number(t.amt) || 0), 0) * 100) / 100;
-              const dec = mine.filter(isDecl).map(t => t.d).sort();
+              // A declined attempt that was reversed (same amount, opposite sign) is not a failed payment (per Isaac, Dec 17 2026: acct 186109).
+              const _cents = (t) => Math.round((Number(t.amt) || 0) * 100);
+              const dec = mine.filter(isDecl).filter(t => !(_cents(t) !== 0 && mine.some(u => u !== t && _cents(u) === -_cents(t)))).map(t => t.d).sort();
+              // NSF = an invoice is overdue (per Isaac, Dec 17 2026): the customer's days past due or open balance, stamped on the sale by the live pull.
+              const _overdue = (Number(x.crm_days_past_due) > 0) || (Number(x.crm_balance) > 0);
+              const _overdueKnown = x.crm_days_past_due != null || x.crm_balance != null;
               const v = { paid: ok.length > 0, paidSum, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
               paidSince.set(x.id, v);
               const upd = { crm_paid_since_sale: v.paid ? true : (v.declinedAt ? false : null), crm_paid_at: v.paidAt, crm_declined_at: v.declinedAt, crm_payment_checked_at: stamp };
               const inScope = _autoApproveOn(x);
               const autoNsf = /Auto: NSF/.test(String(x.notes || ''));
-              if (inScope && x.audit_status === 'pending' && !v.paid && v.declinedAt) {
+              if (inScope && x.audit_status === 'pending' && !v.paid && v.declinedAt && _overdue) {
                 upd.audit_status = 'nsf'; upd.audited_at = stamp; nsfNow.add(x.id);
                 upd.notes = ((x.notes || '') + ' · Auto: NSF — card declined ' + v.declinedAt + ', no payment since the sale').trim();
               } else if (x.audit_status === 'nsf' && v.paid && (autoNsf || inScope)) {   // per Isaac: NSF flips back as soon as they pay
                 upd.audit_status = 'pending'; upd.audited_at = null;
                 upd.notes = ((x.notes || '') + ' · Auto: paid ' + v.paidAt + ' — back to Pending').trim();
+              } else if (x.audit_status === 'nsf' && autoNsf && !v.paid && _overdueKnown && !_overdue) {   // an auto-NSF with no overdue invoice was never an NSF
+                upd.audit_status = 'pending'; upd.audited_at = null;
+                upd.notes = ((x.notes || '') + ' · Auto: no overdue invoice — back to Pending').trim();
               }
               const { error: ue } = await supabase.from('sales').update(upd).eq('id', x.id);
               if (ue) throw new Error(ue.message);
