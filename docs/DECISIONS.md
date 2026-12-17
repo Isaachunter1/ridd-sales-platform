@@ -4605,3 +4605,6 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 ## 2026-12-17 — Why accounts cancelled: percents, not dollars (per Isaac)
 - Each reason row now leads with the rep's RATE (cancelled dollars for that reason / serviced dollars, one decimal) with the dollar amount second; the share-of-cancellations percent moves to the hover title.
 - The benchmark's "Average rep" is now the mean of the peer reps' rates instead of pooled dollars (a big rep no longer weights it). "Worse/better than X% of reps" was already a percentile of rates and is unchanged. Display only; no stored value or commission touched.
+
+## 2026-12-17 — Call audit bar shows before any call is logged (per Isaac)
+- Monthly review, Call Audits: the section pills (Introduction 5%, Investigation 20%, …) are gone; with no scored calls the same thin segmented bar shows empty grey, and each segment's hover gives its name and weight. Display only.

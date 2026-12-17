@@ -1072,9 +1072,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           ? (() => {
             // Once calls are logged: a thin bar, one segment per call section in the order of the call, coloured by its score
             // (per Isaac, Dec 17 2026, "option A"). Hover a segment for its name, weight and score. Before any call is
-            // logged the section pills stay, so the weights still show.
+            // logged the same bar shows empty grey (per Isaac, Dec 17 2026: "this should be a bar"); hover a segment for its weight.
             const secs = rub.call.map(sec => ({ sec, v: secAvg(sec), name: String(sec.label).replace(/\s*\(if necessary\)/i, '') }));
-            if (!secs.some(x => x.v != null)) return oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }));
             const colr = (v) => v == null ? 'var(--border)' : scorecardBand(v).color;   // the app's score colours (Dec 11): 100 platinum, 90+ green, 80s yellow, 70s orange, under 70 red
             const lg = (c, t) => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: { width: '8px', height: '8px', background: c, display: 'inline-block' } }), t);
             const mutedS = { color: 'var(--text-muted)' };
