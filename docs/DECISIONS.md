@@ -4445,3 +4445,4 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 ## 2026-12-17 — "Why accounts cancelled" on the rep player card (mockup option A)
 - New block under the stat tiles on the player card: the rep's attrition split by cancellation reason, ranked, dollars and share of what was lost (top 6 + "Other reasons"). Same accounts and dollars as the live Attrition tile (`_attrRevParts`), the card's date scope applies, hidden when the rep has no cancels. Reasons are grouped by the existing `_normCancelReason`.
 - Not built, awaiting Isaac: "Controllable" tags (which reasons are the rep's to fix), a Locked/frozen toggle, and whether the leaderboard row drill shows it (it does, since that opens this same card).
+- (later) The block sits directly under Power Hour on the player card, not under the stat tiles (per Isaac).

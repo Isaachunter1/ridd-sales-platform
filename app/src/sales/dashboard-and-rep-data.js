@@ -5201,10 +5201,10 @@ function openIndicatorRepCard(rep, allReps = []) {
       el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-2' }, ((CARD_SCOPE_PRESETS.find(p => p.id === cardScope) || {}).label || 'Stats')),
       statsGrid(),
       ...(cardRevMode === 'peak' ? [peakTable()] : []),   // (modal.append prints a bare null as the text "null")
-      ...(() => { const c = cancelReasonsBlock(); return c ? [c] : []; })(),
       (_calMode === 'calendar' ? sellDaysCalendarBlock() : dayHourHeatmapBlock()),
       trendsBlock(),
       powerHourBlock(),
+      ...(() => { const c = cancelReasonsBlock(); return c ? [c] : []; })(),   // under Power Hour (per Isaac, Dec 17 2026)
       // Full Subscription Mix table (same one as the Indicators page),
       // scoped to this rep's accounts in the current date scope.
       (scopedRep.sales && scopedRep.sales.length)
