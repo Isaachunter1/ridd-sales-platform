@@ -3941,7 +3941,7 @@ function openIndicatorRepCard(rep, allReps = []) {
         el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginBottom: '6px' } }, rev ? big(rev, true) : null, ...two.map((x, i) => big(x, two.length === 1))),
         ...scopedStats.filter(x => !used.has(x)).map(row)); }
     return el('div', { class: 'grid gap-2 sm:gap-3 mb-5 rep-stats-grid', 'data-tip-below': '1', style: (_wide && scopedStats.length === 11) ? { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' } : {} },
-      ...(_wide ? scopedStats : [...scopedStats.filter(x => x.key === 'revenue'), ...scopedStats.filter(x => x.key !== 'revenue')]).map(stat => {
+      ...[...scopedStats.filter(x => x.key === 'revenue'), ...scopedStats.filter(x => x.key !== 'revenue')].map(stat => {   // revenue first on desktop too (per Isaac, Dec 17 2026)
         // Not clickable any more (per Isaac, Oct 16): the Sales table under the card has every account and exports.
         return el('div', {
           class: 'rounded-lg border p-3 text-center',

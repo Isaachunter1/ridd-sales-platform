@@ -4459,3 +4459,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 - Isaac: "Peak revenue should be the revenue immediately after contracts are signed with sales reps. Things happen to accounts after the fact so we are trying to just take all the variables out. Then the only thing is to also attribute service fee revenue too."
 - Supersedes the Nov 23 rule that also kept the selling rep's own later changes. `computePeaks` now undoes every later change (office, tech and the rep's own), except a recurring-charge change of exactly +$4.87, which stays. Rep-ID matching (`sameRep`) is no longer used by the rule.
 - Needs: server redeploy (code-owner path `server/`), then the `peak-values` job to run (daily 9:40 UTC) before the file changes. App text changed to match; the Pay > Accounts "Peak revenue" tile (pay-accounts.js) is a separate definition and was not touched.
+
+## 2026-12-17 — Player card stat tiles: Revenue first on desktop too
+- Isaac: swap Total Revenue and Subscriptions so revenue shows first. Phones already led with revenue; the desktop grid now does the same (revenue, then the rest in their usual order).
