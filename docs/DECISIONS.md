@@ -4408,3 +4408,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 ## 2026-12-17 — Phone Leaderboard header; Sales Reps team/My pace day boxes
 - Phone Leaderboard: top row = title + All teams + stat dropdown; bottom row = Search rep + Pick (CSS only, `.lb-pick` class added).
 - Sales Reps "My pace" / team pace card now uses the Office Staff layout (`office: isOffice || dept === 'd2d'`), so its day boxes, week total box and $K formatting match the Office Staff pacer. Technicians unchanged.
+
+## 2026-12-17 — Pull-to-refresh no longer double-redraws
+- The pull gesture called `mountApp()` after `refreshIndicatorsFromCloud`, which already schedules its own remount when new data lands, so every pull redrew twice (Trends flash, then back to Indicators). Now: no explicit redraw unless a rep's sales refresh ran with no new indicators data; scroll position is restored after the redraw.

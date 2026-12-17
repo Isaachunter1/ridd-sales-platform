@@ -2670,11 +2670,15 @@ document.addEventListener('visibilitychange', () => {
     spinBubble();
     try {
       _indCloudCheckedAt = 0;                                         // bypass the 2-min throttle — this is an explicit gesture
+      const _stampBefore = state.indicatorsUploadedAt, _isRep = !!(state.profile && !isAdminRole(state.profile?.role)), _y = window.scrollY;
       await Promise.allSettled([
         (typeof refreshIndicatorsFromCloud === 'function') ? refreshIndicatorsFromCloud(true) : null,
         (typeof refreshSalesData === 'function' && state.profile && !isAdminRole(state.profile?.role)) ? refreshSalesData() : null,
       ]);
-      if (typeof mountApp === 'function') mountApp();
+      // One redraw at most (per Isaac, Dec 17 2026: the page flashed the Trends section, then jumped back to Indicators on every pull).
+      // New data already schedules its own remount inside refreshIndicatorsFromCloud, so a pull that brings nothing new draws nothing.
+      if (_isRep && state.indicatorsUploadedAt === _stampBefore && typeof mountApp === 'function') mountApp();
+      setTimeout(() => { try { window.scrollTo(0, _y); } catch (e) { /* ignore */ } }, 600);
     } catch (e) { console.warn('[ridd] pull-to-refresh failed', e); }
     finally {
       // keep the spinner visible ≥400ms so a 304 doesn't feel like a misfire
