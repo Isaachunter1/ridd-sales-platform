@@ -5045,51 +5045,10 @@ function openIndicatorRepCard(rep, allReps = []) {
     // of the card while the body scrolls, so any screenshot says who it is.
     // The modal is the scroll container, so sticky works here; the negative
     // margins let it span the card's padding edge to edge.
-    const _hdr = el('div', { class: 'flex flex-col mb-5', style: { position: 'sticky', top: 'calc(-1 * var(--pc-pt, 24px))', zIndex: 20, background: 'var(--card)', margin: 'calc(-1 * var(--pc-pt, 24px)) -24px 20px', padding: '0', borderBottom: '1px solid var(--border)' } },   // --pc-pt = the modal's real top padding, so no gap shows above the pinned header (per Isaac, Oct 18)
-      // Dark banner (per Isaac, Dec 17 2026, "do option c"): photo, name + tier, selling days and last sale in the scoped
-      // window, and the close button, all on charcoal; the Sales | Retention and date controls sit on their own bar below.
-      (() => {
-        const _days = new Set((scopedRep.sales || []).map(x => dateSoldToIso(x.dateSold)).filter(Boolean));
-        const _last = [..._days].sort().pop();
-        const _lastLabel = _last ? new Date(_last + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '\u2014';
-        const _cap = { fontSize: '9px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#BDB8A8', fontFamily: 'var(--font-mono, ui-monospace, Menlo, monospace)' };
-        const _stat = (lab, val) => el('div', {}, el('div', { style: _cap }, lab), el('div', { class: 'tabular-nums', style: { fontSize: '20px', fontWeight: '800', color: '#FBF4DA', lineHeight: '1.15' } }, val));
-        return el('div', { 'data-pc-band': '1', style: { background: '#323230', color: '#FBF4DA', display: 'flex', alignItems: 'center', gap: '14px', flexWrap: _hPh ? 'wrap' : 'nowrap', padding: 'calc(var(--pc-pt, 24px) - 8px) 24px 14px' } },
-          avatarNode((profileForRepName(rep.name) || {}).avatar_url || null, initials, 'w-16 h-16 text-lg'),
-          el('div', { style: { flex: '1 1 0', minWidth: '0' } },
-            el('div', { class: 'flex items-center gap-2 flex-wrap', style: { fontSize: '22px', fontWeight: '800', color: '#FBF4DA', lineHeight: '1.15' } },
-              rep.name,
-              tierMeta && el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5', style: { background: tierMeta.color, color: '#FFFFFF', borderRadius: '0' } }, tierMeta.label))),
-          el('div', { style: { display: 'flex', gap: '22px', marginRight: _hPh ? '0' : '14px', order: _hPh ? '3' : '0', flex: _hPh ? '1 1 100%' : '0 0 auto' } },
-            _stat('Selling days', fmt.int(_days.size)), _stat('Last sale', _lastLabel)),
-          el('button', { class: 'text-2xl leading-none transition', 'aria-label': 'Close', title: 'Close', style: { lineHeight: '1', color: '#FBF4DA', background: 'transparent', alignSelf: 'flex-start' }, onclick: () => overlay.remove() }, '\u00d7'));
-      })(),
-      // Sales | Retention on the left, Year to date + its date range on the right (per Isaac, Oct 18).
-      // Phone (per Isaac, Dec 12 2026): the switch takes its own full row and the date controls wrap under it, so the
-      // header no longer runs off the right edge on the Retention view.
-      el('div', { class: 'flex items-center justify-between gap-2 sm:gap-3', 'data-pc-controls': '1', style: { flexWrap: 'wrap', padding: '8px 24px', background: 'var(--card)' } },
-        // Sales ↔ Retention view toggle — Retention mirrors the Auditing
-        // player card (audits, serviced/active/cancelled revenue, attrition)
-        // computed from this rep's sales in the shared dataset, so reps can
-        // see it without the admin-only Reporting snapshot.
-        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: { borderColor: 'var(--border-2)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' } },   // all the header controls are 28px tall (per Isaac, Dec 17 2026)
-          ...[['sales', 'Sales'], ['retention', 'Retention']].map(([vid, lab]) => el('button', {
-            class: 'px-2.5 text-[11px] font-semibold transition',
-            style: Object.assign({ height: '100%', lineHeight: '26px' }, cardView === vid
-              ? { background: 'var(--accent)', color: 'var(--accent-text)' }
-              : { background: 'transparent', color: 'var(--text)' }),
-            onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } },
-          }, lab)),
-        ) : el('span', {}),
-        el('div', { 'data-pc-dates': '1', class: 'flex items-center gap-2 flex-wrap', style: { minWidth: '0', marginLeft: 'auto', justifyContent: 'flex-end' } },
-        // Scope dropdown — every stat / chart in the modal recomputes to
-        // this window. Anchored to the dataset's latest sale date so
-        // "Today" means the data's latest, not the system clock. The
-        // resolved date range shows as a subtle chip to the left so the
-        // dropdown + close button stay on a tidy single line.
-        // Opens DOWNWARD (per Isaac, Oct 15): a native <select> on macOS pops the list up around the chosen item,
-        // and Year to date is last — so this is a small menu that always drops below the button.
-        (() => {
+    // Option B (per Isaac, Dec 17 2026): light header. Photo, name + tier, one muted line (selling days, last sale), then
+    // Sales | Retention as underlined tabs on the header's bottom edge. The date controls sit top right on desktop and to
+    // the right of the tabs on phones. Selling days / last sale follow the card's date window.
+    const _scopeWrap = (() => {
           const cur = CARD_SCOPE_PRESETS.find(p => p.id === cardScope) || CARD_SCOPE_PRESETS[0];
           const panel = el('div', { class: 'card', style: { position: 'absolute', background: 'var(--card)', top: 'calc(100% + 4px)', right: '0', zIndex: '60', minWidth: '100%', padding: '4px', display: 'none', boxShadow: '0 8px 24px rgba(0,0,0,.14)' } },
             ...CARD_SCOPE_PRESETS.map(p => el('button', { type: 'button', class: 'w-full text-left rounded px-2.5 py-1.5 text-[11px] whitespace-nowrap transition hover:brightness-95',
@@ -5101,16 +5060,37 @@ function openIndicatorRepCard(rep, allReps = []) {
             cur.label, el('span', { style: { fontSize: '9px', color: 'var(--text-muted)' } }, '\u25BE'));
           const wrap = el('span', { 'data-pc-scope': '1', style: { position: 'relative', display: 'inline-block' } }, btn, panel);
           return wrap;
-        })(),
-        scopeRangeLabel && el('span', { 'data-pc-range': '1',
-          class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 rounded inline-flex items-center',
-          style: { background: 'var(--card-2)', border: '1px solid var(--border)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
-        }, scopeRangeLabel),
-        // Retention "as of" (per Isaac, Nov 17): replay the card to a past date. Blank = today.
-        cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Audit and aging are as of today.' },
+        })();
+    const _rangeChip = scopeRangeLabel && el('span', { 'data-pc-range': '1',
+      class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 rounded inline-flex items-center',
+      style: { background: 'var(--card-2)', border: '1px solid var(--border)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
+    }, scopeRangeLabel);
+    const _asOf = cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Audit and aging are as of today.' },
           'as of', el('input', { type: 'date', value: retAsOf, max: new Date().toISOString().slice(0, 10), class: 'rounded border px-1 py-0.5 text-[10px] tabular-nums', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-            onchange: (e) => { retAsOf = e.target.value || ''; retDrill = null; renderBody(); } })) : null,
-      )),
+            onchange: (e) => { retAsOf = e.target.value || ''; retDrill = null; renderBody(); } })) : null;
+    const _days = new Set((scopedRep.sales || []).map(x => dateSoldToIso(x.dateSold)).filter(Boolean));
+    const _lastIso = [..._days].sort().pop();
+    const _lastLabel = _lastIso ? new Date(_lastIso + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '\u2014';
+    const _closeBtn = el('button', { class: 'text-2xl leading-none text-muted- hover:text-default transition', 'aria-label': 'Close', title: 'Close', style: { lineHeight: '1', alignSelf: 'flex-start' }, onclick: () => overlay.remove() }, '\u00d7');
+    const _tab = (vid, lab) => el('button', { type: 'button', 'data-pc-tab': vid,
+      style: { padding: '8px 2px', marginRight: '18px', marginBottom: '-1px', fontSize: '13px', fontWeight: '600', background: 'transparent', cursor: 'pointer',
+        color: cardView === vid ? 'var(--text)' : 'var(--text-muted)', borderBottom: '2px solid ' + (cardView === vid ? 'var(--accent)' : 'transparent') },
+      onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } } }, lab);
+    const _hdr = el('div', { class: 'flex flex-col mb-5', style: { position: 'sticky', top: 'calc(-1 * var(--pc-pt, 24px))', zIndex: 20, background: 'var(--card)', margin: 'calc(-1 * var(--pc-pt, 24px)) -24px 20px', padding: '0', borderBottom: '1px solid var(--border)' } },   // --pc-pt = the modal's real top padding, so no gap shows above the pinned header (per Isaac, Oct 18)
+      el('div', { 'data-pc-band': '1', style: { display: 'flex', alignItems: 'flex-start', gap: '14px', padding: 'calc(var(--pc-pt, 24px) - 8px) 24px ' + (fullAccess ? '0' : '12px') } },
+        avatarNode((profileForRepName(rep.name) || {}).avatar_url || null, initials, _hPh ? 'w-11 h-11 text-sm' : 'w-14 h-14 text-base'),
+        el('div', { style: { flex: '1 1 0', minWidth: '0' } },
+          el('div', { class: 'font-bold flex items-center gap-2 flex-wrap', style: { fontSize: _hPh ? '17px' : '20px', lineHeight: '1.2' } },
+            rep.name,
+            tierMeta && el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: tierMeta.color + '22', color: tierMeta.color } }, tierMeta.label)),
+          el('div', { class: 'tabular-nums', style: { fontSize: _hPh ? '11px' : '12px', color: 'var(--text-muted)', marginTop: '3px', fontFamily: 'var(--font-mono, ui-monospace, Menlo, monospace)' } },
+            el('b', { style: { color: 'var(--text)' } }, fmt.int(_days.size)), _hPh ? ' days' : ' selling days', ' \u00b7 ', _hPh ? 'last ' : 'last sale ', el('b', { style: { color: 'var(--text)' } }, _lastLabel))),
+        // Desktop: the date controls sit here; phones put them on the tab row below (or here when there are no tabs).
+        (!_hPh || !fullAccess) ? el('div', { 'data-pc-dates': '1', class: 'flex items-center gap-2', style: { flexShrink: '0', alignSelf: 'flex-start' } }, _scopeWrap, !_hPh ? _rangeChip : null) : null,
+        _closeBtn),
+      fullAccess ? el('div', { 'data-pc-controls': '1', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '6px 24px 0' } },
+        el('div', { style: { display: 'flex' } }, _tab('sales', 'Sales'), _tab('retention', 'Retention')),
+        el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingBottom: '4px' } }, _hPh ? _scopeWrap : null, _hPh ? _rangeChip : null, _asOf)) : (_asOf ? el('div', { style: { padding: '0 24px 8px' } }, _asOf) : null),
     );
     return _hdr;
   }

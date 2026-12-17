@@ -4634,3 +4634,6 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 
 ## 2026-12-17 — Why accounts cancelled hover: last line dropped (per Isaac)
 - The hover box on a reason's strip shows only You / Average rep / Most reps (middle half); the "Percent of serviced dollars lost…" line is gone. Display only.
+
+## 2026-12-17 — Player card header: option B (tabs on the bottom edge)
+Per Isaac, replaces the dark charcoal band. Light header: photo, name + tier chip, one muted mono line (selling days · last sale). Sales | Retention are underlined tabs on the header's bottom border (orange underline when active); date scope dropdown + range chip top right on desktop, on the tab row on phones; Retention "as of" date sits on the tab row. Team/office/rank still not shown. Display only, no calculation changes.
