@@ -400,6 +400,32 @@ function mkpPlanChannels(year) { const P = mkpPlan(year); if (!P) return []; ret
 
 // Plan against actuals for the year so far, by channel — shown on the Dashboard as Channel metrics → Year to date
 // (per Isaac, Nov 25: plan vs actual in one place). Null when the year has no plan or has not started.
+// Channel metrics on the Media Plan (per Isaac, Dec 17 2026: "make a SECOND table exactly how you would do it" so it can be compared
+// with the calendar, after which the Dashboard's channel table was dropped). It is the table the Dashboard had: a period picker
+// (Year to date, or any month so far), Leads, Projected and Actual spend, New sales, New revenue, ACV, Plaibook close rate, ROAS
+// against the plan's target, Cost per job, Marketing CAC %, the agency rows under each channel (with the sales CSV) and, for admins,
+// the QuickBooks reconciliation strip. Same cells as the Marketing tab (mklMonth / mklRange), so nothing is recalculated here.
+function mkpChannelMetricsCard(year) {
+  year = Number(year);
+  if (typeof mkxProviderPulseCard !== 'function' || typeof mklMonth !== 'function') return null;
+  const now = new Date(), cy = now.getFullYear(), last = year < cy ? 11 : year > cy ? -1 : now.getMonth();
+  if (last < 0) return null;
+  const ymOf = (i) => year + '-' + String(i + 1).padStart(2, '0');
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const per = String(state._mkpCmPer || 'ytd'), isMonth = /^\d{4}-\d{2}$/.test(per) && Number(per.slice(0, 4)) === year && Number(per.slice(5, 7)) - 1 <= last;
+  let card = null;
+  try {
+    if (isMonth) card = mkxProviderPulseCard(per);
+    else if (typeof mklRange === 'function') card = mkxProviderPulseCard(ymOf(last), mklRange(year, last, 0), 'Jan\u2013' + MON[last].slice(0, 3) + ' ' + year);
+  } catch (e) { card = null; }
+  if (!card) return null;
+  const opts = [['ytd', 'Year to date']]; for (let i = last; i >= 0; i--) opts.push([ymOf(i), MON[i] + ' ' + year]);
+  const sel = el('select', { 'data-mkp-cmper': '1', 'aria-label': 'Period', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: '30px', boxSizing: 'border-box' },
+    onchange: (e) => { state._mkpCmPer = e.target.value; mountApp(); } }, ...opts.map(([k, l]) => el('option', { value: k, selected: (isMonth ? per : 'ytd') === k }, l)));
+  try { const head = card.firstElementChild; head.classList.remove('items-baseline'); head.classList.add('flex', 'items-center', 'gap-3', 'flex-wrap'); head.append(el('span', { class: 'ml-auto' }), sel); } catch (e) { /* no picker */ }
+  card.dataset.arrangeId = 'mkp-cm';
+  return card;
+}
 function mkpProgressCard(year) {
   year = Number(year);
   const P = mkpPlan(year); if (!P || typeof mklMonth !== 'function') return null;
@@ -1882,6 +1908,7 @@ function mktgPlanView() {
       canEdit ? el('button', { type: 'button', 'data-mkp-levedit': '1', 'aria-expanded': String(phLevOpen), style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)', flexShrink: '0', minHeight: '28px' }, onclick: () => { state._mkpPhLevers = !phLevOpen; mountApp(); } }, phLevOpen ? 'Done' : 'Edit ▸') : null);
     if (lr) { lr.parentNode.insertBefore(line, lr); if (!phLevOpen) lr.remove(); } } catch (e) { /* levers stay as they are */ } }
   const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
-  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, PH || PHP ? pulse : null /* desktop: the Pulse figures are the tiles above the calendar (per Isaac, Dec 16 2026) */, phShow, levers, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, budgets);
+  const _safeCm = () => { try { return mkpChannelMetricsCard(year); } catch (e) { return null; } };
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, PH || PHP ? pulse : null /* desktop: the Pulse figures are the tiles above the calendar (per Isaac, Dec 16 2026) */, phShow, levers, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, _safeCm(), budgets);
 
 }

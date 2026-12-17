@@ -6580,8 +6580,8 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
   // Phone (per Isaac, Oct 16): title, the Subscriptions / Offices switch and the metric dropdown share ONE row —
   // the controls tighten up so they fit beside the title.
   if (narrow) {
-    if (opts.headerExtra && opts.headerExtra.querySelectorAll) opts.headerExtra.querySelectorAll('button').forEach(b => { b.style.fontSize = '10px'; b.style.padding = '4px 6px'; });
-    if (mobileSel) { mobileSel.style.fontSize = '10px'; mobileSel.style.padding = '3px 18px 3px 6px'; mobileSel.style.maxWidth = '92px'; }
+    if (opts.headerExtra && opts.headerExtra.querySelectorAll) opts.headerExtra.querySelectorAll('button').forEach(b => { b.style.fontSize = '10px'; b.style.padding = '4px 5px'; });   // a touch tighter so the metric box gets the room (per Isaac, Dec 17 2026)
+    if (mobileSel) { mobileSel.style.fontSize = '10px'; mobileSel.style.padding = '3px 20px 3px 6px'; mobileSel.style.width = 'auto'; mobileSel.style.minWidth = '112px'; mobileSel.style.flexShrink = '0'; }   // wide enough for "Total Revenue" (was capped at 92px and cut off)
   }
   return el('div', { class: 'card p-5' },
       el('div', { class: 'flex items-center justify-between mb-4 gap-2', style: narrow ? { flexWrap: 'nowrap' } : { flexWrap: 'wrap', gap: '12px' } },

@@ -535,9 +535,9 @@ function mkxPick(opts, cur, set, tip) {
 // By office & channel / By month / By rep) and a rows picker (channels / offices / months / reps). Now one list: the
 // four row choices, then the two cross tables. Every table that was reachable still is.
 function mkxTableSwitch(cur) {
-  const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'ch';
+  const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'br';
   const val = cur === 'oc' ? 'oc' : cur === 'month' ? 'trend' : by;
-  return mkxPick([['ch', 'By channel'], ['br', 'By office'], ['month', 'By month'], ['rep', 'By rep'], ['oc', 'Office × channel'], ['trend', 'Trend by month']], val, (k) => {
+  return mkxPick([['br', 'By office'], ['month', 'By month'], ['rep', 'By rep'], ['oc', 'Office × channel'], ['trend', 'Trend by month']], val, (k) => {
     if (k === 'oc') state._mkxTblView = 'oc';
     else if (k === 'trend') state._mkxTblView = 'month';
     else { state._mkxTblView = 'sum'; state._mkxSumBy = k; } }, 'Which table to show');
@@ -550,7 +550,7 @@ function mkxTableSwitch(cur) {
 // (mklMonth); reps carry no spend or leads, so they show sales, revenue, wages, incentives and cost per job.
 function mkxSummaryCard(ym, cur, RNG) {
   if (typeof mklMonth !== 'function' || !cur) return null;
-  const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'ch';
+  const by = ['br', 'month', 'rep'].includes(state._mkxSumBy) ? state._mkxSumBy : 'br';
   const viewSel = mkxTableSwitch('sum');
   let _sPhone = false; try { _sPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _sPhone = false; }
   // Desktop keeps the fuller Channel metrics table for channels; a phone gets the ranked list below for every kind of row.
