@@ -241,10 +241,22 @@ function dashpOfficeBuckets() {
 // an amount and a status control on the right. o = { amount, amountSub, sub, status, tone }.
 // One line per account, the same on every Pay run tab (per Isaac, Dec 17 2026): Cust ID, Package, Contract, Source, Initial, Monthly, ACV, Sold,
 // Service, Amount, Status, with a thin line between columns. IDs only. Cust ID opens the commission breakdown.
-const DASHP_OL = '76px minmax(110px,1.4fr) 58px minmax(80px,1fr) 78px 78px 88px 64px 72px 96px 150px';
+const DASHP_OL = '76px minmax(110px,1.4fr) 58px minmax(80px,1fr) 78px 78px 88px 64px 72px 92px 96px 150px';
+// The audit column on every Pay run tab (per Isaac, Dec 17 2026): Passed audit / Failed audit / No audit yet, from the audit flag
+// on the FieldRoutes customer card (crm_audit). It does not apply to add-ons, renewals or Sentricon accounts (the same exemption
+// the Passed Audit pay tier uses, passedAuditExempt), which show a dash. Display only.
+function dashpOfficeAuditText(x) {
+  if (!x) return '\u2014';
+  const exempt = typeof passedAuditExempt === 'function' ? passedAuditExempt(x) : (x.sale_kind === 'upsell');
+  if (exempt) return el('span', { style: { color: 'var(--text-subtle)' }, title: 'Add-ons, renewals and Sentricon accounts are not audited' }, '\u2014');
+  const v = x.crm_audit;
+  if (v === 'passed') return el('span', { class: 'font-semibold', style: { color: '#2E4A2B' }, title: 'Passed Audit flag on the customer card in FieldRoutes' }, 'Passed audit');
+  if (v === 'failed') return el('span', { class: 'font-semibold', style: { color: '#9A3A15' }, title: 'Failed Audit flag on the customer card in FieldRoutes' }, 'Failed audit');
+  return el('span', { style: { color: 'var(--text-muted)' }, title: 'No audit flag on the customer card yet' }, 'No audit');
+}
 function dashpOfficeOneLineHead() {
   return el('div', { style: { display: 'grid', gridTemplateColumns: DASHP_OL, gap: '8px', padding: '10px 0 6px 16px' } },
-    ...[['Cust ID'], ['Package'], ['Contract', 1], ['Source'], ['Initial', 1], ['Monthly', 1], ['ACV', 1], ['Sold', 1], ['Service', 1], ['Amount', 1], ['Status']].map(([t, rr], ix) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (rr ? 'text-right' : ''), style: { color: 'var(--text-subtle)', paddingLeft: ix ? '8px' : '0' } }, t)));
+    ...[['Cust ID'], ['Package'], ['Contract', 1], ['Source'], ['Initial', 1], ['Monthly', 1], ['ACV', 1], ['Sold', 1], ['Service', 1], ['Audit'], ['Amount', 1], ['Status']].map(([t, rr], ix) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (rr ? 'text-right' : ''), style: { color: 'var(--text-subtle)', paddingLeft: ix ? '8px' : '0' } }, t)));
 }
 function dashpOfficeOneLine(x, o) {
   o = o || {};
@@ -268,6 +280,7 @@ function dashpOfficeOneLine(x, o) {
     cell(cur(sx.revenue_amount != null ? sx.revenue_amount : (l && l.revenue)), { r: true, mono: true }),
     cell(dt((l && l.sold_date) || sx.sold_date), { r: true }),
     cell(sx.crm_serviced_at ? dt(sx.crm_serviced_at) : '\u2014', { r: true }),
+    cell(dashpOfficeAuditText(x)),
     cell(o.amount != null ? m2(o.amount) : '\u2014', { r: true, mono: true, bold: true, color: Number(o.amount) < 0 ? '#9A3A15' : null }),
     cell(o.status || null));
 }
@@ -299,7 +312,7 @@ function dashpOfficeRepList(S, key, list, cfg) {
       el('div', { class: 'tabular-nums text-right font-semibold', style: MONO }, cfg.amount ? m2(r.total) : '\u2014'),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
-    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1050px' } },
+    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1150px' } },
       dashpOfficeOneLineHead(),
       ...parts.flatMap(([g, L]) => [dashpOfficeGroupHead(g, L.length, cfg.amount ? L.reduce((a, x) => a + (Number(cfg.amount(x)) || 0), 0) : null),
         ...L.slice().sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || ''))).slice(0, 200).map(x => dashpOfficeTwoLine(x, { amount: cfg.amount ? cfg.amount(x) : null, amountSub: cfg.amountSub ? cfg.amountSub(x) : '', sub: cfg.sub(x), status: cfg.status(x), tone: cfg.tone ? cfg.tone(x) : null, backend: cfg.backend }))]))));
@@ -461,7 +474,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
         el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, 'not in the run until fixed \u2014 change the status when it is sorted')),
       ...myHeld.map(x => oneLine(x, null, heldWhy(x) + ' \u00b7 sold ' + dt(x.sold_date)))] : [];
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
-      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1050px' } },
+      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1150px' } },
         ...(sections.length || heldRows.length || waitRows.length ? [olHead, ...sections, ...waitRows, ...heldRows] : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
       );   // no "Open full pay stub" link (per Isaac, Dec 17 2026): everything is in the expanded rep
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
@@ -623,7 +636,7 @@ function dashpOfficeBackend(S) {
       [bBal, 'Open balance', '#FBDCCF', '#7A2E12', 'watch \u2014 not earning invoices until it is paid', (x) => ({ amount: amt(x), amountSub: 'when it locks', tone: '#7A2E12', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 open balance ' + m2(bal(x)) + ' \u00b7 ' + soldOn(x) })],
       [bRest, 'Building toward lock', '#EFEBDA', '#323230', 'earning paid invoices', (x) => ({ amount: amt(x), amountSub: 'when it locks', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + left(x) + ' more \u00b7 ' + soldOn(x) })],
       [r.adds, 'Add-ons \u00b7 stay active', '#EFEBDA', '#323230', 'no backend \u2014 it only has to stay on the account', (x) => ({ amount: null, amountSub: '', tone: addState(x) === 'dropped' ? '#7A2E12' : null, sub: (addState(x) === 'dropped' ? 'Dropped off the account' : 'Still on the account') + ' \u00b7 ' + soldOn(x) })]];
-    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1050px' } },
+    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1150px' } },
       dashpOfficeOneLineHead(),
       ...blocks.filter(b => b[0].length).flatMap(b => [GH(b[1], b[2], b[3], b[4], b[0]), ...mkRows(b[0], b[5])]))));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
