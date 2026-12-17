@@ -10479,6 +10479,13 @@ function _landingTiles(tile, m) {
     tile('Auto Pay %', (m.apay * 100).toFixed(1) + '%', apayOn, apayOn.length + ' of ' + m.count + ' on autopay'),
     tile('Attrition', m.attrPct == null ? '\u2014' : (m.attrPct * 100).toFixed(1) + '%', attrRows.cancelled, 'cancelled \u00f7 serviced by contract value, incl. 3-day ROR + one-time \u00b7 ' + attrRows.cancelled.length + ' of ' + attrRows.serviced.length + ' serviced'),
     tile('Cancels', String(m.cancels), cxl, 'counted cancels (excluded reasons removed)'),
+    // Sales Reps only (per Isaac, Dec 17 2026): the frozen read beside the live YTD number above. Office Staff have YTD only.
+    ...(state.indicatorDept === 'd2d' && typeof _attrRevPartsFrozen === 'function' ? [(() => {
+      let sv = 0, cx = 0, n = 0; const lost = [];
+      for (const x of (m.all || m.ytd || [])) { const f = _attrRevPartsFrozen(x); if (!f.frozen) continue; sv += f.serv; cx += f.cxl; n++; if (f.cxl > 0) lost.push(x); }
+      return tile('Locked Attrition', sv > 0 ? (cx / sv * 100).toFixed(1) + '%' : '\u2014', lost,
+        'frozen at Aug 31 (sales Jan 1 \u2013 Aug 31) and Jan 31 (the whole year, the official lock) \u00b7 a cancel after a freeze no longer counts \u00b7 ' + lost.length + ' of ' + n + ' frozen accounts lost');
+    })()] : []),
   ];
 }
 function _landingAttritionRows(rows) {
@@ -10639,7 +10646,7 @@ function repLandingPlayerCard(opts) {
           // The window label (Today / the date range) sits under the link (per Isaac, Oct 18).
           el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)' } }, W.label))),
       el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))' } },
-        ..._landingTiles(tile, { ytd, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels }),
+        ..._landingTiles(tile, { ytd, all, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels }),
       ),
     );
   } catch (e) { console.warn('[ridd] rep landing card failed', e); return null; }
@@ -10695,7 +10702,7 @@ function teamLandingPlayerCards(opts) {
             i === 0 ? _hdrExtra : null,
             el('span', { class: 'text-[11px] font-bold shrink-0', style: { color: 'var(--accent)' } }, 'Team card →'))),
         el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))' } },
-          ..._landingTiles(tile, { ytd, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels })));
+          ..._landingTiles(tile, { ytd, all, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels })));
     });
   } catch (e) { console.warn('[ridd] team landing card failed', e); return []; }
 }

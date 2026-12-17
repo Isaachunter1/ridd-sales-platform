@@ -2353,14 +2353,14 @@ function _attrRevIsAct(x) { return (x.status || '').toLowerCase() === 'active' |
 function _attrRevIsOTS(x) { return _indIsOneTimeSale(x); }
 // Returns { serv, cxl } contract-value contributions of ONE sale to the
 // attrition fraction (zeros when the sale doesn't count).
-// ATTRITION FREEZE POINTS (per Isaac, Dec 17 2026): "one on the last day of August every year, that's the end of the
-// summer block; then the last day of January is the official lock date."
-//   Aug 31 of year Y freezes every sale sold Jan 1 – Aug 31 of Y (the provisional number);
+// ATTRITION FREEZE POINTS, Sales Reps only (per Isaac, Dec 17 2026): "one on the last day of August every year, the end of
+// the summer block; then the last day of January is the official lock date." Office Staff stay on plain YTD attrition, and
+// Sales Reps keep the live YTD number too: `_attrRevParts` below is unchanged and live. The frozen read is separate.
+//   Aug 31 of year Y freezes every sale sold Jan 1 - Aug 31 of Y (the provisional number);
 //   Jan 31 of year Y+1 freezes every sale sold in Y (the official number, which replaces the August one).
 // Once a sale's freeze point has passed, a cancel dated AFTER it no longer counts against it (the sale still counts as
-// serviced), so a rep's attrition for that block stops slipping. Before its first freeze point a sale is live, as before.
-// Limit: the dollar value is still the subscription's value today (an upgrade or downgrade after the freeze is not
-// rolled back; that needs a stored snapshot).
+// serviced). Before its first freeze point a sale has no frozen number. Limit: the dollar value is the subscription's
+// value today (an upgrade or downgrade after the freeze is not rolled back; that needs a stored snapshot).
 function attrFreezeDate(sold, today) {
   if (!sold || isNaN(sold)) return null;
   const t = today || new Date(), y = sold.getFullYear();
@@ -2374,12 +2374,17 @@ function _attrRevParts(x) {
   if (!x || !_attrRevIsSvc(x)) return { serv: 0, cxl: 0 };
   if ((_is3DayROR(x) && !_isSoldNotStarted(x)) || _attrRevIsOTS(x)) return { serv: 0, cxl: 0 };
   const cv = Number(x.contractValue) || 0;
-  let cxl = !!x.cancelDate && !_attrRevIsAct(x);
-  if (cxl) {
-    const fz = attrFreezeDate(_parseSlashDate(x.dateSold)), cd = _parseSlashDate(x.cancelDate);
-    if (fz && cd && cd > fz) cxl = false;   // cancelled after the freeze point: not counted against this block
-  }
+  const cxl = !!x.cancelDate && !_attrRevIsAct(x);
   return { serv: cv, cxl: cxl ? cv : 0 };
+}
+// The frozen read of one sale: { serv, cxl, frozen } where frozen = its freeze point has passed (otherwise zeros).
+function _attrRevPartsFrozen(x, today) {
+  const p = _attrRevParts(x);
+  if (!(p.serv > 0)) return { serv: 0, cxl: 0, frozen: false };
+  const fz = attrFreezeDate(_parseSlashDate(x.dateSold), today);
+  if (!fz) return { serv: 0, cxl: 0, frozen: false };
+  const cd = p.cxl > 0 ? _parseSlashDate(x.cancelDate) : null;
+  return { serv: p.serv, cxl: (p.cxl > 0 && !(cd && cd > fz)) ? p.cxl : 0, frozen: true };
 }
 function _repCancelCounts(s) {
   if (!s) return false;
