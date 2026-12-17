@@ -88,3 +88,15 @@ test('one-time services pay half the rep\'s upfront rate', () => {
   assert.strictEqual(api.getCommissionRate('std', Object.assign({ audit_status: 'below_minimums' }, ots)), 0.0175);
   assert.strictEqual(api.getCommissionRate('std', { contract_months: 12, crm_subscription: 'Pest 4' }), 0.07);
 });
+
+// Backend term (per Isaac, Dec 17 2026): the backend % follows the term the account locks on.
+test('backend: 12 months pays 0%, 18 months 2%, 24 months 3% of the base plan', () => {
+  assert.equal(api.getBackendAmount({ contract_months: 12, revenue_amount: 1000 }), 0);
+  assert.equal(api.getBackendAmount({ contract_months: 18, revenue_amount: 1000 }), 20);
+  assert.equal(api.getBackendAmount({ contract_months: 24, revenue_amount: 1000 }), 30);
+});
+test('backend: a 24-month sale downgraded to 12 or 18 pays on the shorter term', () => {
+  assert.equal(api.getBackendAmount({ contract_months: 24, backend_months: 12, revenue_amount: 1000 }), 0);
+  assert.equal(api.getBackendAmount({ contract_months: 24, backend_months: 18, revenue_amount: 1000 }), 20);
+  assert.equal(api.getBackendAmount({ contract_months: 24, backend_months: null, revenue_amount: 1000 }), 30);
+});

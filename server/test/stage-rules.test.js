@@ -147,3 +147,38 @@ test('Sales Rep (D2D) sale keeps its old rule — the Passed Audit change is Off
   const u = decideStage(sale({ queue_type: 'd2d' }), row({ contract_state: 'signed' }), ctx({ _autoApproveOn: () => true }));
   assert.equal(u.audit_status, 'serviced');
 });
+
+// Backend term follows FieldRoutes while an Office Staff account waits on its lock (per Isaac, Dec 17 2026).
+const pend = (o, r) => decideStage(paidSale({ contract_months: 24, backend_months: null, ...o }), row(r), ctx({ paidBySale: new Map([['s1', 1]]) }));
+test('backend term: a 24-month sale cut to 12 months is paid backend on 12', () => {
+  assert.equal(pend({}, { agreement_length: 12 }).backend_months, 12);
+});
+test('backend term: 24 months cut to 18 pays on 18', () => {
+  assert.equal(pend({}, { agreement_length: 18 }).backend_months, 18);
+});
+test('backend term: same term as sold writes nothing', () => {
+  assert.equal('backend_months' in pend({}, { agreement_length: 24 }), false);
+});
+test('backend term: a downgrade that is undone goes back to the sold term', () => {
+  assert.equal(pend({ backend_months: 12 }, { agreement_length: 24 }).backend_months, null);
+});
+test('backend term: a longer term than sold is not paid, it is noted for audit', () => {
+  const u = pend({ contract_months: 12 }, { agreement_length: 24 });
+  assert.equal('backend_months' in u, false);
+  assert.match(u.notes, /FieldRoutes term is now 24 mo \(sold as 12 mo\)/);
+  assert.equal(pend({ contract_months: 12, notes: u.notes }, { agreement_length: 24 }).notes, undefined);   // not noted twice
+});
+test('backend term: a locked, charged-back or paid-backend account is never touched', () => {
+  assert.equal('backend_months' in pend({ lock_status: 'lock' }, { agreement_length: 12 }), false);
+  assert.equal('backend_months' in pend({ backend_payroll_processed_at: '2026-11-30T00:00:00Z' }, { agreement_length: 12 }), false);
+});
+test('backend term: an account that locks this run is stamped with the term it locks on', () => {
+  const u = decideStage(paidSale({ contract_months: 24, backend_months: null }), row({ agreement_length: 12 }), ctx({ paidBySale: new Map([['s1', 4]]) }));
+  assert.equal(u.lock_status, 'lock'); assert.equal(u.backend_months, 12);
+});
+test('backend term: nothing is written before the column exists, and add-ons and renewals are skipped', () => {
+  const s = paidSale({ contract_months: 24 }); delete s.backend_months;
+  assert.equal('backend_months' in decideStage(s, row({ agreement_length: 12 }), ctx()), false);
+  assert.equal('backend_months' in pend({ sale_kind: 'upsell' }, { agreement_length: 12 }), false);
+  assert.equal('backend_months' in pend({}, { agreement_length: 12, subscription_source: 'Renewal - Loyalty' }), false);
+});
