@@ -4569,3 +4569,9 @@ Archived, Chargebacks, Sales history and Pending backend (`dashp/office.js`) now
 
 ## 2026-12-17 — Pay run: NSF/re-audit with a cancelled initial is cancelled
 `dashpOfficeCancelledBeforeService`: an unpaid sale whose FieldRoutes initial is cancelled and has no service yet is treated as Cancelled on the Pay run tabs even when its stored status is NSF or re-audit (acct 185996). It leaves Held and shows under Archived > Cancelled. Display only; stored `audit_status` is unchanged — changing it in the sync is a business-logic call for Isaac.
+
+
+## 2026-12-17 — NSF means an overdue invoice (display now, sync rule needs approval)
+Acct 186109 was NSF but had no overdue invoice: RevHawk shows one declined card attempt on Dec 11 followed by a reversal of the same amount the same day, and no open ticket balance. The sync's auto-NSF (`netlify/functions/revhawk-sync-background.js`, mirrored in `server/services/sync/functions/stageRules.js` `paidSinceDecision`) fires on ANY declined payment since the sale with no successful payment — it ignores reversals and invoices.
+**Done (display only, `dashp/office.js`):** an auto-NSF sale with no `crm_balance` and no `crm_days_past_due` now shows as pending (Upfront 'waiting on initial service' / Archived 'Sold not started', chip 'Pending · no overdue invoice'). Hand-set NSFs are untouched; stored `audit_status` is unchanged.
+**Proposed, NOT done (needs Isaac's approval, code-owner paths):** make the sync's NSF test look at invoices — NSF only when a ticket is past due with balance > 0 — and ignore declined attempts that have a matching reversal; then un-NSF existing auto-NSFs that fail the new test.
