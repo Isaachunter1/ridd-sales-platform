@@ -14,6 +14,10 @@
 // and a card nobody scrolls to (or has hidden) costs nothing. The placeholder
 // keeps the card's last height so the page doesn't jump.
 const _indLazyH = new Map();
+// What the page arranger (shell/arrange.js) calls each card, remembered per lazy key, so a placeholder is ranked under the
+// same name as the card it becomes and takes its saved place on the FIRST pass (Dec 17 2026: Trends drew above the
+// Indicators table, then jumped below the Leaderboard when the saved order landed 600ms later).
+const _indLazyId = new Map();
 // Compact tables (per Isaac, Nov 5 — a rep's foldable / iPad showed the 1,300px desktop leaderboard squeezed into
 // 740px): the leaderboard's stacked rep cards and the Sales Mix single-metric picker, built for phones, are also the
 // right read on anything narrower than a laptop. Phone-only tweaks (button padding, the lb-head rows) stay at 640.
@@ -21,7 +25,7 @@ function indCompactTables() { try { return window.matchMedia('(max-width: 1023px
 function indLazy(key, build, attrs, estHeight) {
   // Edit mode decorates real sections, and old browsers have no observer: build now.
   if (state._editMode || typeof IntersectionObserver !== 'function' || (window._indSyncLazy && window._indSyncLazy.has(key))) { try { const n0 = build(); if (n0 && n0.setAttribute) n0.setAttribute('data-lazykey', key); return n0; } catch (e) { console.warn('[ridd] section failed', key, e); return null; } }
-  const ph = el('div', Object.assign({ class: 'card', 'data-lazy': key, 'data-lazykey': key,
+  const ph = el('div', Object.assign({ class: 'card', 'data-lazy': key, 'data-lazykey': key, 'data-arrange-id': _indLazyId.get(key) || undefined,
     style: { minHeight: (_indLazyH.get(key) || estHeight || 240) + 'px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-subtle)', fontSize: '11px' } }, attrs || {}), 'Loading…');
   let done = false, io = null;
   const go = () => {
@@ -31,7 +35,9 @@ function indLazy(key, build, attrs, estHeight) {
     if (!node) { ph.remove(); return; }
     if (ph.style.order) node.style.order = ph.style.order;
     if (node.setAttribute) node.setAttribute('data-lazykey', key);
+    try { if (typeof _arrId === 'function' && !_indLazyId.has(key)) { const id = _arrId(node); if (id) _indLazyId.set(key, id); } } catch (e) { /* nicety */ }
     ph.replaceWith(node);
+    try { if (typeof arrangeSchedule === 'function') arrangeSchedule(); } catch (e) { /* the 600ms pass still runs */ }   // seat the new card in the saved order now, not 600ms later
     requestAnimationFrame(() => { try { if (node.isConnected) { _indLazyH.set(key, node.offsetHeight); if (typeof fitCardNumbers === 'function') fitCardNumbers(node); } } catch (e) { /* nicety */ } });
   };
   io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) go(); }, { rootMargin: '500px 0px' });

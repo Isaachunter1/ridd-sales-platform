@@ -4426,3 +4426,7 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 - Records opens on New Revenue for Office Staff (was Total Revenue). Sales Reps / Technicians still open on Total Revenue; a choice made in the dropdown is kept.
 - (later, same day) Sales Mix Total row bar squared off too (it was still `rounded-full`).
 - (later, same day) `card-h` also applied to the Sales Mix, Trends and Metric Trends titles, which carried extra classes and were missed the first time.
+
+## 2026-12-17 — Cards no longer swap places after a render (Trends / Indicators table / Leaderboard)
+- Cause (reproduced live): the lazy cards draw as a "Loading…" placeholder that the page arranger (shell/arrange.js) cannot name, so the saved card order was only applied to the finished card ~600ms later: Trends drew above the Indicators table, then jumped below the Leaderboard on every re-render (date change, background refresh, pull to refresh).
+- Fix: a placeholder now carries the arranger's name for its card once that card has been built once, and a finished lazy card asks for an arrange pass straight away instead of waiting for the 600ms timer. The very first load of a session can still move once; every later render keeps order.
