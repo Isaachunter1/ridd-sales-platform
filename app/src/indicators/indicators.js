@@ -12882,6 +12882,13 @@ function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String
 function scorecardTplFor(tpl, periodKey) {
   if (!tpl || !Array.isArray(tpl.metrics) || !scorecardUsesIndicators(periodKey)) return tpl;
   const has = (id) => tpl.metrics.some(m => m && m.id === id);
+  // Loyalty (per Isaac, Dec 17 2026: accuracy is folded into each call audit): no separate Accuracy section from the same month. Loyalty has no
+  // Indicators yet (Isaac is still choosing them), so Accuracy's weight rides with Call Audits for now: Save % and Attendance keep their
+  // template weights. ASSUMPTION flagged to Isaac; when the Loyalty Indicators are set this becomes the Inside Sales shape.
+  if (has('save_pct') && has('accuracy') && !has('indicators')) {
+    const accW = Number((tpl.metrics.find(m => m && m.id === 'accuracy') || {}).weight) || 0;
+    return { ...tpl, metrics: tpl.metrics.filter(m => !m || m.id !== 'accuracy').map(m => m && m.id === 'audit' ? { ...m, weight: (Number(m.weight) || 0) + accW } : m) };
+  }
   if (!has('close_pct') || !has('accuracy') || has('indicators')) return tpl;
   const W = SCORECARD_INDICATOR_WEIGHTS;
   return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
@@ -13532,7 +13539,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
     if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...callAuditSections(dept, 'call', meta.call_type).map(sec => secBlock(sec, 'call'))));
     if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
       el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
-      (typeof scorecardUsesIndicators === 'function' && scorecardUsesIndicators(period) && dept !== 'loyalty')
+      (typeof scorecardUsesIndicators === 'function' && scorecardUsesIndicators(period))
         ? el('div', {}, el('div', { class: 'font-bold' }, 'Grade the account too (accuracy, 20% of this audit)'),
             el('div', { class: 'text-[10px] text-muted-' }, 'No account to check? Leave it unticked \u2014 accuracy is N/A and the call is scored on its own.'))
         : el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),

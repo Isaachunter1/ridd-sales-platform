@@ -846,7 +846,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
     // meeting's one notes field, a headed paragraph per metric, so nothing new is stored.
     const reviewSteps = () => reviewStepsWith(scorecardTplFor(tpl, m.period));   // the month's own template (Indicators from Jan 2027)
     const reviewStepsWith = (tpl) => {
-      const merged = scorecardUsesIndicators(m.period) && (tpl.metrics || []).some(x => x.source === 'indicators');
+      const merged = scorecardUsesIndicators(m.period) && !(tpl.metrics || []).some(x => x.id === 'accuracy');
       const now = new Date();
       const opts = [];
       for (let i = -12; i <= 2; i++) {
@@ -1240,7 +1240,7 @@ function scorecardHowCard() {
   });
   const body = open ? el('div', { class: 'flex flex-col gap-3 mt-3' },
     sect('Which weights a month uses', 'Settings + code',
-      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ', and every Loyalty month: the template above. Edit template changes these.',
+      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template above. Edit template changes these. Loyalty from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template with Accuracy folded into Call Audits (its weight added to Call Audits until Loyalty Indicators are set).',
       'Inside Sales from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': Close % ' + pctW(SCORECARD_INDICATOR_WEIGHTS.close_pct) + ', Call Audits ' + pctW(SCORECARD_INDICATOR_WEIGHTS.audit) + ', Indicators ' + pctW(SCORECARD_INDICATOR_WEIGHTS.indicators) + ', Attendance ' + pctW(SCORECARD_INDICATOR_WEIGHTS.attendance) + '. Indicators takes the place of Accuracy. These weights are SCORECARD_INDICATOR_WEIGHTS in code.'),
     sect('Close % and Save %', 'Code',
       'The rate comes from Plaibook (close, sold ÷ qualified) or RevHawk saves (Loyalty); a typed override on the card beats it.',
