@@ -4764,3 +4764,6 @@ Per Isaac, the Lead flow Pipeline view orders stages as Pest AI does: New Lead -
 
 ## 2026-12-17 — Pipeline view: Pest AI's board stages and colours
 Per Isaac, from the Pest AI board: New Lead (Calls and Forms combined into one stage), AI Calls, Text Preferred, No Contact, Needs Follow Up, Sold, Lost, Current Customers, each in the board's column colour. Replaces the order I wrote from his typed list a moment earlier (that had AI Calls after Text Preferred; the board has it before). Other stage names sort after these and show in the legend. The contacts popup still shows the raw Pest AI stage name for each lead.
+
+## 2026-12-17 — Lead flow header: view toggle top right, export as an arrow
+The Sources | Pipeline toggle moved onto the Lead flow title row, right-aligned, with "Export contacts (CSV)" shrunk to a 28px download-arrow button to its right (tooltip keeps the description). No logic change.
