@@ -4662,3 +4662,6 @@ Finding, not changed: a hand-set status is stamped `status_set_by = 'manual'`, b
 
 ## 2026-12-17 — Upfront rep table: divider centered between Pending pay and Eligible accounts
 Per Isaac. The vertical line sat tight against the right-aligned Pending pay figures; that column now has 36px of right padding so the line sits mid-way to the Eligible columns. Layout only (`dashpOfficePayRun`, dashp).
+
+## 2026-12-17 — Market tab falls back to this tab when the new tab is blocked
+Per Isaac: Drew Sauer's Market tab did nothing. Market is a link out to whyridd.com/market (a sign-in page, "reps get a login on their first day"). The tab used `window.open(..., 'noopener')`, which returns nothing whether it worked or was blocked, so a blocked new tab (popup blocker, installed phone app) looked like a dead button. New `openMarket()` tries a new tab and, if it is blocked, opens Market in the current tab. No change to what Market is or who sees it. Cause not confirmed: if Drew has no Market login the page would still land on its sign-in screen.

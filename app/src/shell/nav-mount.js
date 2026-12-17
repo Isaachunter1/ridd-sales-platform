@@ -209,6 +209,9 @@ function _compsSubTab(tabs) {
 // (they keep their own canView); Market is the whyridd.com link, opened in a new tab like before.
 const HOME_MODULE_IDS = ['dashp'];   // Commission Credit (ticketdata) is back on the top bar beside Home and Reporting (per Isaac, Dec 17 2026): it is an admin tool, not a rep tab
 const MARKET_URL = 'https://whyridd.com/market';
+// Market opens in a new tab; when the browser or the installed phone app blocks the new tab (window.open gives back nothing),
+// it opens in this one instead so the tap always goes somewhere (per Isaac, Dec 17 2026: Drew's Market tab did nothing).
+function openMarket() { let w = null; try { w = window.open(MARKET_URL, '_blank'); } catch (e) { w = null; } if (w) { try { w.opener = null; } catch (e) {} } else { location.href = MARKET_URL; } }
 function _marketInHome() { const e = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' }; return !!(e && e.url === 'https://whyridd.com'); }
 function _homeExtraTabs(tabs) {
   const mods = _visibleModules().filter(m => HOME_MODULE_IDS.includes(m.id)).sort((a, b) => HOME_MODULE_IDS.indexOf(a.id) - HOME_MODULE_IDS.indexOf(b.id)).map(m => [m.id, m.label || m.id]);
@@ -240,7 +243,7 @@ function insideSalesSubTabs() {
   const tabs = _homeOrder(_homeExtraTabs(_compsSubTab(insideSalesTabsFor(state.profile?.role))));
   // A one-tab bar is just noise — auditors land straight on Sales.
   if (tabs.length < 2) return null;
-  const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+  const go = (k) => { if (k === '__market') { openMarket(); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   // Desktop: static tab bar. Mobile: the tabs wrapped onto two cramped rows
   // and fought the Inside/D2D toggle for space — consolidated into ONE
   // dropdown that shows the current tab and jumps on select.
@@ -276,7 +279,7 @@ function d2dSalesSubTabs(mode) {
     .filter(([k]) => isAdminRole(state.profile?.role) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]))   // Settings → Permissions
     .filter(([k]) => !isOfficeOfficeRole(state.profile?.role) || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
   tabs.splice(0, tabs.length, ..._homeOrder(_homeExtraTabs(_compsSubTab(tabs))));
-  const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+  const go = (k) => { if (k === '__market') { openMarket(); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
     ...tabs.map(([k, label]) => {
       const active = state.view === k;
@@ -1362,7 +1365,7 @@ function _mountAppRender() {
       el('button', { class: 'rm-desk items-center', title: 'Home', style: { background: 'transparent', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text)' }, onclick: () => { if (navItems[0]) navGo(navItems[0][0]); } }, riddmadeWordmark(124)),
       el('nav', { class: 'rm-desk rm-nav', style: { marginLeft: '14px' } }, ...navItems.flatMap(([k, label], i) => [i ? el('i', {}, '|') : null,
         // The link out to whyridd.com reads "Market" here and opens its Market page: the wordmark beside it already says RIDDMADE.
-        (k === '__whyridd' && _extLink.url === 'https://whyridd.com') ? el('button', { title: 'whyridd.com', onclick: () => window.open('https://whyridd.com/market', '_blank', 'noopener') }, 'Market')
+        (k === '__whyridd' && _extLink.url === 'https://whyridd.com') ? el('button', { title: 'whyridd.com', onclick: () => openMarket() }, 'Market')
           : el('button', { class: navActive(k) ? 'on' : '', onclick: () => navGo(k) }, label)]).filter(Boolean)),
       el('h1', { class: 'hb-topbar-title font-display rm-phone' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
     ),
