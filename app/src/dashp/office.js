@@ -182,7 +182,7 @@ function dashpOfficeListRun(S) {
             el('span', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, sub),
             el('div', { style: { marginTop: 'auto', paddingTop: '4px' } }, barOf(typeof v === 'string' ? (Number(stages.find(x => x[0] === name)[5]) || 0) : v, color, 'var(--border)'))))));
     })(),
-    (isCurrent && S.tab === 'office' && !S.officeOnly) ? dashpOfficePayRun(S, rows, period, label, open) : dashpTable(S, 'office-period', {
+    (period !== 'year' && S.tab === 'office' && !S.officeOnly) ? dashpOfficePayRun(S, rows, period, label, open, isCurrent) : dashpTable(S, 'office-period', {
       title: 'Office Staff · ' + label, rows, search, placeholder: 'Search name', defaultSort: { id: 'total', dir: 'desc' },
       filters: [['has', 'With pay activity', r => r.has], ['all', 'Everyone']], defaultFilter: 'has',
       onRow: open, empty: 'No office staff pay for ' + label + ' yet.',
@@ -255,13 +255,13 @@ const DASHP_REASON = { pending: 'Waiting on a paid initial of $39+', nsf: 'Card 
 // payroll at the top right that pays only the approved reps. Run payroll is the SAME processPayroll the live stub's button
 // calls (confirm, flags the sales paid, snapshots the run into pay_runs, Slacks the stubs) — no rate, rule or amount here
 // is new; reps with no app account stay held, exactly as before.
-function dashpOfficePayRun(S, rows, period, label, open) {
+function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   S.prAppr = S.prAppr || {}; S.prOpen = S.prOpen || {};
   const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
-  const _heldBy = {}; dashpOfficeBuckets().held.forEach(x => { (_heldBy[x.rep_id] = _heldBy[x.rep_id] || []).push(x); });
+  const _heldBy = {}; (isCurrent ? dashpOfficeBuckets().held : []).forEach(x => { (_heldBy[x.rep_id] = _heldBy[x.rep_id] || []).push(x); });
   const list = rows.filter(r => r.has || (_heldBy[r.prof.id] || []).length).sort((a, b) => (b.total || 0) - (a.total || 0));
-  const payable = (r) => !r.prof._unlinked && r.stubN > 0;
+  const payable = (r) => !!isCurrent && !r.prof._unlinked && r.stubN > 0;
   const approved = list.filter(r => payable(r) && S.prAppr[r.prof.id]);
   const approvedTotal = approved.reduce((a, r) => a + (r.total || 0), 0);
   const nClean = list.filter(payable).length;
@@ -280,13 +280,17 @@ function dashpOfficePayRun(S, rows, period, label, open) {
     el('div', { class: 'flex-1', style: { minWidth: '200px' } },
       el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Upfront pay run'),
       el('div', { class: 'font-black', style: { fontSize: '22px' } }, label)),
+    ...(!isCurrent ? [el('div', { class: 'text-right' },
+        el('div', { class: 'text-[10px] uppercase tracking-widest', style: { color: 'var(--text-subtle)' } }, 'Paid in this run'),
+        el('div', { class: 'font-black tabular-nums', style: Object.assign({ fontSize: '20px' }, MONO) }, m2(list.reduce((a, r) => a + (r.total || 0), 0)))),
+      chip('Paid', '#E3EBDF', '#2E4A2B')] : [
     el('div', { class: 'text-right' },
       el('div', { class: 'text-[10px] uppercase tracking-widest', style: { color: 'var(--text-subtle)' } }, 'Approved to pay'),
       el('div', { class: 'font-black tabular-nums', style: Object.assign({ fontSize: '20px' }, MONO) }, m2(approvedTotal))),
     btn(approved.length === nClean && nClean ? 'Clear approvals' : 'Approve all (' + nClean + ')', () => {
       if (approved.length === nClean) S.prAppr = {}; else list.filter(payable).forEach(r => { S.prAppr[r.prof.id] = true; });
       mountApp(); }, false, !nClean),
-    btn('Run payroll \u00b7 ' + approved.length + ' rep' + (approved.length === 1 ? '' : 's'), run, true, !approved.length));
+    btn('Run payroll \u00b7 ' + approved.length + ' rep' + (approved.length === 1 ? '' : 's'), run, true, !approved.length)]));
   const th = (t, right) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (right ? 'text-right' : ''), style: { color: 'var(--text-subtle)' } }, t);
   const repRow = (r) => {
     const id = r.prof.id, can = payable(r), on = can && !!S.prAppr[id], isOpen = !!S.prOpen[id];
@@ -295,6 +299,7 @@ function dashpOfficePayRun(S, rows, period, label, open) {
     const box = el('button', { 'aria-label': 'Approve ' + r.name, disabled: !can, onclick: (e) => { e.stopPropagation(); if (can) { S.prAppr[id] = !S.prAppr[id]; mountApp(); } },
       style: { width: '22px', height: '22px', borderRadius: '6px', border: '2px solid ' + (can ? (on ? 'var(--accent)' : 'var(--text-subtle)') : 'var(--border)'), background: on ? 'var(--accent)' : 'transparent', color: '#1D1D1B', fontSize: '13px', lineHeight: '1', padding: '0', cursor: can ? 'pointer' : 'default' } }, on ? '\u2713' : '');
     const status = r.prof._unlinked ? chip('No app account \u00b7 held', '#FBDCCF', '#7A2E12')
+      : !isCurrent ? chip(r.stubN ? 'Paid' : 'Nothing paid', r.stubN ? '#E3EBDF' : 'var(--card-2)', r.stubN ? '#2E4A2B' : 'var(--text-muted)')
       : !r.stubN ? chip('Nothing ready', 'var(--card-2)', 'var(--text-muted)')
       : on ? chip('Approved', '#E3EBDF', '#2E4A2B') : chip('Ready', 'var(--card-2)', 'var(--text)');
     const top = el('div', { class: 'cursor-pointer', onclick: () => { S.prOpen[id] = !isOpen; mountApp(); },
@@ -376,7 +381,7 @@ function dashpOfficePayRun(S, rows, period, label, open) {
   return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '820px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
-        el('div', {}), th('Rep'), th('Accounts', 1), th('Pays now', 1), th('Below min', 1), th('Held', 1), th('Building backend', 1), th('Status'), el('div', {})),
+        el('div', {}), th('Rep'), th('Accounts', 1), th(isCurrent ? 'Pays now' : 'Paid', 1), th('Below min', 1), th('Held', 1), th('Building backend', 1), th('Status'), el('div', {})),
       ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 

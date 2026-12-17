@@ -4398,3 +4398,6 @@ Isaac: with held accounts inside each rep, the "Pay checks · Office Staff" card
 
 ## 2026-12-17 — "Waiting on the lock" card renamed "Pending backend"
 Isaac: matches the tab. Label only.
+
+## 2026-12-17 — Past pay periods use the same run layout
+Isaac: only the current period looked right; switching dates showed the old table. Any single pay period now opens the same view (rep rows that expand to grouped accounts, the same tabs). For a past period the Approve / Run payroll controls are replaced by "Paid in this run" and a Paid chip, and the held group is not shown (held accounts are open items, not part of a paid run). "Full year" still shows the rep summary table. Display only.
