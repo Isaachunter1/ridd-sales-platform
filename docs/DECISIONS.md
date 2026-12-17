@@ -4368,3 +4368,6 @@ Isaac: chargebacks belong to backend payrolls only, and "we dont want to pay out
 
 ## 2026-12-17 — "Pay run" tab renamed "Upfront"
 Isaac: the Commissions bar reads Office Staff | Upfront | Backend. Label change only.
+
+## 2026-12-17 — Upfront and Backend stand on their own
+Isaac: they are their own tabs, not part of Office Staff. The Office Staff "Pay checks" card no longer shows on the Backend tab (it stays on Office Staff and Upfront, where it gates the upfront run).
