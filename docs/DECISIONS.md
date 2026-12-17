@@ -4447,3 +4447,4 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 - Not built, awaiting Isaac: "Controllable" tags (which reasons are the rep's to fix), a Locked/frozen toggle, and whether the leaderboard row drill shows it (it does, since that opens this same card).
 - (later) The block sits directly under Power Hour on the player card, not under the stat tiles (per Isaac).
 - (later) No "Other reasons" bucket: the top six show, and a "N more reasons ›" button opens the rest in place (Show fewer closes it).
+- Player card header: the Sales | Retention switch, the date-range menu and the date chip are all 28px tall with the same corner radius (per Isaac).

@@ -5002,12 +5002,12 @@ function openIndicatorRepCard(rep, allReps = []) {
         // player card (audits, serviced/active/cancelled revenue, attrition)
         // computed from this rep's sales in the shared dataset, so reps can
         // see it without the admin-only Reporting snapshot.
-        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: Object.assign({ borderColor: 'var(--border-2)' }, _hPh ? { width: '100%' } : {}) },
+        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: Object.assign({ borderColor: 'var(--border-2)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' }, _hPh ? { width: '100%' } : {}) },   // all the header controls are 28px tall (per Isaac, Dec 17 2026)
           ...[['sales', 'Sales'], ['retention', 'Retention']].map(([vid, lab]) => el('button', {
-            class: 'px-2.5 py-1 text-[11px] font-semibold transition' + (_hPh ? ' flex-1' : ''),
-            style: cardView === vid
+            class: 'px-2.5 text-[11px] font-semibold transition' + (_hPh ? ' flex-1' : ''),
+            style: Object.assign({ height: '100%', lineHeight: '26px' }, cardView === vid
               ? { background: 'var(--accent)', color: 'var(--accent-text)' }
-              : { background: 'transparent', color: 'var(--text)' },
+              : { background: 'transparent', color: 'var(--text)' }),
             onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } },
           }, lab)),
         ) : el('span', {}),
@@ -5026,15 +5026,15 @@ function openIndicatorRepCard(rep, allReps = []) {
               style: p.id === cardScope ? { background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: '700' } : { background: 'transparent', color: 'var(--text)', fontWeight: '500' },
               onclick: (e) => { e.stopPropagation(); cardScope = p.id; _trendWkOff = 0; renderBody(); } }, p.label)));
           const close = (ev) => { if (!wrap.contains(ev.target)) { panel.style.display = 'none'; document.removeEventListener('mousedown', close); } };
-          const btn = el('button', { type: 'button', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer bg-transparent inline-flex items-center gap-1.5', style: { borderColor: 'var(--border-2)' },
+          const btn = el('button', { type: 'button', class: 'rounded-lg border px-2.5 text-[11px] font-semibold cursor-pointer bg-transparent inline-flex items-center gap-1.5', style: { borderColor: 'var(--border-2)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
             onclick: () => { const open = panel.style.display === 'none'; panel.style.display = open ? 'block' : 'none'; if (open) document.addEventListener('mousedown', close); else document.removeEventListener('mousedown', close); } },
             cur.label, el('span', { style: { fontSize: '9px', color: 'var(--text-muted)' } }, '\u25BE'));
           const wrap = el('span', { 'data-pc-scope': '1', style: { position: 'relative', display: 'inline-block' } }, btn, panel);
           return wrap;
         })(),
         scopeRangeLabel && el('span', { 'data-pc-range': '1',
-          class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 py-0.5 rounded',
-          style: { background: 'var(--card-2)', border: '1px solid var(--border)' },
+          class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 rounded inline-flex items-center',
+          style: { background: 'var(--card-2)', border: '1px solid var(--border)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
         }, scopeRangeLabel),
         // Retention "as of" (per Isaac, Nov 17): replay the card to a past date. Blank = today.
         cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Audit and aging are as of today.' },
