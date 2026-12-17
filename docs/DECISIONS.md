@@ -4761,3 +4761,6 @@ Per Isaac. LTV / CAC (the Marketing card, its Full breakdown popup, and the offi
 
 ## 2026-12-17 — Pipeline view stage order
 Per Isaac, the Lead flow Pipeline view orders stages as Pest AI does: New Lead - Calls, New Lead - Forms, Text Preferred, AI Calls, No Contact, Needs Follow Up, Sold, Lost, Current Customer. Any other stage name that appears in the data sorts after those (and shows in the legend), so a stage missing from this list is visible rather than dropped. I cannot see the live stage names from here: check the legend against Pest AI.
+
+## 2026-12-17 — Pipeline view: Pest AI's board stages and colours
+Per Isaac, from the Pest AI board: New Lead (Calls and Forms combined into one stage), AI Calls, Text Preferred, No Contact, Needs Follow Up, Sold, Lost, Current Customers, each in the board's column colour. Replaces the order I wrote from his typed list a moment earlier (that had AI Calls after Text Preferred; the board has it before). Other stage names sort after these and show in the legend. The contacts popup still shows the raw Pest AI stage name for each lead.

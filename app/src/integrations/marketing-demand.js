@@ -356,7 +356,7 @@ function mktgLeadFlowPick(leads, y, first, last, cap, source, office, stage) {
     const mi = Number(d.slice(5, 7)) - 1; if (mi < first || mi > last) continue;
     if (cap > 0 && mi === last && Number(d.slice(8, 10)) > cap) continue;
     const o = String(l.market || '').trim(), off = !o || /^(no branch|unknown|n\/?a)$/i.test(o) ? UNK : o, src = l.prov === 'Unmapped' ? 'Unmapped' : l.prov;
-    if (source != null && src !== source) continue; if (office != null && off !== office) continue; if (stage != null && (String(l.stage || '') || '(no stage)') !== stage) continue;
+    if (source != null && src !== source) continue; if (office != null && off !== office) continue; if (stage != null && _lfStageName(l.stage) !== stage) continue;
     out.push(Object.assign({}, l, { _src: src, _off: off }));
   }
   return out.sort((a, b) => String(b.d).localeCompare(String(a.d)) || String(b.t || '').localeCompare(String(a.t || '')));
@@ -397,18 +397,14 @@ function mktgLeadFlowContactsModal(title, list, label) {
 // Pipeline view helpers (per Isaac, Dec 17 2026): where each channel's leads sit in the Pest AI pipeline right now.
 // Only the CURRENT stage is kept per opportunity (plus the first stage it was seen in), so this shows where leads are, not
 // how far each one got. Stage order follows the pipeline's own flow; names are whatever the pipeline calls them.
-const _LF_STAGE_ORDER = [[/new lead\s*[-\u2013\u2014:]?\s*calls?/i, 0], [/new lead\s*[-\u2013\u2014:]?\s*forms?/i, 1], [/text pref/i, 2], [/\bai\b.*calls?|ai calls?/i, 3], [/no contact/i, 4], [/follow ?up/i, 5], [/sold|won/i, 6], [/lost|abandon|dead|dnc|do not/i, 7], [/current customer/i, 8]];   // Pest AI's own order (per Isaac, Dec 17 2026); any stage not listed sorts after them
-function _lfStageRank(n) { const t = String(n || ''); for (const [rx, r] of _LF_STAGE_ORDER) if (rx.test(t)) return r; return 20; }
-function _lfStageColor(n, i) {
-  const t = String(n || '');
-  if (/sold|won|book/i.test(t)) return '#5F6C5B';
-  if (/lost|abandon|dead|dnc|do not/i.test(t)) return '#8A857C';
-  if (/no contact/i.test(t)) return '#A9441F';
-  if (/follow ?up|text pref/i.test(t)) return '#C47A14';
-  if (/current customer/i.test(t)) return '#3F7CAC';
-  if (t === '(no stage)') return '#C9C4BA';
-  return ['#2F4858', '#566579', '#1D5FB8', '#7A8FA6', '#3F7CAC'][i % 5];
-}
+// Pest AI's own pipeline, left to right (per Isaac, Dec 17 2026, from the board): New Lead (Calls and Forms are one stage here),
+// AI Calls, Text Preferred, No Contact, Needs Follow Up, Sold, Lost, Current Customers. Colours are the board's column colours.
+// Any stage name not listed sorts after them, so an unexpected one shows in the legend instead of vanishing.
+const _LF_STAGES = [[/new lead/i, 'New Lead', '#8E96A8'], [/\bai\b.*calls?|ai calls?/i, 'AI Calls', '#B3AB9B'], [/text pref/i, 'Text Preferred', '#8FA3BF'], [/no contact/i, 'No Contact', '#7C7A75'],
+  [/follow ?up/i, 'Needs Follow Up', '#F0A868'], [/sold|won/i, 'Sold', '#3FA66B'], [/lost|abandon|dead|dnc|do not/i, 'Lost', '#E5656A'], [/current customer/i, 'Current Customers', '#9A94E0']];
+function _lfStageName(n) { const t = String(n || '').trim(); if (!t) return '(no stage)'; for (const [rx, nm] of _LF_STAGES) if (rx.test(t)) return nm; return t; }
+function _lfStageRank(n) { const k = _LF_STAGES.findIndex(x => x[1] === n); return k < 0 ? 20 : k; }
+function _lfStageColor(n, i) { const f = _LF_STAGES.find(x => x[1] === n); return f ? f[2] : n === '(no stage)' ? '#C9C4BA' : ['#2F4858', '#566579', '#1D5FB8'][i % 3]; }
 function mktgLeadFlowCard(ym, RNG, cur) {
   const _per = ym ? { year: RNG ? RNG.year : Number(String(ym).slice(0, 4)), first: RNG ? 0 : Number(String(ym).slice(5, 7)) - 1, last: RNG ? RNG.last : Number(String(ym).slice(5, 7)) - 1, cap: RNG ? (RNG.cap || 0) : 0,
     label: RNG ? (RNG.label || String(RNG.year)) : (typeof _mklLblS === 'function' ? _mklLblS(ym) : ym) } : null;
@@ -484,10 +480,10 @@ function mktgLeadFlowCard(ym, RNG, cur) {
   let pipeShown = STEP;
   const drawPipe = () => {
     const all = pick(null, null), names = new Map();
-    for (const l of all) { const k = String(l.stage || '') || '(no stage)'; names.set(k, (names.get(k) || 0) + 1); }
+    for (const l of all) { const k = _lfStageName(l.stage); names.set(k, (names.get(k) || 0) + 1); }
     const order = [...names.keys()].sort((a, b) => (_lfStageRank(a) - _lfStageRank(b)) || (names.get(b) - names.get(a)) || a.localeCompare(b));
     const col = new Map(order.map((n, i) => [n, _lfStageColor(n, i)]));
-    const by = new Map(); for (const l of all) { const g = by.get(l._src) || by.set(l._src, { src: l._src, n: 0, st: new Map() }).get(l._src); g.n++; const k = String(l.stage || '') || '(no stage)'; g.st.set(k, (g.st.get(k) || 0) + 1); }
+    const by = new Map(); for (const l of all) { const g = by.get(l._src) || by.set(l._src, { src: l._src, n: 0, st: new Map() }).get(l._src); g.n++; const k = _lfStageName(l.stage); g.st.set(k, (g.st.get(k) || 0) + 1); }
     const chans = [...by.values()].sort((a, b) => b.n - a.n), soldRx = /sold|won|book/i, lostRx = /lost|abandon|dead|dnc|do not/i, ncRx = /no contact/i;
     const cnt = (g, rx) => [...g.st].filter(([k]) => rx.test(k)).reduce((t, [, v]) => t + v, 0), tot = chans.reduce((t, g) => t + g.n, 0);
     const avgLost = tot ? chans.reduce((t, g) => t + cnt(g, lostRx), 0) / tot : 0, avgNc = tot ? chans.reduce((t, g) => t + cnt(g, ncRx), 0) / tot : 0;
