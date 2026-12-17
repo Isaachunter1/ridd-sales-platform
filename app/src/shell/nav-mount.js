@@ -218,6 +218,13 @@ function _homeExtraTabs(tabs) {
   out.splice(at < 0 ? out.length : at, 0, ...extra);
   return out;
 }
+// The bar's order (per Isaac, Dec 17 2026): Dashboard, Competitions, Commissions, Commission Credit, Scorecards,
+// Renewals, Calendar, Market. Proactive Outreach follows Renewals; Wallet stays last (a desktop shows it on the top bar).
+const HOME_TAB_ORDER = ['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'nrla', 'dashp', 'ticketdata', 'scorecards', 'loyalty_renewals', 'loyalty_health', 'calendar', '__market', 'wallet'];
+function _homeOrder(tabs) {
+  const rank = (k) => { const i = HOME_TAB_ORDER.indexOf(k); return i < 0 ? HOME_TAB_ORDER.indexOf('__market') - 0.5 : i; };
+  return tabs.map((t, i) => [t, i]).sort((a, b) => rank(a[0][0]) - rank(b[0][0]) || a[1] - b[1]).map(x => x[0]);
+}
 // A bar for a registered-module view (Commissions / Commission Credit), wearing the bar you came from.
 function _homeBarForModule() {
   const k = _compsBarKind();
@@ -230,7 +237,7 @@ function _compsBarKind() {
   return g === 'tech' ? 'techs' : g === 'd2d' ? 'd2d' : 'inside';
 }
 function insideSalesSubTabs() {
-  const tabs = _homeExtraTabs(_compsSubTab(insideSalesTabsFor(state.profile?.role)));
+  const tabs = _homeOrder(_homeExtraTabs(_compsSubTab(insideSalesTabsFor(state.profile?.role))));
   // A one-tab bar is just noise — auditors land straight on Sales.
   if (tabs.length < 2) return null;
   const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
@@ -268,7 +275,7 @@ function d2dSalesSubTabs(mode) {
   const tabs = (mode === 'all' ? [['all_dashboard', 'Dashboard']] : mode === 'techs' ? TECH_TABS : D2D_SALES_TABS).filter(([k]) => viewFeatureOn(k))
     .filter(([k]) => isAdminRole(state.profile?.role) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]))   // Settings → Permissions
     .filter(([k]) => !isOfficeOfficeRole(state.profile?.role) || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
-  tabs.splice(0, tabs.length, ..._homeExtraTabs(_compsSubTab(tabs)));
+  tabs.splice(0, tabs.length, ..._homeOrder(_homeExtraTabs(_compsSubTab(tabs))));
   const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
     ...tabs.map(([k, label]) => {

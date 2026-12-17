@@ -4299,3 +4299,6 @@ Per Isaac. The top-level Competitions nav entry is gone; Competitions is a sub-t
 
 ## 2026-12-17 — Commissions, Commission Credit and Market move inside Home
 Per Isaac. Home's sub-tab bar (and the Sales Rep / Technician / All bars) now reads …, Competitions, Commissions, Commission Credit, Market ↗, Wallet. Commissions (`dashp`) and Commission Credit (`ticketdata`) are still the same registered modules with their own `canView` (nothing in `app/src/dashp/` or `app/src/ticketdata/` changed, and the office-reps-hidden switch still applies); they just no longer have top-level nav entries, and their pages now render under the bar you came from. Market keeps opening whyridd.com/market in a new tab (it is a link, not a page here). Other registered modules stay in the top nav. Only `app/src/shell/nav-mount.js` changed.
+
+## 2026-12-17 — Home tab order
+Per Isaac: Dashboard, Competitions, Commissions, Commission Credit, Scorecards, Renewals, Calendar, Market. Proactive Outreach sits after Renewals and Wallet stays last (phone-only on the bar; a desktop has it on the top bar). Applied to every sub-tab bar (`HOME_TAB_ORDER` in `nav-mount.js`).
