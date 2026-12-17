@@ -1309,7 +1309,10 @@ function mktgPlanView() {
           // the channels are given, not the whole budget; the difference is the calendar's Left over.)
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
-          return [...cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' }),
+          // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
+          const _tot = cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
+          if (_tot[0]) _tot[0].style.borderTop = '2px solid var(--text)';
+          return [..._tot,
             ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, blank: true, tip: 'Total spend \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
 
   // 3 · What the spend buys
