@@ -4171,7 +4171,6 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
   // branch/team's own best day/week/month.
   function buildAggregateRecordsCard() {
     if (!state._aggRecordsExpanded) state._aggRecordsExpanded = null;   // 'company' | 'branch' | 'team' | null
-    if (!state._aggRecordsMetric)   state._aggRecordsMetric   = 'revenue'; // 'revenue' | 'count'
     // Per-scope sub-drill: which individual branch/team is opened inside
     // the parent drill. Keyed by scope so a user can have a branch open
     // and a team open simultaneously without one collapsing the other.
@@ -4185,7 +4184,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     const _REC_OPTS = _recOffice
       ? [['revenue', 'Total Revenue'], ['new', 'New Revenue'], ['renewal', 'Renewal Revenue'], ['count', 'Subscriptions']]
       : [['revenue', 'Total Revenue'], ['count', 'Subscriptions']];
-    const _recPick = _REC_OPTS.some(o => o[0] === state._aggRecordsMetric) ? state._aggRecordsMetric : 'revenue';
+    const _recPick = _REC_OPTS.some(o => o[0] === state._aggRecordsMetric) ? state._aggRecordsMetric : (_recOffice ? 'new' : 'revenue');   // Office Staff opens on New Revenue (per Isaac, Dec 17 2026)
     const byMetric = _recPick === 'count' ? 'count' : 'revenue';
     const _recIsRen = (s) => typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(s);
     const _recKindOk = (s) => _recPick === 'new' ? !_recIsRen(s) : _recPick === 'renewal' ? _recIsRen(s) : true;

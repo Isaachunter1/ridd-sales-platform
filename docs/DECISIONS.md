@@ -4421,3 +4421,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 ## 2026-12-17 — Phone tab dropdown: Market last, Wallet just above it
 - `HOME_TAB_ORDER` now ends `…, calendar, wallet, __market`.
 - (later, same day) `.card-h` now forces the Revenue Pacer's Archivo caps with !important: the global `h1,h2,h3` Anton rule was winning, so Indicators/Leaderboard titles still looked different from the pacer.
+
+## 2026-12-17 — Records default (Office Staff)
+- Records opens on New Revenue for Office Staff (was Total Revenue). Sales Reps / Technicians still open on Total Revenue; a choice made in the dropdown is kept.
