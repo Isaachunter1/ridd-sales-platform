@@ -1756,7 +1756,7 @@ function adminUsage() {
   const activeToday = todayRow ? Number(todayRow.users) || 0 : (evRows.length ? new Set(evRows.filter(r => new Date(r.at).getTime() >= dayAgo).map(r => r.profile_id)).size : null);
 
   // ── Top: chart + tiles ──
-  const tile = (label, v, sub) => el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'font-display text-2xl sm:text-3xl mt-1 tabular-nums' }, v), sub ? el('div', { class: 'text-[11px] text-muted- mt-0.5' }, sub) : null);
+  const tile = (label, v, sub) => el('div', { class: 'card p-4' }, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'font-display text-2xl mt-1 tabular-nums' }, v), sub ? el('div', { class: 'text-[11px] text-muted- mt-0.5' }, sub) : null);
   const mx = Math.max(1, ...daily.map(d => Number(d.users) || 0));
   const chart = el('div', { class: 'card p-4 flex flex-col gap-2', style: { flex: '1.5 1 360px', minWidth: 0 } },
     el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Active users by day'),
