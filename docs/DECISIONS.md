@@ -4836,3 +4836,8 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Geographic: Office / State / ZIP / County breakdown headers use the card header style
 - The four breakdown titles on the Geographic tab were h2s in the display font; they now use the same .card-h style as every other card header (Archivo, 13px, bold, uppercase).
+
+## 2026-12-17 — Geographic: one ZIP export, and a "Best ZIP opportunities by office" table
+- ZIP breakdown: the full Excel export button is removed; "ZIPs only" stays. Counties keep their CSV.
+- New card under the ZIP table: for each office, its ZIPs with 10+ subscriptions and 5+ active, scored 0-100 by percentile within the office: retention 30%, active accounts 25%, LTV per customer 20%, ACV 15%, 2yr+ share 10%. Top 5 per office, "Show all" per office; rows open the same ZIP drill. The weights are a proposal for Isaac to adjust.
+- We hold no household / market-size data, so this ranks where RIDD already performs and has a base; it does not estimate untapped households. It uses the same rows as the breakdown above (office picker and state drill apply).
