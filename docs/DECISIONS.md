@@ -4454,3 +4454,8 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 - Compared number is a rate: dollars lost to that reason / the rep's serviced dollars, same live attrition definition and the card's date range. Average is pooled (sum lost / sum serviced), not an average of rates.
 - Defaults (adjustable): peer must be active and have at least $10,000 serviced in the range; at least 5 peers or the strips are hidden; reps never see another rep's name or figures.
 - Code: `cancelPeerStats` / `cancelPeerPos` in `app/src/sales/dashboard-and-rep-data.js`. No new data, no schema change.
+
+## 2026-12-17 — Peak revenue = as signed + service fee only (rep's own later changes no longer count)
+- Isaac: "Peak revenue should be the revenue immediately after contracts are signed with sales reps. Things happen to accounts after the fact so we are trying to just take all the variables out. Then the only thing is to also attribute service fee revenue too."
+- Supersedes the Nov 23 rule that also kept the selling rep's own later changes. `computePeaks` now undoes every later change (office, tech and the rep's own), except a recurring-charge change of exactly +$4.87, which stays. Rep-ID matching (`sameRep`) is no longer used by the rule.
+- Needs: server redeploy (code-owner path `server/`), then the `peak-values` job to run (daily 9:40 UTC) before the file changes. App text changed to match; the Pay > Accounts "Peak revenue" tile (pay-accounts.js) is a separate definition and was not touched.
