@@ -912,7 +912,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         const open = (a) => openCallAuditModal(profile, m.period, dept, () => render(), a || undefined, a ? !canEdit : false, kd);
         const n = Math.max(SCORECARD_AUDITS_PER_MONTH, list.length);
         const rowsEl = [];
-        for (let i = 0; i < n; i++) { const a = list[i] || null; const sc1 = a ? Number(isAcc ? a.accuracy_score : a.call_score) : null;
+        for (let i = 0; i < n; i++) { const a = list[i] || null; const sc1 = a ? Number(isAcc ? a.accuracy_score : (merged && typeof scorecardAuditRowScore === 'function' ? scorecardAuditRowScore(a) : a.call_score)) : null;   // Indicators months: the audit's own score, 80% call + 20% accuracy (call alone when N/A)
           rowsEl.push(el('div', { class: 'grid items-center gap-2 px-2 py-1.5 border-t text-[11px]' + (a ? ' cursor-pointer transition hover:brightness-95' : ''), style: { gridTemplateColumns: cols, borderColor: 'var(--border)', background: 'var(--card)' }, onclick: a ? () => open(a) : null },
             el('div', { class: 'tabular-nums text-muted-' }, String(i + 1)),
             el('div', { class: 'tabular-nums' }, a ? (String(a.call_date || '').slice(5, 10).replace('-', '/') || '\u2014') : ''),
@@ -1064,7 +1064,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         body = [
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px]', style: { color: fromCalls && nAud < SCORECARD_AUDITS_PER_MONTH ? '#A9441F' : 'var(--text-muted)' } }, Math.round(S.w * 100) + '% of the scorecard · '
-            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (merged && S.key === 'audit' && _roll ? ' \u00b7 ' + _roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked' : '') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
+            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (merged && S.key === 'audit' && _roll ? ' \u00b7 ' + _roll.nAcc + ' with the account checked' : '') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
           numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: auto != null ? String(auto) : '0–100',
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
         // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
@@ -1086,7 +1086,6 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
         // Jan 2027 on: the accuracy check is part of Call Audits, so its lines and rows sit under the calls.
         merged && S.key === 'audit' ? oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); }))) : null,
-        merged && S.key === 'audit' ? auditRows('accuracy') : null,
         el('div', {}, lab('Overview'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
       }
       return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },
@@ -1250,7 +1249,7 @@ function scorecardHowCard() {
       'Each indicator scores 100 at green, 75 at the red line, a straight line between, and rate ÷ red line × 75 below. The Indicators score is the plain average of the indicators the rep has sales behind.',
       ...bands, 'Renewals, add-on sales and 6 Brothers are out of every number; one-time services are out of the plan averages. (SCORECARD_INDICATOR_BANDS)'),
     sect('Call Audits', 'Audits + code',
-      'From ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ' the score is ' + pctW(SCORECARD_AUDIT_CALL_SHARE) + ' call audit and ' + pctW(1 - SCORECARD_AUDIT_CALL_SHARE) + ' accuracy check. Each call is graded against the call-audit rubric; the section weights are in SCORECARD_CALL_RUBRICS.'),
+      'From ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ' the score is ' + pctW(SCORECARD_AUDIT_CALL_SHARE) + ' call audit and ' + pctW(1 - SCORECARD_AUDIT_CALL_SHARE) + ' accuracy check, worked out for each audit; an audit with no account to check (accuracy N/A) is scored on the call alone. Each call is graded against the call-audit rubric; the section weights are in SCORECARD_CALL_RUBRICS.'),
     sect('Attendance', 'Settings',
       'Starts at 100 and loses the penalties in the template (Edit template): tardy, same-day call-out, left or late over an hour. A tardy is a flat -2 from ' + _scMonthLabel(TARDY_FLAT_FROM) + '; earlier months keep one day’s share.',
       'Days scheduled come from the Calendar from ' + _scMonthLabel(SCORECARD_CAL_DAYS_FROM) + ', unless the card has a typed override.'),

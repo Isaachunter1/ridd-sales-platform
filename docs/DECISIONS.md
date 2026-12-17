@@ -4608,3 +4608,9 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 
 ## 2026-12-17 — Call audit bar shows before any call is logged (per Isaac)
 - Monthly review, Call Audits: the section pills (Introduction 5%, Investigation 20%, …) are gone; with no scored calls the same thin segmented bar shows empty grey, and each segment's hover gives its name and weight. Display only.
+
+## 2026-12-17 — Call Audits: accuracy is 20% of each audit, N/A = the call alone (per Isaac)
+- Rule (Isaac): from the Indicators months (December 2026's scorecard on, Inside Sales) each call audit is 80% call score + 20% accuracy; if there is no account to check, accuracy is N/A and the call score is the whole audit ("the call audit 80% just becomes 100% of that call's score"). N/A is NOT a free 100.
+- `SCORECARD_AUDIT_CALL_SHARE` 0.6 → 0.8 (the 60/40 was my assumption). New `scorecardAuditRowScore(a)`; `callAuditRollup` returns `blend` = the average of the audits' own scores, which is what the Call Audits metric uses in those months. Earlier months are unchanged (call average only).
+- Accuracy-only rows (an accuracy grade with no call) are not audits on their own and are left out of the blend (still counted in the "with the account checked" figure).
+- Review screen: the audit rows show each audit's own score; the separate accuracy list and "accounts checked" counter are gone; in the audit sheet the tick box now reads "Grade the account too (accuracy, 20% of this audit) — no account? leave it unticked, N/A". Stored grades and past months are untouched.

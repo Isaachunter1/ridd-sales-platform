@@ -12843,7 +12843,7 @@ function scorecardAutoMetric(profileId, metricId, periodKey) {
   const r = callAuditRollup(profileId, periodKey);
   if (!r || !r.n) return null;
   // From the Indicators months on, Call Audits is the call audit and the accuracy check together (see scorecardAuditBlend).
-  const v = metricId === 'audit' ? (scorecardUsesIndicators(periodKey) ? scorecardAuditBlend(r.call, r.accuracy) : r.call) : r.accuracy;
+  const v = metricId === 'audit' ? (scorecardUsesIndicators(periodKey) ? r.blend : r.call) : r.accuracy;
   return Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
 }
 // ── Indicators on the scorecard (per Isaac, Dec 9 2026) ─────────────────────────────────────────────────────────
@@ -12857,12 +12857,13 @@ function scorecardAutoMetric(profileId, metricId, periodKey) {
 //   · an indicator scores 100 at green, 75 at the red line, a straight line in between and below (red line value × 75);
 //     a 100%-only indicator therefore scores 100 at 100% and its percent × 0.75 short of it;
 //   · the Indicators score is the plain average of the indicators that have sales behind them;
-//   · inside Call Audits the call audit is 60% and the accuracy check 40% (the 30 / 20 they were worth apart).
+//   · inside Call Audits each audit is 80% call and 20% accuracy; an audit with no account to check (N/A) is scored on the call alone
+//     (per Isaac, Dec 17 2026 — it was a 60 / 40 split of the month's two averages, my assumption).
 // Starts with DECEMBER 2026's scorecard, the one reviewed in January 2027 (per Isaac, Dec 9 2026: "january 2027's review for
 // december works just so we can start the new year doing it the new way"). It was '2027-01' (Claude's assumption) until then.
 const SCORECARD_INDICATORS_FROM = '2026-12';
 const SCORECARD_INDICATOR_WEIGHTS = { close_pct: 0.35, audit: 0.30, indicators: 0.25, attendance: 0.10 };
-const SCORECARD_AUDIT_CALL_SHARE = 0.6;
+const SCORECARD_AUDIT_CALL_SHARE = 0.8;
 // Same lines as the TV board tiles (app/src/competitions/tv-board.js, band()): red under `red`, green at `green`
 // (strict: above it), yellow between.
 const SCORECARD_INDICATOR_BANDS = [
@@ -12890,6 +12891,14 @@ function scorecardAuditBlend(call, acc) {
   const c = Number.isFinite(call) ? call : null, a = Number.isFinite(acc) ? acc : null;
   if (c == null) return a; if (a == null) return c;
   return c * SCORECARD_AUDIT_CALL_SHARE + a * (1 - SCORECARD_AUDIT_CALL_SHARE);
+}
+// One audit's score from its two grades (per Isaac, Dec 17 2026): 80% call + 20% accuracy; no account to check (accuracy N/A)
+// means the call score alone is the whole audit. An accuracy-only row has no call and is not an audit on its own.
+function scorecardAuditRowScore(a) {
+  const c = a && a.call_score != null && Number.isFinite(Number(a.call_score)) ? Number(a.call_score) : null;
+  const ac = a && a.accuracy_score != null && Number.isFinite(Number(a.accuracy_score)) ? Number(a.accuracy_score) : null;
+  if (c == null) return null;
+  return ac == null ? c : c * SCORECARD_AUDIT_CALL_SHARE + ac * (1 - SCORECARD_AUDIT_CALL_SHARE);
 }
 function scorecardIndicatorTone(b, v) {
   if (v == null || !Number.isFinite(v)) return '';
@@ -13259,7 +13268,9 @@ function callAuditRollup(profileId, period) {
   const calls = list.filter(a => a.call_score != null).map(a => Number(a.call_score)).filter(Number.isFinite);
   const accs  = list.filter(a => a.accuracy_score != null).map(a => Number(a.accuracy_score)).filter(Number.isFinite);
   const avg = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), flags: list.filter(a => a.flagged).length };
+  // From the Indicators months on each audit is scored on its own (80% call + 20% accuracy, or the call alone when there is no account) and the month is their average.
+  const blends = list.map(a => typeof scorecardAuditRowScore === 'function' ? scorecardAuditRowScore(a) : null).filter(v => v != null && Number.isFinite(v));
+  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), blend: avg(blends), flags: list.filter(a => a.flagged).length };
 }
 
 // ── Scorecards cloud persistence (per Isaac: make the swap permanent) ──
@@ -13521,7 +13532,10 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
     if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...callAuditSections(dept, 'call', meta.call_type).map(sec => secBlock(sec, 'call'))));
     if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
       el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
-      el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
+      (typeof scorecardUsesIndicators === 'function' && scorecardUsesIndicators(period) && dept !== 'loyalty')
+        ? el('div', {}, el('div', { class: 'font-bold' }, 'Grade the account too (accuracy, 20% of this audit)'),
+            el('div', { class: 'text-[10px] text-muted-' }, 'No account to check? Leave it unticked \u2014 accuracy is N/A and the call is scored on its own.'))
+        : el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
         el('div', { class: 'text-[10px] text-muted-' }, 'Grade the account below and this call counts as one of the five accuracy checks too.'))));
     if (!onlyCall || alsoAcc) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {

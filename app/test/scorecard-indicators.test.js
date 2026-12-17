@@ -8,7 +8,7 @@ const make = (pool, extra) => new Function('POOL', 'X', 'const state = Object.as
   + 'function meanInitial(l){const x=l.filter(avgInitialEligible);return x.length?x.reduce((t,s)=>t+s.initial_amount,0)/x.length:0}'
   + 'function myBucketOf(s){return s._crmRenewal?null:s.contract_months>=18?"multi":s.contract_months===12?"twelve":null}'
   + between(src, 'const SCORECARD_INDICATORS_FROM', 'function computeScorecardScore')
-  + ';return { scorecardTplFor, scorecardIndicatorScore, scorecardIndicatorStats, scorecardIndicators, scorecardAuditBlend, scorecardUsesIndicators, SCORECARD_INDICATORS_FROM };')(pool || [], extra || {});
+  + ';return { scorecardTplFor, scorecardIndicatorScore, scorecardIndicatorStats, scorecardIndicators, scorecardAuditBlend, scorecardAuditRowScore, scorecardUsesIndicators, SCORECARD_INDICATORS_FROM };')(pool || [], extra || {});
 const IS = { name: 'Inside Sales', metrics: [{ id: 'close_pct', label: 'Close %', weight: 0.35, source: 'manual' }, { id: 'audit', label: 'Call Audits', weight: 0.30, source: 'manual' },
   { id: 'accuracy', label: 'Accuracy', weight: 0.20, source: 'manual' }, { id: 'attendance', label: 'Attendance Score', weight: 0.15, source: 'attendance' }] };
 const LOY = { name: 'Loyalty', metrics: IS.metrics.map(m => m.id === 'close_pct' ? { ...m, id: 'save_pct', label: 'Save %' } : m) };
@@ -57,7 +57,11 @@ test('a rep month, by the TV board rules', () => {
   assert.equal(M.scorecardIndicators('nobody', '2027-01').score, null);            // no sales: nothing to score
   const N = make(pool, { notLoaded: true }).scorecardIndicators('a', '2027-01'); assert.equal(N.loaded, false); assert.equal(N.score, null);   // never scored from half the data
 });
-test('Call Audits in an Indicators month: the call audit and the accuracy check together, 60 / 40', () => {
+test('Call Audits in an Indicators month: the call audit and the accuracy check together, each audit 80 / 20, N/A accuracy = the call alone', () => {
   const M = make();
-  assert.equal(M.scorecardAuditBlend(90, 100), 94); assert.equal(M.scorecardAuditBlend(90, null), 90); assert.equal(M.scorecardAuditBlend(null, 80), 80); assert.equal(M.scorecardAuditBlend(null, null), null);
+  assert.equal(M.scorecardAuditBlend(90, 100), 92); assert.equal(M.scorecardAuditBlend(90, null), 90); assert.equal(M.scorecardAuditBlend(null, 80), 80); assert.equal(M.scorecardAuditBlend(null, null), null);
+  // Per audit (Dec 17 2026): 80% call + 20% accuracy; no account (accuracy N/A) = the call score alone, never a free 100.
+  const R = M.scorecardAuditRowScore;
+  assert.equal(R({ call_score: 90, accuracy_score: 100 }), 92); assert.equal(R({ call_score: 90, accuracy_score: null }), 90); assert.equal(R({ call_score: 80 }), 80);
+  assert.ok(Math.abs(R({ call_score: 0, accuracy_score: 100 }) - 20) < 1e-9); assert.equal(R({ call_score: null, accuracy_score: 100 }), null); assert.equal(R(null), null);
 });
