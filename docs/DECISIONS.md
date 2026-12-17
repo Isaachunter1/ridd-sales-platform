@@ -4560,3 +4560,8 @@ One-line account rows (`dashp/office.js`) get an Amount column — the account's
 
 ## 2026-12-17 — Pay run: every tab uses the one-line account table
 Archived, Chargebacks, Sales history and Pending backend (`dashp/office.js`) now show their accounts with the same one-line, column-divided rows as Upfront (shared `dashpOfficeOneLine` / `dashpOfficeOneLineHead`): Cust ID, Package, Contract, Source, Initial, Monthly, ACV, Sold, Service, Amount, Status. The old note under each account (reason, paid-invoice count) is now the row's hover text. Amount is blank where a tab has none (Archived). Display only.
+
+
+## 2026-12-17 — Pay run: pending accounts on Upfront; cancelled initials are cancelled
+(1) An unpaid sale whose FieldRoutes initial status is cancelled (e.g. acct 186996) is shown as **Cancelled** on the Archived tab (group Cancelled, status chip 'Initial cancelled') instead of 'Sold not started'. Display only: the stored `audit_status` is still 'pending' — if the sync should set it to cancelled itself, that is a business-logic change for Isaac to approve.
+(2) Upfront now lists sold-not-started accounts waiting on their first service ('Pending · waiting on initial service', FieldRoutes IDs) under each rep, above Held. The Pending accounts column = waiting + held; Pending revenue = sum of their contract revenue (`revenue_amount`). Archived still lists them too.
