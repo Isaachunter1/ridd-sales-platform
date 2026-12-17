@@ -206,6 +206,8 @@ function dashpOfficeActive() {
     && !(typeof isNonCommSale === 'function' && isNonCommSale(x)));
 }
 function dashpOfficeInitialCancelled(x) { return /cancel/i.test(String((x && x.crm_initial_status) || '')); }
+// Initial cancelled before any service = a cancelled account, whatever stale status it carries (pending, NSF, re-audit) — per Isaac, Dec 17 2026: an NSF needs a card that declined, not a cancelled appointment.
+function dashpOfficeCancelledBeforeService(x) { return !!x && dashpOfficeInitialCancelled(x) && !x.crm_serviced_at && ['pending', 'nsf', 're_audit'].includes(x.audit_status); }
 function dashpOfficeBuckets() {
   const A = dashpOfficeActive(), lockOf = (x) => x.lock_status || 'pending';
   // The life of an account (per Isaac, Dec 17 2026): sold, not started -> Upfront (paid) -> Pending backend -> locks (Sales history) or is charged back (Chargebacks).
@@ -214,8 +216,8 @@ function dashpOfficeBuckets() {
   // An initial that FieldRoutes shows as cancelled is a cancelled account, not one waiting for service (per Isaac, Dec 17 2026: acct 186996). `waiting` is the rest: sold, initial booked or not yet booked, waiting on the first service.
   const waiting = notStarted.filter(x => !dashpOfficeInitialCancelled(x));
   // Held stays on the Upfront tab as a group for manual audit; Archived is everything parked or dead (sold not started, not payable, cancelled, reschedule, skipped).
-  const held = A.filter(x => open0(x) && (['nsf', 're_audit'].includes(x.audit_status) || (x.audit_status === 'pending' && !!x.crm_serviced_at)));
-  const archived = A.filter(x => !x.payroll_processed_at && (notStarted.includes(x) || ['cancelled', 'reschedule', 'not_payable'].includes(x.audit_status)));
+  const held = A.filter(x => open0(x) && !dashpOfficeCancelledBeforeService(x) && (['nsf', 're_audit'].includes(x.audit_status) || (x.audit_status === 'pending' && !!x.crm_serviced_at)));
+  const archived = A.filter(x => !x.payroll_processed_at && (notStarted.includes(x) || dashpOfficeCancelledBeforeService(x) || ['cancelled', 'reschedule', 'not_payable'].includes(x.audit_status)));
   const pendingBackend = A.filter(x => !!x.payroll_processed_at && lockOf(x) !== 'chargeback' && !x.backend_payroll_processed_at);
   const chargebacks = A.filter(x => lockOf(x) === 'chargeback');
   const history = A.filter(x => lockOf(x) === 'lock' && !!x.backend_payroll_processed_at);
@@ -457,7 +459,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   if (view === 'pendingbackend') return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeBackend(S));
   if (view !== 'ready') {
     const lockCell = (x) => (typeof lockStatusSelect === 'function' ? lockStatusSelect(x.id) : (x.lock_status || ''));
-    const stCell = (x) => (x.audit_status === 'pending' && dashpOfficeInitialCancelled(x) ? chip('Initial cancelled', '#FBDCCF', '#7A2E12') : (typeof statusSelect === 'function' ? statusSelect(x.id) : (x.audit_status || '')));
+    const stCell = (x) => (dashpOfficeCancelledBeforeService(x) ? chip('Initial cancelled', '#FBDCCF', '#7A2E12') : (typeof statusSelect === 'function' ? statusSelect(x.id) : (x.audit_status || '')));
     const dd = (v) => String(v || '').slice(0, 10) || '\u2014';
     const sold = (x) => 'sold ' + dd(x.sold_date);
     const ba = (x) => (typeof getBackendAmount === 'function' ? Number(getBackendAmount(x)) || 0 : 0);
@@ -466,7 +468,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     const CFG = {
       archived: { colLabel: '', empty: 'Nothing archived.', status: stCell, sub: (x) => (x.audit_status === 'pending' ? 'Sold, service not started yet' : (DASHP_REASON[x.audit_status] || x.audit_status || '')) + ' \u00b7 ' + sold(x),
         groups: [GR('Sold not started', '#EFEBDA', '#323230', 'no first service yet \u2014 moves to Upfront once serviced and paid', (x) => x.audit_status === 'pending' && !dashpOfficeInitialCancelled(x)), GR('Not payable', '#FBDCCF', '#7A2E12', 'priced below loyalty or no signed contract \u2014 no upfront, no backend', (x) => x.audit_status === 'not_payable'),
-          GR('Cancelled', '#FBDCCF', '#7A2E12', 'includes accounts whose initial appointment was cancelled', (x) => x.audit_status === 'cancelled' || (x.audit_status === 'pending' && dashpOfficeInitialCancelled(x))), GR('Parked for reschedule', '#F4EBC2', '#5C4A00', '', (x) => x.audit_status === 'reschedule')] },
+          GR('Cancelled', '#FBDCCF', '#7A2E12', 'includes accounts whose initial appointment was cancelled', (x) => x.audit_status === 'cancelled' || dashpOfficeCancelledBeforeService(x)), GR('Parked for reschedule', '#F4EBC2', '#5C4A00', '', (x) => x.audit_status === 'reschedule')] },
       chargebacks: { colLabel: 'Upfront to take back', empty: 'No chargebacks.', status: lockCell, amount: cbOf, amountSub: () => 'est. upfront', backend: true, tone: () => '#7A2E12',
         sub: (x) => 'Cancelled before locking \u00b7 ' + sold(x) + ' \u00b7 ' + (Number(x.crm_paid_invoices) || 0) + ' of ' + (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4) + ' paid invoices',
         groups: [GR('To take back', '#FBDCCF', '#7A2E12', 'comes off the next backend run', (x) => !x.backend_payroll_processed_at), GR('Taken back', 'var(--card)', 'var(--text-muted)', 'settled in a past backend run', (x) => !!x.backend_payroll_processed_at)] },

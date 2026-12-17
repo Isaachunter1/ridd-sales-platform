@@ -4565,3 +4565,7 @@ Archived, Chargebacks, Sales history and Pending backend (`dashp/office.js`) now
 ## 2026-12-17 — Pay run: pending accounts on Upfront; cancelled initials are cancelled
 (1) An unpaid sale whose FieldRoutes initial status is cancelled (e.g. acct 186996) is shown as **Cancelled** on the Archived tab (group Cancelled, status chip 'Initial cancelled') instead of 'Sold not started'. Display only: the stored `audit_status` is still 'pending' — if the sync should set it to cancelled itself, that is a business-logic change for Isaac to approve.
 (2) Upfront now lists sold-not-started accounts waiting on their first service ('Pending · waiting on initial service', FieldRoutes IDs) under each rep, above Held. The Pending accounts column = waiting + held; Pending revenue = sum of their contract revenue (`revenue_amount`). Archived still lists them too.
+
+
+## 2026-12-17 — Pay run: NSF/re-audit with a cancelled initial is cancelled
+`dashpOfficeCancelledBeforeService`: an unpaid sale whose FieldRoutes initial is cancelled and has no service yet is treated as Cancelled on the Pay run tabs even when its stored status is NSF or re-audit (acct 185996). It leaves Held and shows under Archived > Cancelled. Display only; stored `audit_status` is unchanged — changing it in the sync is a business-logic call for Isaac.
