@@ -4392,3 +4392,6 @@ Isaac: the two cards on the right were sitting at $0, and the Upfront/Archived/.
 
 ## 2026-12-17 — Held accounts live inside each rep
 Isaac: no separate Held table. Each rep's expanded row on the Upfront tab now ends with a "Held · needs audit" group (declined card, re-audit, serviced but waiting on a paid initial) with the reason and the status dropdown. Reps that only have held accounts still get a row. Display only.
+
+## 2026-12-17 — Pay checks card removed from Office Staff
+Isaac: with held accounts inside each rep, the "Pay checks · Office Staff" card is not needed on the tab; the audit tasks stay in Reporting > Auditing (the full task list there already includes every pay check). Auditors' own landing screen still shows the card. No checks were removed.

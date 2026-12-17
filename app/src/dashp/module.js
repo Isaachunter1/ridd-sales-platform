@@ -97,7 +97,7 @@ function dashpView() {
   const body = S.tab === 'tech' ? dashpTechList(S) : S.tab === 'backend' ? dashpOfficeBackend(S) : _off ? dashpOfficeList(S) : dashpD2dList(S);
   return el('div', { class: 'flex flex-col gap-4' },
     addOnFirst,
-    S.tab === 'office' ? payChecks() : null,   // Backend stands on its own: no Office Staff pay-checks card
+    // The Pay checks card is retired from Office Staff (per Isaac, Dec 17 2026): held accounts sit inside each rep, and the same checks stay in Reporting > Auditing.
     el('div', { class: 'card p-3 flex items-center gap-3 flex-wrap' },
       dashpTabs(_tabs, S.tab, (v) => { S.tab = v; S.detail = null; mountApp(); }),
       dashpSelect('Year', S.year, years, (v) => { S.year = Number(v); S.techQuarter = null; mountApp(); }),
