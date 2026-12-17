@@ -246,7 +246,7 @@ function myGoalCard(compact) {
   };
   [inp, dS, dE].forEach(x => { x.oninput = paint; x.onchange = paint; });
   paint();
-  const btn = el('button', { type: 'button', class: 'rounded-lg px-3 py-1 text-[11px] font-bold ' + (compact ? 'shrink-0' : 'self-start'), style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
+  const btn = el('button', { type: 'button', class: 'rounded-lg text-[11px] font-bold ' + (compact ? 'shrink-0 px-5' : 'px-3 py-1 self-start'), style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
   btn.onclick = async () => {
     const n = Math.max(0, Math.round(Number(inp.value) || 0));
     const s0 = dS.value || null, e0 = dE.value || null;
@@ -274,7 +274,7 @@ function myGoalCard(compact) {
   const body = el('div', { class: 'flex flex-col gap-2.5' },
     // In My Settings (compact) the section title already says Goals, so the goal sits on one row with its Save button
     // and the "253 work days …" line is dropped (per Isaac, Dec 17 2026).
-    el('div', { class: 'flex flex-col gap-1' }, compact ? null : lab('Annual revenue goal'), el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[12px] font-semibold' }, '$'), inp, compact ? btn : null)),
+    el('div', { class: 'flex flex-col gap-1' }, compact ? null : lab('Annual revenue goal'), el('div', { class: 'flex gap-2 ' + (compact ? 'items-stretch' : 'items-center') }, el('span', { class: 'text-[12px] font-semibold self-center' }, '$'), inp, compact ? btn : null)),   // compact: Save stretches to the field's height
     // Labels live inside the boxes (per Isaac, Nov 7): "Start date" / "End date" beside the picker, no caption under them.
     // My Settings (compact): the dates are ordinary single-border fields like the goal and password boxes, label above
     // (per Isaac, Dec 17 2026: the box-in-a-box read wrong next to the other fields).

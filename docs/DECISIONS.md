@@ -4320,3 +4320,6 @@ Per Isaac, the email line under the photo is gone (the name and role are already
 
 ## 2026-12-17 — My Settings → Goals: date fields match the other fields
 The Start / End date pickers were a bordered label box around a bordered input. In My Settings they are now plain single-border fields (label above), like the goal and password boxes. The full My Goal card is unchanged.
+
+## 2026-12-17 — My Settings → Goals: Save matches the field's height
+Per Isaac, the Save button beside the goal amount now stretches to the same height as the field (wider padding too).
