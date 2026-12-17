@@ -37,7 +37,9 @@ exports.handler = async (event) => {
   const { data: target } = await admin.from('profiles')
     .select('slack_member_id, slack_notify, full_name, role').eq('id', user_id).maybeSingle();
   if (!target) return json(404, { error: 'user not found' });
-  if (!target.slack_notify || !target.slack_member_id) return json(200, { ok: false, skipped: 'user has Slack notifications off' });
+  // Slack is no longer a per-user opt-in (per Isaac, Dec 17 2026): a Slack Member ID on file is what counts, and admins set those
+  // (Settings → Rep Slack IDs) plus the per-rep-type switch below. profiles.slack_notify is ignored.
+  if (!target.slack_member_id) return json(200, { ok: false, skipped: 'no Slack member ID on file' });
   // Per-rep-type switch (Settings → Configurations → Slack notifications).
   // Defaults: office on, D2D + technicians off. Admins/auditors always pass.
   try {

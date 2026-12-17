@@ -439,7 +439,7 @@ function adminSlack() {
         el('button', { class: 'px-3 py-1.5 rounded-lg border text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: (ev) => kick(ev.currentTarget, 'preview=' + encodeURIComponent(state.profile.id), 'Preview sent to you') }, 'Send me a preview'),
         el('button', { class: 'px-3 py-1.5 rounded-lg text-[12px] font-semibold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => { if (confirm('DM every Inside Sales and Loyalty rep their daily numbers right now?')) kick(ev.currentTarget, 'force=1', 'Sent to the team'); } }, 'Send to everyone now'),
         el('div', { class: 'flex-1' }), stateSlot),
-      (!state.profile || !(state.profile.slack_member_id || state.profile.slack_user_id)) ? el('div', { class: 'text-[11px] mt-2', style: { color: 'var(--accent)' } }, 'Add your own Slack Member ID (⚙ My Settings) to receive the preview.') : null),
+      (!state.profile || !(state.profile.slack_member_id || state.profile.slack_user_id)) ? el('div', { class: 'text-[11px] mt-2', style: { color: 'var(--accent)' } }, 'Add your own Slack Member ID under Rep Slack IDs below to receive the preview.') : null),
 
     // ── 2. Connection — channels + webhooks ──
     el('div', { class: 'card p-5' },

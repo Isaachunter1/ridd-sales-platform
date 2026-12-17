@@ -552,7 +552,7 @@ function openMySettingsModal() {
           style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
           onchange: (e) => { setUserTzPref(e.target.value); toast('Time zone updated', 'success'); scheduleBackgroundRemount(); },
         }, ...USER_TZ_CHOICES.map(([v, label]) => el('option', { value: v, selected: userTzPref() === v }, label)))),   // (caption dropped per Isaac, Nov 7 — labels only)
-      slackAllowedFor(p) ? slackSection : null,
+      // (Slack notifications are no longer a user option — per Isaac, Dec 17 2026: mandatory for reps, and admins decide who gets Slacks.)
       // Goals (per Isaac, Oct 16): anyone with a player card sets their own annual goal here.
       (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, secLabel('Goals'), myGoalCard(true)) : null,
       el('div', { class: 'flex flex-col gap-2' },
