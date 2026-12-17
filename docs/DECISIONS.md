@@ -4287,3 +4287,6 @@ Per Isaac. In the tiles above the calendar, Projected new revenue is the month's
 
 ## 2026-12-17 — Desktop matches the phone fixes where it can
 Per Isaac ("identical where we can"): the Trends "Showing …" line and the Calendar ⚙ Settings button are gone on desktop too (calendar settings stay under Settings → Calendar). The Sales Rep pacer, divider line and opaque dropdown panels already applied on every screen. Left phone-only: the one-column RIDD default on Indicators (desktop is the office-by-office comparison), the leaderboard stat dropdown (desktop has the Columns checklist) and the calendar's two-row grid.
+
+## 2026-12-17 — Sales Rep pacer: no stream title row, day strip without a goal
+Isaac's desktop screenshot showed the Sales Rep pacer still carrying its "Sales Rep Revenue" title row and no Sun–Sat strip. The Office layout has no stream title (the picker is the title), so the Sales Reps card drops it; the "No goal set" hint now sits beside the big number. With no Sales Rep goal the card still draws the Sun–Sat day strip, dollars only (no hit/miss colouring). The Year/Goal/Tracking block and the black bar need a goal in Settings → Goals → Sales Rep.

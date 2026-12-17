@@ -346,7 +346,7 @@ const _pacerDayKey = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDa
 // nothing gatekeeping a rep from making a renewal on those days"): a day with no goal still gets a cell (state 'off',
 // goal 0) and what came in on it counts in the week's figure. The goal itself is not spread onto those days: the week's
 // goal and the pace are unchanged. Used for the renewal week (and a Loyalty rep's own week, which is mostly renewals).
-function _pacerWeek(R, win, goalFn, byDay, allDays) {
+function _pacerWeek(R, win, goalFn, byDay, allDays, showNoGoal) {
   if (!win) return null;
   const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const days = []; let goal = 0, actual = 0, extra = 0, left = 0;
@@ -361,7 +361,7 @@ function _pacerWeek(R, win, goalFn, byDay, allDays) {
     goal += g; actual += a;
     days.push({ label: DN[d.getDay()], date: (d.getMonth() + 1) + '/' + d.getDate(), goal: g, actual: a, state: st, today });
   }
-  return days.some(d => d.goal > 0) ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
+  return (showNoGoal || days.some(d => d.goal > 0)) ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
 }
 // The same strip for a longer range (per Isaac, Dec 11 2026: "have that pacer be tied to the date range at the top ... if
 // someone selected this month, it could show the weeks theyve had in that month. If they select this year, the boxes
@@ -529,7 +529,10 @@ function deptRangePacer(dept) {
       S.tip = R.label + ': ' + fmt.usd0(goal) + ' goal — the ' + fmt.usd0(def.annual) + ' annual goal by its monthly allocation, ' + (_calUsed ? 'split across the month by the reps on the Calendar each day' : 'over the range’s work days (' + goalWorkRule(_wt) + ')');
       if (_weekOf) S.sub = (S.sub ? S.sub + ' · ' : '') + 'this week';
       S.week = _pacerWeek(R, WK, (d) => d.getFullYear() === yr ? dayGoal(d, def) : 0, wkA[def.key], def.key === 'renewal');
-    } else if (!(def.annual > 0)) S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
+    } else if (!(def.annual > 0)) { S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
+      // Sales Reps with no goal yet still get the day strip, dollars only (per Isaac, Dec 17 2026: match Office Staff).
+      if (dept === 'd2d' && WK) S.week = _pacerWeek(R, WK, () => 0, wkA[def.key], true, true);
+    }
     else S.hint = R.oneDay ? (_calUsed ? 'Nobody is on the Calendar this day, so there is no goal for it' : 'Not a work day, so there is no goal for it') : 'No work days in this range';
     if (def.annual > 0) {
       const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);
