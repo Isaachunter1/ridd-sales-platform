@@ -93,8 +93,7 @@ function viewCalendar() {
         style: { background: 'var(--accent)', color: 'var(--accent-text)' },
         onclick: () => openNewShiftModal(isoDate(today)),
       }, '+ New shift'),
-      isAdmin && el('button', { class: 'cal-settings-btn rounded-lg border px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
-        title: 'Who is on the calendar, their standing schedules and swap rules', onclick: () => { state._calSettingsOpen = true; mountApp(); } }, '⚙ Settings'),
+      // (The ⚙ Settings button is gone on every screen — per Isaac, Dec 17 2026; the same page is Settings → Calendar.)
       // (Includes you / Others only legend removed per Isaac, Oct 13.)
     ),
 
