@@ -12882,12 +12882,13 @@ function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String
 function scorecardTplFor(tpl, periodKey) {
   if (!tpl || !Array.isArray(tpl.metrics) || !scorecardUsesIndicators(periodKey)) return tpl;
   const has = (id) => tpl.metrics.some(m => m && m.id === id);
-  // Loyalty (per Isaac, Dec 17 2026: accuracy is folded into each call audit): no separate Accuracy section from the same month. Loyalty has no
-  // Indicators yet (Isaac is still choosing them), so Accuracy's weight rides with Call Audits for now: Save % and Attendance keep their
-  // template weights. ASSUMPTION flagged to Isaac; when the Loyalty Indicators are set this becomes the Inside Sales shape.
+  // Loyalty (per Isaac, Dec 17 2026: accuracy is folded into each call audit, and Indicators take its place, same as Inside Sales): the same
+  // 35 / 30 / 25 / 10 split. Loyalty's indicators and their benchmarks are not set yet (Isaac is still choosing them), so the section shows but is
+  // not scored: a typed score fills it until the benchmarks land (an empty section counts 0 and the card reads as partly filled, like any blank section).
   if (has('save_pct') && has('accuracy') && !has('indicators')) {
-    const accW = Number((tpl.metrics.find(m => m && m.id === 'accuracy') || {}).weight) || 0;
-    return { ...tpl, metrics: tpl.metrics.filter(m => !m || m.id !== 'accuracy').map(m => m && m.id === 'audit' ? { ...m, weight: (Number(m.weight) || 0) + accW } : m) };
+    const W = SCORECARD_INDICATOR_WEIGHTS;
+    return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
+      : m.id === 'audit' ? { ...m, weight: W.audit } : m.id === 'attendance' ? { ...m, weight: W.attendance } : m) };
   }
   if (!has('close_pct') || !has('accuracy') || has('indicators')) return tpl;
   const W = SCORECARD_INDICATOR_WEIGHTS;
@@ -12991,6 +12992,8 @@ function scorecardIndicatorStats(profileId, periodKey) {
 // The month's indicators for a rep, scored: { items, score, n, loaded }. null score = nothing to score yet.
 function scorecardIndicators(profileId, periodKey) {
   if (!scorecardUsesIndicators(periodKey)) return null;
+  // Loyalty: no indicators or benchmarks defined yet, so nothing is worked out (never the Inside Sales new-sale numbers).
+  try { const pr = (state.allProfiles || []).find(q => q.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null); if (pr && scorecardDeptOf(pr) === 'loyalty') return { items: [], score: null, n: 0, loaded: true, loyalty: true, counts: null, renewal: null }; } catch (e) { /* inside sales path */ }
   let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
   const sc = scorecardIndicatorScore(st && st.n ? st : null);
   return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null, renewal: st ? st.renewal : null };

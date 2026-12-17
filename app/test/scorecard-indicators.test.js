@@ -17,8 +17,8 @@ test('template: months before December 2026 are untouched; Loyalty folds Accurac
   const M = make();
   assert.equal(M.SCORECARD_INDICATORS_FROM, '2026-12');   // December 2026's scorecard, reviewed in January 2027, is the first on the new template
   assert.strictEqual(M.scorecardTplFor(IS, '2026-11'), IS); assert.strictEqual(M.scorecardTplFor(IS, '2026-10'), IS); assert.notStrictEqual(M.scorecardTplFor(IS, '2026-12'), IS); assert.strictEqual(M.scorecardTplFor(LOY, '2026-11'), LOY);
-  // Loyalty from December 2026 (per Isaac, Dec 17 2026): Accuracy folded into Call Audits; its weight rides with Call Audits until Loyalty has Indicators
-  const lt = M.scorecardTplFor(LOY, '2027-03'); assert.deepEqual(lt.metrics.map(m => [m.id, Math.round(m.weight * 100)]), [['save_pct', 35], ['audit', 50], ['attendance', 15]]); assert.equal(LOY.metrics.length, 4);
+  // Loyalty from December 2026 (per Isaac, Dec 17 2026): Accuracy folded into Call Audits; Indicators take its place at the Inside Sales weights (not calculated until Loyalty has benchmarks)
+  const lt = M.scorecardTplFor(LOY, '2027-03'); assert.deepEqual(lt.metrics.map(m => [m.id, Math.round(m.weight * 100)]), [['save_pct', 35], ['audit', 30], ['indicators', 25], ['attendance', 10]]); assert.equal(LOY.metrics.length, 4);
   const t = M.scorecardTplFor(IS, '2027-01');
   assert.deepEqual(t.metrics.map(m => [m.id, m.weight]), [['close_pct', 0.35], ['audit', 0.30], ['indicators', 0.25], ['attendance', 0.10]]);
   assert.equal(t.metrics[2].source, 'indicators'); assert.equal(Math.round(t.metrics.reduce((a, m) => a + m.weight, 0) * 100), 100);

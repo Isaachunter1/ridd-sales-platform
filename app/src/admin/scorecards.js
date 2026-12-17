@@ -87,27 +87,27 @@ function viewScorecards() {
   const momView = state._scorecardView === 'mom';
   const header = (
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
+      // Meetings | Month over month (per Isaac, Dec 4): the same spot shows either the meeting log tables or each rep's
+      // scores month by month for the year of the month picked. (The earlier Monthly | Annual switch went the same day;
+      // the annual review itself is December's coaching column.)
+      el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)', height: '30px', boxSizing: 'border-box' } },
+        ...[['log', 'Meetings'], ['mom', 'Scores']].map(([k2, l2]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', 'aria-pressed': momView === (k2 === 'mom') ? 'true' : 'false',
+          style: momView === (k2 === 'mom') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; if (k2 === 'mom') state._scorecardYearData = {}; mountApp(); } }, l2))),
       // Department scope — admins switch between departments; leads and
       // reps see a pinned pill for their own.
       isAdmin ? el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
-        style: { borderColor: 'var(--border-2)' },
+        style: { borderColor: 'var(--border-2)', height: '30px', boxSizing: 'border-box', width: '150px' },
         title: 'Which department\u2019s scorecards (and template) to show',
         onchange: (e) => { state._scorecardDept = e.target.value; mountApp(); },
       }, el('option', { value: 'all', selected: isAllDepts }, 'All departments'), ...SCORECARD_DEPTS.map(d => el('option', { value: d.id, selected: d.id === dept }, d.label)))
       : el('span', {
           class: 'rounded-full border px-2.5 py-1 text-[11px] font-semibold',
-          style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
+          style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', height: '30px', boxSizing: 'border-box', width: '150px', display: 'inline-flex', alignItems: 'center' },
         }, deptLabel),
-      // Meetings | Month over month (per Isaac, Dec 4): the same spot shows either the meeting log tables or each rep's
-      // scores month by month for the year of the month picked. (The earlier Monthly | Annual switch went the same day;
-      // the annual review itself is December's coaching column.)
-      el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-        ...[['log', 'Meetings'], ['mom', 'Scores']].map(([k2, l2]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', 'aria-pressed': momView === (k2 === 'mom') ? 'true' : 'false',
-          style: momView === (k2 === 'mom') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; if (k2 === 'mom') state._scorecardYearData = {}; mountApp(); } }, l2))),
       el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
-        style: { borderColor: 'var(--border-2)' },
+        style: { borderColor: 'var(--border-2)', height: '30px', boxSizing: 'border-box', width: '150px' },
         title: 'Month',
         onchange: (e) => { state._scorecardPeriod = e.target.value; state._scorecardYearData = {}; state._scorecardCloudFor = null; mountApp(); },   // the year table under December reloads fresh
       },
@@ -470,7 +470,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           + (Number.isFinite(v) ? ' · score ' + v : '');
       } else if (m.source === 'indicators') {
         const I = scorecardIndicators(profileId, period), f = (x) => x.unit === '$' ? '$' + Math.round(x.value).toLocaleString('en-US') : (Math.round(x.value * 10) / 10) + '%';
-        basis = !I || !I.loaded ? 'Sales are still loading' : !I.n ? 'No sales this month yet' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + f(x)).join(' \u00b7 ');
+        basis = I && I.loyalty ? 'Loyalty indicators are not set yet \u00b7 type a score' : !I || !I.loaded ? 'Sales are still loading' : !I.n ? 'No sales this month yet' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + f(x)).join(' \u00b7 ');
       } else if (m.id === 'audit' && scorecardUsesIndicators(period)) {
         basis = roll.nCall + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' calls audited \u00b7 ' + roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked'
           + (Number.isFinite(manual) && auto != null ? ' \u00b7 typed over the ' + auto + ' average' : '') + (roll.flags ? ' \u00b7 ' + roll.flags + ' flagged for compliance' : '');
@@ -490,7 +490,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
             dNote('Zones: Platinum 60% and up = 100 \u00b7 Green 50 to 59.9% = 90 to 99.9 \u00b7 Yellow 40 to 49.9% = 75 to 89.9 \u00b7 Red under 40% = rate \u00d7 1.875'),
             dNote(pb ? 'Source: Plaibook, sold \u00f7 qualified opportunities for the month.' : sv ? 'Source: RevHawk, saves \u00f7 (saves + cancels) for the month.' : 'No calculated rate for this month; the number was entered in the review.'))); }
         else if (m.source === 'indicators') { const I = scorecardIndicators(profileId, period), fv = (x, val) => val == null ? '\u2014' : x.unit === '$' ? '$' + Math.round(val).toLocaleString('en-US') : (Math.round(val * 10) / 10) + '%';
-          out.push(!I || !I.loaded ? dBox(dNote('Sales are still loading.')) : dBox(dNote(I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month \u00b7 the score is the average of the indicators with data'),
+          out.push(I && I.loyalty ? dBox(dNote('Loyalty indicators and their benchmarks are not set yet, so nothing is calculated. Type a score for the month if you have one.')) : !I || !I.loaded ? dBox(dNote('Sales are still loading.')) : dBox(dNote(I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month \u00b7 the score is the average of the indicators with data'),
             dTable('minmax(110px, 1.2fr) minmax(130px, 1.6fr) 80px 56px', ['Indicator', 'Target', { t: 'This month', r: true }, { t: 'Score', r: true }],
               I.items.map(x => [x.label, x.red === x.green ? fv(x, x.green) : 'green ' + (x.strict ? 'above ' : 'at ') + fv(x, x.green) + ' \u00b7 red under ' + fv(x, x.red), fv(x, x.value), x.score != null ? fmtScore(x.score, 1) : '\u2014'])),
             (I.renewal && I.renewal.n) ? dNote('Renewals, not scored: ' + I.renewal.n + ' \u00b7 ACV ' + fv({ unit: '$' }, I.renewal.acv) + ' \u00b7 multi-year ' + fv({}, I.renewal.multiPct)) : null)); }
@@ -1240,7 +1240,7 @@ function scorecardHowCard() {
   });
   const body = open ? el('div', { class: 'flex flex-col gap-3 mt-3' },
     sect('Which weights a month uses', 'Settings + code',
-      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template above. Edit template changes these. Loyalty from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template with Accuracy folded into Call Audits (its weight added to Call Audits until Loyalty Indicators are set).',
+      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template above. Edit template changes these. Loyalty from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the same weights, with an Indicators section that is not calculated yet (Loyalty indicators are not set).',
       'Inside Sales from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': Close % ' + pctW(SCORECARD_INDICATOR_WEIGHTS.close_pct) + ', Call Audits ' + pctW(SCORECARD_INDICATOR_WEIGHTS.audit) + ', Indicators ' + pctW(SCORECARD_INDICATOR_WEIGHTS.indicators) + ', Attendance ' + pctW(SCORECARD_INDICATOR_WEIGHTS.attendance) + '. Indicators takes the place of Accuracy. These weights are SCORECARD_INDICATOR_WEIGHTS in code.'),
     sect('Close % and Save %', 'Code',
       'The rate comes from Plaibook (close, sold ÷ qualified) or RevHawk saves (Loyalty); a typed override on the card beats it.',
