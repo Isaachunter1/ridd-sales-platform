@@ -5171,7 +5171,7 @@ function openIndicatorRepCard(rep, allReps = []) {
     const list = [..._plan, ..._ao].sort((a, b) => ((typeof dateSoldToIso === 'function' && dateSoldToIso(b.dateSold)) || '').localeCompare((typeof dateSoldToIso === 'function' && dateSoldToIso(a.dateSold)) || ''));
     const total = _plan.reduce((a, x) => a + (Number(x.contractValue) || 0), 0);   // add-on $ folded into the plan rows already
     const aoTotal = _ao.reduce((a, x) => a + (Number(x.contractValue) || 0), 0);
-    return el('div', { class: 'card overflow-hidden mt-5' },
+    return el('div', { class: 'card overflow-hidden mt-5 pc-tint' },
       el('div', { class: 'px-4 py-2.5 border-b flex items-center justify-between gap-2', style: { borderColor: 'var(--border)', flexWrap: 'nowrap' } },
         // Just "Sales" + Export on one row (per Isaac, Oct 18) — the counts live in the title's tooltip.
         el('div', { class: 'text-sm font-bold', title: (scopedRep.sales || []).length.toLocaleString() + ' sale' + ((scopedRep.sales || []).length === 1 ? '' : 's') + ' · ' + fmt.usd0(total) + (_ao.length ? ' + ' + _ao.length + ' add-on' + (_ao.length === 1 ? '' : 's') + ' · ' + fmt.usd0(aoTotal) : '') }, 'Sales'),
@@ -5273,7 +5273,7 @@ function openIndicatorRepCard(rep, allReps = []) {
       // Full Subscription Mix table (same one as the Indicators page),
       // scoped to this rep's accounts in the current date scope.
       (scopedRep.sales && scopedRep.sales.length)
-        ? el('div', { class: 'mb-5' }, indicatorSubscriptionMixCard(scopedRep.sales, { subtitleSuffix: ' · ' + (rep.name || 'this rep'), noBars: true }))
+        ? el('div', { class: 'mb-5 pc-tint' }, indicatorSubscriptionMixCard(scopedRep.sales, { subtitleSuffix: ' · ' + (rep.name || 'this rep'), noBars: true }))
         : topSubsBlock(),
       drillBlock() || el('div', {}),
       salesListBlock(),

@@ -54,6 +54,10 @@
      cool ground that survives screen-share compression, three stacked
      surface values so panels read without outlines, and the brand orange
      pushed to "ember" so it holds its chroma. Every pair measured ≥4.5:1. */
+  /* Player card: the Sales Mix and Sales tables sit on the same cream as the other blocks on the card (per Isaac, Dec 17
+     2026) — the surface var is re-pointed inside them, so the table, its sticky columns and its Show more bar follow. */
+  .pc-tint { --card: #F4F2EC; --card-2: #EBE7DB; }
+  :root[data-theme="dark"] .pc-tint { --card: #1E2128; --card-2: #262A33; }
   :root[data-theme="dark"] {
     --bg:          #0A0B0D;
     --bg-subtle:   #14161A;

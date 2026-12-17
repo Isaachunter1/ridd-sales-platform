@@ -4465,3 +4465,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Cancel-reason benchmark: peers must have sold more than $20,000 (replaces the $10,000 serviced floor)
 - Isaac: only compare against reps who have sold more than $20k of revenue, so reps who barely sell don't skew the average and the middle half. The floor is now revenue sold (contract value of the sales dated inside the card's range), same range as the rest of the card, instead of serviced dollars. A peer also still needs some serviced dollars (the rate divides by them). Still same rep type only, active reps only, at least 5 peers or the strips are hidden. `CXL_PEER_FLOOR` in `cancelPeerStats`.
+
+## 2026-12-17 — Player card: Sales Mix and Sales tables on the same cream as the other blocks
+- Isaac: match the shade of the other tables on the rep player card. The stat tiles, Trends, and Why accounts cancelled sit on `--card-2` (cream); the Sales Mix and Sales tables sat on `--card` (white). New `.pc-tint` class (app.css) re-points `--card` / `--card-2` inside those two blocks (light and dark), so the table, its sticky columns and Show more bar follow with no per-element edits. Player card only; the Indicators page is unchanged.
