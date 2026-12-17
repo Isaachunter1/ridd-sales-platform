@@ -3968,6 +3968,42 @@ function openIndicatorRepCard(rep, allReps = []) {
     );
   }
 
+  // ── Why accounts cancelled (per Isaac, Dec 17 2026, "option A"): the rep's attrition by cancellation reason, ranked.
+  // Same accounts and dollars as the Attrition tile (cancelled $ in `_attrRevParts`), grouped by the cancel reason on the
+  // sale. The card's date scope applies. No "controllable" tags yet: which reasons are the rep's to fix is Isaac's call.
+  function cancelReasonsBlock() {
+    try {
+      let serv = 0, lost = 0; const by = new Map();
+      for (const x of (scopedRep.sales || [])) {
+        const p = _attrRevParts(x); serv += p.serv;
+        if (!(p.cxl > 0)) continue;
+        lost += p.cxl;
+        const raw = String(x.cancelReason || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '') || 'Unspecified';
+        const k = (typeof _normCancelReason === 'function' ? _normCancelReason(raw) : raw.toLowerCase()) || 'unspecified';
+        const g = by.get(k) || { label: raw, amt: 0, n: 0 };
+        g.amt += p.cxl; g.n += 1; by.set(k, g);
+      }
+      if (!(lost > 0)) return null;
+      const all = [...by.values()].sort((a, b) => b.amt - a.amt);
+      const top = all.slice(0, 6), rest = all.slice(6);
+      if (rest.length) top.push({ label: 'Other reasons', amt: rest.reduce((t, g) => t + g.amt, 0), n: rest.reduce((t, g) => t + g.n, 0) });
+      const k1 = (v) => v >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : fmt.usd0(v);
+      return el('div', { class: 'mb-5', style: { border: '1px solid var(--border)', background: 'var(--card-2)', padding: '12px 14px' } },
+        el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' } },
+          el('span', { style: { fontSize: '10px', fontWeight: '800', letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--text)' } }, 'Why accounts cancelled'),
+          el('span', { style: { fontSize: '10px', color: 'var(--text-muted)' } }, ((CARD_SCOPE_PRESETS.find(p => p.id === cardScope) || {}).label || ''))),
+        el('div', { style: { margin: '6px 0 2px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' } },
+          el('span', { class: 'tabular-nums', style: { fontSize: '24px', fontWeight: '800' } }, serv > 0 ? (lost / serv * 100).toFixed(1) + '%' : '\u2014'),
+          el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, 'attrition \u00b7 ' + k1(lost) + ' of ' + k1(serv))),
+        ...top.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) },
+          el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '12px' } },
+            el('b', { style: { fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, g.label),
+            el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, k1(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '%')),
+          el('div', { style: { height: '14px', background: 'var(--border)', marginTop: '3px' } },
+            el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })))));
+    } catch (e) { console.warn('[ridd] cancel reasons block skipped', e); return null; }
+  }
+
   // ── Selling-days calendar ────────────────────────────────────────────────
   // A real month calendar, defaulting to the CURRENT month, with ‹ › arrows.
   // Each day is shaded by accounts sold that day (tooltip: count + revenue),
@@ -5165,6 +5201,7 @@ function openIndicatorRepCard(rep, allReps = []) {
       el('div', { class: 'text-[10px] uppercase tracking-widest text-muted- font-semibold mb-2' }, ((CARD_SCOPE_PRESETS.find(p => p.id === cardScope) || {}).label || 'Stats')),
       statsGrid(),
       ...(cardRevMode === 'peak' ? [peakTable()] : []),   // (modal.append prints a bare null as the text "null")
+      ...(() => { const c = cancelReasonsBlock(); return c ? [c] : []; })(),
       (_calMode === 'calendar' ? sellDaysCalendarBlock() : dayHourHeatmapBlock()),
       trendsBlock(),
       powerHourBlock(),
