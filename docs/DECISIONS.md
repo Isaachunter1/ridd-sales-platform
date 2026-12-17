@@ -4477,3 +4477,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Competitions: Sales Reps / Office Staff / Technicians tabs match the top tab font
 - Isaac: the rep-type tabs under Competitions were Archivo bold while the tabs above (Dashboard, Competitions, Commissions…) are Plex Mono. They now share the Sales / Reporting sub-tab rule (`.sales-subtabs`, `.rpt-subtabs`): Plex Mono, regular weight, .1em letter spacing (`[data-comp-tabs] button` in app.css).
+
+## 2026-12-17 — Commissions: the Competitions look for the tab row
+- Isaac: Commissions should follow the Competitions tab format, with no box around the Technicians / Sales Reps / Office Staff tabs and no box around that row. The tabs are now plain Plex Mono text with the open one underlined (`dashpTabs(..., line)` in `app/src/dashp/ui.js`, same style as the Competitions rep-type tabs), and the row of tabs + Year + Period sits on a single line rule instead of inside a card. The Year / Period / Version selects keep their own outline. The red add-on warning above is unchanged. Touches `app/src/dashp/` (Isaac asked for Commissions changes directly; flag for the other developer working on technicians / sales-rep pay).

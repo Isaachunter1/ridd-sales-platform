@@ -98,8 +98,8 @@ function dashpView() {
   return el('div', { class: 'flex flex-col gap-4' },
     addOnFirst,
     // The Pay checks card is retired from Office Staff (per Isaac, Dec 17 2026): held accounts sit inside each rep, and the same checks stay in Reporting > Auditing.
-    el('div', { class: 'card p-3 flex items-center gap-3 flex-wrap' },
-      dashpTabs(_tabs, S.tab, (v) => { S.tab = v; S.detail = null; mountApp(); }),
+    el('div', { class: 'flex items-center gap-3 flex-wrap border-b', style: { borderColor: 'var(--border)' } },   // no box around the row or the tabs (per Isaac, Dec 17 2026) — the Competitions look
+      dashpTabs(_tabs, S.tab, (v) => { S.tab = v; S.detail = null; mountApp(); }, false, true),
       dashpSelect('Year', S.year, years, (v) => { S.year = Number(v); S.techQuarter = null; mountApp(); }),
       S.tab === 'backend' ? null : _off
         ? dashpSelect('Period', S.osPeriodShown == null ? 'year' : S.osPeriodShown, [['year', 'Full year'], ...getPayPeriods(S.year).map(p => [p.id, p.label])], (v) => { S.osPeriod = v === 'year' ? 'year' : Number(v); mountApp(); })

@@ -43,7 +43,11 @@ function dashpOkDot(ok) {
 }
 
 // items: [[value, label], …]
-function dashpTabs(items, cur, onPick, fill) {
+function dashpTabs(items, cur, onPick, fill, line) {
+  // line (per Isaac, Dec 17 2026): the Competitions look — plain text tabs, the open one underlined, no box around them.
+  if (line) return el('div', { class: 'flex items-stretch gap-1', style: { alignSelf: 'stretch' }, 'data-comp-tabs': '1' },
+    ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap flex items-center', 'aria-pressed': String(cur) === String(v) ? 'true' : 'false',
+      style: String(cur) === String(v) ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' }, onclick: () => onPick(v) }, l)));
   return el('div', { class: (fill ? 'flex' : 'inline-flex') + ' rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
     ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition', style: Object.assign(fill ? { flex: '1 1 0' } : {}, String(cur) === String(v) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }), onclick: () => onPick(v) }, l)));
 }
