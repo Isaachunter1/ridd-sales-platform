@@ -4833,3 +4833,6 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Market bar: dates and source links
 - Each Market bar item now shows the date of its main source (Rollins Q3 release Oct 21, call Oct 22, 10-K Feb 12, Rentokil H1 Jul 30 2026) in the one-line view and in the All list, plus a link to every document it rests on (items can list extra sources; the AI-search and insurance/fleet items also link the Q3 results release). Only links already in MARKET_WATCH.sources are used; no new URLs or figures were added.
+
+## 2026-12-17 — Geographic: Office / State / ZIP / County breakdown headers use the card header style
+- The four breakdown titles on the Geographic tab were h2s in the display font; they now use the same .card-h style as every other card header (Archivo, 13px, bold, uppercase).
