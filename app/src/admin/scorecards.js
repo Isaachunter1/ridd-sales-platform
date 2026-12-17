@@ -1075,13 +1075,13 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             // logged the section pills stay, so the weights still show.
             const secs = rub.call.map(sec => ({ sec, v: secAvg(sec), name: String(sec.label).replace(/\s*\(if necessary\)/i, '') }));
             if (!secs.some(x => x.v != null)) return oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }));
-            const colr = (v) => v == null ? 'var(--border)' : v >= 90 ? '#3E7A47' : v < 75 ? '#DC2626' : '#B9B6A6';
+            const colr = (v) => v == null ? 'var(--border)' : scorecardBand(v).color;   // the app's score colours (Dec 11): 100 platinum, 90+ green, 80s yellow, 70s orange, under 70 red
             const lg = (c, t) => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: { width: '8px', height: '8px', background: c, display: 'inline-block' } }), t);
             const mutedS = { color: 'var(--text-muted)' };
             return el('div', { 'data-call-bar': '1' },
               el('div', { class: 'flex', style: { gap: '2px', height: '10px' } }, ...secs.map(x => el('div', { style: { flex: '1 1 0', background: colr(x.v) }, title: x.name + ' \u00b7 ' + x.sec.weight + '% of the call score \u00b7 ' + (x.v != null ? x.v : 'not scored') }))),
               el('div', { class: 'flex justify-between mt-1 text-[9px] uppercase tracking-widest font-semibold', style: mutedS }, el('span', {}, 'Start of call'), el('span', {}, 'End of call')),
-              el('div', { class: 'flex gap-3 mt-1 text-[10px]', style: mutedS }, lg('#3E7A47', '90+'), lg('#B9B6A6', '75\u201389'), lg('#DC2626', 'under 75'), lg('var(--border)', 'not scored')));
+              el('div', { class: 'flex gap-3 mt-1 text-[10px]', style: mutedS }, lg(scorecardBand(100).color, '100'), lg(scorecardBand(95).color, '90\u201399'), lg(scorecardBand(85).color, '80\u201389'), lg(scorecardBand(75).color, '70\u201379'), lg(scorecardBand(50).color, 'under 70'), lg('var(--border)', 'not scored')));
           })()
           : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })))) : null,
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,

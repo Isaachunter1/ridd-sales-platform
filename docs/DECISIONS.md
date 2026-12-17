@@ -4495,3 +4495,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Call Audits card: the section pills become a thin timeline bar once calls are logged
 - Isaac (mockup option A): one thin bar, a segment per call section in call order, equal widths, coloured by the section's average (90+ green, under 75 red, otherwise grey; same cut-offs the pills used; no score = empty). Hover a segment for its name, weight and score; "Start of call" / "End of call" and a one-line legend sit under it. Before any call is logged the old pills stay so the weights still show. Accuracy rows and the Jan 2027 merged accuracy pills are unchanged. `scorecards.js`, the review's Call Audits step.
+
+## 2026-12-17 — Call Audits bar uses the app's score colours
+- Isaac: use the proper colours for the bar. Segments now take `scorecardBand(score).color`, the same colours as the Score column and the scorecard (Dec 11 rule: 100 platinum, 90+ green, 80–89 yellow, 70–79 orange, under 70 red), and the legend lists those five. This replaces my own 90 / 75 cut-offs and grey.
