@@ -1526,3 +1526,9 @@ h3.card-h, .comp-plain h3.card-h:not(.cb):not(.cb *), .card-h { font-family: 'Ar
 
   /* The menu logo is charcoal artwork: lighten it on the dark theme. */
   :root[data-theme="dark"] .ridd-menu-logo { filter: invert(1) brightness(1.15); }
+
+  /* Calendar: on a desktop the month's name is centred on the screen (per Isaac, Dec 17 2026); the controls stay on the right. */
+  @media (min-width: 641px) {
+    .cal-toolbar { position: relative; }
+    .cal-toolbar > .cal-toolbar-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 0 !important; margin: 0 !important; text-align: center; white-space: nowrap; pointer-events: none; }
+  }
