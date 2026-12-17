@@ -370,18 +370,44 @@ function mktgLeadFlowCard(ym, RNG, cur) {
   if (!PA.rows.length) return null;
   const th = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v);
-  // Top 15 Source | Office rows, then "Show more" adds 15 at a time (per Isaac, Dec 17 2026). The All sources total always stays at the bottom.
-  const STEP = 15; let nShow = STEP;
+  // One row per SOURCE (the channel), with its Source | Office rows folded underneath (per Isaac, Dec 17 2026: "Facebook would be the
+  // main tab, then within that Facebook | Detroit, Facebook | Atlanta ... what I'm really looking for is all sources coming through
+  // in Pest AI correct, and do they tie to a source inside FieldRoutes"). The FieldRoutes column answers the second half: the
+  // FieldRoutes sources (Configurations > FieldRoutes sources, mapped to channels by frChannelOf) that land on this channel, and the
+  // new sales FieldRoutes booked on it in the period. No FieldRoutes source = leads that can never tie to a sale; Unmapped = Pest AI
+  // source no channel claims. Top 15 sources, then "Show more" adds 15 at a time; the All sources total stays at the bottom.
+  const frNames = (typeof mkpFrSources === 'function') ? mkpFrSources() : [];
+  const frOf = (prov) => frNames.filter(n => { try { return frChannelOf(n) === prov; } catch (e) { return false; } });
+  const groups = new Map();
+  for (const r of PA.rows) { const g = groups.get(r.source) || groups.set(r.source, { source: r.source, leads: 0, kids: [] }).get(r.source); g.leads += r.leads; g.kids.push(r); }
+  const GR = [...groups.values()];   // already in source-size order (mktgLeadFlowPaRows sorts by source total)
+  const STEP = 15; let nShow = STEP; const openSet = new Set();
   const tb = el('tbody', {}), more = el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } });
+  const tie = (g) => {
+    const fr = g.source === 'Unmapped' ? [] : frOf(g.source), sold = (CH[g.source] && CH[g.source].s) || 0;
+    const bad = g.source === 'Unmapped' ? ['Not mapped to a channel', '#DC2626'] : !fr.length ? ['No FieldRoutes source', '#A9441F'] : null;
+    return { fr, sold, label: bad ? bad[0] : fr.length === 1 ? fr[0] : fr[0] + ' +' + (fr.length - 1), color: bad ? bad[1] : '#5F6C5B', ok: !bad,
+      tip: bad ? (g.source === 'Unmapped' ? 'Pest AI sources that no channel claims yet \u2014 map them on the Marketing to-do card' : 'No active FieldRoutes source is mapped to the ' + g.source + ' channel, so these leads cannot tie to a booked sale') : 'FieldRoutes sources on this channel: ' + fr.join(', ') };
+  };
   const drawRows = () => {
-    tb.replaceChildren(...PA.rows.slice(0, nShow).map(r => el('tr', { class: 'border-t', 'data-flow-row': r.key, style: { borderColor: 'var(--border)' } },
-        el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, r.key), td(fmt.int(r.leads)), td(PA.total > 0 ? (r.leads / PA.total * 100).toFixed(1) + '%' : '\u2014'))),
-      el('tr', { class: 'border-t', 'data-flow-row': 'All', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
-        el('td', { class: 'px-3 py-2 whitespace-nowrap font-black' }, 'All sources'), td(fmt.int(PA.total), { fontWeight: '800' }), td('100%')));
-    const left = PA.rows.length - nShow;
+    const out = [];
+    for (const g of GR.slice(0, nShow)) {
+      const t = tie(g), isOpen = openSet.has(g.source);
+      out.push(el('tr', { class: 'border-t cursor-pointer', 'data-flow-row': g.source, 'data-flow-source': '1', style: { borderColor: 'var(--border)' }, onclick: () => { if (isOpen) openSet.delete(g.source); else openSet.add(g.source); drawRows(); } },
+        el('td', { class: 'px-3 py-2 whitespace-nowrap font-bold' }, (isOpen ? '\u25BE ' : '\u25B8 ') + g.source, el('span', { class: 'text-[10px] font-semibold ml-2', style: { color: 'var(--text-muted)' } }, g.kids.length + (g.kids.length === 1 ? ' office' : ' offices'))),
+        td(fmt.int(g.leads), { fontWeight: '700' }), td(PA.total > 0 ? (g.leads / PA.total * 100).toFixed(1) + '%' : '\u2014'),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap text-left', title: t.tip, style: { borderLeft: '1px solid var(--border)', color: t.color, fontWeight: '700' } }, (t.ok ? '\u2713 ' : '\u26A0 ') + t.label),
+        td(t.fr.length ? fmt.int(t.sold) : '\u2014')));
+      if (isOpen) for (const r of g.kids) out.push(el('tr', { class: 'border-t', 'data-flow-row': r.key, style: { borderColor: 'var(--border)', background: 'var(--card-2)' } },
+        el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: { paddingLeft: '30px' } }, r.key), td(fmt.int(r.leads)), td(g.leads > 0 ? (r.leads / g.leads * 100).toFixed(1) + '% of ' + g.source : '\u2014'), td(''), td('')));
+    }
+    out.push(el('tr', { class: 'border-t', 'data-flow-row': 'All', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-black' }, 'All sources'), td(fmt.int(PA.total), { fontWeight: '800' }), td('100%'), td(''), td('')));
+    tb.replaceChildren(...out);
+    const left = GR.length - nShow;
     more.style.display = left > 0 ? '' : 'none';
     more.replaceChildren(el('button', { type: 'button', 'data-flow-more': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' },
-      onclick: () => { nShow += STEP; drawRows(); } }, 'Show ' + Math.min(STEP, Math.max(left, 0)) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, nShow >= PA.rows.length ? '' : 'Showing ' + nShow + ' of ' + PA.rows.length));
+      onclick: () => { nShow += STEP; drawRows(); } }, 'Show ' + Math.min(STEP, Math.max(left, 0)) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(nShow, GR.length) + ' of ' + GR.length + ' sources'));
   };
   drawRows();
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
@@ -393,8 +419,9 @@ function mktgLeadFlowCard(ym, RNG, cur) {
           const pBy = (pv, o) => { if (!AP || !AP.has.has(pv)) return 0; let t = 0; for (let i = f; i <= l; i++) t += AP.cell([pv], [o], i, 'leads') || 0; return t; };
           mktgLeadFlowCsv(mktgLeadFlowExportRows(rows.map(r => r.pv), xs, offs, platOf, pBy), 'lead flow ' + (_per ? _per.label : y)); } }, '\u2193 Export (CSV)')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, th('Source | Office', 'Source = the channel on the Pest AI opportunity. Office = its source label, then Pest AI\u2019s office tag, then ZIP. No office = Unknown'),
-        th('Leads', 'Pest AI opportunities counted as leads in the period (one lead per person per 30 days)'), th('Share', 'Share of all leads in the period'))),
+      el('thead', {}, el('tr', {}, th('Source', 'Source = the channel on the Pest AI opportunity. Office = its source label, then Pest AI\u2019s office tag, then ZIP. No office = Unknown'),
+        th('Leads', 'Pest AI opportunities counted as leads in the period (one lead per person per 30 days)'), th('Share', 'Share of all leads in the period'),
+        th('FieldRoutes source', 'Does this Pest AI source tie to a source in FieldRoutes? Shows the FieldRoutes source mapped to this channel; red / amber = nothing to tie to'), th('FR new sales', 'New sales FieldRoutes booked on this channel in the period (last touch)'))),
       tb)),
     more);
 }
