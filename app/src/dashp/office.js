@@ -265,7 +265,7 @@ function dashpOfficePayRun(S, rows, period, label, open) {
     style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: primary ? '0' : '1px solid var(--border-2)', background: primary ? 'var(--accent)' : 'var(--card)', color: primary ? '#1D1D1B' : 'var(--text)', opacity: off ? '.45' : '1', cursor: off ? 'default' : 'pointer' } }, txt);
   const head = el('div', { class: 'flex items-center gap-3 flex-wrap' },
     el('div', { class: 'flex-1', style: { minWidth: '200px' } },
-      el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Pay run'),
+      el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Upfront pay run'),
       el('div', { class: 'font-black', style: { fontSize: '22px' } }, label)),
     el('div', { class: 'text-right' },
       el('div', { class: 'text-[10px] uppercase tracking-widest', style: { color: 'var(--text-subtle)' } }, 'Approved to pay'),

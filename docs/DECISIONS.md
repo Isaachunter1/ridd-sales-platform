@@ -4365,3 +4365,6 @@ Isaac: "get rid of logging a sale that shouldnt ever happen any longer". The New
 
 ## 2026-12-17 — Backend holds locked accounts with a past-due balance
 Isaac: chargebacks belong to backend payrolls only, and "we dont want to pay out to customers who have met the 4 invoices qualification but have a past due balance". In the Backend view, a locked account with crm_balance > 0 moves to a "Held · past-due balance, not paid" group and is left out of the monthly run and its totals; it stays locked and pays in the first run after the balance clears. Chargebacks are not held. App-side only: lock_status is still set by the server rule (paid-invoice count only), so the lock itself is unchanged; no stored amounts changed. Upfront pay run mockups no longer show chargebacks.
+
+## 2026-12-17 — "Pay run" tab renamed "Upfront"
+Isaac: the Commissions bar reads Office Staff | Upfront | Backend. Label change only.

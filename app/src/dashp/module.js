@@ -28,7 +28,7 @@ function dashpView() {
   const _canSales = typeof viewSales === 'function' && (isAdminRole(_r) || _aud || typeof VIEW_TAB_PERM === 'undefined' || !VIEW_TAB_PERM.sales || (typeof userCan === 'function' && userCan(VIEW_TAB_PERM.sales)));
   // Sales sub-tab retired (per Isaac, Nov 23): the same screen (log a sale, the sales list, the auditing queue) now
   // folds open at the foot of Office Staff. Auditors have no pay to look at, so they land straight on it.
-  const _tabs = _officeOnly ? [['office', 'Office Staff']] : [['tech', 'Technicians'], ['d2d', 'Sales Reps'], ['office', 'Office Staff'], ['run', 'Pay run'], ['backend', 'Backend']];   // Pay run + Backend sit in the same row (per Isaac, Dec 17 2026)
+  const _tabs = _officeOnly ? [['office', 'Office Staff']] : [['tech', 'Technicians'], ['d2d', 'Sales Reps'], ['office', 'Office Staff'], ['run', 'Upfront'], ['backend', 'Backend']];   // Pay run + Backend sit in the same row (per Isaac, Dec 17 2026)
   // Opens on the user's starred rep type (per Isaac, Dec 17 2026: "default to the favorite that each user has selected"): the same
   // star as the Sales dashboard (getFavWorld); no star keeps the first tab. Only sets the first landing, never overrides a pick.
   if (!S.tab && typeof getFavWorld === 'function') { const _f = { inside: 'office', d2d: 'd2d', techs: 'tech' }[getFavWorld()]; if (_f) S.tab = _f; }
