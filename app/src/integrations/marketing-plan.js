@@ -943,15 +943,33 @@ function mktgPlanView() {
     cCell(perMo(inp('fxa' + j, fmt.usd0(F.amt), (x) => setFixed(L => { L[j].amt = x; L[j].m = null; }), 66, F.m ? 'The usual monthly amount. Typing here sets every month to it and clears the months changed on their own.' : 'The monthly amount. Type any month on the right to change just that month.'))), null,
     // Each month can be typed on its own (per Isaac, Dec 1): a retainer plus a percent of spend over a threshold moves month to month.
     [{ label: '', vals: F.mm, edit: { id: 'fxm' + j, tip: 'this month only', fn: (i, x) => setFixed(L => { const m = Array.isArray(L[j].m) ? L[j].m.slice() : Array(12).fill(null); m[i] = x; L[j].m = m; }) } }], { indent: true, tip: F.n + (F.m ? ' \u2014 some months are typed on their own' : ' \u2014 the same every month until a month is typed') }));
+  // New fixed cost (per Isaac, Dec 17 2026): every month has its own box, so a cost that changes month to month is typed as
+  // it is. "Copy to all months" repeats the first month typed across the year; the + adds the line. A line whose twelve
+  // months are equal is saved as one monthly amount, as before; otherwise each month is kept on its own.
   const addFixed = canEdit && !actMode ? (() => {
-    const nm = el('input', { type: 'text', placeholder: 'Name (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
-    const am = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$ per month', 'data-mp': 'fxNewA', class: 'rounded-md border px-2 py-1 text-[11px] tabular-nums text-left', style: { width: '96px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
-    if (_fxDraft.newN != null) nm.value = _fxDraft.newN; if (_fxDraft.newA != null) am.value = _fxDraft.newA;
-    nm.oninput = () => { _fxDraft.newN = nm.value; }; am.oninput = () => { _fxDraft.newA = am.value; };
-    const go = () => { const name = String(nm.value || '').trim(); if (!name) { nm.focus(); return; } delete _fxDraft.newN; delete _fxDraft.newA; setFixed(L => { L.push({ n: name, amt: num(am.value) }); }); };
-    am.onkeydown = (e) => { if (e.key === 'Enter') go(); }; nm.onkeydown = (e) => { if (e.key === 'Enter') go(); };
-    return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5', style: { paddingLeft: '14px' } }, el('span', { class: 'inline-flex items-center gap-2' }, nm, am,
-      el('button', { class: 'rounded-md border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: go }, '+ Add fixed cost')))); })() : null;
+    const nm = el('input', { type: 'text', placeholder: 'New fixed cost (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-1.5 py-0.5 text-[11px] font-semibold', style: { width: '150px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
+    const D12 = _fxDraft.newM = Array.isArray(_fxDraft.newM) && _fxDraft.newM.length === 12 ? _fxDraft.newM : Array(12).fill('');
+    if (_fxDraft.newN != null) nm.value = _fxDraft.newN; nm.oninput = () => { _fxDraft.newN = nm.value; };
+    const boxes = MON.map((m, i) => { const b = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$', 'data-mp': 'fxNewM' + i, title: m + ' \u2014 this month\u2019s amount', class: 'rounded-md border px-1.5 py-0.5 text-[11px] tabular-nums text-left', style: { width: '72px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
+      b.value = D12[i] || ''; b.oninput = () => { D12[i] = b.value; recalc(); }; b.onkeydown = (e) => { if (e.key === 'Enter') go(); }; return b; });
+    const yr = el('span', { class: 'tabular-nums font-bold text-[11px]' }, '');
+    const recalc = () => { const t = D12.reduce((a, v) => a + num(v), 0); yr.textContent = t > 0 ? usd(t) : ''; }; recalc();
+    const copyAll = () => { const k = D12.findIndex(v => String(v || '').trim() !== ''); if (k < 0) { boxes[0].focus(); return; } const v = D12[k]; for (let i = 0; i < 12; i++) { D12[i] = v; boxes[i].value = v; } recalc(); };
+    const go = () => { const name = String(nm.value || '').trim(); if (!name) { nm.focus(); return; }
+      const vals = D12.map(v => num(v)); if (!vals.some(v => v > 0)) { boxes[0].focus(); return; }
+      delete _fxDraft.newN; delete _fxDraft.newM;
+      const same = vals.every(v => v === vals[0]);
+      setFixed(L => { L.push(same ? { n: name, amt: vals[0] } : { n: name, amt: vals.find(v => v > 0), m: vals.slice() }); }); };
+    nm.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    const tdm = (kid) => el('td', { class: 'px-1 py-1', style: Object.assign({}, RULE) }, kid);
+    const link = (t, f, tip) => el('button', { type: 'button', class: 'text-[10px] font-semibold underline', title: tip, style: { color: 'var(--accent)' }, onclick: f }, t);
+    return el('tr', { class: 'border-t', 'data-mkp-fxnew': '1', style: { borderColor: 'var(--border)' } },
+      el('td', { class: 'px-3 py-1.5', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)', paddingLeft: '14px' } }, el('div', { class: 'flex flex-col', style: { gap: '4px' } }, nm,
+        link('Copy first month to all months', copyAll, 'Type one month, then repeat it across the year'))),
+      el('td', { class: 'px-2 py-1', style: RULE }),
+      el('td', { class: 'px-2 py-1 text-left', style: RULE }, el('div', { class: 'flex flex-col', style: { gap: '4px' } }, yr,
+        el('button', { type: 'button', 'data-mkp-fxadd': '1', title: 'Add this fixed cost', 'aria-label': 'Add fixed cost', class: 'rounded-md border text-[13px] font-bold', style: { width: '28px', height: '24px', lineHeight: '1', borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: go }, '+'))),
+      el('td', { class: 'px-2 py-1', style: RULE }), ...boxes.map(tdm)); })() : null;
   const lsaShare = C.media > 0 ? C.lsaYear / C.media : null;
   // Lowest cost per job first, Google Local Services ranked with the rest; a channel with no record yet goes last, by
   // size. The number in the dark dot is the rank.
