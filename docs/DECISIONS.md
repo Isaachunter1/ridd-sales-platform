@@ -4411,3 +4411,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Pull-to-refresh no longer double-redraws
 - The pull gesture called `mountApp()` after `refreshIndicatorsFromCloud`, which already schedules its own remount when new data lands, so every pull redrew twice (Trends flash, then back to Indicators). Now: no explicit redraw unless a rep's sales refresh ran with no new indicators data; scroll position is restored after the redraw.
+
+## 2026-12-17 — Sales Mix total bars squared off
+- The count bars in Sales Mix (track and fill) are square-cornered again (per Isaac), reversing the Dec 11 rounding.

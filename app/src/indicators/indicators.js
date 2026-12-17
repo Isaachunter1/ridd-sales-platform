@@ -6524,8 +6524,8 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
               },
                 firstCol('truncate font-medium', s.name, s.name),
                 opts.noBars ? el('div', { class: (_nb2 ? '' : 'w-14 ') + 'text-left tabular-nums font-semibold shrink-0' }, fmt.int(s.count)) :
-                el('div', { class: 'flex-1 rounded-full relative', style: { background: 'var(--card-2)', height: '22px' } },
-                  el('div', { style: { width: _pct + '%', height: '100%', background: 'var(--accent)', borderRadius: '999px' /* rounded (per Isaac, Dec 11 2026) */, opacity: String(0.55 + 0.45 * (s.share / maxShare)), transition: 'width .3s', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
+                el('div', { class: 'flex-1 relative', style: { background: 'var(--card-2)', height: '22px', borderRadius: '0' } },
+                  el('div', { style: { width: _pct + '%', height: '100%', background: 'var(--accent)', borderRadius: '0' /* square (per Isaac, Dec 17 2026; was rounded Dec 11) */, opacity: String(0.55 + 0.45 * (s.share / maxShare)), transition: 'width .3s', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
                     _inBar ? el('span', { class: 'tabular-nums font-black', style: { color: '#fff', fontSize: '11.5px', lineHeight: '1', textShadow: '0 1px 1px rgba(0,0,0,.2)' } }, fmt.int(s.count)) : null),
                   _inBar ? null : el('span', { class: 'tabular-nums font-black', style: { position: 'absolute', left: 'calc(' + _pct + '% + 8px)', top: '50%', transform: 'translateY(-50%)', color: 'var(--text)', fontSize: '11.5px', lineHeight: '1' } }, fmt.int(s.count))),
                 ...cols.map(c => { const n = c.row(s); if (_nb2) { n.style.width = 'auto'; n.style.minWidth = '0'; } return n; }));
