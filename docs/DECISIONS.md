@@ -4649,3 +4649,6 @@ Per Isaac (customer 130036, sub 199115, a one-time service: FieldRoutes shows In
 
 ## 2026-12-17 — Audit column on the Office Staff Pay run tabs
 Per Isaac. `app/src/dashp/office.js`: a new "Audit" column on the one-line account rows (Upfront and the other Pay run tabs, via `dashpOfficeOneLine`): Passed audit / Failed audit / No audit (no flag on the FieldRoutes customer card yet), read from `crm_audit`. Add-ons, renewals and Sentricon accounts show a dash, using the same exemption the Passed Audit pay tier uses (`passedAuditExempt`). Display only; no pay or status logic changed. Flag for the dashp developer in the PR.
+
+## 2026-12-17 — Upfront rep table: Pending backend column, "Backend addition" rename
+Per Isaac. `app/src/dashp/office.js` rep summary table on the Upfront tab: a new "Pending backend" column to the left of Sales pay (the backend the rep's already-paid accounts are building toward lock, the same figure as the Pending backend tab), and the old "Pending backend" column (what this run's ready accounts would add) is renamed "Backend addition". Labels and one extra figure only; no calculation changed. Flag for the dashp developer in the PR.
