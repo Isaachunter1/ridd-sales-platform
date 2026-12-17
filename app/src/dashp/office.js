@@ -152,12 +152,12 @@ function dashpOfficeListRun(S) {
           const cbOpen = Bk.chargebacks.filter(x => !x.backend_payroll_processed_at);
           const cbAmt = cbOpen.reduce((a, x) => a + (typeof backendFigures === 'function' && x.rep_id ? Number(backendFigures(x.rep_id, [x]).chargebacks) || 0 : 0), 0);
           return [['Held \u00b7 needs audit', String(Bk.held.length), 'accounts to sort out before they pay', '#B45309', false, Bk.held.length],
-            ['Pays now', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 if payroll ran today', '#15803D', true],
+            ['Pays now', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 if payroll ran today', '#5F6C5B', true],
             ['Pending backend', waiting.reduce((a, x) => a + ba(x), 0), fmt.int(waiting.length) + ' accounts earning paid invoices', '#2F5D62'],
             ['Next backend run', lockedWait.reduce((a, x) => a + ba(x), 0), fmt.int(lockedWait.length) + ' locked accounts waiting on the monthly run', '#3E5A3A'],
             ['Chargebacks', cbAmt, fmt.int(cbOpen.length) + ' to take back at the next backend run', cbOpen.length ? '#9A3A15' : '#8F9A8C']];
         })()
-        : [['Paid', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 ' + period.label, '#15803D', true],
+        : [['Paid', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 ' + period.label, '#5F6C5B', true],
            ['Still pending', sum('pending'), fmt.int(sum('pendingN')) + ' accounts', '#8F9A8C'],
            ['Held', sum('held'), fmt.int(sum('heldN')) + ' accounts', '#B45309'],
            ['Building backend', sum('backend'), fmt.int(sum('backendN')) + ' waiting on the lock', '#2F5D62']];
@@ -171,11 +171,11 @@ function dashpOfficeListRun(S) {
       const barOf = (v, color, track) => el('div', { style: { height: '8px', borderRadius: '999px', background: track, overflow: 'hidden' } }, el('div', { style: { width: Math.max(2, (Number(v) || 0) / max * 100) + '%', height: '100%', background: color, borderRadius: '999px' } }));
       return el('div', { class: 'office-pipe', 'data-pay-poster': '1', style: { display: 'flex', flexWrap: 'wrap', gap: '12px' } },
         el('div', { style: { flex: '1 1 320px', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '8px', borderRadius: 'var(--r-card)', padding: '18px 20px', background: '#21221F', color: '#FFFFFF' } },
-          el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ alignSelf: 'flex-start', borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: '#15803D', color: '#FFFFFF', textTransform: 'uppercase' }, MONO) }, main[0] + ' \u00b7 ' + label),
-          el('span', { class: 'tabular-nums', 'data-pay-main': '1', style: Object.assign({ fontSize: 'clamp(44px, 6vw, 76px)', lineHeight: '.95', color: '#15803D' }, DISP) }, money(main[1])),
+          el('span', { class: 'font-bold whitespace-nowrap', style: Object.assign({ alignSelf: 'flex-start', borderRadius: '999px', padding: '2px 9px', fontSize: '10px', letterSpacing: '.14em', background: '#5F6C5B', color: '#FFFFFF', textTransform: 'uppercase' }, MONO) }, main[0] + ' \u00b7 ' + label),
+          el('span', { class: 'tabular-nums', 'data-pay-main': '1', style: Object.assign({ fontSize: 'clamp(44px, 6vw, 76px)', lineHeight: '.95', color: '#5F6C5B' }, DISP) }, money(main[1])),
           el('span', { class: 'font-bold', style: { fontSize: '13px', lineHeight: '1.3' } }, main[2]),
           el('span', { style: { fontSize: '12px', opacity: '.9' } }, fmt.int(nReps) + ' rep' + (nReps === 1 ? '' : 's') + (nUnlinked ? ' \u00b7 +' + nUnlinked + ' with no app account' : '') + ' \u00b7 ' + fmt.int(sum('sold')) + ' sale' + (sum('sold') === 1 ? '' : 's') + ' \u00b7 ' + money(sum('soldRev')) + ' sold'),
-          el('div', { style: { marginTop: 'auto', paddingTop: '6px' } }, barOf(main[1], '#15803D', 'rgba(255,255,255,.22)'))),
+          el('div', { style: { marginTop: 'auto', paddingTop: '6px' } }, barOf(main[1], '#5F6C5B', 'rgba(255,255,255,.22)'))),
         el('div', { style: { flex: '2 1 420px', minWidth: '0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' } },
           ...rest.map(([name, v, sub, color]) => el('div', { class: 'card', 'data-pay-stage': name, style: { minWidth: '0', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '6px' } },
             el('span', { class: 'uppercase', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: 'var(--text-muted)' }, MONO) }, name),

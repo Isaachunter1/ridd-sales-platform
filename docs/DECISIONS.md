@@ -4530,3 +4530,7 @@ Pending backend tab (`dashpOfficeBackend`) gets a tick per rep + Approve all, li
 
 ## 2026-12-17 — Commissions: no boxes on the selects, 'Pay period'
 `dashpSelect` gets an optional `plain` flag (no border or fill); only the Commissions top row in `dashp/module.js` passes it (Year, Pay period, Quarter, Version). 'Period' is labelled 'Pay period'. `ticketdata` callers are untouched.
+
+
+## 2026-12-17 — Pay poster green is the brand sage
+The 'Pays now' / 'Paid' poster in `dashp/office.js` used a stock green (#15803D); it now uses brand sage #5F6C5B (pill, big figure, bar and stage colour). Colour only.
