@@ -152,7 +152,7 @@ function dashpOfficeListRun(S) {
           const cbAmt = cbOpen.reduce((a, x) => a + (typeof backendFigures === 'function' && x.rep_id ? Number(backendFigures(x.rep_id, [x]).chargebacks) || 0 : 0), 0);
           return [['Held \u00b7 needs audit', String(Bk.held.length), 'accounts to sort out before they pay', '#B45309', false, Bk.held.length],
             ['Pays now', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 if payroll ran today', '#15803D', true],
-            ['Waiting on the lock', waiting.reduce((a, x) => a + ba(x), 0), fmt.int(waiting.length) + ' accounts earning paid invoices', '#2F5D62'],
+            ['Pending backend', waiting.reduce((a, x) => a + ba(x), 0), fmt.int(waiting.length) + ' accounts earning paid invoices', '#2F5D62'],
             ['Next backend run', lockedWait.reduce((a, x) => a + ba(x), 0), fmt.int(lockedWait.length) + ' locked accounts waiting on the monthly run', '#3E5A3A'],
             ['Chargebacks', cbAmt, fmt.int(cbOpen.length) + ' to take back at the next backend run', cbOpen.length ? '#9A3A15' : '#8F9A8C']];
         })()

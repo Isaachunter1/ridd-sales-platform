@@ -4395,3 +4395,6 @@ Isaac: no separate Held table. Each rep's expanded row on the Upfront tab now en
 
 ## 2026-12-17 — Pay checks card removed from Office Staff
 Isaac: with held accounts inside each rep, the "Pay checks · Office Staff" card is not needed on the tab; the audit tasks stay in Reporting > Auditing (the full task list there already includes every pay check). Auditors' own landing screen still shows the card. No checks were removed.
+
+## 2026-12-17 — "Waiting on the lock" card renamed "Pending backend"
+Isaac: matches the tab. Label only.
