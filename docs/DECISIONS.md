@@ -4501,3 +4501,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — View-as eye: the app's line icon instead of the colour emoji
 - Isaac: keep just the eye icon, but use the mono line version. The Users page's View-as button (next to + User) and the "Viewing as …" pill at the top now draw the same thin outline eye as the app's other icons (`svg(...)`, `currentColor`), so it follows the theme. Same size, position, hover text and click behaviour.
+
+## 2026-12-17 — Users: "match — confirm to link" opens a confirm box
+- Isaac: the orange "↔ match — confirm to link" under a name on the Users table should be a clickable link that opens a pop-up with the details and a confirm. It is now a link; clicking opens "Link to FieldRoutes?" (`openFieldRoutesLinkConfirm`): the app user and the matched FieldRoutes employee side by side (name, email, phone, user name, ID, type, ticks where they agree), how it matched (same email / same name), what confirming does (saves the FieldRoutes ID; an App Only user also becomes Sales Rep - Rep, as `applyFieldRoutesLink` already does), and a warning if that ID is already on another account. Confirm calls the existing `applyFieldRoutesLink`; Cancel or Esc changes nothing. No new write path.

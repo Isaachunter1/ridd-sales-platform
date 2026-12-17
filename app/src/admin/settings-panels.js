@@ -684,6 +684,48 @@ async function applyFieldRoutesLink(profileId, empId) {
   if (p) { p.fieldroutes_employee_id = empId; if (promote) p.role = 'rep_sales'; }
   toast(promote ? 'Linked to FieldRoutes · now Sales Rep - Rep' : 'Linked to FieldRoutes', 'success'); mountApp();
 }
+// Confirm a suggested FieldRoutes link (per Isaac, Dec 17 2026: "this match confirm to link should be a clickable link ... with
+// like a pop up box to see details and confirm"). Side by side: the app user and the FieldRoutes employee the app thinks is
+// the same person, how it matched, and what linking does. Confirm writes the link (applyFieldRoutesLink); nothing changes
+// until then.
+function openFieldRoutesLinkConfirm(p, fr) {
+  const overlay = el('div', { class: 'modal-overlay' });
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  const modal = el('div', { class: 'card w-full max-w-xl p-5 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
+  overlay.append(modal);
+  const muted = { color: 'var(--text-muted)' };
+  const frName = _frEmpName(fr), sameEmail = !!(fr.email && p.email && _frNormEmail(fr.email) === _frNormEmail(p.email));
+  const how = sameEmail ? 'Same email address' : (_frRealName(fr) && _frRealName(fr) === _frNormName(p.full_name) ? 'Same name (the emails differ)' : 'Matched by name');
+  const promote = p.role === 'rep_app_only';
+  const row = (label, a, b) => { const same = a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+    return el('div', { class: 'grid items-baseline gap-3 py-1.5 border-t', style: { gridTemplateColumns: '84px 1fr 1fr', borderColor: 'var(--border)' } },
+      el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, label),
+      el('div', { class: 'text-xs min-w-0 truncate', title: a || '' }, a || '\u2014'),
+      el('div', { class: 'text-xs min-w-0 truncate flex items-center gap-1', title: b || '' }, b || '\u2014', same ? el('span', { style: { color: '#2F6B3C', fontWeight: '800' }, title: 'Matches' }, '\u2713') : null)); };
+  const dup = (state.allProfiles || []).find(o => o.id !== p.id && o.fieldroutes_employee_id && String(o.fieldroutes_employee_id) === String(fr.employee_id));
+  modal.append(
+    el('div', { class: 'flex items-start justify-between gap-4 mb-3' },
+      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Link to FieldRoutes?'), el('div', { class: 'text-[11px]', style: muted }, how)),
+      el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '\u00d7')),
+    el('div', { class: 'grid gap-3 pb-1.5', style: { gridTemplateColumns: '84px 1fr 1fr' } }, el('div', {}),
+      el('div', { class: 'flex items-center gap-2 min-w-0' }, avatarNode(p.avatar_url, p.initials, 'w-9 h-9 text-[10px]'), el('div', { class: 'min-w-0' }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, 'App user'), el('div', { class: 'text-sm font-bold truncate' }, p.full_name || '\u2014'))),
+      el('div', { class: 'min-w-0' }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, 'FieldRoutes'), el('div', { class: 'text-sm font-bold truncate' }, frName))),
+    row('Name', p.full_name, frName), row('Email', p.email, fr.email), row('Phone', p.phone, fr.phone),
+    row('User name', '', fr.username), row('ID', '', String(fr.employee_id)),
+    row('Type', typeof roleLabelOf === 'function' ? roleLabelOf(p) : (p.role || ''), fr.type_label),
+    el('div', { class: 'text-[11px] mt-3 p-2.5 rounded', style: { background: 'var(--card-2)', lineHeight: '1.45' } },
+      'Confirming saves FieldRoutes ID ' + fr.employee_id + ' on ' + (p.full_name || 'this user') + '\u2019s profile, so their sales and reports line up.'
+      + (promote ? ' They are App Only now, so they also become Sales Rep - Rep.' : '')),
+    dup ? el('div', { class: 'text-[11px] mt-2 font-semibold', style: { color: '#DC2626' } }, 'That ID is already linked to ' + (dup.full_name || 'another account') + '. Check before linking a second one.') : null,
+    el('div', { class: 'flex items-center justify-end gap-2 mt-4' },
+      el('button', { class: 'rounded-lg border px-3 py-1.5 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: close }, 'Cancel'),
+      el('button', { class: 'rounded-lg px-3 py-1.5 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
+        onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Linking\u2026'; await applyFieldRoutesLink(p.id, fr.employee_id); close(); } }, 'Confirm link')));
+  document.body.append(overlay);
+}
 // Flip an app user's active state (Users screen inline toggle). Guards against
 // an admin locking themselves out.
 // One-press password-reset email — used by the user editor's Send Reset
@@ -1447,7 +1489,8 @@ function adminReps() {
           (() => { if (!fr || p.fieldroutes_employee_id) return null;
             const twin = appPeople.find(o => o.profile.id !== p.id && o.profile.fieldroutes_employee_id && String(o.profile.fieldroutes_employee_id) === String(fr.employee_id));
             return twin ? el('div', { class: 'text-[10px]', style: { color: '#DC2626' }, title: 'FieldRoutes ID ' + fr.employee_id + ' is already linked to the ' + (typeof roleLabel === 'function' ? roleLabel(twin.profile.role) : twin.profile.role) + ' account. Deactivate this one.' }, 'duplicate \u2014 same person as the ' + (typeof roleLabel === 'function' ? roleLabel(twin.profile.role) : 'linked') + ' account')
-              : el('div', { class: 'text-[10px]', style: { color: 'var(--accent)' } }, '↔ match — confirm to link'); })()))),
+              : el('button', { type: 'button', class: 'text-[10px] text-left', style: { color: 'var(--accent)', background: 'transparent', padding: '0', textDecoration: 'underline', cursor: 'pointer' }, title: 'Compare the two and confirm the link',
+                onclick: (e) => { e.stopPropagation(); openFieldRoutesLinkConfirm(p, fr); } }, '↔ match — confirm to link'); })()))),
       tdM(fr ? fr.username : null),                                       // User ID (CRM username)
       td(roleLabelOf(p), p.is_owner ? 'font-bold' : ''),                 // Access Profile (app role)
       tdM(p.phone || (fr ? fr.phone : null)),                             // Phone (profile wins, else CRM)
