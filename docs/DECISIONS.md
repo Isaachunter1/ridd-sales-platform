@@ -4305,3 +4305,6 @@ Per Isaac: Dashboard, Competitions, Commissions, Commission Credit, Scorecards, 
 
 ## 2026-12-17 — Account button opens your own account
 Per Isaac: the top-bar Account button used to open the admin Settings page for admins (and anyone with Settings access), which is not an account page. It now always opens My Settings, which gains a Profile block at the top: photo (Change photo / Add a photo, the same crop-and-save the admin user editor uses via `changeProfileAvatar`), name and email. Below it as before: time zone, Slack, goals, change password, sign out. No migration: `profiles.avatar_url` is already the one column the 20261212 self-update guard lets a user write. Admins reach Settings from the gear. The page-style account view (theme, sessions) is not built; add if wanted.
+
+## 2026-12-17 — My Settings: the phone-install card sits beside the photo
+Per Isaac. The "Get RIDD on your phone" card moves from a full-width banner to the right of the profile photo (photo and Change photo link on the left, the card filling the rest); the email sits on its own line under them. Once the app is installed the card is gone and the email takes its place beside the photo.

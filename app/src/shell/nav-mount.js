@@ -520,7 +520,7 @@ function openMySettingsModal() {
       style: { background: 'var(--accent)', color: 'var(--accent-text, #fff)' },
       onclick: async (e) => { const evt = window._riddInstallEvt; window._riddInstallEvt = null; e.currentTarget.disabled = true; try { evt.prompt(); } catch { /* dismissed */ } },
     }, 'Install') : null;
-    return el('div', { class: 'mb-1 rounded-xl px-3.5 py-3 flex items-center gap-3', style: { margin: '0 20px 4px', background: 'rgba(223,100,58,.10)', border: '1px solid rgba(223,100,58,.35)' } },
+    return el('div', { class: 'rounded-xl px-3 py-2.5 flex items-center gap-2.5 flex-wrap', style: { flex: '1 1 0', minWidth: '0', background: 'rgba(223,100,58,.10)', border: '1px solid rgba(223,100,58,.35)' } },   // sits to the right of the photo (per Isaac, Dec 17 2026)
       phone,
       el('div', { class: 'flex-1', style: { minWidth: '0' } },
         el('div', { class: 'text-[12px] font-bold' }, 'Get RIDD on your phone'),
@@ -534,17 +534,17 @@ function openMySettingsModal() {
         el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } },
           (p.full_name || '') + ' · ' + roleLabel(p.role))),
       el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', style: { color: 'var(--text-muted)' }, onclick: close }, '×')),
-    installBanner,
     el('div', { class: 'px-5 pb-5 flex flex-col gap-5' },
       // Profile (per Isaac, Dec 17 2026: Account = the user's own account): photo, name, email. The photo uses the same
       // crop-and-save the admin user editor has; profiles.avatar_url is the one column the self-update guard lets a user write.
       el('div', { class: 'flex items-center gap-3' },
-        (typeof avatarNode === 'function') ? avatarNode(p.avatar_url || null, String(p.full_name || '?').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(), 'w-16 h-16 text-lg') : null,
-        el('div', { class: 'flex flex-col gap-1 min-w-0' },
-          el('div', { class: 'text-sm font-bold truncate' }, p.full_name || ''),
-          el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, (p.email || (state.session && state.session.user && state.session.user.email) || '')),
-          el('button', { class: 'text-[11px] font-bold text-left transition hover:underline', style: { color: 'var(--accent)' },
-            onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo'))),
+        el('div', { class: 'flex flex-col items-center gap-1.5 shrink-0' },
+          (typeof avatarNode === 'function') ? avatarNode(p.avatar_url || null, String(p.full_name || '?').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(), 'w-16 h-16 text-lg') : null,
+          el('button', { class: 'text-[11px] font-bold whitespace-nowrap transition hover:underline', style: { color: 'var(--accent)' },
+            onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo')),
+        // The phone-install card rides to the right of the photo; once the app is installed (no card) the email takes its place.
+        installBanner || el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, (p.email || (state.session && state.session.user && state.session.user.email) || ''))),
+      installBanner ? el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)', marginTop: '-10px' } }, (p.email || (state.session && state.session.user && state.session.user.email) || '')) : null,
       el('div', { class: 'flex flex-col gap-2' },
         secLabel('Time Zone'),
         el('select', {
