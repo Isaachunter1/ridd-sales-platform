@@ -288,7 +288,7 @@ function pacerCard(opts) {
       // No descriptions on the card (per Isaac, Nov 7): the title, and the range toggle where there is one. The
       // subtitle and the goal formula live in the card's tooltip instead.
       el('div', { class: 'flex items-baseline gap-2 min-w-0 flex-wrap', title: [opts.subtitle, opts.note].filter(Boolean).join(' \u00b7 ') },
-        el('span', { class: 'uppercase font-bold', style: { fontSize: '10px', letterSpacing: '.1em', color: 'var(--text)' } }, opts.title || 'Revenue Pacer')),
+        el('span', { class: 'card-h' }, opts.title || 'Revenue Pacer')),
       // The New / Total / Renewal dropdown sits in the top right corner of the card (per Isaac, Dec 12 2026).
       o.pick || opts.rangeToggle ? el('div', { class: 'flex items-center gap-2 flex-wrap justify-end', 'data-pacer-corner': '1', style: { marginLeft: 'auto' } }, opts.rangeToggle ? _pacerRangeToggle(opts.rangeToggle) : null, o.pick || null) : null),
     body);

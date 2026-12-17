@@ -1311,6 +1311,7 @@ function officeCompsCalendar() {
   // do that combination") ── the live competition is one big card on top (the next one up when nothing is live, this
   // year only); every competition is a small poster under it: status, name, dates, top prize. The rules, bingo cards
   // and prize table that used to fill each card open under the posters when one is clicked.
+  const HEADR = { fontSize: '13px', fontWeight: '800', letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--text)' };   // the Revenue Pacer header style (per Isaac, Dec 17 2026)
   const HEADF = { fontFamily: 'var(--font-display)', letterSpacing: '.01em', textTransform: 'uppercase', fontWeight: '400' };
     // The look of the old "Built to break records" poster, kept (per Isaac, Dec 9: "i do like the font and the vibes
     // ... lets try to incorporate that into all the departments"): the display face set huge and tight, numbered mono
@@ -1364,7 +1365,7 @@ function officeCompsCalendar() {
   const rmLoyTable = () => { const B = riddmasLoyBoard(year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45', G = '#1E6B45', A = '#B45309', X = '#B91C1C';
     if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } },
-      el('div', { class: 'px-4 py-3', style: Object.assign({ fontSize: '18px', lineHeight: '1.05' }, HEADF) }, 'RIDDMAS \u00b7 day by day'), el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales and saves are still loading.'));
+      el('div', { class: 'px-4 py-3', style: Object.assign({ lineHeight: '1.05' }, HEADR) }, 'RIDDMAS \u00b7 day by day'), el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales and saves are still loading.'));
     const isPct = (k) => k === 'save_pct' || k === 'save_pct_out', isUsd = (k) => k === 'saved_arr' || k === 'renewal_rev';
     const show = (k, v) => v == null ? '—' : isPct(k) ? Math.round(v) + '%' : isUsd(k) ? fmt.usd0(v) : String(v);
     const openDay = (r, i) => { const x = r.cells[i], d = B.cfg[i], rec = x.rec || { si: 0, so: 0, ai: 0, ao: 0, ci: 0, co: 0 }, sales = (B.salesBy.get(r.rep + '|' + (x.day || B.days[i])) || []).slice().sort((a, b) => b.rev - a.rev);
@@ -1403,7 +1404,7 @@ function officeCompsCalendar() {
       if (x.st === 'future' || x.st === 'nodata') return el('div', { 'data-st': x.st, class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, inner);
       return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-haspopup': 'dialog', class: 'text-center text-[12px]', title: B.cfg[i].label + ' · ' + show(x.kind, x.v) + ' · click for the numbers',
         style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
-    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ fontSize: '18px', lineHeight: '1.05', minWidth: '190px' }, HEADF) }, 'RIDDMAS · day by day'),
+    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ lineHeight: '1.05', minWidth: '190px' }, HEADR) }, 'RIDDMAS · day by day'),
       ...[['check', 'hit', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
     const _ocPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
     const cols = _ocPhone ? '112px repeat(10, minmax(50px, 1fr)) minmax(96px, .9fr)' : 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
@@ -1430,7 +1431,7 @@ function officeCompsCalendar() {
     const mark = (kind, col, size) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), z = size || 14; sv.setAttribute('viewBox', '0 0 16 16'); sv.setAttribute('width', z); sv.setAttribute('height', z); sv.setAttribute('aria-hidden', 'true'); sv.style.display = 'inline-block'; sv.style.verticalAlign = 'middle';
       const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
     const G = '#1E6B45', A = '#B45309', X = '#B91C1C';
-    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ fontSize: '18px', lineHeight: '1.05', minWidth: '190px' }, HEADF) }, 'RIDDMAS · day by day'),
+    const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ lineHeight: '1.05', minWidth: '190px' }, HEADR) }, 'RIDDMAS · day by day'),
       ...[['check', 'hit and serviced', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
     if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
     const _ocPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();

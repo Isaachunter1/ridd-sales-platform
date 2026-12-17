@@ -1440,7 +1440,7 @@ function viewIndicators() {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
     overlay.append(el('div', { class: 'card p-5 w-full', style: { maxWidth: '440px' } },
       el('div', { class: 'flex items-center justify-between mb-1' },
-        el('h3', { class: 'text-base font-bold' }, b),
+        el('h3', { class: 'card-h' }, b),
         el('button', { class: 'text-2xl leading-none text-muted- cursor-pointer px-2', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×')),
       el('p', { class: 'text-xs text-muted- mb-3' },
         (winLabel ? winLabel + ' · ' : '') + entries.length + ' rep' + (entries.length === 1 ? '' : 's') + ' w/ a sale · ' + nQual + ' counted for PRA (> $20K company-wide, home column here)'),
@@ -2623,7 +2623,7 @@ function viewIndicators() {
             el('thead', {},
               el('tr', {},
                 el('th', { class: 'text-left px-3 py-2 sticky left-0', style: { background: 'var(--card)', zIndex: 2, borderRight: '1px solid var(--border)' } },
-                  el('h3', { class: 'text-base font-bold', style: { textTransform: 'none', letterSpacing: 'normal', color: 'var(--text)' } }, 'Indicators')),   // card-title font, like Leaderboard / Records (per Isaac, Oct 16)
+                  el('h3', { class: 'card-h' }, 'Indicators')),   // card-title font, like Leaderboard / Records (per Isaac, Oct 16)
                 // Column headers click through to a pooled entity player card
                 // (branch or team, matching the grouping mode) ranked against
                 // its peer columns — same card as a rep, fed the group's sales.
@@ -4078,7 +4078,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     const isOpen = state._coachModeOpen;
 
     const headerCounts = el('div', { class: 'flex items-center gap-2 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, '🚨 Coach Mode'),
+      el('h3', { class: 'card-h' }, '🚨 Coach Mode'),
       el('span', { class: 'text-[11px] text-muted-' },
         flagged.length === 0
           ? 'No reps flagged — everyone’s on track'
@@ -4734,7 +4734,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     return el('div', { class: 'card overflow-hidden', 'data-section': 'agg-records' },
       el('div', { class: (_recPhone ? 'px-4' : 'px-5') + ' py-3 border-b flex items-center justify-between gap-3' + (_recPhone ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)', ...(_recPhone ? { gap: '8px' } : {}) } },
         el('div', { class: 'flex items-center gap-3 flex-wrap', style: _recPhone ? { flex: 'none' } : {} },
-          el('h3', { class: 'text-base font-bold' }, 'Records'),
+          el('h3', { class: 'card-h' }, 'Records'),
           // (the "Click any row…" hint retired, per Isaac Oct 16)
         ),
         _recPhone
@@ -5101,7 +5101,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       // Header: title left, scope dropdown top-right (per Isaac). The
       // "N untagged" chip is gone — untagged reps surface in Manage Teams.
       el('div', { class: 'px-5 py-3 border-b flex items-center justify-between gap-2 flex-wrap', style: { borderColor: 'var(--border)' } },
-        el('h3', { class: 'text-base font-bold', title: 'Tiers auto-set from sales history \u2014 first season selling = Rookie, returning reps = Vet. Manage Teams tags override. PRA divides by the Reps > $20K row; PRA \u00b7 Serviced divides by Reps W/ Serviced.' }, _cmTech ? 'Technician Metrics' : 'Class Metrics'),
+        el('h3', { class: 'card-h', title: 'Tiers auto-set from sales history \u2014 first season selling = Rookie, returning reps = Vet. Manage Teams tags override. PRA divides by the Reps > $20K row; PRA \u00b7 Serviced divides by Reps W/ Serviced.' }, _cmTech ? 'Technician Metrics' : 'Class Metrics'),
         _cmTech ? el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-xs font-semibold', style: { color: 'var(--text-muted)' } }, alls.reps + ' tech' + (alls.reps === 1 ? '' : 's')), scopePicker) : scopePicker,
       ),
       // Two scopes: the scope name once over its three class columns, then Rookie · Vet · All under it (per Isaac, Nov 18).
@@ -5660,7 +5660,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       // box gets the whole bottom row, the rep count drops (lb-head CSS).
       el('div', { class: 'lb-head px-5 py-3 border-b flex items-center justify-between flex-wrap gap-3', style: _lbPhone ? { borderColor: 'var(--border)', paddingLeft: '12px', paddingRight: '12px', columnGap: '6px' } : { borderColor: 'var(--border)' } },
         el('div', { class: 'lb-title flex items-center gap-3 flex-wrap' },
-          el('h3', { class: 'text-base font-bold' }, 'Leaderboard'),
+          el('h3', { class: 'card-h' }, 'Leaderboard'),
           el('span', { class: 'lb-count text-xs text-muted-' },
             filteredReps.length === allReps.length
               ? filteredReps.length + ' reps'
@@ -7425,7 +7425,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
   // Header: title + mode pills + metric dropdown
   const header = el('div', { class: 'flex items-center justify-between gap-3 flex-wrap mb-3' },
     el('div', {},
-      el('h3', { class: 'text-base font-bold' }, '📈 Performance Trend'),
+      el('h3', { class: 'card-h' }, '📈 Performance Trend'),
       el('div', { class: 'text-[11px] text-muted- mt-0.5' }, subtitleText),
     ),
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
@@ -7915,7 +7915,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
     drillRep = drillRepName && repMap[drillRepName] ? repMap[drillRepName] : null;
   }
   const _perfTitle = '📈 Performance Trends';
-  const _trendTitleNode = () => el('h3', { class: 'text-base font-bold' }, _perfTitle);
+  const _trendTitleNode = () => el('h3', { class: 'card-h' }, _perfTitle);
   // Right-hand control cluster on the card's TITLE row — the Filters
   // dropdown is appended first (below), then buildTrendMiniGrid mounts the
   // metric picker + Compare toggle into it: Filters · Revenue · Compare.
@@ -9805,7 +9805,7 @@ function openTeamReportsModal(ctx) {
   const ctxFor = (m) => Object.assign({}, ctx, { groupMode: m });
 
   const status = el('div', { class: 'text-xs text-muted-', style: { minHeight: '16px' } });
-  const title   = el('h3', { class: 'text-base font-bold' });
+  const title   = el('h3', { class: 'card-h' });
   const subline = el('p', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } });
   const list    = el('div', { class: 'flex-1 overflow-y-auto' });
   const search  = el('input', {
@@ -10568,7 +10568,7 @@ function myRankCard() {
         : meIdx < 0 ? el('div', { class: 'text-[11px] mt-1.5', style: { color: 'var(--text-muted)' } }, 'No sales in this range yet — the top of the board:') : null;
     return el('div', { class: 'card p-4 sm:p-5', 'data-section': 'my-rank' },
       el('div', { class: 'flex items-center gap-2 mb-2' },
-        el('h3', { class: 'text-base font-bold' }, 'My Rank'),
+        el('h3', { class: 'card-h' }, 'My Rank'),
         meIdx >= 0 ? el('span', { class: 'text-[12px] font-bold tabular-nums', style: { color: 'var(--accent)' } }, '#' + (meIdx + 1) + ' of ' + rows.length) : el('span', { class: 'text-[12px] tabular-nums', style: { color: 'var(--text-muted)' } }, rows.length + ' reps'),
         el('span', { class: 'ml-auto text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
         goBoard),
@@ -12153,7 +12153,7 @@ function indicatorChart(title, data, branches, metricKey, weeks, invertForRankin
 
   const container = el('div', { class: 'card p-5' },
     el('div', { class: 'flex items-center justify-between mb-3 gap-2' },
-      el('h3', { class: 'text-base font-bold' }, title),
+      el('h3', { class: 'card-h' }, title),
       resetBtn || null,   // ("Click a line to compare…" hint retired, per Isaac Oct 16)
     ),
     canvasWrap,

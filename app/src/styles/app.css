@@ -1514,3 +1514,6 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
 [data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) > .scroll-x:first-child > table > thead > tr > th:first-child:has(h3) { padding-left: 0 !important; padding-top: 20px !important; }
 [data-skin="l2"] .content-wrap .card.p-4:not(.card .card):not([style*="background"]) { padding-top: 20px !important; }
 [data-skin="l2"] .content-wrap .card h2, [data-skin="l2"] .content-wrap .card h3 { text-transform: uppercase !important; }
+
+/* Dec 17 2026 (per Isaac): one card-header style, the Revenue Pacer's, bigger and bolder. */
+.card-h { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text); line-height: 1.2; }
