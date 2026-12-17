@@ -64,6 +64,7 @@ function dashpOfficeFigures(prof, year, period, isCurrent) {
   const inPeriod = (s) => { const d = String(s.sold_date || ''); return d >= period.start.toISOString().slice(0, 10) && d <= period.end.toISOString().slice(0, 10); };
   const sold = mine.filter(inPeriod);
   return { prof, sold: sold.length, soldRev: sold.reduce((a, s) => a + (Number(s.revenue_amount) || 0), 0), total: x.total, stubN: stubSales.length, revenue: x.revenue, pct: x.pct, mult: x.mult,
+    lines: x.lines || [], readySales: stubSales,
     paidHere: isCurrent && paidHere.length ? stub(paidHere, period).total : 0, paidHereN: paidHere.length,
     pending: est(pending, period), pendingN: pending.length, held: est(held, period), heldN: held.length, backend: backendPay, backendN: backend.length };
 }
@@ -171,7 +172,7 @@ function dashpOfficeList(S) {
             el('span', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, sub),
             el('div', { style: { marginTop: 'auto', paddingTop: '4px' } }, barOf(v, color, 'var(--border)'))))));
     })(),
-    dashpTable(S, 'office-period', {
+    isCurrent ? dashpOfficePayRun(S, rows, period, label, open) : dashpTable(S, 'office-period', {
       title: 'Office Staff · ' + label, rows, search, placeholder: 'Search name', defaultSort: { id: 'total', dir: 'desc' },
       filters: [['has', 'With pay activity', r => r.has], ['all', 'Everyone']], defaultFilter: 'has',
       onRow: open, empty: 'No office staff pay for ' + label + ' yet.',
@@ -182,6 +183,83 @@ function dashpOfficeList(S) {
         { id: 'backend', label: 'Building backend', align: 'right', value: r => r.backend, cell: r => money(r.backend), sub: r => fmt.int(r.backendN) + ' accounts' },
         { id: 'go', label: '', align: 'right', cell: () => el('span', { style: { color: 'var(--accent)' } }, 'Details →') }],
     }));
+}
+
+// The pay run (per Isaac, Dec 17 2026: "lets do revhawk style"): the current period as a run, not a summary. One row per rep
+// that expands to the accounts behind the number (FieldRoutes IDs only), a tick to approve each rep, Approve all, and Run
+// payroll at the top right that pays only the approved reps. Run payroll is the SAME processPayroll the live stub's button
+// calls (confirm, flags the sales paid, snapshots the run into pay_runs, Slacks the stubs) — no rate, rule or amount here
+// is new; reps with no app account stay held, exactly as before.
+function dashpOfficePayRun(S, rows, period, label, open) {
+  S.prAppr = S.prAppr || {}; S.prOpen = S.prOpen || {};
+  const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+  const list = rows.filter(r => r.has).sort((a, b) => (b.total || 0) - (a.total || 0));
+  const payable = (r) => !r.prof._unlinked && r.stubN > 0;
+  const approved = list.filter(r => payable(r) && S.prAppr[r.prof.id]);
+  const approvedTotal = approved.reduce((a, r) => a + (r.total || 0), 0);
+  const nClean = list.filter(payable).length;
+  const chip = (txt, bg, fg) => el('span', { class: 'font-semibold whitespace-nowrap', style: { display: 'inline-block', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', background: bg, color: fg } }, txt);
+  const GRID = '34px minmax(150px,1.6fr) .6fr 1fr 1fr .8fr 1fr 1.1fr 28px';
+  const cellR = (t, extra) => el('div', { class: 'tabular-nums text-right', style: Object.assign({}, MONO, extra || {}) }, t);
+  const run = () => {
+    const sales = approved.flatMap(r => r.readySales || []);
+    if (!sales.length) return;
+    S.prAppr = {};
+    processPayroll(sales, period);
+  };
+  const btn = (txt, fn, primary, off) => el('button', { class: 'font-semibold', disabled: !!off, onclick: off ? null : fn,
+    style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: primary ? '0' : '1px solid var(--border-2)', background: primary ? 'var(--accent)' : 'var(--card)', color: primary ? '#1D1D1B' : 'var(--text)', opacity: off ? '.45' : '1', cursor: off ? 'default' : 'pointer' } }, txt);
+  const head = el('div', { class: 'flex items-center gap-3 flex-wrap' },
+    el('div', { class: 'flex-1', style: { minWidth: '200px' } },
+      el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Pay run'),
+      el('div', { class: 'font-black', style: { fontSize: '22px' } }, label)),
+    el('div', { class: 'text-right' },
+      el('div', { class: 'text-[10px] uppercase tracking-widest', style: { color: 'var(--text-subtle)' } }, 'Approved to pay'),
+      el('div', { class: 'font-black tabular-nums', style: Object.assign({ fontSize: '20px' }, MONO) }, m2(approvedTotal))),
+    btn(approved.length === nClean && nClean ? 'Clear approvals' : 'Approve all (' + nClean + ')', () => {
+      if (approved.length === nClean) S.prAppr = {}; else list.filter(payable).forEach(r => { S.prAppr[r.prof.id] = true; });
+      mountApp(); }, false, !nClean),
+    btn('Run payroll \u00b7 ' + approved.length + ' rep' + (approved.length === 1 ? '' : 's'), run, true, !approved.length));
+  const th = (t, right) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (right ? 'text-right' : ''), style: { color: 'var(--text-subtle)' } }, t);
+  const repRow = (r) => {
+    const id = r.prof.id, can = payable(r), on = can && !!S.prAppr[id], isOpen = !!S.prOpen[id];
+    const lines = r.lines || [];
+    const bmPay = lines.filter(l => l.status === 'below_minimums').reduce((a, l) => a + (Number(l.amount) || 0), 0);
+    const box = el('button', { 'aria-label': 'Approve ' + r.name, disabled: !can, onclick: (e) => { e.stopPropagation(); if (can) { S.prAppr[id] = !S.prAppr[id]; mountApp(); } },
+      style: { width: '22px', height: '22px', borderRadius: '6px', border: '2px solid ' + (can ? (on ? 'var(--accent)' : 'var(--text-subtle)') : 'var(--border)'), background: on ? 'var(--accent)' : 'transparent', color: '#1D1D1B', fontSize: '13px', lineHeight: '1', padding: '0', cursor: can ? 'pointer' : 'default' } }, on ? '\u2713' : '');
+    const status = r.prof._unlinked ? chip('No app account \u00b7 held', '#FBDCCF', '#7A2E12')
+      : !r.stubN ? chip('Nothing ready', 'var(--card-2)', 'var(--text-muted)')
+      : on ? chip('Approved', '#E3EBDF', '#2E4A2B') : chip('Ready', 'var(--card-2)', 'var(--text)');
+    const top = el('div', { class: 'cursor-pointer', onclick: () => { S.prOpen[id] = !isOpen; mountApp(); },
+      style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', alignItems: 'center', padding: '11px 14px', background: on ? 'rgba(95,108,91,.10)' : 'transparent' } },
+      box,
+      el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.prof._unlinked ? (r.prof._seller ? 'FieldRoutes #' + r.prof._seller : 'No seller in FieldRoutes') : (r.prof.rep_type === 'loyalty_rep' ? 'Loyalty' : 'Inside Sales'))),
+      cellR(fmt.int(r.stubN)),
+      cellR(m2(r.total), { fontWeight: '700' }),
+      cellR(bmPay ? m2(bmPay) : '\u2014', { color: bmPay ? 'var(--text)' : 'var(--text-subtle)' }),
+      cellR(r.held ? fmt.int(r.heldN) : '\u2014', { color: 'var(--text-muted)' }),
+      cellR(m2(r.backend), { color: 'var(--text-muted)' }),
+      el('div', {}, status),
+      el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
+    if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
+    const LG = '110px minmax(160px,1.6fr) 1fr 1fr 1.4fr';
+    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
+      el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '8px 0' } }, th('FieldRoutes ID'), th('Sale'), th('Revenue', 1), th('Commission', 1), th('Check')),
+      ...(lines.length ? lines.map(l => el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '7px 0', borderTop: '1px solid var(--border)', alignItems: 'center', fontSize: '12px' } },
+        el('div', { style: MONO }, String(l.customer_number || '\u2014')),
+        el('div', {}, (l.contract || 'Sale') + (l.months ? ' \u00b7 ' + l.months + ' mo' : '')),
+        cellR(m2(l.revenue)), cellR(m2(l.amount), { fontWeight: '600' }),
+        el('div', {}, l.status === 'below_minimums' ? chip('Below minimums \u00b7 half upfront', '#F4EBC2', '#5C4A00') : l.pif ? chip('Paid in full \u00b7 no backend', '#E3EBDF', '#2E4A2B') : l.renewal ? chip('Renewal', '#E3EBDF', '#2E4A2B') : chip('Commissionable', '#E3EBDF', '#2E4A2B'))))
+        : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]),
+      el('div', { class: 'flex justify-end', style: { paddingTop: '10px' } }, btn('Open full pay stub \u2192', () => open(r), false)));
+    return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
+  };
+  return el('div', { class: 'flex flex-col gap-3' }, head,
+    el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '820px' } },
+      el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
+        el('div', {}), th('Rep'), th('Accounts', 1), th('Pays now', 1), th('Below min', 1), th('Held', 1), th('Building backend', 1), th('Status'), el('div', {})),
+      ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 
 // The detail IS the live pay stub: pay-live.js reads state.payViewRepId / payYear / payPeriodId, so point those

@@ -4332,3 +4332,6 @@ Per Isaac ("same trends … font, etc"). Reporting now gets `data-skin="l2"` (th
 
 ## 2026-12-17 — Commission Credit back on the top bar
 Per Isaac: Commission Credit (admins and developers only; the FieldRoutes "Commission To" audit) sits on the top bar beside Home and Reporting instead of inside Home. Commissions stays in the Home bar. One constant in `nav-mount.js` (`HOME_MODULE_IDS`).
+
+## 2026-12-17 — Office Staff Commissions: the current period is a pay run (RevHawk style)
+Isaac, after the mockups: "lets do revhawk style". For the CURRENT pay period the Office Staff table is now a pay run: one row per rep that expands to the accounts behind the number (FieldRoutes IDs only, no customer names), a tick to approve each rep, Approve all, and Run payroll (top right) which pays only the approved reps. Run payroll calls the existing `processPayroll` (same confirm, same paid flag, same `pay_runs` snapshot, same Slack stubs) on the reps' existing ready lists, so no rate, rule or amount is new. Reps with no app account stay held. Past periods and the full-year view keep the old table. Not built yet (from the mockups): Backend progress view, run history screen, sheet-vs-app comparison. Touches `app/src/dashp/office.js` (Isaac asked for it; flag for the other developer).
