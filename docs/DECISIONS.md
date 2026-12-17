@@ -4347,3 +4347,6 @@ Isaac: "pays now can be green not yellow". The Office Staff "Pays now" poster (l
 
 ## 2026-12-17 — Commissions opens on each user's favorite rep type
 Isaac: "default to the favorite that each user has selected (mine is Office Staff)". The Commissions tab's first landing uses the same star as the Sales dashboard (`getFavWorld`: Inside Sales → Office Staff, Sales Reps → Sales Reps, Technicians → Technicians). No star = the first tab as before; a tab picked this session is never overridden. Touches `app/src/dashp/module.js` (flag for the other developer).
+
+## 2026-12-17 — Pays now poster uses the app's payroll green
+Isaac: "the green for payroll can match the green we use though you made it a weird green". The Office Staff "Pays now" poster uses #15803D, the same green as the Pays now stage and the OK marks, instead of the one-off light green. Colour only.
