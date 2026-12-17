@@ -4737,3 +4737,6 @@ Per Isaac. (1) A second Channel metrics table sits on the Media Plan tab under t
 
 ## 2026-12-17 — Lead flow: one row per source, offices folded under it, and a FieldRoutes tie column
 Per Isaac ("Facebook would be the main tab, then Facebook | Detroit, Facebook | Atlanta ... do they tie to a source inside FieldRoutes"). The Marketing Dashboard's Lead flow table now has one row per Pest AI source (channel) with leads and share; click it to fold open its Source | Office rows. New columns: FieldRoutes source (the active FieldRoutes sources, from Configurations > FieldRoutes sources / frChannelOf, that land on this channel; amber "No FieldRoutes source" = those leads cannot tie to a booked sale, red "Not mapped to a channel" = a Pest AI source no channel claims) and FR new sales (the channel's new sales for the period, same figure as Channel metrics). Top 15 sources, Show more adds 15. The CSV export is unchanged. Display only.
+
+## 2026-12-17 — Phone header says HOME
+Per Isaac. The header title over the main tab reads HOME (not SALES) for admins, Office Staff and developers, matching the menu entry; Sales Reps, technicians and auditors still read SALES. Title text only.

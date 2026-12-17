@@ -1378,7 +1378,7 @@ function _mountAppRender() {
         // The link out to whyridd.com reads "Market" here and opens its Market page: the wordmark beside it already says RIDDMADE.
         (k === '__whyridd' && _extLink.url === 'https://whyridd.com') ? el('button', { title: 'whyridd.com', onclick: () => openMarket() }, 'Market')
           : el('button', { class: navActive(k) ? 'on' : '', onclick: () => navGo(k) }, label)]).filter(Boolean)),
-      el('h1', { class: 'hb-topbar-title font-display rm-phone' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
+      el('h1', { class: 'hb-topbar-title font-display rm-phone' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ ((t) => t === 'SALES' && !isAuditor && (isAdmin || isOfficeStaff || _isDev) ? 'HOME' : t)(TAB_TITLES[state.view]) ||   /* the main tab is Home for everyone who sees it as Home in the menu (per Isaac, Dec 17 2026); Sales Reps, techs and auditors keep SALES */ (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
     ),
     // (Top-bar customer search retired — the Sales tab has its own search row, per Isaac.)
     el('div', { class: 'flex-1' }),
