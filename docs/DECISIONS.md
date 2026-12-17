@@ -4510,3 +4510,7 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Manage Teams tier filter: Rookie / Vet / N/A / Unassigned
 Untagged and Unconfirmed merged into one **Unassigned** bucket = no tier at all, or only a guessed tier nobody confirmed. Rookie/Vet now count confirmed tiers only, N/A stays manual, so the counts add up to All. Old saved filter values `auto`/`untagged` map to Unassigned. UI only; no tier data changed.
+
+
+## 2026-12-17 — Commissions: Year / Period selects on the right
+In `app/src/dashp/module.js` the note spacer now sits before the Year and Period/Quarter/Version selects, so they sit at the right end of the row beside Refresh. Layout only.

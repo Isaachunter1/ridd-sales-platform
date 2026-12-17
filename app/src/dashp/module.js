@@ -100,13 +100,13 @@ function dashpView() {
     // The Pay checks card is retired from Office Staff (per Isaac, Dec 17 2026): held accounts sit inside each rep, and the same checks stay in Reporting > Auditing.
     el('div', { class: 'flex items-center gap-3 flex-wrap border-b', style: { borderColor: 'var(--border)' } },   // no box around the row or the tabs (per Isaac, Dec 17 2026) — the Competitions look
       dashpTabs(_tabs, S.tab, (v) => { S.tab = v; S.detail = null; mountApp(); }, false, true),
+      el('div', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, _off ? '' /* no description on Office Staff (per Isaac, Dec 11 2026) */ : 'Read-only · calculated by DASHP, refreshed hourly'),
       dashpSelect('Year', S.year, years, (v) => { S.year = Number(v); S.techQuarter = null; mountApp(); }),
       S.tab === 'backend' ? null : _off
         ? dashpSelect('Period', S.osPeriodShown == null ? 'year' : S.osPeriodShown, [['year', 'Full year'], ...getPayPeriods(S.year).map(p => [p.id, p.label])], (v) => { S.osPeriod = v === 'year' ? 'year' : Number(v); mountApp(); })
         : S.tab === 'tech'
         ? dashpSelect('Quarter', S.techQuarterShown || 'year', [['year', 'Full year'], [1, 'Q1'], [2, 'Q2'], [3, 'Q3'], [4, 'Q4']], (v) => { S.techQuarter = v === 'year' ? 'year' : Number(v); mountApp(); })
         : dashpSelect('Version', S.d2dType || 'live', [['live', 'Live'], ['pinned', 'Pinned'], ['final', 'Final']], (v) => { S.d2dType = v; mountApp(); }),
-      el('div', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, _off ? '' /* no description on Office Staff (per Isaac, Dec 11 2026) */ : 'Read-only · calculated by DASHP, refreshed hourly'),
       _off ? null : el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => dashpRefresh() }, '↻ Refresh')),
     body,
     null);   // the Sales & audit queue is retired from the Office Staff tabs (per Isaac, Dec 17 2026): Held, Archived, History and the status dropdowns live in Pay run and Backend
