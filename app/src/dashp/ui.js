@@ -51,9 +51,10 @@ function dashpTabs(items, cur, onPick, fill, line) {
   return el('div', { class: (fill ? 'flex' : 'inline-flex') + ' rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
     ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition', style: Object.assign(fill ? { flex: '1 1 0' } : {}, String(cur) === String(v) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }), onclick: () => onPick(v) }, l)));
 }
-function dashpSelect(label, val, opts, onPick) {
+function dashpSelect(label, val, opts, onPick, plain) {
+  // plain = no box around the select (per Isaac, Dec 17 2026: the Commissions top row has no boxes). Other callers are unchanged.
   return el('div', { class: 'flex items-center gap-2' }, dashpCaption(label),
-    el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => onPick(e.target.value) },
+    el('select', { class: plain ? 'text-[11px] font-semibold cursor-pointer' : 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: plain ? { border: '0', background: 'transparent', color: 'var(--text)', padding: '4px 0' } : { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => onPick(e.target.value) },
       ...opts.map(([v, l]) => el('option', { value: String(v), selected: String(v) === String(val) }, l))));
 }
 function dashpNotice(msg) { return el('div', { class: 'card p-10 text-center text-sm text-muted-' }, msg); }

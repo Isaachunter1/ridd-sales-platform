@@ -4526,3 +4526,7 @@ Eligible backend column removed. Pending backend (Upfront table, `office.js`) is
 
 ## 2026-12-17 — Pending backend tab: tick reps, one combined payroll run
 Pending backend tab (`dashpOfficeBackend`) gets a tick per rep + Approve all, like Upfront. Run backend payroll now runs only the ticked reps. Combining: ticks on both tabs persist (`S.prAppr`, `S.bkAppr`); whichever Run button is pressed sends the ticked upfront accounts and the ticked backend accounts through the existing `openPayrollRun(rows, { backend, includeBackend })` review screen together. Only-upfront ticked still uses `processPayroll` directly. No rate, rule or amount changed.
+
+
+## 2026-12-17 — Commissions: no boxes on the selects, 'Pay period'
+`dashpSelect` gets an optional `plain` flag (no border or fill); only the Commissions top row in `dashp/module.js` passes it (Year, Pay period, Quarter, Version). 'Period' is labelled 'Pay period'. `ticketdata` callers are untouched.
