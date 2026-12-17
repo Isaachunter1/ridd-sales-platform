@@ -1648,7 +1648,7 @@ function _mountAppRender() {
     let node; try { node = _mod.render(ctx); } catch (e) { console.error('[ridd] module render failed', _mod.id, e); node = emptyCard((_mod.label || _mod.id) + ' failed to render — check the console.'); }
     if (!(node instanceof Node)) node = emptyCard('Module returned nothing.');
     if (_viewChanged) node.classList.add('fade-in');   // in-place re-renders don't fade (perf pass, Oct 13)
-    if (HOME_MODULE_IDS.includes(_mod.id)) { try { const _hb = _homeBarForModule(); if (_hb) contentWrap.append(_hb); } catch (e) { console.warn('[ridd] home bar skipped', e); } }
+    if (HOME_MODULE_IDS.includes(_mod.id)) { try { const _hb = _homeBarForModule(); if (_hb) { const _sp = (typeof reportingPinBar === 'function') ? reportingPinBar('subtabs', _hb) : _hb; _sp.style.marginTop = '-8px'; _sp.style.marginBottom = '20px'; _hb.classList.remove('mb-4'); contentWrap.append(_sp); } } catch (e) { console.warn('[ridd] home bar skipped', e); } }
     contentWrap.append(node);
     return;
   }
@@ -1715,6 +1715,7 @@ function _mountAppRender() {
     if (!_indBarCol) { contentWrap.append(_pinBar(bar)); return; }
     bar.classList.remove('mb-4', 'border-b');   // no rule under the tab row here (per Isaac, Oct 4) — the header rule above it stays
     bar.style.borderBottom = 'none';
+    bar.style.paddingTop = '7.5px';   // desktop: tab buttons land on the same line as every other tab's bar (phone rule below zeroes it)
     // Presets · Filters · trophy ride on the SAME row as the tabs, right-justified (per Isaac, Oct 4).
     const ctl = _indBarCol.firstElementChild;
     _indBarCol.insertBefore(bar, _indBarCol.firstChild);
@@ -1736,6 +1737,7 @@ function _mountAppRender() {
         else if (sel) sel.style.flex = '1 1 100%';
         // Even spacing (per Isaac, Oct 4): the gap under the second row matches the 12px gap between the two rows.
         bar.style.setProperty('margin-bottom', '0', 'important');
+        bar.style.paddingTop = '0';
         bar.style.setProperty('row-gap', '12px', 'important');
         const _fb = node.querySelector('#indFixedBar'); if (_fb) { _fb.style.paddingTop = '12px'; _fb.style.paddingBottom = '12px'; }
         ctl.classList.remove('ml-auto', 'gap-2', 'flex-wrap');

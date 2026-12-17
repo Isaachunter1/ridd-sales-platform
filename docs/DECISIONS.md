@@ -4695,3 +4695,9 @@ Per Isaac. The whole toolbar sits on the right: the month's (or week's) name, To
 
 ## 2026-12-17 — Calendar: the month's name is centred
 Per Isaac. On a desktop the month's (or week's) name sits in the middle of the toolbar; Today with its arrows, Week / Month and Department stay on the right. Phone unchanged. Layout only (`app.css`).
+
+## 2026-12-17 — Sub-tab row stays in one spot on every tab
+Per Isaac ("the whole screen slightly shifts" on Commissions). Commissions drew its bar without the pinned wrapper, so it sat 8px lower than the others; it now goes through the same wrapper. On the Dashboard the bar rides inside the Indicators filter bar and sat about 7px higher, so it gets a matching top pad on desktop. The page also reserves its scrollbar width on desktop so tabs with a scrollbar (Calendar) do not nudge the row sideways. Layout only.
+
+## 2026-12-17 — Add-on rows: Package names the add-on, Contract says Add On
+Per Isaac. On every Office Staff account row (`dashpOfficeOneLine`) an add-on sold on its own (`sale_kind = upsell`) shows the add-on's name under Package and "Add On" under Contract instead of the plan and a dash. Display only; pay math untouched. `dashp` change, flagged for the other developer.

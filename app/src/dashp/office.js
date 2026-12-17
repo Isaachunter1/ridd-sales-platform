@@ -266,14 +266,18 @@ function dashpOfficeOneLine(x, o) {
   const l = o.l || null, sx = x || {};
   const pk = sx.crm_subscription || (x && typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, sx.service_type_id) : '');
   const pkg = pk && pk !== '\u2014' ? pk : (x && typeof contractTypeLabelForSale === 'function' ? contractTypeLabelForSale(sx) : ((l && l.contract) || 'Sale'));
+  // An add-on sold on its own: Package names the add-on, Contract just says "Add On" (per Isaac, Dec 17 2026).
+  const _isAddOn = !!(x && sx.sale_kind === 'upsell');
+  let _aoName = '';
+  if (_isAddOn) { try { const ao = (typeof addOnOfSale === 'function' && addOnOfSale(sx)) || (typeof saleAddOnsFor === 'function' && saleAddOnsFor(sx)[0]) || null; _aoName = (ao && ao.service_name) || sx.crm_subscription || ''; } catch (e) { _aoName = sx.crm_subscription || ''; } }
   const mo = Number(sx.contract_months || (l && l.months)) || 0;
   const so = sx.source_id ? (state.sources || []).find(q => q.id === sx.source_id) : null;
   const cur = (v) => (v == null || v === '' ? '\u2014' : m2(v));
   const cell = (child, c) => el('div', { class: c && c.r ? 'text-right' : '', style: Object.assign({ minWidth: '0', borderLeft: '1px solid var(--border)', paddingLeft: '8px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: c && c.r ? 'flex-end' : 'flex-start', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, c && c.mono ? MONO : {}, c && c.bold ? { fontWeight: '700' } : {}, c && c.color ? { color: c.color } : {}) }, child);
   return el('div', { title: o.why || o.sub || '', style: { display: 'grid', gridTemplateColumns: DASHP_OL, gap: '8px', padding: '8px 0 8px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
     el('button', { class: 'text-left font-semibold', style: Object.assign({ fontSize: '12px', color: 'var(--text)' }, MONO), title: 'Open the commission breakdown', onclick: () => { if (x && typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true, backend: !!o.backend }); } }, String((l && l.customer_number) || sx.customer_number || '\u2014')),
-    cell(pkg),
-    cell(mo ? mo + ' mo' : '\u2014', { r: true, mono: true }),
+    cell(_isAddOn && _aoName ? _aoName : pkg),
+    cell(_isAddOn ? 'Add On' : mo ? mo + ' mo' : '\u2014', { r: true, mono: true }),
     cell(so ? String(so.name || '\u2014') : '\u2014'),
     cell(cur(sx.initial_amount), { r: true, mono: true }),
     cell(cur(sx.monthly_amount), { r: true, mono: true }),
