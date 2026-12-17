@@ -4683,3 +4683,6 @@ Per Isaac. The two buttons no longer sit on a row of their own above the office 
 
 ## 2026-12-17 — Calendar: toolbar "+ New shift" button removed
 Per Isaac ("do we need the new shift button on the calendar?"). Settings → Calendar holds the calendar's settings, not individual shifts, so shifts are still added on the calendar itself: click the day in the week view, the + on a day in the month view, or + Shift on a phone's day sheet (each opens the same New shift form). Only the redundant toolbar button is gone; nothing about who can add shifts changed.
+
+## 2026-12-17 — Calendar toolbar order
+Per Isaac. Left to right on a desktop: the month's (or week's) name, Today with its arrows, Week / Month, then the Department picker on the far right (it is the only dropdown in the bar). The phone keeps its rows (department | Week-Month, then the arrows, the name under them): explicit `order` rules in `app.css`. Layout only.

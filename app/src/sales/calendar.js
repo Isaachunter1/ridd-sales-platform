@@ -37,34 +37,10 @@ function viewCalendar() {
 
     // ── Toolbar ── (on a phone the cal-toolbar class lays it out as rows of two: see app.css, Dec 14 2026)
     el('div', { class: 'cal-toolbar flex items-center gap-2 flex-wrap' },
-      // Department selector — scopes everything below it
-      el('select', {
-        class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
-        style: { borderColor: 'var(--border-2)', background: 'var(--card-2)', color: 'var(--text)' },
-        onchange: (e) => {
-          state.calendarDepartment = e.target.value;
-          saveDemoData();
-          mountApp();
-        },
-      },
-        ...DEPARTMENTS.map(d => el('option', { value: d.id, selected: currentDepartment() === d.id }, d.name)),
-      ),
-      el('div', { class: 'inline-flex rounded-xl border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-        ...['week', 'month'].map(v => el('button', {
-          class: 'px-2.5 py-1 text-[11px] font-medium transition',
-          style: state.calendarView === v
-            ? { background: 'var(--accent)', color: 'var(--accent-text)' }
-            : { background: 'transparent', color: 'var(--text)' },
-          onclick: () => {
-            state.calendarView = v;
-            const base = new Date(state.calendarAnchor + 'T00:00');
-            // Week always opens on THIS week (per Isaac, Oct 16 — it used to land on the month's first week).
-            state.calendarAnchor = v === 'week' ? isoDate(startOfWeek(new Date())) : isoDate(startOfMonth(base));
-            mountApp();
-          },
-        }, v === 'week' ? 'Week' : 'Month')),
-      ),
-      el('div', { class: 'flex items-center gap-1' },
+      // Left to right (per Isaac, Dec 17 2026): the month's name, Today with its arrows, Week / Month, then the department on the far right.
+      el('div', { class: 'cal-toolbar-label text-sm font-semibold mr-2', style: { color: 'var(--text)', minWidth: '150px' } },   // a fixed width so the controls beside it do not shift when the label changes
+        calendarWindowLabel(anchor, state.calendarView)),
+      el('div', { class: 'cal-nav flex items-center gap-1' },
         el('button', {
           class: 'px-2.5 py-1 text-[11px] rounded-lg border hover:brightness-95 transition',
           style: { borderColor: 'var(--border-2)' },
@@ -84,9 +60,35 @@ function viewCalendar() {
           onclick: () => { state.calendarAnchor = isoDate(shiftAnchor(anchor, state.calendarView, 1)); mountApp(); },
         }, '›'),
       ),
-      el('div', { class: 'cal-toolbar-label text-sm font-semibold ml-2', style: { color: 'var(--text)' } },
-        calendarWindowLabel(anchor, state.calendarView)),
+      el('div', { class: 'cal-wm inline-flex rounded-xl border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
+        ...['week', 'month'].map(v => el('button', {
+          class: 'px-2.5 py-1 text-[11px] font-medium transition',
+          style: state.calendarView === v
+            ? { background: 'var(--accent)', color: 'var(--accent-text)' }
+            : { background: 'transparent', color: 'var(--text)' },
+          onclick: () => {
+            state.calendarView = v;
+            const base = new Date(state.calendarAnchor + 'T00:00');
+            // Week always opens on THIS week (per Isaac, Oct 16 — it used to land on the month's first week).
+            state.calendarAnchor = v === 'week' ? isoDate(startOfWeek(new Date())) : isoDate(startOfMonth(base));
+            mountApp();
+          },
+        }, v === 'week' ? 'Week' : 'Month')),
+      ),
       el('div', { class: 'cal-toolbar-gap flex-1' }),
+      // Department selector — scopes everything below it
+      // Department selector — scopes everything below it
+      el('select', {
+        class: 'cal-dept rounded-xl border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
+        style: { borderColor: 'var(--border-2)', background: 'var(--card-2)', color: 'var(--text)' },
+        onchange: (e) => {
+          state.calendarDepartment = e.target.value;
+          saveDemoData();
+          mountApp();
+        },
+      },
+        ...DEPARTMENTS.map(d => el('option', { value: d.id, selected: currentDepartment() === d.id }, d.name)),
+      ),
       // (Min / shift input removed per Isaac, Oct 13; the coverage floor is off — see calendarMinReps.)
       // (The toolbar's + New shift is gone, per Isaac Dec 17 2026: a shift is added by clicking the day in the week view, the + on a day in the month view, or + Shift on a phone's day.)
       // (The ⚙ Settings button is gone on every screen — per Isaac, Dec 17 2026; the same page is Settings → Calendar.)

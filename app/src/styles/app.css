@@ -196,6 +196,8 @@
     .cal-toolbar > .cal-settings-btn { display: none !important; }
     .cal-toolbar > .cal-toolbar-label { display: flex; align-items: center; justify-content: center; text-align: center; grid-column: 1 / -1; order: 9; min-height: 0; }
     .cal-toolbar > :not(.cal-toolbar-label) { order: 1; }
+    /* Dec 17 2026: the desktop order changed (month, arrows, Week/Month, department); the phone keeps its rows: department | Week-Month, then the arrows. */
+    .cal-toolbar > .cal-dept { order: 1; } .cal-toolbar > .cal-wm { order: 2; } .cal-toolbar > .cal-nav { order: 3; }
     /* Scorecards: the three controls share one row at the top of the strip (Dec 14 2026). */
     [data-scb-controls] > div { flex-wrap: nowrap !important; gap: 6px !important; }
     [data-scb-controls] > div > select { flex: 1 1 0; min-width: 0; padding-left: 8px !important; padding-right: 4px !important; }
