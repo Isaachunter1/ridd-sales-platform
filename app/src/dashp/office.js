@@ -204,9 +204,9 @@ function dashpOfficeBuckets() {
   const notStarted = A.filter(x => open0(x) && x.audit_status === 'pending' && !x.crm_serviced_at);
   const held = A.filter(x => open0(x) && (['nsf', 're_audit', 'not_payable'].includes(x.audit_status) || (x.audit_status === 'pending' && !!x.crm_serviced_at)));
   const archived = A.filter(x => !x.payroll_processed_at && (x.audit_status === 'cancelled' || x.audit_status === 'reschedule' || (x.audit_status === 'not_payable' && x.payroll_skipped_at)));
-  const pendingBackend = A.filter(x => !!x.payroll_processed_at && lockOf(x) === 'pending' && !x.backend_payroll_processed_at);
+  const pendingBackend = A.filter(x => !!x.payroll_processed_at && lockOf(x) !== 'chargeback' && !x.backend_payroll_processed_at);
   const chargebacks = A.filter(x => lockOf(x) === 'chargeback');
-  const history = A.filter(x => lockOf(x) === 'lock');
+  const history = A.filter(x => lockOf(x) === 'lock' && !!x.backend_payroll_processed_at);
   return { notStarted, held, archived, pendingBackend, chargebacks, history };
 }
 function dashpOfficeAcctTable(S, key, list, opts) {
@@ -328,6 +328,7 @@ function dashpOfficePayRun(S, rows, period, label, open) {
   const B = dashpOfficeBuckets(), view = S.prView || 'ready';
   const viewTabs = dashpTabs([['ready', 'Upfront ' + list.filter(payable).length], ['notstarted', 'Sold not started ' + B.notStarted.length], ['held', 'Held ' + B.held.length],
     ['pendingbackend', 'Pending backend ' + B.pendingBackend.length], ['chargebacks', 'Chargebacks ' + B.chargebacks.length], ['history', 'Sales history ' + B.history.length], ['archived', 'Archived ' + B.archived.length]], view, (v) => { S.prView = v; mountApp(); });
+  if (view === 'pendingbackend') return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeBackend(S));
   if (view !== 'ready') {
     const lockCell = (x) => (typeof lockStatusSelect === 'function' ? lockStatusSelect(x.id) : (x.lock_status || ''));
     const stCell = (x) => (typeof statusSelect === 'function' ? statusSelect(x.id) : (x.audit_status || ''));
@@ -336,9 +337,8 @@ function dashpOfficePayRun(S, rows, period, label, open) {
     const V = {
       notstarted: { list: B.notStarted, status: stCell, empty: 'Nothing is waiting on a first service.', reason: (x) => 'Sold, service not started yet' },
       held: { list: B.held, status: stCell, empty: 'Nothing is being held.', reason: (x) => (x.audit_status === 'pending' ? 'Serviced, waiting on a paid initial of $39+' : (DASHP_REASON[x.audit_status] || x.audit_status || '')) },
-      pendingbackend: { list: B.pendingBackend, status: lockCell, backend: true, empty: 'No accounts are waiting on the backend.', reason: (x) => (Number(x.crm_paid_invoices) || 0) + ' of ' + need(x) + ' paid invoices \u00b7 upfront paid ' + dd(x.payroll_processed_at) },
       chargebacks: { list: B.chargebacks, status: lockCell, backend: true, empty: 'No chargebacks.', reason: (x) => (x.backend_payroll_processed_at ? 'Taken back in the backend run ' + dd(x.backend_payroll_processed_at) : 'Upfront to be taken back at the next backend run') },
-      history: { list: B.history, status: lockCell, backend: true, empty: 'No locked accounts yet.', reason: (x) => (x.backend_payroll_processed_at ? 'Locked \u00b7 backend paid ' + dd(x.backend_payroll_processed_at) : 'Locked \u00b7 in the backend run') },
+      history: { list: B.history, status: lockCell, backend: true, empty: 'No locked accounts have been paid yet.', reason: (x) => 'Locked \u00b7 backend paid ' + dd(x.backend_payroll_processed_at) },
       archived: { list: B.archived, status: stCell, empty: 'Nothing archived.', reason: (x) => DASHP_REASON[x.audit_status] || x.audit_status || '' } }[view] || {};
     return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
       dashpOfficeAcctTable(S, 'pr-' + view, V.list || [], { statusCell: V.status, reason: V.reason, backend: !!V.backend, empty: V.empty }));
@@ -446,13 +446,8 @@ function dashpOfficeBackend(S) {
       ...group('Building toward lock', r.build.slice().sort((a, b) => bal(b) - bal(a) || (Number(b.crm_paid_invoices) || 0) - (Number(a.crm_paid_invoices) || 0)), () => 'build'))));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
-  const bView = S.bkView || 'run', BH = dashpOfficeBuckets().history;
-  const bTabs = dashpTabs([['run', 'This run'], ['history', 'History ' + BH.length]], bView, (v) => { S.bkView = v; mountApp(); });
-  if (bView === 'history') return el('div', { class: 'flex flex-col gap-3' }, head, bTabs,
-    dashpOfficeAcctTable(S, 'bk-history', BH, { backend: true,
-      statusCell: (x) => (typeof lockStatusChip === 'function' ? lockStatusChip(x.lock_status || 'pending') : (x.lock_status || '')),
-      reason: (x) => 'Backend paid ' + String(x.backend_payroll_processed_at || '').slice(0, 10), empty: 'No settled accounts yet.' }));
-  return el('div', { class: 'flex flex-col gap-3' }, head, bTabs, tiles,
+  // Backend is the "Pending backend" tab under Office Staff (per Isaac, Dec 17 2026); settled accounts live in Sales history.
+  return el('div', { class: 'flex flex-col gap-3' }, head, tiles,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '760px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
         th('Rep'), th('Pays this run', 1), th('Chargebacks', 1), th('Building', 1), th('Accounts', 1), th('Status'), el('div', {})),

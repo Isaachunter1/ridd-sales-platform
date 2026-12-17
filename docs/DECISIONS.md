@@ -4377,3 +4377,6 @@ Isaac: the Upfront tab holds the account's whole path — Upfront (ready to pay)
 
 ## 2026-12-17 — The Upfront run is the Office Staff view
 Isaac: clicking Office Staff should open the Upfront pay run (poster, tiles, Upfront | Sold not started | Held | Pending backend | Chargebacks | Sales history | Archived). The separate Upfront tab is gone; the bar reads Technicians | Sales Reps | Office Staff | Backend. Past periods and the Office-only (non-admin) view keep the rep summary table, since the run's approve/Run payroll controls are for admins.
+
+## 2026-12-17 — Backend tab folded into Pending backend
+Isaac: the commissions belong in the account tabs, so the top-level Backend tab is gone (Technicians | Sales Reps | Office Staff). The monthly backend run (tiles, rep rows, "Run backend payroll", the lock override) is now the "Pending backend" tab under Office Staff; paid locked accounts are in Sales history and chargebacks in Chargebacks. Same payout code as before (openPayrollRun / processBackendPayroll); the Backend History sub-tab is dropped because Sales history shows the same accounts.
