@@ -1535,3 +1535,6 @@ h3.card-h, .comp-plain h3.card-h:not(.cb):not(.cb *), .card-h { font-family: 'Ar
 
 /* Keep the page from sliding sideways when a tab's content is tall enough to bring a scrollbar (sub-tab bar stays put, Dec 17 2026) */
 @media (min-width:641px){ html { scrollbar-gutter: stable; } }
+
+/* The sub-tab row is always as tall as the one that carries the Inside / D2D toggle, so the tab buttons stay on one line whether or not the toggle (or the date filter) has loaded yet (Dec 17 2026) */
+@media (min-width:641px){ .sales-subtabs { min-height: 43px; } }

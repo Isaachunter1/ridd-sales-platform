@@ -1486,8 +1486,16 @@ const USER_TZ_CHOICES = [
   ['America/Phoenix', 'Arizona (AZ)'],
   ['America/Los_Angeles', 'Pacific (PT)'],
 ];
-function userTzPref() { try { return localStorage.getItem(USER_TZ_KEY) || 'auto'; } catch { return 'auto'; } }
-function setUserTzPref(v) { try { localStorage.setItem(USER_TZ_KEY, v); } catch { /* private mode */ } }
+// No manual choice any more (per Isaac, Dec 17 2026): the zone always follows where the device is. The browser's own zone is matched to the five US zones the clocks know; anywhere else falls back to 'auto' (role default).
+const _TZ_BROWSER_MAP = {
+  'America/New_York': 'America/New_York', 'America/Detroit': 'America/New_York', 'America/Indiana/Indianapolis': 'America/New_York', 'America/Kentucky/Louisville': 'America/New_York', 'America/Toronto': 'America/New_York',
+  'America/Chicago': 'America/Chicago', 'America/Indiana/Knox': 'America/Chicago', 'America/Menominee': 'America/Chicago', 'America/Winnipeg': 'America/Chicago',
+  'America/Denver': 'America/Denver', 'America/Boise': 'America/Denver', 'America/Edmonton': 'America/Denver',
+  'America/Phoenix': 'America/Phoenix',
+  'America/Los_Angeles': 'America/Los_Angeles', 'America/Vancouver': 'America/Los_Angeles',
+};
+function userTzPref() { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return _TZ_BROWSER_MAP[z] || 'auto'; } catch { return 'auto'; } }
+function setUserTzPref() { /* retired — the zone is always automatic */ }
 // Hours to ADD to the raw FieldRoutes clock per zone — same convention as
 // _saleHourOffset below (Mountain = +1), so CRM wall-clocks convert between
 // zones by simple offset difference.

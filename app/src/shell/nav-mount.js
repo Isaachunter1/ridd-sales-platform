@@ -467,6 +467,7 @@ function openMySettingsModal() {
     el('div', { class: 'flex items-center gap-2' }, slackId, slackBtn));   // (how-to caption dropped per Isaac, Nov 7 — the input's placeholder + title carry it)
 
   // ── Change password — same policy + live checklist as the reset screen. ──
+  const pwCur = el('input', { type: 'password', placeholder: 'Current password', autocomplete: 'current-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });   // the old password comes first (per Isaac, Dec 17 2026)
   const pw1 = el('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
   const pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
   const policyList = el('div', { class: 'flex flex-col gap-1 text-[11px]' },
@@ -486,11 +487,17 @@ function openMySettingsModal() {
     onclick: async (e) => {
       const btn = e.currentTarget;
       const missing = passwordPolicyErrors(pw1.value);
+      if (!DEMO && !pwCur.value) { toast('Enter your current password first', 'error'); return; }
       if (missing.length) { toast('Password needs: ' + missing.join(' · ').toLowerCase(), 'error'); return; }
       if (pw1.value !== pw2.value) { toast('Passwords don\'t match', 'error'); return; }
       if (DEMO) { toast('Demo mode — password would be updated in production', 'info'); return; }
       btn.disabled = true; btn.textContent = 'Updating…';
       try {
+        // The current password has to be right before anything changes (per Isaac, Dec 17 2026): the same sign-in the login screen uses, for this account only.
+        let mail = String((p && p.email) || ''); if (!mail) { try { const u = await supabase.auth.getUser(); mail = String((u && u.data && u.data.user && u.data.user.email) || ''); } catch (e1) { /* below */ } }
+        if (!mail) throw new Error('Could not confirm who you are \u2014 sign out and back in, then try again.');
+        const chk = await Promise.race([supabase.auth.signInWithPassword({ email: mail, password: pwCur.value }), new Promise((_, rej) => setTimeout(() => rej(new Error('Taking too long \u2014 close other tabs with the app open and try again.')), 12000))]);
+        if (chk.error) throw new Error('Current password is incorrect');
         // Same guard as the reset screen: the SDK's cross-tab auth lock can
         // stall updateUser silently (app open in another tab) — surface a
         // clear retry message instead of an eternal "Updating…".
@@ -500,7 +507,7 @@ function openMySettingsModal() {
             () => rej(new Error('Taking too long — close other tabs with the app open and try again.')), 12000)),
         ]);
         if (error) throw error;
-        pw1.value = ''; pw2.value = '';
+        pwCur.value = ''; pw1.value = ''; pw2.value = '';
         pw1.dispatchEvent(new Event('input'));
         toast('Password updated', 'success');
       } catch (err) {
@@ -514,7 +521,6 @@ function openMySettingsModal() {
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
     const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
     if (standalone) return null;
-    const phone = el('span', { style: { fontSize: '20px', lineHeight: '1' }, 'aria-hidden': 'true' }, '\ud83d\udcf1');
     const canPrompt = !!window._riddInstallEvt;
     const sub = canPrompt ? 'One tap \u2014 opens like a real app, no app store.'
       : isIOS ? 'Safari \u2192 Share \u2192 Add to Home Screen' : 'Chrome or Edge \u2192 \u22ee menu \u2192 Install app';
@@ -524,10 +530,7 @@ function openMySettingsModal() {
       onclick: async (e) => { const evt = window._riddInstallEvt; window._riddInstallEvt = null; e.currentTarget.disabled = true; try { evt.prompt(); } catch { /* dismissed */ } },
     }, 'Install') : null;
     return el('div', { class: 'rounded-xl px-3 py-2.5 flex items-center gap-2.5 flex-wrap', style: { flex: '1 1 0', minWidth: '0', background: 'rgba(223,100,58,.10)', border: '1px solid rgba(223,100,58,.35)' } },   // sits to the right of the photo (per Isaac, Dec 17 2026)
-      phone,
-      el('div', { class: 'flex-1', style: { minWidth: '0' } },
-        el('div', { class: 'text-[12px] font-bold' }, 'Get RIDD on your phone'),
-        el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, sub)),
+      el('div', { class: 'flex-1 text-[12px] font-bold', style: { minWidth: '0' }, title: sub }, 'Install RIDD Sales App on your phone'),   // no icon or description (per Isaac, Dec 17 2026); the how-to is the hover text
       btn);
   })();
   const card = el('div', { class: 'card w-full max-w-sm overflow-hidden flex flex-col' },
@@ -547,25 +550,32 @@ function openMySettingsModal() {
             onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo')),
         // The phone-install card rides to the right of the photo; no email shown (per Isaac, Dec 17 2026).
         installBanner),
-      el('div', { class: 'flex flex-col gap-2' },
-        secLabel('Time Zone'),
-        el('select', {
-          class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]',
-          style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-          onchange: (e) => { setUserTzPref(e.target.value); toast('Time zone updated', 'success'); scheduleBackgroundRemount(); },
-        }, ...USER_TZ_CHOICES.map(([v, label]) => el('option', { value: v, selected: userTzPref() === v }, label)))),   // (caption dropped per Isaac, Nov 7 — labels only)
+      // (Time zone option removed — per Isaac, Dec 17 2026: always automatic from the device's location.)
       // (Slack notifications are no longer a user option — per Isaac, Dec 17 2026: mandatory for reps, and admins decide who gets Slacks.)
       // Goals (per Isaac, Oct 16): anyone with a player card sets their own annual goal here.
       (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, secLabel('Goals'), myGoalCard(true)) : null,
       el('div', { class: 'flex flex-col gap-2' },
         secLabel('Change Password'),
-        pw1, pw2, policyList, pwBtn),
-      el('div', { class: 'pt-3 border-t flex' , style: { borderColor: 'var(--border)' } },
+        pwCur, pw1, pw2, policyList, pwBtn),
+      el('div', { class: 'pt-3 border-t flex items-center justify-between', style: { borderColor: 'var(--border)' } },
         el('button', {
           class: 'text-xs font-semibold transition hover:underline',
           style: { color: '#DC2626' },
           onclick: async () => { if (DEMO) { location.href = location.pathname; return; } await supabase.auth.signOut(); },
-        }, 'Sign out'))));
+        }, 'Sign out'),
+        // Forgot password (per Isaac, Dec 17 2026): sends the reset link to the account's own email, the same link the login screen sends.
+        el('button', { class: 'text-xs font-semibold transition hover:underline', style: { color: 'var(--text-muted)' },
+          onclick: async (e) => {
+            if (DEMO) { toast('Demo mode \u2014 a reset link would be emailed', 'info'); return; }
+            const b = e.currentTarget; b.disabled = true;
+            try {
+              let mail = String((p && p.email) || ''); if (!mail) { const u = await supabase.auth.getUser(); mail = String((u && u.data && u.data.user && u.data.user.email) || ''); }
+              if (!mail) throw new Error('No email on this account');
+              const { error } = await supabase.auth.resetPasswordForEmail(mail, { redirectTo: authEmailRedirectUrl() });
+              if (error) throw error;
+              toast('Reset link sent \u2014 check your email', 'success');
+            } catch (err) { toast(err.message || 'Could not send the link', 'error'); } finally { b.disabled = false; }
+          } }, 'Forgot password?'))));
   overlay.append(card);
   document.body.append(overlay);
 }
@@ -1715,7 +1725,6 @@ function _mountAppRender() {
     if (!_indBarCol) { contentWrap.append(_pinBar(bar)); return; }
     bar.classList.remove('mb-4', 'border-b');   // no rule under the tab row here (per Isaac, Oct 4) — the header rule above it stays
     bar.style.borderBottom = 'none';
-    bar.style.paddingTop = '7.5px';   // desktop: tab buttons land on the same line as every other tab's bar (phone rule below zeroes it)
     // Presets · Filters · trophy ride on the SAME row as the tabs, right-justified (per Isaac, Oct 4).
     const ctl = _indBarCol.firstElementChild;
     _indBarCol.insertBefore(bar, _indBarCol.firstChild);
@@ -1737,7 +1746,6 @@ function _mountAppRender() {
         else if (sel) sel.style.flex = '1 1 100%';
         // Even spacing (per Isaac, Oct 4): the gap under the second row matches the 12px gap between the two rows.
         bar.style.setProperty('margin-bottom', '0', 'important');
-        bar.style.paddingTop = '0';
         bar.style.setProperty('row-gap', '12px', 'important');
         const _fb = node.querySelector('#indFixedBar'); if (_fb) { _fb.style.paddingTop = '12px'; _fb.style.paddingBottom = '12px'; }
         ctl.classList.remove('ml-auto', 'gap-2', 'flex-wrap');

@@ -234,13 +234,30 @@ function goalPlan(type, win, goal, actual) {
 // Me Revenue Pacer and add into the team's goal. Saves through set_my_goal / set_my_goal_window (own row only).
 function myGoalCard(compact) {
   if (typeof indShowMyCard !== 'function' || !indShowMyCard()) return null;
+  // Year picker (per Isaac, Dec 17 2026): look back at a past year's goal or set a future one. The current year is the same goal as ever;
+  // other years live in profiles.year_goals.by_year (set_my_year_goal, db/migrations/20261217b_my_year_goal.sql).
+  const cy = new Date().getFullYear(), host = el('div', { class: 'flex flex-col gap-2.5' });
+  const draw = () => {
+    const gy = Number(state._goalYear) || cy;
+    const sel = el('select', { 'aria-label': 'Goal year', class: 'rounded-lg border px-2.5 py-1 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: '30px', boxSizing: 'border-box' },
+      onchange: (e) => { state._goalYear = Number(e.target.value) || cy; draw(); } },
+      ...[-3, -2, -1, 0, 1, 2, 3].map(d => el('option', { value: String(cy + d), selected: cy + d === gy }, String(cy + d) + (d === 0 ? ' (this year)' : ''))));
+    host.replaceChildren(el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Year'), sel), _myGoalBuild(compact, gy));
+  };
+  draw();
+  return compact ? host : el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), host);
+}
+function _myGoalBuild(compact, gy) {
   const p = state.profile || {};
-  const cur = Number(p.annual_revenue_goal) || 0;
-  const type = goalWorkType(p), win = goalWindow(p), y = new Date().getFullYear();
+  const cy = new Date().getFullYear(), isCur = gy === cy, yr = (p.year_goals && p.year_goals.by_year && p.year_goals.by_year[String(gy)]) || {};
+  const cur = isCur ? (Number(p.annual_revenue_goal) || 0) : (Number(yr.goal) || 0);
+  const okD = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && String(v).slice(0, 4) === String(gy);
+  const type = goalWorkType(p), y = gy;
+  const win = isCur ? goalWindow(p) : { start: okD(yr.start) ? new Date(yr.start + 'T00:00') : new Date(gy, 0, 1), end: okD(yr.end) ? new Date(yr.end + 'T00:00') : new Date(gy, 11, 31) };
   const isoOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const field = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const inp = el('input', { type: 'number', min: '0', step: '1000', value: cur > 0 ? String(Math.round(cur)) : '', placeholder: 'e.g. 250000',
-    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px', flex: compact ? '1 1 0' : undefined, minWidth: '0' } });
+    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px', flex: compact ? '1 1 0' : undefined, minWidth: '0', height: compact ? '34px' : undefined, boxSizing: 'border-box' } });
   const dS = el('input', { type: 'date', value: isoOf(win.start), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const dE = el('input', { type: 'date', value: isoOf(win.end), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const preview = el('div', { class: 'text-[11px] tabular-nums', style: { color: 'var(--text-muted)' } });
@@ -252,7 +269,7 @@ function myGoalCard(compact) {
   };
   [inp, dS, dE].forEach(x => { x.oninput = paint; x.onchange = paint; });
   paint();
-  const btn = el('button', { type: 'button', class: 'rounded-lg text-[11px] font-bold ' + (compact ? 'shrink-0 px-5' : 'px-3 py-1 self-start'), style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
+  const btn = el('button', { type: 'button', class: 'rounded-lg text-[11px] font-bold ' + (compact ? 'shrink-0 px-5' : 'px-3 py-1 self-start'), style: Object.assign({ background: 'var(--accent)', color: 'var(--accent-text)' }, compact ? { height: '34px', boxSizing: 'border-box' } : {}) }, 'Save');
   btn.onclick = async () => {
     const n = Math.max(0, Math.round(Number(inp.value) || 0));
     const s0 = dS.value || null, e0 = dE.value || null;
@@ -261,6 +278,17 @@ function myGoalCard(compact) {
     const full = s0 === y + '-01-01' && e0 === y + '-12-31';
     btn.disabled = true;
     try {
+      if (!isCur) {   // another year: kept under year_goals.by_year, the current year's goal and pacer are untouched
+        const clear = !n && !s0 && !e0;
+        if (!(typeof DEMO !== 'undefined' && DEMO)) {
+          const r = await supabase.rpc('set_my_year_goal', { p_year: gy, p_goal: n || null, p_start: s0 && !(s0 === gy + '-01-01' && e0 === gy + '-12-31') ? s0 : null, p_end: e0 && !(s0 === gy + '-01-01' && e0 === gy + '-12-31') ? e0 : null });
+          if (r.error) { if (/set_my_year_goal|function|schema cache/i.test(String(r.error.message))) { toast('Needs db/migrations/20261217b_my_year_goal.sql run in Supabase first', 'warn'); return; } throw r.error; }
+        }
+        const yg = Object.assign({}, state.profile.year_goals || {}), by = Object.assign({}, yg.by_year || {});
+        if (clear) delete by[String(gy)]; else by[String(gy)] = { goal: n || null, start: s0, end: e0 };
+        yg.by_year = by; state.profile.year_goals = yg; const me2 = (state.allProfiles || []).find(x => x.id === state.profile.id); if (me2) me2.year_goals = yg;
+        toast(gy + ' goal saved', 'success'); return;
+      }
       if (!(typeof DEMO !== 'undefined' && DEMO)) {
         const r1 = await supabase.rpc('set_my_goal', { goal: n }); if (r1.error) throw r1.error;
         const r2 = await supabase.rpc('set_my_goal_window', { p_start: full ? null : s0, p_end: full ? null : e0 });
