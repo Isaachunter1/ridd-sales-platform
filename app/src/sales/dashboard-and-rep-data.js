@@ -3971,6 +3971,53 @@ function openIndicatorRepCard(rep, allReps = []) {
   // ── Why accounts cancelled (per Isaac, Dec 17 2026, "option A"): the rep's attrition by cancellation reason, ranked.
   // Same accounts and dollars as the Attrition tile (cancelled $ in `_attrRevParts`), grouped by the cancel reason on the
   // sale. The card's date scope applies. No "controllable" tags yet: which reasons are the rep's to fix is Isaac's call.
+  // Benchmark (per Isaac, Dec 17 2026, mockup option E): for each cancel reason, where this rep sits among the OTHER reps of
+  // the SAME rep type (the page's department, never mixed), over the card's date range, on the same live attrition
+  // definition. The number compared is a RATE: dollars lost to that reason / the rep's serviced dollars. Peers = active
+  // reps with at least CXL_PEER_FLOOR serviced dollars in the range, at least CXL_PEER_MIN of them; reps see only their
+  // own position (percent of reps, the middle half, the type's pooled average), never another rep's name or number.
+  const CXL_PEER_FLOOR = 10000, CXL_PEER_MIN = 5;
+  let _cxlPeerMemo = null;
+  function cancelPeerStats() {
+    try {
+      const dept = state.indicatorDept;
+      if (!dept || dept === 'all' || rep._entity || Array.isArray(rep._members)) return null;
+      const src = (typeof indicatorSales === 'function') ? indicatorSales() : null;
+      if (!src) return null;
+      const bounds = getCardScopeBounds(cardScope);
+      const mk = dept + '|' + cardScope + '|' + (bounds ? +bounds.start + '-' + +bounds.end : '') + '|' + rep.name;
+      if (_cxlPeerMemo && _cxlPeerMemo.src === src && _cxlPeerMemo.key === mk) return _cxlPeerMemo.out;
+      const me = (typeof getCanonicalRepName === 'function') ? getCanonicalRepName(rep.name) : rep.name;
+      const per = new Map();
+      for (const x of src) {
+        if (bounds) { const d = _parseIndicatorDay(x); if (!d || d < bounds.start || d > bounds.end) continue; }
+        const nm = (typeof getCanonicalRepName === 'function') ? getCanonicalRepName(x.rep) : x.rep;
+        if (!nm || nm === me) continue;
+        const p = _attrRevParts(x);
+        if (!(p.serv > 0)) continue;
+        let r = per.get(nm); if (!r) { r = { serv: 0, by: new Map() }; per.set(nm, r); }
+        r.serv += p.serv;
+        if (p.cxl > 0) {
+          const raw = String(x.cancelReason || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '') || 'Unspecified';
+          const k = (typeof _normCancelReason === 'function' ? _normCancelReason(raw) : raw.toLowerCase()) || 'unspecified';
+          r.by.set(k, (r.by.get(k) || 0) + p.cxl);
+        }
+      }
+      const peers = [...per.entries()].filter(([nm, r]) => r.serv >= CXL_PEER_FLOOR && (typeof isRepActive !== 'function' || isRepActive(nm))).map(([, r]) => r);
+      const out = peers.length >= CXL_PEER_MIN ? { n: peers.length, peers } : { n: peers.length, peers: null };
+      _cxlPeerMemo = { src, key: mk, out };
+      return out;
+    } catch (e) { return null; }
+  }
+  // One reason: the peers' rates sorted, the pooled average, and where `rate` falls.
+  function cancelPeerPos(stats, k, rate) {
+    const rates = stats.peers.map(r => (r.by.get(k) || 0) / r.serv).sort((a, b) => a - b);
+    const q = (f) => rates[Math.min(rates.length - 1, Math.max(0, Math.round((rates.length - 1) * f)))];
+    const pool = stats.peers.reduce((t, r) => t + (r.by.get(k) || 0), 0) / (stats.peers.reduce((t, r) => t + r.serv, 0) || 1);
+    const lower = rates.filter(v => v < rate - 1e-12).length / rates.length, higher = rates.filter(v => v > rate + 1e-12).length / rates.length;
+    const max = Math.max(q(0.95), rate, pool, 1e-9) * 1.08;
+    return { p25: q(0.25), p75: q(0.75), pool, lower, higher, max, worse: rate > q(0.5) };
+  }
   function cancelReasonsBlock() {
     try {
       let serv = 0, lost = 0; const by = new Map();
@@ -3984,7 +4031,8 @@ function openIndicatorRepCard(rep, allReps = []) {
         g.amt += p.cxl; g.n += 1; by.set(k, g);
       }
       if (!(lost > 0)) return null;
-      const all = [...by.values()].sort((a, b) => b.amt - a.amt);
+      const all = [...by.entries()].map(([k, g]) => Object.assign(g, { k })).sort((a, b) => b.amt - a.amt);
+      const _peerStats = cancelPeerStats();
       const shown = _cxlMore ? all : all.slice(0, 6), hiddenN = all.length - 6;   // the rest sit behind a "more" button (per Isaac, Dec 17 2026)
       const k1 = (v) => v >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : fmt.usd0(v);
       return el('div', { class: 'mb-5', style: { border: '1px solid var(--border)', background: 'var(--card-2)', padding: '12px 14px' } },
@@ -3999,7 +4047,20 @@ function openIndicatorRepCard(rep, allReps = []) {
             el('b', { style: { fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, g.label),
             el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, k1(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '%')),
           el('div', { style: { height: '14px', background: 'var(--border)', marginTop: '3px' } },
-            el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })))),
+            el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })),
+          (_peerStats && _peerStats.peers && serv > 0) ? (() => {
+            const rate = g.amt / serv, P = cancelPeerPos(_peerStats, g.k, rate), pos = (v) => Math.min(100, Math.max(0, v / P.max * 100)) + '%';
+            const txt = P.worse ? 'worse than ' + Math.round(P.lower * 100) + '% of reps' : 'better than ' + Math.round(P.higher * 100) + '% of reps';
+            return el('div', { style: { marginTop: '5px' }, title: 'Your ' + (rate * 100).toFixed(1) + '% of serviced $ lost to this reason \u00b7 average rep ' + (P.pool * 100).toFixed(1) + '% \u00b7 the middle half of reps sit between ' + (P.p25 * 100).toFixed(1) + '% and ' + (P.p75 * 100).toFixed(1) + '%' },
+              el('div', { style: { fontSize: '10px', fontWeight: '800', color: P.worse ? 'var(--accent)' : 'var(--sage)', textAlign: 'right' } }, txt),
+              el('div', { style: { position: 'relative', height: '18px' } },
+                el('div', { style: { position: 'absolute', left: '0', right: '0', top: '8px', height: '2px', background: 'var(--border)' } }),
+                el('div', { style: { position: 'absolute', top: '5px', height: '8px', left: pos(P.p25), width: 'calc(' + pos(P.p75) + ' - ' + pos(P.p25) + ')', background: 'var(--card)', border: '1px solid var(--border-2)' } }),
+                el('div', { style: { position: 'absolute', top: '2px', bottom: '2px', width: '2px', left: pos(P.pool), background: 'var(--text)' } }),
+                el('div', { style: { position: 'absolute', top: '2px', width: '14px', height: '14px', left: pos(rate), marginLeft: '-7px', borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card-2)', boxSizing: 'border-box' } })));
+          })() : null)),
+        (_peerStats && _peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
+          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (state.indicatorDept === 'd2d' ? 'Sales Reps' : state.indicatorDept === 'office' ? 'Office Staff reps' : state.indicatorDept === 'techs' ? 'technicians' : 'reps') + ' \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
         hiddenN > 0 ? el('button', { type: 'button', onclick: (e) => { e.stopPropagation(); _cxlMore = !_cxlMore; renderBody(); },
           style: { marginTop: '10px', width: '100%', border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', fontSize: '11px', fontWeight: '800', padding: '5px 0', cursor: 'pointer' } },
           _cxlMore ? 'Show fewer' : hiddenN + ' more reason' + (hiddenN === 1 ? '' : 's') + ' \u203a') : null);

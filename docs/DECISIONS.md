@@ -4448,3 +4448,9 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 - (later) The block sits directly under Power Hour on the player card, not under the stat tiles (per Isaac).
 - (later) No "Other reasons" bucket: the top six show, and a "N more reasons ›" button opens the rest in place (Show fewer closes it).
 - Player card header: the Sales | Retention switch, the date-range menu and the date chip are all 28px tall with the same corner radius (per Isaac).
+
+## 2026-12-17 — Rep player card: "Where you sit" benchmark under each cancel reason (Isaac, mockup option E)
+- Under each reason bar on the Why accounts cancelled block: a dot strip showing the rep (dot) against the other reps of the SAME rep type (the page's department; hidden on the All view and on team/aggregate cards), the middle half of reps (shaded) and the type's average (black line), plus "worse than N% of reps" / "better than N% of reps".
+- Compared number is a rate: dollars lost to that reason / the rep's serviced dollars, same live attrition definition and the card's date range. Average is pooled (sum lost / sum serviced), not an average of rates.
+- Defaults (adjustable): peer must be active and have at least $10,000 serviced in the range; at least 5 peers or the strips are hidden; reps never see another rep's name or figures.
+- Code: `cancelPeerStats` / `cancelPeerPos` in `app/src/sales/dashboard-and-rep-data.js`. No new data, no schema change.
