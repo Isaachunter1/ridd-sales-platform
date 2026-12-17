@@ -4776,3 +4776,6 @@ Header label only; tooltip now says the Sold stage in Pest AI.
 
 ## 2026-12-17 — Lead flow Pipeline: channel name opens the contacts
 The Pipeline table's Contacts column is gone; the channel name on the left is the link that opens the same contacts popup (the Sources table keeps its Contacts column because clicking a source row expands its offices). No logic change.
+
+## 2026-12-17 — Lead flow Pipeline: ACV and Revenue columns
+Added ACV (sum of annual_recurring_value) and Revenue (sum of subscription_contract_value) of the FieldRoutes new sales booked on each channel (last touch, same sales behind "FR new sales"). `acv` is now summed on the per-channel cell in marketing-lean.js alongside the existing `cv`; no change to any existing figure.

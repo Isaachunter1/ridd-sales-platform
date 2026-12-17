@@ -50,7 +50,7 @@ function mklWindow() {
 function mklRange(year, last, cap) {
   const parts = []; for (let i = 0; i <= last; i++) parts.push(mklMonth(year + '-' + String(i + 1).padStart(2, '0'), i === last ? cap : 0));
   const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
-  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
+  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.acv = (t.acv || 0) + (c.acv || 0); t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
   const br = {}, ch = {}, x = {}, rep = {};
   const out = { ym: year + '-range', cap, A: null, spend: 0, spendWaiting: 0, spendUnassigned: 0, spendLines: 0, s: 0, svc: 0, cv: 0, sales: [], leads: 0, linked: 0, unlinked: [], br, ch, x, rep, labor: 0, wages: 0, incentives: 0, hasLabor: false, hasSpend: false, hasLeads: false, hasSubs: false, range: true };
   for (const D of parts) {
@@ -159,7 +159,7 @@ function mklMonth(ym, cap) {
     if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
     const v = Number(r.subscription_contract_value) || 0, done = 1; s++; svc += done; cv += v; sales.push(r);   // pending or serviced both count (per Isaac)
     const b = cell(br, TC(r.office_name || 'No branch')); b.s++; b.svc += done; b.cv += v;
-    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.cv += v;
+    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.cv += v; c.acv = (c.acv || 0) + (Number(r.annual_recurring_value) || 0);
     const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
     const rn = String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : String(r.sold_by).trim()) : 'No rep';
     const rc = cell(rep, rn); rc.s++; rc.svc += done; rc.cv += v;
