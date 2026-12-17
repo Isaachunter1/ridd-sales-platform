@@ -215,7 +215,11 @@ function dashpOfficeBuckets() {
   const pendingBackend = A.filter(x => !!x.payroll_processed_at && lockOf(x) !== 'chargeback' && !x.backend_payroll_processed_at);
   const chargebacks = A.filter(x => lockOf(x) === 'chargeback');
   const history = A.filter(x => lockOf(x) === 'lock' && !!x.backend_payroll_processed_at);
-  return { notStarted, held, archived, pendingBackend, chargebacks, history };
+  // Chargebacks tab = only the ones already taken back in a backend run (per Isaac, Dec 17 2026: chargebacks and Sales history are fixed commission
+  // tables). A charged-back account still waiting on the run lives in Pending backend until the run happens. Archived stays live: a customer can cancel
+  // before service and come back.
+  const chargebacksSettled = chargebacks.filter(x => !!x.backend_payroll_processed_at);
+  return { notStarted, held, archived, pendingBackend, chargebacks, chargebacksSettled, history };
 }
 
 // Red flags on an account (per Isaac, Dec 17 2026: "do the same thing we do on the tv display for reps, they'll be looking here often").
@@ -276,8 +280,8 @@ function dashpOfficeTwoLine(x, o) {
   const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pk = (x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : '')) || '';
   const pkg = (pk && pk !== '\u2014' ? pk : (typeof contractTypeLabelForSale === 'function' ? contractTypeLabelForSale(x) : 'Sale')) + (x.contract_months ? ' \u00b7 ' + x.contract_months + ' mo' : '');
-  dashpOfficePullAddOns();
-  const flags = dashpOfficeFlags(x);   // red = something to fix in FieldRoutes (see dashpOfficeFlags)
+  if (!o.noFlags) dashpOfficePullAddOns();
+  const flags = o.noFlags ? [] : dashpOfficeFlags(x);   // red = something to fix in FieldRoutes (see dashpOfficeFlags)
   return el('div', { 'data-office-flagged': flags.length ? '1' : null, style: Object.assign({ display: 'grid', gridTemplateColumns: '88px minmax(0,1fr) 120px 150px', gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' }, flags.length ? { background: 'rgba(220,38,38,.07)', boxShadow: 'inset 3px 0 0 #DC2626' } : {}) },
     el('div', { style: Object.assign({ fontSize: '12px' }, MONO) }, String(x.customer_number || '\u2014')),
     el('div', { style: { minWidth: '0' } },
@@ -319,7 +323,7 @@ function dashpOfficeRepList(S, key, list, cfg) {
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
       ...parts.flatMap(([g, L]) => [dashpOfficeGroupHead(g, L.length, cfg.amount ? L.reduce((a, x) => a + (Number(cfg.amount(x)) || 0), 0) : null),
-        ...L.slice().sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || ''))).slice(0, 200).map(x => dashpOfficeTwoLine(x, { amount: cfg.amount ? cfg.amount(x) : null, amountSub: cfg.amountSub ? cfg.amountSub(x) : '', sub: cfg.sub(x), status: cfg.status(x), tone: cfg.tone ? cfg.tone(x) : null, backend: cfg.backend }))]))));
+        ...L.slice().sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || ''))).slice(0, 200).map(x => dashpOfficeTwoLine(x, { amount: cfg.amount ? cfg.amount(x) : null, amountSub: cfg.amountSub ? cfg.amountSub(x) : '', sub: cfg.sub(x), status: cfg.status(x), tone: cfg.tone ? cfg.tone(x) : null, backend: cfg.backend, noFlags: cfg.noFlags }))]))));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
   return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
@@ -473,7 +477,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   };
   const B = dashpOfficeBuckets(), view = (['held', 'notstarted'].includes(S.prView) ? 'ready' : S.prView) || 'ready';
   const viewTabs = dashpTabs([['ready', 'Upfront ' + list.filter(payable).length], ['archived', 'Archived ' + B.archived.length],
-    ['pendingbackend', 'Pending backend ' + B.pendingBackend.length], ['chargebacks', 'Chargebacks ' + B.chargebacks.length], ['history', 'Sales history ' + B.history.length]], view, (v) => { S.prView = v; mountApp(); }, true);
+    ['pendingbackend', 'Pending backend ' + B.pendingBackend.length], ['chargebacks', 'Chargebacks ' + B.chargebacksSettled.length], ['history', 'Sales history ' + B.history.length]], view, (v) => { S.prView = v; mountApp(); }, true);
   if (view === 'pendingbackend') return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeBackend(S));
   if (view !== 'ready') {
     const lockCell = (x) => (typeof lockStatusSelect === 'function' ? lockStatusSelect(x.id) : (x.lock_status || ''));
@@ -488,13 +492,13 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
         groups: [GR('Sold not started', '#EFEBDA', '#323230', 'no first service yet \u2014 moves to Upfront once serviced and paid', (x) => x.audit_status === 'pending'), GR('Not payable', '#FBDCCF', '#7A2E12', 'priced below loyalty or no signed contract \u2014 no upfront, no backend', (x) => x.audit_status === 'not_payable'),
           GR('Cancelled', '#FBDCCF', '#7A2E12', '', (x) => x.audit_status === 'cancelled'), GR('Parked for reschedule', '#F4EBC2', '#5C4A00', '', (x) => x.audit_status === 'reschedule')] },
       chargebacks: { colLabel: 'Upfront to take back', empty: 'No chargebacks.', status: lockCell, amount: cbOf, amountSub: () => 'est. upfront', backend: true, tone: () => '#7A2E12',
-        sub: (x) => 'Cancelled before locking \u00b7 ' + sold(x) + ' \u00b7 ' + (Number(x.crm_paid_invoices) || 0) + ' of ' + (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4) + ' paid invoices',
-        groups: [GR('To take back', '#FBDCCF', '#7A2E12', 'comes off the next backend run', (x) => !x.backend_payroll_processed_at), GR('Taken back', 'var(--card)', 'var(--text-muted)', 'settled in a past backend run', (x) => !!x.backend_payroll_processed_at)] },
-      history: { colLabel: 'Backend paid', empty: 'No locked accounts have been paid yet.', status: (x) => lockStatusChipOf(x), amount: ba, amountSub: () => 'backend', backend: true,
+        sub: (x) => 'Cancelled before locking \u00b7 taken back ' + dd(x.backend_payroll_processed_at) + ' \u00b7 ' + sold(x) + ' \u00b7 ' + (Number(x.crm_paid_invoices) || 0) + ' of ' + (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4) + ' paid invoices',
+        noFlags: true, groups: [GR('Taken back', '#FBDCCF', '#7A2E12', 'settled in a past backend run', () => true)] },
+      history: { colLabel: 'Backend paid', empty: 'No locked accounts have been paid yet.', status: (x) => lockStatusChipOf(x), amount: ba, amountSub: () => 'backend', backend: true, noFlags: true,
         sub: (x) => 'Locked \u00b7 backend paid ' + dd(x.backend_payroll_processed_at) + ' \u00b7 ' + sold(x),
         groups: [...new Set(B.history.map(x => dd(x.backend_payroll_processed_at).slice(0, 7)))].sort().reverse().map(mo => GR('Paid ' + (mo.length === 7 ? new Date(mo + '-15T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : mo), '#E3EBDF', '#2E4A2B', '', (x) => dd(x.backend_payroll_processed_at).slice(0, 7) === mo)) } };
     const lockStatusChipOf = (x) => (typeof lockStatusChip === 'function' ? lockStatusChip('lock') : 'Locked');
-    const LIST = { archived: B.archived, chargebacks: B.chargebacks, history: B.history }[view] || [];
+    const LIST = { archived: B.archived, chargebacks: B.chargebacksSettled, history: B.history }[view] || [];
     return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeRepList(S, 'pr-' + view, LIST, CFG[view] || CFG.archived));
   }
   return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
