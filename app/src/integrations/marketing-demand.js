@@ -449,9 +449,10 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
   // new sales FieldRoutes booked on it in the period. No FieldRoutes source = leads that can never tie to a sale; Unmapped = Pest AI
   // source no channel claims. Top 15 sources, then "Show more" adds 15 at a time; the All sources total stays at the bottom.
   // FieldRoutes sources INCLUDING hidden ones (Pest Net is hidden in FieldRoutes but still books sales; per Isaac, Dec 17 2026).
-  // mkpFrSources() skips fr_visible === false, so it is not used here.
-  const frNames = (() => { const o = new Set(); for (const x of (state.sources || [])) { if (!x || !x.fr_source_id || x.is_active === false) continue; if (typeof sourceIsRenewal === 'function' && sourceIsRenewal(x)) continue; const n = String(x.name || '').trim(); if (n) o.add(n); } return [...o].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1); })();
-  const frOf = (prov) => frNames.filter(n => { try { return frChannelOf(n) === prov; } catch (e) { return false; } });
+  // mkpFrSources() skips fr_visible === false, so it is not used here. The sync marks hidden FieldRoutes sources is_active=false, so is_active is not tested either.
+  const frNames = (() => { const o = new Set(); for (const x of (state.sources || [])) { if (!x || !x.fr_source_id) continue; if (typeof sourceIsRenewal === 'function' && sourceIsRenewal(x)) continue; const n = String(x.name || '').trim(); if (n) o.add(n); } return [...o].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1); })();
+  const _nk = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const frOf = (prov) => frNames.filter(n => { try { return frChannelOf(n) === prov || _nk(n) === _nk(prov); } catch (e) { return false; } });
   const groups = new Map();
   for (const r of PA.rows) { const g = groups.get(r.source) || groups.set(r.source, { source: r.source, leads: 0, kids: [] }).get(r.source); g.leads += r.leads; g.kids.push(r); }
   const GR = [...groups.values()];   // already in source-size order (mktgLeadFlowPaRows sorts by source total)

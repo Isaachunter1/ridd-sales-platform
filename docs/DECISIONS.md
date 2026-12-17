@@ -4816,3 +4816,8 @@ Needs Isaac: run the migration, then deploy `server/`.
 
 ## 2026-12-17 — Lead flow follows the page's date range, with a Month | Year toggle
 Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow card follows the Marketing page's own date range, and a Month | Year toggle sits top right: Month = the page's month (the last month when the page is on a range), Year = January through that month (or the page's range itself when it already is one), so a channel's year to date is one click away. Leads, stage bars, bookings, revenue and the cohort Lead → Booked rate (leads that landed anywhere in the period, matched to sales within the conversion window) all use the chosen span. Default is Month.
+
+## 2026-12-17 — Lead flow: hidden FieldRoutes sources, Referral tie, Click-To-Buy into Organic
+- Lead flow's FieldRoutes tie list no longer requires `sources.is_active` (the RevHawk sync sets hidden FieldRoutes sources to is_active=false, which dropped Pest Net). Renewal sources are still excluded.
+- A channel also ties to a FieldRoutes source whose name equals the channel name (ignoring case/punctuation), so Referral finds its source even though the auto rules send the name "referral" to Organic.
+- Click-To-Buy now maps to Organic in the GHL/FR auto rules (per Isaac). An explicit Configurations mapping still wins.
