@@ -536,6 +536,15 @@ function openMySettingsModal() {
       el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', style: { color: 'var(--text-muted)' }, onclick: close }, '×')),
     installBanner,
     el('div', { class: 'px-5 pb-5 flex flex-col gap-5' },
+      // Profile (per Isaac, Dec 17 2026: Account = the user's own account): photo, name, email. The photo uses the same
+      // crop-and-save the admin user editor has; profiles.avatar_url is the one column the self-update guard lets a user write.
+      el('div', { class: 'flex items-center gap-3' },
+        (typeof avatarNode === 'function') ? avatarNode(p.avatar_url || null, String(p.full_name || '?').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(), 'w-16 h-16 text-lg') : null,
+        el('div', { class: 'flex flex-col gap-1 min-w-0' },
+          el('div', { class: 'text-sm font-bold truncate' }, p.full_name || ''),
+          el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, (p.email || (state.session && state.session.user && state.session.user.email) || '')),
+          el('button', { class: 'text-[11px] font-bold text-left transition hover:underline', style: { color: 'var(--accent)' },
+            onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo'))),
       el('div', { class: 'flex flex-col gap-2' },
         secLabel('Time Zone'),
         el('select', {
@@ -1366,7 +1375,7 @@ function _mountAppRender() {
       el('div', { class: 'rm-desk rm-right', style: { marginRight: '10px' } },
         (INSIDE_SALES_TABS.some(([k]) => k === 'wallet') && (isAdmin || isOfficeStaff)) ? el('button', { title: 'Your RIDDCOIN wallet', onclick: () => { state.view = 'wallet'; history.replaceState(null, '', VIEW_TO_HASH.wallet || '#wallet'); mountApp(); } },
           (state._rcLoadedAt && typeof _rcBalanceOf === 'function') ? 'Balance \u00ae' + Math.round(_rcBalanceOf(state.profile.id)).toLocaleString('en-US') : 'Wallet') : null,
-        el('button', { title: state.profile.full_name || '', onclick: () => { if (isAdmin || canOpenSettings()) { state.view = 'admin'; history.replaceState(null, '', VIEW_TO_HASH['admin'] || '#admin'); mountApp(); } else openMySettingsModal(); } }, 'Account')),
+        el('button', { title: state.profile.full_name || '', onclick: () => openMySettingsModal() }, 'Account')),   // Account is always YOUR account now (per Isaac, Dec 17 2026); admins reach Settings from the gear
       // (📣 Feedback · ✏️ Edit layout · 📺 TV · theme now live under the
       // ⚙ gear menu — the icon row was getting messy, per Isaac.)
       // Coach Mode icon — REMOVED from the top bar for now (per Isaac, Jul

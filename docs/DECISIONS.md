@@ -4302,3 +4302,6 @@ Per Isaac. Home's sub-tab bar (and the Sales Rep / Technician / All bars) now re
 
 ## 2026-12-17 — Home tab order
 Per Isaac: Dashboard, Competitions, Commissions, Commission Credit, Scorecards, Renewals, Calendar, Market. Proactive Outreach sits after Renewals and Wallet stays last (phone-only on the bar; a desktop has it on the top bar). Applied to every sub-tab bar (`HOME_TAB_ORDER` in `nav-mount.js`).
+
+## 2026-12-17 — Account button opens your own account
+Per Isaac: the top-bar Account button used to open the admin Settings page for admins (and anyone with Settings access), which is not an account page. It now always opens My Settings, which gains a Profile block at the top: photo (Change photo / Add a photo, the same crop-and-save the admin user editor uses via `changeProfileAvatar`), name and email. Below it as before: time zone, Slack, goals, change password, sign out. No migration: `profiles.avatar_url` is already the one column the 20261212 self-update guard lets a user write. Admins reach Settings from the gear. The page-style account view (theme, sessions) is not built; add if wanted.
