@@ -511,7 +511,7 @@ function mktgCalendarView() {
   // description under the title is gone.
   const priceBox = (label, node) => el('label', { class: 'inline-flex items-center gap-1.5' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, label), node);
   const head = el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Content Calendar · ' + year),
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Content Calendar · ' + year),
       el('span', { class: 'flex-1' }),   // the focus colour key that sat here is gone too (per Isaac, Dec 8)
       priceBox('Offer price', money('price', _mccUsd(C.price), (v) => edit(n => { n.price = v == null ? 0 : v; }), 'What the first service costs on every offer, unless an offer has its own price')),
       // One regular price per service (per Isaac, Dec 9), starting from the pricing sheet's one-time prices.
@@ -643,7 +643,7 @@ function mktgCalendarView() {
   const phParts = !PH ? null : (() => { const i = phP, editM = canEdit && state._mccPhEdit === true;
     const SEL = { height: '36px', minHeight: '36px', padding: '0 8px', fontSize: '12px', fontWeight: '700', borderColor: 'var(--border)', color: 'var(--text)', maxWidth: '100%' };
     const lnk = (label, attrs) => el('button', Object.assign({ type: 'button', style: { fontSize: '12px', fontWeight: '700', color: 'var(--accent)', minHeight: '28px', flexShrink: '0' } }, attrs), label);
-    const hd = (title, right) => el('div', { class: 'flex items-baseline gap-3', style: { padding: '12px 14px 10px' } }, el('h3', { class: 'text-base font-bold', style: { flex: '1 1 0', minWidth: '0' } }, title), right || null);
+    const hd = (title, right) => el('div', { class: 'flex items-baseline gap-3', style: { padding: '12px 14px 10px' } }, el('h3', { class: 'card-h', style: { flex: '1 1 0', minWidth: '0' } }, title), right || null);
     const show = el('div', { class: 'card', 'data-mcc-showing': String(i), style: { padding: '12px' } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Showing'),
       el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px', marginTop: '8px' } }, ...PER.map((p, k) => { const on = k === i, now = k === nowP;
@@ -683,13 +683,13 @@ function mktgCalendarView() {
     const running = el('div', { class: 'card p-0 overflow-hidden', 'data-mcc-phrun': '1' }, hd('Running in ' + PER[i][0]), prow('std', 'Standard markets'), prow('warm', 'Warm markets'));
     const open = state._mccPhPrices === true;
     const prices = open ? head : el('div', { class: 'card', 'data-mcc-phprices': '1', style: { padding: '12px 14px' } },
-      el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'text-base font-bold', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
+      el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'card-h', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
       el('div', { class: 'text-[12px]', style: Object.assign({ marginTop: '6px' }, muted) }, 'Offer ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.price)), ...MCC_SERVICES.filter(x => C.reg[x[0]]).flatMap(x => [' · ' + String(x[1]).toLowerCase() + ' ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.reg[x[0]]))])),
       saved ? null : el('div', { class: 'text-[11px]', style: Object.assign({ marginTop: '6px' }, subtle) }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.'));
     if (open) head.appendChild(el('div', {}, lnk('Done', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = false; mountApp(); } })));
     return [show, markets, running, prices]; })();
   const libCard = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-mcc-lib': '1' },
-    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Promotion library'), el('span', { class: 'flex-1' }), addBtn),
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Promotion library'), el('span', { class: 'flex-1' }), addBtn),
     buildRow,
     deals.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '10px' } },
       ...deals.map(d => { const on = deal && d.id === deal.id, sum = sumOf(d), runs = d.loose ? '' : runsOf(d);
@@ -718,7 +718,7 @@ function mktgCalendarView() {
     const HB = 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold';
     const headRow = (allFn, lsFn, extra) => el('div', { class: 'px-4 pt-4 pb-3 flex items-center gap-3 flex-wrap' },
       el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Builder'),
-      renaming ? renameBox() : el('h3', { class: 'text-base font-bold', 'data-mcc-dealname': '1' }, deal.name),
+      renaming ? renameBox() : el('h3', { class: 'card-h', 'data-mcc-dealname': '1' }, deal.name),
       canRename && !renaming ? el('button', { 'data-mcc-rename': '1', title: 'Rename this promotion', style: Object.assign({ fontSize: '13px', lineHeight: '1', marginLeft: '-6px' }, muted), onclick: () => { state._mccRename = deal.id; mountApp(); } }, '✎') : null,
       canRename && !renaming && !deal.custom && (C.names || {})[deal.id] ? el('button', { class: 'text-[10px] underline', 'data-mcc-namereset': '1', style: muted, title: 'Back to ' + deal.auto, onclick: () => edit(n => { if (n.names) delete n.names[deal.id]; }) }, 'Reset name') : null,
       chipOf(deal),

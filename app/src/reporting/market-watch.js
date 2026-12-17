@@ -176,7 +176,7 @@ function reportingMarketWatch() {
   const th = (t, r) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (t, o = {}) => el('td', { class: 'px-3 py-1.5 whitespace-nowrap ' + (o.r ? 'text-right tabular-nums ' : '') + (o.b ? 'font-bold' : ''), style: { color: o.color } }, t);
   const card = (title, sub, ...kids) => el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null), ...kids);
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null), ...kids);
   const pc = (v) => v == null || !isFinite(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%';
   const deltaColor = (t) => /^[+]/.test(t) ? '#5F6C5B' : /^[−-]/.test(t) ? '#DC2626' : undefined;
 

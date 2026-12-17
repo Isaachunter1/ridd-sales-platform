@@ -481,7 +481,7 @@ function reportingAuditing() {
     const _lockAxis = (card) => { try { const sc = card.querySelector('.scroll-x'); if (sc && typeof axisLockScroll === 'function') axisLockScroll(sc); } catch (e) { /* plain scroll */ } return card; };   // one direction at a time (per Isaac, Nov 24)
     return _lockAxis(el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-wrap' },
-        el('h3', { class: 'text-base font-bold' }, label),
+        el('h3', { class: 'card-h' }, label),
         headerRight || null),
       el('div', { class: 'px-4 pb-2 text-[10px]', style: { color: 'var(--text-muted)' } }, (kind === 'rep' ? 'Dot = the rep\u2019s team. ' : '') + 'Red = failed audits, or failed accounts churning more than passed ones. Pass % is green at 85% or better and red under 65%.'),
       el('div', { class: scrolls ? 'scroll-x' : '', style: scrolls ? { overflow: 'auto', maxHeight: '70vh' } : {} },

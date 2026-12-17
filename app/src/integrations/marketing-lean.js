@@ -494,7 +494,7 @@ function _mktgLeanView() {
       .sort((a, b) => o === cur.ch ? a.toLowerCase().localeCompare(b.toLowerCase()) : ((o[b].spend - o[a].spend) || (o[b].cv - o[a].cv) || (o[b].leads - o[a].leads)));
     const tot = sumOf(o, keys);
     return el('div', { class: 'card overflow-hidden' },
-      el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
+      el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h' }, title), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
       el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
         el('thead', {}, head()),
         el('tbody', {}, ...keys.map(k => row(k, o[k], false, noteOf ? noteOf(k, o[k]) : null)), ...(extraRows || []), keys.length ? row('Total', tot, true) : null))),
@@ -523,7 +523,7 @@ function _mktgLeanView() {
         scales: { x: { grid: { display: false }, ticks: { color: txt, font: { size: 10 }, maxRotation: 0 } }, y: { beginAtZero: true, grid: { color: grid }, ticks: { color: txt, font: { size: 10 }, callback: (v) => fmt.usd0(v) } } } } });
   }, 40);
   const chart = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold', title: 'Bars are QuickBooks marketing spend by charge month; the line is Office Staff new-sale contract value by sale month. A month with no QuickBooks lines shows no bar, not $0.' }, 'Spend vs new revenue · ' + _gy)),
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h', title: 'Bars are QuickBooks marketing spend by charge month; the line is Office Staff new-sale contract value by sale month. A month with no QuickBooks lines shows no bar, not $0.' }, 'Spend vs new revenue · ' + _gy)),
     el('div', { class: 'p-3', style: { height: '190px' } }, el('canvas', { id: idC })));
 
   // One header (per Isaac, Nov 16): title + compare note on the left; Previous month / Last year beside the month
@@ -622,7 +622,7 @@ function mklTimeToCloseCard(D, lbl) {
     const hth = (t) => el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
     overlay.append(el('div', { class: 'card', style: { width: 'min(1300px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
       el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-        el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Time to close · ' + title),
+        el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, 'Time to close · ' + title),
           el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, fmt.int(list.length) + ' timed sale' + (list.length === 1 ? '' : 's') + ', slowest first' + ((lateList || []).length ? ' · ' + lateList.length + ' not timed (lead stamped after the sale), at the bottom' : '') + ' · each sale is matched to the latest Pest AI lead on its phone or email')),
         el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
         el('button', { class: 'text-2xl leading-none px-1', style: { color: 'var(--text-muted)' }, 'aria-label': 'Close', onclick: close }, '×')),
@@ -637,7 +637,7 @@ function mklTimeToCloseCard(D, lbl) {
     td(k, true), td(a.length.toLocaleString(), tot, true), td(dur(a.reduce((x, y) => x + y, 0) / a.length), true, true), td(dur(med(a)), tot, true),
     td(pc(a, h => h < 24), tot, true), td(pc(a, h => h < 168), tot, true), td(pc(a, h => h >= 720), tot, true));
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-ttc' },
-    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, 'Time to close · ' + lbl),
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h' }, 'Time to close · ' + lbl),
       null),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), th('Sales', 'New sales timed', 1), th('Average', 'Mean time from lead to sale', 1), th('Median', 'Half close faster, half slower — not pulled by a few slow ones', 1), th('Same day', 'Closed within 24 hours of the lead', 1), th('Within 7 days', '', 1), th('30+ days', '', 1))),
@@ -750,7 +750,7 @@ function mklYearGrid(ym) {
   const _swap = () => { const y = window.scrollY, next = mklYearGrid(ym); card.replaceWith(next); window.scrollTo(0, y); };
   const card = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + (SM ? ' · rolling 3 months · ' : ' by month · ') + year),
+      el('h3', { class: 'card-h', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + (SM ? ' · rolling 3 months · ' : ' by month · ') + year),
       chgLbl ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, chgLbl.replace(/^ · /, '') + ' on hover') : null,
       el('span', { class: 'ml-auto' }), typeof mkxTableSwitch === 'function' ? mkxTableSwitch('month') : null, smSel, bySel, metricSel),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
@@ -796,7 +796,7 @@ function mklCellPop(p) {
     : el('div', { class: 'text-[11px] py-2', style: muted }, 'Nothing to break down here.');
   const card = el('div', { class: 'card', style: { width: 'min(820px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, who + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, p.key == null ? 'Every office' : (p.by === 'br' ? 'Office' : 'Channel') + ' · every metric, then ' + otherLbl.toLowerCase())),
+      el('div', {}, el('h3', { class: 'card-h' }, who + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, p.key == null ? 'Every office' : (p.by === 'br' ? 'Office' : 'Channel') + ' · every metric, then ' + otherLbl.toLowerCase())),
       el('button', { class: 'ml-auto text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'px-5 py-3' }, metricsEl),
     el('div', { class: 'px-5 pt-2 pb-1 text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, otherLbl + (p.ym ? '' : ' · YTD')),
@@ -843,7 +843,7 @@ function mklMetricPop(k, D, ym, cap) {
     el('div', { class: 'text-[11px] py-2 px-1', style: muted }, M.label + ' is not split by channel: wages and incentives belong to an office, not a channel.'));
   const card = el('div', { class: 'card', style: { width: 'min(760px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, M.label + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, M.tip)),
+      el('div', {}, el('h3', { class: 'card-h' }, M.label + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, M.tip)),
       el('div', { class: 'ml-auto text-2xl font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace' } }, big),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'p-4 grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' } }, tableOf('br', D.br, 'By office'), _splits.includes('ch') ? tableOf('ch', D.ch, 'By channel') : notByCh),

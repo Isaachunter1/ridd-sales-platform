@@ -153,7 +153,7 @@ function accountIntegrityView() {
     el('div', { class: 'flex items-start justify-between gap-3 flex-wrap' },
       el('div', {},
         el('div', { class: 'flex items-baseline gap-3 flex-wrap' },
-          el('h3', { class: 'text-base font-bold' }, 'Account Integrity'),
+          el('h3', { class: 'card-h' }, 'Account Integrity'),
           el('span', { class: 'text-[11px] text-muted-' }, C.run ? 'Anti-fraud review · updated ' + fmtWhen(C.run.finished_at) : C.loading ? 'Loading…' : 'Runs nightly — no run yet')),
         el('div', { class: 'text-[11px] mt-1', style: muted }, D ? Number(C.rows.length).toLocaleString() + ' flags on ' + Number(D.cases.length).toLocaleString() + ' customers · ' + Number(D.cases.filter(c => c.score >= 8).length).toLocaleString() + ' high-risk cases' : '')),
       configInfoBtn('Account Integrity', 'Edits from the FieldRoutes change log (last 90 days) and contact details shared across accounts sold in the last year, recomputed nightly. Red = worth a look now; amber = check, often innocent (a typo fix, a family with two properties — link those in FieldRoutes and they drop off). Risk score per customer = the sum of its flags (rep’s own contact 5 red / 3 amber · phone one-digit 4 / 2 · shared card 3 / 2 · email edit 3 / 1 · autopay off 3 / 1 · shared contact 2 / 1) plus 3 for every extra KIND of signal on the same customer. High = 8+, Medium = 4–7, Low = under 4. Rep flag rate = flagged customers ÷ customers the rep sold in the last 12 months.')),

@@ -61,7 +61,7 @@ function reportingCollectionsView() {
   const td = (a, title, strong, band) => el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap' + (a.length ? ' cursor-pointer' : ''), style: { fontWeight: strong ? '800' : undefined, color: a.length ? undefined : 'var(--text-subtle)', background: band ? 'var(--card-2)' : undefined }, onclick: open(title, a) }, cellV(a));
   const table = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, 'Past due by office'),
+      el('h3', { class: 'card-h' }, 'Past due by office'),
       el('span', { class: 'ml-auto' }), seg([['cust', 'Customers'], ['usd', 'Balance']], S.show, (k) => { S.show = k; })),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Office'), ...COLLECTION_BUCKETS.map(b => th(b.t + ' days', true)), th('Total', true))),
@@ -74,7 +74,7 @@ function reportingCollectionsView() {
           el('td', { class: 'px-3 py-1.5 font-black' }, 'RIDD'),
           ...COLLECTION_BUCKETS.map(b => td(inB(list, b.k), 'RIDD · ' + b.t + ' days', true, true)), td(list, 'RIDD · all past due', true, true))))));
   const head = el('div', { class: 'card px-5 py-3 flex items-center gap-x-4 gap-y-2 flex-wrap' },
-    el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Collections'),
+    el('div', {}, el('h3', { class: 'card-h' }, 'Collections'),
       el('div', { class: 'text-[11px] mt-0.5', style: muted }, int(list.length) + ' customers past due · ' + usd(total) + ' owed · ' + int(all.filter(c => c.active).length) + ' of all ' + int(all.length) + ' still have an active plan')),
     el('span', { class: 'ml-auto' }),
     seg([['all', 'Everyone'], ['active', 'Active plan'], ['cancelled', 'No active plan']], S.who, (k) => { S.who = k; }));

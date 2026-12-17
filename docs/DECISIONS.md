@@ -4728,3 +4728,6 @@ Per Isaac. The Time Zone picker is gone from My Settings. `userTzPref()` now rea
 
 ## 2026-12-17 — My Settings: one box size, year on the Goals row
 Per Isaac. The goal year picker moved onto the Goals title row (the separate Year line is gone) and the goal box, Save, both date boxes, the year picker and the three password boxes are all 34px tall. Display only.
+
+## 2026-12-17 — Reporting: Lead flow shows 15 rows at a time, card titles use the one header style
+Per Isaac. The Lead flow table on the Marketing dashboard shows the top 15 Source | Office rows with a Show 15 more button (the All sources total stays at the bottom). Every card title in the Reporting tabs (and the Marketing pages under it) that used `text-base font-bold` now uses `.card-h`, the same 13px heavy uppercase header as the Home page cards. Display only; no numbers changed.

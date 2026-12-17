@@ -1864,7 +1864,7 @@ function openRenewalBranchReps(branches) {
   const th = (t) => el('th', { class: 'px-2 py-2 text-center text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
   const card = el('div', { class: 'card', style: { width: 'min(980px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Reps by branch'),
+      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, 'Reps by branch'),
         el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Tick the branches each active rep works out of. Saves for everyone as you tick.')),
       el('button', { class: 'text-2xl leading-none px-1', style: { color: 'var(--text-muted)' }, 'aria-label': 'Close', onclick: close }, '\u00d7')),
     el('div', { style: { overflow: 'auto' } },
@@ -2193,7 +2193,7 @@ function reportingContractLength() {
 
   const card = (kids, cls) => el('div', { class: 'card ' + (cls || 'p-4') }, ...kids);
   const secHdr = (title, sub) => el('div', { class: 'mb-2' },
-    el('h3', { class: 'text-base font-bold' }, title),
+    el('h3', { class: 'card-h' }, title),
     sub && el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, sub));
   const pct = (v) => (v * 100).toFixed(1) + '%';
 

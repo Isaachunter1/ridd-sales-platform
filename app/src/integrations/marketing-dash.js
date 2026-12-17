@@ -81,7 +81,7 @@ function mktgDashGridCard(D, lbl) {
   const orphanN = (D.unlinked || []).length;
   const grid = el('div', { class: 'card overflow-hidden bar-sage' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Channels × offices · ' + lbl),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Channels × offices · ' + lbl),
         el('div', { class: 'text-[11px]', style: muted }, 'Each cell: leads · booked (sales linked to a GoHighLevel lead by phone or email), then booking rate. Darker = higher. Click a cell for the leads and the sales behind it.')),
       el('span', { class: 'ml-auto text-[11px]', style: muted }, channels.length + ' channels · ' + offices.length + ' offices' + (orphanN ? ' · ' : ''), orphanN ? el('button', { class: 'underline', style: { color: 'var(--accent)' }, title: 'These are worked from Auditing \u2192 Attribution', onclick: () => { state.reportingSubTab = 'auditing'; mountApp(); } }, orphanN + ' sale' + (orphanN === 1 ? '' : 's') + ' with no lead \u2192 Auditing') : null)),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } },
@@ -121,7 +121,7 @@ function _mkdOpenCell(title, c, D) {
   const btn = (t, on, cls) => el('button', { class: 'px-2.5 py-1 rounded-lg text-[11px] font-bold ' + (cls || ''), style: { background: 'var(--accent)', color: 'var(--accent-text)' }, disabled: !on, onclick: on || null }, t);
   overlay.append(el('div', { class: 'card p-5 w-full flex flex-col gap-3', style: { maxWidth: '520px' } },
     el('div', { class: 'flex items-start justify-between gap-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title),
+      el('div', {}, el('h3', { class: 'card-h' }, title),
         el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, fmt.int(c.leads || 0) + ' leads · ' + fmt.int(linkedN) + ' booked from a lead · ' + (r == null ? '—' : (r * 100).toFixed(1) + '%') + ' booking rate' + (c.cv ? ' · ' + fmt.usd0(c.cv) + ' contracted' : '')),
         unlinked.length ? el('div', { class: 'text-xs font-semibold', style: { color: '#DC2626' } }, fmt.int(unlinked.length) + ' sale' + (unlinked.length === 1 ? '' : 's') + ' with no GoHighLevel lead on the phone or email') : null),
       el('button', { class: 'text-2xl leading-none text-muted- px-1', 'aria-label': 'Close', onclick: close }, '×')),
@@ -290,7 +290,7 @@ function mkdOpenNoLead(title, rows, fixKey) {
   sub();
   const card = el('div', { class: 'card', style: { width: 'min(1300px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, title),
+      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, title),
         subEl),
       el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
       el('button', { class: 'text-2xl leading-none px-1', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
@@ -316,7 +316,7 @@ function _mkdOpenLeads(title, rows, opts) {
   const mask = (p) => { const s = String(p || '').replace(/\D/g, ''); return s.length >= 4 ? '···' + s.slice(-4) : ''; };
   overlay.append(el('div', { class: 'card p-5 w-full', style: { maxWidth: '1080px' } },
     el('div', { class: 'flex items-center justify-between gap-3 mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, fmt.int(sorted.length) + ' lead' + (sorted.length === 1 ? '' : 's'))),
+      el('div', {}, el('h3', { class: 'card-h' }, title), el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, fmt.int(sorted.length) + ' lead' + (sorted.length === 1 ? '' : 's'))),
       el('button', { class: 'text-2xl leading-none text-muted- px-1', 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { style: { maxHeight: '62vh', overflow: 'auto' } },
       el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
@@ -381,7 +381,7 @@ function mktgDashHoursCard(D, lbl) {
   const axis = el('div', { class: 'flex gap-1 mt-1' }, ...Array.from({ length: 24 }, (_, h) => el('div', { class: 'flex-1 text-center text-[9px] tabular-nums', style: { color: h % 3 === 0 ? 'var(--text-muted)' : 'transparent' } }, lab(h))));
   return el('div', { class: 'card p-4', style: { borderTopColor: COL[parts[0]] } },
     el('div', { class: 'flex items-center gap-3 flex-wrap mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Traffic by hour · ' + lbl),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Traffic by hour · ' + lbl),
         el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Each office’s local time · solid = 8am–6pm, faded = after hours · ' + fmt.int(afterN) + ' of ' + fmt.int(counted) + ' after hours'
           + (noHour ? ' · ' + fmt.int(noHour) + ' back-filled by Pest AI with no real time, left off' : '')
           + (unknown ? ' · ' + fmt.int(unknown) + ' leads of unknown type (moved stage before the sync saw them)' : ''))),

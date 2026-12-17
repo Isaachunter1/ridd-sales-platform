@@ -40,7 +40,7 @@ function mktgSpendView() {
 
   const P = state.reportingIsSpendPayee;
   const head = () => el('div', { class: 'card px-5 py-3 flex items-center gap-3 flex-wrap' },
-    el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Spend · ' + year), el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'Wages by rep and incentives by month for the year — the month picked is highlighted. QuickBooks lines for that month sit at the bottom.')),
+    el('div', {}, el('h3', { class: 'card-h' }, 'Spend · ' + year), el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'Wages by rep and incentives by month for the year — the month picked is highlighted. QuickBooks lines for that month sit at the bottom.')),
     el('span', { class: 'ml-auto' }));
   const authGone = state._authExpired ? el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap', style: { borderColor: 'rgba(220,38,38,.5)' } },
     el('div', { class: 'text-sm' }, el('span', { class: 'font-bold', style: { color: '#DC2626' } }, 'Your sign-in has expired. '), 'QuickBooks and Windsor data can’t load until you sign in again.'),
@@ -131,7 +131,7 @@ function mktgSpendView() {
   if (state._spqCopyAfter) { const k = state._spqCopyAfter; state._spqCopyAfter = null; copyReclass(k); }
   const chanCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Marketing spend · ' + year),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Marketing spend · ' + year),
         unRows.length ? el('div', { class: 'text-[11px] mt-0.5 font-semibold', style: { color: '#A9441F' } }, usd0(unYear) + ' from ' + unRows.length + (unRows.length === 1 ? ' payee is' : ' payees are') + ' not assigned yet and not shown here. ',
           admin ? el('button', { class: 'underline', style: { color: 'var(--accent)' }, onclick: () => { state._spl = Object.assign(state._spl || {}, { year: String(year), month: '', grp: 'none', label: '', q: '' }); state._mktSub = 'ledger'; mountApp(); } }, 'Assign on the QuickBooks tab →') : null) : null)),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
@@ -165,7 +165,7 @@ function mktgSpendView() {
     stickyTd(el('span', { style: { color: '#DC2626' } }, 'Not placed yet'), { background: 'transparent' }), ...MON.map((_, i) => td(notPlaced(i) > 0.5 ? usd0(notPlaced(i)) : '—', notPlaced(i) > 0.5 ? { color: '#DC2626' } : muted, true)), td(usd0(npYear), { fontWeight: '700', color: '#DC2626' }, true)) : null;
   const mktCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Spend by market · ' + year),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Spend by market · ' + year),
         el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'The same QuickBooks dollars, split across markets by each channel’s rule below. Adds up to the channel table to the cent' + (npYear > 0.5 ? ' — except the red row: charges with no channel yet.' : '.'))),
       el('span', { class: 'ml-auto text-sm font-black tabular-nums' }, usd0(yearTotal))),
     howLine,
@@ -213,7 +213,7 @@ function mktgSpendView() {
   const offOpen = !!state._spendWagesOffOpen;
   const wagesCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Wages · ' + year)),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Wages · ' + year)),
       el('span', { class: 'ml-auto text-[11px]', style: muted }, repsOn.length + ' active · ' + repsOff.length + ' inactive')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } },
       // Fits the card without sliding sideways (per Isaac, Nov 30): fixed columns — the name and the total keep their
@@ -243,7 +243,7 @@ function mktgSpendView() {
   const refreshIncTot = () => { if (incTot) incTot.textContent = usd0(incYear()); totCells.forEach((c, i) => { c.textContent = i < 12 ? usd0(incOf(i) + rcOf(i) + qbI(i)) : usd0(incYear() + rcYear() + qbIYear()); }); };
   const incCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Incentives · ' + year)),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Incentives · ' + year)),
       el('span', { class: 'ml-auto text-sm font-black tabular-nums' }, usd0(incYear() + rcYear() + qbIYear()))),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('', false, { position: 'sticky', left: 0, zIndex: 2 }), ...MON.map(thM), th('Total', true))),

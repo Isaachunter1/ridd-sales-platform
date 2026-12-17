@@ -370,8 +370,22 @@ function mktgLeadFlowCard(ym, RNG, cur) {
   if (!PA.rows.length) return null;
   const th = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v);
+  // Top 15 Source | Office rows, then "Show more" adds 15 at a time (per Isaac, Dec 17 2026). The All sources total always stays at the bottom.
+  const STEP = 15; let nShow = STEP;
+  const tb = el('tbody', {}), more = el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } });
+  const drawRows = () => {
+    tb.replaceChildren(...PA.rows.slice(0, nShow).map(r => el('tr', { class: 'border-t', 'data-flow-row': r.key, style: { borderColor: 'var(--border)' } },
+        el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, r.key), td(fmt.int(r.leads)), td(PA.total > 0 ? (r.leads / PA.total * 100).toFixed(1) + '%' : '\u2014'))),
+      el('tr', { class: 'border-t', 'data-flow-row': 'All', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
+        el('td', { class: 'px-3 py-2 whitespace-nowrap font-black' }, 'All sources'), td(fmt.int(PA.total), { fontWeight: '800' }), td('100%')));
+    const left = PA.rows.length - nShow;
+    more.style.display = left > 0 ? '' : 'none';
+    more.replaceChildren(el('button', { type: 'button', 'data-flow-more': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' },
+      onclick: () => { nShow += STEP; drawRows(); } }, 'Show ' + Math.min(STEP, Math.max(left, 0)) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, nShow >= PA.rows.length ? '' : 'Showing ' + nShow + ' of ' + PA.rows.length));
+  };
+  drawRows();
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y)), el('span', { class: 'flex-1' }),
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y)), el('span', { class: 'flex-1' }),
       el('button', { type: 'button', 'data-flow-export': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'One row per Source | Office for this period. A lead or sale that cannot be tied to an office is Source | Unknown',
         onclick: () => { const f = _per ? _per.first : 0, l = _per ? _per.last : last, cp = _per ? _per.cap : 0, xs = [];
           for (let i = f; i <= l; i++) { try { const D = typeof mklMonth === 'function' ? mklMonth(y + '-' + String(i + 1).padStart(2, '0'), i === l ? cp : 0) : null; if (D && D.x) xs.push(D.x); } catch (e) {} }
@@ -381,10 +395,8 @@ function mktgLeadFlowCard(ym, RNG, cur) {
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Source | Office', 'Source = the channel on the Pest AI opportunity. Office = its source label, then Pest AI\u2019s office tag, then ZIP. No office = Unknown'),
         th('Leads', 'Pest AI opportunities counted as leads in the period (one lead per person per 30 days)'), th('Share', 'Share of all leads in the period'))),
-      el('tbody', {}, ...PA.rows.map(r => el('tr', { class: 'border-t', 'data-flow-row': r.key, style: { borderColor: 'var(--border)' } },
-          el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, r.key), td(fmt.int(r.leads)), td(PA.total > 0 ? (r.leads / PA.total * 100).toFixed(1) + '%' : '\u2014'))),
-        el('tr', { class: 'border-t', 'data-flow-row': 'All', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
-          el('td', { class: 'px-3 py-2 whitespace-nowrap font-black' }, 'All sources'), td(fmt.int(PA.total), { fontWeight: '800' }), td('100%'))))));
+      tb)),
+    more);
 }
 
 // ── Marketing task: CRM ZIP / office fixes (per Isaac, Oct 9) ────────────

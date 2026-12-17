@@ -487,7 +487,7 @@ function mkpProgressCard(year) {
         tdp(el('div', { class: 'font-black' }, !fee && hasSpend && a.s > 0 && a.spend > 0 ? usd(a.spend / a.s) : '—')),
         tdp(el('div', { class: 'font-black' }, !fee && hasSpend && a.spend > 0 && a.cv > 0 ? pct(a.spend / a.cv, 1) : '—'), strong ? small('plan ' + pct(P.ratio, 1)) : null)); };
     const table = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-provpulse' },
-      el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channel metrics · ' + year + ' through ' + through + ' · plan vs actual')),
+      el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Channel metrics · ' + year + ' through ' + through + ' · plan vs actual')),
       el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '830px' } },
         el('thead', {}, el('tr', {}, th('Channel', false), th('Leads', false, 'Pest AI leads. Hover a number for new sales ÷ leads and spend ÷ leads'), th('Spend', false, 'QuickBooks spend booked this year, against the calendar’s dollars for the months gone by; the open month counts by days'),
           th('New revenue', false, 'Contract value of the new sales, from FieldRoutes by source (last touch)'),
@@ -626,7 +626,7 @@ function mktgPlanView() {
     el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), node, note ? el('div', { class: 'text-[10px] tabular-nums', 'data-mkp-prior': '1', style: subtle }, note) : null);
   const isDefault = !(((typeof _adminRules === 'function' && _adminRules()) || {}).mediaPlan || {})[String(year)];
   const levers = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-levers' },
-    el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Media Plan · ' + year),
+    el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Media Plan · ' + year),
       el('span', { class: 'flex-1' }),   // the line of text that sat here is gone (per Isaac, Dec 9)
       null),   // the "Reset to the spreadsheet" button is gone (per Isaac, Dec 10 2026)
     el('div', { class: 'flex gap-x-6 gap-y-3 flex-wrap', 'data-mkp-part': 'levers' },
@@ -679,7 +679,7 @@ function mktgPlanView() {
     el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', tableLayout: 'fixed', width: (W_FIRST + 12 * W_MON + W_YEAR) + 'px', minWidth: '100%' } }, cols(split),
       el('thead', {}, el('tr', {}, ...headCells, ...MON.map(m => th(m, true)), th(String(year), true))), el('tbody', {}, ...rows.filter(Boolean))));
   const block = (title, sub, right, table) => el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null, right ? el('span', { class: 'ml-auto text-sm font-black tabular-nums' }, right) : null), table);
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null, right ? el('span', { class: 'ml-auto text-sm font-black tabular-nums' }, right) : null), table);
   const dash = () => cell('—', subtle);
   // A spend-plan row: name · share of the pool · cost · 12 months · year.
   // ── Media calendar (per Isaac, Nov 25 — "I don't want toggles, I just want to see each channel with projected spend
@@ -1528,7 +1528,7 @@ function mktgPlanView() {
         el('td', { class: TD2 }, inp('cmpH_' + c.k, plain(c.hit) + '%', (x) => setLab(L => { const h = Object.assign({}, L.hits || {}); h[c.k] = x; L.hits = h; }), 56, 'Share of the full payout you expect to pay')),
         el('td', { class: TD2, style: { fontWeight: '800' } }, usd(c.cost)));
       const modal = el('div', { class: 'card w-full p-0 my-8 overflow-hidden flex flex-col', style: { maxWidth: '860px', maxHeight: 'calc(100vh - 64px)' } },
-        el('div', { class: 'px-5 py-4 flex items-center gap-6 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Competition budgets \u00b7 ' + year), el('span', { class: 'flex-1' }),
+        el('div', { class: 'px-5 py-4 flex items-center gap-6 flex-wrap' }, el('h3', { class: 'card-h' }, 'Competition budgets \u00b7 ' + year), el('span', { class: 'flex-1' }),
           stat('Incentives budget \u00b7 ' + plain(LB.incPct) + '% of goal', usd(budget)), stat('Planned', usd(planned)), stat(left < 0 ? 'Over' : 'Left to spend', usd(Math.abs(left)), left < 0 ? '#DC2626' : '#5F6C5B'),
           el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: close }, 'Done')),
         el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
@@ -1829,7 +1829,7 @@ function mktgPlanView() {
           ...items.slice(0, SHOW).map(it => el('div', { class: 'text-[12px] flex items-baseline gap-2' }, el('span', { style: { color: it.tone, fontWeight: '900' } }, '●'), el('span', {}, ...it.text))),
           items.length > SHOW ? el('div', { class: 'text-[11px]', style: muted }, '+ ' + (items.length - SHOW) + ' more, on the Actuals view') : null);
     return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-arrange-id': 'mkp-pulse' },
-      el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Pulse · ' + year)),
+      el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Pulse · ' + year)),
       // The "Off pace, biggest first" list under the tiles is gone (per Isaac, Dec 8); the Actuals view still shows pace line by line.
       tiles, started ? null : list);
   })();

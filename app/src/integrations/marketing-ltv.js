@@ -140,7 +140,7 @@ function mklLtvSection(D, ym, cap) {
   const muted = { color: 'var(--text-muted)' }, mono = { fontFamily: 'ui-monospace, monospace' };
   const L = state._ltv;
   const head = (right) => el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap', style: { borderBottom: '1px solid var(--border)' } },
-    el('h3', { class: 'text-base font-bold' }, 'LTV / CAC'), el('span', { class: 'ml-auto' }), ...(right || []));
+    el('h3', { class: 'card-h' }, 'LTV / CAC'), el('span', { class: 'ml-auto' }), ...(right || []));
   if (!L) return el('div', { class: 'card overflow-hidden' }, head(),
     el('div', { class: 'px-5 py-4 text-sm', style: muted }, state._ltvMissing ? 'The LTV cohort file has not been published yet — it is built nightly by the ltv-cohorts job.' : 'Loading the LTV cohorts…',
       state._ltvMissing && isAdminRole(state.profile?.role) ? el('button', { class: 'ml-3 px-2.5 py-1 rounded-lg text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => _ltvKick(ev.currentTarget) }, 'Build now') : null));
@@ -188,7 +188,7 @@ function mklLtvPop(D, ym, cap) {
   const rerender = () => { close(); mklLtvPop(D, ym, cap); };
   if (!L) {
     overlay.append(el('div', { class: 'card p-6', style: { width: 'min(560px, calc(100vw - 32px))', margin: '12vh auto 0' }, onclick: (e) => e.stopPropagation() },
-      el('h3', { class: 'text-base font-bold mb-2' }, 'LTV / CAC'),
+      el('h3', { class: 'card-h mb-2' }, 'LTV / CAC'),
       el('p', { class: 'text-sm', style: muted }, state._ltvMissing ? 'The LTV cohort file has not been published yet. It is written nightly by the ltv-cohorts job on the server; build it now or wait for tonight’s run.' : 'Loading the LTV cohorts…'),
       el('div', { class: 'mt-4 flex justify-end gap-2' },
         state._ltvMissing ? el('button', { class: 'px-3 py-1.5 rounded-lg text-[12px] font-semibold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => _ltvKick(ev.currentTarget).then(() => { if (state._ltv) { close(); mklLtvPop(D, ym, cap); } }) }, 'Build now') : null,
@@ -222,7 +222,7 @@ function mklLtvPop(D, ym, cap) {
       el('input', { type: 'number', min: '0', max: '100', step: '1', placeholder: '—', value: MG == null ? '' : MG, disabled: !owner, class: 'rounded-lg border px-2 py-1 text-[11px] tabular-nums', style: { width: '58px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
         onchange: (e) => { const v = Number(e.target.value); _ltvCfg().margin = v > 0 && v <= 100 ? v : null; _mktgSave(); rerender(); } }), '%'));
   const header = el('div', { class: 'px-5 py-3 border-b flex items-start gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-    el('div', { class: 'min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'LTV / CAC · ' + when),
+    el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, 'LTV / CAC · ' + when),
       el('div', { class: 'text-[11px] mt-0.5', style: muted }, (M ? M.horizon + '-month lifetime value per new customer' + (MG ? ' at ' + MG + '% gross margin' : ' (collected revenue)') : 'LTV') + ' ÷ ' + cacL + '. Cohorts as of ' + fmt.dateShort(String(L.asOf || '').slice(0, 10)) + '.')),
     el('div', { class: 'ml-auto flex items-center gap-3' }, controls, el('div', { class: 'text-2xl font-black tabular-nums', style: Object.assign({}, mono, { color: ratioColor(ratio) }) }, x(ratio)),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')));

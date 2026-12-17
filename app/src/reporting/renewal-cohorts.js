@@ -56,7 +56,7 @@ function retenRenewalCohortCard(pop, opts) {
     td(g.past ? pct(g.pastRen, g.past) : '—', { color: 'var(--text-muted)' }));
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-4 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('h3', { class: 'text-base font-bold' }, 'Renewals by Cohort')),
+      el('h3', { class: 'card-h' }, 'Renewals by Cohort')),
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-[12px]' },
       el('thead', { class: 'text-[9px] uppercase tracking-wider', style: { color: 'var(--text-muted)' } }, el('tr', {},
         el('th', { class: 'px-2 py-1.5 text-left font-semibold' }, 'Cohort'),

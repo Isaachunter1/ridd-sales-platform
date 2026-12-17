@@ -93,7 +93,7 @@ function mktgBudgetView() {
       act != null && (act > 0 || b) ? el('div', { class: 'text-[10px] tabular-nums mt-0.5', title: 'QuickBooks spend booked for ' + MON[i] + (ym === openYm ? ' so far' : ''), style: { color: over ? '#DC2626' : 'var(--text-subtle)' } }, usd(act) + (b ? ' · ' + Math.round(act / b * 100) + '%' : '')) : null);
   };
   const planCard = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkb-plan' },
-    el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Lead provider budgets · ' + year),
+    el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead provider budgets · ' + year),
       el('span', { class: 'text-[11px] flex-1', style: muted }, (typeof mkpPlan === 'function' && mkpPlan(year) ? 'Budgets start from the Media Plan; ' + (canEdit ? 'type over a month to change it. ' : '') : (canEdit ? 'Type a month’s budget; it saves for everyone. ' : '')) + 'Under each budget: what QuickBooks has booked that month, and the share of budget used.'),
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, title: 'Budget against actuals, provider by provider', onclick: () => { state._mktSub = 'providers'; mountApp(); } }, 'See it against actuals on Dashboard →')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', minWidth: '100%' } },
@@ -140,7 +140,7 @@ function mktgBudgetView() {
     ...pickable.slice().reverse().map(m => el('option', { value: m, selected: m === ym }, MON[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4) + (m === openYm ? ' · open' : ''))));
   const tot = rows.reduce((t, r) => { t.b += r.b || 0; t.spend += r.spend || 0; t.leads += r.c.leads; t.s += r.c.s; t.cv += r.c.cv || 0; t.es += r.exp.s || 0; t.ecv += r.exp.cv || 0; return t; }, { b: 0, spend: 0, leads: 0, s: 0, cv: 0, es: 0, ecv: 0 });
   const vsCard = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkb-vs' },
-    el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Plan vs actual · ' + lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')),
+    el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Plan vs actual · ' + lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')),
       el('span', { class: 'text-[11px] flex-1', style: muted }, 'Expected = the provider’s own last three closed months, applied to the dollars'), monthSel),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '1040px' } },
       el('thead', {}, el('tr', {}, th('Provider'), th('Budget'), th('Expected at this budget', 'Budget ÷ its usual cost per lead and cost per booking, and those bookings × its usual revenue per booking'), th('Spent', 'QuickBooks spend booked this month, share of budget, and when the budget runs out at this daily pace'),
