@@ -1240,7 +1240,7 @@ function _mountAppRender() {
       class: 'px-3 py-2.5 mb-1 border-b flex items-baseline gap-2',
       style: { borderColor: 'var(--border)' },
     },
-      el('div', { class: 'text-xl font-display leading-none', style: { color: 'var(--accent)', letterSpacing: '.02em' } }, CFG.COMPANY_NAME),
+      el('img', { class: 'ridd-menu-logo', src: 'ridd-logo.png', alt: CFG.COMPANY_NAME, style: { height: '22px', width: 'auto', display: 'block', alignSelf: 'center' } }),   // the real RIDD logo (per Isaac, Dec 17 2026), not the typed word
       // Tagline beside the wordmark, not under it (per Isaac).
       el('div', { class: 'text-[9px] tracking-[.22em] whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, CFG.COMPANY_TAGLINE),
     ),
@@ -1302,8 +1302,9 @@ function _mountAppRender() {
     document.head.appendChild(st); }
   const gridBtn = el('button', {
     class: 'icon-btn show hb-bare',
-    onclick: toggleNavMenu,
-    title: 'Menu',
+    // With one place to go (a Sales Rep sees only Home) the menu has nothing to offer, so the mark just takes you Home (per Isaac, Dec 17 2026).
+    onclick: navItems.length < 2 ? () => { if (navItems[0]) navGo(navItems[0][0]); } : toggleNavMenu,
+    title: navItems.length < 2 ? 'Home' : 'Menu',
   }, (() => { const m = riddSpiderMark(26);   // steady, in the palette's ink (var(--text): near-black on light, light on dark); the favicon keeps the orange
     try { m.querySelectorAll('path').forEach(p => p.setAttribute('fill', 'currentColor')); m.setAttribute('fill', 'currentColor'); m.style.color = 'var(--text)'; } catch (e) { /* keeps its own colour */ } return m; })());
 
@@ -1361,7 +1362,7 @@ function _mountAppRender() {
       // THE SHARED TOP BAR (per Isaac, Dec 15 2026 — whyridd.com's header): on a desktop the wordmark and the tabs as a
       // row of mono links, the open one in ink. A phone keeps the menu button and the page title (rm-phone).
       el('span', { class: 'rm-phone inline-flex' }, gridBtn),
-      navMenu,
+      navItems.length < 2 ? null : navMenu,
       el('button', { class: 'rm-desk items-center', title: 'Home', style: { background: 'transparent', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text)' }, onclick: () => { if (navItems[0]) navGo(navItems[0][0]); } }, riddmadeWordmark(124)),
       el('nav', { class: 'rm-desk rm-nav', style: { marginLeft: '14px' } }, ...navItems.flatMap(([k, label], i) => [i ? el('i', {}, '|') : null,
         // The link out to whyridd.com reads "Market" here and opens its Market page: the wordmark beside it already says RIDDMADE.

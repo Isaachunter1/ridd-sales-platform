@@ -4665,3 +4665,6 @@ Per Isaac. The vertical line sat tight against the right-aligned Pending pay fig
 
 ## 2026-12-17 — Market tab falls back to this tab when the new tab is blocked
 Per Isaac: Drew Sauer's Market tab did nothing. Market is a link out to whyridd.com/market (a sign-in page, "reps get a login on their first day"). The tab used `window.open(..., 'noopener')`, which returns nothing whether it worked or was blocked, so a blocked new tab (popup blocker, installed phone app) looked like a dead button. New `openMarket()` tries a new tab and, if it is blocked, opens Market in the current tab. No change to what Market is or who sees it. Cause not confirmed: if Drew has no Market login the page would still land on its sign-in screen.
+
+## 2026-12-17 — Menu: real RIDD logo; no menu when there is one place to go
+Per Isaac. The brand block at the top of the phone menu showed the typed word "RIDD" in the display font; it now shows the real logo (`ridd-logo.png`, lightened with a CSS filter on the dark theme). When a user's menu has only one entry (a Sales Rep sees only Home), the mark in the top bar no longer opens a dropdown; tapping it goes Home and the menu is not built. Users with two or more entries (Reporting, Commission Credit, admins) are unchanged. Navigation only, no permission change.
