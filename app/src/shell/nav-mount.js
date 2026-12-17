@@ -207,7 +207,7 @@ function _compsSubTab(tabs) {
 // Commissions, Commission Credit and Market ride in the same bars (per Isaac, Dec 17 2026: "put commissions and
 // commission credit inside of it as well", "market inside of the home tab too"). The first two are registered modules
 // (they keep their own canView); Market is the whyridd.com link, opened in a new tab like before.
-const HOME_MODULE_IDS = ['dashp', 'ticketdata'];
+const HOME_MODULE_IDS = ['dashp'];   // Commission Credit (ticketdata) is back on the top bar beside Home and Reporting (per Isaac, Dec 17 2026): it is an admin tool, not a rep tab
 const MARKET_URL = 'https://whyridd.com/market';
 function _marketInHome() { const e = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' }; return !!(e && e.url === 'https://whyridd.com'); }
 function _homeExtraTabs(tabs) {
