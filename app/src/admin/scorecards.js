@@ -118,7 +118,7 @@ function viewScorecards() {
   );
 
   if (roster.length === 0) {
-    container.append(el('div', { class: 'card px-4 py-2.5 flex justify-end' }, header),
+    container.append(el('div', { class: 'px-1 pb-2 flex justify-end border-b', style: { borderColor: 'var(--border)' } }, header),
       el('div', { class: 'card p-8 text-center' },
         el('div', { class: 'text-3xl mb-3' }, '📋'),
         el('h3', { class: 'text-base font-bold mb-1' }, 'No app users yet'),

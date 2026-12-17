@@ -237,7 +237,7 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
     el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, label),
     el('span', { class: 'text-sm font-black tabular-nums', style: color ? { color } : {} }, value));
   // On a phone the dropdowns lead the strip (per Isaac, Dec 14 2026: "can you fit the dropdowns up at the top?").
-  if (controls) out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
+  if (controls) out.append(el('div', { class: 'px-1 pb-2 flex items-center gap-x-6 gap-y-2 flex-wrap border-b', style: { borderColor: 'var(--border)' } },   // no card, so no black bar: the plain row Competitions and Commissions use (per Isaac, Dec 17 2026)
     _scPhone && controls ? el('div', { 'data-scb-controls': 'top', style: { width: '100%' } }, controls) : null,
     // (The Reviews / Coaching / Past due / Open items counts are gone — per Isaac, Dec 17 2026.)
     controls && !_scPhone ? el('div', { class: 'ml-auto' }, controls) : null));
@@ -449,7 +449,7 @@ function scorecardAnnualBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dep
       title: 'Open ' + (p.full_name || 'this rep') + '’s ' + year + ' annual review', onclick: _open }, ..._kids); };
   const out = el('div', { class: 'flex flex-col gap-4' });
   const done = roster.filter(p => annualReviewFor(p.id, year)).length;
-  out.append(el('div', { class: 'card px-4 py-2.5 flex items-center gap-x-6 gap-y-2 flex-wrap' },
+  out.append(el('div', { class: 'px-1 pb-2 flex items-center gap-x-6 gap-y-2 flex-wrap border-b', style: { borderColor: 'var(--border)' } },   // no card, so no black bar: the plain row Competitions and Commissions use (per Isaac, Dec 17 2026)
     _scPhone && controls ? el('div', { 'data-scb-controls': 'top', style: { width: '100%' } }, controls) : null,
     el('div', { class: 'flex items-baseline gap-1.5 whitespace-nowrap' }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, 'Scores \u00b7 ' + year + ' \u00b7 month by month')),
     loading ? el('span', { class: 'text-[11px]', style: muted }, 'Loading the year’s scores…') : null,

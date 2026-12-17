@@ -4480,3 +4480,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Commissions: the Competitions look for the tab row
 - Isaac: Commissions should follow the Competitions tab format, with no box around the Technicians / Sales Reps / Office Staff tabs and no box around that row. The tabs are now plain Plex Mono text with the open one underlined (`dashpTabs(..., line)` in `app/src/dashp/ui.js`, same style as the Competitions rep-type tabs), and the row of tabs + Year + Period sits on a single line rule instead of inside a card. The Year / Period / Version selects keep their own outline. The red add-on warning above is unchanged. Touches `app/src/dashp/` (Isaac asked for Commissions changes directly; flag for the other developer working on technicians / sales-rep pay).
+
+## 2026-12-17 — Scorecards: no black bar above the controls row
+- Isaac: get rid of the top bar above the tabs; follow the same template as the other tabs. The black bar was the `.card` top border on the strip holding the department, Meetings | Scores and month pickers. The strip (Meetings board, Scores board, and the empty-roster state) is now a plain row on a thin line, like Competitions and Commissions. Pickers unchanged.
