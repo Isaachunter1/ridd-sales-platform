@@ -4952,7 +4952,7 @@ function openIndicatorRepCard(rep, allReps = []) {
         // and Year to date is last — so this is a small menu that always drops below the button.
         (() => {
           const cur = CARD_SCOPE_PRESETS.find(p => p.id === cardScope) || CARD_SCOPE_PRESETS[0];
-          const panel = el('div', { class: 'card', style: { position: 'absolute', top: 'calc(100% + 4px)', right: '0', zIndex: '60', minWidth: '100%', padding: '4px', display: 'none', boxShadow: '0 8px 24px rgba(0,0,0,.14)' } },
+          const panel = el('div', { class: 'card', style: { position: 'absolute', background: 'var(--card)', top: 'calc(100% + 4px)', right: '0', zIndex: '60', minWidth: '100%', padding: '4px', display: 'none', boxShadow: '0 8px 24px rgba(0,0,0,.14)' } },
             ...CARD_SCOPE_PRESETS.map(p => el('button', { type: 'button', class: 'w-full text-left rounded px-2.5 py-1.5 text-[11px] whitespace-nowrap transition hover:brightness-95',
               style: p.id === cardScope ? { background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: '700' } : { background: 'transparent', color: 'var(--text)', fontWeight: '500' },
               onclick: (e) => { e.stopPropagation(); cardScope = p.id; _trendWkOff = 0; renderBody(); } }, p.label)));

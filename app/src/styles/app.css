@@ -188,7 +188,10 @@
     .cal-toolbar > .cal-toolbar-gap { display: none; }
     .cal-toolbar > div.inline-flex, .cal-toolbar > div.flex { display: flex !important; }
     .cal-toolbar > div.inline-flex > button, .cal-toolbar > div.flex > button { flex: 1 1 0; min-height: 38px; }
-    .cal-toolbar > .cal-toolbar-label { display: flex; align-items: center; justify-content: flex-end; text-align: right; }
+    /* Dec 17 2026: Settings is dropped on phones (it lives in Settings); row 1 = department + Week/Month, row 2 = prev / Today / next + New shift, the month's name gets a row of its own below. */
+    .cal-toolbar > .cal-settings-btn { display: none !important; }
+    .cal-toolbar > .cal-toolbar-label { display: flex; align-items: center; justify-content: center; text-align: center; grid-column: 1 / -1; order: 9; min-height: 0; }
+    .cal-toolbar > :not(.cal-toolbar-label) { order: 1; }
     /* Scorecards: the three controls share one row at the top of the strip (Dec 14 2026). */
     [data-scb-controls] > div { flex-wrap: nowrap !important; gap: 6px !important; }
     [data-scb-controls] > div > select { flex: 1 1 0; min-width: 0; padding-left: 8px !important; padding-right: 4px !important; }
@@ -199,8 +202,11 @@
     .yoy-ctl-phone > div:first-child:not(.yoy-search):not(.yoy-metric) { flex: 1 1 auto; min-width: 0; }
     .yoy-ctl-phone > div:first-child input { width: 100%; min-width: 0 !important; }
     /* Dec 12 2026: Compare and the metric on the first row, the same size; the rep search on a row of its own below. */
-    .yoy-ctl-phone > .yoy-compare, .yoy-ctl-phone > .yoy-metric { order: 1; flex: 0 0 calc(50% - 4px); width: calc(50% - 4px); min-width: 0; box-sizing: border-box; justify-content: center; }
-    .yoy-ctl-phone > .yoy-metric > span { width: 100%; height: 36px; box-sizing: border-box; justify-content: center; }
+    /* Dec 17 2026: Compare + the metric sit on the title row, right-aligned; the rep search is the row below. */
+    .yoy-head > .yoy-ctl-phone { display: contents; }
+    .yoy-ctl-phone > .yoy-compare, .yoy-ctl-phone > .yoy-metric { order: 1; flex: 0 0 auto; width: auto; min-width: 0; box-sizing: border-box; justify-content: center; }
+    .yoy-ctl-phone > .yoy-compare { margin-left: auto; height: 34px; }
+    .yoy-ctl-phone > .yoy-metric > span { width: 100%; height: 34px; box-sizing: border-box; justify-content: center; }
     .yoy-ctl-phone > .yoy-search { order: 2; flex: 1 1 100%; min-width: 0; }
     .yoy-ctl-phone > .yoy-search input { width: 100%; min-width: 0 !important; }
     /* The content column is the horizontal scroller on desktop (wide tables);
@@ -248,7 +254,9 @@
     .lb-head { justify-content: flex-start !important; }
     .lb-head .lb-title { order: 1; margin-right: auto; }
     .lb-head .lb-tools > * { order: 2; }
-    .lb-head .lb-search { order: 3; flex: 0 0 100% !important; }
+    /* Dec 17 2026: the stat dropdown (Peak Rev etc.) shares the search row; the search takes the room left. */
+    .lb-head .lb-search { order: 3; flex: 1 1 0 !important; min-width: 0 !important; }
+    .lb-head .lb-tools > .lb-stat { order: 3; flex: 0 0 auto; max-width: 42% !important; }
     /* Stat tiles built with inline minWidth flex rows stack cleaner. */
     .flex.gap-2.flex-wrap > .flex-1[style*="min-width: 105px"],
     .flex.gap-2.flex-wrap > .flex-1[style*="minWidth"] { min-width: 46% !important; }
