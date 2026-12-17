@@ -1110,9 +1110,6 @@ function auditSalesItems() {
   const byKey = new Map(); for (const s of live2) { const k = String(s.customer_number) + '|' + String(s.crm_subscription || s.service_type_id).toLowerCase(); (byKey.get(k) || byKey.set(k, []).get(k)).push(s); }
   const dupes = []; for (const g of byKey.values()) if (g.length > 1) for (const s of g) { const r = rowOf(s, 'Same customer, same service sold ' + g.length + ' times' + (g.some(x => x.payroll_processed_at) ? ' (one already paid)' : '')); if (r) dupes.push(r); }
   // 4. An account that has its paid invoices for the lock but still has a balance: the lock has no balance test, so it would pay.
-  const lockBal = O.filter(s => s.payroll_processed_at && !s.backend_payroll_processed_at && (s.lock_status || 'pending') === 'pending' && Number(s.crm_balance) > 0
-    && Number(s.crm_paid_invoices) >= (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(s) : 4))
-    .map(s => rowOf(s, 'Has its paid invoices for the lock but an open balance of $' + Number(s.crm_balance).toFixed(2))).filter(Boolean);
   // 5. Terms: only 12, 18 and 24 months are commissionable; longer than 24 pays as 24 (Dec 14).
   const term = O.filter(s => !s.backend_payroll_processed_at && !/^cancel/i.test(String(s.audit_status || '')) && s.sale_kind !== 'upsell' && Number(s.contract_months) > 0 && ![12, 18, 24].includes(Number(s.contract_months)))
     .map(s => rowOf(s, Number(s.contract_months) > 24 ? s.contract_months + ' months — pays as 24' : s.contract_months + ' months — not a commissionable term')).filter(Boolean);
@@ -1134,9 +1131,6 @@ function auditSalesItems() {
     mk('Same service sold twice', 'Duplicate', dupes, 'fix',
       (n) => n + ' Office Staff sale' + (n === 1 ? '' : 's') + ' where the same customer was sold the same service more than once — only one should pay.',
       'All clear — no customer was sold the same service twice.'),
-    mk('Lock with an open balance', 'Lock balance', lockBal, 'fix',
-      (n) => n + ' account' + (n === 1 ? '' : 's') + ' with enough paid invoices to lock but an open balance — the lock does not test the balance, so these would pay backend.',
-      'All clear — no account at its lock has an open balance.'),
     mk('Term other than 12, 18 or 24 months', 'Term length', term, 'check',
       (n) => n + ' sale' + (n === 1 ? '' : 's') + ' on a term other than 12, 18 or 24 months — longer than 24 pays as 24; anything else is a rep error.',
       'All clear — every sale is on a commissionable term.'),
@@ -1337,7 +1331,7 @@ function renewalPaidAsNew() {
 // The Affects-pay tasks an Office Staff auditor works from, for the Commissions tab (per Isaac, Dec 14 2026: "pull
 // those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is
 // where the auditors will work out of"). The same rows and the same Review tables as Auditing, nothing separate.
-const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term', 'changed after sale', 'payable, unpaid', 'autopay', 'duplicate', 'lock balance', 'term length', 'not payable', 'renewal check', 'below minimum']);
+const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term', 'changed after sale', 'payable, unpaid', 'autopay', 'duplicate', 'term length', 'not payable', 'renewal check', 'below minimum']);
 function payAuditTasksCard() { return auditTasksCard({ title: 'Pay checks · Office Staff', only: (i) => PAY_TASK_TAGS.has(String((i && i.tag) || '').trim().toLowerCase()) }); }
 function auditTasksCard(opts) {
   const _only = opts && opts.only, _title = (opts && opts.title) || 'Auditing tasks';

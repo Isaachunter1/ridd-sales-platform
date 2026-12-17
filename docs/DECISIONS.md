@@ -4371,3 +4371,6 @@ Isaac: the Commissions bar reads Office Staff | Upfront | Backend. Label change 
 
 ## 2026-12-17 — Upfront and Backend stand on their own
 Isaac: they are their own tabs, not part of Office Staff. The Office Staff "Pay checks" card no longer shows on the Backend tab (it stays on Office Staff and Upfront, where it gates the upfront run).
+
+## 2026-12-17 — Upfront tab follows the life of an account; the "up to date on payments" rule is dropped
+Isaac: the Upfront tab holds the account's whole path — Upfront (ready to pay) → Sold not started → Held → Pending backend → Chargebacks or Sales history. Once upfront is paid an account sits in Pending backend; it either pays 4 paid invoices and locks (Sales history) or does not and is charged back (Chargebacks). "Take away the up to date rule, it's literally just 4 invoices": the balance hold added earlier today in the Backend view is removed (restored to the paid-invoice test only) and so is the "Lock with an open balance" pay check. Sold not started = pending and no first service yet; Held = NSF, re-audit, not payable, or serviced and still waiting on a paid initial. Archived = cancelled, reschedule, skipped. No pay amounts or rules changed; this is a re-sort of the same sales.
