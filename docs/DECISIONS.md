@@ -4621,3 +4621,7 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 ## 2026-12-17 — Why accounts cancelled: the peer floor counts everything (per Isaac: "just count everything")
 - Replaces the new-revenue floor from earlier today. A rep is a peer when their SERVICED revenue in the range is over $20,000 — the same dollars the attrition rate divides by (renewals included; one-time services and 3-day cancellations are already out of it). Footer text now says "of serviced revenue". Display only.
 - Open: the Office Staff pool is not split into Inside Sales and Loyalty; renewals rarely cancel, so Loyalty reps may lower the average for Inside Sales reps. Not changed.
+
+## 2026-12-17 — Player card: dark banner header (option C) and no emoji on the calendar toggle (per Isaac)
+- Header is now a charcoal banner: photo, name + tier chip, Selling days and Last sale (both in the card's date window), and the close button. Sales | Retention and the date controls sit on their own bar underneath, on desktop and phone (the phone no longer moves the date picker into the name row). Team, office and rank are not shown: team/office were removed from here on purpose earlier, and rank has no agreed definition yet.
+- Calendar / Time of day switch: the calendar and clock emoji are gone, text only. Display only.
