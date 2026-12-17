@@ -12875,6 +12875,37 @@ const SCORECARD_INDICATOR_BANDS = [
   { key: 'signedPct',  label: 'Signed agreement', red: 100, green: 100, unit: '%' },
   { key: 'autoPayPct', label: 'Auto Pay %',       red: 100, green: 100, unit: '%' },
 ];
+// Loyalty's Indicators (per Isaac, Dec 17 2026), all from RevHawk, scored by the same rule as Inside Sales (100 at green, 75 at the red line, a straight
+// line between). Green at the number he gave ("should be above"); yellow is the 10 points under it; under that is red. More indicators (renewal revenue
+// per month, saved ARR, repeat cancel rate) are still to come.
+const SCORECARD_LOYALTY_INDICATOR_BANDS = [
+  { key: 'inSave',   label: 'In-contract save %',     red: 60, green: 70, unit: '%' },
+  { key: 'outSave',  label: 'Out-of-contract save %', red: 30, green: 40, unit: '%' },
+  { key: 'savePct',  label: 'Save %',                 red: 50, green: 60, unit: '%' },
+  { key: 'ret90',    label: '90-day retention',       red: 70, green: 80, unit: '%' },
+];
+// 90-day retention of a month's scorecard = saves made three calendar months earlier (their 90 days have fully passed by the end of the month).
+const SCORECARD_RETENTION_LAG_MONTHS = 3;
+function scorecardLoyaltyStats(profileId, periodKey) {
+  const S = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null;
+  if (!S || !/^\d{4}-\d{2}$/.test(String(periodKey || ''))) return null;
+  const prof = (state.allProfiles || []).find(p => p.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+  if (!prof) return null;
+  const out = { inSave: null, outSave: null, savePct: null, ret90: null, saves: 0, cancels: 0 };
+  const sv = scorecardRevhawkSaveRate(profileId, periodKey);
+  if (sv) { out.savePct = sv.pct; out.saves = sv.saves; out.cancels = sv.cancels; }
+  // In / out of contract: the month's days, added up (saves ÷ (saves + cancels), in and out of contract on their own).
+  const days = S.days || {}, names = {}, mine = [];
+  for (const d of Object.keys(days)) if (d.slice(0, 7) === periodKey) for (const k of Object.keys(days[d] || {})) names[k] = days[d][k];
+  const key = typeof _crMatchKey === 'function' ? _crMatchKey(names, {}, prof.full_name) : null;
+  if (key) { let si = 0, so = 0, ci = 0, co = 0; for (const d of Object.keys(days)) if (d.slice(0, 7) === periodKey && days[d][key]) { const r = days[d][key]; si += Number(r.si) || 0; so += Number(r.so) || 0; ci += Number(r.ci) || 0; co += Number(r.co) || 0; }
+    if (si + ci > 0) out.inSave = Math.round(si / (si + ci) * 1000) / 10; if (so + co > 0) out.outSave = Math.round(so / (so + co) * 1000) / 10; }
+  // 90-day retention: the cohort saved SCORECARD_RETENTION_LAG_MONTHS earlier.
+  const y = Number(periodKey.slice(0, 4)), m = Number(periodKey.slice(5, 7)) - 1 - SCORECARD_RETENTION_LAG_MONTHS, cy = y + Math.floor(m / 12), cm = ((m % 12) + 12) % 12;
+  const cohort = cy + '-' + String(cm + 1).padStart(2, '0'), R = (S.retention || {})[cohort];
+  if (R) { const rk = typeof _crMatchKey === 'function' ? _crMatchKey(R, {}, prof.full_name) : null, hit = rk ? R[rk] : null; if (hit && hit.saved > 0) { out.ret90 = Math.round(hit.kept / hit.saved * 1000) / 10; out.ret90Of = hit.saved; out.ret90Cohort = cohort; } }
+  return out;
+}
 function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String(periodKey || '')) && String(periodKey) >= SCORECARD_INDICATORS_FROM; }
 // The template a given month is scored with. Before SCORECARD_INDICATORS_FROM, and for Loyalty, it is the template
 // as it stands. From then on, for Inside Sales (the template with Close %): Accuracy becomes Indicators and the
@@ -12884,7 +12915,7 @@ function scorecardTplFor(tpl, periodKey) {
   const has = (id) => tpl.metrics.some(m => m && m.id === id);
   // Loyalty (per Isaac, Dec 17 2026: accuracy is folded into each call audit, and Indicators take its place, same as Inside Sales): the same
   // 35 / 30 / 25 / 10 split. Loyalty's indicators and their benchmarks are not set yet (Isaac is still choosing them), so the section shows but is
-  // not scored: a typed score fills it until the benchmarks land (an empty section counts 0 and the card reads as partly filled, like any blank section).
+  // calculated from RevHawk (scorecardLoyaltyStats); a typed score still wins.
   if (has('save_pct') && has('accuracy') && !has('indicators')) {
     const W = SCORECARD_INDICATOR_WEIGHTS;
     return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
@@ -12920,8 +12951,8 @@ function scorecardIndicatorPoints(b, v) {
   return b.red > 0 ? Math.max(0, v / b.red * 75) : 0;
 }
 // stats: { avgInitial, avgMonthly, acv, multiPct, recMix, signedPct, autoPayPct } (null = no sales behind it).
-function scorecardIndicatorScore(stats) {
-  const items = SCORECARD_INDICATOR_BANDS.map(b => { const raw = stats ? stats[b.key] : null, v = raw == null ? null : Number(raw);
+function scorecardIndicatorScore(stats, bands) {
+  const items = (bands || SCORECARD_INDICATOR_BANDS).map(b => { const raw = stats ? stats[b.key] : null, v = raw == null ? null : Number(raw);
     const pts = scorecardIndicatorPoints(b, v);
     return { ...b, value: Number.isFinite(v) ? v : null, tone: scorecardIndicatorTone(b, v), score: pts == null ? null : Math.round(pts * 10) / 10 }; });
   const have = items.filter(x => x.score != null);
@@ -12993,7 +13024,8 @@ function scorecardIndicatorStats(profileId, periodKey) {
 function scorecardIndicators(profileId, periodKey) {
   if (!scorecardUsesIndicators(periodKey)) return null;
   // Loyalty: no indicators or benchmarks defined yet, so nothing is worked out (never the Inside Sales new-sale numbers).
-  try { const pr = (state.allProfiles || []).find(q => q.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null); if (pr && scorecardDeptOf(pr) === 'loyalty') return { items: [], score: null, n: 0, loaded: true, loyalty: true, counts: null, renewal: null }; } catch (e) { /* inside sales path */ }
+  try { const pr = (state.allProfiles || []).find(q => q.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+    if (pr && scorecardDeptOf(pr) === 'loyalty') { const L = scorecardLoyaltyStats(profileId, periodKey), sc = scorecardIndicatorScore(L, SCORECARD_LOYALTY_INDICATOR_BANDS); return { ...sc, n: L ? L.saves + L.cancels : 0, loaded: !!L, loyalty: true, loyaltyStats: L, counts: null, renewal: null }; } } catch (e) { /* inside sales path */ }
   let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
   const sc = scorecardIndicatorScore(st && st.n ? st : null);
   return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null, renewal: st ? st.renewal : null };

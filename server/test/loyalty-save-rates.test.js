@@ -2,7 +2,7 @@
 // Run: npm test --workspace server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shapeSaveRates, shapeSaveDays, MIN_MATCH, repKey } from '../services/pay/functions/saveRates.js';
+import { shapeSaveRates, shapeSaveDays, shapeSaveRetention, MIN_MATCH, repKey } from '../services/pay/functions/saveRates.js';
 
 const rows = [
   { ym: '2026-11', user_id: 'u1', rep: 'Liam  Buckley', saves: 263, cancels: 142, matched: 536, all_saves: 607 },
@@ -47,3 +47,15 @@ test('saves and cancels by day: keyed by day and name, weak matches lose their s
   assert.ok(v.days['2026-12-01']); assert.equal(v.days['2026-09-01'], undefined);                                         // kept / dropped by age
 });
 
+
+test('90-day retention: kept of saved per rep per save month, weak matches left out, older months kept', () => {
+  const rr = [
+    { ym: '2026-09', user_id: 'u1', rep: 'Liam  Buckley', saved: 236, kept: 182, matched: 1080, all_saves: 1709 },
+    { ym: '2026-09', user_id: 'u3', rep: 'Someone Else', saved: 10, kept: 9, matched: 2, all_saves: 10 },
+    { ym: '2026-08', user_id: 'u1', rep: 'Liam Buckley', saved: 259, kept: 182, matched: 1080, all_saves: 1709 },
+  ];
+  const v = shapeSaveRetention(rr, { '2026-07': { 'liam buckley': { name: 'Liam Buckley', saved: 5, kept: 4 } } });
+  assert.deepEqual(v.retention['2026-09']['liam buckley'], { name: 'Liam Buckley', saved: 236, kept: 182 });
+  assert.equal(v.retention['2026-09']['someone else'], undefined); assert.equal(v.skipped.length, 1);
+  assert.equal(v.retention['2026-07']['liam buckley'].saved, 5);
+});

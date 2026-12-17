@@ -67,3 +67,24 @@ test('Call Audits in an Indicators month: the call audit and the accuracy check 
   assert.equal(R({ call_score: 90, accuracy_score: 100 }), 92); assert.equal(R({ call_score: 90, accuracy_score: null }), 90); assert.equal(R({ call_score: 80 }), 80);
   assert.ok(Math.abs(R({ call_score: 0, accuracy_score: 100 }) - 20) < 1e-9); assert.equal(R({ call_score: null, accuracy_score: 100 }), null); assert.equal(R(null), null);
 });
+
+// Loyalty Indicators (per Isaac, Dec 17 2026): in / out of contract save %, Save %, 90-day retention, from the stored RevHawk numbers.
+test('Loyalty indicators: scored by the Inside Sales rule against Isaac\'s bands; retention reads the save month three months back', () => {
+  const store = { months: {}, days: { '2027-01-05': { 'dylan kozian': { name: 'Dylan Kozian', si: 7, so: 3, ci: 3, co: 6 } }, '2027-01-20': { 'dylan kozian': { name: 'Dylan Kozian', si: 7, so: 1, ci: 3, co: 0 } } },
+    retention: { '2026-10': { 'dylan kozian': { name: 'Dylan Kozian', saved: 200, kept: 150 } } } };
+  const M = new Function('S', 'const state = { allProfiles: [{ id: "p1", full_name: "Dylan Kozian" }] };'
+    + 'function _saveRatesStore(){return S} function _crMatchKey(map, o, name){const k=String(name).toLowerCase();return map[k]?k:null}'
+    + 'function scorecardRevhawkSaveRate(){return { pct: 62.5, saves: 25, cancels: 15 }}'
+    + between(src, 'function scorecardIndicatorTone', 'const _scIndCache') + between(src, 'const SCORECARD_LOYALTY_INDICATOR_BANDS', 'function scorecardUsesIndicators')
+    + ';return { scorecardLoyaltyStats, scorecardIndicatorScore, SCORECARD_LOYALTY_INDICATOR_BANDS };')(store);
+  const st = M.scorecardLoyaltyStats('p1', '2027-01');
+  assert.equal(st.inSave, 70);        // 14 saves, 6 cancels in contract
+  assert.equal(st.outSave, 4 / 10 * 100);   // 4 saves, 6 cancels out of contract
+  assert.equal(st.savePct, 62.5); assert.equal(st.ret90, 75); assert.equal(st.ret90Cohort, '2026-10');
+  const sc = M.scorecardIndicatorScore(st, M.SCORECARD_LOYALTY_INDICATOR_BANDS), by = Object.fromEntries(sc.items.map(x => [x.key, x]));
+  assert.equal(by.inSave.tone, 'green'); assert.equal(by.inSave.score, 100); assert.equal(by.outSave.tone, 'green');
+  assert.equal(by.savePct.tone, 'green'); assert.equal(by.ret90.tone, 'yellow'); assert.equal(by.ret90.score, 87.5);   // 75 is halfway between red 70 and green 80
+  const lo = M.scorecardIndicatorScore({ inSave: 55, outSave: 25, savePct: 45, ret90: 65 }, M.SCORECARD_LOYALTY_INDICATOR_BANDS);
+  assert.ok(lo.items.every(x => x.tone === 'red'));
+  assert.equal(M.scorecardLoyaltyStats('p1', '2027-02').ret90, null);   // no cohort stored for November: not scored, never 0
+});

@@ -17,9 +17,10 @@
 // └─────────────────────────────────────────────────────────────────────────
 import { job } from '../../../runtime/job.js';
 import { sql, getAccessToken, queryObjects } from '../../../config/bigquery.js';
-import { shapeSaveRates, shapeSaveDays } from '../functions/saveRates.js';
+import { shapeSaveRates, shapeSaveDays, shapeSaveRetention } from '../functions/saveRates.js';
 
 const SAVE_SQL = sql(import.meta.url, '../functions/fetchSaveRates');
+const RET_SQL = sql(import.meta.url, '../functions/fetchSaveRetention');   // 90-day retention of saves, per rep per save month (Loyalty Indicators, Dec 17 2026)
 const DAYS_SQL = sql(import.meta.url, '../functions/fetchSaveDays');   // saves and cancels by day (Loyalty's RIDDMAS, Dec 9 2026)
 
 export default job('loyalty-save-rates', {
@@ -46,9 +47,13 @@ export default job('loyalty-save-rates', {
   let dstart = start;
   if (backfill) { daysFrom = yearStart; if (yearStart < dstart) dstart = yearStart; }
   const dayRows = await queryObjects(token, DAYS_SQL, { start: dstart, days_from: daysFrom });
+  // 90-day retention: saves from the last five calendar months whose 90 days have passed (a scorecard reads the save month three months back).
+  await ctx.stage('reading 90-day retention');
+  const retFrom = iso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)));
+  const retRows = await queryObjects(token, RET_SQL, { start: iso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 8, 1))), cohort_from: retFrom });
   const counts = { months: Object.keys(value.months).length, reps: Object.values(value.months).reduce((n, m) => n + Object.keys(m.reps).length, 0), skipped: value.skipped.length, start };
   if (value.skipped.length) ctx.log.warn('save rates: ' + value.skipped.length + ' rep-month row(s) left out — the RevHawk user could not be matched to a FieldRoutes employee with confidence');
-  if (ctx.dryRun) { value.days = shapeSaveDays(dayRows, {}, keepFrom).days;
+  if (ctx.dryRun) { value.days = shapeSaveDays(dayRows, {}, keepFrom).days; value.retention = shapeSaveRetention(retRows, {}).retention;
  await ctx.publish('pay/loyalty-save-rates.json', Buffer.from(JSON.stringify(value, null, 1))); return counts; }
   // Months older than the three pulled stay as they were last written.
   await ctx.stage('writing');
@@ -57,6 +62,8 @@ export default job('loyalty-save-rates', {
   value.months = Object.assign({}, prev, value.months);
   const DY = shapeSaveDays(dayRows, (cur && cur.value && cur.value.days) || {}, keepFrom);
   value.days = DY.days; counts.days = Object.keys(DY.days).length;
+  const RT = shapeSaveRetention(retRows, (cur && cur.value && cur.value.retention) || {}); value.retention = RT.retention; counts.retention = Object.keys(RT.retention).length;
+  if (RT.skipped.length) ctx.log.warn('save retention: ' + RT.skipped.length + ' rep-month row(s) left out (weak RevHawk user match)');
   value.days_since = backfill ? yearStart : since0; counts.backfill = backfill;
   if (DY.skipped.length) ctx.log.warn('save days: ' + DY.skipped.length + ' rep-day row(s) had their saves left out (weak RevHawk user match)');
   const { error } = await supabase.from('app_settings').upsert({ key: 'save_rates', value }, { onConflict: 'key' });

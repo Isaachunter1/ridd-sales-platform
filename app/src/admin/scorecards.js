@@ -470,7 +470,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           + (Number.isFinite(v) ? ' · score ' + v : '');
       } else if (m.source === 'indicators') {
         const I = scorecardIndicators(profileId, period), f = (x) => x.unit === '$' ? '$' + Math.round(x.value).toLocaleString('en-US') : (Math.round(x.value * 10) / 10) + '%';
-        basis = I && I.loyalty ? 'Loyalty indicators are not set yet \u00b7 type a score' : !I || !I.loaded ? 'Sales are still loading' : !I.n ? 'No sales this month yet' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + f(x)).join(' \u00b7 ');
+        basis = I && I.loyalty ? (!I.loaded ? 'RevHawk saves are still loading' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + (Math.round(x.value * 10) / 10) + '%').join(' \u00b7 ') || 'No RevHawk data for this month yet') : !I || !I.loaded ? 'Sales are still loading' : !I.n ? 'No sales this month yet' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + f(x)).join(' \u00b7 ');
       } else if (m.id === 'audit' && scorecardUsesIndicators(period)) {
         basis = roll.nCall + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' calls audited \u00b7 ' + roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked'
           + (Number.isFinite(manual) && auto != null ? ' \u00b7 typed over the ' + auto + ' average' : '') + (roll.flags ? ' \u00b7 ' + roll.flags + ' flagged for compliance' : '');
@@ -490,7 +490,10 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
             dNote('Zones: Platinum 60% and up = 100 \u00b7 Green 50 to 59.9% = 90 to 99.9 \u00b7 Yellow 40 to 49.9% = 75 to 89.9 \u00b7 Red under 40% = rate \u00d7 1.875'),
             dNote(pb ? 'Source: Plaibook, sold \u00f7 qualified opportunities for the month.' : sv ? 'Source: RevHawk, saves \u00f7 (saves + cancels) for the month.' : 'No calculated rate for this month; the number was entered in the review.'))); }
         else if (m.source === 'indicators') { const I = scorecardIndicators(profileId, period), fv = (x, val) => val == null ? '\u2014' : x.unit === '$' ? '$' + Math.round(val).toLocaleString('en-US') : (Math.round(val * 10) / 10) + '%';
-          out.push(I && I.loyalty ? dBox(dNote('Loyalty indicators and their benchmarks are not set yet, so nothing is calculated. Type a score for the month if you have one.')) : !I || !I.loaded ? dBox(dNote('Sales are still loading.')) : dBox(dNote(I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month \u00b7 the score is the average of the indicators with data'),
+          out.push(I && I.loyalty ? (!I.loaded ? dBox(dNote('RevHawk saves are still loading.')) : dBox(dNote('From RevHawk \u00b7 the score is the average of the indicators with data'),
+            dTable('minmax(110px, 1.2fr) minmax(130px, 1.6fr) 80px 56px', ['Indicator', 'Target', { t: 'This month', r: true }, { t: 'Score', r: true }],
+              I.items.map(x => [x.label, 'green at ' + x.green + '% \u00b7 red under ' + x.red + '%', x.value == null ? '\u2014' : (Math.round(x.value * 10) / 10) + '%', x.score != null ? fmtScore(x.score, 1) : '\u2014'])),
+            dNote('90-day retention reads saves made three months earlier (their 90 days have passed): ' + (I.loyaltyStats && I.loyaltyStats.ret90Of ? I.loyaltyStats.ret90Of + ' saves from ' + I.loyaltyStats.ret90Cohort : 'no cohort found yet') + '. A subscription cancelled as a renewal is not a loss.'))) : !I || !I.loaded ? dBox(dNote('Sales are still loading.')) : dBox(dNote(I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month \u00b7 the score is the average of the indicators with data'),
             dTable('minmax(110px, 1.2fr) minmax(130px, 1.6fr) 80px 56px', ['Indicator', 'Target', { t: 'This month', r: true }, { t: 'Score', r: true }],
               I.items.map(x => [x.label, x.red === x.green ? fv(x, x.green) : 'green ' + (x.strict ? 'above ' : 'at ') + fv(x, x.green) + ' \u00b7 red under ' + fv(x, x.red), fv(x, x.value), x.score != null ? fmtScore(x.score, 1) : '\u2014'])),
             (I.renewal && I.renewal.n) ? dNote('Renewals, not scored: ' + I.renewal.n + ' \u00b7 ACV ' + fv({ unit: '$' }, I.renewal.acv) + ' \u00b7 multi-year ' + fv({}, I.renewal.multiPct)) : null)); }
@@ -1240,7 +1243,7 @@ function scorecardHowCard() {
   });
   const body = open ? el('div', { class: 'flex flex-col gap-3 mt-3' },
     sect('Which weights a month uses', 'Settings + code',
-      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template above. Edit template changes these. Loyalty from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the same weights, with an Indicators section that is not calculated yet (Loyalty indicators are not set).',
+      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template above. Edit template changes these. Loyalty from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the same weights; Indicators are In-contract save % (green 70, red under 60), Out-of-contract save % (40 / 30), Save % (60 / 50) and 90-day retention (80 / 70), from RevHawk.',
       'Inside Sales from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': Close % ' + pctW(SCORECARD_INDICATOR_WEIGHTS.close_pct) + ', Call Audits ' + pctW(SCORECARD_INDICATOR_WEIGHTS.audit) + ', Indicators ' + pctW(SCORECARD_INDICATOR_WEIGHTS.indicators) + ', Attendance ' + pctW(SCORECARD_INDICATOR_WEIGHTS.attendance) + '. Indicators takes the place of Accuracy. These weights are SCORECARD_INDICATOR_WEIGHTS in code.'),
     sect('Close % and Save %', 'Code',
       'The rate comes from Plaibook (close, sold ÷ qualified) or RevHawk saves (Loyalty); a typed override on the card beats it.',

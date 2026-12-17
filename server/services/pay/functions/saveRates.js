@@ -23,6 +23,24 @@ export function shapeSaveRates(rows, pulledAt) {
   return { source: 'revhawk', pulled_at: pulledAt, months, skipped };
 }
 
+// 90-day retention per rep per SAVE month (fetchSaveRetention.sql), for Loyalty's Indicators (per Isaac, Dec 17 2026).
+//   retention: { 'YYYY-MM': { '<name, lower-case>': { name, saved, kept } } } — saves made in that month whose 90 days have fully passed,
+//   and how many of those subscriptions were not cancelled within 90 days of the save (a renewal-cancel is not a loss).
+// The same weak-match rule as the months: a RevHawk user who cannot be tied to an employee with confidence is left out, never guessed.
+// `prev` = what is already stored; a month pulled now replaces what was stored for it, older months stay.
+export function shapeSaveRetention(rows, prev) {
+  const out = {}, skipped = [];
+  for (const r of rows || []) {
+    const ym = String(r.ym || ''), name = String(r.rep || '').trim().replace(/\s+/g, ' ');
+    const saved = Number(r.saved) || 0, kept = Math.min(saved, Number(r.kept) || 0), all = Number(r.all_saves) || 0, matched = Number(r.matched) || 0;
+    if (!/^\d{4}-\d{2}$/.test(ym) || !name || saved <= 0) continue;
+    if ((all > 0 ? Math.min(1, matched / all) : 0) < MIN_MATCH) { skipped.push({ ym, user_id: r.user_id || null, rep: name, saved }); continue; }
+    const M = out[ym] || (out[ym] = {}), k = repKey(name), cur = M[k];
+    M[k] = { name, saved: (cur ? cur.saved : 0) + saved, kept: (cur ? cur.kept : 0) + kept };   // two logins, one person: add up
+  }
+  return { retention: Object.assign({}, prev || {}, out), skipped };
+}
+
 // Saves and cancels by DAY (fetchSaveDays.sql), for Loyalty's 10 Days of RIDDMAS (per Isaac, Dec 9 2026).
 //   days: { 'YYYY-MM-DD': { '<name, lower-case>': { name, si, so, ai, ao, ci, co } } }
 //     si / so = qualified saves in / out of contract · ai / ao = their saved ARR · ci / co = cancels in / out of contract.
