@@ -352,7 +352,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     dashpOfficeRunTicked(S, sales, period);
   };
   const btn = (txt, fn, primary, off) => el('button', { class: 'font-semibold', disabled: !!off, onclick: off ? null : fn,
-    style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: primary ? '0' : '1px solid var(--border-2)', background: primary ? 'var(--accent)' : 'var(--card)', color: primary ? '#1D1D1B' : 'var(--text)', opacity: off ? '.45' : '1', cursor: off ? 'default' : 'pointer' } }, txt);
+    style: { borderRadius: '0', padding: '9px 16px', fontSize: '13px', border: primary ? '0' : '1px solid var(--border-2)', background: primary ? 'var(--accent)' : 'var(--card)', color: primary ? '#1D1D1B' : 'var(--text)', opacity: off ? '.45' : '1', cursor: off ? 'default' : 'pointer' } }, txt);
   const head = el('div', { class: 'flex items-center gap-3 flex-wrap' },
     el('div', { class: 'flex-1', style: { minWidth: '200px' } },
       el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Upfront pay run'),
@@ -527,14 +527,14 @@ function dashpOfficeBackend(S) {
   const curPeriod = () => { const yr = today.getFullYear(); return getPayPeriods(yr).find(q => q.id === currentPayPeriodId(yr)) || getPayPeriods(yr)[0]; };
   const upfrontTicked = () => (state.allProfiles || []).filter(pp => upIds.includes(pp.id)).flatMap(pp => { try { return dashpOfficeFigures(pp, today.getFullYear(), curPeriod(), true).readySales || []; } catch (e) { return []; } });
   const runBtn = el('button', { class: 'font-semibold', disabled: !canRun, onclick: canRun ? () => dashpOfficeRunTicked(S, upfrontTicked(), curPeriod()) : null,
-    style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: '0', background: 'var(--accent)', color: '#1D1D1B', opacity: canRun ? '1' : '.45', cursor: canRun ? 'pointer' : 'default' } }, 'Run backend payroll \u00b7 ' + fmt.int(ticked.length) + ' rep' + (ticked.length === 1 ? '' : 's') + (upIds.length ? ' + ' + upIds.length + ' upfront' : ''));
+    style: { borderRadius: '0', padding: '9px 16px', fontSize: '13px', border: '0', background: 'var(--accent)', color: '#1D1D1B', opacity: canRun ? '1' : '.45', cursor: canRun ? 'pointer' : 'default' } }, 'Run backend payroll \u00b7 ' + fmt.int(ticked.length) + ' rep' + (ticked.length === 1 ? '' : 's') + (upIds.length ? ' + ' + upIds.length + ' upfront' : ''));
   const head = el('div', { class: 'flex items-center gap-3 flex-wrap' },
     el('div', { class: 'flex-1', style: { minWidth: '200px' } },
       el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, monthly ? 'Backend \u00b7 monthly' : 'Backend \u00b7 quarterly until Jan 1 2027'),
       el('div', { class: 'font-black', style: { fontSize: '22px' } }, monthly ? bm.label + ' run' : 'Decided accounts waiting on the run'),
       nextRun.length ? el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, fmt.int(nextRun.length) + ' locked this month wait for next month') : null),
     el('button', { class: 'font-semibold', disabled: !nTickable, onclick: nTickable ? () => { if (ticked.length === nTickable) S.bkAppr = {}; else reps.filter(tickable).forEach(r => { S.bkAppr[r.id] = true; }); mountApp(); } : null,
-      style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: '1px solid var(--border-2)', background: 'var(--card)', color: 'var(--text)', opacity: nTickable ? '1' : '.45', cursor: nTickable ? 'pointer' : 'default' } }, ticked.length === nTickable && nTickable ? 'Clear approvals' : 'Approve all (' + nTickable + ')'),
+      style: { borderRadius: '0', padding: '9px 16px', fontSize: '13px', border: '1px solid var(--border-2)', background: 'var(--card)', color: 'var(--text)', opacity: nTickable ? '1' : '.45', cursor: nTickable ? 'pointer' : 'default' } }, ticked.length === nTickable && nTickable ? 'Clear approvals' : 'Approve all (' + nTickable + ')'),
     runBtn);
   const tile = (label, value, sub, color) => el('div', { class: 'card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' } },
     el('span', { class: 'uppercase', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: 'var(--text-muted)' }, MONO) }, label),

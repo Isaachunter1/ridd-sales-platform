@@ -4546,3 +4546,9 @@ Expanded rep in the Upfront table (`dashp/office.js`): each account is one row w
 
 ## 2026-12-17 — Pay run: no 'Open full pay stub' link
 Removed the link at the bottom of an expanded rep in the Upfront table (`dashp/office.js`); the expanded rep shows every account. The pay-stub view itself is untouched.
+
+
+## 2026-12-17 — Commissions: selects keep the app-wide boxed look
+The no-box select (`plain`) could not work: app.css forces a border on every select (`input, select, textarea { border: ... !important }`) and a chevron padding. The `plain` option is removed again; Year / Pay period / Quarter / Version use the normal boxed select like the rest of the app. 'Pay period' label stays.
+
+Run payroll, Approve all / Clear approvals, and Run backend payroll buttons in `dashp/office.js` are square-cornered (radius 0).
