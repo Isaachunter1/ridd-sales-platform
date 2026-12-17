@@ -501,14 +501,14 @@ function mktgLeadFlowCard(ym, RNG, cur) {
         pcell(sold ? fmt.int(sold) + ' \u00b7 ' + (sold / g.n * 100).toFixed(1) + '%' : '\u2014'), lossCell(g, lostRx, avgLost), lossCell(g, ncRx, avgNc),
         pcell(frOk ? fmt.int(fr) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }),
         pcell(frOk && g.n > 0 ? (fr / g.n * 100).toFixed(1) + '%' : '\u2014', { fontWeight: '800' }),
-        pcell(frOk && fr ? fmt.usd0(Number((CH[g.src] || {}).acv) || 0) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }), pcell(frOk && fr ? fmt.usd0(Number((CH[g.src] || {}).cv) || 0) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }));
+        pcell(frOk && fr ? fmt.usd0((Number((CH[g.src] || {}).cv) || 0) / fr) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }), pcell(frOk && fr ? fmt.usd0(Number((CH[g.src] || {}).cv) || 0) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }));
     });
     const left = chans.length - pipeShown;
     pipeView.replaceChildren(legend, el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), th('Leads', 'Pest AI leads counted in the period'), th('Where they are in the pipeline now', 'Each segment is a stage; width = share of the channel\u2019s leads sitting there today. Click a segment, or the channel name, for the contacts. Only the current stage is kept, not how far a lead got'),
-        th('Sold', 'Leads sitting in the Sold stage in Pest AI'), th('Lost', 'Leads sitting in a Lost / abandoned stage. Red = a bigger share than the all-channel average'), th('No contact', 'Leads sitting in No Contact: never reached. Red = a bigger share than the all-channel average'), th('FR new sales', 'New sales FieldRoutes booked on this channel in the period (last touch)'),
-        th('Lead \u2192 Booked', 'FieldRoutes new sales \u00f7 Pest AI leads for the channel. Blank when no FieldRoutes source ties to the channel'),
-        th('ACV', 'Annual recurring value of the new sales FieldRoutes booked on this channel in the period (last touch)'), th('Revenue', 'Contract value of those same new sales'))),
+        th('Sold', 'Leads sitting in the Sold stage in Pest AI'), th('Lost', 'Leads sitting in a Lost / abandoned stage. Red = a bigger share than the all-channel average'), th('No contact', 'Leads sitting in No Contact: never reached. Red = a bigger share than the all-channel average'), th('Bookings', 'FieldRoutes accounts booked on this channel in the period (last touch): initial pending or serviced. Moves a little as pending accounts are serviced or cancel'),
+        th('Lead \u2192 Booked', 'Bookings \u00f7 Pest AI leads for the channel. Blank when no FieldRoutes source ties to the channel'),
+        th('ACV', 'Revenue \u00f7 Bookings: the average contract value of a booking on this channel'), th('Revenue', 'Contract value of the bookings. Moves a little as pending accounts are serviced or cancel'))),
       el('tbody', {}, ...bodyRows)),
       left > 0 ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { pipeShown += STEP; drawPipe(); } }, 'Show ' + Math.min(STEP, left) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(pipeShown, chans.length) + ' of ' + chans.length + ' channels')) : null));
   };
@@ -526,7 +526,7 @@ function mktgLeadFlowCard(ym, RNG, cur) {
     el('div', { 'data-lf-view': 'sources' }, el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Source', 'Source = the channel on the Pest AI opportunity. Office = its source label, then Pest AI\u2019s office tag, then ZIP. No office = Unknown'),
         th('Leads', 'Pest AI opportunities counted as leads in the period (one lead per person per 30 days)'), th('Share', 'Share of all leads in the period'),
-        th('FieldRoutes source', 'Does this Pest AI source tie to a source in FieldRoutes? Shows the FieldRoutes source mapped to this channel; red / amber = nothing to tie to'), th('FR new sales', 'New sales FieldRoutes booked on this channel in the period (last touch)'), th('Contacts', 'The Pest AI contacts behind this row: phone, email and why each was put on this source and office'))),
+        th('FieldRoutes source', 'Does this Pest AI source tie to a source in FieldRoutes? Shows the FieldRoutes source mapped to this channel; red / amber = nothing to tie to'), th('Bookings', 'FieldRoutes accounts booked on this channel in the period (last touch): initial pending or serviced. Moves a little as pending accounts are serviced or cancel'), th('Contacts', 'The Pest AI contacts behind this row: phone, email and why each was put on this source and office'))),
       tb)),
     more));
   srcView = root.querySelector('[data-lf-view="sources"]'); setMode(_mode);

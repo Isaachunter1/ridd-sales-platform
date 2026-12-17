@@ -4785,3 +4785,6 @@ Label only; the view and its internal key are unchanged.
 
 ## 2026-12-17 — Lead flow toggle order and size
 Pipeline now sits left of Attribution, and both buttons are the same fixed width (88px) so the two boxes match.
+
+## 2026-12-17 — Lead flow: "FR new sales" renamed Bookings; ACV = Revenue ÷ Bookings
+Per Isaac: Bookings are FieldRoutes accounts whose initial is pending or serviced (the existing `booked()` rule, unchanged); Revenue is the contract value of those same bookings; ACV on the Pipeline table is Revenue ÷ Bookings, not annual recurring value. These can move slightly as pending accounts are serviced or cancel. Reverted the per-channel `acv` total I had added in marketing-lean.js; no figure changed.
