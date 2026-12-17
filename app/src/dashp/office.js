@@ -422,7 +422,8 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
       if (approved.length === nClean) S.prAppr = {}; else list.filter(payable).forEach(r => { S.prAppr[r.prof.id] = true; });
       mountApp(); }, false, !nClean),
     btn('Run payroll \u00b7 ' + approved.length + ' rep' + (approved.length === 1 ? '' : 's') + (nBkTicked ? ' + ' + nBkTicked + ' backend' : ''), run, true, !approved.length && !nBkTicked)]));
-  const th = (t, right) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (right ? 'text-right' : ''), style: { color: 'var(--text-subtle)' } }, t);
+  const th = (t, right, pr) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (right ? 'text-right' : ''), style: { color: 'var(--text-subtle)', paddingRight: pr || '0' } }, t);
+  const GAP = '36px';   // room left of the divider so it sits mid-way between Pending pay and the Eligible columns
   const repRow = (r) => {
     const id = r.prof.id, can = payable(r), on = can && !!S.prAppr[id], isOpen = !!S.prOpen[id];
     const lines = r.lines || [];
@@ -442,7 +443,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
       el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.prof._unlinked ? (r.prof._seller ? 'FieldRoutes #' + r.prof._seller : 'No seller in FieldRoutes') : (r.prof.rep_type === 'loyalty_rep' ? 'Loyalty' : 'Inside Sales'))),
       cellR(_pendOf(id).length ? fmt.int(_pendOf(id).length) : '\u2014', { color: 'var(--text-muted)' }),
       cellR(_rev(_pendOf(id)) ? m2(_rev(_pendOf(id))) : '\u2014', { color: 'var(--text-muted)' }),
-      cellR(r.pending ? m2(r.pending) : '\u2014', { color: 'var(--text-muted)' }),   // Pending pay (per Isaac, Dec 17 2026): the upfront commission building on accounts that are not payable this period but are waiting to be cleared
+      cellR(r.pending ? m2(r.pending) : '\u2014', { color: 'var(--text-muted)', paddingRight: GAP }),   // Pending pay (per Isaac, Dec 17 2026): the upfront commission building on accounts that are not payable this period but are waiting to be cleared
       vline('-11px'),
       cellR(fmt.int(r.stubN)),
       cellR(r.revenue ? m2(r.revenue) : '\u2014'),
@@ -514,7 +515,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1100px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
-        el('div', {}), th('Rep'), th('Pending accounts', 1), th('Pending revenue', 1), th('Pending pay', 1), vline('-10px'), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Sales pay', 1), th('Backend pay', 1), th('Status'), el('div', {})),
+        el('div', {}), th('Rep'), th('Pending accounts', 1), th('Pending revenue', 1), th('Pending pay', 1, GAP), vline('-10px'), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Sales pay', 1), th('Backend pay', 1), th('Status'), el('div', {})),
       ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 
