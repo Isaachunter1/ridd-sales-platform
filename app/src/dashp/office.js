@@ -175,7 +175,7 @@ function dashpOfficeListRun(S) {
             el('span', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, sub),
             el('div', { style: { marginTop: 'auto', paddingTop: '4px' } }, barOf(v, color, 'var(--border)'))))));
     })(),
-    (isCurrent && S.tab === 'run') ? dashpOfficePayRun(S, rows, period, label, open) : dashpTable(S, 'office-period', {
+    (isCurrent && S.tab === 'office' && !S.officeOnly) ? dashpOfficePayRun(S, rows, period, label, open) : dashpTable(S, 'office-period', {
       title: 'Office Staff · ' + label, rows, search, placeholder: 'Search name', defaultSort: { id: 'total', dir: 'desc' },
       filters: [['has', 'With pay activity', r => r.has], ['all', 'Everyone']], defaultFilter: 'has',
       onRow: open, empty: 'No office staff pay for ' + label + ' yet.',

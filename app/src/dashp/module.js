@@ -28,10 +28,12 @@ function dashpView() {
   const _canSales = typeof viewSales === 'function' && (isAdminRole(_r) || _aud || typeof VIEW_TAB_PERM === 'undefined' || !VIEW_TAB_PERM.sales || (typeof userCan === 'function' && userCan(VIEW_TAB_PERM.sales)));
   // Sales sub-tab retired (per Isaac, Nov 23): the same screen (log a sale, the sales list, the auditing queue) now
   // folds open at the foot of Office Staff. Auditors have no pay to look at, so they land straight on it.
-  const _tabs = _officeOnly ? [['office', 'Office Staff']] : [['tech', 'Technicians'], ['d2d', 'Sales Reps'], ['office', 'Office Staff'], ['run', 'Upfront'], ['backend', 'Backend']];   // Pay run + Backend sit in the same row (per Isaac, Dec 17 2026)
+  const _tabs = _officeOnly ? [['office', 'Office Staff']] : [['tech', 'Technicians'], ['d2d', 'Sales Reps'], ['office', 'Office Staff'], ['backend', 'Backend']];   // Pay run + Backend sit in the same row (per Isaac, Dec 17 2026)
   // Opens on the user's starred rep type (per Isaac, Dec 17 2026: "default to the favorite that each user has selected"): the same
   // star as the Sales dashboard (getFavWorld); no star keeps the first tab. Only sets the first landing, never overrides a pick.
   if (!S.tab && typeof getFavWorld === 'function') { const _f = { inside: 'office', d2d: 'd2d', techs: 'tech' }[getFavWorld()]; if (_f) S.tab = _f; }
+  if (S.tab === 'run') S.tab = 'office';   // the Upfront run IS the Office Staff view now (per Isaac, Dec 17 2026)
+  S.officeOnly = !!_officeOnly;
   if (!_tabs.some(([k]) => k === S.tab)) S.tab = _tabs[0][0];
   const salesSection = (open) => {
     if (!_canSales) return null;
@@ -95,7 +97,7 @@ function dashpView() {
   const body = S.tab === 'tech' ? dashpTechList(S) : S.tab === 'backend' ? dashpOfficeBackend(S) : _off ? dashpOfficeList(S) : dashpD2dList(S);
   return el('div', { class: 'flex flex-col gap-4' },
     addOnFirst,
-    (S.tab === 'office' || S.tab === 'run') ? payChecks() : null,   // Backend stands on its own: no Office Staff pay-checks card
+    S.tab === 'office' ? payChecks() : null,   // Backend stands on its own: no Office Staff pay-checks card
     el('div', { class: 'card p-3 flex items-center gap-3 flex-wrap' },
       dashpTabs(_tabs, S.tab, (v) => { S.tab = v; S.detail = null; mountApp(); }),
       dashpSelect('Year', S.year, years, (v) => { S.year = Number(v); S.techQuarter = null; mountApp(); }),
