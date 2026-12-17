@@ -956,6 +956,19 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           ...focusSuggest.filter(x => !m.focus.includes(x)).slice(0, 8).map(x => el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] border', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { m.focus.push(x); render(); } }, '+ ' + x)))),
         // Renamed from "Anything else" (per Isaac, Dec 4). Still the same saved note, so what was written there before shows here.
         el('div', {}, lab('Focus Area Specifics'), noteBox('_other', 'Contract Values, Multi Year Percentages, Quality Assurance, Tonality, etc.', 4)),
+        // The goals set at last year's annual review (per Isaac, Dec 17 2026: carry the annual review's goals onto the monthly cards).
+        // Tick one off here and it saves back onto the annual review.
+        (() => { const Y = Number(String(m.period || '').slice(0, 4)); if (!Y || typeof scorecardGoalsFor !== 'function') return null;
+          const G = scorecardGoalsFor(profile, String(Y - 1)); if (!G) return null;
+          const done = G.items.filter(g => g.done).length;
+          return el('div', { 'data-annual-goals-ro': '1' },
+            el('div', { class: 'flex items-baseline gap-2' }, lab(Y + ' goals \u00b7 from the annual review'), el('span', { class: 'ml-auto text-[11px] font-bold tabular-nums text-muted-' }, done + ' of ' + G.items.length + ' done')),
+            el('div', { class: 'flex flex-col gap-1.5' }, ...G.items.map((g, i) => el('div', { class: 'flex items-start gap-2' },
+              el('button', { type: 'button', disabled: canEdit ? null : true, 'aria-label': g.done ? 'Done' : 'Not done', title: canEdit ? (g.done ? 'Done \u2014 click to undo' : 'Click when they hit it') : (g.done ? 'Done' : 'Not done yet'),
+                style: { width: '20px', height: '20px', flexShrink: '0', border: '1.5px solid ' + (g.done ? '#16A34A' : 'var(--border-2)'), background: g.done ? '#16A34A' : 'transparent', color: '#fff', fontSize: '12px', fontWeight: '900', lineHeight: '1', borderRadius: '4px', cursor: canEdit ? 'pointer' : 'default' },
+                onclick: async () => { if (await scorecardToggleAnnualGoal(profile, String(Y - 1), i, !g.done)) render(); } }, g.done ? '\u2713' : ''),
+              el('div', { class: 'text-xs', style: { lineHeight: '1.4', textDecoration: g.done ? 'line-through' : 'none', opacity: g.done ? '.7' : '1' } }, g.t)))));
+        })(),
         el('div', {}, lab('Rep Goals'), noteBox('Rep Goals', 'Specific goals for the rep to hit before the next review\u2026', 3))];
       else if (S.ind) { const I = scorecardIndicators(profile.id, m.period) || { items: [], score: null, n: 0, loaded: false };
         const TONE = { green: '#3E5A3A', yellow: '#A9441F', red: '#DC2626' };

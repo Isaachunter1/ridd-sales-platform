@@ -307,6 +307,29 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
 // │ paragraphs in `notes`, the annual score at the time in `score_snapshot`.
 // └─────────────────────────────────────────────────────────────────────────
 const ANNUAL_NOTE_LABELS = ['Attended by', 'Areas to grow', 'Goals for next year', 'Other notes'];
+// ── Goals for next year, as a checklist (per Isaac, Dec 17 2026) ────────────────────────────────────────────────────────
+// The annual review's "Goals for next year" box is a list of goals, each with a checkbox. Saved in the same notes field
+// under the same heading, one goal per line: "[ ] goal" or "[x] goal" (a plain line from before this change is a goal not yet
+// done), so no table change. The monthly review's Overview step shows the same list for the year after the annual review
+// (scorecardGoalsFor), and ticking a box there saves it back onto the annual review (scorecardToggleAnnualGoal).
+function scorecardGoalsParse(txt) {
+  return String(txt || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const mm = /^\[( |x|X)\]\s*(.*)$/.exec(l); return mm ? { done: mm[1].toLowerCase() === 'x', t: mm[2].trim() } : { done: false, t: l.replace(/^[-\u2022*]\s+/, '') }; }).filter(g => g.t);
+}
+function scorecardGoalsCompose(items) { return (items || []).filter(g => String(g.t || '').trim()).map(g => '[' + (g.done ? 'x' : ' ') + '] ' + String(g.t).trim().replace(/\s*\n\s*/g, ' ')).join('\n'); }
+function _annualNoteLabels(profile) { const dept = scorecardDeptOf(profile); return [...((scorecardTplFor(getScorecardTemplate(dept), '2026-12') || {}).metrics || []).map(x => x.label), ...ANNUAL_NOTE_LABELS]; }
+// The goals set at the annual review of `annualYear` for this rep → { meeting, items } | null.
+function scorecardGoalsFor(profile, annualYear) {
+  const ann = annualReviewFor(profile.id, annualYear); if (!ann) return null;
+  const items = scorecardGoalsParse(_mtgNotesParse(ann.notes, _annualNoteLabels(profile))['Goals for next year']);
+  return items.length ? { meeting: ann, items } : null;
+}
+async function scorecardToggleAnnualGoal(profile, annualYear, idx, done) {
+  const ann = annualReviewFor(profile.id, annualYear); if (!ann) return false;
+  const labels = _annualNoteLabels(profile), N = _mtgNotesParse(ann.notes, labels), items = scorecardGoalsParse(N['Goals for next year']);
+  if (!items[idx]) return false; items[idx].done = !!done; N['Goals for next year'] = scorecardGoalsCompose(items);
+  const next = Object.assign({}, ann, { notes: _mtgNotesCompose(Object.assign({ _other: '' }, N), labels) });
+  return await saveScorecardMeeting(next);
+}
 function annualReviewFor(profileId, year) { return (typeof _mtgAll === 'function' ? _mtgAll() : []).find(m => m.profile_id === profileId && m.kind === 'annual' && String(m.period) === String(year)) || null; }
 function scorecardRowSections(r, aud) { const d = r.data || {}, tpl = scorecardTplFor(getScorecardTemplate(r.dept || 'inside_sales'), r.period), out = {}, mt = d.metrics || {};
     for (const m of (tpl.metrics || [])) { let score = null, rate = null; const b = d.breakdown ? d.breakdown[m.id] : null;
@@ -487,6 +510,7 @@ function openAnnualReviewModal(profile, year, canEdit) {
   const m = existing ? JSON.parse(JSON.stringify(existing)) : { profile_id: profile.id, dept, period: String(year), kind: 'annual', meeting_date: todayIso, lead_id: me.id || null, lead_name: me.full_name || '', notes: '', wins: '', focus: [], action_items: [] };
   const secLabels = ((scorecardTplFor(getScorecardTemplate(dept), year + '-12') || {}).metrics || []).map(x => x.label), NOTE_LABELS = [...secLabels, ...ANNUAL_NOTE_LABELS];
   const N = _mtgNotesParse(m.notes, NOTE_LABELS);
+  const GI = scorecardGoalsParse(N['Goals for next year']), syncGoals = () => { N['Goals for next year'] = scorecardGoalsCompose(GI); };   // the goal checklist; N keeps the saved text up to date
   if (!existing && !N['Attended by']) N['Attended by'] = [...new Set([...leads, me.full_name].filter(Boolean))].join(', ');
   const muted = { color: 'var(--text-muted)' };
   const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1', style: muted }, t);
@@ -553,7 +577,18 @@ function openAnnualReviewModal(profile, year, canEdit) {
           el('input', { id: 'annual-who', type: 'text', value: N['Attended by'] || '', disabled: canEdit ? null : true, placeholder: 'Team lead, CMO…', class: 'flex-1 rounded-lg border px-2 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', minWidth: '180px' }, oninput: (e) => { N['Attended by'] = e.target.value; } })),
         el('div', {}, lab('Strengths this year'), area(() => m.wins, (v) => { m.wins = v; }, 'What they did well across the year…')),
         el('div', {}, lab('Areas to grow'), area(() => N['Areas to grow'], (v) => { N['Areas to grow'] = v; }, 'Where the monthly scores and audits say they need to improve…')),
-        el('div', {}, lab('Goals for next year'), area(() => N['Goals for next year'], (v) => { N['Goals for next year'] = v; }, 'Specific, checkable goals for the year ahead…')),
+        // A checklist (per Isaac, Dec 17 2026): the lead adds each goal, ticks it off as the year goes; the same list shows on the
+        // rep's monthly review cards.
+        el('div', { 'data-annual-goals': '1' }, lab('Goals for next year'),
+          el('div', { class: 'flex flex-col gap-1.5' }, ...GI.map((g, i) => el('div', { class: 'flex items-center gap-2' },
+            el('button', { type: 'button', disabled: canEdit ? null : true, 'aria-label': g.done ? 'Done' : 'Not done', title: g.done ? 'Done' : 'Not done yet',
+              style: { width: '20px', height: '20px', flexShrink: '0', border: '1.5px solid ' + (g.done ? '#16A34A' : 'var(--border-2)'), background: g.done ? '#16A34A' : 'transparent', color: '#fff', fontSize: '12px', fontWeight: '900', lineHeight: '1', borderRadius: '4px', cursor: canEdit ? 'pointer' : 'default' },
+              onclick: () => { g.done = !g.done; syncGoals(); render(); } }, g.done ? '\u2713' : ''),
+            el('input', { type: 'text', value: g.t, readonly: canEdit ? null : true, placeholder: 'A specific, checkable goal\u2026', class: 'flex-1 rounded-lg border px-2 py-1 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', textDecoration: g.done ? 'line-through' : 'none', opacity: g.done ? '.7' : '1' },
+              oninput: (e) => { g.t = e.target.value; syncGoals(); } }),
+            canEdit ? el('button', { type: 'button', 'aria-label': 'Remove goal', title: 'Remove goal', style: Object.assign({ fontSize: '16px', lineHeight: '1' }, muted), onclick: () => { GI.splice(i, 1); syncGoals(); render(); } }, '\u00d7') : null)),
+            canEdit ? el('button', { type: 'button', class: 'self-start rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: () => { GI.push({ done: false, t: '' }); render(); const ins = modal.querySelectorAll('[data-annual-goals] input'); if (ins.length) ins[ins.length - 1].focus(); } }, '+ Add goal') : null,
+            !canEdit && !GI.length ? el('div', { class: 'text-xs italic', style: muted }, 'No goals set yet.') : null)),
         el('div', {}, lab('Other notes'), area(() => N['Other notes'], (v) => { N['Other notes'] = v; }, 'Anything else from the meeting…', 2))),
       el('div', { class: 'flex items-center gap-2 flex-wrap' },
         canEdit ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
