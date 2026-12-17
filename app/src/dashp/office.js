@@ -403,21 +403,29 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     const G = [['fix', 'Needs a fix', '#FBDCCF', '#7A2E12', 'Commission is $0 \u00b7 check the add-ons and who they are credited to'], ['below', 'Below minimums', '#F4EBC2', '#5C4A00', 'half upfront \u00b7 backend pays in full'],
       ['comm', 'Commissionable', '#E3EBDF', '#2E4A2B', ''], ['renewal', 'Renewals', '#E3EBDF', '#2E4A2B', 'flat rate'], ['onetime', 'One-time', 'var(--card)', 'var(--text)', 'half rate \u00b7 no backend']];
     const buckets = {}; lines.forEach(l => { const x = byId.get(l.sale_id), k = groupOf(l, x); (buckets[k] = buckets[k] || []).push({ l, x }); });
-    const AG2 = '88px minmax(0,1fr) 120px 150px';
-    const acct = ({ l, x }) => {
-      const ao = addons(x), need = x && typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4;
-      const sub = [ao.length ? '+ ' + ao.join(', ') : 'no add-ons', 'sold ' + dt(l.sold_date || (x && x.sold_date)), x && x.crm_serviced_at ? 'serviced ' + dt(x.crm_serviced_at) : 'not serviced yet',
-        x && x.crm_paid_invoices != null ? (Number(x.crm_paid_invoices) || 0) + ' of ' + need + ' paid invoices' : null].filter(Boolean).join(' \u00b7 ');
-      return el('div', { style: { display: 'grid', gridTemplateColumns: AG2, gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
-        el('div', { style: Object.assign({ fontSize: '12px' }, MONO) }, String(l.customer_number || '\u2014')),
-        el('div', { style: { minWidth: '0' } },
-          el('div', { style: { fontSize: '13px' } },
-            el('button', { class: 'text-left font-semibold', style: { overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (x && typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true }); } }, l.customer || '\u2014'),
-            el('span', { style: { color: 'var(--text-muted)' } }, ' \u00b7 ' + ((pkg(x) !== '\u2014' ? pkg(x) : (l.contract || 'Sale')) + (l.months ? ' \u00b7 ' + l.months + ' mo' : '')))),
-          el('div', { style: { fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', overflowWrap: 'anywhere' } }, sub)),
-        el('div', { class: 'text-right' }, el('div', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '14px' }, MONO) }, m2(l.amount)), el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '10px', color: 'var(--text-subtle)' }, MONO) }, 'on ' + m2(l.revenue))),
-        el('div', {}, typeof statusSelect === 'function' && x ? statusSelect(x.id) : null));
+    // One line per account (per Isaac, Dec 17 2026, "option B"): Cust ID, Package, Contract length, Source, Initial, Monthly, ACV, Sold, Service, Status,
+    // with a thin line between each column. IDs only, no customer names. Cust ID opens the commission breakdown.
+    const OL = '76px minmax(110px,1.4fr) 58px minmax(80px,1fr) 78px 78px 88px 64px 72px 150px';
+    const srcName = (x) => { const so = x && x.source_id ? (state.sources || []).find(o => o.id === x.source_id) : null; return so ? String(so.name || '') : ''; };
+    const olCell = (child, o) => el('div', { class: o && o.r ? 'text-right' : '', style: Object.assign({ minWidth: '0', borderLeft: '1px solid var(--border)', paddingLeft: '8px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: o && o.r ? 'flex-end' : 'flex-start', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, o && o.mono ? MONO : {}) }, child);
+    const oneLine = (x, l, why) => {
+      const sx = x || {}, mo = Number(sx.contract_months || (l && l.months)) || 0;
+      const cur = (v) => (v == null || v === '' ? '\u2014' : m2(v));
+      return el('div', { title: why || '', style: { display: 'grid', gridTemplateColumns: OL, gap: '8px', padding: '8px 0 8px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
+        el('button', { class: 'text-left font-semibold', style: Object.assign({ fontSize: '12px', color: 'var(--text)' }, MONO), title: 'Open the commission breakdown', onclick: () => { if (x && typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true }); } }, String((l && l.customer_number) || sx.customer_number || '\u2014')),
+        olCell(x ? (pkg(x) !== '\u2014' ? pkg(x) : ((l && l.contract) || 'Sale')) : ((l && l.contract) || 'Sale')),
+        olCell(mo ? mo + ' mo' : '\u2014', { r: true, mono: true }),
+        olCell(srcName(sx) || '\u2014'),
+        olCell(cur(sx.initial_amount), { r: true, mono: true }),
+        olCell(cur(sx.monthly_amount), { r: true, mono: true }),
+        olCell(cur(sx.revenue_amount != null ? sx.revenue_amount : (l && l.revenue)), { r: true, mono: true }),
+        olCell(dt((l && l.sold_date) || sx.sold_date), { r: true }),
+        olCell(sx.crm_serviced_at ? dt(sx.crm_serviced_at) : '\u2014', { r: true }),
+        olCell(typeof statusSelect === 'function' && x ? statusSelect(x.id) : null));
     };
+    const olHead = el('div', { style: { display: 'grid', gridTemplateColumns: OL, gap: '8px', padding: '10px 0 6px 16px' } },
+      ...[['Cust ID'], ['Package'], ['Contract', 1], ['Source'], ['Initial', 1], ['Monthly', 1], ['ACV', 1], ['Sold', 1], ['Service', 1], ['Status']].map(([t, rr], ix) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (rr ? 'text-right' : ''), style: { color: 'var(--text-subtle)', paddingLeft: ix ? '8px' : '0' } }, t)));
+    const acct = ({ l, x }) => oneLine(x, l);
     const sections = G.filter(g => (buckets[g[0]] || []).length).flatMap(g => { const L = buckets[g[0]], tot = L.reduce((a, o) => a + (Number(o.l.amount) || 0), 0);
       return [el('div', { class: 'flex items-center gap-2', style: { padding: '12px 0 6px' } }, el('span', { class: 'font-semibold', style: { fontSize: '13px' } }, g[1]), chip(String(L.length), g[2], g[3]),
         el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, g[4]), el('span', { class: 'font-bold tabular-nums', style: Object.assign({ fontSize: '13px' }, MONO) }, m2(tot))), ...L.map(acct)]; });
@@ -426,18 +434,10 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     const heldWhy = (x) => (x.audit_status === 'pending' ? 'Serviced, waiting on a paid initial of $39+' : (DASHP_REASON[x.audit_status] || x.audit_status || ''));
     const heldRows = myHeld.length ? [el('div', { class: 'flex items-center gap-2', style: { padding: '12px 0 6px' } }, el('span', { class: 'font-semibold', style: { fontSize: '13px' } }, 'Held \u00b7 needs audit'), chip(String(myHeld.length), '#FBDCCF', '#7A2E12'),
         el('span', { class: 'flex-1 text-[11px]', style: { color: 'var(--text-muted)' } }, 'not in the run until fixed \u2014 change the status when it is sorted')),
-      ...myHeld.map(x => el('div', { style: { display: 'grid', gridTemplateColumns: AG2, gap: '12px', padding: '10px 0 10px 16px', borderTop: '1px solid var(--border)', alignItems: 'center' } },
-        el('div', { style: Object.assign({ fontSize: '12px' }, MONO) }, String(x.customer_number || '\u2014')),
-        el('div', { style: { minWidth: '0' } },
-          el('div', { style: { fontSize: '13px' } },
-            el('button', { class: 'text-left font-semibold', style: { overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true }); } }, x.customer_name || '\u2014'),
-            el('span', { style: { color: 'var(--text-muted)' } }, ' \u00b7 ' + (pkg(x) !== '\u2014' ? pkg(x) : 'Sale') + (x.contract_months ? ' \u00b7 ' + x.contract_months + ' mo' : ''))),
-          el('div', { style: { fontSize: '11px', color: '#7A2E12', marginTop: '2px' } }, heldWhy(x) + ' \u00b7 sold ' + dt(x.sold_date))),
-        el('div', {}),
-        el('div', {}, typeof statusSelect === 'function' ? statusSelect(x.id) : null)))] : [];
+      ...myHeld.map(x => oneLine(x, null, heldWhy(x) + ' \u00b7 sold ' + dt(x.sold_date)))] : [];
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
-      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
-        ...(sections.length || heldRows.length ? [...sections, ...heldRows] : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
+      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '960px' } },
+        ...(sections.length || heldRows.length ? [olHead, ...sections, ...heldRows] : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
       el('div', { class: 'flex justify-end', style: { paddingTop: '10px' } }, btn('Open full pay stub \u2192', () => open(r), false)));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };

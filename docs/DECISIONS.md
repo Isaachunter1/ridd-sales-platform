@@ -4538,3 +4538,7 @@ The 'Pays now' / 'Paid' poster in `dashp/office.js` used a stock green (#15803D)
 
 ## 2026-12-17 — Pay run: Below minimums pay column dropped
 Upfront table order is now Pending accounts, Eligible accounts, Pending revenue, Eligible revenue, Sales pay, Pending backend. Display only; below-minimum accounts are still paid inside Sales pay as before.
+
+
+## 2026-12-17 — Pay run: account rows are one line each (option B)
+Expanded rep in the Upfront table (`dashp/office.js`): each account is one row with a thin line between columns — Cust ID, Package, Contract, Source, Initial, Monthly, ACV, Sold, Service, Status (existing status dropdown). Cust ID opens the commission breakdown; per-account pay no longer shown on the row (group subtotals remain). Customer names dropped (IDs only). Held accounts use the same row. Display only.
