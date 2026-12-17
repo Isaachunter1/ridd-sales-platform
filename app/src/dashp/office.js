@@ -306,6 +306,27 @@ function dashpOfficeAcctTable(S, key, list, opts) {
 }
 const DASHP_REASON = { pending: 'Waiting on a paid initial of $39+', nsf: 'Card declined (NSF)', re_audit: 'Sent back for re-audit', not_payable: 'Priced below loyalty or no signed contract', cancelled: 'Cancelled', reschedule: 'Parked for reschedule' };
 
+// Backend accounts decided (locked or charged back) before this run's cut-off — the same set the Backend tab shows as "this run".
+function dashpOfficeBackendDecided() {
+  const today = new Date();
+  const monthly = typeof backendIsMonthly === 'function' && typeof BACKEND_MONTHLY_FIRST_RUN !== 'undefined' && today.toISOString().slice(0, 10) >= BACKEND_MONTHLY_FIRST_RUN;
+  const bm = monthly ? backendRunMonth(today) : null;
+  const activeIds = new Set((state.allProfiles || []).filter(dashpOfficeIsRep).map(p => p.id));
+  return (state.allSales || []).filter(x => x.rep_id && activeIds.has(x.rep_id) && (x.queue_type || 'office') === 'office' && String(x.sold_date || '') >= SALES_FEED_START
+    && !(typeof isNonCommSale === 'function' && isNonCommSale(x)) && x.audit_status !== 'pending' && !!x.payroll_processed_at && !x.backend_payroll_processed_at
+    && (x.lock_status === 'lock' || x.lock_status === 'chargeback') && (!monthly || String(x.audit_2_at || '').slice(0, 10) < bm.end));
+}
+// One payroll run for whatever is ticked (per Isaac, Dec 17 2026): ticked upfront reps and ticked backend reps go through the SAME
+// review screen (openPayrollRun with includeBackend) so they are confirmed and processed together. Only upfront ticked keeps the
+// existing direct processPayroll path; only backend ticked is the backend-only run.
+function dashpOfficeRunTicked(S, upfrontSales, period) {
+  const bk = S.bkAppr || {};
+  const backend = dashpOfficeBackendDecided().filter(x => bk[x.rep_id]);
+  S.prAppr = {}; S.bkAppr = {};
+  if (backend.length) { openPayrollRun(upfrontSales || [], { backend, includeBackend: true }); return; }
+  if ((upfrontSales || []).length) processPayroll(upfrontSales, period);
+}
+
 // The pay run (per Isaac, Dec 17 2026: "lets do revhawk style"): the current period as a run, not a summary. One row per rep
 // that expands to the accounts behind the number (FieldRoutes IDs only), a tick to approve each rep, Approve all, and Run
 // payroll at the top right that pays only the approved reps. Run payroll is the SAME processPayroll the live stub's button
@@ -320,15 +341,15 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   const payable = (r) => !!isCurrent && !r.prof._unlinked && r.stubN > 0;
   const approved = list.filter(r => payable(r) && S.prAppr[r.prof.id]);
   const approvedTotal = approved.reduce((a, r) => a + (r.total || 0), 0);
+  const nBkTicked = Object.keys(S.bkAppr || {}).filter(k => S.bkAppr[k]).length;   // reps ticked on the Pending backend tab ride along in this run
   const nClean = list.filter(payable).length;
   const chip = (txt, bg, fg) => el('span', { class: 'font-semibold whitespace-nowrap', style: { display: 'inline-block', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', background: bg, color: fg } }, txt);
   const GRID = '34px minmax(150px,1.5fr) repeat(7, minmax(76px,1fr)) 1.1fr 28px';
   const cellR = (t, extra) => el('div', { class: 'tabular-nums text-right', style: Object.assign({}, MONO, extra || {}) }, t);
   const run = () => {
     const sales = approved.flatMap(r => r.readySales || []);
-    if (!sales.length) return;
-    S.prAppr = {};
-    processPayroll(sales, period);
+    if (!sales.length && !nBkTicked) return;
+    dashpOfficeRunTicked(S, sales, period);
   };
   const btn = (txt, fn, primary, off) => el('button', { class: 'font-semibold', disabled: !!off, onclick: off ? null : fn,
     style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: primary ? '0' : '1px solid var(--border-2)', background: primary ? 'var(--accent)' : 'var(--card)', color: primary ? '#1D1D1B' : 'var(--text)', opacity: off ? '.45' : '1', cursor: off ? 'default' : 'pointer' } }, txt);
@@ -346,7 +367,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     btn(approved.length === nClean && nClean ? 'Clear approvals' : 'Approve all (' + nClean + ')', () => {
       if (approved.length === nClean) S.prAppr = {}; else list.filter(payable).forEach(r => { S.prAppr[r.prof.id] = true; });
       mountApp(); }, false, !nClean),
-    btn('Run payroll \u00b7 ' + approved.length + ' rep' + (approved.length === 1 ? '' : 's'), run, true, !approved.length)]));
+    btn('Run payroll \u00b7 ' + approved.length + ' rep' + (approved.length === 1 ? '' : 's') + (nBkTicked ? ' + ' + nBkTicked + ' backend' : ''), run, true, !approved.length && !nBkTicked)]));
   const th = (t, right) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold ' + (right ? 'text-right' : ''), style: { color: 'var(--text-subtle)' } }, t);
   const repRow = (r) => {
     const id = r.prof.id, can = payable(r), on = can && !!S.prAppr[id], isOpen = !!S.prOpen[id];
@@ -465,7 +486,7 @@ function dashpOfficeList(S) { return dashpOfficeListRun(S); }
 // backend payroll" opens the existing payroll run screen (review, then confirm) with just the decided accounts. Nothing here
 // decides a lock or changes an amount. Chargebacks only ever settle here, never in the upfront pay run.
 function dashpOfficeBackend(S) {
-  S.bkOpen = S.bkOpen || {};
+  S.bkOpen = S.bkOpen || {}; S.bkAppr = S.bkAppr || {};
   const today = new Date();
   const m2 = (v) => (Number(v) < 0 ? '\u2212$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
@@ -499,14 +520,23 @@ function dashpOfficeBackend(S) {
   const dt = (v) => { const d = String(v || '').slice(0, 10); if (d.length < 10) return '\u2014'; const t = new Date(d + 'T00:00:00'); return isNaN(t) ? '\u2014' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
   const pkg = (x) => { const n = x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : ''); return (n && n !== '\u2014' ? n : (typeof contractTypeLabelForSale === 'function' ? contractTypeLabelForSale(x) : 'Sale')); };
   const need = (x) => (typeof backendLockInvoicesFor === 'function' ? backendLockInvoicesFor(x) : 4);
-  const canRun = thisRun.length > 0;
-  const runBtn = el('button', { class: 'font-semibold', disabled: !canRun, onclick: canRun ? () => openPayrollRun([], { backend: thisRun, includeBackend: true }) : null,
-    style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: '0', background: 'var(--accent)', color: '#1D1D1B', opacity: canRun ? '1' : '.45', cursor: canRun ? 'pointer' : 'default' } }, 'Run backend payroll \u00b7 ' + fmt.int(thisRun.length) + ' account' + (thisRun.length === 1 ? '' : 's'));
+  const tickable = (r) => r.run.length > 0;
+  const ticked = reps.filter(r => tickable(r) && S.bkAppr[r.id]);
+  const nTickable = reps.filter(tickable).length;
+  const tickedSales = ticked.flatMap(r => r.run);
+  const upIds = Object.keys(S.prAppr || {}).filter(k => S.prAppr[k]);   // upfront reps ticked on the Upfront tab ride along
+  const canRun = tickedSales.length > 0;
+  const curPeriod = () => { const yr = today.getFullYear(); return getPayPeriods(yr).find(q => q.id === currentPayPeriodId(yr)) || getPayPeriods(yr)[0]; };
+  const upfrontTicked = () => (state.allProfiles || []).filter(pp => upIds.includes(pp.id)).flatMap(pp => { try { return dashpOfficeFigures(pp, today.getFullYear(), curPeriod(), true).readySales || []; } catch (e) { return []; } });
+  const runBtn = el('button', { class: 'font-semibold', disabled: !canRun, onclick: canRun ? () => dashpOfficeRunTicked(S, upfrontTicked(), curPeriod()) : null,
+    style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: '0', background: 'var(--accent)', color: '#1D1D1B', opacity: canRun ? '1' : '.45', cursor: canRun ? 'pointer' : 'default' } }, 'Run backend payroll \u00b7 ' + fmt.int(ticked.length) + ' rep' + (ticked.length === 1 ? '' : 's') + (upIds.length ? ' + ' + upIds.length + ' upfront' : ''));
   const head = el('div', { class: 'flex items-center gap-3 flex-wrap' },
     el('div', { class: 'flex-1', style: { minWidth: '200px' } },
       el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, monthly ? 'Backend \u00b7 monthly' : 'Backend \u00b7 quarterly until Jan 1 2027'),
       el('div', { class: 'font-black', style: { fontSize: '22px' } }, monthly ? bm.label + ' run' : 'Decided accounts waiting on the run'),
       nextRun.length ? el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, fmt.int(nextRun.length) + ' locked this month wait for next month') : null),
+    el('button', { class: 'font-semibold', disabled: !nTickable, onclick: nTickable ? () => { if (ticked.length === nTickable) S.bkAppr = {}; else reps.filter(tickable).forEach(r => { S.bkAppr[r.id] = true; }); mountApp(); } : null,
+      style: { borderRadius: '8px', padding: '9px 16px', fontSize: '13px', border: '1px solid var(--border-2)', background: 'var(--card)', color: 'var(--text)', opacity: nTickable ? '1' : '.45', cursor: nTickable ? 'pointer' : 'default' } }, ticked.length === nTickable && nTickable ? 'Clear approvals' : 'Approve all (' + nTickable + ')'),
     runBtn);
   const tile = (label, value, sub, color) => el('div', { class: 'card', style: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' } },
     el('span', { class: 'uppercase', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: 'var(--text-muted)' }, MONO) }, label),
@@ -517,7 +547,7 @@ function dashpOfficeBackend(S) {
     tile('Chargebacks (est.)', m2(-sum('cb')), fmt.int(reps.reduce((a, r) => a + r.nCb, 0)) + ' cancelled before locking', sum('cb') ? '#9A3A15' : null),
     tile('Building toward lock', m2(sum('buildAmt')), fmt.int(building.length) + ' accounts still earning paid invoices'),
     tile('With a balance', fmt.int(nStuck), 'building accounts with an open balance', nStuck ? '#9A3A15' : null));
-  const GRID = 'minmax(150px,1.5fr) 1fr 1fr 1fr 1fr 1.1fr 28px';
+  const GRID = '34px minmax(150px,1.5fr) 1fr 1fr 1fr 1fr 1.1fr 28px';
   const AG = '84px minmax(130px,1.2fr) minmax(120px,1.1fr) 62px 90px 90px minmax(150px,1fr) 130px';
   const acctRow = (x, kind) => {
     const n = Number(x.crm_paid_invoices) || 0, nd = need(x), b = bal(x);
@@ -536,7 +566,11 @@ function dashpOfficeBackend(S) {
   };
   const repBlock = (r) => {
     const isOpen = !!S.bkOpen[r.id];
-    const top = el('div', { class: 'cursor-pointer', onclick: () => { S.bkOpen[r.id] = !isOpen; mountApp(); }, style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', alignItems: 'center', padding: '11px 14px' } },
+    const can = tickable(r), on = can && !!S.bkAppr[r.id];
+    const box = el('button', { 'aria-label': 'Approve ' + r.name, disabled: !can, onclick: (e) => { e.stopPropagation(); if (can) { S.bkAppr[r.id] = !S.bkAppr[r.id]; mountApp(); } },
+      style: { width: '22px', height: '22px', borderRadius: '6px', border: '2px solid ' + (can ? (on ? 'var(--accent)' : 'var(--text-subtle)') : 'var(--border)'), background: on ? 'var(--accent)' : 'transparent', color: '#1D1D1B', fontSize: '13px', lineHeight: '1', padding: '0', cursor: can ? 'pointer' : 'default' } }, on ? '\u2713' : '');
+    const top = el('div', { class: 'cursor-pointer', onclick: () => { S.bkOpen[r.id] = !isOpen; mountApp(); }, style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', alignItems: 'center', padding: '11px 14px', background: on ? 'rgba(95,108,91,.10)' : 'transparent' } },
+      box,
       el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.team)),
       cellR(m2(r.pays), { fontWeight: '700' }), cellR(r.cb ? m2(-r.cb) : '\u2014', { color: r.cb ? '#9A3A15' : 'var(--text-subtle)' }),
       cellR(m2(r.buildAmt), { color: 'var(--text-muted)' }), cellR(fmt.int(r.build.length), { color: 'var(--text-muted)' }),
@@ -565,9 +599,9 @@ function dashpOfficeBackend(S) {
   };
   // Backend is the "Pending backend" tab under Office Staff (per Isaac, Dec 17 2026); settled accounts live in Sales history.
   return el('div', { class: 'flex flex-col gap-3' }, head, tiles,
-    el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '760px' } },
+    el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '800px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
-        th('Rep'), th('Pays this run', 1), th('Chargebacks', 1), th('Building', 1), th('Accounts', 1), th('Status'), el('div', {})),
+        el('div', {}), th('Rep'), th('Pays this run', 1), th('Chargebacks', 1), th('Building', 1), th('Accounts', 1), th('Status'), el('div', {})),
       ...(reps.length ? reps.map(repBlock) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No accounts waiting on the backend.')])))));
 }
 

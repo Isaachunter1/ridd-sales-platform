@@ -4522,3 +4522,7 @@ Upfront table in `app/src/dashp/office.js` now reads: Pending accounts (was Held
 
 ## 2026-12-17 — Pay run: Eligible backend dropped, Pending backend redefined
 Eligible backend column removed. Pending backend (Upfront table, `office.js`) is now the backend (`getBackendAmount`) of the accounts in this payroll run — what moves to the Pending backend tab once payroll runs, assuming every account becomes commissionable. Previously it showed backend on accounts already waiting on the lock. Display only.
+
+
+## 2026-12-17 — Pending backend tab: tick reps, one combined payroll run
+Pending backend tab (`dashpOfficeBackend`) gets a tick per rep + Approve all, like Upfront. Run backend payroll now runs only the ticked reps. Combining: ticks on both tabs persist (`S.prAppr`, `S.bkAppr`); whichever Run button is pressed sends the ticked upfront accounts and the ticked backend accounts through the existing `openPayrollRun(rows, { backend, includeBackend })` review screen together. Only-upfront ticked still uses `processPayroll` directly. No rate, rule or amount changed.
