@@ -467,9 +467,9 @@ function openMySettingsModal() {
     el('div', { class: 'flex items-center gap-2' }, slackId, slackBtn));   // (how-to caption dropped per Isaac, Nov 7 — the input's placeholder + title carry it)
 
   // ── Change password — same policy + live checklist as the reset screen. ──
-  const pwCur = el('input', { type: 'password', placeholder: 'Current password', autocomplete: 'current-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });   // the old password comes first (per Isaac, Dec 17 2026)
-  const pw1 = el('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
-  const pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
+  const pwCur = el('input', { type: 'password', placeholder: 'Current password', autocomplete: 'current-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });   // the old password comes first (per Isaac, Dec 17 2026)
+  const pw1 = el('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });
+  const pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });
   const policyList = el('div', { class: 'flex flex-col gap-1 text-[11px]' },
     ...PASSWORD_POLICY.map(r => el('div', { 'data-req': r.label, style: { color: 'var(--text-subtle)', transition: 'color .15s' } }, '○ ' + r.label)));
   pw1.addEventListener('input', () => {
@@ -553,7 +553,7 @@ function openMySettingsModal() {
       // (Time zone option removed — per Isaac, Dec 17 2026: always automatic from the device's location.)
       // (Slack notifications are no longer a user option — per Isaac, Dec 17 2026: mandatory for reps, and admins decide who gets Slacks.)
       // Goals (per Isaac, Oct 16): anyone with a player card sets their own annual goal here.
-      (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, secLabel('Goals'), myGoalCard(true)) : null,
+      (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, myGoalCard(true)) : null,
       el('div', { class: 'flex flex-col gap-2' },
         secLabel('Change Password'),
         pwCur, pw1, pw2, policyList, pwBtn),

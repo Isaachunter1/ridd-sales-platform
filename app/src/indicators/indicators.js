@@ -239,10 +239,10 @@ function myGoalCard(compact) {
   const cy = new Date().getFullYear(), host = el('div', { class: 'flex flex-col gap-2.5' });
   const draw = () => {
     const gy = Number(state._goalYear) || cy;
-    const sel = el('select', { 'aria-label': 'Goal year', class: 'rounded-lg border px-2.5 py-1 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: '30px', boxSizing: 'border-box' },
+    const sel = el('select', { 'aria-label': 'Goal year', class: 'rounded-lg border px-2.5 py-1 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: compact ? '34px' : '30px', boxSizing: 'border-box' },
       onchange: (e) => { state._goalYear = Number(e.target.value) || cy; draw(); } },
       ...[-3, -2, -1, 0, 1, 2, 3].map(d => el('option', { value: String(cy + d), selected: cy + d === gy }, String(cy + d) + (d === 0 ? ' (this year)' : ''))));
-    host.replaceChildren(el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Year'), sel), _myGoalBuild(compact, gy));
+    host.replaceChildren(el('div', { class: 'flex items-center ' + (compact ? 'justify-between' : 'gap-2') }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, compact ? 'Goals' : 'Year'), sel), _myGoalBuild(compact, gy));   // compact (My Settings): the year picker sits on the Goals title row
   };
   draw();
   return compact ? host : el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), host);
@@ -313,7 +313,7 @@ function _myGoalBuild(compact, gy) {
     // My Settings (compact): the dates are ordinary single-border fields like the goal and password boxes, label above
     // (per Isaac, Dec 17 2026: the box-in-a-box read wrong next to the other fields).
     compact ? el('div', { class: 'flex items-start gap-2' },
-      ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'rounded-lg border px-2.5 py-1 text-[12px] w-full'; d.style.cssText = 'border-color: var(--border-2); background: var(--card); color: var(--text); min-width: 0; width: 100%';
+      ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'rounded-lg border px-2.5 py-1 text-[12px] w-full'; d.style.cssText = 'border-color: var(--border-2); background: var(--card); color: var(--text); min-width: 0; width: 100%; height: 34px; box-sizing: border-box';
         return el('label', { class: 'flex flex-col gap-1 flex-1', style: { minWidth: '0' }, title: t }, lab(t), d); })) :
     el('div', { class: 'flex items-center gap-2' },
       ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'text-[12px] bg-transparent border-0 outline-none p-0 w-full'; d.style.cssText = 'color: var(--text); min-width: 0; width: 100%';

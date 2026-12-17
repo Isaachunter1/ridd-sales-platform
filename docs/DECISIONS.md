@@ -4725,3 +4725,6 @@ Per Isaac. Change Password now asks for the current password and checks it with 
 
 ## 2026-12-17 — Time zone is always automatic
 Per Isaac. The Time Zone picker is gone from My Settings. `userTzPref()` now reads the device's own zone (Intl) and maps it to the five US zones the app's clocks use (Eastern, Central, Mountain, Arizona, Pacific); anything unrecognised falls back to the old role default. Any value saved earlier in the browser is ignored. No migration.
+
+## 2026-12-17 — My Settings: one box size, year on the Goals row
+Per Isaac. The goal year picker moved onto the Goals title row (the separate Year line is gone) and the goal box, Save, both date boxes, the year picker and the three password boxes are all 34px tall. Display only.
