@@ -668,9 +668,74 @@ const OFFICE_COMPS = [
     prizes: [['Days 1–5', '25,000 RC a day'], ['Days 6–10', '50,000 RC a day']], max: 375 },
 ];
 const OFFICE_COMP_ANNUAL = {
-  is: { n: 'GOLDEN PHONE', color: '#B8922E', blurb: 'Every Inside Sales rep who reaches the revenue minimum for the year, on new revenue sold.', rules: ['Every Inside Sales rep who reaches $750,000 in new revenue for the year earns it.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
-  loy: { n: 'LOYALTY ROYALTY', color: '#5B3F9E', blurb: 'Every Loyalty rep who reaches the saved ARR minimum for the year, on annual recurring revenue saved.', rules: ['Every Loyalty rep who reaches $1,200,000 in saved ARR for the year earns it.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+  is: { n: 'GOLDEN PHONE', color: '#B8922E', top: '$300 a month', line: '$300 a month for 12 months', blurb: 'Every Inside Sales rep who reaches the revenue minimum for the year, on new revenue sold.', rules: ['Every Inside Sales rep who reaches $750,000 in new revenue for the year earns it.', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
+  loy: { n: 'LOYALTY ROYALTY', color: '#5B3F9E', top: '$300 a month', line: '$300 a month for 12 months', blurb: 'Every Loyalty rep who reaches the saved ARR minimum for the year, on annual recurring revenue saved.', rules: ['Every Loyalty rep who reaches $1,200,000 in saved ARR for the year earns it.', 'Counts loyalty resign revenue plus saved ARR (a saved customer pays an invoice after the cancel call).', '$300 a month car-payment stipend for the following 12 months, while employed by RIDD.', 'It has to be earned again each year.'] },
 };
+// ── Competition wording, typed in Settings (per Isaac, Dec 17 2026: "descriptions here should update as we change
+// numbers in the settings ... maybe we have a spot in settings where we type out the descriptions") ─────────────────
+// Each competition's one-line description, its rule lines and its prize lines (and the annual prizes' headline and
+// prize line) can be typed in Settings → Competitions → Office Staff. What is typed is kept in
+// state._compExtras.comp_text (synced for everyone) and laid over the built-in wording by compTextApply(), which every
+// page that draws a competition calls first, so a card, the live card, the pace caption and the Settings tables all say
+// the same thing. Blank / reset puts the built-in wording back. RIDDTOPIA and RIDDMAS keep their rules and prizes
+// generated from their own editors (tiers, days); only their description line is typed. The "up to $X a rep" and pool
+// totals are still worked out from the built-in prizes, and the scoring minimums are not changed by this wording.
+const _OC_PRISTINE = JSON.stringify({ c: OFFICE_COMPS.map(c => ({ blurb: c.blurb, rules: c.rules, prizes: c.prizes })), a: OFFICE_COMP_ANNUAL });
+const OC_TEXT_GENERATED = { riddtopia: true, riddmas: true };
+function compTextApply() {
+  let P; try { P = JSON.parse(_OC_PRISTINE); } catch (e) { return; }
+  const T = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.comp_text) || {};
+  const ok = (v) => typeof v === 'string' && v.trim();
+  OFFICE_COMPS.forEach((c, i) => {
+    const p = P.c[i]; c.blurb = p.blurb; c.rules = p.rules; c.prizes = p.prizes;
+    const o = T[c.k]; if (!o) return;
+    if (ok(o.blurb)) c.blurb = o.blurb.trim();
+    if (OC_TEXT_GENERATED[c.k]) return;
+    const rd = ['is', 'loy'].filter(d => o[d] && Array.isArray(o[d].rules));
+    if (rd.length) { const both = c.rules.both || [], R = { both: [], is: [...both, ...(c.rules.is || [])], loy: [...both, ...(c.rules.loy || [])] };
+      rd.forEach(d => { R[d] = o[d].rules.map(String).map(x => x.trim()).filter(Boolean); }); c.rules = R; }
+    const pd = ['is', 'loy'].filter(d => o[d] && Array.isArray(o[d].prizes));
+    if (pd.length) { const base = (d) => Array.isArray(c.prizes) ? c.prizes : ((c.prizes || {})[d] || []), Z = { is: base('is'), loy: base('loy') };
+      pd.forEach(d => { Z[d] = o[d].prizes.filter(x => Array.isArray(x) && String(x[0] || '').trim()).map(x => [String(x[0]).trim(), String(x[1] || '').trim()]); }); c.prizes = Z; }
+  });
+  ['is', 'loy'].forEach(d => {
+    const a = OFFICE_COMP_ANNUAL[d], p = P.a[d]; a.blurb = p.blurb; a.rules = p.rules; a.top = p.top; a.line = p.line;
+    const o = (T.annual || {})[d]; if (!o) return;
+    if (ok(o.blurb)) a.blurb = o.blurb.trim();
+    if (Array.isArray(o.rules)) a.rules = o.rules.map(String).map(x => x.trim()).filter(Boolean);
+    if (ok(o.top)) a.top = o.top.trim();
+    if (ok(o.line)) a.line = o.line.trim();
+  });
+}
+function compTextEditor(k) {
+  compTextApply();
+  const isAnn = k === 'annual', c = isAnn ? null : OFFICE_COMPS.find(x => x.k === k);
+  if (!isAnn && !c) return null;
+  const gen = !isAnn && !!OC_TEXT_GENERATED[k];
+  const inS = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  const root = () => { state._compExtras = state._compExtras || {}; const t = state._compExtras.comp_text = state._compExtras.comp_text || {}; return t[k] = t[k] || {}; };
+  const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'Competition wording: ' + k + ' ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
+  const put = (d, field, val) => { const r = root(); const tgt = d ? (r[d] = r[d] || {}) : r; tgt[field] = val; push(field); };
+  const lines = (v) => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const area = (label, value, rows, onSave) => el('label', { class: 'flex flex-col gap-1' }, el('span', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, label),
+    el('textarea', { rows: String(rows), class: 'rounded border px-2 py-1 text-[12px] w-full', style: inS, onchange: (e) => onSave(e.target.value) }, value));
+  const edited = !!(state._compExtras && state._compExtras.comp_text && state._compExtras.comp_text[k]);
+  const dept = (d, title) => {
+    if (isAnn) { const a = OFFICE_COMP_ANNUAL[d];
+      return el('div', { class: 'flex flex-col gap-2' }, el('div', { class: 'text-xs font-bold' }, a.n),
+        area('Description', a.blurb, 2, (v) => put(d, 'blurb', v)), area('Rules, one per line', a.rules.join('\n'), 4, (v) => put(d, 'rules', lines(v))),
+        area('Headline on the card', a.top, 1, (v) => put(d, 'top', v)), area('Prize line', a.line, 1, (v) => put(d, 'line', v))); }
+    const rl = [...(c.rules.both || []), ...(c.rules[d] || [])], pz = (Array.isArray(c.prizes) ? c.prizes : (c.prizes || {})[d] || []).map(x => x[0] + ' | ' + x[1]);
+    return el('div', { class: 'flex flex-col gap-2' }, el('div', { class: 'text-xs font-bold' }, title),
+      area('Rules, one per line', rl.join('\n'), Math.max(3, rl.length + 1), (v) => put(d, 'rules', lines(v))),
+      area('Prizes, one per line as  Label | Prize', pz.join('\n'), Math.max(2, pz.length + 1), (v) => put(d, 'prizes', lines(v).map(x => { const i = x.indexOf('|'); return i < 0 ? [x, ''] : [x.slice(0, i), x.slice(i + 1)]; }))));
+  };
+  return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-comp-text-editor': k },
+    el('div', { class: 'flex items-center gap-2 flex-wrap' }, el('div', { class: 'text-sm font-bold flex-1' }, 'Wording on the cards'),
+      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put the built-in wording back?')) return; delete state._compExtras.comp_text[k]; push('reset'); } }, 'Reset wording') : null),
+    isAnn ? null : area('Description (both teams)', c.blurb, 2, (v) => put(null, 'blurb', v)),
+    gen ? null : el('div', { class: 'grid gap-6', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' } }, ...(isAnn ? [dept('is'), dept('loy')] : [dept('is', 'Inside Sales'), dept('loy', 'Loyalty')])));
+}
 const OFFICE_COMP_TRAIL_DAYS = 7;   // the trailing week after a competition ends, for its accounts to be serviced
 const officeCompIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const officeCompDay = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(NaN); };
@@ -1251,6 +1316,7 @@ function compTimelineRow(cells, min, attrs, now) {
         c.node); }));
 }
 function officeCompsCalendar() {
+  compTextApply();
   const me = state.profile || {}, role = String(me.role || '');
   const admin = typeof isAdminRole === 'function' && isAdminRole(role);
   if (admin && !state._ocDept) { try { const d = localStorage.getItem('ridd_comps_dept'); if (d === 'loy' || d === 'is') state._ocDept = d; } catch (e) { /* private mode */ } }   // remembered across a refresh, like the tab
@@ -1303,9 +1369,9 @@ function officeCompsCalendar() {
     return { k: c.k, n: c.n, c, color, D, dates, live, done, trailing, seeding, status, statusTip, top: c.k === 'riddtopia' ? 'Team unlock' : prizes && prizes[0] ? prizes[0][1] : '', sub: 'up to ' + fmt.usd0(max) + ' a rep', rules, body };
   };
   const A = OFFICE_COMP_ANNUAL[dept];
-  const annual = { k: 'annual', n: A.n, color: A.color, dates: 'January – December', live: false, done: false, status: 'ALL YEAR', statusTip: '', top: '$300 a month', sub: 'for 12 months', rules: A.rules,
+  const annual = { k: 'annual', n: A.n, color: A.color, dates: 'January – December', live: false, done: false, status: 'ALL YEAR', statusTip: '', top: A.top, sub: 'for 12 months', rules: A.rules,
     body: () => [el('div', { class: 'text-[12px] font-bold' }, 'January – December ' + year), el('div', { class: 'text-[12px]', style: muted }, A.blurb), list(A.rules),
-      el('div', { class: 'pt-2 border-t flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, '$300 a month for 12 months, each rep who qualifies'))] };
+      el('div', { class: 'pt-2 border-t flex items-baseline justify-between gap-x-3 flex-wrap text-[12px]', style: { borderColor: 'var(--border)' } }, el('span', { style: muted }, 'Winner'), el('b', {}, A.line + ', each rep who qualifies'))] };
   const ordered = OFFICE_COMPS.slice().sort((a, b) => a.mo[dept] - b.mo[dept]), items = [...ordered.map(card), annual];
   // ── Layout (per Isaac, Dec 9: "i actually really like the poster tiles from A but then i like the live hero. Lets
   // do that combination") ── the live competition is one big card on top (the next one up when nothing is live, this
@@ -1581,6 +1647,7 @@ function officeCompsCalendar() {
 // the calendar above. A rep sees their own department's; an admin sees both. Each one says where it is (day, week or
 // month of how many), when it ends, and for a day-by-day competition today's target. Nothing is scored here.
 function officeCompsLive(depts, now) {
+  compTextApply();
   now = now || new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), year = today.getFullYear(), out = [];
   const _me = (typeof state !== 'undefined' && state && state.profile) || null, _meAdmin = !!_me && typeof isAdminRole === 'function' && isAdminRole(String(_me.role || ''));
   for (const d of depts) for (const c of OFFICE_COMPS) { const D = officeCompDates(c, d, year);
@@ -1612,6 +1679,7 @@ function compTicker(items, label) {
   return el('div', { class: 'rm-tick', 'data-comp-ticker': String(items.length), 'aria-hidden': 'true' }, el('div', { class: 'rm-tick-track', style: { animationDuration: Math.max(24, items.length * 5) + 's' } }, run(), run()));
 }
 function officeCompsLiveCard() {
+  compTextApply();
   const role = String((state.profile && state.profile.role) || ''), admin = typeof isAdminRole === 'function' && isAdminRole(role);
   const depts = admin ? ['is', 'loy'] : [/loyalty/.test(role) ? 'loy' : 'is'], live = officeCompsLive(depts);
   const md = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -1686,8 +1754,8 @@ function officeCompsLiveCard() {
       const chase = up ? (up.sort - me.sort > 0.5 ? fmt.usd0(up.sort - me.sort) + ' behind ' + shortNm(up.name) : 'Level with ' + shortNm(up.name)) : dn ? fmt.usd0(me.sort - dn.sort) + ' clear of ' + shortNm(dn.name) : '';
       kids = [head(d), name(A.n), standing(i + 1, fmt.usd0(me.sort) + ' ' + unit, chase),
         pacerBar(bar.pct, bar.pct >= 1 ? null : bar.pace, '#FFFFFF'), capLine(bar.pct >= 1 ? 'Qualified · ' + minK + ' minimum passed' : [c.t, c.sub].filter(Boolean).join(' · '))]; }
-    else if (rows && rows.length && rows[0].sort > 0) kids = [head(d), name(A.n), podium(rows.map(r => ({ name: r.name, v: r.sort }))), capLine('$300 a month for 12 months · ' + minK + ' minimum')];
-    else kids = [head(d), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, '$300 a month for 12 months')];
+    else if (rows && rows.length && rows[0].sort > 0) kids = [head(d), name(A.n), podium(rows.map(r => ({ name: r.name, v: r.sort }))), capLine(A.line + ' · ' + minK + ' minimum')];
+    else kids = [head(d), name(A.n), el('div', { class: 'font-bold', style: { fontSize: '14px', lineHeight: '1.25' } }, A.line)];
     if (rows) kids.tick = Object.assign(rows.filter(r => r.sort > 0).map(r => disp(r.name) + ' ' + fmt.usd0(r.sort)), { label: 'Jan 1 \u2013 ' + md(_now) + ', ' + _y + ' \u00b7 ' + (d === 'is' ? 'new revenue, serviced' : 'saved ARR + resigns') });
     return shell(d, 'annual', A.color, A.blurb + ' Open it in Competitions.', open, kids, picker); };
   const leagueCard = (L, picker) => { const YEL = '#F6C915', INK = '#21221F';
