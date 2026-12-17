@@ -4468,3 +4468,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 
 ## 2026-12-17 — Player card: Sales Mix and Sales tables on the same cream as the other blocks
 - Isaac: match the shade of the other tables on the rep player card. The stat tiles, Trends, and Why accounts cancelled sit on `--card-2` (cream); the Sales Mix and Sales tables sat on `--card` (white). New `.pc-tint` class (app.css) re-points `--card` / `--card-2` inside those two blocks (light and dark), so the table, its sticky columns and Show more bar follow with no per-element edits. Player card only; the Indicators page is unchanged.
+
+## 2026-12-17 — Cancel-reason benchmark: no silent disappearing
+- Isaac didn't see the benchmark on Drew Sauer's card. Two ways it could vanish: the card was opened from a page whose department is "All" (the old code needed one department), or fewer than 5 peers cleared the $20k floor. Now the rep type comes from the page's department, or on All / anywhere else from the CRM seller type on the rep's own sales (Office Staff / Technician / Sales Rep) and peers are filtered to that type. When too few peers qualify, a one-line note says how many do ("needs 5 … · N so far") instead of showing nothing.

@@ -3981,11 +3981,20 @@ function openIndicatorRepCard(rep, allReps = []) {
   function cancelPeerStats() {
     try {
       const dept = state.indicatorDept;
-      if (!dept || dept === 'all' || rep._entity || Array.isArray(rep._members)) return null;
+      if (rep._entity || Array.isArray(rep._members)) return null;
+      // Rep type: the page's department when it is one; on the All view (or a card opened from anywhere else) the type
+      // the rep's own sales carry in the CRM, so a card never silently loses its benchmark (per Isaac, Dec 17 2026).
+      const _kindOf = (x) => ['office_staff', 'technician', 'sales_rep'].find(k => typeof crmSellerIs === 'function' && crmSellerIs(k, x.repType)) || '';
+      let want = '';
+      if (!dept || dept === 'all') {
+        const tally = {}; for (const x of (rep.sales || [])) { const k = _kindOf(x); if (k) tally[k] = (tally[k] || 0) + 1; }
+        want = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0] || '';
+        if (!want) return null;
+      }
       const src = (typeof indicatorSales === 'function') ? indicatorSales() : null;
       if (!src) return null;
       const bounds = getCardScopeBounds(cardScope);
-      const mk = dept + '|' + cardScope + '|' + (bounds ? +bounds.start + '-' + +bounds.end : '') + '|' + rep.name;
+      const mk = dept + '|' + want + '|' + cardScope + '|' + (bounds ? +bounds.start + '-' + +bounds.end : '') + '|' + rep.name;
       if (_cxlPeerMemo && _cxlPeerMemo.src === src && _cxlPeerMemo.key === mk) return _cxlPeerMemo.out;
       const me = (typeof getCanonicalRepName === 'function') ? getCanonicalRepName(rep.name) : rep.name;
       const per = new Map();
@@ -3993,6 +4002,7 @@ function openIndicatorRepCard(rep, allReps = []) {
         if (bounds) { const d = _parseIndicatorDay(x); if (!d || d < bounds.start || d > bounds.end) continue; }
         const nm = (typeof getCanonicalRepName === 'function') ? getCanonicalRepName(x.rep) : x.rep;
         if (!nm || nm === me) continue;
+        if (want && _kindOf(x) !== want) continue;
         const p = _attrRevParts(x);
         let r = per.get(nm); if (!r) { r = { serv: 0, sold: 0, by: new Map() }; per.set(nm, r); }
         r.sold += Number(x.contractValue) || 0;
@@ -4005,7 +4015,7 @@ function openIndicatorRepCard(rep, allReps = []) {
         }
       }
       const peers = [...per.entries()].filter(([nm, r]) => r.sold > CXL_PEER_FLOOR && r.serv > 0 && (typeof isRepActive !== 'function' || isRepActive(nm))).map(([, r]) => r);
-      const out = peers.length >= CXL_PEER_MIN ? { n: peers.length, peers } : { n: peers.length, peers: null };
+      const out = peers.length >= CXL_PEER_MIN ? { n: peers.length, peers, want } : { n: peers.length, peers: null, want };
       _cxlPeerMemo = { src, key: mk, out };
       return out;
     } catch (e) { return null; }
@@ -4060,8 +4070,10 @@ function openIndicatorRepCard(rep, allReps = []) {
                 el('div', { style: { position: 'absolute', top: '2px', bottom: '2px', width: '2px', left: pos(P.pool), background: 'var(--text)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', width: '14px', height: '14px', left: pos(rate), marginLeft: '-7px', borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card-2)', boxSizing: 'border-box' } })));
           })() : null)),
+        (_peerStats && !_peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
+          'Rep comparison needs ' + CXL_PEER_MIN + ' other reps of your type with more than ' + fmt.usd0(CXL_PEER_FLOOR) + ' sold in this range \u00b7 ' + _peerStats.n + ' so far') : null,
         (_peerStats && _peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
-          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (state.indicatorDept === 'd2d' ? 'Sales Reps' : state.indicatorDept === 'office' ? 'Office Staff reps' : state.indicatorDept === 'techs' ? 'technicians' : 'reps') + ' \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
+          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d') ? 'Sales Reps' : _peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office') ? 'Office Staff reps' : _peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs') ? 'technicians' : 'reps') + ' \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
         hiddenN > 0 ? el('button', { type: 'button', onclick: (e) => { e.stopPropagation(); _cxlMore = !_cxlMore; renderBody(); },
           style: { marginTop: '10px', width: '100%', border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', fontSize: '11px', fontWeight: '800', padding: '5px 0', cursor: 'pointer' } },
           _cxlMore ? 'Show fewer' : hiddenN + ' more reason' + (hiddenN === 1 ? '' : 's') + ' \u203a') : null);
