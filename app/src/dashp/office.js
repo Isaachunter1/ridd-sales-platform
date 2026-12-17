@@ -188,6 +188,56 @@ function dashpOfficeListRun(S) {
     }));
 }
 
+// Held, Archived and History accounts (per Isaac, Dec 17 2026: "if that has things that are important ... incorporate that into what we
+// have with the revhawk style"): the three lists the Sales & audit queue held that the new tabs did not. A flat table of FieldRoutes ID,
+// rep, customer, package, sold, status and reason. The status is the SAME dropdown the queue uses (statusSelect / lockStatusSelect:
+// admins and auditors only, manual changes flagged for audit exactly as before), so an account can be recovered or parked from here.
+function dashpOfficeActive() {
+  const ids = new Set((state.allProfiles || []).filter(dashpOfficeIsRep).map(p => p.id));
+  return (state.allSales || []).filter(x => x.rep_id && ids.has(x.rep_id) && (x.queue_type || 'office') === 'office' && String(x.sold_date || '') >= SALES_FEED_START
+    && !(typeof isNonCommSale === 'function' && isNonCommSale(x)));
+}
+function dashpOfficeBuckets() {
+  const A = dashpOfficeActive(), lockOf = (x) => x.lock_status || 'pending';
+  const held = A.filter(x => !x.payroll_processed_at && !x.payroll_skipped_at && ['pending', 'nsf', 're_audit', 'not_payable'].includes(x.audit_status));
+  const archived = A.filter(x => (!x.payroll_processed_at && (x.audit_status === 'cancelled' || x.audit_status === 'reschedule' || (x.audit_status === 'not_payable' && x.payroll_skipped_at)))
+    || (lockOf(x) === 'chargeback' && !!x.backend_payroll_processed_at));
+  const history = A.filter(x => lockOf(x) === 'lock' && !!x.backend_payroll_processed_at);
+  return { held, archived, history };
+}
+function dashpOfficeAcctTable(S, key, list, opts) {
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+  const dt = (v) => { const d = String(v || '').slice(0, 10); if (d.length < 10) return '\u2014'; const t = new Date(d + 'T00:00:00'); return isNaN(t) ? '\u2014' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }); };
+  const pkg = (x) => { const n = x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : ''); return (n && n !== '\u2014' ? n : (typeof contractTypeLabelForSale === 'function' ? contractTypeLabelForSale(x) : 'Sale')) + (x.contract_months ? ' \u00b7 ' + x.contract_months + ' mo' : ''); };
+  const repName = (x) => { const p = (state.allProfiles || []).find(q => q.id === x.rep_id); return p ? (p.full_name || '\u2014') : '\u2014'; };
+  const GRID = '84px minmax(120px,1fr) minmax(130px,1.2fr) minmax(130px,1.2fr) 80px 150px minmax(160px,1.3fr)';
+  const th = (t) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, t);
+  const host = el('div', {});
+  S.acctQ = S.acctQ || {};
+  const draw = () => {
+    const q = String(S.acctQ[key] || '').trim().toLowerCase();
+    const rows = list.filter(x => !q || (String(x.customer_number || '') + ' ' + (x.customer_name || '') + ' ' + repName(x)).toLowerCase().includes(q))
+      .sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || ''))).slice(0, 300);
+    host.replaceChildren(el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '980px' } },
+      el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } }, th('FR ID'), th('Rep'), th('Customer'), th('Package'), th('Sold'), th('Status'), th('Reason')),
+      ...(rows.length ? rows.map(x => el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '9px 14px', borderTop: '1px solid var(--border)', alignItems: 'center', fontSize: '12px' } },
+        el('div', { style: MONO }, String(x.customer_number || '\u2014')),
+        el('div', { class: 'font-semibold' }, repName(x)),
+        el('button', { class: 'text-left font-semibold', style: { overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown',
+          onclick: () => { if (typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true, backend: !!opts.backend }); } }, x.customer_name || '\u2014'),
+        el('div', { style: { overflowWrap: 'anywhere' } }, pkg(x)),
+        el('div', {}, dt(x.sold_date)),
+        el('div', {}, opts.statusCell(x)),
+        el('div', { style: { color: 'var(--text-muted)', overflowWrap: 'anywhere' } }, opts.reason(x)))) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, q ? 'Nothing matches.' : opts.empty)]),
+      list.length > 300 ? el('div', { class: 'px-3 py-2 text-[11px]', style: { color: 'var(--text-subtle)' } }, 'Showing the 300 most recent of ' + fmt.int(list.length) + ' \u2014 search to narrow.') : null))));
+  };
+  draw();
+  return el('div', { class: 'flex flex-col gap-2' },
+    el('input', { type: 'search', placeholder: 'Search ID, customer or rep', value: S.acctQ[key] || '', class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', width: '260px' },
+      oninput: (e) => { S.acctQ[key] = e.target.value; draw(); } }), host);
+}
+const DASHP_REASON = { pending: 'Waiting on a paid initial of $39+', nsf: 'Card declined (NSF)', re_audit: 'Sent back for re-audit', not_payable: 'Priced below loyalty or no signed contract', cancelled: 'Cancelled', reschedule: 'Parked for reschedule' };
+
 // The pay run (per Isaac, Dec 17 2026: "lets do revhawk style"): the current period as a run, not a summary. One row per rep
 // that expands to the accounts behind the number (FieldRoutes IDs only), a tick to approve each rep, Approve all, and Run
 // payroll at the top right that pays only the approved reps. Run payroll is the SAME processPayroll the live stub's button
@@ -246,31 +296,39 @@ function dashpOfficePayRun(S, rows, period, label, open) {
       el('div', {}, status),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
-    const LG = '84px minmax(130px,1.2fr) minmax(130px,1.2fr) minmax(110px,1fr) 62px 62px 56px 86px 86px minmax(150px,1.1fr)';
+    const LG = '84px minmax(130px,1.2fr) minmax(130px,1.2fr) minmax(110px,1fr) 62px 62px 56px 86px 86px minmax(150px,1.1fr) 150px';
     const byId = new Map((r.readySales || []).map(x => [x.id, x]));
     const dt = (v) => { const d = String(v || '').slice(0, 10); if (d.length < 10) return '\u2014'; const t = new Date(d + 'T00:00:00'); return isNaN(t) ? '\u2014' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
     const pkg = (x) => (x && (x.crm_subscription || (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, x.service_type_id) : ''))) || '\u2014';
     const addons = (x) => (x && Array.isArray(x.commission_split) ? x.commission_split.filter(c => c && c.kind === 'addon') : []).map(c => String(c.name || 'Add-on') + (typeof addonLineIsPlan === 'function' && !addonLineIsPlan(c, x) ? ' (upsell)' : ''));
     const cell = (t, extra) => el('div', { style: Object.assign({ minWidth: '0', overflowWrap: 'anywhere' }, extra || {}) }, t);
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 48px' } },
-      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1080px' } },
-        el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '8px 0' } }, th('FR ID'), th('Customer'), th('Package'), th('Add-ons'), th('Sold'), th('Serviced'), th('Invoices', 1), th('Revenue', 1), th('Commission', 1), th('Check')),
+      el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1240px' } },
+        el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '8px 0' } }, th('FR ID'), th('Customer'), th('Package'), th('Add-ons'), th('Sold'), th('Serviced'), th('Invoices', 1), th('Revenue', 1), th('Commission', 1), th('Check'), th('Status')),
         ...(lines.length ? lines.map(l => { const x = byId.get(l.sale_id), ao = addons(x);
           return el('div', { style: { display: 'grid', gridTemplateColumns: LG, gap: '8px', padding: '7px 0', borderTop: '1px solid var(--border)', alignItems: 'center', fontSize: '12px' } },
             cell(String(l.customer_number || '\u2014'), MONO),
-            cell(l.customer || '\u2014', { fontWeight: '600' }),
+            el('button', { class: 'text-left', style: { fontWeight: '600', overflowWrap: 'anywhere', color: 'var(--text)' }, title: 'Open the commission breakdown', onclick: () => { if (x && typeof openSaleCommissionCard === 'function') openSaleCommissionCard(x, { isAdmin: true }); } }, l.customer || '\u2014'),
             cell((pkg(x) !== '\u2014' ? pkg(x) : (l.contract || 'Sale')) + (l.months ? ' \u00b7 ' + l.months + ' mo' : '')),
             cell(ao.length ? ao.join(', ') : '\u2014', { color: ao.length ? 'var(--text)' : 'var(--text-subtle)' }),
             cell(dt(l.sold_date || (x && x.sold_date))),
             cell(dt(x && x.crm_serviced_at), { color: x && x.crm_serviced_at ? 'var(--text)' : 'var(--text-subtle)' }),
             cellR(x && x.crm_paid_invoices != null ? String(x.crm_paid_invoices) : '\u2014'),
             cellR(m2(l.revenue)), cellR(m2(l.amount), { fontWeight: '600' }),
-            el('div', {}, l.status === 'below_minimums' ? chip('Below minimums \u00b7 half upfront', '#F4EBC2', '#5C4A00') : l.pif ? chip('Paid in full \u00b7 no backend', '#E3EBDF', '#2E4A2B') : l.renewal ? chip('Renewal', '#E3EBDF', '#2E4A2B') : chip('Commissionable', '#E3EBDF', '#2E4A2B')));
+            el('div', {}, l.status === 'below_minimums' ? chip('Below minimums \u00b7 half upfront', '#F4EBC2', '#5C4A00') : l.pif ? chip('Paid in full \u00b7 no backend', '#E3EBDF', '#2E4A2B') : l.renewal ? chip('Renewal', '#E3EBDF', '#2E4A2B') : chip('Commissionable', '#E3EBDF', '#2E4A2B')),
+            el('div', {}, typeof statusSelect === 'function' && x ? statusSelect(x.id) : null));
         }) : [el('div', { class: 'text-[11px] py-2', style: { color: 'var(--text-subtle)' } }, 'No accounts ready in this run.')]))),
       el('div', { class: 'flex justify-end', style: { paddingTop: '10px' } }, btn('Open full pay stub \u2192', () => open(r), false)));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
-  return el('div', { class: 'flex flex-col gap-3' }, head,
+  const B = dashpOfficeBuckets(), view = S.prView || 'ready';
+  const viewTabs = dashpTabs([['ready', 'Ready ' + list.filter(payable).length], ['held', 'Held ' + B.held.length], ['archived', 'Archived ' + B.archived.length]], view, (v) => { S.prView = v; mountApp(); });
+  if (view !== 'ready') return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
+    dashpOfficeAcctTable(S, 'pr-' + view, view === 'held' ? B.held : B.archived, {
+      statusCell: (x) => (typeof statusSelect === 'function' ? statusSelect(x.id) : (x.audit_status || '')),
+      reason: (x) => (x.lock_status === 'chargeback' ? 'Chargeback settled' : (DASHP_REASON[x.audit_status] || x.audit_status || '')),
+      empty: view === 'held' ? 'Nothing is being held.' : 'Nothing archived.' }));
+  return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '820px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
         el('div', {}), th('Rep'), th('Accounts', 1), th('Pays now', 1), th('Below min', 1), th('Held', 1), th('Building backend', 1), th('Status'), el('div', {})),
@@ -340,7 +398,7 @@ function dashpOfficeBackend(S) {
     tile('Building toward lock', m2(sum('buildAmt')), fmt.int(building.length) + ' accounts still earning paid invoices'),
     tile('With a balance', fmt.int(nStuck), 'building accounts with an open balance', nStuck ? '#9A3A15' : null));
   const GRID = 'minmax(150px,1.5fr) 1fr 1fr 1fr 1fr 1.1fr 28px';
-  const AG = '84px minmax(130px,1.2fr) minmax(120px,1.1fr) 62px 90px 90px minmax(150px,1fr)';
+  const AG = '84px minmax(130px,1.2fr) minmax(120px,1.1fr) 62px 90px 90px minmax(150px,1fr) 130px';
   const acctRow = (x, kind) => {
     const n = Number(x.crm_paid_invoices) || 0, nd = need(x), b = bal(x);
     let a = 0, st = null;
@@ -353,7 +411,8 @@ function dashpOfficeBackend(S) {
       el('div', { style: { fontWeight: '600', overflowWrap: 'anywhere' } }, x.customer_name || '\u2014'),
       el('div', { style: { overflowWrap: 'anywhere' } }, pkg(x) + (x.contract_months ? ' \u00b7 ' + x.contract_months + ' mo' : '')),
       el('div', {}, dt(x.sold_date)),
-      cellR(n + ' / ' + nd), cellR(m2(a), { fontWeight: '600', color: a < 0 ? '#9A3A15' : 'var(--text)' }), el('div', {}, st));
+      cellR(n + ' / ' + nd), cellR(m2(a), { fontWeight: '600', color: a < 0 ? '#9A3A15' : 'var(--text)' }), el('div', {}, st),
+      el('div', {}, typeof lockStatusSelect === 'function' ? lockStatusSelect(x.id) : null));
   };
   const repBlock = (r) => {
     const isOpen = !!S.bkOpen[r.id];
@@ -365,14 +424,20 @@ function dashpOfficeBackend(S) {
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
     const group = (title, list, kindOf) => list.length ? [el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', padding: '10px 0 2px' } }, title + ' \u00b7 ' + list.length), ...list.map(x => acctRow(x, kindOf(x)))] : [];
-    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '900px' } },
-      el('div', { style: { display: 'grid', gridTemplateColumns: AG, gap: '8px', padding: '8px 0' } }, th('FR ID'), th('Customer'), th('Package'), th('Sold'), th('Invoices', 1), th('Backend', 1), th('Status')),
+    const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1040px' } },
+      el('div', { style: { display: 'grid', gridTemplateColumns: AG, gap: '8px', padding: '8px 0' } }, th('FR ID'), th('Customer'), th('Package'), th('Sold'), th('Invoices', 1), th('Backend', 1), th('Status'), th('Lock')),
       ...group('In this run', r.run, x => lockOf(x) === 'lock' ? 'lock' : 'cb'),
       ...group('Locked this month \u00b7 next run', r.next, () => 'next'),
       ...group('Building toward lock', r.build.slice().sort((a, b) => bal(b) - bal(a) || (Number(b.crm_paid_invoices) || 0) - (Number(a.crm_paid_invoices) || 0)), () => 'build'))));
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
-  return el('div', { class: 'flex flex-col gap-3' }, head, tiles,
+  const bView = S.bkView || 'run', BH = dashpOfficeBuckets().history;
+  const bTabs = dashpTabs([['run', 'This run'], ['history', 'History ' + BH.length]], bView, (v) => { S.bkView = v; mountApp(); });
+  if (bView === 'history') return el('div', { class: 'flex flex-col gap-3' }, head, bTabs,
+    dashpOfficeAcctTable(S, 'bk-history', BH, { backend: true,
+      statusCell: (x) => (typeof lockStatusChip === 'function' ? lockStatusChip(x.lock_status || 'pending') : (x.lock_status || '')),
+      reason: (x) => 'Backend paid ' + String(x.backend_payroll_processed_at || '').slice(0, 10), empty: 'No settled accounts yet.' }));
+  return el('div', { class: 'flex flex-col gap-3' }, head, bTabs, tiles,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '760px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
         th('Rep'), th('Pays this run', 1), th('Chargebacks', 1), th('Building', 1), th('Accounts', 1), th('Status'), el('div', {})),
