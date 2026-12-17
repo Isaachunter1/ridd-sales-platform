@@ -4024,7 +4024,9 @@ function openIndicatorRepCard(rep, allReps = []) {
   function cancelPeerPos(stats, k, rate) {
     const rates = stats.peers.map(r => (r.by.get(k) || 0) / r.serv).sort((a, b) => a - b);
     const q = (f) => rates[Math.min(rates.length - 1, Math.max(0, Math.round((rates.length - 1) * f)))];
-    const pool = stats.peers.reduce((t, r) => t + (r.by.get(k) || 0), 0) / (stats.peers.reduce((t, r) => t + r.serv, 0) || 1);
+    // Average rep = the mean of the reps' RATES (per Isaac, Dec 17 2026: "based on the %, not the total amount"), so a rep who
+    // services a lot of dollars no longer pulls the average toward their own rate.
+    const pool = rates.reduce((t, v) => t + v, 0) / (rates.length || 1);
     const lower = rates.filter(v => v < rate - 1e-12).length / rates.length, higher = rates.filter(v => v > rate + 1e-12).length / rates.length;
     const max = Math.max(q(0.95), rate, pool, 1e-9) * 1.08;
     return { p25: q(0.25), p75: q(0.75), pool, lower, higher, max, worse: rate > q(0.5) };
@@ -4053,10 +4055,10 @@ function openIndicatorRepCard(rep, allReps = []) {
         el('div', { style: { margin: '6px 0 2px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' } },
           el('span', { class: 'tabular-nums', style: { fontSize: '24px', fontWeight: '800' } }, serv > 0 ? (lost / serv * 100).toFixed(1) + '%' : '\u2014'),
           el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, 'attrition \u00b7 ' + k1(lost) + ' of ' + k1(serv))),
-        ...shown.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) },
+        ...shown.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '% of this rep\u2019s cancellations' },
           el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '12px' } },
             el('b', { style: { fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, g.label),
-            el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, k1(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '%')),
+            el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, (serv > 0 ? (g.amt / serv * 100).toFixed(1) : '0.0') + '% \u00b7 ' + k1(g.amt))),
           el('div', { style: { height: '14px', background: 'var(--border)', marginTop: '3px' } },
             el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })),
           (_peerStats && _peerStats.peers && serv > 0) ? (() => {
@@ -4072,7 +4074,7 @@ function openIndicatorRepCard(rep, allReps = []) {
                 el('div', { style: { position: 'absolute', top: '5px', height: '8px', left: pos(P.p25), width: 'calc(' + pos(P.p75) + ' - ' + pos(P.p25) + ')', background: 'var(--card)', border: '1px solid var(--border-2)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', bottom: '2px', width: '2px', left: pos(P.pool), background: 'var(--text)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', width: '14px', height: '14px', left: pos(rate), marginLeft: '-7px', borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card-2)', boxSizing: 'border-box' } })));
-            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75), 'Share of serviced dollars lost to this reason'] });
+            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75), 'Percent of serviced dollars lost to this reason \u00b7 average is the mean of the reps\u2019 percents'] });
             return node;
           })() : null)),
         (_peerStats && !_peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },

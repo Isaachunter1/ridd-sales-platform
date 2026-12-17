@@ -4601,3 +4601,7 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 - `confirmPayrollRun` calls it first; if the function is not installed yet it falls back to the step-by-step path (which keeps the live re-check and guarded stamps from the earlier commit). Any other error aborts with nothing written.
 - No unique key on `pay_runs(rep, period, kind)`: a rep can legitimately have more than one run in a period, so double-pay is prevented by the guarded stamp inside the function instead. Corrects the audit doc's earlier suggestion.
 - No commission amount or rule changed. Isaac pastes the SQL into Supabase.
+
+## 2026-12-17 — Why accounts cancelled: percents, not dollars (per Isaac)
+- Each reason row now leads with the rep's RATE (cancelled dollars for that reason / serviced dollars, one decimal) with the dollar amount second; the share-of-cancellations percent moves to the hover title.
+- The benchmark's "Average rep" is now the mean of the peer reps' rates instead of pooled dollars (a big rep no longer weights it). "Worse/better than X% of reps" was already a percentile of rates and is unchanged. Display only; no stored value or commission touched.
