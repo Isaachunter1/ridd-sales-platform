@@ -4362,3 +4362,6 @@ Isaac: "if that has things that are important how can we just incorporate that i
 
 ## 2026-12-17 — Logging a sale is retired
 Isaac: "get rid of logging a sale that shouldnt ever happen any longer". The New Sale button (office staff phone/desktop FAB) is gone, and the "Sales & audit queue" section no longer folds open under the Office Staff, Pay run and Backend tabs (its working parts moved into Pay run and Backend). Not removed: the auditor's own landing screen (still the queue), editing an existing sale, the claim-an-unlogged-CRM-sale flow reachable from it, and the `openNewSaleModal` code itself. Sales reach the app from FieldRoutes.
+
+## 2026-12-17 — Backend holds locked accounts with a past-due balance
+Isaac: chargebacks belong to backend payrolls only, and "we dont want to pay out to customers who have met the 4 invoices qualification but have a past due balance". In the Backend view, a locked account with crm_balance > 0 moves to a "Held · past-due balance, not paid" group and is left out of the monthly run and its totals; it stays locked and pays in the first run after the balance clears. Chargebacks are not held. App-side only: lock_status is still set by the server rule (paid-invoice count only), so the lock itself is unchanged; no stored amounts changed. Upfront pay run mockups no longer show chargebacks.
