@@ -4314,3 +4314,6 @@ Per Isaac: the Goals block in My Settings no longer repeats its title ("Goals" t
 
 ## 2026-12-17 — Slack notifications are no longer a user option
 Per Isaac: reps do not choose Slack notifications (mandatory for them), and admins decide who gets Slacks. The Slack section is gone from My Settings. `netlify/functions/slack-dm.js` no longer requires `profiles.slack_notify` (a Slack Member ID on file is what counts; the per-rep-type switch in Settings → Configurations still applies), otherwise nobody who never opted in would be reached. NOT changed (needs Isaac's call + a Cloud Run redeploy): `server/services/slack/jobs/rep-eod.js` still skips anyone with `slack_notify = false`. Code-owner path `netlify/` changed: review before merge.
+
+## 2026-12-17 — My Settings: email removed
+Per Isaac, the email line under the photo is gone (the name and role are already in the header).

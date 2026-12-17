@@ -542,9 +542,8 @@ function openMySettingsModal() {
           (typeof avatarNode === 'function') ? avatarNode(p.avatar_url || null, String(p.full_name || '?').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(), 'w-16 h-16 text-lg') : null,
           el('button', { class: 'text-[11px] font-bold whitespace-nowrap transition hover:underline', style: { color: 'var(--accent)' },
             onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo')),
-        // The phone-install card rides to the right of the photo; once the app is installed (no card) the email takes its place.
-        installBanner || el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)' } }, (p.email || (state.session && state.session.user && state.session.user.email) || ''))),
-      installBanner ? el('div', { class: 'text-[11px] truncate', style: { color: 'var(--text-muted)', marginTop: '-10px' } }, (p.email || (state.session && state.session.user && state.session.user.email) || '')) : null,
+        // The phone-install card rides to the right of the photo; no email shown (per Isaac, Dec 17 2026).
+        installBanner),
       el('div', { class: 'flex flex-col gap-2' },
         secLabel('Time Zone'),
         el('select', {
