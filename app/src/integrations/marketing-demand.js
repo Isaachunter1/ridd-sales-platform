@@ -405,7 +405,11 @@ const _LF_STAGES = [[/new lead/i, 'New Lead', '#8E96A8'], [/\bai\b.*calls?|ai ca
 function _lfStageName(n) { const t = String(n || '').trim(); if (!t) return '(no stage)'; for (const [rx, nm] of _LF_STAGES) if (rx.test(t)) return nm; return t; }
 function _lfStageRank(n) { const k = _LF_STAGES.findIndex(x => x[1] === n); return k < 0 ? 20 : k; }
 function _lfStageColor(n, i) { const f = _LF_STAGES.find(x => x[1] === n); return f ? f[2] : n === '(no stage)' ? '#C9C4BA' : ['#2F4858', '#566579', '#1D5FB8'][i % 3]; }
-function mktgLeadFlowCard(ym, RNG, cur) {
+function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
+  // Pinned to the CURRENT month (per Isaac, Dec 17 2026: "these should be for the current month so current lead count"), whatever
+  // the dashboard period picker says: leads, stage bars, bookings and revenue all come from this month.
+  const ym = (typeof _mklYm === 'function') ? _mklYm(new Date()) : (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })(), RNG = null;
+  let cur = null; try { cur = typeof mklMonth === 'function' ? mklMonth(ym) : null; } catch (e) { cur = null; }
   const _per = ym ? { year: RNG ? RNG.year : Number(String(ym).slice(0, 4)), first: RNG ? 0 : Number(String(ym).slice(5, 7)) - 1, last: RNG ? RNG.last : Number(String(ym).slice(5, 7)) - 1, cap: RNG ? (RNG.cap || 0) : 0,
     label: RNG ? (RNG.label || String(RNG.year)) : (typeof _mklLblS === 'function' ? _mklLblS(ym) : ym) } : null;
   const y = _per ? _per.year : _mktgYearSel();
@@ -499,13 +503,22 @@ function mktgLeadFlowCard(ym, RNG, cur) {
       });
       return [main, ...kidRows];
     });
+    const tb = chans.filter(g => g.src !== 'Unmapped' && frOf(g.src).length > 0), tBk = tb.reduce((t, g) => t + ((CH[g.src] && CH[g.src].s) || 0), 0), tRev = tb.reduce((t, g) => t + ((CH[g.src] && CH[g.src].cv) || 0), 0), tBkLeads = tb.reduce((t, g) => t + g.n, 0), tSold = [...names].filter(([k]) => soldRx.test(k)).reduce((t, [, v]) => t + v, 0);
+    const totalRow = el('tr', { 'data-flow-row': 'All', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-black' }, 'Total'), pcell(fmt.int(tot), { fontWeight: '800' }),
+      el('td', { class: 'px-3 py-2', style: { borderLeft: '1px solid var(--border)' } }, el('div', { style: { display: 'flex', height: '20px', width: '100%', minWidth: '320px', background: 'var(--card)' } },
+        ...order.map(n => el('div', { title: 'All channels \u00b7 ' + n + ': ' + names.get(n) + ' (' + (tot ? names.get(n) / tot * 100 : 0).toFixed(0) + '%)', style: { flex: String(names.get(n)) + ' 1 0', background: col.get(n), minWidth: '2px', borderRight: '1px solid var(--card-2)' } })))),
+      pcell(tSold ? fmt.int(tSold) + ' \u00b7 ' + (tot ? tSold / tot * 100 : 0).toFixed(1) + '%' : '\u2014', { fontWeight: '800' }),
+      pcell(fmt.int(cnt({ st: names }, lostRx)) + ' \u00b7 ' + (tot ? cnt({ st: names }, lostRx) / tot * 100 : 0).toFixed(1) + '%', { fontWeight: '800' }), pcell(fmt.int(cnt({ st: names }, ncRx)) + ' \u00b7 ' + (tot ? cnt({ st: names }, ncRx) / tot * 100 : 0).toFixed(1) + '%', { fontWeight: '800' }),
+      pcell(tBk ? fmt.int(tBk) : '\u2014', { fontWeight: '800' }), pcell(tBk && tBkLeads ? (tBk / tBkLeads * 100).toFixed(1) + '%' : '\u2014', { fontWeight: '800' }),
+      pcell(tBk ? fmt.usd0(tRev / tBk) : '\u2014', { fontWeight: '800' }), pcell(tBk ? fmt.usd0(tRev) : '\u2014', { fontWeight: '800' }));
     const left = chans.length - pipeShown;
     pipeView.replaceChildren(legend, el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), th('Leads', 'Pest AI leads counted in the period'), th('Where they are in the pipeline now', 'Each segment is a stage; width = share of the channel\u2019s leads sitting there today. Click a segment, or the channel name, for the contacts. Only the current stage is kept, not how far a lead got'),
         th('Sold', 'Leads sitting in the Sold stage in Pest AI'), th('Lost', 'Leads sitting in a Lost / abandoned stage. Red = a bigger share than the all-channel average'), th('No contact', 'Leads sitting in No Contact: never reached. Red = a bigger share than the all-channel average'), th('Bookings', 'FieldRoutes accounts booked on this channel in the period (last touch): initial pending or serviced. Moves a little as pending accounts are serviced or cancel'),
         th('Lead \u2192 Booked', 'Bookings \u00f7 Pest AI leads for the channel. Blank when no FieldRoutes source ties to the channel'),
         th('ACV', 'Revenue \u00f7 Bookings: the average contract value of a booking on this channel'), th('Revenue', 'Contract value of the bookings. Moves a little as pending accounts are serviced or cancel'))),
-      el('tbody', {}, ...bodyRows)),
+      el('tbody', {}, ...bodyRows, totalRow)),
       left > 0 ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { pipeShown += STEP; drawPipe(); } }, 'Show ' + Math.min(STEP, left) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(pipeShown, chans.length) + ' of ' + chans.length + ' channels')) : null));
   };
   const root = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
