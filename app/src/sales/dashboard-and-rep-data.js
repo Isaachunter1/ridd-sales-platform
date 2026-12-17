@@ -4061,14 +4061,19 @@ function openIndicatorRepCard(rep, allReps = []) {
             el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })),
           (_peerStats && _peerStats.peers && serv > 0) ? (() => {
             const rate = g.amt / serv, P = cancelPeerPos(_peerStats, g.k, rate), pos = (v) => Math.min(100, Math.max(0, v / P.max * 100)) + '%';
+            const who = (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d')) ? 'Sales Reps' : (_peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office')) ? 'Office Staff reps' : (_peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs')) ? 'technicians' : 'reps';
             const txt = P.worse ? 'worse than ' + Math.round(P.lower * 100) + '% of reps' : 'better than ' + Math.round(P.higher * 100) + '% of reps';
-            return el('div', { style: { marginTop: '5px' }, title: 'Your ' + (rate * 100).toFixed(1) + '% of serviced $ lost to this reason \u00b7 average rep ' + (P.pool * 100).toFixed(1) + '% \u00b7 the middle half of reps sit between ' + (P.p25 * 100).toFixed(1) + '% and ' + (P.p75 * 100).toFixed(1) + '%' },
+            const pc = (v) => (v * 100).toFixed(1) + '%';
+            // Hover / tap box (per Isaac, Dec 17 2026, mockup option B): verdict, then You / Average / Middle half.
+            const node = el('div', { style: { marginTop: '5px', cursor: 'help' } },
               el('div', { style: { fontSize: '10px', fontWeight: '800', color: P.worse ? 'var(--accent)' : 'var(--sage)', textAlign: 'right' } }, txt),
               el('div', { style: { position: 'relative', height: '18px' } },
                 el('div', { style: { position: 'absolute', left: '0', right: '0', top: '8px', height: '2px', background: 'var(--border)' } }),
                 el('div', { style: { position: 'absolute', top: '5px', height: '8px', left: pos(P.p25), width: 'calc(' + pos(P.p75) + ' - ' + pos(P.p25) + ')', background: 'var(--card)', border: '1px solid var(--border-2)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', bottom: '2px', width: '2px', left: pos(P.pool), background: 'var(--text)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', width: '14px', height: '14px', left: pos(rate), marginLeft: '-7px', borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card-2)', boxSizing: 'border-box' } })));
+            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75), 'Share of serviced dollars lost to this reason'] });
+            return node;
           })() : null)),
         (_peerStats && !_peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
           'Rep comparison needs ' + CXL_PEER_MIN + ' other reps of your type with more than ' + fmt.usd0(CXL_PEER_FLOOR) + ' sold in this range \u00b7 ' + _peerStats.n + ' so far') : null,
