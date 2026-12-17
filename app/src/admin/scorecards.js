@@ -1069,7 +1069,20 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
         // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
         fromCalls ? (S.key === 'audit'
-          ? oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }))
+          ? (() => {
+            // Once calls are logged: a thin bar, one segment per call section in the order of the call, coloured by its score
+            // (per Isaac, Dec 17 2026, "option A"). Hover a segment for its name, weight and score. Before any call is
+            // logged the section pills stay, so the weights still show.
+            const secs = rub.call.map(sec => ({ sec, v: secAvg(sec), name: String(sec.label).replace(/\s*\(if necessary\)/i, '') }));
+            if (!secs.some(x => x.v != null)) return oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }));
+            const colr = (v) => v == null ? 'var(--border)' : v >= 90 ? '#3E7A47' : v < 75 ? '#DC2626' : '#B9B6A6';
+            const lg = (c, t) => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: { width: '8px', height: '8px', background: c, display: 'inline-block' } }), t);
+            const mutedS = { color: 'var(--text-muted)' };
+            return el('div', { 'data-call-bar': '1' },
+              el('div', { class: 'flex', style: { gap: '2px', height: '10px' } }, ...secs.map(x => el('div', { style: { flex: '1 1 0', background: colr(x.v) }, title: x.name + ' \u00b7 ' + x.sec.weight + '% of the call score \u00b7 ' + (x.v != null ? x.v : 'not scored') }))),
+              el('div', { class: 'flex justify-between mt-1 text-[9px] uppercase tracking-widest font-semibold', style: mutedS }, el('span', {}, 'Start of call'), el('span', {}, 'End of call')),
+              el('div', { class: 'flex gap-3 mt-1 text-[10px]', style: mutedS }, lg('#3E7A47', '90+'), lg('#B9B6A6', '75\u201389'), lg('#DC2626', 'under 75'), lg('var(--border)', 'not scored')));
+          })()
           : oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); })))) : null,
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
         // Jan 2027 on: the accuracy check is part of Call Audits, so its lines and rows sit under the calls.
