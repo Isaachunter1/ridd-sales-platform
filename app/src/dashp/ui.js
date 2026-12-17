@@ -43,9 +43,9 @@ function dashpOkDot(ok) {
 }
 
 // items: [[value, label], …]
-function dashpTabs(items, cur, onPick) {
-  return el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-    ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition', style: String(cur) === String(v) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => onPick(v) }, l)));
+function dashpTabs(items, cur, onPick, fill) {
+  return el('div', { class: (fill ? 'flex' : 'inline-flex') + ' rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
+    ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition', style: Object.assign(fill ? { flex: '1 1 0' } : {}, String(cur) === String(v) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }), onclick: () => onPick(v) }, l)));
 }
 function dashpSelect(label, val, opts, onPick) {
   return el('div', { class: 'flex items-center gap-2' }, dashpCaption(label),

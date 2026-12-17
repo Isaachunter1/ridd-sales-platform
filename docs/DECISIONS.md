@@ -4386,3 +4386,6 @@ Isaac liked mockup D's look and F's grouping. Inside an expanded rep on the Upfr
 
 ## 2026-12-17 — Tab order: Upfront, Archived, Pending backend, Chargebacks, Sales history
 Isaac: the Upfront view's tabs are Upfront | Archived | Pending backend | Chargebacks | Sales history. Archived takes sold-not-started, not payable, cancelled, reschedule and skipped accounts. Held accounts (declined card, re-audit, serviced but waiting on a paid initial) stay on the Upfront tab as a "Held · needs audit" group under the rep table, with the status dropdown for manual audit.
+
+## 2026-12-17 — Upfront cards follow the tabs; view tabs fill the row
+Isaac: the two cards on the right were sitting at $0, and the Upfront/Archived/... tab bar left blank space. The cards on the current period are now Held · needs audit (count), Pays now, Waiting on the lock, Next backend run and Chargebacks (the stale "waiting on Passed Audit" card is gone). The tab bar stretches each tab across the row. Display only; no amounts or rules changed. Past periods keep their old cards.

@@ -144,16 +144,23 @@ function dashpOfficeListRun(S) {
     // to right. Same numbers the tiles showed; the stage that pays is the dark one.
     (() => {
       const stages = isCurrent
-        ? [['Pending', sum('pending'), fmt.int(sum('pendingN')) + ' waiting on Passed Audit', '#8F9A8C'],
-           ['Held', sum('held'), fmt.int(sum('heldN')) + ' \u00b7 NSF / re-audit / no initial', '#B45309'],
-           ['Pays now', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 if payroll ran today', '#15803D', true],
-           ['Paid this period', sum('paidHere'), fmt.int(sum('paidHereN')) + ' accounts', '#3E5A3A'],
-           ['Building backend', sum('backend'), fmt.int(sum('backendN')) + ' waiting on the lock', '#2F5D62']]
+        ? (() => {
+          // Cards follow the tabs below (per Isaac, Dec 17 2026): what is held for audit, what is waiting on the lock, what the next backend run pays, what comes back as chargebacks.
+          const Bk = dashpOfficeBuckets(), ba = (x) => (typeof getBackendAmount === 'function' ? Number(getBackendAmount(x)) || 0 : 0);
+          const lockedWait = Bk.pendingBackend.filter(x => (x.lock_status || 'pending') === 'lock'), waiting = Bk.pendingBackend.filter(x => (x.lock_status || 'pending') === 'pending');
+          const cbOpen = Bk.chargebacks.filter(x => !x.backend_payroll_processed_at);
+          const cbAmt = cbOpen.reduce((a, x) => a + (typeof backendFigures === 'function' && x.rep_id ? Number(backendFigures(x.rep_id, [x]).chargebacks) || 0 : 0), 0);
+          return [['Held \u00b7 needs audit', String(Bk.held.length), 'accounts to sort out before they pay', '#B45309', false, Bk.held.length],
+            ['Pays now', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 if payroll ran today', '#15803D', true],
+            ['Waiting on the lock', waiting.reduce((a, x) => a + ba(x), 0), fmt.int(waiting.length) + ' accounts earning paid invoices', '#2F5D62'],
+            ['Next backend run', lockedWait.reduce((a, x) => a + ba(x), 0), fmt.int(lockedWait.length) + ' locked accounts waiting on the monthly run', '#3E5A3A'],
+            ['Chargebacks', cbAmt, fmt.int(cbOpen.length) + ' to take back at the next backend run', cbOpen.length ? '#9A3A15' : '#8F9A8C']];
+        })()
         : [['Paid', sum('total'), fmt.int(sum('stubN')) + ' accounts \u00b7 ' + period.label, '#15803D', true],
            ['Still pending', sum('pending'), fmt.int(sum('pendingN')) + ' accounts', '#8F9A8C'],
            ['Held', sum('held'), fmt.int(sum('heldN')) + ' accounts', '#B45309'],
            ['Building backend', sum('backend'), fmt.int(sum('backendN')) + ' waiting on the lock', '#2F5D62']];
-      const max = Math.max(1, ...stages.map(x => Number(x[1]) || 0));
+      const max = Math.max(1, ...stages.map(x => Number(x[5] != null ? x[5] : x[1]) || 0));
       // The poster look of the Sales dashboard and Competitions (per Isaac, Dec 11 2026: "i like the poster look go ahead
       // ... and make changes where you can"): the stage that pays is a dark poster with its figure set big; the other
       // stages are rounded tiles beside it. Same figures and the same bars as the strip this replaces; the two small
@@ -171,9 +178,9 @@ function dashpOfficeListRun(S) {
         el('div', { style: { flex: '2 1 420px', minWidth: '0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' } },
           ...rest.map(([name, v, sub, color]) => el('div', { class: 'card', 'data-pay-stage': name, style: { minWidth: '0', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '6px' } },
             el('span', { class: 'uppercase', style: Object.assign({ fontSize: '10px', letterSpacing: '.14em', color: 'var(--text-muted)' }, MONO) }, name),
-            el('span', { class: 'tabular-nums', style: Object.assign({ fontSize: '26px', lineHeight: '1' }, MONO) }, money(v)),
+            el('span', { class: 'tabular-nums', style: Object.assign({ fontSize: '26px', lineHeight: '1' }, MONO) }, typeof v === 'string' ? v : money(v)),
             el('span', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, sub),
-            el('div', { style: { marginTop: 'auto', paddingTop: '4px' } }, barOf(v, color, 'var(--border)'))))));
+            el('div', { style: { marginTop: 'auto', paddingTop: '4px' } }, barOf(typeof v === 'string' ? (Number(stages.find(x => x[0] === name)[5]) || 0) : v, color, 'var(--border)'))))));
     })(),
     (isCurrent && S.tab === 'office' && !S.officeOnly) ? dashpOfficePayRun(S, rows, period, label, open) : dashpTable(S, 'office-period', {
       title: 'Office Staff · ' + label, rows, search, placeholder: 'Search name', defaultSort: { id: 'total', dir: 'desc' },
@@ -337,7 +344,7 @@ function dashpOfficePayRun(S, rows, period, label, open) {
   };
   const B = dashpOfficeBuckets(), view = (['held', 'notstarted'].includes(S.prView) ? 'ready' : S.prView) || 'ready';
   const viewTabs = dashpTabs([['ready', 'Upfront ' + list.filter(payable).length], ['archived', 'Archived ' + B.archived.length],
-    ['pendingbackend', 'Pending backend ' + B.pendingBackend.length], ['chargebacks', 'Chargebacks ' + B.chargebacks.length], ['history', 'Sales history ' + B.history.length]], view, (v) => { S.prView = v; mountApp(); });
+    ['pendingbackend', 'Pending backend ' + B.pendingBackend.length], ['chargebacks', 'Chargebacks ' + B.chargebacks.length], ['history', 'Sales history ' + B.history.length]], view, (v) => { S.prView = v; mountApp(); }, true);
   if (view === 'pendingbackend') return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs, dashpOfficeBackend(S));
   if (view !== 'ready') {
     const lockCell = (x) => (typeof lockStatusSelect === 'function' ? lockStatusSelect(x.id) : (x.lock_status || ''));
