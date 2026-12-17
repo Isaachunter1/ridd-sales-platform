@@ -4770,3 +4770,6 @@ The Sources | Pipeline toggle moved onto the Lead flow title row, right-aligned,
 
 ## 2026-12-17 — Lead flow opens on Pipeline
 The Lead flow card now defaults to the Pipeline view (toggle shows Pipeline selected); Sources is one click away. No logic change.
+
+## 2026-12-17 — Lead flow Pipeline: "In a Sold stage" column renamed "Sold"
+Header label only; tooltip now says the Sold stage in Pest AI.
