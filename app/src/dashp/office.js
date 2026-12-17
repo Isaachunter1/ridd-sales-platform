@@ -440,7 +440,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
       cellR(fmt.int(r.stubN)),
       cellR(_rev(_pendOf(id)) ? m2(_rev(_pendOf(id))) : '\u2014', { color: 'var(--text-muted)' }),
       cellR(r.revenue ? m2(r.revenue) : '\u2014'),
-      cellR(r.backend ? m2(r.backend) : '\u2014', { color: 'var(--text-muted)' }),   // Pending backend: what the rep's already-paid accounts are building toward the lock (the Pending backend tab)
+      cellR(r.pending ? m2(r.pending) : '\u2014', { color: 'var(--text-muted)' }),   // Pending pay (per Isaac, Dec 17 2026): the upfront commission building on accounts that are not payable this period but are waiting to be cleared
       cellR(m2(r.total), { fontWeight: '700' }),
       cellR(pendBk ? m2(pendBk) : '\u2014', { color: 'var(--text-muted)' }),
       el('div', {}, status),
@@ -509,7 +509,7 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
   return el('div', { class: 'flex flex-col gap-3' }, head, viewTabs,
     el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1100px' } },
       el('div', { style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', padding: '10px 14px', background: 'var(--card-2)' } },
-        el('div', {}), th('Rep'), th('Pending accounts', 1), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th('Pending revenue', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Pending backend', 1), th('Sales pay', 1), th('Backend addition', 1), th('Status'), el('div', {})),
+        el('div', {}), th('Rep'), th('Pending accounts', 1), th(isCurrent ? 'Eligible accounts' : 'Paid accounts', 1), th('Pending revenue', 1), th(isCurrent ? 'Eligible revenue' : 'Paid revenue', 1), th('Pending pay', 1), th('Sales pay', 1), th('Backend addition', 1), th('Status'), el('div', {})),
       ...(list.length ? list.map(repRow) : [el('div', { class: 'px-3 py-6 text-center', style: { color: 'var(--text-subtle)' } }, 'No office staff pay for ' + label + ' yet.')])))));
 }
 

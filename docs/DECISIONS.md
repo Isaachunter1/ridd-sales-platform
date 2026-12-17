@@ -4652,3 +4652,6 @@ Per Isaac. `app/src/dashp/office.js`: a new "Audit" column on the one-line accou
 
 ## 2026-12-17 — Upfront rep table: Pending backend column, "Backend addition" rename
 Per Isaac. `app/src/dashp/office.js` rep summary table on the Upfront tab: a new "Pending backend" column to the left of Sales pay (the backend the rep's already-paid accounts are building toward lock, the same figure as the Pending backend tab), and the old "Pending backend" column (what this run's ready accounts would add) is renamed "Backend addition". Labels and one extra figure only; no calculation changed. Flag for the dashp developer in the PR.
+
+## 2026-12-17 — Upfront rep table: the new column is "Pending pay", not "Pending backend"
+Per Isaac ("pending backend should be pending pay. This is the amount they are accumulating on accounts that aren't payable this pay period but are still waiting to be cleared for upfront commission"). The column added left of Sales pay now shows the estimated upfront commission on the rep's pending accounts (the same estimate as the rep's pending figure, `est(pending, period)`), labelled "Pending pay". "Backend addition" is unchanged. Label and which existing figure it reads only.
