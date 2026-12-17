@@ -4674,3 +4674,6 @@ Per Isaac: "duplicate that across all the different tabs". `dashpOfficeRepList` 
 
 ## 2026-12-17 — Renewals header: Spanish only beside Assign reps; search as wide as the Eligible column
 Per Isaac. Desktop header order is now search, then (right side) reps line + Assign reps, Spanish only, the office picker. The search box is exactly one board column wide (`(100% - gaps) / columns`), so it lines up with the Eligible column. Phone layout unchanged. Layout only (`app/src/reporting/view.js`).
+
+## 2026-12-17 — Renewals: no "no Renewal subscription" warning on a card FieldRoutes already confirms
+Per Isaac (customer 115086): a card in the Renewed column showed "Marked renewed 2026-12-03 by Jason · no Renewal subscription in FieldRoutes" even though FieldRoutes has the renewal (subscription 198691, source "Renewal - Outbound", active, sold Dec 3). The card was the confirmed CRM card; the warning came from the rep's own mark in the worklog, which turns "unconfirmed" 14 days after it was made and does not know the CRM card exists. The warning now shows only on cards that are not CRM-confirmed. Display only; the 14-day send-back to Eligible for a mark with no Renewal subscription is unchanged (it never applied to this customer, who is off the Eligible list because the Renewal-source plan exists).
