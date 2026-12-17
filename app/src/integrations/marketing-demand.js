@@ -516,7 +516,7 @@ function mktgLeadFlowCard(ym, RNG, cur) {
   let srcView = null;
   const setMode = (m) => { _mode = m; if (m === 'pipeline') drawPipe(); pipeView.style.display = m === 'pipeline' ? '' : 'none'; const sv = srcView; if (sv) sv.style.display = m === 'pipeline' ? 'none' : ''; [...modeSeg.children].forEach(b => { b.style.background = b.dataset.m === m ? 'var(--text)' : 'transparent'; b.style.color = b.dataset.m === m ? 'var(--card)' : 'var(--text)'; }); };
   modeSeg = el('div', { class: 'inline-flex border', 'data-lf-mode': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content' } },
-    ...[['sources', 'Sources'], ['pipeline', 'Pipeline']].map(([m, l]) => el('button', { type: 'button', 'data-m': m, class: 'px-3 text-[11px] font-bold', style: { background: m === 'pipeline' ? 'var(--text)' : 'transparent', color: m === 'pipeline' ? 'var(--card)' : 'var(--text)' }, onclick: () => setMode(m) }, l)));
+    ...[['sources', 'Attribution'], ['pipeline', 'Pipeline']].map(([m, l]) => el('button', { type: 'button', 'data-m': m, class: 'px-3 text-[11px] font-bold', style: { background: m === 'pipeline' ? 'var(--text)' : 'transparent', color: m === 'pipeline' ? 'var(--card)' : 'var(--text)' }, onclick: () => setMode(m) }, l)));
   const root = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
     el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y)), el('span', { class: 'flex-1' }),
       modeSeg,

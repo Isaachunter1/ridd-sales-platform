@@ -4779,3 +4779,6 @@ The Pipeline table's Contacts column is gone; the channel name on the left is th
 
 ## 2026-12-17 — Lead flow Pipeline: ACV and Revenue columns
 Added ACV (sum of annual_recurring_value) and Revenue (sum of subscription_contract_value) of the FieldRoutes new sales booked on each channel (last touch, same sales behind "FR new sales"). `acv` is now summed on the per-channel cell in marketing-lean.js alongside the existing `cv`; no change to any existing figure.
+
+## 2026-12-17 — Lead flow toggle: "Sources" renamed "Attribution"
+Label only; the view and its internal key are unchanged.
