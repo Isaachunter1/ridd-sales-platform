@@ -537,8 +537,8 @@ function openMySettingsModal() {
     el('div', { class: 'px-5 pb-5 flex flex-col gap-5' },
       // Profile (per Isaac, Dec 17 2026: Account = the user's own account): photo, name, email. The photo uses the same
       // crop-and-save the admin user editor has; profiles.avatar_url is the one column the self-update guard lets a user write.
-      el('div', { class: 'flex items-center gap-3' },
-        el('div', { class: 'flex flex-col items-center gap-1.5 shrink-0' },
+      el('div', { class: 'flex items-stretch gap-3' },   // photo column and install card share one height (per Isaac, Dec 17 2026)
+        el('div', { class: 'flex flex-col items-center justify-between gap-1.5 shrink-0' },
           (typeof avatarNode === 'function') ? avatarNode(p.avatar_url || null, String(p.full_name || '?').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(), 'w-16 h-16 text-lg') : null,
           el('button', { class: 'text-[11px] font-bold whitespace-nowrap transition hover:underline', style: { color: 'var(--accent)' },
             onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo')),

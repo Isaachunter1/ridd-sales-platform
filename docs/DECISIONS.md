@@ -4323,3 +4323,6 @@ The Start / End date pickers were a bordered label box around a bordered input. 
 
 ## 2026-12-17 — My Settings → Goals: Save matches the field's height
 Per Isaac, the Save button beside the goal amount now stretches to the same height as the field (wider padding too).
+
+## 2026-12-17 — My Settings: photo column matches the install card's height
+Per Isaac: the photo + "Change photo" column and the "Get RIDD on your phone" card are the same height (photo at the top, the link at the bottom edge).
