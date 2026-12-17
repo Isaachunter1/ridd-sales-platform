@@ -1597,7 +1597,8 @@ function reportingRenewals(srcRows, opts) {
       // and then put the branch to the right of assign reps button"): who works the office, Assign reps and the office
       // picker on the first row; the search on a row of its own under it.
       (() => { let phone = false; try { phone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { phone = false; }
-        if (!phone) return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, _spanishFilterBtn(), el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean));   // office on the right, Assign reps to its left (per Isaac, Dec 4)
+        if (!phone) { const n = STAGES.length; search.style.flex = 'none'; search.style.boxSizing = 'border-box'; search.style.minWidth = '0'; search.style.width = 'calc((100% - ' + ((n - 1) * 12) + 'px) / ' + n + ')';   // as wide as the Eligible column (per Isaac, Dec 17 2026)
+          return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), _spanishFilterBtn(), branchSel].filter(Boolean)); }   // Spanish only to the right of Assign reps (per Isaac, Dec 17 2026)   // office on the right, Assign reps to its left (per Isaac, Dec 4)
         search.style.width = '100%'; search.style.minWidth = '0'; search.style.boxSizing = 'border-box';
         return el('div', { class: 'flex flex-col', 'data-renewal-head': 'phone', style: { gap: '8px' } },
           el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[renewalBranchRepsLine(fBranch, allBranches), branchSel, _spanishFilterBtn()].filter(Boolean)), search); })(),

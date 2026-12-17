@@ -4671,3 +4671,6 @@ Per Isaac. The brand block at the top of the phone menu showed the typed word "R
 
 ## 2026-12-17 — Archived, Chargebacks and Sales history rows follow the Upfront table (dashp, flag for the other developer)
 Per Isaac: "duplicate that across all the different tabs". `dashpOfficeRepList` now draws the Upfront look: header band, rep name over its team, right-aligned mono columns (Accounts, Revenue, a count per group on Archived and Chargebacks, the amount on Chargebacks and Sales history), a Status chip on Chargebacks ("N to take back" / "Settled") and Sales history ("Paid"), and a chevron; the expanded rep is unchanged (grouped one-line accounts). Pending backend already had that build (tick, rep, figures, status, chevron, one-line accounts) and is unchanged. Revenue is the sum of the accounts' contract revenue. No amount, status or rule changed; display only.
+
+## 2026-12-17 — Renewals header: Spanish only beside Assign reps; search as wide as the Eligible column
+Per Isaac. Desktop header order is now search, then (right side) reps line + Assign reps, Spanish only, the office picker. The search box is exactly one board column wide (`(100% - gaps) / columns`), so it lines up with the Eligible column. Phone layout unchanged. Layout only (`app/src/reporting/view.js`).
