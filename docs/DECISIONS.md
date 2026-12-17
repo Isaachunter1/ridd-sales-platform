@@ -4614,3 +4614,6 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 - `SCORECARD_AUDIT_CALL_SHARE` 0.6 → 0.8 (the 60/40 was my assumption). New `scorecardAuditRowScore(a)`; `callAuditRollup` returns `blend` = the average of the audits' own scores, which is what the Call Audits metric uses in those months. Earlier months are unchanged (call average only).
 - Accuracy-only rows (an accuracy grade with no call) are not audits on their own and are left out of the blend (still counted in the "with the account checked" figure).
 - Review screen: the audit rows show each audit's own score; the separate accuracy list and "accounts checked" counter are gone; in the audit sheet the tick box now reads "Grade the account too (accuracy, 20% of this audit) — no account? leave it unticked, N/A". Stored grades and past months are untouched.
+
+## 2026-12-17 — Why accounts cancelled: the $20k peer floor is NEW revenue (per Isaac)
+- The floor that decides which reps the benchmark compares against (`CXL_PEER_FLOOR`, $20,000 sold in the range) counted every sale's contract value, renewals included, so a Loyalty-style rep qualified on renewals. It now counts non-renewal revenue only (`_indicatorIsRenewal`), the same split the New revenue tile uses. The "N other reps" figure will drop accordingly; the footer now says "of new revenue". Display only.

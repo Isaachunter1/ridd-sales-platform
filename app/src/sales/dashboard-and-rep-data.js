@@ -3974,7 +3974,7 @@ function openIndicatorRepCard(rep, allReps = []) {
   // Benchmark (per Isaac, Dec 17 2026, mockup option E): for each cancel reason, where this rep sits among the OTHER reps of
   // the SAME rep type (the page's department, never mixed), over the card's date range, on the same live attrition
   // definition. The number compared is a RATE: dollars lost to that reason / the rep's serviced dollars. Peers = active
-  // reps who sold more than CXL_PEER_FLOOR of revenue in the range, at least CXL_PEER_MIN of them; reps see only their
+  // reps who sold more than CXL_PEER_FLOOR of NEW revenue (renewals excluded) in the range, at least CXL_PEER_MIN of them; reps see only their
   // own position (percent of reps, the middle half, the type's pooled average), never another rep's name or number.
   const CXL_PEER_FLOOR = 20000, CXL_PEER_MIN = 5;   // floor = revenue SOLD in the range (per Isaac, Dec 17 2026: don't compare against reps who barely sell)
   let _cxlPeerMemo = null;
@@ -4005,7 +4005,8 @@ function openIndicatorRepCard(rep, allReps = []) {
         if (want && _kindOf(x) !== want) continue;
         const p = _attrRevParts(x);
         let r = per.get(nm); if (!r) { r = { serv: 0, sold: 0, by: new Map() }; per.set(nm, r); }
-        r.sold += Number(x.contractValue) || 0;
+        // The $20k floor is NEW revenue (per Isaac, Dec 17 2026): renewals do not count toward it, same as the New revenue tile.
+        if (!(typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(x))) r.sold += Number(x.contractValue) || 0;
         if (!(p.serv > 0)) continue;
         r.serv += p.serv;
         if (p.cxl > 0) {
@@ -4078,9 +4079,9 @@ function openIndicatorRepCard(rep, allReps = []) {
             return node;
           })() : null)),
         (_peerStats && !_peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
-          'Rep comparison needs ' + CXL_PEER_MIN + ' other reps of your type with more than ' + fmt.usd0(CXL_PEER_FLOOR) + ' sold in this range \u00b7 ' + _peerStats.n + ' so far') : null,
+          'Rep comparison needs ' + CXL_PEER_MIN + ' other reps of your type with more than ' + fmt.usd0(CXL_PEER_FLOOR) + ' of new revenue sold in this range \u00b7 ' + _peerStats.n + ' so far') : null,
         (_peerStats && _peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
-          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d') ? 'Sales Reps' : _peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office') ? 'Office Staff reps' : _peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs') ? 'technicians' : 'reps') + ' \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
+          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d') ? 'Sales Reps' : _peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office') ? 'Office Staff reps' : _peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs') ? 'technicians' : 'reps') + ' who each sold over ' + fmt.usd0(CXL_PEER_FLOOR) + ' of new revenue in this range \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
         hiddenN > 0 ? el('button', { type: 'button', onclick: (e) => { e.stopPropagation(); _cxlMore = !_cxlMore; renderBody(); },
           style: { marginTop: '10px', width: '100%', border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', fontSize: '11px', fontWeight: '800', padding: '5px 0', cursor: 'pointer' } },
           _cxlMore ? 'Show fewer' : hiddenN + ' more reason' + (hiddenN === 1 ? '' : 's') + ' \u203a') : null);
