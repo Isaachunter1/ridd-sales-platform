@@ -443,29 +443,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
           title: 'Compare offices: who loses more, why, and when', onclick: (e) => { e.stopPropagation(); if (typeof openRetenInsights === 'function') openRetenInsights(); } }, 'Insights ›'),
         el('span', { class: 'inline-flex' }, retenBranchDropdown(retenGroundZero())),
         whatIf ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (e) => { e.stopPropagation(); state._retenWhatIf = null; mountApp(); } }, 'Reset to official') : null,
-        (() => {
-          const inp = el('input', { type: 'file', accept: '.csv,text/csv,.xlsx,.xls', style: { display: 'none' } });
-          inp.addEventListener('change', async () => {
-            const f = inp.files && inp.files[0]; if (!f) return;
-            // Excel too (per Isaac, Oct 12 — his book is an .xlsx): first tab with Customer ID + Subscription columns.
-            if (/\.xlsx?$/i.test(f.name)) {
-              try { await loadXlsxLibOnce(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
-                let rows = null;
-                for (const sn of wb.SheetNames) { const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: '', raw: true }); if (!raw.length) continue;
-                  const norm = raw.map(o => { const x = {}; for (const k in o) { const v = o[k]; x[String(k).trim().toLowerCase()] = v instanceof Date ? v.toISOString().slice(0, 10) : String(v == null ? '' : v).trim(); } return x; })
-                    .filter(x => x['customer id'] && x['subscription']);
-                  if (norm.length) { rows = norm; break; } }
-                if (!rows) { toast('No tab with Customer ID and Subscription columns', 'error'); inp.value = ''; return; }
-                openRetenReconcileModal(retenReconcile(rows, pop, book, _retenEff, g0));
-              } catch (e) { toast('Could not read that file: ' + (e && e.message || e), 'error'); }
-              inp.value = ''; return;
-            }
-            const rd = new FileReader();
-            rd.onload = () => { try { const rows = retenParseCsv(rd.result); if (!rows.length || !('customer id' in rows[0]) || !('subscription' in rows[0])) { toast('CSV needs Customer ID and Subscription columns', 'error'); return; } openRetenReconcileModal(retenReconcile(rows, pop, book, _retenEff, g0)); } catch (e) { toast('Could not read that CSV: ' + (e && e.message || e), 'error'); } };
-            rd.readAsText(f);
-          });
-          return el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, title: 'Upload a FieldRoutes Customer Report (CSV) and diff it against the app', onclick: (e) => { e.stopPropagation(); inp.click(); } }, '\u21c4 Reconcile', inp);
-        })(),
+        // (Reconcile button removed from the Attrition Steps header — per Isaac, Dec 17 2026. openRetenReconcileModal / retenReconcile stay in the code.)
         infoBtn ? el('span', { class: 'inline-flex', onclick: (e) => e.stopPropagation() }, infoBtn) : null)));
 
   if (!open) return card;

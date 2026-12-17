@@ -349,14 +349,14 @@ function mktgLeadFlowPaRows(leads, y, first, last, cap) {
 // (per Isaac, Dec 17 2026: "contact information inside of Pest AI so I can go look at them ... find or send or upload to Pest AI
 // and fix the misattributed ones", and "include the reason for why we are attributing the lead to that source and location").
 // Same filter as mktgLeadFlowPaRows, so the rows add up to the table's counts. Pure.
-function mktgLeadFlowPick(leads, y, first, last, cap, source, office) {
+function mktgLeadFlowPick(leads, y, first, last, cap, source, office, stage) {
   const UNK = 'Unknown', out = [];
   for (const l of (leads || [])) {
     const d = String(l.d || ''); if (d.slice(0, 4) !== String(y)) continue;
     const mi = Number(d.slice(5, 7)) - 1; if (mi < first || mi > last) continue;
     if (cap > 0 && mi === last && Number(d.slice(8, 10)) > cap) continue;
     const o = String(l.market || '').trim(), off = !o || /^(no branch|unknown|n\/?a)$/i.test(o) ? UNK : o, src = l.prov === 'Unmapped' ? 'Unmapped' : l.prov;
-    if (source != null && src !== source) continue; if (office != null && off !== office) continue;
+    if (source != null && src !== source) continue; if (office != null && off !== office) continue; if (stage != null && (String(l.stage || '') || '(no stage)') !== stage) continue;
     out.push(Object.assign({}, l, { _src: src, _off: off }));
   }
   return out.sort((a, b) => String(b.d).localeCompare(String(a.d)) || String(b.t || '').localeCompare(String(a.t || '')));
@@ -393,6 +393,20 @@ function mktgLeadFlowContactsModal(title, list, label) {
     el('div', { class: 'scroll-x', style: { overflow: 'auto', borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, ..._LF_COLS.map(c => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, c[0])))), tbody))));
   document.body.append(overlay);
+}
+// Pipeline view helpers (per Isaac, Dec 17 2026): where each channel's leads sit in the Pest AI pipeline right now.
+// Only the CURRENT stage is kept per opportunity (plus the first stage it was seen in), so this shows where leads are, not
+// how far each one got. Stage order follows the pipeline's own flow; names are whatever the pipeline calls them.
+const _LF_STAGE_ORDER = [[/\bai\b/i, 0], [/new lead.*call|calls?\b/i, 1], [/new lead.*form|forms?\b/i, 2], [/new lead/i, 3], [/follow ?up/i, 5], [/text pref/i, 6], [/no contact/i, 7], [/book|schedul|appointment/i, 8], [/sold|won/i, 9], [/lost|abandon|dead|dnc|do not/i, 10]];
+function _lfStageRank(n) { const t = String(n || ''); for (const [rx, r] of _LF_STAGE_ORDER) if (rx.test(t)) return r; return 4; }
+function _lfStageColor(n, i) {
+  const t = String(n || '');
+  if (/sold|won|book/i.test(t)) return '#5F6C5B';
+  if (/lost|abandon|dead|dnc|do not/i.test(t)) return '#8A857C';
+  if (/no contact/i.test(t)) return '#A9441F';
+  if (/follow ?up|text pref/i.test(t)) return '#C47A14';
+  if (t === '(no stage)') return '#C9C4BA';
+  return ['#2F4858', '#566579', '#1D5FB8', '#7A8FA6', '#3F7CAC'][i % 5];
 }
 function mktgLeadFlowCard(ym, RNG, cur) {
   const _per = ym ? { year: RNG ? RNG.year : Number(String(ym).slice(0, 4)), first: RNG ? 0 : Number(String(ym).slice(5, 7)) - 1, last: RNG ? RNG.last : Number(String(ym).slice(5, 7)) - 1, cap: RNG ? (RNG.cap || 0) : 0,
@@ -463,16 +477,58 @@ function mktgLeadFlowCard(ym, RNG, cur) {
       onclick: () => { nShow += STEP; drawRows(); } }, 'Show ' + Math.min(STEP, Math.max(left, 0)) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(nShow, GR.length) + ' of ' + GR.length + ' sources'));
   };
   drawRows();
+  // Sources | Pipeline toggle. Pipeline = one row per channel: a bar of where its leads sit now, the share in a Sold stage,
+  // and the lead to booked rate from FieldRoutes (the channel's new sales, same figure as Channel metrics, over its Pest AI leads).
+  const pipeView = el('div', { 'data-lf-view': 'pipeline', style: { display: 'none' } });
+  let pipeShown = STEP;
+  const drawPipe = () => {
+    const all = pick(null, null), names = new Map();
+    for (const l of all) { const k = String(l.stage || '') || '(no stage)'; names.set(k, (names.get(k) || 0) + 1); }
+    const order = [...names.keys()].sort((a, b) => (_lfStageRank(a) - _lfStageRank(b)) || (names.get(b) - names.get(a)) || a.localeCompare(b));
+    const col = new Map(order.map((n, i) => [n, _lfStageColor(n, i)]));
+    const by = new Map(); for (const l of all) { const g = by.get(l._src) || by.set(l._src, { src: l._src, n: 0, st: new Map() }).get(l._src); g.n++; const k = String(l.stage || '') || '(no stage)'; g.st.set(k, (g.st.get(k) || 0) + 1); }
+    const chans = [...by.values()].sort((a, b) => b.n - a.n), soldRx = /sold|won|book/i, lostRx = /lost|abandon|dead|dnc|do not/i, ncRx = /no contact/i;
+    const cnt = (g, rx) => [...g.st].filter(([k]) => rx.test(k)).reduce((t, [, v]) => t + v, 0), tot = chans.reduce((t, g) => t + g.n, 0);
+    const avgLost = tot ? chans.reduce((t, g) => t + cnt(g, lostRx), 0) / tot : 0, avgNc = tot ? chans.reduce((t, g) => t + cnt(g, ncRx), 0) / tot : 0;
+    const lossCell = (g, rx, avg) => { const n = cnt(g, rx), sh = g.n ? n / g.n : 0, bad = g.n >= 20 && sh > avg * 1.15; return el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', title: n + ' of ' + g.n + ' leads (all channels: ' + (avg * 100).toFixed(1) + '%)', style: { borderLeft: '1px solid var(--border)', color: bad ? '#DC2626' : undefined, fontWeight: bad ? '800' : undefined } }, n ? fmt.int(n) + ' \u00b7 ' + (sh * 100).toFixed(1) + '%' : '\u2014'); };
+    const legend = el('div', { class: 'px-5 py-2 flex gap-x-4 gap-y-1 flex-wrap', style: { borderTop: '1px solid var(--border)' } }, ...order.map(n => el('span', { class: 'text-[11px] inline-flex items-center gap-1.5', style: { color: 'var(--text-muted)' } },
+      el('span', { style: { width: '10px', height: '10px', background: col.get(n), display: 'inline-block' } }), n + ' \u00b7 ' + fmt.int(names.get(n)))));
+    const pcell = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v);
+    const bodyRows = chans.slice(0, pipeShown).map(g => {
+      const sold = [...g.st].filter(([k]) => soldRx.test(k)).reduce((t, [, v]) => t + v, 0), fr = (CH[g.src] && CH[g.src].s) || 0, frOk = g.src !== 'Unmapped' && frOf(g.src).length > 0;
+      const bar = el('div', { 'data-lf-bar': g.src, style: { display: 'flex', height: '20px', width: '100%', minWidth: '320px', background: 'var(--card-2)' } },
+        ...order.filter(n => g.st.get(n)).map(n => el('div', { title: g.src + ' \u00b7 ' + n + ': ' + g.st.get(n) + ' (' + (g.st.get(n) / g.n * 100).toFixed(0) + '%)', style: { flex: String(g.st.get(n)) + ' 1 0', background: col.get(n), cursor: 'pointer', minWidth: '2px', borderRight: '1px solid var(--card)' },
+          onclick: () => mktgLeadFlowContactsModal(g.src + ' \u00b7 ' + n + ' \u00b7 ' + _plab, mktgLeadFlowPick(_AL ? _AL.leads : [], y, _pf, _pl, _pc, g.src, null, n), _plab) })));
+      return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { class: 'px-3 py-2 whitespace-nowrap font-bold' }, g.src), pcell(fmt.int(g.n), { fontWeight: '700' }),
+        el('td', { class: 'px-3 py-2', style: { borderLeft: '1px solid var(--border)', width: '46%' } }, bar),
+        pcell(sold ? fmt.int(sold) + ' \u00b7 ' + (sold / g.n * 100).toFixed(1) + '%' : '\u2014'), lossCell(g, lostRx, avgLost), lossCell(g, ncRx, avgNc),
+        pcell(frOk ? fmt.int(fr) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }),
+        pcell(frOk && g.n > 0 ? (fr / g.n * 100).toFixed(1) + '%' : '\u2014', { fontWeight: '800' }), cbtn(g.src, null, g.src));
+    });
+    const left = chans.length - pipeShown;
+    pipeView.replaceChildren(legend, el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, th('Channel'), th('Leads', 'Pest AI leads counted in the period'), th('Where they are in the pipeline now', 'Each segment is a stage; width = share of the channel\u2019s leads sitting there today. Click a segment for the contacts. Only the current stage is kept, not how far a lead got'),
+        th('In a Sold stage', 'Leads sitting in a Sold / Booked stage in Pest AI'), th('Lost', 'Leads sitting in a Lost / abandoned stage. Red = a bigger share than the all-channel average'), th('No contact', 'Leads sitting in No Contact: never reached. Red = a bigger share than the all-channel average'), th('FR new sales', 'New sales FieldRoutes booked on this channel in the period (last touch)'),
+        th('Lead \u2192 Booked', 'FieldRoutes new sales \u00f7 Pest AI leads for the channel. Blank when no FieldRoutes source ties to the channel'), th('Contacts'))),
+      el('tbody', {}, ...bodyRows)),
+      left > 0 ? el('div', { class: 'px-5 py-2.5 border-t', style: { borderColor: 'var(--border)' } }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { pipeShown += STEP; drawPipe(); } }, 'Show ' + Math.min(STEP, left) + ' more'), el('span', { class: 'text-[11px] ml-2', style: { color: 'var(--text-muted)' } }, 'Showing ' + Math.min(pipeShown, chans.length) + ' of ' + chans.length + ' channels')) : null));
+  };
+  let _mode = 'sources', modeSeg = null;
+  const setMode = (m) => { _mode = m; if (m === 'pipeline') drawPipe(); pipeView.style.display = m === 'pipeline' ? '' : 'none'; const sv = modeSeg.parentElement && modeSeg.parentElement.querySelector('[data-lf-view="sources"]'); if (sv) sv.style.display = m === 'pipeline' ? 'none' : ''; [...modeSeg.children].forEach(b => { b.style.background = b.dataset.m === m ? 'var(--text)' : 'transparent'; b.style.color = b.dataset.m === m ? 'var(--card)' : 'var(--text)'; }); };
+  modeSeg = el('div', { class: 'inline-flex border mb-2', 'data-lf-mode': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content', marginLeft: '20px' } },
+    ...[['sources', 'Sources'], ['pipeline', 'Pipeline']].map(([m, l]) => el('button', { type: 'button', 'data-m': m, class: 'px-3 text-[11px] font-bold', style: { background: m === 'sources' ? 'var(--text)' : 'transparent', color: m === 'sources' ? 'var(--card)' : 'var(--text)' }, onclick: () => setMode(m) }, l)));
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y)), el('span', { class: 'flex-1' }),
       el('button', { type: 'button', 'data-flow-export-contacts': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'One row per lead: phone, email, Pest AI source, channel, office and why each was put there',
         onclick: () => mktgLeadFlowContactsCsv(pick(null, null), _plab) }, '\u2193 Export contacts (CSV)')),
-    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+    modeSeg,
+    pipeView,
+    el('div', { 'data-lf-view': 'sources' }, el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Source', 'Source = the channel on the Pest AI opportunity. Office = its source label, then Pest AI\u2019s office tag, then ZIP. No office = Unknown'),
         th('Leads', 'Pest AI opportunities counted as leads in the period (one lead per person per 30 days)'), th('Share', 'Share of all leads in the period'),
         th('FieldRoutes source', 'Does this Pest AI source tie to a source in FieldRoutes? Shows the FieldRoutes source mapped to this channel; red / amber = nothing to tie to'), th('FR new sales', 'New sales FieldRoutes booked on this channel in the period (last touch)'), th('Contacts', 'The Pest AI contacts behind this row: phone, email and why each was put on this source and office'))),
       tb)),
-    more);
+    more));
 }
 
 // ── Marketing task: CRM ZIP / office fixes (per Isaac, Oct 9) ────────────

@@ -4752,3 +4752,9 @@ Per Isaac, to check the attribution logic and fix misattributed leads in Pest AI
 
 ## 2026-12-17 — Lead flow: only the contacts export
 Per Isaac. The per-row summary "Export (CSV)" button is gone from Lead flow; "Export contacts (CSV)" (one row per lead) is the only export. The summary builder (`mktgLeadFlowCsv`, `mktgLeadFlowExportRows`) stays in the code, unused.
+
+## 2026-12-17 — Lead flow Pipeline view; Reconcile button off the Attrition Steps table
+Per Isaac. (1) Lead flow has a Sources / Pipeline toggle. Pipeline: one row per channel with a stacked bar of where its Pest AI leads sit now (stages in pipeline order, click a segment for the contacts behind it), the count in a Sold stage, Lost and No contact (red when a channel's share is more than 15% above the all-channel average, 20+ leads), the channel's FieldRoutes new sales, and Lead to Booked (FieldRoutes new sales over Pest AI leads, same new-sales figure as Channel metrics; blank when no FieldRoutes source ties to the channel). Only each opportunity's CURRENT stage is kept (and the first stage the sync saw), so this shows where leads are now, not how far each got or when it was lost; a true drop-off funnel needs stage history from the GoHighLevel sync (a netlify/ change). (2) The "Reconcile" upload button is removed from the Attrition Steps header on Retention; the reconcile code stays.
+
+## 2026-12-17 — LTV / CAC colours: one green-to-red scale, no orange
+Per Isaac. LTV / CAC (the Marketing card, its Full breakdown popup, and the office and FieldRoutes-source tables in it) was three colour steps (green 3x+, orange 2-3x, red under 2x). It is now a smooth scale from red (1x or under) through a quiet grey at 2x to RIDD green (3x and up), and the table cells carry a light wash of the same colour. Colour only; the numbers and the thresholds' meaning are unchanged. If you meant a different table (the Retention LTV card is currently not shown), tell me which.
