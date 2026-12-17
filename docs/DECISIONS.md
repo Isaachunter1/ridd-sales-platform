@@ -4272,3 +4272,6 @@ Per Isaac (the Dashboard sub-tab stays; it was the Pulse box on the Media Plan t
 
 ## 2026-12-16 — Media calendar tiles: projected revenue = spend x plan ROAS; bookings = revenue / ACV
 Per Isaac. In the tiles above the calendar, Projected new revenue is the month's projected marketing spend times the plan's ROAS (1 / the Marketing spend lever, `mkpRoasOf`), Projected bookings is that revenue divided by the contract value, and the ROAS tile's plan figure is the same lever (it was goal / budget). Replaces the earlier per-channel bookings sum plus organic, which stays on the Returns card.
+
+## 2026-12-17 — Deploy was failing CI on a missing Tailwind class
+`sm:text-3xl` on the Usage tiles (`app/src/admin/admin.js`, from commit 46601ea) is not in `tailwind.css`, so `ci-check.js` step 4 failed and Netlify kept the previous version live. Dropped the `sm:` size (tiles stay `text-2xl`). No other CI step failed on a full local run of `app/scripts/ci-check.js`.
