@@ -37,9 +37,10 @@ function viewCalendar() {
 
     // ── Toolbar ── (on a phone the cal-toolbar class lays it out as rows of two: see app.css, Dec 14 2026)
     el('div', { class: 'cal-toolbar flex items-center gap-2 flex-wrap' },
-      // Left to right (per Isaac, Dec 17 2026): the month's name, Today with its arrows, Week / Month, then the department on the far right.
+      // Left to right (per Isaac, Dec 17 2026): the month's name on the far left; on the right Today with its arrows, Week / Month, and the department last.
       el('div', { class: 'cal-toolbar-label text-sm font-semibold mr-2', style: { color: 'var(--text)', minWidth: '150px' } },   // a fixed width so the controls beside it do not shift when the label changes
         calendarWindowLabel(anchor, state.calendarView)),
+      el('div', { class: 'cal-toolbar-gap flex-1' }),
       el('div', { class: 'cal-nav flex items-center gap-1' },
         el('button', {
           class: 'px-2.5 py-1 text-[11px] rounded-lg border hover:brightness-95 transition',
@@ -75,7 +76,6 @@ function viewCalendar() {
           },
         }, v === 'week' ? 'Week' : 'Month')),
       ),
-      el('div', { class: 'cal-toolbar-gap flex-1' }),
       // Department selector — scopes everything below it
       // Department selector — scopes everything below it
       el('select', {
