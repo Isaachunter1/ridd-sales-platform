@@ -228,7 +228,7 @@ function openMktgProviderDrill(provider, list, year) {
   const exportCsv = () => { const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const lines = [['Lead date', 'Phone', 'Email', 'GoHighLevel source', 'Credited by', 'GHL status', 'GHL stage', 'Became a sale', 'Customer', 'Sold', 'Service', 'Account status'].join(',')];
     for (const r of rows) lines.push([r.d, r.phone, r.email, r.own, r.how, r.status, r.stage, r.converted ? 'Yes' : 'No', r.cust, r.sold, r.svc, r.subStatus].map(esc).join(','));
-    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); const a = el('a', { href: url, download: ('ridd-leads-' + provider + '-' + year).replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
+    const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })); const a = el('a', { href: url, download: ('ridd-leads-' + provider + '-' + year).replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
   paint();
   overlay.append(el('div', { class: 'card w-full my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)', overflowY: 'auto' } },
     el('div', { class: 'flex items-start justify-between p-6 pb-2' },
@@ -323,7 +323,7 @@ function mktgLeadFlowCsv(rows, label) {
   const pc = (v) => v == null ? '' : (v * 100).toFixed(1) + '%', n = (v) => v == null ? '' : v;
   const lines = [['Source | Office', 'Source', 'Office', 'Platform says', 'In Pest AI', 'Difference', 'Captured', 'New sales', 'Lead to Booked'].join(',')]
     .concat(rows.map(r => [csvEsc(r.key), csvEsc(r.source), csvEsc(r.office), n(r.plat), r.leads, n(r.diff), pc(r.cap), r.s, pc(r.l2b)].join(',')));
-  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+  const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
   const a = el('a', { href: url, download: 'lead-flow-' + String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv' });
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
@@ -368,7 +368,7 @@ const _LF_COLS = [['Lead date', (l) => l.d || ''], ['Phone', (l) => _lfPhone(l.p
 function mktgLeadFlowContactsCsv(list, label) {
   if (!list.length) return toast('Nothing to export', 'warn');
   const lines = [_LF_COLS.map(c => csvEsc(c[0])).join(',')].concat(list.map(l => _LF_COLS.map(c => csvEsc(c[1](l))).join(',')));
-  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+  const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
   const a = el('a', { href: url, download: 'lead-flow-contacts-' + String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv' });
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
@@ -613,7 +613,7 @@ function mktgZipFixTask(opts) {
   const exportCsv = () => { const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const lines = [['Customer ID', 'Name', 'ZIP in CRM', 'State in CRM', 'Office in CRM', 'ZIP market', 'Fix'].join(',')];
     for (const r of rows) lines.push([r.id, r.name, r.zip, r.state, r.office, r.fix, r.issues.join('; ')].map(esc).join(','));
-    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); const a = el('a', { href: url, download: 'ridd-crm-zip-fixes-' + new Date().toISOString().slice(0, 10) + '.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
+    const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })); const a = el('a', { href: url, download: 'ridd-crm-zip-fixes-' + new Date().toISOString().slice(0, 10) + '.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
   const table = !open ? null : el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     el('div', { class: 'px-4 py-2 text-[11px] flex items-center gap-3 flex-wrap', style: { color: 'var(--text-muted)' } },
       el('span', {}, 'Active accounts coded to another office than their ZIP’s market, or with a missing / malformed ZIP, in FieldRoutes. A ZIP’s market is the office with the most active accounts in it. The ZIP report and the Geographic tab already correct for these — fix them in the CRM so the data matches.'),

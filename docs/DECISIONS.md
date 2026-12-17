@@ -4821,3 +4821,6 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 - Lead flow's FieldRoutes tie list no longer requires `sources.is_active` (the RevHawk sync sets hidden FieldRoutes sources to is_active=false, which dropped Pest Net). Renewal sources are still excluded.
 - A channel also ties to a FieldRoutes source whose name equals the channel name (ignoring case/punctuation), so Referral finds its source even though the auto rules send the name "referral" to Organic.
 - Click-To-Buy now maps to Organic in the GHL/FR auto rules (per Isaac). An explicit Configurations mapping still wins.
+
+## 2026-12-17 — Lead flow / leads CSV exports open correctly in Excel
+- The CSV exports now start with a UTF-8 byte-order mark and declare charset=utf-8. Without it Excel read the file as Mac Roman and turned quotes, arrows and dashes into garbage (e.g. ,Äú). Contents unchanged.
