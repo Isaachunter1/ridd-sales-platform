@@ -4586,3 +4586,7 @@ Separate, by design: the Pay run screens only show sales sold on/after `SALES_FE
 
 ## 2026-12-17 — Pay run: totals poster and tiles are admin-only
 `dashpOfficeShowTotals()` (`dashp/office.js`): the Pays now poster + stage tiles (Office Staff) and the Backend tab's four tiles show only to admin roles (`isAdminRole`). Auditors and other roles see just the tables. Display only; the data they can load is unchanged.
+
+
+## 2026-12-17 — Pay run cards: Eligible upfront, Pending upfront, Pending backend, Eligible backend, Chargebacks
+Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becomes **Pending upfront** (estimated commission on accounts waiting on first service or held for audit = figures' `pending` + `held` estimates; the sub line counts those accounts from the same lists the table uses). 'Pays now' → **Eligible upfront**, 'Next backend run' → **Eligible backend**; Pending backend and Chargebacks unchanged. The dollar figure and the account count come from the two existing computations, so they can differ slightly at the edges.
