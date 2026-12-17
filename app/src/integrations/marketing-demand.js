@@ -465,12 +465,6 @@ function mktgLeadFlowCard(ym, RNG, cur) {
   drawRows();
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-leadflow' },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 ' + (_per ? _per.label : y)), el('span', { class: 'flex-1' }),
-      el('button', { type: 'button', 'data-flow-export': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'One row per Source | Office for this period. A lead or sale that cannot be tied to an office is Source | Unknown',
-        onclick: () => { const f = _per ? _per.first : 0, l = _per ? _per.last : last, cp = _per ? _per.cap : 0, xs = [];
-          for (let i = f; i <= l; i++) { try { const D = typeof mklMonth === 'function' ? mklMonth(y + '-' + String(i + 1).padStart(2, '0'), i === l ? cp : 0) : null; if (D && D.x) xs.push(D.x); } catch (e) {} }
-          const offs = _mktgBranchList(y).all;
-          const pBy = (pv, o) => { if (!AP || !AP.has.has(pv)) return 0; let t = 0; for (let i = f; i <= l; i++) t += AP.cell([pv], [o], i, 'leads') || 0; return t; };
-          mktgLeadFlowCsv(mktgLeadFlowExportRows(rows.map(r => r.pv), xs, offs, platOf, pBy), 'lead flow ' + (_per ? _per.label : y)); } }, '\u2193 Export (CSV)'),
       el('button', { type: 'button', 'data-flow-export-contacts': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, title: 'One row per lead: phone, email, Pest AI source, channel, office and why each was put there',
         onclick: () => mktgLeadFlowContactsCsv(pick(null, null), _plab) }, '\u2193 Export contacts (CSV)')),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
