@@ -528,12 +528,17 @@ function dashpOfficeBackend(S) {
   const slot = (id) => { if (!byRep.has(id)) byRep.set(id, { id, run: [], next: [], build: [] }); return byRep.get(id); };
   thisRun.forEach(x => slot(x.rep_id).run.push(x)); nextRun.forEach(x => slot(x.rep_id).next.push(x)); building.forEach(x => slot(x.rep_id).build.push(x));
   const amt = (x) => (typeof getBackendAmount === 'function' ? getBackendAmount(x) : 0);
+  // An add-on sold on its own (an 'upsell' row tied to an add_on record) has no backend: it is paid upfront and only has to
+  // stay on the account (per Isaac, Dec 17 2026). Recurring accounts carry the backend amount. Add-ons stay in the lists the
+  // run stamps from, so nothing about what the run clears changes; they are only shown apart here.
+  const isAdd = (x) => x.sale_kind === 'upsell' && x.add_on_id != null;
   const reps = [...byRep.values()].map(g => {
     const prof = (state.allProfiles || []).find(p => p.id === g.id) || {};
     const f = typeof backendFigures === 'function' ? backendFigures(g.id, g.run) : { pending: 0, chargebacks: 0, closeBonus: 0 };
-    const buildAmt = g.build.reduce((a, x) => a + amt(x), 0), stuck = g.build.filter(x => bal(x) > 0);
+    const buildAmt = g.build.reduce((a, x) => a + amt(x), 0), stuck = g.build.filter(x => !isAdd(x) && bal(x) > 0);
     return Object.assign(g, { name: prof.full_name || '\u2014', team: prof.rep_type === 'loyalty_rep' ? 'Loyalty' : 'Inside Sales', pays: Number(f.pending) || 0, cb: Number(f.chargebacks) || 0, bonus: Number(f.closeBonus) || 0,
-      nLock: g.run.filter(x => lockOf(x) === 'lock').length, nCb: g.run.filter(x => lockOf(x) === 'chargeback').length, buildAmt, stuckN: stuck.length });
+      nLock: g.run.filter(x => !isAdd(x) && lockOf(x) === 'lock').length, nCb: g.run.filter(x => !isAdd(x) && lockOf(x) === 'chargeback').length, buildAmt, stuckN: stuck.length,
+      adds: [...g.run, ...g.next, ...g.build].filter(isAdd), nRec: g.run.filter(x => !isAdd(x)).length, nBuildRec: g.build.filter(x => !isAdd(x)).length });
   }).filter(r => r.run.length || r.next.length || r.build.length).sort((a, b) => (b.pays + b.buildAmt) - (a.pays + a.buildAmt));
   const sum = (k) => reps.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const nStuck = sum('stuckN');
@@ -568,7 +573,7 @@ function dashpOfficeBackend(S) {
   const tiles = el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' } },
     tile('Pays this run', m2(sum('pays')), fmt.int(reps.reduce((a, r) => a + r.nLock, 0)) + ' locked \u00b7 incl. ' + m2(sum('bonus')) + ' close-rate bonus'),
     tile('Chargebacks (est.)', m2(-sum('cb')), fmt.int(reps.reduce((a, r) => a + r.nCb, 0)) + ' cancelled before locking', sum('cb') ? '#9A3A15' : null),
-    tile('Building toward lock', m2(sum('buildAmt')), fmt.int(building.length) + ' accounts still earning paid invoices'),
+    tile('Building toward lock', m2(sum('buildAmt')), fmt.int(building.filter(x => !isAdd(x)).length) + ' recurring accounts still earning paid invoices' + (building.some(isAdd) ? ' \u00b7 ' + fmt.int(building.filter(isAdd).length) + ' add-ons staying active' : '')),
     tile('With a balance', fmt.int(nStuck), 'building accounts with an open balance', nStuck ? '#9A3A15' : null));
   const GRID = '34px minmax(150px,1.5fr) 1fr 1fr 1fr 1fr 1.1fr 28px';
   const AG = '84px minmax(130px,1.2fr) minmax(120px,1.1fr) 62px 90px 90px minmax(150px,1fr) 130px';
@@ -594,10 +599,10 @@ function dashpOfficeBackend(S) {
       style: { width: '22px', height: '22px', borderRadius: '6px', border: '2px solid ' + (can ? (on ? 'var(--accent)' : 'var(--text-subtle)') : 'var(--border)'), background: on ? 'var(--accent)' : 'transparent', color: '#1D1D1B', fontSize: '13px', lineHeight: '1', padding: '0', cursor: can ? 'pointer' : 'default' } }, on ? '\u2713' : '');
     const top = el('div', { class: 'cursor-pointer', onclick: () => { S.bkOpen[r.id] = !isOpen; mountApp(); }, style: { display: 'grid', gridTemplateColumns: GRID, gap: '8px', alignItems: 'center', padding: '11px 14px', background: on ? 'rgba(95,108,91,.10)' : 'transparent' } },
       box,
-      el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.team)),
+      el('div', {}, el('div', { class: 'font-semibold' }, r.name), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.team + (r.adds.length ? ' \u00b7 ' + r.adds.length + ' add-on' + (r.adds.length === 1 ? '' : 's') : ''))),
       cellR(m2(r.pays), { fontWeight: '700' }), cellR(r.cb ? m2(-r.cb) : '\u2014', { color: r.cb ? '#9A3A15' : 'var(--text-subtle)' }),
-      cellR(m2(r.buildAmt), { color: 'var(--text-muted)' }), cellR(fmt.int(r.build.length), { color: 'var(--text-muted)' }),
-      el('div', {}, r.stuckN ? chip(r.stuckN + ' with a balance', '#FBDCCF', '#7A2E12') : r.run.length ? chip(r.run.length + ' in this run', '#E3EBDF', '#2E4A2B') : chip('Nothing decided', 'var(--card-2)', 'var(--text-muted)')),
+      cellR(m2(r.buildAmt), { color: 'var(--text-muted)' }), cellR(fmt.int(r.nBuildRec), { color: 'var(--text-muted)' }),
+      el('div', {}, r.stuckN ? chip(r.stuckN + ' with a balance', '#FBDCCF', '#7A2E12') : r.nRec ? chip(r.nRec + ' in this run', '#E3EBDF', '#2E4A2B') : chip('Nothing decided', 'var(--card-2)', 'var(--text-muted)')),
       el('div', { class: 'text-right', style: { color: 'var(--text-muted)' } }, isOpen ? '\u25b4' : '\u25be'));
     if (!isOpen) return el('div', { style: { borderTop: '1px solid var(--border)' } }, top);
     // Same two-line pattern as the Upfront tab (per Isaac, Dec 17 2026); the building accounts are grouped by how close they are, since this tab is for watching them lock or charge back.
@@ -606,16 +611,18 @@ function dashpOfficeBackend(S) {
     const soldOn = (x) => 'sold ' + (String(x.sold_date || '').slice(0, 10) || '\u2014');
     const mkRows = (L, f) => L.map(x => dashpOfficeTwoLine(x, Object.assign({ backend: true, status: lockSel(x) }, f(x))));
     const GH = (label, bg, fg, note, L) => dashpOfficeGroupHead({ label, bg, fg, note }, L.length, null);
-    const runLock = r.run.filter(x => lockOf(x) === 'lock'), runCb = r.run.filter(x => lockOf(x) !== 'lock');
+    const runLock = r.run.filter(x => !isAdd(x) && lockOf(x) === 'lock'), runCb = r.run.filter(x => !isAdd(x) && lockOf(x) !== 'lock');
     const sortB = (L) => L.slice().sort((a, b) => left(a) - left(b));
-    const bBal = r.build.filter(x => bal(x) > 0), bNear = sortB(r.build.filter(x => !(bal(x) > 0) && left(x) <= 1)), bRest = sortB(r.build.filter(x => !(bal(x) > 0) && left(x) > 1));
+    const bRec = r.build.filter(x => !isAdd(x)), bBal = bRec.filter(x => bal(x) > 0), bNear = sortB(bRec.filter(x => !(bal(x) > 0) && left(x) <= 1)), bRest = sortB(bRec.filter(x => !(bal(x) > 0) && left(x) > 1));
+    const addState = (x) => { const ao = typeof addOnOfSale === 'function' ? addOnOfSale(x) : null; return ao && typeof addOnDropped === 'function' && addOnDropped(ao) ? 'dropped' : 'on'; };
     const blocks = [
       [runLock, 'Locked \u00b7 in this run', '#E3EBDF', '#2E4A2B', 'pays in the monthly run', (x) => ({ amount: amt(x), amountSub: 'backend', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + soldOn(x) })],
       [runCb, 'Chargebacks \u00b7 in this run', '#FBDCCF', '#7A2E12', 'upfront taken back', (x) => ({ amount: typeof backendFigures === 'function' ? -(Number(backendFigures(x.rep_id, [x]).chargebacks) || 0) : 0, amountSub: 'upfront', tone: '#7A2E12', sub: 'Cancelled before locking \u00b7 ' + inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + soldOn(x) })],
-      [r.next, 'Locked this month \u00b7 next run', 'var(--card)', 'var(--text-muted)', 'decided after this run\u2019s cut-off', (x) => ({ amount: lockOf(x) === 'lock' ? amt(x) : null, amountSub: 'backend', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + soldOn(x) })],
+      [r.next.filter(x => !isAdd(x)), 'Locked this month \u00b7 next run', 'var(--card)', 'var(--text-muted)', 'decided after this run\u2019s cut-off', (x) => ({ amount: lockOf(x) === 'lock' ? amt(x) : null, amountSub: 'backend', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + soldOn(x) })],
       [bNear, 'One invoice from locking', '#E3EBDF', '#2E4A2B', 'about to lock', (x) => ({ amount: amt(x), amountSub: 'when it locks', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + left(x) + ' more \u00b7 ' + soldOn(x) })],
       [bBal, 'Open balance', '#FBDCCF', '#7A2E12', 'watch \u2014 not earning invoices until it is paid', (x) => ({ amount: amt(x), amountSub: 'when it locks', tone: '#7A2E12', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 open balance ' + m2(bal(x)) + ' \u00b7 ' + soldOn(x) })],
-      [bRest, 'Building toward lock', '#EFEBDA', '#323230', 'earning paid invoices', (x) => ({ amount: amt(x), amountSub: 'when it locks', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + left(x) + ' more \u00b7 ' + soldOn(x) })]];
+      [bRest, 'Building toward lock', '#EFEBDA', '#323230', 'earning paid invoices', (x) => ({ amount: amt(x), amountSub: 'when it locks', sub: inv(x) + ' of ' + need(x) + ' paid invoices \u00b7 ' + left(x) + ' more \u00b7 ' + soldOn(x) })],
+      [r.adds, 'Add-ons \u00b7 stay active', '#EFEBDA', '#323230', 'no backend \u2014 it only has to stay on the account', (x) => ({ amount: null, amountSub: '', tone: addState(x) === 'dropped' ? '#7A2E12' : null, sub: (addState(x) === 'dropped' ? 'Dropped off the account' : 'Still on the account') + ' \u00b7 ' + soldOn(x) })]];
     const detail = el('div', { style: { background: 'var(--card-2)', padding: '6px 14px 14px 28px' } }, el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '1050px' } },
       dashpOfficeOneLineHead(),
       ...blocks.filter(b => b[0].length).flatMap(b => [GH(b[1], b[2], b[3], b[4], b[0]), ...mkRows(b[0], b[5])]))));
