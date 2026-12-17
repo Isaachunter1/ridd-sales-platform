@@ -4617,3 +4617,7 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 
 ## 2026-12-17 — Why accounts cancelled: the $20k peer floor is NEW revenue (per Isaac)
 - The floor that decides which reps the benchmark compares against (`CXL_PEER_FLOOR`, $20,000 sold in the range) counted every sale's contract value, renewals included, so a Loyalty-style rep qualified on renewals. It now counts non-renewal revenue only (`_indicatorIsRenewal`), the same split the New revenue tile uses. The "N other reps" figure will drop accordingly; the footer now says "of new revenue". Display only.
+
+## 2026-12-17 — Why accounts cancelled: the peer floor counts everything (per Isaac: "just count everything")
+- Replaces the new-revenue floor from earlier today. A rep is a peer when their SERVICED revenue in the range is over $20,000 — the same dollars the attrition rate divides by (renewals included; one-time services and 3-day cancellations are already out of it). Footer text now says "of serviced revenue". Display only.
+- Open: the Office Staff pool is not split into Inside Sales and Loyalty; renewals rarely cancel, so Loyalty reps may lower the average for Inside Sales reps. Not changed.
