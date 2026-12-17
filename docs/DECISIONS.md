@@ -4514,3 +4514,7 @@ Untagged and Unconfirmed merged into one **Unassigned** bucket = no tier at all,
 
 ## 2026-12-17 — Commissions: Year / Period selects on the right
 In `app/src/dashp/module.js` the note spacer now sits before the Year and Period/Quarter/Version selects, so they sit at the right end of the row beside Refresh. Layout only.
+
+
+## 2026-12-17 — Pay run table columns
+Upfront table in `app/src/dashp/office.js` now reads: Pending accounts (was Held), Pending revenue (revenue on those held accounts, via the same payroll stub), Eligible accounts (was Accounts), Eligible revenue (the stub revenue), Below minimums pay, Sales pay (was Pays now, same figure), Pending backend (was Building backend), Eligible backend (locked accounts the next backend run pays, same `backendFigures` figure as the Backend tab). Past periods say Paid instead of Eligible. Display only; no pay figure changed.
