@@ -4344,3 +4344,6 @@ Isaac: "build out backend tab too". Office Staff now has two views for admins/de
 
 ## 2026-12-17 — Pays now poster is green
 Isaac: "pays now can be green not yellow". The Office Staff "Pays now" poster (label pill, big figure, bar) uses green #6EDC8F instead of yellow. Colour only.
+
+## 2026-12-17 — Commissions opens on each user's favorite rep type
+Isaac: "default to the favorite that each user has selected (mine is Office Staff)". The Commissions tab's first landing uses the same star as the Sales dashboard (`getFavWorld`: Inside Sales → Office Staff, Sales Reps → Sales Reps, Technicians → Technicians). No star = the first tab as before; a tab picked this session is never overridden. Touches `app/src/dashp/module.js` (flag for the other developer).
