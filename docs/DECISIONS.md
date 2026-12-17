@@ -4438,3 +4438,6 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 - Known limit: the dollar value is the subscription's value today. An upgrade/downgrade after the freeze is not rolled back; that needs a stored snapshot (a Supabase table, code-owner review). Not built.
 - Not changed: the D2D Pay attrition adjustment (own Jan 31 lock, `pay/commission-engine.js`), and Reporting → Retention attrition.
 - Acquisition-cost context from Isaac (not built): Sales Rep accounts are paid only after they lock on Jan 31 of the following year. Inside Sales always carries the marketing spend up front, but wages are paid only when accounts lock at 4 months.
+
+## 2026-12-17 — Player card revenue tile: arrows instead of the button row
+- The player card's revenue tile (New / Total / Renewal / Peak for Office Staff, Revenue / Peak for everyone else) now steps through those numbers with ‹ n/N › arrows; the tile's label already names the one on show. Same numbers, same rules; the wide button row that squeezed the figure is gone.

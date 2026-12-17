@@ -3759,13 +3759,17 @@ function openIndicatorRepCard(rep, allReps = []) {
     const revDays = new Set(revSales.map(x => dateSoldToIso(x.dateSold)).filter(Boolean)).size;
     // One row (per Isaac, Oct 28, reversing the Oct 17 2×2 grid): New / Total / Renewal / Peak side by side with
     // tighter buttons, so the revenue tile stays the same height as the others.
-    const _rt4 = state.indicatorDept === 'office';
-    const revToggle = el('span', { class: 'inline-flex rounded overflow-hidden', style: { border: '1px solid var(--border-2)', maxWidth: '100%' }, onclick: (e) => e.stopPropagation() },
-      // Office Staff: New / Total / Renewal / Peak · everyone else: Revenue / Peak (per Isaac, Oct 15).
-      ...(state.indicatorDept === 'office' ? [['new', 'New'], ['total', 'Total'], ['renewal', 'Renewal'], ['peak', 'Peak']] : [['total', 'Revenue'], ['peak', 'Peak']]).map(([v, l]) => el('button', { type: 'button',
-        style: { fontSize: _rt4 ? '8px' : '9px', fontWeight: '700', padding: _rt4 ? '0 4px' : '0 5px', lineHeight: '14px', border: '0', cursor: 'pointer', whiteSpace: 'nowrap', background: cardRevMode === v ? 'var(--accent)' : 'transparent', color: cardRevMode === v ? 'var(--accent-text)' : 'var(--text-muted)' },
-        title: v === 'new' ? 'New business only' : v === 'renewal' ? 'Renewal-source sales only' : v === 'peak' ? 'Every account as the rep sold it, plus anything the rep added later and the $4.87 service fee \u2014 office and tech changes don\u2019t count' : 'Everything',
-        onclick: (e) => { e.stopPropagation(); cardRevMode = v; renderBody(); } }, l)));
+    // Arrows instead of a button row (per Isaac, Dec 17 2026: "make this one card have arrows where reps can click through
+    // their different revenue numbers"): the label above the number names the one on show; the arrows step through them.
+    const _revModes = state.indicatorDept === 'office' ? [['new', 'New'], ['total', 'Total'], ['renewal', 'Renewal'], ['peak', 'Peak']] : [['total', 'Revenue'], ['peak', 'Peak']];
+    const _revIdx = Math.max(0, _revModes.findIndex(m => m[0] === cardRevMode));
+    const _revStep = (d) => (e) => { e.stopPropagation(); cardRevMode = _revModes[(_revIdx + d + _revModes.length) % _revModes.length][0]; renderBody(); };
+    const _arrowBtn = (glyph, d, tip) => el('button', { type: 'button', title: tip, 'aria-label': tip, onclick: _revStep(d),
+      style: { border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', borderRadius: '0', cursor: 'pointer', fontSize: '13px', fontWeight: '800', lineHeight: '16px', width: '26px', height: '18px', padding: '0' } }, glyph);
+    const revToggle = el('span', { class: 'inline-flex items-center justify-center', style: { gap: '8px', maxWidth: '100%' }, onclick: (e) => e.stopPropagation() },
+      _arrowBtn('\u2039', -1, 'Previous revenue number'),
+      el('span', { class: 'tabular-nums', style: { fontSize: '9px', fontWeight: '700', color: 'var(--text-muted)', minWidth: '22px', textAlign: 'center' } }, (_revIdx + 1) + '/' + _revModes.length),
+      _arrowBtn('\u203a', 1, 'Next revenue number'));
     scopedStats = [
       { key: 'sales',      label: 'Subscriptions',      value: fmt.int(count) },
       { key: 'revenue',    label: cardRevMode === 'new' ? 'New Revenue' : cardRevMode === 'renewal' ? 'Renewal Revenue' : cardRevMode === 'peak' ? 'Peak Revenue' : 'Total Revenue', value: fmt.usd0(revAmt), sub: revToggle,
