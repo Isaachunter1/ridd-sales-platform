@@ -4383,3 +4383,6 @@ Isaac: the commissions belong in the account tabs, so the top-level Backend tab 
 
 ## 2026-12-17 — Upfront account list: two-line rows grouped by check
 Isaac liked mockup D's look and F's grouping. Inside an expanded rep on the Upfront tab, accounts are now grouped (Needs a fix, Below minimums, Commissionable, Renewals, One-time), each group with its count and subtotal, and each account is two lines: FR ID, customer, package and term, with add-ons, sold and serviced dates and paid invoices (x of 4) underneath, commission on the right and the status dropdown. Same sales and amounts as before; display only.
+
+## 2026-12-17 — Tab order: Upfront, Archived, Pending backend, Chargebacks, Sales history
+Isaac: the Upfront view's tabs are Upfront | Archived | Pending backend | Chargebacks | Sales history. Archived takes sold-not-started, not payable, cancelled, reschedule and skipped accounts. Held accounts (declined card, re-audit, serviced but waiting on a paid initial) stay on the Upfront tab as a "Held · needs audit" group under the rep table, with the status dropdown for manual audit.
