@@ -204,6 +204,25 @@ function _compsSubTab(tabs) {
   out.splice(at < 0 ? out.length : at, 0, ['nrla', 'Competitions']);
   return out;
 }
+// Commissions, Commission Credit and Market ride in the same bars (per Isaac, Dec 17 2026: "put commissions and
+// commission credit inside of it as well", "market inside of the home tab too"). The first two are registered modules
+// (they keep their own canView); Market is the whyridd.com link, opened in a new tab like before.
+const HOME_MODULE_IDS = ['dashp', 'ticketdata'];
+const MARKET_URL = 'https://whyridd.com/market';
+function _marketInHome() { const e = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' }; return !!(e && e.url === 'https://whyridd.com'); }
+function _homeExtraTabs(tabs) {
+  const mods = _visibleModules().filter(m => HOME_MODULE_IDS.includes(m.id)).sort((a, b) => HOME_MODULE_IDS.indexOf(a.id) - HOME_MODULE_IDS.indexOf(b.id)).map(m => [m.id, m.label || m.id]);
+  const extra = [...mods, ..._marketInHome() ? [['__market', 'Market \u2197']] : []];
+  if (!extra.length) return tabs;
+  const out = tabs.filter(([k]) => !extra.some(([e]) => e === k)), at = out.findIndex(([k]) => k === 'wallet');
+  out.splice(at < 0 ? out.length : at, 0, ...extra);
+  return out;
+}
+// A bar for a registered-module view (Commissions / Commission Credit), wearing the bar you came from.
+function _homeBarForModule() {
+  const k = _compsBarKind();
+  return k === 'techs' ? d2dSalesSubTabs('techs') : k === 'd2d' ? d2dSalesSubTabs() : k === 'all' ? d2dSalesSubTabs('all') : insideSalesSubTabs();
+}
 // Which bar the Competitions page wears: the one you came from (set when a bar renders), else your rep type's.
 function _compsBarKind() {
   if (state._barKind) return state._barKind;
@@ -211,10 +230,10 @@ function _compsBarKind() {
   return g === 'tech' ? 'techs' : g === 'd2d' ? 'd2d' : 'inside';
 }
 function insideSalesSubTabs() {
-  const tabs = _compsSubTab(insideSalesTabsFor(state.profile?.role));
+  const tabs = _homeExtraTabs(_compsSubTab(insideSalesTabsFor(state.profile?.role)));
   // A one-tab bar is just noise — auditors land straight on Sales.
   if (tabs.length < 2) return null;
-  const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+  const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   // Desktop: static tab bar. Mobile: the tabs wrapped onto two cramped rows
   // and fought the Inside/D2D toggle for space — consolidated into ONE
   // dropdown that shows the current tab and jumps on select.
@@ -249,8 +268,8 @@ function d2dSalesSubTabs(mode) {
   const tabs = (mode === 'all' ? [['all_dashboard', 'Dashboard']] : mode === 'techs' ? TECH_TABS : D2D_SALES_TABS).filter(([k]) => viewFeatureOn(k))
     .filter(([k]) => isAdminRole(state.profile?.role) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]))   // Settings → Permissions
     .filter(([k]) => !isOfficeOfficeRole(state.profile?.role) || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
-  tabs.splice(0, tabs.length, ..._compsSubTab(tabs));
-  const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+  tabs.splice(0, tabs.length, ..._homeExtraTabs(_compsSubTab(tabs)));
+  const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
     ...tabs.map(([k, label]) => {
       const active = state.view === k;
@@ -1156,14 +1175,14 @@ function _mountAppRender() {
     ...(canOpenReporting() ? [['reporting',     'Reporting',     iconPie()]]       : []),   // canOpenReporting is true for every admin except the Director of Inside Sales
   ];
   // Registered modules (riddmarket etc.) join the nav for whoever they allow.
-  for (const m of _visibleModules()) navItems.push([m.id, m.label || m.id, typeof m.icon === 'function' ? m.icon() : (m.icon || el('span', {}, '▦'))]);
+  for (const m of _visibleModules()) if (!HOME_MODULE_IDS.includes(m.id)) navItems.push([m.id, m.label || m.id, typeof m.icon === 'function' ? m.icon() : (m.icon || el('span', {}, '▦'))]);
   // External brand link in the app menu for everyone (per Isaac): RIDDMADE → whyridd.com,
   // or whatever RIDD_CONFIG.BRAND.EXTERNAL_LINK names; none set on a brand = no entry.
   const _extLink = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' };
-  if (_extLink && _extLink.url) navItems.push(['__whyridd', _extLink.label || _extLink.url, svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')]);
+  if (_extLink && _extLink.url && !_marketInHome()) navItems.push(['__whyridd', _extLink.label || _extLink.url, svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')]);
 
   // One "is this entry the open one" and one "go there", shared by the dropdown menu and the top bar's row of links.
-  const _nrlaIn = (b) => state.view === 'nrla' && _compsBarKind() === b;
+  const _nrlaIn = (b) => (state.view === 'nrla' || HOME_MODULE_IDS.includes(state.view)) && _compsBarKind() === b;
   const navActive = (k) => k === 'inside_sales' ? (_nrlaIn('inside') || (INSIDE_SALES_TAB_KEYS.has(state.view) && state.view !== 'competitions') || LOYALTY_TAB_KEYS.has(state.view) || state.view === 'all_dashboard')
     : k === 'd2d_group' ? (D2D_SALES_TAB_KEYS.has(state.view) || _nrlaIn('d2d'))
     : k === 'loyalty_group' ? LOYALTY_TAB_KEYS.has(state.view)
@@ -1609,6 +1628,7 @@ function _mountAppRender() {
     let node; try { node = _mod.render(ctx); } catch (e) { console.error('[ridd] module render failed', _mod.id, e); node = emptyCard((_mod.label || _mod.id) + ' failed to render — check the console.'); }
     if (!(node instanceof Node)) node = emptyCard('Module returned nothing.');
     if (_viewChanged) node.classList.add('fade-in');   // in-place re-renders don't fade (perf pass, Oct 13)
+    if (HOME_MODULE_IDS.includes(_mod.id)) { try { const _hb = _homeBarForModule(); if (_hb) contentWrap.append(_hb); } catch (e) { console.warn('[ridd] home bar skipped', e); } }
     contentWrap.append(node);
     return;
   }
