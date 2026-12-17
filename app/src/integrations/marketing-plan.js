@@ -413,16 +413,36 @@ function mkpChannelMetricsCard(year) {
   const ymOf = (i) => year + '-' + String(i + 1).padStart(2, '0');
   const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const per = String(state._mkpCmPer || 'ytd'), isMonth = /^\d{4}-\d{2}$/.test(per) && Number(per.slice(0, 4)) === year && Number(per.slice(5, 7)) - 1 <= last;
+  // One table, one dropdown (per Isaac, Dec 17 2026: drop Office metrics from the Dashboard and move what the Media Plan did not
+  // have onto this table): By channel is the original Channel metrics card; the other five are the Dashboard's old Office metrics
+  // views, built by the same functions on this card's period, so no figure is computed differently.
+  const VIEWS = [['ch', 'By channel'], ['br', 'By office'], ['month', 'By month'], ['rep', 'By rep'], ['oc', 'Office \u00d7 channel'], ['trend', 'Trend by month']];
+  const view = VIEWS.some(v => v[0] === state._mkpCmView) ? state._mkpCmView : 'ch';
+  const ymSel = isMonth ? per : ymOf(last), rangeLbl = 'Jan\u2013' + MON[last].slice(0, 3) + ' ' + year;
   let card = null;
   try {
-    if (isMonth) card = mkxProviderPulseCard(per);
-    else if (typeof mklRange === 'function') card = mkxProviderPulseCard(ymOf(last), mklRange(year, last, 0), 'Jan\u2013' + MON[last].slice(0, 3) + ' ' + year);
+    if (view === 'ch') {
+      if (isMonth) card = mkxProviderPulseCard(per);
+      else if (typeof mklRange === 'function') card = mkxProviderPulseCard(ymOf(last), mklRange(year, last, 0), rangeLbl);
+    } else {
+      const cur = isMonth ? mklMonth(per) : (typeof mklRange === 'function' ? mklRange(year, last, 0) : null), RNG = isMonth ? null : { label: rangeLbl, year, last, cap: 0, kind: 'ytd', through: ymOf(last) };
+      if (cur) {
+        if (state._mkxOC) state._mkxOC.span = 'month'; state._mkxPulseSpan = 'month';
+        if (view === 'br' || view === 'month' || view === 'rep') { state._mkxSumBy = view; if (typeof mkxSummaryCard === 'function') card = mkxSummaryCard(ymSel, cur, RNG); }
+        else if (view === 'oc') { if (typeof mkxOfficeChannelCard === 'function') card = mkxOfficeChannelCard(ymSel, cur, RNG && RNG.label); }
+        else if (typeof mklYearGrid === 'function') card = mklYearGrid(ymSel);
+        // The old card carried its own table switch and Month / Year to date toggle; this card's two dropdowns replace them.
+        if (card && card.firstElementChild) for (const sl of [...card.firstElementChild.querySelectorAll('select')]) { const vs = [...sl.options].map(o => o.value); if (vs.includes('trend') || vs.includes('ytd')) sl.remove(); }
+      }
+    }
   } catch (e) { card = null; }
   if (!card) return null;
   const opts = [['ytd', 'Year to date']]; for (let i = last; i >= 0; i--) opts.push([ymOf(i), MON[i] + ' ' + year]);
   const sel = el('select', { 'data-mkp-cmper': '1', 'aria-label': 'Period', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: '30px', boxSizing: 'border-box' },
     onchange: (e) => { state._mkpCmPer = e.target.value; mountApp(); } }, ...opts.map(([k, l]) => el('option', { value: k, selected: (isMonth ? per : 'ytd') === k }, l)));
-  try { const head = card.firstElementChild; head.classList.remove('items-baseline'); head.classList.add('flex', 'items-center', 'gap-3', 'flex-wrap'); head.append(el('span', { class: 'ml-auto' }), sel); } catch (e) { /* no picker */ }
+  const vsel = el('select', { 'data-mkp-cmview': '1', 'aria-label': 'Table', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: '30px', boxSizing: 'border-box' },
+    onchange: (e) => { state._mkpCmView = e.target.value; mountApp(); } }, ...VIEWS.map(([k, l]) => el('option', { value: k, selected: view === k }, l)));
+  try { const head = card.firstElementChild; head.classList.remove('items-baseline'); head.classList.add('flex', 'items-center', 'gap-3', 'flex-wrap'); if (view === 'ch' || !head.querySelector('.ml-auto')) head.append(el('span', { class: 'ml-auto' })); head.append(vsel, sel); } catch (e) { /* no picker */ }
   card.dataset.arrangeId = 'mkp-cm';
   return card;
 }

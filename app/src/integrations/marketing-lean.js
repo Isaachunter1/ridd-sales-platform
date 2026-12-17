@@ -537,7 +537,7 @@ function _mktgLeanView() {
   // One card, two tables (per Isaac, Nov 25): by office and channel, or by month — a switch in the header swaps them.
   // Only the one showing is built.
   const _tblView = state._mkxTblView === 'month' ? 'month' : state._mkxTblView === 'oc' ? 'oc' : 'sum';   // All measures (the old Channel metrics) opens first
-  const grid = _tblView === 'month' ? mklYearGrid(ym) : null;
+  const grid = null;   // Office metrics (and its Office × channel / Trend views) moved to the Media Plan's Channel metrics card (Dec 17)
   void brTable; void chTable;
   // Channels × offices grid + traffic by hour (marketing-dash.js) sit between the tiles and the year grid (per Isaac, Nov 18).
   // Time to close, Traffic by hour and Calls by day and hour are off the Dashboard (per Isaac, Dec 1 — being built
@@ -549,10 +549,10 @@ function _mktgLeanView() {
   // (Funnel by channel became Channel metrics, and Channel payback is off for now — per Isaac, Nov 25. mkxFunnelCard / mkxPaybackCard are kept, not built.)
   // Channel metrics is folded into the table card as "All measures" (per Isaac, Dec 1) — one card, a dropdown to switch.
   const provPulse = null;
-  const summary = _tblView === 'sum' && typeof mkxSummaryCard === 'function' ? _safe('summary', () => mkxSummaryCard(ym, cur, RNG)) : null;
+  const summary = null;
   // Office × channel (per Isaac, Nov 25) — the first table on the page; it replaced the Channels × offices grid lower down.
-  const officeChannel = _tblView === 'oc' && typeof mkxOfficeChannelCard === 'function' ? _safe('officeChannel', () => mkxOfficeChannelCard(ym, cur, RNG && RNG.label)) : null;
-  const tables = summary || officeChannel || grid || mklYearGrid(ym);   // nothing to show by office and channel yet: the month table stands in
+  const officeChannel = null;
+  const tables = null;
   // Payback and lifetime value against CAC, by channel or office (back per Isaac, Nov 25 — the join between this tab and Retention).
   // Off again (per Isaac, Nov 30 — "get rid of payback and lifetime value table on marketing"). mkxPaybackCard is kept, not built.
   const payback = null;
