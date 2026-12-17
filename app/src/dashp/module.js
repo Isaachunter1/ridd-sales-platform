@@ -107,7 +107,7 @@ function dashpView() {
       el('div', { class: 'text-[10px] flex-1 text-right', style: { color: 'var(--text-subtle)' } }, _off ? '' /* no description on Office Staff (per Isaac, Dec 11 2026) */ : 'Read-only · calculated by DASHP, refreshed hourly'),
       _off ? null : el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => dashpRefresh() }, '↻ Refresh')),
     body,
-    _off ? salesSection(false) : null);
+    null);   // the Sales & audit queue is retired from the Office Staff tabs (per Isaac, Dec 17 2026): Held, Archived, History and the status dropdowns live in Pay run and Backend
 }
 
 // Office reps do not see the Commissions tab for now (per Isaac, Dec 16 2026: "hide commissions from reps ... until we get it in a better
