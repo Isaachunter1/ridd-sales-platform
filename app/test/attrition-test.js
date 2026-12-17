@@ -56,13 +56,14 @@ const src = [
   extractFn('_attrRevIsSvc'),
   extractFn('_attrRevIsAct'),
   extractFn('_attrRevIsOTS'),
+  extractFn('attrFreezeDate'),
   extractFn('_attrRevParts'),
   extractFn('_isRorReason'),
   extractFn('_landingAttritionPct'),
-  'return { _attrRevParts, _is3DayROR, _isRorReason, _landingAttritionPct };',
+  'return { _attrRevParts, _is3DayROR, _isRorReason, _landingAttritionPct, attrFreezeDate };',
 ].join('\n');
 const state = { _indManualMode: false };
-const { _attrRevParts, _is3DayROR, _isRorReason, _landingAttritionPct } = new Function('state', src)(state);
+const { _attrRevParts, _is3DayROR, _isRorReason, _landingAttritionPct, attrFreezeDate } = new Function('state', src)(state);
 
 // ── Fixtures: one sale each, the way indicatorSales() rows look ──
 const base = { subscription: 'Pest 4', contract: '12', contractValue: 1000, services: 2, status: 'Active', dateSold: '5/1/2026', cancelDate: '', cancelReason: '', active: 'Yes', repType: 'Sales Rep', source: 'Door to Door' };
@@ -83,9 +84,23 @@ const cases = [
   ['recurring plan with no contract months: still a serviced account (Nov 7)', S({ contract: '0' }), { serv: 1000, cxl: 0 }],
   ['Sentricon with blank contract: KEPT (annual program)',      S({ subscription: 'Sentricon South', contract: '' }),                   { serv: 1000, cxl: 0 }],
   ['saved account (Active + cancel date): kept, no churn',      S({ status: 'Active', active: 'Yes', cancelDate: '8/1/2026', cancelReason: 'Moved' }), { serv: 1000, cxl: 0 }],
+  ['FREEZE: spring sale cancelled after Aug 31 of its year: not counted (frozen), still serviced', S({ status: 'Inactive', active: 'No', cancelDate: '3/1/2027', cancelReason: 'Moved' }), { serv: 1000, cxl: 0 }],
+  ['FREEZE: fall sale cancelled in Nov (before the Jan 31 freeze): counts', S({ dateSold: '10/1/2026', status: 'Inactive', active: 'No', cancelDate: '11/1/2026', cancelReason: 'Moved' }), { serv: 1000, cxl: 1000 }],
   ['blank status + active No + cancel date: churn',             S({ status: '', active: 'No', cancelDate: '8/1/2026', cancelReason: 'Moved' }), { serv: 1000, cxl: 1000 }],
 ];
 let fail = 0;
+// Freeze points, with an explicit "today" so these never drift: Aug 31 freezes Jan 1–Aug 31 sales; Jan 31 freezes the year.
+const _iso = (d) => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : null;
+for (const [label, sold, today, want] of [
+  ['freeze: June sale, after Aug 31 -> Aug 31', '2026-06-10', '2026-12-17', '2026-08-31'],
+  ['freeze: October sale, before Jan 31 -> live', '2026-10-01', '2026-12-17', null],
+  ['freeze: June sale, after Jan 31 -> Jan 31', '2026-06-10', '2027-02-01', '2027-01-31'],
+  ['freeze: June sale, on Aug 31 itself -> still live', '2026-06-10', '2026-08-31', null],
+  ['freeze: October sale, on Jan 31 itself -> still live', '2026-10-01', '2027-01-31', null],
+  ['freeze: October sale, after Jan 31 -> Jan 31', '2026-10-01', '2027-02-01', '2027-01-31'],
+  ['freeze: Aug 31 sale is inside the summer block', '2026-08-31', '2026-09-02', '2026-08-31'],
+  ['freeze: Sep 1 sale is not', '2026-09-01', '2026-09-02', null],
+]) { const [a, b, c] = sold.split('-').map(Number), [d, e, f] = today.split('-').map(Number); const got = _iso(attrFreezeDate(new Date(a, b - 1, c), new Date(d, e - 1, f))); if (got !== want) { fail++; console.error('  ✗ ' + label + '  got ' + got + ' want ' + want); } else console.log('  ✓ ' + label); }
 for (const [label, row, want] of cases) {
   const got = _attrRevParts(row);
   const ok = got.serv === want.serv && got.cxl === want.cxl;
@@ -96,7 +111,7 @@ for (const [label, row, want] of cases) {
 const book = cases.map(c => c[1]);
 const t = book.reduce((a, r) => { const p = _attrRevParts(r); a.serv += p.serv; a.cxl += p.cxl; return a; }, { serv: 0, cxl: 0 });
 const pct = t.serv ? t.cxl / t.serv : 0;
-const wantPct = 6 / 10;   // 6 churned of 10 serviced $1,000 rows in the fixture (Nov 7: two office-staff quick cancels count; a recurring plan with no contract months stays)
+const wantPct = 7 / 12;   // 6 churned of 10 serviced $1,000 rows in the fixture (Nov 7: two office-staff quick cancels count; a recurring plan with no contract months stays)
 if (Math.abs(pct - wantPct) > 1e-9) { fail++; console.error('  ✗ fixture attrition % ' + pct + ' want ' + wantPct); }
 else console.log('  ✓ fixture book attrition = ' + (pct * 100).toFixed(1) + '% (' + t.cxl + ' / ' + t.serv + ')');
 // The Indicators landing "Attrition" tile must read the same book number.

@@ -4430,3 +4430,11 @@ Isaac: the other tabs use the same layout as Upfront. Each is now rep rows that 
 ## 2026-12-17 — Cards no longer swap places after a render (Trends / Indicators table / Leaderboard)
 - Cause (reproduced live): the lazy cards draw as a "Loading…" placeholder that the page arranger (shell/arrange.js) cannot name, so the saved card order was only applied to the finished card ~600ms later: Trends drew above the Indicators table, then jumped below the Leaderboard on every re-render (date change, background refresh, pull to refresh).
 - Fix: a placeholder now carries the arranger's name for its card once that card has been built once, and a finished lazy card asks for an arrange pass straight away instead of waiting for the 600ms timer. The very first load of a session can still move once; every later render keeps order.
+
+## 2026-12-17 — Attrition freeze points (Aug 31 and Jan 31) for the rep Attrition %
+- Per Isaac: two freeze points a year. Aug 31 of year Y freezes sales sold Jan 1–Aug 31 of Y (provisional). Jan 31 of Y+1 freezes all of year Y's sales (official, replaces the August freeze). A sale sold after Aug 31 is live until Jan 31.
+- Rule: once a sale's freeze point has passed, a cancel dated after it no longer counts against that sale (it still counts as serviced), so a block's Attrition % stops slipping. Implemented once, in `_attrRevParts` (`attrFreezeDate`), so the leaderboard, Indicators table, Sales Mix, player card and metric engine all agree.
+- Effect to expect: sales from Jan–Aug 2026 are frozen as of Aug 31 2026 from today, so their Attrition % drops by any cancels dated after Aug 31. Sales from Sep 1 on stay live until Jan 31 2027.
+- Known limit: the dollar value is the subscription's value today. An upgrade/downgrade after the freeze is not rolled back; that needs a stored snapshot (a Supabase table, code-owner review). Not built.
+- Not changed: the D2D Pay attrition adjustment (own Jan 31 lock, `pay/commission-engine.js`), and the Reporting → Retention attrition (a different, company-level measure).
+- Test fixtures note: the 'cancelled after freeze' fixture uses a 3/1/2027 cancel so it holds both before and after the Jan 31 2027 freeze.
