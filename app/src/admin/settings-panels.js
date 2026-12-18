@@ -312,7 +312,7 @@ function adminCompetitionSchedule() {
         ...calYears.map(y => el('option', { value: String(y), selected: y === calYear }, String(y))))),
     calChips,
     el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: '2px', padding: '6px' } }, ...MON.map((_, m) => miniMonth(m))),
-    legend.length ? el('div', { class: 'flex flex-col gap-1.5 px-4 py-3 border-t', style: { borderColor: 'var(--border)' } }, ...legend)
+    legend.length ? null   // the key under the calendar is gone (per Isaac, Dec 18 2026)
       : el('div', { class: 'px-4 py-4 text-xs text-muted- italic border-t', style: { borderColor: 'var(--border)' } }, 'Nothing scheduled in ' + calYear + '.'));
 
   return el('div', { class: 'flex flex-col gap-4' },

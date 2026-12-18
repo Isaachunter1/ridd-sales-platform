@@ -4954,3 +4954,6 @@ Per Isaac: turn the Sales Reps competitions into the same format as Office Staff
 
 ## 2026-12-18 — Year calendar: no "All rep types" tab
 Per Isaac: the "All rep types" tab on the Settings → Competitions year calendar is removed. The calendar opens on Sales Reps, with Office Staff and Technicians beside it. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Year calendar: key removed
+Per Isaac: the key (list of competitions and dates) under the Settings → Competitions year calendar is removed. The empty-year note stays. UI only, `app/src/admin/settings-panels.js`.
