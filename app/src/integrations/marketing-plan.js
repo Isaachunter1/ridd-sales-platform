@@ -947,7 +947,7 @@ function mktgPlanView() {
   // it is. "Copy to all months" repeats the first month typed across the year; the + adds the line. A line whose twelve
   // months are equal is saved as one monthly amount, as before; otherwise each month is kept on its own.
   const addFixed = canEdit && !actMode ? (() => {
-    const nm = el('input', { type: 'text', placeholder: 'New fixed cost (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-1.5 py-0.5 text-[11px] font-semibold', style: { width: '150px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
+    const nm = el('input', { type: 'text', placeholder: 'New fixed cost (an agency, a tool\u2026)', 'data-mp': 'fxNewN', class: 'rounded-md border px-1.5 py-0.5 text-[11px] font-semibold', style: { width: '120px', flexShrink: '0', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
     const D12 = _fxDraft.newM = Array.isArray(_fxDraft.newM) && _fxDraft.newM.length === 12 ? _fxDraft.newM : Array(12).fill('');
     if (_fxDraft.newN != null) nm.value = _fxDraft.newN; nm.oninput = () => { _fxDraft.newN = nm.value; };
     const boxes = MON.map((m, i) => { const b = el('input', { type: 'text', inputmode: 'decimal', placeholder: '$', 'data-mp': 'fxNewM' + i, title: m + ' \u2014 this month\u2019s amount', class: 'rounded-md border px-1.5 py-0.5 text-[11px] tabular-nums text-left', style: { width: '72px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } });
@@ -962,10 +962,10 @@ function mktgPlanView() {
       setFixed(L => { L.push(same ? { n: name, amt: vals[0] } : { n: name, amt: vals.find(v => v > 0), m: vals.slice() }); }); };
     nm.onkeydown = (e) => { if (e.key === 'Enter') go(); };
     const tdm = (kid) => el('td', { class: 'px-1 py-1', style: Object.assign({}, RULE) }, kid);
-    const link = (t, f, tip) => el('button', { type: 'button', class: 'text-[10px] font-semibold underline', title: tip, style: { color: 'var(--accent)' }, onclick: f }, t);
+    const link = (t, f, tip) => el('button', { type: 'button', class: 'text-[10px] font-semibold underline', title: tip, style: { color: 'var(--accent)', textAlign: 'left', lineHeight: '1.15' }, onclick: f }, t);
     return el('tr', { class: 'border-t', 'data-mkp-fxnew': '1', style: { borderColor: 'var(--border)' } },
-      el('td', { class: 'px-3 py-1.5', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)', paddingLeft: '14px' } }, el('div', { class: 'flex flex-col', style: { gap: '4px' } }, nm,
-        link('Copy first month to all months', copyAll, 'Type one month, then repeat it across the year'))),
+      el('td', { class: 'px-3 py-1.5', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)', paddingLeft: '14px' } }, el('div', { class: 'flex items-center', style: { gap: '6px' } }, nm,
+        link('Copy amount', copyAll, 'Copy the first month typed to all months: type one month, then repeat it across the year'))),
       el('td', { class: 'px-2 py-1', style: RULE }),
       el('td', { class: 'px-2 py-1 text-left', style: RULE }, el('div', { class: 'flex flex-col', style: { gap: '4px' } }, yr,
         el('button', { type: 'button', 'data-mkp-fxadd': '1', title: 'Add this fixed cost', 'aria-label': 'Add fixed cost', class: 'rounded-md border text-[13px] font-bold', style: { width: '28px', height: '24px', lineHeight: '1', borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: go }, '+'))),

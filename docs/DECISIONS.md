@@ -4870,3 +4870,6 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 ## 2026-12-17 — Media calendar: new fixed cost takes all twelve months (Isaac)
 - Per Isaac: adding a fixed cost (an agency or tool) now shows a box under every month, lined up with the calendar, a running year total, a "Copy first month to all months" link (repeat one typed month across the year) and a + to add the line. Some agencies' fixed costs differ month to month but still belong in fixed costs.
 - Saving: twelve equal months are stored as one monthly amount (as before); anything else is stored month by month. Months left blank in a varying line are saved as $0. Nothing about existing fixed-cost lines changed.
+
+## 2026-12-17 — New fixed cost: "Copy amount" beside the name box (Isaac)
+- The link that repeats the first typed month across the year now reads "Copy amount" and sits to the right of the new fixed cost's name box (was "Copy first month to all months" underneath). Behaviour unchanged.
