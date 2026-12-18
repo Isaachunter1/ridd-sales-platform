@@ -4988,3 +4988,6 @@ Per Isaac: the Promotion side is laid out like the Regular side — one box per 
 - Promotion prices are saved with the year as `promoPrice` (per service). A promotion's first-service price is the promotion price of its lead service (Pest for "pest + free X" offers, the named service for "X only"); a service with no promotion price falls back to the saved offer price ($39), so nothing changes until a price is typed. Empty box = fall back.
 - Offer lines, headlines, primary text and concepts all read the same price, so changing Pest's promotion price updates them. Per-promotion price overrides, where they exist, still win.
 - UI and saved-calendar field only, `app/src/integrations/marketing-calendar.js`. No commission, attribution or data changes.
+
+## 2026-12-18 — Marketing tabs: year arrows right-aligned
+Per Isaac: the year arrows on the Content Calendar tab sit at the right end of the Marketing tab bar. The arrows are shared by the Marketing tabs that use a year, so they move together. UI only, `app/src/reporting/config-panels.js`.
