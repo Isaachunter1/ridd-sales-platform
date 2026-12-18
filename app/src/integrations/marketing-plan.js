@@ -778,6 +778,17 @@ function mktgPlanView() {
   // is made, and there is no Line column: a second line (share by month, Actual, Difference) is named in the Channel
   // column under its channel. Wages and Offices keep the older row builder (group).
   const cCell = (node) => el('td', { class: 'px-2 py-1 text-left whitespace-nowrap', style: RULE }, node);
+  // Daily budgets (per Isaac, Dec 18 2026, option B): Facebook runs on a per-day budget in Ads Manager, so each monthly box
+  // carries its daily figure beneath it (month \u00f7 days in that month; the year shows the average per day). Monthly stays
+  // what is typed. Add a channel name here to give it the same view.
+  const DAILY_CH = /^facebook$/i, DIM = MON.map((_, k) => new Date(year, k + 1, 0).getDate()), DAYS_Y = DIM.reduce((t, d) => t + d, 0);
+  const dayDiv = (v, d, avg) => el('div', { 'data-mkp-daily': '1', class: 'text-[10px] tabular-nums', style: { color: 'var(--accent)', fontWeight: '400', lineHeight: '1.1', marginTop: '2px', whiteSpace: 'nowrap' }, title: usd(v) + ' \u00f7 ' + d + ' days' }, usd(v / d) + (avg ? '/day avg' : '/day'));
+  // tr cells: yI = the year td, m0 = the first month td; vals = the 12 monthly dollars.
+  const addDaily = (tr, yI, m0, vals) => { if (!tr || !tr.cells) return tr;
+    const yv = vals.reduce((t, v) => t + (v || 0), 0);
+    if (tr.cells[yI]) tr.cells[yI].appendChild(dayDiv(yv, DAYS_Y, true));
+    vals.forEach((v, k) => { const td = tr.cells[m0 + k]; if (td) td.appendChild(dayDiv(v || 0, DIM[k])); });
+    return tr; };
   const cgroup = (name, share, cost, lines, o) => { o = o || {}; lines = lines.filter(Boolean).filter(L => actMode ? !!(L.act || L.both) : !L.act); if (!lines.length) return [];
     if (actMode) { share = null; cost = null; o = Object.assign({}, o, { blank: true }); if (o.plain) name = o.plain; }   // nothing to type on Actuals
     const n = lines.length, bg = o.band ? 'var(--card-2)' : 'var(--card)', STK = { position: 'sticky', left: 0, zIndex: 1, background: bg };
@@ -877,10 +888,11 @@ function mktgPlanView() {
     // Share cell: the year's percent of the whole marketing budget. Once a month is typed the percent is what the months
     // add up to, and "back to curve" puts every month back on the curve at that percent.
     const shareNode = perMonthBox('mix' + j, r.m, (n2, d) => { n2.mix[j].d = d; });
-    return { w: sum(r.m), cpj: cpjOf(r.ch), key: j, rows: cgroup(canEdit ? nameX(r.n, () => edit(n2 => { n2.mix.splice(j, 1); })) : r.n,
+    const _grp = (rs) => { if (DAILY_CH.test(r.n) && !actMode && rs[0]) addDaily(rs[0], 2, 4, r.m); return rs; };
+    return { w: sum(r.m), cpj: cpjOf(r.ch), key: j, rows: _grp(cgroup(canEdit ? nameX(r.n, () => edit(n2 => { n2.mix.splice(j, 1); })) : r.n,
       cCell(shareNode, n),
       costCell(r.ch, sum(r.m)), lines,   // cost per job and the share of the whole budget
-      { indent: true, heat: true, plain: r.n, tip: !r.ch ? r.n + ' — not one of the app’s channels, so it has no actuals' : shared ? (lead ? r.n + ' — actuals are all of ' + r.ch + ', paced against every ' + r.ch + ' line in the plan' : r.n + ' — actuals for ' + r.ch + ' are on its first line') : r.n }) }; });   // ranked with Google Local Services just below (rankedRows)
+      { indent: true, heat: true, plain: r.n, tip: !r.ch ? r.n + ' — not one of the app’s channels, so it has no actuals' : shared ? (lead ? r.n + ' — actuals are all of ' + r.ch + ', paced against every ' + r.ch + ' line in the plan' : r.n + ' — actuals for ' + r.ch + ' are on its first line') : r.n })) }; });   // ranked with Google Local Services just below (rankedRows)
   const spendOff = started && !Ds.some(D => D && D.hasSpend);
   // Year | Month (per Isaac, Dec 10 2026: "do part b as a toggle"). Month = one month on its own, with the months either
   // side, to set that month's dollars channel by channel. Projections only; Actuals stays the year.
@@ -1021,7 +1033,7 @@ function mktgPlanView() {
   const offRowsFor = (ck, name, m) => { if (!OA || actMode) return [];
     const T = m.reduce((t, x) => t + (x || 0), 0), editable = canEdit && !PH;
     return OA.parts.map((q, qi) => { const yv = OA.yearV(q, ck, m), off = OA.hid(ck, q), BG = { background: 'var(--card-2)' };
-      return el('tr', { 'data-mkp-offrow': q.n, 'data-mkp-offhid': off ? '1' : '', style: { borderTop: '1px dotted var(--border)', background: 'var(--card-2)', opacity: off ? '.55' : '1' } },
+      const _tr = el('tr', { 'data-mkp-offrow': q.n, 'data-mkp-offhid': off ? '1' : '', style: { borderTop: '1px dotted var(--border)', background: 'var(--card-2)', opacity: off ? '.55' : '1' } },
         el('td', { class: 'px-3 py-1 text-[11px] whitespace-nowrap', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card-2)', paddingLeft: '44px', fontWeight: '500', color: q.off ? 'var(--text)' : 'var(--text-muted)' }, title: name + ' \u00b7 ' + q.n },
           el('span', { style: off ? { textDecoration: 'line-through' } : {} }, q.n), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px' }, muted) }, off ? 'left out' : T > 0 ? (Math.round(yv / T * 1000) / 10) + '%' : ''),
           canEdit ? el('button', { type: 'button', 'data-mkp-offhide': q.n, class: 'text-[10px] font-semibold underline', style: { marginLeft: '8px', color: 'var(--accent)' }, title: off ? 'Put ' + q.n + ' back in ' + name : 'Leave ' + q.n + ' out of ' + name + ': its spend goes to the other locations',
@@ -1034,7 +1046,8 @@ function mktgPlanView() {
           if (!editable || off) return cell(usd(v), { fontSize: '11px', color: 'var(--text-muted)', background: 'var(--card-2)' });
           const typed = OA.typedK(q, ck, k) != null;
           return el('td', { class: 'px-1 py-1 text-left', style: Object.assign({ background: 'var(--card-2)' }, RULE, typed ? { boxShadow: 'inset 0 -2px 0 var(--accent)' } : {}) },
-            inp('om_' + ck + '_' + qi + '_' + k, fmt.usd0(v), (x) => OA.setMonth(q, ck, k, x), 72, MON[k] + ' \u00b7 ' + q.n + '. Type this location\u2019s dollars for the month; the channel\u2019s other locations share what is left of ' + usd(m[k] || 0))); })); }); };
+            inp('om_' + ck + '_' + qi + '_' + k, fmt.usd0(v), (x) => OA.setMonth(q, ck, k, x), 72, MON[k] + ' \u00b7 ' + q.n + '. Type this location\u2019s dollars for the month; the channel\u2019s other locations share what is left of ' + usd(m[k] || 0))); }));
+      return DAILY_CH.test(name) && !off ? addDaily(_tr, 2, 4, MON.map((_, k) => OA.monthV(q, ck, m, k))) : _tr; }); };
   const offToggle = (ck, name) => { if (!OA || actMode) return null; const on = OPENC[ck] === true;
     return el('button', { type: 'button', 'data-mkp-offtog': ck, title: (on ? 'Hide' : 'Show') + ' ' + name + ' by office', 'aria-expanded': String(on), style: { fontSize: '10px', lineHeight: '1', marginRight: '6px', padding: '2px 3px', color: 'var(--text)', background: 'transparent', border: '0', cursor: 'pointer' },
       onclick: () => { OPENC[ck] = !on; mountApp(); } }, on ? '\u25BE' : '\u25B8'); };

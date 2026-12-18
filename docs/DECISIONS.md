@@ -5031,3 +5031,7 @@ Per Isaac: under Best ZIP opportunities, show the most popular package and add-o
 
 ## 2026-12-18: Best ZIP opportunities: top add-ons per ZIP (replaces the popular packages and add-ons tables)
 Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table, and the separate Most popular packages / add-ons table is removed. New column "Top add-ons": up to three add-on ticket items (add_ons table, not removed) most common on that ZIP's active subscriptions, as "Name (count of subscriptions)". A ZIP with none shows a dash; it fills in as the CRM is broken out into ticket items. Packages are no longer shown. The ZIP score and every other number are unchanged. Tested on made-up data in the demo.
+
+## 2026-12-18 — Media plan: daily budget under each Facebook month
+- Isaac: Facebook runs on a per-day budget in Ads Manager (chose option B). Facebook's plan line and its office rows now show a small accent "$X/day" under each monthly box (month ÷ days in that month); the year column shows the average per day (year ÷ days in the plan year).
+- Monthly stays what is typed and saved; daily is display only, so no stored data or calculations change. Add a channel to `DAILY_CH` in `marketing-plan.js` to give it the same view (e.g. Google Ads). Not shown on Actuals.
