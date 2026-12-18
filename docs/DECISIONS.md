@@ -4930,3 +4930,7 @@ Isaac: select the reps in each department who are competing; the bracket changes
 - Settings → Competitions → Office Staff → RIDDMANIA → "Choose competing reps": a Year dropdown, an Inside Sales / Loyalty toggle and a tick-list of the department's active reps, with Select all / Clear and a live "N competing → a X-rep bracket, R rounds, B byes" line. Saved per year and department in `_compExtras.riddmania_roster`. No roster saved = every active rep competes, as before.
 - The RIDDMANIA card's bracket line and the Inside Sales leaderboard use the chosen reps only. Bracket size is the next power of two (unchanged rule). The two wording lines are removed from the built-in rules; the settings rule line now reads "Bracket sized to the competing reps."
 - Display and roster only: no revenue, save % or payout calculation changed. A Loyalty RIDDMANIA leaderboard does not exist yet, so the Loyalty roster feeds the card's bracket size only.
+
+## 2026-12-18 — Settings: one body font in every section
+Isaac: the fonts differ inside the Settings pages (the Office Staff calendar mixed sans names with monospace dates and figures); match them across everything under Settings.
+- Inside Settings, table cells, figures (`.tabular-nums`, `.font-mono`) and inputs/selects/textareas use the same sans as the text beside them. The small uppercase tracked captions keep the app's label style. Scoped to the Settings page (`data-settings-root`); no other page changes. CSS only.

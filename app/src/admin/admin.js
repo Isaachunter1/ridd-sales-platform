@@ -325,7 +325,7 @@ function viewAdmin() {
     }, 'Sign out'),
   );
 
-  return el('div', { class: 'flex flex-col sm:flex-row gap-4 w-full' }, mobileNav, sidebar, body);
+  return el('div', { class: 'flex flex-col sm:flex-row gap-4 w-full', 'data-settings-root': '1' }, mobileNav, sidebar, body);
 }
 
 // Settings ▸ Teams — the Manage Teams roster (teams, branches, tier, active)
