@@ -5035,3 +5035,7 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 ## 2026-12-18 — Media plan: daily budget under each Facebook month
 - Isaac: Facebook runs on a per-day budget in Ads Manager (chose option B). Facebook's plan line and its office rows now show a small accent "$X/day" under each monthly box (month ÷ days in that month); the year column shows the average per day (year ÷ days in the plan year).
 - Monthly stays what is typed and saved; daily is display only, so no stored data or calculations change. Add a channel to `DAILY_CH` in `marketing-plan.js` to give it the same view (e.g. Google Ads). Not shown on Actuals.
+
+## 2026-12-18 — Scorecards: inactive reps only show in months with recorded work
+- Isaac: a rep who has gone inactive (e.g. one marked inactive but still listed for January) should show in the months where scores/1:1s were recorded, and fall off in the months after.
+- `scorecard-board.js`: a rep who is inactive now is listed in a month only if something is saved for them in it (scorecard, audited call or written 1:1). Before, any month earlier than their `inactive_at` month listed them even when empty. Months with saved work still show them (counted as active then); months from the inactive month on show them only if work exists, marked Inactive and uncounted. No data changed.
