@@ -5006,3 +5006,6 @@ Per Isaac ("do the plain list"): on desktop the promotions under the season boxe
 ## 2026-12-18: Marketing "Spend" sub tab retired
 - Per Isaac ("we have the quickbooks tab and we also have it all under media plan"), the Spend tab is removed from the Marketing sub tab bar. A saved or bookmarked Spend view opens the QuickBooks tab instead; the "Set office splits" and "Open the Spend tab" links now go to QuickBooks.
 - Nothing is deleted: the Spend worksheet code and everything it saved stay in place and every number that reads it (CAC, Metrics, Media Plan actuals) is unchanged. Worth confirming that nothing is still typed only there (per-rep wages, a monthly incentives figure) before the code is removed.
+
+## 2026-12-18: Dashboard tile footers show short figures
+- Per Isaac, the old figure in each tile's "vs …" footer is shortened (208.9k, 1.1m) so it is no longer cut off in the narrow cells. Only dollar and count figures of 1,000 or more are shortened; percentages, ratios and small numbers are unchanged, and the hover title still shows the full figure. The big number on the tile and the % change are untouched.
