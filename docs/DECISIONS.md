@@ -5049,3 +5049,9 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-18 — Media plan: no see-through gaps around the pinned rows
 - Isaac: rows behind showed through gaps around Month's budget while pinned. Moved rows lose their collapsed table borders, so each pinned cell now paints its own colour 2px past its edges (the first row also reaches up to the month header), and the pinned rows draw their column lines as inset shadows instead of table borders. Display only.
+
+## 2026-12-18 — Media plan: Cost per lead card shows actual spend, leads and cost per lead
+- Isaac: automate cost per lead as spend ÷ leads from the Pest AI (GoHighLevel) integration, trailing 12 months by default, using whatever months exist when there are fewer than 12.
+- `mkpCplActuals(per, year)` (marketing-plan.js): per channel, QuickBooks spend and app lead counts over a window: Trailing 12 months (default; closed months only), Year to date, the previous year, or one month. Spend counts from months with spend loaded, leads from months with leads, and the cost per lead only from months with BOTH, so a month missing one side cannot skew it. The card shows how many months had both.
+- New columns on Cost per lead: Actual spend, Actual leads, Actual cost / lead (green at or under the plan's cost per lead, amber up to 25% over, red above). A "!" beside a channel flags months with spend but no leads, or leads but no spend. Channels that share an app channel (the two Google Ads lines) show the actuals on the first line. Per-job channels (ElectGen) show spend only. Phone shows the actual under the channel name.
+- Leads are the app's lead count (one per paid touch, deduped 30 days per channel, last touch not applied), so a second channel's touch is a lead for that channel too; sales, revenue and close rate still go to the last touch. The plan's own cost-per-lead default is unchanged (it still uses mkpHist). No stored data or commission logic changes.
