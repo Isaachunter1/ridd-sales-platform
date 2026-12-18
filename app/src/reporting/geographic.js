@@ -586,12 +586,32 @@ function reportingGeographic() {
     const picker = el('select', { 'data-geo-opp-office': '1', 'aria-label': 'Office', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
       onchange: (e) => { state._geoOppOffice = e.target.value; state._geoOppAll = false; mountApp(); } },
       el('option', { value: 'all', selected: sel === 'all' }, 'RIDD (all offices)'), ...offices.map(o => el('option', { value: o.office, selected: sel === o.office }, _mktgTC(o.office))));
+    // Most popular packages and add-ons in the ZIPs shown above (per Isaac, Dec 18 2026). A package is the plan's service type
+    // as FieldRoutes holds it today (several are still combined, so it reads messy until the CRM is broken out into base plans
+    // plus ticket items); add-ons are the ticket items in the add_ons table, so they fill in as the CRM is updated.
+    const popBlock = (() => { try {
+      const act = []; for (const x of shown) for (const r of (x.z.rows || [])) if (geoF.isActive(r)) act.push(r);
+      if (!act.length) return null;
+      const pk = new Map(); for (const r of act) { const k = String(r.subscription || '').trim() || 'Unknown'; const m = pk.get(k) || pk.set(k, { n: 0, arv: 0 }).get(k); m.n += 1; m.arv += Number(r.annual_recurring_value) || 0; }
+      const pkgs = [...pk.entries()].map(([k, m]) => ({ k, n: m.n, share: m.n / act.length, acv: m.n ? m.arv / m.n : 0 })).sort((u, v) => v.n - u.n).slice(0, 6);
+      const ids = new Set(act.map(r => String(r.subscription_id))); const ao = new Map(); let aoAny = 0;
+      for (const a of (Array.isArray(state.addOns) ? state.addOns : [])) { if (a.removed_at || !ids.has(String(a.subscription_id))) continue; const k = String(a.service_name || '').trim() || 'Unknown'; const m = ao.get(k) || ao.set(k, { n: 0, rec: 0, init: 0 }).get(k); m.n += 1; m.rec += Number(a.recurring_amount) || 0; m.init += Number(a.initial_amount) || 0; aoAny += 1; }
+      const adds = [...ao.entries()].map(([k, m]) => ({ k, n: m.n, share: m.n / act.length, rec: m.n ? m.rec / m.n : 0, init: m.n ? m.init / m.n : 0 })).sort((u, v) => v.n - u.n).slice(0, 6);
+      const pth = (t, r) => el('th', { class: 'px-3 py-2 font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: { background: 'var(--card-2)' } }, t), ptd = (v, r) => el('td', { class: 'px-3 py-2 tabular-nums ' + (r ? 'text-right' : 'text-left') }, v);
+      const tbl = (title, head, rowsEl, empty) => el('div', { class: 'min-w-0', style: { flex: '1 1 340px' } }, el('div', { class: 'px-4 pt-3 pb-1 text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-muted)' } }, title),
+        rowsEl.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' }, el('thead', { class: 'text-[10px] uppercase tracking-wider', style: { color: 'var(--text-muted)' } }, el('tr', {}, ...head)), el('tbody', {}, ...rowsEl))) : el('div', { class: 'px-4 py-3 text-xs', style: { color: 'var(--text-muted)' } }, empty));
+      return el('div', { class: 'border-t flex flex-wrap', 'data-geo-pop': '1', style: { borderColor: 'var(--border)' } },
+        tbl('Most popular packages \u00b7 ' + act.length.toLocaleString() + ' active subs', [pth('Package'), pth('Active', 1), pth('Share', 1), pth('ACV', 1)],
+          pkgs.map(x => el('tr', { class: 'border-t', 'data-geo-pkg': x.k, style: { borderColor: 'var(--border)' } }, ptd(x.k), ptd(x.n.toLocaleString(), 1), ptd(Math.round(x.share * 100) + '%', 1), ptd('$' + Math.round(x.acv).toLocaleString(), 1))), 'No active subscriptions'),
+        tbl('Most popular add-ons', [pth('Add-on'), pth('On', 1), pth('Attach', 1), pth('Recurring', 1)],
+          adds.map(x => el('tr', { class: 'border-t', 'data-geo-addon': x.k, style: { borderColor: 'var(--border)' } }, ptd(x.k), ptd(x.n.toLocaleString(), 1), ptd((x.share * 100).toFixed(1) + '%', 1), ptd('$' + Math.round(x.rec).toLocaleString(), 1))), 'No add-on ticket items on these subscriptions yet'));
+    } catch (e) { console.warn('[geo] popular packages skipped:', e && e.message); return null; } })();
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'p-4 border-b flex items-center gap-3 flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'card-h flex-1 min-w-0' }, 'Best ZIP opportunities'), picker),
       el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '620px' } }, el('table', { class: 'w-full text-xs' },
         el('thead', { class: 'text-[10px] uppercase tracking-wider sticky top-0', style: { color: 'var(--text-muted)', zIndex: 2 } }, el('tr', {}, th('#'), th('ZIP'), th('State'), sel === 'all' ? th('Office') : null, th('Active', 'Active subscriptions in the ZIP'), th('ACV', 'Average contract value per subscription'), th('Active ARR'), th(isRetention ? 'Retention %' : 'Attrition %'), th('LTV / Cust', 'Realized recurring revenue per customer'), th('2yr+ %', 'Share of subs that have lasted 24+ months'), th('Score', 'Retention 30%, active accounts 25%, LTV per customer 20%, ACV 15%, 2yr+ share 10%; ZIPs with 10+ subscriptions and 5+ active'))),
         el('tbody', {}, ...rows)),
-        scored.length > TOP ? el('div', { class: 'px-3 py-2' }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { state._geoOppAll = !showAll; mountApp(); } }, showAll ? 'Show top ' + TOP : 'Show all ' + scored.length)) : null));
+        scored.length > TOP ? el('div', { class: 'px-3 py-2' }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { state._geoOppAll = !showAll; mountApp(); } }, showAll ? 'Show top ' + TOP : 'Show all ' + scored.length)) : null), popBlock);
   } catch (e) { console.warn('[geo] opportunity table skipped:', e && e.message); return null; } })() : null;
 
   // ── State-by-state summary (country level only) ─────────────────────

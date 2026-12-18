@@ -5021,3 +5021,10 @@ Per Isaac: the source freezes on the day the opportunity moved to Sold OR the in
 
 ## 2026-12-18: Pest AI source list moved under the Lead flow table
 Per Isaac: the Pest AI source list download now sits under the Lead flow table on the Marketing Dashboard as "Lead flow · attribution check" (Download list (CSV)), and is removed from Auditing → Source check. Same file and rules as the earlier entries; only where the button lives changed.
+
+## 2026-12-18: Best ZIP opportunities: most popular packages and add-ons
+Per Isaac: under Best ZIP opportunities, show the most popular package and add-ons, built on ticket items because the CRM is being broken out into base plans plus ticket items over the next couple of months.
+- Scope: the ZIPs shown in the table above (top 10, or all when "Show all" is on; follows the office picker). Active subscriptions only.
+- Packages: the plan's service type as FieldRoutes holds it today (count, share of active subs, average ACV). Several are still combined service types, so it reads messy until the CRM split is done; nothing is guessed or split apart here.
+- Add-ons: ticket items from the add_ons table on those active subscriptions that have not been removed (count, attach % of active subs, average recurring amount). It fills in as add-ons are entered in FieldRoutes; with none it says so.
+- Read only; no scoring or other numbers change (the ZIP score is untouched). Tested on made-up subscriptions and add-ons in the demo.
