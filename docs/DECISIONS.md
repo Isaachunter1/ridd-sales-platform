@@ -4999,3 +4999,6 @@ Per Isaac ("do the plain list"): on desktop the promotions under the season boxe
 - Removed the season description line under the season boxes (cards already say it).
 - Added "+ Promotion" under each season/holiday list and an Edit button per row (admin only, desktop only): shape, service, free/bundled service, Best for (Occasion for holidays), Remove.
 - Edits are stored with the year's saved calendar as `lib[boxId]`; the first edit copies the built-in list so nothing else changes. Years never edited keep the built-in promotions. No commission or attribution logic touched.
+
+## 2026-12-18: Promotion library: ad copy removed
+- Per Isaac ("we dont need any of that"), removed the Ad copy / Hide copy button and the offer line, headline and primary text panel from every promotion row and phone card in the library. The generators stay for the calendar's own deal copy; no other behavior changes.

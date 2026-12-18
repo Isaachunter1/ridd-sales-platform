@@ -676,21 +676,14 @@ function mktgCalendarView() {
         text: 'Pay ' + P + ' for your first ' + L.name + ' Service and we will throw in ' + tcase(S.plan) + ' for free on initial visit' + (val > 0 ? ' (' + _mccUsd(val) + ' value)' : '') + '.' }; }
     return { ..._extra, title: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + ' for ' + P, kick: 'Initial price only', text: 'Pay ' + P + ' for your first ' + L.name + ' Service and start your plan.' }; };
   const promoCard = (pr, k) => { const [code, label, note] = pr, cid = 'lib:' + box.id + ':' + k + ':' + code, f = mccDealFields(C, cid, code), ends = '', K = box.id + ':' + k;
-    const offer = mccOfferLine(C, code, f, ends), head = mccHeadLine(C, code, f), prim = mccPrimaryText(C, code, f, ends), cp = conceptOf(code, f), hol = box.id === 'holiday';
-    const openK = state._mccLibOpen === K;
-    const row = (lbl, text, what) => el('div', { class: 'flex items-start gap-2', style: { minWidth: '0' } },
-      el('div', { style: { flex: '1 1 0', minWidth: '0' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, lbl), el('div', { class: 'text-[12px]', style: { whiteSpace: 'pre-wrap' } }, text)),
-      el('button', { class: HBn, 'data-mcc-copy1': what, style: { borderColor: 'var(--border-2)', flexShrink: '0' }, onclick: () => clip(text, what) }, 'Copy'));
-    return el('div', { class: 'rounded-lg border flex flex-col gap-2', 'data-mcc-promo': code, 'data-mcc-concept': K, style: { padding: '14px 16px', minWidth: '0', borderColor: 'var(--border)', background: 'var(--card)', gridColumn: openK ? '1 / -1' : 'auto' } },
+    const cp = conceptOf(code, f), hol = box.id === 'holiday';
+    return el('div', { class: 'rounded-lg border flex flex-col gap-2', 'data-mcc-promo': code, 'data-mcc-concept': K, style: { padding: '14px 16px', minWidth: '0', borderColor: 'var(--border)', background: 'var(--card)', gridColumn: 'auto' } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--accent)' } }, hol ? label : cp.kick),
       el('div', { style: { fontSize: '16px', fontWeight: '800', lineHeight: '1.15' } }, cp.title),
       el('div', { class: 'text-[13px]' }, cp.text),
-      el('div', { class: 'text-[11px]', style: muted }, note),
-      el('button', { type: 'button', class: HBn + ' self-start', 'data-mcc-copytoggle': K, style: { borderColor: 'var(--border-2)', marginTop: '2px' }, onclick: () => { state._mccLibOpen = openK ? '' : K; mountApp(); } }, openK ? 'Hide ad copy' : 'Show ad copy'),
-      openK ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', borderTop: '1px solid var(--border)', paddingTop: '10px' } },
-        row('Offer line', offer, 'Offer line'), row('Headline', head, 'Headline'), row('Primary text', prim, 'Primary text')) : null); };
+      el('div', { class: 'text-[11px]', style: muted }, note)); };
   // Desktop: the promotions as one plain list (per Isaac, Dec 18 2026, "do the plain list"): a row each, with what the customer
-  // gets, the regular value against the offer with the dollars and percent off, and who it is for. Ad copy opens under the row.
+  // gets, the regular value against the offer with the dollars and percent off, and who it is for.
   // Edit the list for this box: copies the built-in list into the saved calendar the first time something changes.
   const libEdit = (fn) => edit(n => { n.lib = JSON.parse(JSON.stringify(n.lib || {})); if (!Array.isArray(n.lib[box.id])) n.lib[box.id] = promosOf(box).map(x => x.slice()); fn(n.lib[box.id]); });
   const editorRow = (pr, k) => { const sp = mccSpec(pr[0]), hol = box.id === 'holiday', K = box.id + ':' + k, BX = 'rounded-lg border px-2 py-1 text-[11px] font-semibold';
@@ -709,7 +702,7 @@ function mktgCalendarView() {
       hol ? fld('Best for', el('input', { type: 'text', value: pr[2], class: BX, style: { borderColor: 'var(--border-2)', width: '280px', maxWidth: '100%' }, onchange: (e) => libEdit(L => { L[k][2] = e.target.value.trim(); }) })) : null,
       el('button', { type: 'button', class: HBn, 'data-mcc-del': K, style: { borderColor: 'var(--border-2)', color: '#DC2626' }, onclick: () => { if (!window.confirm('Remove this promotion from the ' + box.name.toLowerCase() + ' list?')) return; state._mccLibEdit = ''; libEdit(L => { L.splice(k, 1); }); } }, 'Remove'),
       el('button', { type: 'button', class: HBn, style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mccLibEdit = ''; mountApp(); } }, 'Done')))); };
-  const promoRows = (pr, k) => { const [code, label, note] = pr, cid = 'lib:' + box.id + ':' + k + ':' + code, f = mccDealFields(C, cid, code), K = box.id + ':' + k, hol = box.id === 'holiday', cp = conceptOf(code, f), openK = state._mccLibOpen === K;
+  const promoRows = (pr, k) => { const [code, label, note] = pr, cid = 'lib:' + box.id + ':' + k + ':' + code, f = mccDealFields(C, cid, code), K = box.id + ':' + k, hol = box.id === 'holiday', cp = conceptOf(code, f);
     const TDc = 'px-3 py-2.5 align-top', out = [el('tr', { class: 'border-t', 'data-mcc-promo': code, 'data-mcc-concept': K, style: { borderColor: 'var(--border)' } },
       hol ? el('td', { class: TDc }, el('div', { class: 'text-[13px] font-bold' }, label)) : null,
       el('td', { class: TDc }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--accent)' } }, cp.kick), el('div', { style: { fontSize: '14px', fontWeight: '800', lineHeight: '1.15' } }, cp.title)),
@@ -717,13 +710,8 @@ function mktgCalendarView() {
       el('td', { class: TDc + ' tabular-nums whitespace-nowrap' }, cp.V > 0 ? el('div', { class: 'text-[12px]' }, _mccUsd(cp.V) + ' \u2192 ', el('b', {}, cp.pays)) : el('div', { class: 'text-[12px]' }, el('b', {}, cp.pays)),
         cp.off ? el('div', { class: 'text-[11px] font-bold', style: { color: 'var(--accent)' } }, _mccUsd(cp.off) + ' off \u00b7 ' + cp.pct + '%') : el('div', { class: 'text-[11px]', style: muted }, cp.first)),
       hol ? null : el('td', { class: TDc + ' text-[12px]', style: muted }, note),
-      el('td', { class: TDc + ' text-right whitespace-nowrap' }, canEdit ? el('button', { type: 'button', class: HBn + ' mr-1.5', 'data-mcc-editbtn': K, style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mccLibEdit = state._mccLibEdit === K ? '' : K; mountApp(); } }, state._mccLibEdit === K ? 'Editing' : 'Edit') : null, el('button', { type: 'button', class: HBn, 'data-mcc-copytoggle': K, style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mccLibOpen = openK ? '' : K; mountApp(); } }, openK ? 'Hide copy' : 'Ad copy')))];
+      el('td', { class: TDc + ' text-right whitespace-nowrap' }, canEdit ? el('button', { type: 'button', class: HBn + ' mr-1.5', 'data-mcc-editbtn': K, style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mccLibEdit = state._mccLibEdit === K ? '' : K; mountApp(); } }, state._mccLibEdit === K ? 'Editing' : 'Edit') : null))];
     if (canEdit && state._mccLibEdit === K) out.push(editorRow(pr, k));
-    if (openK) { const offer = mccOfferLine(C, code, f, ''), head = mccHeadLine(C, code, f), prim = mccPrimaryText(C, code, f, '');
-      const row = (lbl, text, what) => el('div', { class: 'flex items-start gap-2', style: { minWidth: '0' } },
-        el('div', { style: { flex: '1 1 0', minWidth: '0' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, lbl), el('div', { class: 'text-[12px]', style: { whiteSpace: 'pre-wrap' } }, text)),
-        el('button', { class: HBn, 'data-mcc-copy1': what, style: { borderColor: 'var(--border-2)', flexShrink: '0' }, onclick: () => clip(text, what) }, 'Copy'));
-      out.push(el('tr', {}, el('td', { colspan: hol ? '5' : '5', class: 'px-4 pb-4 pt-2', style: { background: 'var(--card-2)' } }, el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' } }, row('Offer line', offer, 'Offer line'), row('Headline', head, 'Headline'), row('Primary text', prim, 'Primary text'))))); }
     return out; };
   const th3 = (t) => el('th', { class: 'text-left px-3 py-2 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, t);
   const promoTable = el('div', { class: 'card overflow-hidden', 'data-mcc-promolist': box.id, style: { padding: '0' } }, el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '760px' } },
