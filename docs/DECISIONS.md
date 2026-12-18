@@ -4960,3 +4960,6 @@ Per Isaac: the key (list of competitions and dates) under the Settings → Compe
 
 ## 2026-12-18 — Settings → Competitions: one set of rep-type tabs
 Per Isaac: Sales Reps / Office Staff / Technicians appeared twice. The tabs under the year calendar are removed; the tabs on the calendar now also choose which table shows below. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions: competition counts removed
+Per Isaac: the "13" / "1" counts on the rep-type tabs (gone with the duplicate tabs) and the "N competitions" labels beside the table titles are removed. UI only, `app/src/admin/settings-panels.js`.
