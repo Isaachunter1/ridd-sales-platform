@@ -4873,3 +4873,6 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — New fixed cost: "Copy amount" beside the name box (Isaac)
 - The link that repeats the first typed month across the year now reads "Copy amount" and sits to the right of the new fixed cost's name box (was "Copy first month to all months" underneath). Behaviour unchanged.
+
+## 2026-12-17 — Media calendar: plans with no offices show the Offices prompt (Isaac)
+- The office split (channel rows opening to offices, Media by office table) only exists once a plan has offices, and the prompt that adds them was hidden, so a plan without offices showed nothing. The prompt (Start from the agency's office plan / Add office) now shows under the Media calendar when the plan has no offices and the person can edit.

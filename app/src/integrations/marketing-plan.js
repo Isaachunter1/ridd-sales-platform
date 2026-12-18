@@ -1745,7 +1745,7 @@ function mktgPlanView() {
     onclick: () => edit(n2 => { n2.offices = JSON.parse(JSON.stringify(MKP_AGENCY_OFFICES_2027)); }) }, 'Start from the agency’s office plan');
   const officeCard = !C.offices.length
     ? (canEdit && !actMode ? el('div', { class: 'card p-4 flex items-center gap-3 flex-wrap' },
-        el('div', { class: 'text-sm flex-1', style: { minWidth: '260px' } }, el('b', {}, 'Offices. '), 'No offices in this plan yet, so the media pool follows the seasonal curve. Add offices to give each one a share of the budget and its own months to ramp.'),
+        el('div', { class: 'text-sm flex-1', style: { minWidth: '260px' } }, el('b', {}, 'Offices. '), 'No offices in this plan yet, so the media pool follows the seasonal curve and the office split under the Media calendar has nothing to show. Add offices to give each one a share of the budget and its own months to ramp; each channel then opens to its offices and the Media by office table appears.'),
         agencyBtn(), addOffice()) : null)
     : block('Offices · ' + year + (actMode ? ' · actuals' : ''), actMode ? 'New revenue on every channel and allocated media spend, by office' : 'Each office’s share of the media pool, spent on its own calendar. The media pool by month above is these added up',
       offBad ? el('span', { style: { color: C.offLeft < 0 ? '#DC2626' : '#A9441F' } }, C.offLeft < 0 ? pc1(-C.offLeft) + ' over 100%' : pc1(C.offLeft) + ' unassigned') : usd(C.media),
@@ -1802,7 +1802,7 @@ function mktgPlanView() {
     if (h3) { h3.style.cursor = 'pointer'; h3.title = open ? 'Hide this table' : 'Show this table'; h3.onclick = tog; }
     if (!open) while (card.children.length > 1) card.removeChild(card.lastChild);
     return card; };
-  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), fold(offSplitCard, 'osplit', true), C.offices.length ? fold(officeCard, 'off', false) : null /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
+  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), fold(offSplitCard, 'osplit', true), (C.offices.length ? fold(officeCard, 'off', false) : officeCard) /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
   // ── Pulse (per Isaac, Dec 4): the ten-second read. Year to date: new revenue against the goal, marketing spend
   // against the plan, cost per job and acquisition cost against a guardrail typed here, then only what is off, worst
   // first. Cost per job = (marketing spend + wages + incentives) ÷ new sales; acquisition cost = the same dollars ÷ new
