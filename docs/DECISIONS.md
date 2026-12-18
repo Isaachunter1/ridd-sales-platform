@@ -4969,3 +4969,6 @@ Per Isaac: the table title "Sales Rep calendar" is now "Sales Rep competitions".
 
 ## 2026-12-18 — Settings → Competitions: Office Staff table title
 Per Isaac: the table title "Office Staff calendar" is now "Office Staff competitions". UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Office Staff competitions table follows the calendar's year
+Per Isaac: the 2026 / 2027 buttons on the Office Staff competitions table are removed; the table now follows the year dropdown on the calendar above it. UI only, `app/src/admin/settings-panels.js`.

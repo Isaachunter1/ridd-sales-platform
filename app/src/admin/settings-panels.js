@@ -320,7 +320,7 @@ function officeCompsSettings() {
   if (typeof OFFICE_COMPS === 'undefined') return null;
   if (typeof compTextApply === 'function') compTextApply();
   const now = new Date(), NOWY = now.getFullYear();
-  const Y = [NOWY, NOWY + 1].includes(Number(state._ocSetYear)) ? Number(state._ocSetYear) : NOWY;
+  const Y = Number(state._compCalYear) >= 2026 ? Number(state._compCalYear) : NOWY;   // follows the year dropdown on the calendar above (per Isaac, Dec 18 2026)
   const fD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const span = (D) => fD(D.start) + ' – ' + fD(D.end);
   const eod = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
@@ -418,10 +418,8 @@ function officeCompsSettings() {
       el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014')]));
     if (open === 'annual') body.push(detailTr([tbl([[A.is.n, half], [A.loy.n, half]], zip([A.is.blurb, ...A.is.rules], [A.loy.blurb, ...A.loy.rules]).map(([x, y]) => [td(x), td(y)])), editBtn('text:annual', 'Edit wording'), state._ocSetEdit === 'text:annual' && typeof compTextEditor === 'function' ? el('div', { class: 'mt-3' }, compTextEditor('annual')) : null]));
   }
-  const yearSeg = el('div', { class: 'inline-flex rounded-lg border overflow-hidden ml-auto', style: { borderColor: 'var(--border-2)' } },
-    ...[NOWY, NOWY + 1].map(y => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold transition', style: y === Y ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._ocSetYear = y; state._ocSetOpen = undefined; mountApp(); } }, String(y))));
   return el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Office Staff competitions'), yearSeg),
+    el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Office Staff competitions')),
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '640px' } },
       el('thead', {}, el('tr', {}, th('Competition'), th('Inside Sales'), th('Loyalty'), th('Length'), th('Final after trailing week'))),
       el('tbody', {}, ...body))));
