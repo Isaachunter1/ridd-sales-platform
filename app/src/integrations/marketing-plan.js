@@ -988,27 +988,41 @@ function mktgPlanView() {
   // media pool that month (its flight calendar), unless a share was typed for the year (saved as `ox`). Typing an office's
   // year dollars sets its share; the channel's other offices give up or take the difference, so a channel's offices always add
   // up to the channel, and the channels add up to the Media pool.
-  const OA = !C.offices.length ? null : (() => {
-    const OX = P.ox || {}, parts = [...C.offices.map(o => ({ n: o.n, m: o.m, off: true })), ...(C.offLeft > 0.05 ? [{ n: 'No office yet', m: C.offRestM, off: false }] : [])];
-    const flat = (ck) => { const o = OX[ck]; if (!o) return null; const raw = parts.map(q => Math.max(0, Number(o[q.n]) || 0)), S = raw.reduce((t, v) => t + v, 0); return S > 0 ? Object.fromEntries(parts.map((q, j) => [q.n, raw[j] / S])) : null; };
-    const shareK = (q, ck, k) => { const f = flat(ck); return f ? f[q.n] : (C.mediaM[k] > 0 ? q.m[k] / C.mediaM[k] : 0); };
+  // With no offices in the plan, the split runs over the app's own locations (FieldRoutes offices, equal weights until a
+  // split is typed) and leaves the media pool alone. A location can be left out of one channel (saved as `oxOff`,
+  // { channel: [office names] }): its dollars go to the channel's other locations, so the channel still adds up.
+  const OA = (() => {
+    const realOff = C.offices.length > 0, names = realOff ? [] : [...new Set((state.offices || []).filter(o => o && String(o.name || '').trim() && o.is_active !== false).map(o => String(o.name).trim()))];
+    if (!realOff && !names.length) return null;
+    const OX = P.ox || {}, HID = P.oxOff || {};
+    const parts = realOff ? [...C.offices.map(o => ({ n: o.n, m: o.m, off: true })), ...(C.offLeft > 0.05 ? [{ n: 'No office yet', m: C.offRestM, off: false }] : [])]
+      : names.map(n => ({ n, m: C.mediaM.map(v => (v || 0) / names.length), off: true }));
+    const hid = (ck, q) => (HID[ck] || []).includes(q.n);
+    const flat = (ck) => { const o = OX[ck]; if (!o) return null; const raw = parts.map(q => hid(ck, q) ? 0 : Math.max(0, Number(o[q.n]) || 0)), S = raw.reduce((t, v) => t + v, 0); return S > 0 ? Object.fromEntries(parts.map((q, j) => [q.n, raw[j] / S])) : null; };
+    const base = (q, ck, k) => { const f = flat(ck); return f ? f[q.n] : (C.mediaM[k] > 0 ? q.m[k] / C.mediaM[k] : 0); };
+    const shareK = (q, ck, k) => { if (hid(ck, q)) return 0; const vis = parts.filter(x => !hid(ck, x)), den = vis.reduce((t, x) => t + base(x, ck, k), 0); return den > 0 ? base(q, ck, k) / den : (vis.length ? 1 / vis.length : 0); };
     const monthV = (q, ck, m, k) => (m[k] || 0) * shareK(q, ck, k), yearV = (q, ck, m) => MON.reduce((t, _, k) => t + monthV(q, ck, m, k), 0);
-    const setYear = (q, ck, m, v) => { const T = m.reduce((t, x) => t + (x || 0), 0); if (T <= 0) return; const want = Math.min(1, Math.max(0, v / T)), cur = parts.map(x => ({ n: x.n, s: yearV(x, ck, m) / T })), others = cur.filter(x => x.n !== q.n), os = others.reduce((t, x) => t + x.s, 0), vec = {};
-      vec[q.n] = want; others.forEach(x => { vec[x.n] = os > 0 ? x.s / os * (1 - want) : (1 - want) / others.length; });
+    const setYear = (q, ck, m, v) => { if (hid(ck, q)) return; const T = m.reduce((t, x) => t + (x || 0), 0); if (T <= 0) return; const want = Math.min(1, Math.max(0, v / T)), cur = parts.map(x => ({ n: x.n, s: yearV(x, ck, m) / T })), others = cur.filter(x => x.n !== q.n && !hid(ck, x)), os = others.reduce((t, x) => t + x.s, 0), vec = {};
+      parts.forEach(x => { vec[x.n] = 0; }); vec[q.n] = want; others.forEach(x => { vec[x.n] = os > 0 ? x.s / os * (1 - want) : (1 - want) / others.length; });
       edit(n2 => { n2.ox = n2.ox || {}; n2.ox[ck] = vec; }); };
-    return { parts, monthV, yearV, setYear, typed: Object.keys(OX).length > 0 }; })();
+    const toggleHide = (ck, q) => edit(n2 => { const H = Object.assign({}, n2.oxOff || {}); let l = (H[ck] || []).slice();
+      if (l.includes(q.n)) l = l.filter(x => x !== q.n); else if (parts.length - l.length > 1) l.push(q.n); else return;
+      if (l.length) H[ck] = l; else delete H[ck]; if (Object.keys(H).length) n2.oxOff = H; else delete n2.oxOff; });
+    return { parts, realOff, hid, monthV, yearV, setYear, toggleHide, typed: Object.keys(OX).length > 0 || Object.keys(HID).length > 0 }; })();
   const OPENC = state._mkpChOpen = state._mkpChOpen || {};
   const offRowsFor = (ck, name, m) => { if (!OA || actMode) return [];
     const T = m.reduce((t, x) => t + (x || 0), 0), editable = canEdit && !PH;
-    return OA.parts.map((q, qi) => { const yv = OA.yearV(q, ck, m);
-      return el('tr', { 'data-mkp-offrow': q.n, style: { borderTop: '1px dotted var(--border)', background: 'var(--card-2)' } },
+    return OA.parts.map((q, qi) => { const yv = OA.yearV(q, ck, m), off = OA.hid(ck, q), BG = { background: 'var(--card-2)' };
+      return el('tr', { 'data-mkp-offrow': q.n, 'data-mkp-offhid': off ? '1' : '', style: { borderTop: '1px dotted var(--border)', background: 'var(--card-2)', opacity: off ? '.55' : '1' } },
         el('td', { class: 'px-3 py-1 text-[11px] whitespace-nowrap', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card-2)', paddingLeft: '44px', fontWeight: '500', color: q.off ? 'var(--text)' : 'var(--text-muted)' }, title: name + ' \u00b7 ' + q.n },
-          q.n, el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px' }, muted) }, T > 0 ? (Math.round(yv / T * 1000) / 10) + '%' : '')),
-        el('td', { class: 'px-2 py-1', style: Object.assign({}, RULE, { background: 'var(--card-2)' }) }),
-        el('td', { class: 'px-1 py-1 text-left tabular-nums whitespace-nowrap', style: Object.assign({ fontWeight: '700', background: 'var(--card-2)' }, RULE) },
-          editable ? inp('oy_' + ck + '_' + qi, fmt.usd0(yv), (x) => OA.setYear(q, ck, m, x), 84, name + ' \u00b7 ' + q.n + '. Type this office\u2019s dollars for the year; the channel\u2019s other offices adjust so it still adds up to ' + usd(T)) : usd(yv)),
-        el('td', { class: 'px-2 py-1', style: Object.assign({}, RULE, { background: 'var(--card-2)' }) }),
-        ...MON.map((_, k) => cell(usd(OA.monthV(q, ck, m, k)), Object.assign({ fontSize: '11px', color: 'var(--text-muted)', background: 'var(--card-2)' })))); }); };
+          el('span', { style: off ? { textDecoration: 'line-through' } : {} }, q.n), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px' }, muted) }, off ? 'left out' : T > 0 ? (Math.round(yv / T * 1000) / 10) + '%' : ''),
+          canEdit ? el('button', { type: 'button', 'data-mkp-offhide': q.n, class: 'text-[10px] font-semibold underline', style: { marginLeft: '8px', color: 'var(--accent)' }, title: off ? 'Put ' + q.n + ' back in ' + name : 'Leave ' + q.n + ' out of ' + name + ': its spend goes to the other locations',
+            onclick: () => OA.toggleHide(ck, q) }, off ? 'Show' : 'Hide') : null),
+        el('td', { class: 'px-2 py-1', style: Object.assign({}, RULE, BG) }),
+        el('td', { class: 'px-1 py-1 text-left tabular-nums whitespace-nowrap', style: Object.assign({ fontWeight: '700' }, BG, RULE) },
+          editable && !off ? inp('oy_' + ck + '_' + qi, fmt.usd0(yv), (x) => OA.setYear(q, ck, m, x), 84, name + ' \u00b7 ' + q.n + '. Type this location\u2019s dollars for the year; the channel\u2019s other locations adjust so it still adds up to ' + usd(T)) : usd(yv)),
+        el('td', { class: 'px-2 py-1', style: Object.assign({}, RULE, BG) }),
+        ...MON.map((_, k) => cell(usd(OA.monthV(q, ck, m, k)), { fontSize: '11px', color: 'var(--text-muted)', background: 'var(--card-2)' }))); }); };
   const offToggle = (ck, name) => { if (!OA || actMode) return null; const on = OPENC[ck] === true;
     return el('button', { type: 'button', 'data-mkp-offtog': ck, title: (on ? 'Hide' : 'Show') + ' ' + name + ' by office', 'aria-expanded': String(on), style: { fontSize: '10px', lineHeight: '1', marginRight: '6px', padding: '2px 3px', color: 'var(--text)', background: 'transparent', border: '0', cursor: 'pointer' },
       onclick: () => { OPENC[ck] = !on; mountApp(); } }, on ? '\u25BE' : '\u25B8'); };
@@ -1771,9 +1785,9 @@ function mktgPlanView() {
   const offSplitCard = !OA ? null : (() => {
     const PAL = ['#A9441F', '#0D9488', '#5F6C5B', '#7C3AED', '#CA8A04', '#2563EB', '#DC2626', '#64748B', '#9A3412', '#0F766E'];
     const chs = [...(P.lsaOff === true ? [] : [{ ck: 'lsa', n: 'Google Local Services', m: C.lsa }]), ...C.rows.map(r => ({ ck: 'c:' + r.n, n: r.n, m: r.m }))].map((c, k) => Object.assign(c, { col: PAL[k % PAL.length] }));
-    const real = C.offices;
-    const info = OA.parts.map(q => { const segs = chs.map(c => ({ c, v: OA.yearV(q, c.ck, c.m) })), plan = q.m.reduce((t, v) => t + (v || 0), 0), segSum = segs.reduce((t, x) => t + x.v, 0);
-      const planTo = q.m.reduce((t, v, k) => t + (v || 0) * part[k], 0), o = real.find(x => x.n === q.n), a = o && started ? actOff(o, false) : null, act = a && a.some(v => v != null) ? a.reduce((t, v) => t + (v || 0), 0) : null;
+    const info = OA.parts.map(q => { const segs = chs.map(c => ({ c, v: OA.yearV(q, c.ck, c.m) })), segSum = segs.reduce((t, x) => t + x.v, 0);
+      const planM = MON.map((_, k) => chs.reduce((t, c) => t + OA.monthV(q, c.ck, c.m, k), 0) + (C.mediaM[k] > 0 ? (C.left[k] || 0) * q.m[k] / C.mediaM[k] : 0)), plan = planM.reduce((t, v) => t + v, 0), planTo = planM.reduce((t, v, k) => t + v * part[k], 0);
+      const o = OA.realOff ? C.offices.find(x => x.n === q.n) : { n: q.n }, a = o && started ? actOff(o, false) : null, act = a && a.some(v => v != null) ? a.reduce((t, v) => t + (v || 0), 0) : null;
       return { q, segs, plan, segSum, planTo, act }; });
     const big = Math.max(1, ...info.map(r => r.plan));
     const GR = 'minmax(110px, 1.1fr) minmax(160px, 3fr) repeat(4, minmax(76px, .8fr))';
@@ -1795,7 +1809,7 @@ function mktgPlanView() {
       el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
         el('div', { style: { display: 'grid', gridTemplateColumns: GR, columnGap: '12px', padding: '6px 16px', borderTop: '1px solid var(--border)' } }, hdr('Office'), hdr('Split by channel'), hdr(String(year) + ' plan', true), hdr('Plan to date', true), hdr('Actual', true), hdr('Vs plan', true)),
         ...info.map(rowOf), totalRow)));
-    return block('Media by office \u00b7 ' + year, 'Each office\u2019s media, split by channel. Open a channel above to set the split', OA.typed && canEdit ? el('button', { type: 'button', 'data-mkp-oxreset': '1', class: 'rounded-lg border px-3 text-[11px] font-bold', style: { minHeight: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Clear the splits typed on the channels and go back to each office\u2019s own share and flight calendar', onclick: () => edit(n2 => { delete n2.ox; }) }, 'Back to each office\u2019s share') : null, body); })();
+    return block('Media by office \u00b7 ' + year, 'Each office\u2019s media, split by channel. Open a channel above to set the split', OA.typed && canEdit ? el('button', { type: 'button', 'data-mkp-oxreset': '1', class: 'rounded-lg border px-3 text-[11px] font-bold', style: { minHeight: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Clear the splits typed on the channels and the locations left out, and go back to the default split', onclick: () => edit(n2 => { delete n2.ox; delete n2.oxOff; }) }, 'Back to even splits') : null, body); })();
   // Detail tables fold away (per Isaac, Dec 4 — the page was getting overwhelming): the media calendar and the revenue
   // plan open by default, the rest one click away. What is open is remembered on this browser.
   const OPEN = (() => { if (!state._mkpOpen) { let o = {}; try { o = JSON.parse(localStorage.getItem('mkpOpen') || '{}') || {}; } catch (e) { o = {}; } state._mkpOpen = o; } return state._mkpOpen; })();
@@ -1806,7 +1820,7 @@ function mktgPlanView() {
     if (h3) { h3.style.cursor = 'pointer'; h3.title = open ? 'Hide this table' : 'Show this table'; h3.onclick = tog; }
     if (!open) while (card.children.length > 1) card.removeChild(card.lastChild);
     return card; };
-  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), fold(offSplitCard, 'osplit', true), (C.offices.length ? fold(officeCard, 'off', false) : officeCard) /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
+  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), fold(offSplitCard, 'osplit', true), (C.offices.length ? fold(officeCard, 'off', false) : null) /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
   // ── Pulse (per Isaac, Dec 4): the ten-second read. Year to date: new revenue against the goal, marketing spend
   // against the plan, cost per job and acquisition cost against a guardrail typed here, then only what is off, worst
   // first. Cost per job = (marketing spend + wages + incentives) ÷ new sales; acquisition cost = the same dollars ÷ new
