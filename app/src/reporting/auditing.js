@@ -866,7 +866,6 @@ function _auditTaskItemsRaw() {
   try { items.push(...auditSalesItems()); } catch (e) { console.warn('[auditing] sales tasks', e); }
   try { items.push(...auditDataItems()); } catch (e) { console.warn('[auditing] data items', e); }
   try { const sc = auditSourceCheckItem(); if (sc) items.push(...(Array.isArray(sc) ? sc : [sc])); } catch (e) { console.warn('[auditing] source check', e); }
-  items.push({ key: 'Pest AI source list', tag: 'Source check', title: 'Pest AI source list (CSV)', sev: 'ok', count: null, text: 'Every Pest AI opportunity with the source it carries today and what it should be (last touch, frozen when the sale is made, open again only on a cancel and re-sign). Phone and FieldRoutes customer ID only. Click to download.', onClick: () => auditPestAiSourceListExport() });
   for (const t of auditSubTasks()) {
     if (t.warn) { items.push({ key: t.title, tag: t.tag || 'Setup', title: t.title, sev: 'amber', count: null, text: t.warn }); continue; }
     // Only customers who have had an initial service (per Isaac, Dec 1). "Sold but never started" is the one task

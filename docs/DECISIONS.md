@@ -5018,3 +5018,6 @@ Read only: nothing is written to Pest AI, FieldRoutes or Supabase. Tested on mad
 
 ## 2026-12-18: Pest AI source list: freeze = Sold move or initial completed, validated by FieldRoutes
 Per Isaac: the source freezes on the day the opportunity moved to Sold OR the initial service was completed, and the FieldRoutes completed initial is the validation for the Sold move. The list now freezes on the earlier of FieldRoutes' sold date and its initial-completed date (the app does not store the day a card entered Sold, so the sold date stands in for it). A Sold card with no completed initial in FieldRoutes is "Confirm" (not validated); a plan with a sale but no completed initial yet is flagged and drops to Medium confidence. New column: Initial completed (FieldRoutes). Everything else as in the earlier entry; tested on made-up cases only.
+
+## 2026-12-18: Pest AI source list moved under the Lead flow table
+Per Isaac: the Pest AI source list download now sits under the Lead flow table on the Marketing Dashboard as "Lead flow · attribution check" (Download list (CSV)), and is removed from Auditing → Source check. Same file and rules as the earlier entries; only where the button lives changed.

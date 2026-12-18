@@ -632,7 +632,10 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
       el('div', { class: 'inline-flex border', 'data-lf-metric': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content' } },
         ...GM.map(m => el('button', { type: 'button', 'data-m': m, class: 'text-[11px] font-bold px-3', style: { background: gridMet === m ? 'var(--text)' : 'transparent', color: gridMet === m ? 'var(--card)' : 'var(--text)' }, onclick: () => { gridMet = m; for (const b of gridCard.querySelectorAll('[data-lf-metric] button')) { const on = b.getAttribute('data-m') === m; b.style.background = on ? 'var(--text)' : 'transparent'; b.style.color = on ? 'var(--card)' : 'var(--text)'; } drawGrid(); } }, m)))),
     gridView) : null;
-  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, gridCard, pipeCard);
+  // Attribution check under the table (per Isaac, Dec 18 2026): every Pest AI opportunity, the source it carries and what it should be (auditPestAiSourceListExport).
+  const attrCard = typeof auditPestAiSourceListExport === 'function' ? el('div', { class: 'card px-5 py-3 flex items-center gap-2 flex-wrap', 'data-lf-attrcheck': '1' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 attribution check'), el('span', { class: 'flex-1' }),
+    el('button', { type: 'button', 'data-lf-attr-export': '1', class: 'rounded-lg border px-3 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => auditPestAiSourceListExport() }, 'Download list (CSV)')) : null;
+  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, gridCard, pipeCard, attrCard);
   if (gridCard) drawGrid();
   drawPipe();
   return root;
