@@ -230,7 +230,7 @@ function adminCompetitionSchedule() {
             : (cfg.start ? el('button', { class: 'text-[11px] font-semibold text-muted-', onclick: () => { delete sc[c.id]; compScheduleSave(); mountApp(); } }, 'Clear') : null))))); 
     });
     return el('div', { class: 'card overflow-hidden', 'data-sr-card': '1' },
-      el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Sales Rep calendar')),
+      el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Sales Rep competitions')),
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '640px' } },
         el('thead', {}, el('tr', {}, th2('Competition'), th2('Dates'), th2('Length'), th2('Final after service window'), th2('Board'))),
         el('tbody', {}, ...body))));
