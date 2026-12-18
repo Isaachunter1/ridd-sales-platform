@@ -296,7 +296,7 @@ function _mktgLeanView() {
   const months = []; for (let i = 0; i < 18; i++) months.push(_mklYm(new Date(new Date().getFullYear(), new Date().getMonth() - i, 1)));
   const monthSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.ym = e.target.value; mountApp(); } }, ..._mklPickerOptions(F.ym));
   void months;
-  const goSpend = () => { state._mktSub = 'spend'; state._mktCtrlMonth = ym; mountApp(); };
+  const goSpend = () => { state._mktSub = 'ledger'; state._mktCtrlMonth = ym; mountApp(); };
 
   // ── Data line: where each number comes from and how fresh it is. ──
   const G = state._ghl, P = state.reportingIsSpendPayee;
@@ -841,7 +841,7 @@ function mklMetricPop(k, D, ym, cap) {
       el('div', { class: 'ml-auto text-2xl font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace' } }, big),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'p-4 grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' } }, tableOf('br', D.br, 'By office'), _splits.includes('ch') ? tableOf('ch', D.ch, 'By channel') : notByCh),
-    /^(spend|wages|inc|tot)$/.test(k) ? el('div', { class: 'px-5 pb-3 text-[11px]' }, el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { close(); state._mktSub = 'spend'; state._mktCtrlMonth = ym; mountApp(); } }, 'Open the Spend tab →')) : null);
+    /^(spend|wages|inc|tot)$/.test(k) ? el('div', { class: 'px-5 pb-3 text-[11px]' }, el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { close(); state._mktSub = 'ledger'; state._mktCtrlMonth = ym; mountApp(); } }, 'Open the QuickBooks tab →')) : null);
   overlay.append(card); document.body.append(overlay);
 }
 

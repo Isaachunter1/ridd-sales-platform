@@ -5002,3 +5002,7 @@ Per Isaac ("do the plain list"): on desktop the promotions under the season boxe
 
 ## 2026-12-18: Promotion library: ad copy removed
 - Per Isaac ("we dont need any of that"), removed the Ad copy / Hide copy button and the offer line, headline and primary text panel from every promotion row and phone card in the library. The generators stay for the calendar's own deal copy; no other behavior changes.
+
+## 2026-12-18: Marketing "Spend" sub tab retired
+- Per Isaac ("we have the quickbooks tab and we also have it all under media plan"), the Spend tab is removed from the Marketing sub tab bar. A saved or bookmarked Spend view opens the QuickBooks tab instead; the "Set office splits" and "Open the Spend tab" links now go to QuickBooks.
+- Nothing is deleted: the Spend worksheet code and everything it saved stay in place and every number that reads it (CAC, Metrics, Media Plan actuals) is unchanged. Worth confirming that nothing is still typed only there (per-rep wages, a monthly incentives figure) before the code is removed.
