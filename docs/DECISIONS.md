@@ -4994,3 +4994,8 @@ Per Isaac: the year arrows on the Content Calendar tab sit at the right end of t
 
 ## 2026-12-18 — Promotion library: plain list
 Per Isaac ("do the plain list"): on desktop the promotions under the season boxes are one table, a row each: Promotion (type and title), What the customer gets, Regular → offer with dollars and percent off (a bundle shows its monthly rate and first-service price), Best for, and an Ad copy button that opens the offer line, headline and primary text under the row. Holiday shows the occasion in place of Best for. On a phone the cards stay (no sideways scrolling). Prices are the same saved prices as before. UI only, `app/src/integrations/marketing-calendar.js`.
+
+## 2026-12-18: Content Calendar promotion library is editable
+- Removed the season description line under the season boxes (cards already say it).
+- Added "+ Promotion" under each season/holiday list and an Edit button per row (admin only, desktop only): shape, service, free/bundled service, Best for (Occasion for holidays), Remove.
+- Edits are stored with the year's saved calendar as `lib[boxId]`; the first edit copies the built-in list so nothing else changes. Years never edited keep the built-in promotions. No commission or attribution logic touched.
