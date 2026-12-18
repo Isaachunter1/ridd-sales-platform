@@ -5039,3 +5039,7 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 ## 2026-12-18 — Scorecards: inactive reps only show in months with recorded work
 - Isaac: a rep who has gone inactive (e.g. one marked inactive but still listed for January) should show in the months where scores/1:1s were recorded, and fall off in the months after.
 - `scorecard-board.js`: a rep who is inactive now is listed in a month only if something is saved for them in it (scorecard, audited call or written 1:1). Before, any month earlier than their `inactive_at` month listed them even when empty. Months with saved work still show them (counted as active then); months from the inactive month on show them only if work exists, marked Inactive and uncounted. No data changed.
+
+## 2026-12-18 — Media plan: Month's budget and Left to spend pinned under the month header
+- Isaac: freeze the Month's budget row, move Left to spend directly below it, and freeze that too.
+- `marketing-plan.js`: the Left to spend / Over budget row now sits right under Month's budget (it was after Total spend). Both rows are marked `data-mkp-pin` and follow the page down with the month header (`_mkpHeadFollow` moves them by the same amount as the header, so they stay stacked under it). Display only; no numbers changed.

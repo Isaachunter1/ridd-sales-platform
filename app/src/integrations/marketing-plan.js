@@ -613,8 +613,9 @@ function _mkpHeadFollow() {
       if (!best || best <= b + 1) break; b = best; }
     off = b; return off; };
   const run = () => { const top = pinned();
-    document.querySelectorAll('[data-mkp-cal] table').forEach(t => { const h = t.tHead; if (!h) return; const r = t.getBoundingClientRect(), d = top - r.top, room = r.height - h.offsetHeight - 30;
-      h.style.transform = d > 0 && room > 0 ? 'translateY(' + Math.round(Math.min(d, room)) + 'px)' : ''; }); };
+    document.querySelectorAll('[data-mkp-cal] table').forEach(t => { const h = t.tHead; if (!h) return; const pr = t.querySelectorAll('tbody > tr[data-mkp-pin]'), ph = Array.from(pr).reduce((a, x) => a + x.offsetHeight, 0), r = t.getBoundingClientRect(), d = top - r.top, room = r.height - h.offsetHeight - ph - 30;
+      const tf = d > 0 && room > 0 ? 'translateY(' + Math.round(Math.min(d, room)) + 'px)' : '';
+      h.style.transform = tf; pr.forEach(x => { x.style.transform = tf; }); }); };
   window.addEventListener('scroll', run, { passive: true }); window.addEventListener('resize', () => { at = 0; run(); });
 }
 function mktgPlanView() {
@@ -1057,9 +1058,14 @@ function mktgPlanView() {
     if (_tg) c0.prepend(_tg);
     return _tg && OPENC[_ck] === true ? [...x.rows, ...offRowsFor(_ck, _nm, _mm)] : x.rows; });
   const budgetM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
+  // Month's budget and Left to spend stay pinned under the month header while the page scrolls (per Isaac, Dec 18 2026:
+  // "freeze months budget and then move the left to spend row below months budget and have that column freeze too").
+  const _pin = (rs) => { rs.forEach(tr => { if (tr && tr.setAttribute) { tr.setAttribute('data-mkp-pin', '1'); tr.style.position = 'relative'; tr.style.zIndex = '4'; Array.from(tr.cells).forEach(td => { if (!td.style.background) td.style.background = tr.style.background || 'var(--card)'; }); } }); return rs; };
+  const _leftRows = _pin(cgroup(over ? 'Over budget' : 'Left to spend', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, tip: 'What the channels have not taken, month by month' }));
   const calRows = [
       // The month's whole marketing budget on top (per Isaac, Dec 10 2026): what there is to place before any line takes it.
-      ...cgroup('Month\u2019s budget', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, band: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' }),
+      ..._pin(cgroup('Month\u2019s budget', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, band: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' })),
+      ..._leftRows,
       sect('Fixed costs', ''),
       ...fixedRows, addFixed,
       ...cgroup('Total fixed costs', null, null, [{ label: actMode ? 'plan' : '', vals: C.fee, both: true }, ...(() => { const a = started ? actOf([agencyCh], false) : null; return a ? [{ label: 'Actual', vals: a, act: true }, { label: 'Difference', vals: a.map((v, k) => v == null ? null : v - (C.fee[k] || 0) * part[k]), act: true, diff: C.fee }] : []; })()],
@@ -1097,7 +1103,6 @@ function mktgPlanView() {
           { strong: true, band: true, tip: 'Google Local Services plus every channel in the plan' }); })(),
       // Total spend (was "Placed" until Dec 14 2026, per Isaac) = every line above, fixed and variable; Left to place = the month's budget less that (per Isaac, Dec 10 2026).
       ...(actMode ? [] : cgroup('Total spend', null, null, [{ label: '', vals: C.total }], { strong: true, band: true, blank: true, tip: 'Fixed costs plus every channel, month by month' })),
-      ...cgroup(over ? 'Over budget' : 'Left to spend', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, tip: 'What the channels have not taken, month by month' }),   // one row (per Isaac, Dec 9); the Pool used row is gone
       started && otherKeys.length ? cgroup('Not in the plan', null, null, [{ label: 'actual', vals: actOf(otherKeys, false), act: true }, { label: 'Actual revenue', vals: actOf(otherKeys, true), act: true, rev: true }], { indent: true, tip: otherTip }) : [],
       ].flat();
   // Total spend and All new revenue close the Media calendar itself (per Isaac, Dec 9: "get rid of the revenue plan
