@@ -587,6 +587,8 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
   };
   const pipeCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, MIDX.length > 1 ? 'Lead flow \u00b7 pipeline' : 'Lead flow'), el('span', { class: 'flex-1' }),
+      // Attribution check (per Isaac, Dec 18 2026): every Pest AI opportunity, the source it carries and what it should be (auditPestAiSourceListExport), beside the contacts export.
+      typeof auditPestAiSourceListExport === 'function' ? el('button', { type: 'button', 'data-lf-attr-export': '1', class: 'inline-flex items-center justify-center border text-[11px] font-bold px-2.5 gap-1.5', style: { borderColor: 'var(--border-2)', height: '28px', color: 'var(--text)' }, title: 'Download the attribution check (CSV): every Pest AI opportunity, the source it has today and what it should be', onclick: () => auditPestAiSourceListExport() }, 'Attribution check', el('span', { class: 'text-sm' }, '\u2193')) : null,
       el('button', { type: 'button', 'data-flow-export-contacts': '1', 'aria-label': 'Export contacts (CSV)', class: 'inline-flex items-center justify-center border text-sm font-bold', style: { borderColor: 'var(--border-2)', height: '28px', width: '28px', color: 'var(--text)' }, title: 'Export contacts (CSV): one row per lead with phone, email, Pest AI source, channel, office and why each was put there',
         onclick: () => mktgLeadFlowContactsCsv(pick(null, null), _plab) }, '\u2193')),
     pipeView);
@@ -646,10 +648,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
       el('div', { class: 'inline-flex border', 'data-lf-metric': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content' } },
         ...GM.map(m => el('button', { type: 'button', 'data-m': m, 'data-lbl': GM_LBL[m] || m, class: 'text-[11px] font-bold px-3', style: { background: gridMet === m ? 'var(--text)' : 'transparent', color: gridMet === m ? 'var(--card)' : 'var(--text)' }, onclick: () => { gridMet = m; for (const b of gridCard.querySelectorAll('[data-lf-metric] button')) { const on = b.getAttribute('data-m') === m; b.style.background = on ? 'var(--text)' : 'transparent'; b.style.color = on ? 'var(--card)' : 'var(--text)'; } drawGrid(); } }, GM_LBL[m] || m)))),
     gridView) : null;
-  // Attribution check under the table (per Isaac, Dec 18 2026): every Pest AI opportunity, the source it carries and what it should be (auditPestAiSourceListExport).
-  const attrCard = typeof auditPestAiSourceListExport === 'function' ? el('div', { class: 'card px-5 py-3 flex items-center gap-2 flex-wrap', 'data-lf-attrcheck': '1' }, el('h3', { class: 'card-h' }, 'Lead flow \u00b7 attribution check'), el('span', { class: 'flex-1' }),
-    el('button', { type: 'button', 'data-lf-attr-export': '1', class: 'rounded-lg border px-3 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => auditPestAiSourceListExport() }, 'Download list (CSV)')) : null;
-  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, gridCard, pipeCard, attrCard);
+  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, gridCard, pipeCard);
   if (gridCard) drawGrid();
   drawPipe();
   return root;

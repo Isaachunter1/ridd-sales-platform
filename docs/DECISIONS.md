@@ -5078,3 +5078,6 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 ## 2026-12-18 — Lead → Serviced is Pending / serviced ÷ Leads everywhere
 - Isaac: the calculation should be pending/serviced ÷ leads, matching the new name. The Media Plan, Marketing Dashboard and CSV rates already were new sales (initial pending or serviced) ÷ leads. The Lead flow pipeline table and by-month grid used a cohort rate (the leads that landed in a month and later booked, matched by phone / email). They now use the row's own two columns, Pending / serviced ÷ Leads, so each row reads straight across and ties to the rest of the app. The cohort calculation is no longer shown (its code is left in place, unused).
 - Fix to my earlier hover text: the "serviced · pending" split on Pending / serviced was reading a counter that counts both. FieldRoutes cells now carry `sd` (sales whose initial is serviced), so the hover shows serviced = sd and pending = the rest.
+
+## 2026-12-18 — Lead flow: attribution check is a button, not a table
+- Isaac: drop the "Lead flow · attribution check" card; put an "Attribution check ↓" button beside the contacts export arrow on the Lead flow · pipeline header. Same CSV as before (auditPestAiSourceListExport).
