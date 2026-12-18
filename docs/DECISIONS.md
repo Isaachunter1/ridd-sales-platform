@@ -4991,3 +4991,6 @@ Per Isaac: the Promotion side is laid out like the Regular side — one box per 
 
 ## 2026-12-18 — Marketing tabs: year arrows right-aligned
 Per Isaac: the year arrows on the Content Calendar tab sit at the right end of the Marketing tab bar. The arrows are shared by the Marketing tabs that use a year, so they move together. UI only, `app/src/reporting/config-panels.js`.
+
+## 2026-12-18 — Promotion library: plain list
+Per Isaac ("do the plain list"): on desktop the promotions under the season boxes are one table, a row each: Promotion (type and title), What the customer gets, Regular → offer with dollars and percent off (a bundle shows its monthly rate and first-service price), Best for, and an Ad copy button that opens the offer line, headline and primary text under the row. Holiday shows the occasion in place of Best for. On a phone the cards stay (no sideways scrolling). Prices are the same saved prices as before. UI only, `app/src/integrations/marketing-calendar.js`.

@@ -665,12 +665,13 @@ function mktgCalendarView() {
   // free on the initial visit"). The ad copy is still there, behind a toggle on each concept.
   const tcase = (t) => String(t).replace(/\b\w/g, (ch) => ch.toUpperCase());
   const conceptOf = (code, f) => { const sp = mccSpec(code), L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null, P = _mccUsd(f.price);
-    if (sp.type === 'bundle') return { title: capw(L.name.toLowerCase()) + ' + ' + S.name + ' for ' + _mccUsd(L.mo + S.add) + ' a month', kick: 'Monthly bundle',
+    const _V = sp.type === 'bundle' ? 0 : mccDealValue(C, code, f), _extra = { get: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + (S ? ' + ' + S.name + (S.code === 'termite' ? ' Inspection' : ' Control') + (sp.type === 'free' ? ' (free)' : ' on one plan') : ''), V: _V, off: _V > f.price ? _V - f.price : 0, pct: _V > f.price ? Math.round((1 - f.price / _V) * 100) : 0, pays: sp.type === 'bundle' ? _mccUsd(L.mo + S.add) + '/mo' : _mccUsd(f.price), first: sp.type === 'bundle' ? 'First service ' + P : 'First service' };
+    if (sp.type === 'bundle') return { ..._extra, title: capw(L.name.toLowerCase()) + ' + ' + S.name + ' for ' + _mccUsd(L.mo + S.add) + ' a month', kick: 'Monthly bundle',
       text: 'Bundle ' + L.plan + ' and ' + S.plan + ' into one plan at ' + _mccUsd(L.mo + S.add) + ' a month, and your first service is ' + P + '.' };
     if (sp.type === 'free') { const val = Math.max(0, Number((C.reg || {})[S.code]) || 0);
-      return { title: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + ' for ' + P, kick: 'Free ' + S.plan,
+      return { ..._extra, title: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + ' for ' + P, kick: 'Free ' + S.plan,
         text: 'Pay ' + P + ' for your first ' + L.name + ' Service and we will throw in ' + tcase(S.plan) + ' for free on initial visit' + (val > 0 ? ' (' + _mccUsd(val) + ' value)' : '') + '.' }; }
-    return { title: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + ' for ' + P, kick: 'Initial price only', text: 'Pay ' + P + ' for your first ' + L.name + ' Service and start your plan.' }; };
+    return { ..._extra, title: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + ' for ' + P, kick: 'Initial price only', text: 'Pay ' + P + ' for your first ' + L.name + ' Service and start your plan.' }; };
   const promoCard = (pr, k) => { const [code, label, note] = pr, cid = 'lib:' + box.id + ':' + k + ':' + code, f = mccDealFields(C, cid, code), ends = '', K = box.id + ':' + k;
     const offer = mccOfferLine(C, code, f, ends), head = mccHeadLine(C, code, f), prim = mccPrimaryText(C, code, f, ends), cp = conceptOf(code, f), hol = box.id === 'holiday';
     const openK = state._mccLibOpen === K;
@@ -685,6 +686,27 @@ function mktgCalendarView() {
       el('button', { type: 'button', class: HBn + ' self-start', 'data-mcc-copytoggle': K, style: { borderColor: 'var(--border-2)', marginTop: '2px' }, onclick: () => { state._mccLibOpen = openK ? '' : K; mountApp(); } }, openK ? 'Hide ad copy' : 'Show ad copy'),
       openK ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', borderTop: '1px solid var(--border)', paddingTop: '10px' } },
         row('Offer line', offer, 'Offer line'), row('Headline', head, 'Headline'), row('Primary text', prim, 'Primary text')) : null); };
+  // Desktop: the promotions as one plain list (per Isaac, Dec 18 2026, "do the plain list"): a row each, with what the customer
+  // gets, the regular value against the offer with the dollars and percent off, and who it is for. Ad copy opens under the row.
+  const promoRows = (pr, k) => { const [code, label, note] = pr, cid = 'lib:' + box.id + ':' + k + ':' + code, f = mccDealFields(C, cid, code), K = box.id + ':' + k, hol = box.id === 'holiday', cp = conceptOf(code, f), openK = state._mccLibOpen === K;
+    const TDc = 'px-3 py-2.5 align-top', out = [el('tr', { class: 'border-t', 'data-mcc-promo': code, 'data-mcc-concept': K, style: { borderColor: 'var(--border)' } },
+      hol ? el('td', { class: TDc }, el('div', { class: 'text-[13px] font-bold' }, label)) : null,
+      el('td', { class: TDc }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--accent)' } }, cp.kick), el('div', { style: { fontSize: '14px', fontWeight: '800', lineHeight: '1.15' } }, cp.title)),
+      el('td', { class: TDc + ' text-[12px]' }, cp.get),
+      el('td', { class: TDc + ' tabular-nums whitespace-nowrap' }, cp.V > 0 ? el('div', { class: 'text-[12px]' }, _mccUsd(cp.V) + ' \u2192 ', el('b', {}, cp.pays)) : el('div', { class: 'text-[12px]' }, el('b', {}, cp.pays)),
+        cp.off ? el('div', { class: 'text-[11px] font-bold', style: { color: 'var(--accent)' } }, _mccUsd(cp.off) + ' off \u00b7 ' + cp.pct + '%') : el('div', { class: 'text-[11px]', style: muted }, cp.first)),
+      hol ? null : el('td', { class: TDc + ' text-[12px]', style: muted }, note),
+      el('td', { class: TDc + ' text-right' }, el('button', { type: 'button', class: HBn, 'data-mcc-copytoggle': K, style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mccLibOpen = openK ? '' : K; mountApp(); } }, openK ? 'Hide copy' : 'Ad copy')))];
+    if (openK) { const offer = mccOfferLine(C, code, f, ''), head = mccHeadLine(C, code, f), prim = mccPrimaryText(C, code, f, '');
+      const row = (lbl, text, what) => el('div', { class: 'flex items-start gap-2', style: { minWidth: '0' } },
+        el('div', { style: { flex: '1 1 0', minWidth: '0' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, lbl), el('div', { class: 'text-[12px]', style: { whiteSpace: 'pre-wrap' } }, text)),
+        el('button', { class: HBn, 'data-mcc-copy1': what, style: { borderColor: 'var(--border-2)', flexShrink: '0' }, onclick: () => clip(text, what) }, 'Copy'));
+      out.push(el('tr', {}, el('td', { colspan: hol ? '5' : '5', class: 'px-4 pb-4 pt-2', style: { background: 'var(--card-2)' } }, el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' } }, row('Offer line', offer, 'Offer line'), row('Headline', head, 'Headline'), row('Primary text', prim, 'Primary text'))))); }
+    return out; };
+  const th3 = (t) => el('th', { class: 'text-left px-3 py-2 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, t);
+  const promoTable = el('div', { class: 'card overflow-hidden', 'data-mcc-promolist': box.id, style: { padding: '0' } }, el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '760px' } },
+    el('thead', {}, el('tr', { style: { background: 'var(--card-2)' } }, box.id === 'holiday' ? th3('Occasion') : null, th3('Promotion'), th3('What the customer gets'), th3('Regular \u2192 offer'), box.id === 'holiday' ? null : th3('Best for'), th3(''))),
+    el('tbody', {}, ...box.promos.filter(pr => mccSpec(pr[0])).flatMap((pr, k) => promoRows(pr, k))))));
   const libCard = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-mcc-lib': '1' },
     el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Promotion library')),
     el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' } },
@@ -696,8 +718,8 @@ function mktgCalendarView() {
           el('span', { style: Object.assign({ fontSize: '12px' }, muted) }, b.when),
           el('span', { style: { fontSize: '12px', color: now ? 'var(--accent)' : 'var(--text-subtle)', fontWeight: now ? '700' : '400' } }, now ? 'Running now' : b.promos.length + ' promotions')); })),
     el('div', { class: 'text-[12px]', style: muted }, box.name + ': ' + box.line + '.'),
-    el('div', { 'data-mcc-promos': box.id, style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '10px' } },
-      ...box.promos.filter(pr => mccSpec(pr[0])).map((pr, k) => promoCard(pr, k))));
+    PH ? el('div', { 'data-mcc-promos': box.id, style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '10px' } },
+      ...box.promos.filter(pr => mccSpec(pr[0])).map((pr, k) => promoCard(pr, k))) : promoTable);
 
   return el('div', { class: 'flex flex-col gap-4', 'data-mcc-page': '1' }, ...(phParts || [head, grid]), libCard);
 }
