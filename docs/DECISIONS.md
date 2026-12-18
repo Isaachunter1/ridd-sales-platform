@@ -4951,3 +4951,6 @@ Per Isaac: turn the Sales Reps competitions into the same format as Office Staff
 - "Board" is read from what is built: Top Gun, Spring Cleaning, The Arena, NRLA, Kobe Week, KOTH, Mystery Boxes and Avg Pest & Raffle have scoring; No Bad Days, The Greatest Day in D2D, PR Week, UNKNWN and Team Week only have a plain revenue board for their dates until Isaac defines their rules.
 - A competition with no saved dates shows its 2026 default window (marked "default"), the same window the boards already use. The year calendar includes those defaults.
 - No scoring, commission or data logic changed. `app/src/admin/settings-panels.js` only.
+
+## 2026-12-18 — Year calendar: no "All rep types" tab
+Per Isaac: the "All rep types" tab on the Settings → Competitions year calendar is removed. The calendar opens on Sales Reps, with Office Staff and Technicians beside it. UI only, `app/src/admin/settings-panels.js`.
