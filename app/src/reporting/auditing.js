@@ -1673,7 +1673,7 @@ function auditSubTasks() {
 // moved to Sold) so a touch after that date does not count; the only way it opens again is won, cancelled, won again (the
 // new sale freezes it afresh); an ACTIVE customer's source is never updated (Door to Door included once they have cancelled
 // and signed up again); Local Presence, the Voice AI line, PestBooker and "not a lead" labels are not a source.
-// The sale date is FieldRoutes' sold date: the app's Pest AI file does not keep the day a card entered Sold.
+// Freeze = the day the card moved to Sold OR the initial was completed, earliest; the completed initial validates the Sold move. The app's Pest AI file does not keep the Sold-move day, so FieldRoutes' sold date stands in for it.
 // Pest AI's source changes are only recorded from Nov 25 2026 (reset Nov 30), so an older opportunity is Medium confidence.
 // h = { prov(label) → channel, isReal(label), day(date, time) → local day, phone10(x), stages: [], labels (already resolved) }.
 function psaBuildSourceList(opps, subs, h) {
@@ -1697,9 +1697,14 @@ function psaBuildSourceList(opps, subs, h) {
     const cut = tms(created) - DAY;
     const after = mine.filter(s => tms(s.sold_date) >= cut);
     const prior = mine.filter(s => tms(s.sold_date) < cut && (!s.subscription_date_canceled || tms(s.subscription_date_canceled) > tms(created)));   // a plan already active when the opportunity opened
+    // Freeze date (per Isaac, Dec 18): the day the card moved to Sold OR the initial was completed, whichever came first; the
+    // FieldRoutes completed initial is what VALIDATES the move to Sold. The app does not keep the Sold-move day, so the sold
+    // (booked) date stands in for it, and the completed date wins when it is earlier.
+    const done = (x) => String(x.initial_serviced_date || '').slice(0, 10), frz = (x) => { const sd = String(x.sold_date).slice(0, 10), cd = done(x); return cd && cd < sd ? cd : sd; };
     let F = '', rewon = false, sale = null;
-    if (after.length) { sale = after[0]; F = String(sale.sold_date).slice(0, 10);
-      for (let i = 1; i < after.length; i++) { const p = after[i - 1], c = String(p.subscription_date_canceled || '').slice(0, 10); if (c && c <= String(after[i].sold_date).slice(0, 10)) { F = String(after[i].sold_date).slice(0, 10); sale = after[i]; rewon = true; } } }
+    if (after.length) { sale = after[0]; F = frz(sale);
+      for (let i = 1; i < after.length; i++) { const p = after[i - 1], c = String(p.subscription_date_canceled || '').slice(0, 10); if (c && c <= String(after[i].sold_date).slice(0, 10)) { F = frz(after[i]); sale = after[i]; rewon = true; } } }
+    const validated = !!(sale && done(sale));
     const real = tl.filter(t => h.isReal(t.label));
     const want = F ? real.filter(t => t.day <= F).pop() : real.pop();
     const should = want ? want.label : '';
@@ -1707,7 +1712,8 @@ function psaBuildSourceList(opps, subs, h) {
     const frCust = (sale || mine[0] || {}).customer_id;
     let action, why, conf = created >= HIST_FROM ? 'High' : 'Medium';
     if (!F && prior.length) { action = 'Leave'; why = 'Active customer (a plan sold ' + String(prior[0].sold_date).slice(0, 10) + ' is still active): the source is not updated'; }
-    else if (!F && /^won$/i.test(status)) { action = 'Confirm'; conf = 'Low'; why = 'Card is Sold but no FieldRoutes sale was found on this phone or email, so the freeze date is unknown'; }
+    else if (!F && /^won$/i.test(status)) { action = 'Confirm'; conf = 'Low'; why = 'Card is Sold but no FieldRoutes sale was found on this phone or email, so the move to Sold is not validated and the freeze date is unknown'; }
+    else if (F && !validated && /^won$/i.test(status)) { action = 'Confirm'; conf = 'Low'; why = 'Card is Sold but the initial is not completed in FieldRoutes yet, so the move to Sold is not validated (sold ' + F + ')'; }
     else if (!should) { action = F ? 'Confirm' : 'OK'; why = F ? 'No real source touch on or before the sale (' + F + '): Organic unless Pest AI knows otherwise' : 'No sale yet and no real source on the card'; if (F) conf = 'Medium'; }
     else if (h.prov(should) === h.prov(today) && h.office(should) === h.office(today)) { action = 'OK'; why = F ? 'Matches the last touch on or before the sale (' + F + ')' : 'No sale yet; matches the latest real touch'; }
     else { action = 'Change';
@@ -1716,8 +1722,9 @@ function psaBuildSourceList(opps, subs, h) {
         : 'Last real touch' + (F ? ' on or before the sale (' + F + ')' : '') + ' is ' + should + ', not ' + today;
       if (rewon) why += '. Won again after a cancel (' + F + '), so the newer sale sets it'; }
     if (rewon && action === 'OK') why += ' (won again after a cancel)';
+    if (F && !validated && action !== 'Leave' && action !== 'Confirm') { why += '. Initial not completed in FieldRoutes yet, so the freeze is not validated'; if (conf === 'High') conf = 'Medium'; }
     if (F && !/^won$/i.test(status) && action !== 'Leave') why += '. FieldRoutes shows a sale but the card is ' + (stage || status || 'not Sold') + ': move it to Sold';
-    out.push({ ph, cust: frCust == null ? '' : frCust, created, stage, status, cameIn, today, changes: g.touches.length ? tl.slice(1).map(t => t.day + ' ' + t.label).join('; ') : '', sold: F, rewon: rewon ? 'Yes' : '', should: action === 'Leave' ? '' : should, action, why, conf });
+    out.push({ ph, cust: frCust == null ? '' : frCust, created, stage, status, cameIn, today, changes: g.touches.length ? tl.slice(1).map(t => t.day + ' ' + t.label).join('; ') : '', sold: F, done: sale ? done(sale) : '', rewon: rewon ? 'Yes' : '', should: action === 'Leave' ? '' : should, action, why, conf });
   }
   const rank = { Change: 0, Confirm: 1, Leave: 2, OK: 3 };
   return out.sort((a, b) => rank[a.action] - rank[b.action] || b.created.localeCompare(a.created));
@@ -1733,7 +1740,7 @@ function auditPestAiSourceListExport() {
     day: (d, t) => (typeof _mkpLocalDay === 'function' ? _mkpLocalDay(String(d).slice(0, 10), t || '', '') : String(d).slice(0, 10)),
     phone10: (x) => (typeof _chPhone10 === 'function' ? _chPhone10(x) : String(x || '').replace(/\D/g, '').slice(-10)) };
   const rows = psaBuildSourceList(G.opps, state.reportingSubscriptions || [], h);
-  const head = ['Phone', 'FieldRoutes customer ID', 'Pest AI opportunity created', 'Stage', 'Status', 'Came in as', 'Source today', 'Later source changes', 'FieldRoutes sold date (freeze)', 'Won again after cancel', 'Should be', 'Action', 'Why', 'Confidence'];
-  _reportingCsvDownload('pest-ai-source-list-' + new Date().toISOString().slice(0, 10) + '.csv', head, rows.map(r => [r.ph, r.cust, r.created, r.stage, r.status, r.cameIn, r.today, r.changes, r.sold, r.rewon, r.should, r.action, r.why, r.conf]));
+  const head = ['Phone', 'FieldRoutes customer ID', 'Pest AI opportunity created', 'Stage', 'Status', 'Came in as', 'Source today', 'Later source changes', 'Freeze date (Sold or initial completed)', 'Initial completed (FieldRoutes)', 'Won again after cancel', 'Should be', 'Action', 'Why', 'Confidence'];
+  _reportingCsvDownload('pest-ai-source-list-' + new Date().toISOString().slice(0, 10) + '.csv', head, rows.map(r => [r.ph, r.cust, r.created, r.stage, r.status, r.cameIn, r.today, r.changes, r.sold, r.done, r.rewon, r.should, r.action, r.why, r.conf]));
   const n = rows.filter(r => r.action === 'Change').length; if (typeof toast === 'function') toast(rows.length.toLocaleString() + ' opportunities listed, ' + n.toLocaleString() + ' to change');
 }
