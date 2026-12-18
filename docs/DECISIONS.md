@@ -4972,3 +4972,6 @@ Per Isaac: the table title "Office Staff calendar" is now "Office Staff competit
 
 ## 2026-12-18 — Office Staff competitions table follows the calendar's year
 Per Isaac: the 2026 / 2027 buttons on the Office Staff competitions table are removed; the table now follows the year dropdown on the calendar above it. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions → Office Staff: Live tags, names
+Per Isaac: Inside Sales League and the annual prize row also carry the Live tag; "Inside Sales League" is written in capitals; the "ANNUAL PRIZE" row is renamed "YEAR-LONG CHAMPIONS" (it holds the Golden Phone and Loyalty Royalty). The league is Live once its season start has passed; the year-long row is Live for the current year. Only this Settings row is renamed; the Competitions page still says "ANNUAL PRIZE". UI only, `app/src/admin/settings-panels.js`.
