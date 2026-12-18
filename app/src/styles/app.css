@@ -196,6 +196,8 @@
     .cal-toolbar > .cal-settings-btn { display: none !important; }
     .cal-toolbar > .cal-toolbar-label { display: flex; align-items: center; justify-content: center; text-align: center; grid-column: 1 / -1; order: 9; min-height: 0; }
     .cal-toolbar > :not(.cal-toolbar-label) { order: 1; }
+    /* Dec 17 2026: the desktop order changed (month, arrows, Week/Month, department); the phone keeps its rows: department | Week-Month, then the arrows. */
+    .cal-toolbar > .cal-dept { order: 1; } .cal-toolbar > .cal-wm { order: 2; } .cal-toolbar > .cal-nav { order: 3; }
     /* Scorecards: the three controls share one row at the top of the strip (Dec 14 2026). */
     [data-scb-controls] > div { flex-wrap: nowrap !important; gap: 6px !important; }
     [data-scb-controls] > div > select { flex: 1 1 0; min-width: 0; padding-left: 8px !important; padding-right: 4px !important; }
@@ -1521,3 +1523,18 @@ button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px sol
 
 /* Dec 17 2026 (per Isaac): one card-header style, the Revenue Pacer's, bigger and bolder. */
 h3.card-h, .comp-plain h3.card-h:not(.cb):not(.cb *), .card-h { font-family: 'Archivo', Inter, ui-sans-serif, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: .1em !important; text-transform: uppercase !important; color: var(--text); line-height: 1.2; }   /* beats the global h1-h3 display font (Anton) and the comp-plain override */
+
+  /* The menu logo is charcoal artwork: lighten it on the dark theme. */
+  :root[data-theme="dark"] .ridd-menu-logo { filter: invert(1) brightness(1.15); }
+
+  /* Calendar: on a desktop the month's name is centred on the screen (per Isaac, Dec 17 2026); the controls stay on the right. */
+  @media (min-width: 641px) {
+    .cal-toolbar { position: relative; }
+    .cal-toolbar > .cal-toolbar-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 0 !important; margin: 0 !important; text-align: center; white-space: nowrap; pointer-events: none; }
+  }
+
+/* Keep the page from sliding sideways when a tab's content is tall enough to bring a scrollbar (sub-tab bar stays put, Dec 17 2026) */
+@media (min-width:641px){ html { scrollbar-gutter: stable; } }
+
+/* The sub-tab row is always as tall as the one that carries the Inside / D2D toggle, so the tab buttons stay on one line whether or not the toggle (or the date filter) has loaded yet (Dec 17 2026) */
+@media (min-width:641px){ .sales-subtabs { min-height: 43px; } }

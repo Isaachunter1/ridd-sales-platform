@@ -6,6 +6,7 @@ const lib = require(path.join(root, 'netlify', 'lib', 'save-rates.js'));
 test('the two queries are the server\'s, character for character', () => {
   assert.equal(lib.SQL_RATES, rd('server/services/pay/functions/fetchSaveRates.sql'));
   assert.equal(lib.SQL_DAYS, rd('server/services/pay/functions/fetchSaveDays.sql'));
+  assert.equal(lib.SQL_RETENTION, rd('server/services/pay/functions/fetchSaveRetention.sql'));
 });
 test('the shaping is the server\'s, character for character', () => {
   const srv = rd('server/services/pay/functions/saveRates.js'), i = srv.indexOf('export const MIN_MATCH'); assert.ok(i >= 0);

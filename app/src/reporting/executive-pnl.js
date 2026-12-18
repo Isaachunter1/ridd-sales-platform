@@ -442,7 +442,7 @@ function putisExplain(label, tip) {
   overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
   overlay.append(el('div', { class: 'card p-5 flex flex-col gap-2', style: { width: 'min(440px, 92vw)' } },
     el('div', { class: 'flex items-start justify-between gap-3' },
-      el('div', { class: 'text-base font-bold' }, label),
+      el('div', { class: 'card-h' }, label),
       el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×')),
     el('div', { class: 'text-sm', style: { color: 'var(--text-muted)', lineHeight: '1.5' } }, tip || 'Straight from the QuickBooks general ledger for the selected period.')));
   document.body.append(overlay);
@@ -593,7 +593,7 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
       (() => { const v = sumTtm ? (row.point ? ytdVal(row) : (ttm.months ? ttm[row.id] : null)) : ytdVal(row); return td(fmtRow(row, v), { bold: true, title: row.point ? 'Latest closed month with a value' : '', style: Object.assign({ background: 'var(--card-2)' }, row.signed && v != null ? { color: v < 0 ? '#DC2626' : '#5F6C5B' } : {}) }); })()))));
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-center gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'min-w-0' }, el('h3', { class: 'text-base font-bold' }, title), subtitle ? el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, subtitle) : null),
+      el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, title), subtitle ? el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, subtitle) : null),
       headerExtra || null),
     el('div', { class: 'scroll-x' }, table));
 }
@@ -802,7 +802,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-center justify-between gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' },
-        el('h3', { class: 'text-base font-bold' + (opts.compact ? ' truncate' : '') }, (opts.title || ({ book: 'Recurring Book', margins: 'Margins', unit: 'Unit Economics' })[part] || 'P&L Indicators') + (opts.compact ? '' : ' · ' + periodLabel) + (part === 'book' && !opts.compact ? ' · as of ' + endLabel + ' month end' : '')),
+        el('h3', { class: 'card-h' + (opts.compact ? ' truncate' : '') }, (opts.title || ({ book: 'Recurring Book', margins: 'Margins', unit: 'Unit Economics' })[part] || 'P&L Indicators') + (opts.compact ? '' : ' · ' + periodLabel) + (part === 'book' && !opts.compact ? ' · as of ' + endLabel + ' month end' : '')),
         null),
       opts.headerExtra || null),
     // Fixed column grid (per Isaac, Sep 30): the same label width and equal
@@ -950,7 +950,7 @@ function putisKpiStrip(M, U, closedYm, branches) {
   const monthLabel = new Date(closedYm + '-15T12:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   return el('div', { class: 'card p-4' },
     el('div', { class: 'flex items-baseline justify-between gap-3 flex-wrap mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Executive summary · ' + monthLabel + ' (last closed month)'),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Executive summary · ' + monthLabel + ' (last closed month)'),
         el('div', { class: 'text-[9px] uppercase tracking-widest mt-0.5', style: { color: 'var(--text-subtle)' } }, 'Deltas vs prior month · vs same month last year · YTD through ' + monthLabel)),
     ),
     el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' } },
@@ -1008,7 +1008,7 @@ function putisBranchScorecard(M, U, yms, branches, title) {
   };
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-start justify-between gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title),
+      el('div', {}, el('h3', { class: 'card-h' }, title),
         el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, 'Green = best in column · red = worst · click a header to sort' + (topShare != null ? ' · top-office concentration ' + _putisPct1(topShare) : ''))),
     ),
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs frozen-table pnl-fit', style: { borderCollapse: 'collapse' } },
@@ -1088,7 +1088,7 @@ function putisComparativeCard(M, ym, branches, title, headerExtra, opts = {}) {
   });
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title + (ym === openYm ? ' · open month' : ''))),
+      el('div', {}, el('h3', { class: 'card-h' }, title + (ym === openYm ? ' · open month' : ''))),
       headerExtra || null),
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '80vh' } }, el('table', { class: 'w-full text-xs frozen-table pnl-fit', style: { borderCollapse: 'collapse' } }, el('thead', {}, head), el('tbody', {}, ...body))));
 }
@@ -1296,7 +1296,7 @@ function reportingSubTabs() {
     // ['ops', 'Operations'] hidden for now (per Isaac, Nov 18) — reportingOpsHub() stays in the code; a saved 'ops' tab lands on Overview.
     ['putis',      'P&L'],
     ['collections', 'Collections'],   // past-due customers by days owed (per Isaac, Nov 25) — between P&L and Market Watch
-    ['market',     'Market Watch'],   // public pest-control companies vs RIDD (per Isaac, Nov 24) — admins only
+    // (Market Watch tab dropped — per Isaac, Dec 17 2026: a news bar with the Rollins price sits at the top of the Marketing dashboard instead, see mkwNewsBar.)
     // (Definitions moved to Settings → Reporting rules, per Isaac, Oct 14.)
   ].filter(([k]) => isAdminRole(state.profile?.role) || devSampleData() || !['marketing', 'putis', 'market'].includes(k))
    .filter(([k]) => !(typeof reportingRetentionOnly === 'function' && reportingRetentionOnly()) || k === 'waterfall');   // a role granted Retention only sees that one tab   // developer: the UI, with sample data   // granted non-admins: read-only tabs only

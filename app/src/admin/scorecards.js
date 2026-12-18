@@ -87,27 +87,27 @@ function viewScorecards() {
   const momView = state._scorecardView === 'mom';
   const header = (
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
+      // Meetings | Month over month (per Isaac, Dec 4): the same spot shows either the meeting log tables or each rep's
+      // scores month by month for the year of the month picked. (The earlier Monthly | Annual switch went the same day;
+      // the annual review itself is December's coaching column.)
+      el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)', height: '30px', boxSizing: 'border-box' } },
+        ...[['log', 'Meetings'], ['mom', 'Scores']].map(([k2, l2]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', 'aria-pressed': momView === (k2 === 'mom') ? 'true' : 'false',
+          style: momView === (k2 === 'mom') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; if (k2 === 'mom') state._scorecardYearData = {}; mountApp(); } }, l2))),
       // Department scope — admins switch between departments; leads and
       // reps see a pinned pill for their own.
       isAdmin ? el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
-        style: { borderColor: 'var(--border-2)' },
+        style: { borderColor: 'var(--border-2)', height: '30px', boxSizing: 'border-box', width: '150px' },
         title: 'Which department\u2019s scorecards (and template) to show',
         onchange: (e) => { state._scorecardDept = e.target.value; mountApp(); },
       }, el('option', { value: 'all', selected: isAllDepts }, 'All departments'), ...SCORECARD_DEPTS.map(d => el('option', { value: d.id, selected: d.id === dept }, d.label)))
       : el('span', {
           class: 'rounded-full border px-2.5 py-1 text-[11px] font-semibold',
-          style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
+          style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', height: '30px', boxSizing: 'border-box', width: '150px', display: 'inline-flex', alignItems: 'center' },
         }, deptLabel),
-      // Meetings | Month over month (per Isaac, Dec 4): the same spot shows either the meeting log tables or each rep's
-      // scores month by month for the year of the month picked. (The earlier Monthly | Annual switch went the same day;
-      // the annual review itself is December's coaching column.)
-      el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-        ...[['log', 'Meetings'], ['mom', 'Scores']].map(([k2, l2]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', 'aria-pressed': momView === (k2 === 'mom') ? 'true' : 'false',
-          style: momView === (k2 === 'mom') ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._scorecardView = k2; if (k2 === 'mom') state._scorecardYearData = {}; mountApp(); } }, l2))),
       el('select', {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
-        style: { borderColor: 'var(--border-2)' },
+        style: { borderColor: 'var(--border-2)', height: '30px', boxSizing: 'border-box', width: '150px' },
         title: 'Month',
         onchange: (e) => { state._scorecardPeriod = e.target.value; state._scorecardYearData = {}; state._scorecardCloudFor = null; mountApp(); },   // the year table under December reloads fresh
       },
@@ -470,7 +470,7 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
           + (Number.isFinite(v) ? ' · score ' + v : '');
       } else if (m.source === 'indicators') {
         const I = scorecardIndicators(profileId, period), f = (x) => x.unit === '$' ? '$' + Math.round(x.value).toLocaleString('en-US') : (Math.round(x.value * 10) / 10) + '%';
-        basis = !I || !I.loaded ? 'Sales are still loading' : !I.n ? 'No sales this month yet' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + f(x)).join(' \u00b7 ');
+        basis = I && I.loyalty ? (!I.loaded ? 'RevHawk saves are still loading' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + (Math.round(x.value * 10) / 10) + '%').join(' \u00b7 ') || 'No RevHawk data for this month yet') : !I || !I.loaded ? 'Sales are still loading' : !I.n ? 'No sales this month yet' : I.items.filter(x => x.value != null).map(x => x.label + ' ' + f(x)).join(' \u00b7 ');
       } else if (m.id === 'audit' && scorecardUsesIndicators(period)) {
         basis = roll.nCall + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' calls audited \u00b7 ' + roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked'
           + (Number.isFinite(manual) && auto != null ? ' \u00b7 typed over the ' + auto + ' average' : '') + (roll.flags ? ' \u00b7 ' + roll.flags + ' flagged for compliance' : '');
@@ -490,7 +490,10 @@ function openScorecardDetailModal(profile, period, tpl, upsertCard, canEdit = tr
             dNote('Zones: Platinum 60% and up = 100 \u00b7 Green 50 to 59.9% = 90 to 99.9 \u00b7 Yellow 40 to 49.9% = 75 to 89.9 \u00b7 Red under 40% = rate \u00d7 1.875'),
             dNote(pb ? 'Source: Plaibook, sold \u00f7 qualified opportunities for the month.' : sv ? 'Source: RevHawk, saves \u00f7 (saves + cancels) for the month.' : 'No calculated rate for this month; the number was entered in the review.'))); }
         else if (m.source === 'indicators') { const I = scorecardIndicators(profileId, period), fv = (x, val) => val == null ? '\u2014' : x.unit === '$' ? '$' + Math.round(val).toLocaleString('en-US') : (Math.round(val * 10) / 10) + '%';
-          out.push(!I || !I.loaded ? dBox(dNote('Sales are still loading.')) : dBox(dNote(I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month \u00b7 the score is the average of the indicators with data'),
+          out.push(I && I.loyalty ? (!I.loaded ? dBox(dNote('RevHawk saves are still loading.')) : dBox(dNote('From RevHawk \u00b7 the score is the average of the indicators with data'),
+            dTable('minmax(110px, 1.2fr) minmax(130px, 1.6fr) 80px 56px', ['Indicator', 'Target', { t: 'This month', r: true }, { t: 'Score', r: true }],
+              I.items.map(x => [x.label, 'green at ' + x.green + '% \u00b7 red under ' + x.red + '%', x.value == null ? '\u2014' : (Math.round(x.value * 10) / 10) + '%', x.score != null ? fmtScore(x.score, 1) : '\u2014'])),
+            dNote('90-day retention reads saves made three months earlier (their 90 days have passed): ' + (I.loyaltyStats && I.loyaltyStats.ret90Of ? I.loyaltyStats.ret90Of + ' saves from ' + I.loyaltyStats.ret90Cohort : 'no cohort found yet') + '. A subscription cancelled as a renewal is not a loss.'))) : !I || !I.loaded ? dBox(dNote('Sales are still loading.')) : dBox(dNote(I.n + ' new sale' + (I.n === 1 ? '' : 's') + ' this month \u00b7 the score is the average of the indicators with data'),
             dTable('minmax(110px, 1.2fr) minmax(130px, 1.6fr) 80px 56px', ['Indicator', 'Target', { t: 'This month', r: true }, { t: 'Score', r: true }],
               I.items.map(x => [x.label, x.red === x.green ? fv(x, x.green) : 'green ' + (x.strict ? 'above ' : 'at ') + fv(x, x.green) + ' \u00b7 red under ' + fv(x, x.red), fv(x, x.value), x.score != null ? fmtScore(x.score, 1) : '\u2014'])),
             (I.renewal && I.renewal.n) ? dNote('Renewals, not scored: ' + I.renewal.n + ' \u00b7 ACV ' + fv({ unit: '$' }, I.renewal.acv) + ' \u00b7 multi-year ' + fv({}, I.renewal.multiPct)) : null)); }
@@ -846,7 +849,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
     // meeting's one notes field, a headed paragraph per metric, so nothing new is stored.
     const reviewSteps = () => reviewStepsWith(scorecardTplFor(tpl, m.period));   // the month's own template (Indicators from Jan 2027)
     const reviewStepsWith = (tpl) => {
-      const merged = scorecardUsesIndicators(m.period) && (tpl.metrics || []).some(x => x.source === 'indicators');
+      const merged = scorecardUsesIndicators(m.period) && !(tpl.metrics || []).some(x => x.id === 'accuracy');
       const now = new Date();
       const opts = [];
       for (let i = -12; i <= 2; i++) {
@@ -912,7 +915,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         const open = (a) => openCallAuditModal(profile, m.period, dept, () => render(), a || undefined, a ? !canEdit : false, kd);
         const n = Math.max(SCORECARD_AUDITS_PER_MONTH, list.length);
         const rowsEl = [];
-        for (let i = 0; i < n; i++) { const a = list[i] || null; const sc1 = a ? Number(isAcc ? a.accuracy_score : a.call_score) : null;
+        for (let i = 0; i < n; i++) { const a = list[i] || null; const sc1 = a ? Number(isAcc ? a.accuracy_score : (merged && typeof scorecardAuditRowScore === 'function' ? scorecardAuditRowScore(a) : a.call_score)) : null;   // Indicators months: the audit's own score, 80% call + 20% accuracy (call alone when N/A)
           rowsEl.push(el('div', { class: 'grid items-center gap-2 px-2 py-1.5 border-t text-[11px]' + (a ? ' cursor-pointer transition hover:brightness-95' : ''), style: { gridTemplateColumns: cols, borderColor: 'var(--border)', background: 'var(--card)' }, onclick: a ? () => open(a) : null },
             el('div', { class: 'tabular-nums text-muted-' }, String(i + 1)),
             el('div', { class: 'tabular-nums' }, a ? (String(a.call_date || '').slice(5, 10).replace('-', '/') || '\u2014') : ''),
@@ -1064,7 +1067,7 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         body = [
         el('div', { class: 'flex items-center gap-3' },
           el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-sm font-bold' }, S.label), el('div', { class: 'text-[11px]', style: { color: fromCalls && nAud < SCORECARD_AUDITS_PER_MONTH ? '#A9441F' : 'var(--text-muted)' } }, Math.round(S.w * 100) + '% of the scorecard · '
-            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (merged && S.key === 'audit' && _roll ? ' \u00b7 ' + _roll.nAcc + ' of ' + SCORECARD_AUDITS_PER_MONTH + ' accounts checked' : '') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
+            + (fromCalls ? nAud + ' of ' + SCORECARD_AUDITS_PER_MONTH + (S.key === 'accuracy' ? ' accounts checked this month' : ' calls audited this month') + (merged && S.key === 'audit' && _roll ? ' \u00b7 ' + _roll.nAcc + ' with the account checked' : '') + (auto != null ? ' · average ' + auto : '') : 'score 0 to 100'))),
           numBox(metricVal(S) != null ? String(metricVal(S)) : '', { max: '100', step: '0.1', placeholder: auto != null ? String(auto) : '0–100',
             onchange: (e) => { setMetric(S.key, e.target.value === '' ? null : Number(e.target.value)); render(); } })),
         // The stages sit right under the number, on one row, like the zones on close rate (per Isaac, Dec 3); the rows follow.
@@ -1072,9 +1075,8 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
           ? (() => {
             // Once calls are logged: a thin bar, one segment per call section in the order of the call, coloured by its score
             // (per Isaac, Dec 17 2026, "option A"). Hover a segment for its name, weight and score. Before any call is
-            // logged the section pills stay, so the weights still show.
+            // logged the same bar shows empty grey (per Isaac, Dec 17 2026: "this should be a bar"); hover a segment for its weight.
             const secs = rub.call.map(sec => ({ sec, v: secAvg(sec), name: String(sec.label).replace(/\s*\(if necessary\)/i, '') }));
-            if (!secs.some(x => x.v != null)) return oneRow(...rub.call.map(sec => { const v = secAvg(sec); return pill(String(sec.label).replace(/\s*\(if necessary\)/i, '') + ' ' + sec.weight + '%' + (v != null ? ' \u00b7 ' + v : ''), toneOf(v)); }));
             const colr = (v) => v == null ? 'var(--border)' : scorecardBand(v).color;   // the app's score colours (Dec 11): 100 platinum, 90+ green, 80s yellow, 70s orange, under 70 red
             const lg = (c, t) => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: { width: '8px', height: '8px', background: c, display: 'inline-block' } }), t);
             const mutedS = { color: 'var(--text-muted)' };
@@ -1087,7 +1089,6 @@ function openMeetingLogModal(profile, dept, tpl, canEdit, opts) {
         fromCalls ? auditRows(S.key === 'accuracy' ? 'accuracy' : 'call') : null,
         // Jan 2027 on: the accuracy check is part of Call Audits, so its lines and rows sit under the calls.
         merged && S.key === 'audit' ? oneRow(...rub.accuracy.flatMap(sec => sec.criteria.map(c => { const v = critAvg(sec, c); return pill(String(c.label).split(' \u2014')[0] + (v != null ? ' \u00b7 ' + v : ''), toneOf(v), c.label); }))) : null,
-        merged && S.key === 'audit' ? auditRows('accuracy') : null,
         el('div', {}, lab('Overview'), noteBox(S.label, 'Where ' + S.label + ' landed against the target, what drove it, what we agreed to change…'))];
       }
       return el('div', { class: 'card p-4 flex flex-col gap-3', style: { borderLeft: '4px solid ' + k.color, background: 'var(--card-2)' } },
@@ -1242,7 +1243,7 @@ function scorecardHowCard() {
   });
   const body = open ? el('div', { class: 'flex flex-col gap-3 mt-3' },
     sect('Which weights a month uses', 'Settings + code',
-      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ', and every Loyalty month: the template above. Edit template changes these.',
+      'Months before ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the template above. Edit template changes these. Loyalty from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': the same weights; Indicators are In-contract save % (green 70, red under 60), Out-of-contract save % (40 / 30), Save % (60 / 50) and 90-day retention (80 / 70), from RevHawk.',
       'Inside Sales from ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ': Close % ' + pctW(SCORECARD_INDICATOR_WEIGHTS.close_pct) + ', Call Audits ' + pctW(SCORECARD_INDICATOR_WEIGHTS.audit) + ', Indicators ' + pctW(SCORECARD_INDICATOR_WEIGHTS.indicators) + ', Attendance ' + pctW(SCORECARD_INDICATOR_WEIGHTS.attendance) + '. Indicators takes the place of Accuracy. These weights are SCORECARD_INDICATOR_WEIGHTS in code.'),
     sect('Close % and Save %', 'Code',
       'The rate comes from Plaibook (close, sold ÷ qualified) or RevHawk saves (Loyalty); a typed override on the card beats it.',
@@ -1251,7 +1252,7 @@ function scorecardHowCard() {
       'Each indicator scores 100 at green, 75 at the red line, a straight line between, and rate ÷ red line × 75 below. The Indicators score is the plain average of the indicators the rep has sales behind.',
       ...bands, 'Renewals, add-on sales and 6 Brothers are out of every number; one-time services are out of the plan averages. (SCORECARD_INDICATOR_BANDS)'),
     sect('Call Audits', 'Audits + code',
-      'From ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ' the score is ' + pctW(SCORECARD_AUDIT_CALL_SHARE) + ' call audit and ' + pctW(1 - SCORECARD_AUDIT_CALL_SHARE) + ' accuracy check. Each call is graded against the call-audit rubric; the section weights are in SCORECARD_CALL_RUBRICS.'),
+      'From ' + _scMonthLabel(SCORECARD_INDICATORS_FROM) + ' the score is ' + pctW(SCORECARD_AUDIT_CALL_SHARE) + ' call audit and ' + pctW(1 - SCORECARD_AUDIT_CALL_SHARE) + ' accuracy check, worked out for each audit; an audit with no account to check (accuracy N/A) is scored on the call alone. Each call is graded against the call-audit rubric; the section weights are in SCORECARD_CALL_RUBRICS.'),
     sect('Attendance', 'Settings',
       'Starts at 100 and loses the penalties in the template (Edit template): tardy, same-day call-out, left or late over an hour. A tardy is a flat -2 from ' + _scMonthLabel(TARDY_FLAT_FROM) + '; earlier months keep one day’s share.',
       'Days scheduled come from the Calendar from ' + _scMonthLabel(SCORECARD_CAL_DAYS_FROM) + ', unless the card has a typed override.'),

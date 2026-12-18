@@ -256,6 +256,7 @@ function adminCompetitionSchedule() {
 // days; no rule, prize or date is decided here. The two editors that already existed open inside their own rows.
 function officeCompsSettings() {
   if (typeof OFFICE_COMPS === 'undefined') return null;
+  if (typeof compTextApply === 'function') compTextApply();
   const now = new Date(), NOWY = now.getFullYear();
   const Y = [NOWY, NOWY + 1].includes(Number(state._ocSetYear)) ? Number(state._ocSetYear) : NOWY;
   const fD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -331,7 +332,7 @@ function officeCompsSettings() {
       el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: same ? muted : {} }, same ? 'same' : span(r.loy)),
       el('td', { class: 'px-3 py-2 whitespace-nowrap' }, lenOf(c)),
       el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: muted }, same ? fD(finalOf(r.is)) : fD(finalOf(r.is)) + ' / ' + fD(finalOf(r.loy)))]));
-    if (open === c.k) body.push(detailTr(detail(r)));
+    if (open === c.k) body.push(detailTr([...detail(r), editBtn('text:' + c.k, 'Edit wording'), state._ocSetEdit === 'text:' + c.k && typeof compTextEditor === 'function' ? el('div', { class: 'mt-3' }, compTextEditor(c.k)) : null]));
   });
   // Inside Sales League in the calendar (per Isaac, Dec 16 2026: "or just throw it inside the office staff calendar section"),
   // in place of the schedule table it used to have. It runs on its own rounds from its own season start, which is set on the
@@ -352,7 +353,7 @@ function officeCompsSettings() {
       el('td', { class: 'px-3 py-2 whitespace-nowrap' }, A.loy.n),
       el('td', { class: 'px-3 py-2 whitespace-nowrap' }, 'All year'),
       el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014')]));
-    if (open === 'annual') body.push(detailTr([tbl([[A.is.n, half], [A.loy.n, half]], zip([A.is.blurb, ...A.is.rules], [A.loy.blurb, ...A.loy.rules]).map(([x, y]) => [td(x), td(y)]))]));
+    if (open === 'annual') body.push(detailTr([tbl([[A.is.n, half], [A.loy.n, half]], zip([A.is.blurb, ...A.is.rules], [A.loy.blurb, ...A.loy.rules]).map(([x, y]) => [td(x), td(y)])), editBtn('text:annual', 'Edit wording'), state._ocSetEdit === 'text:annual' && typeof compTextEditor === 'function' ? el('div', { class: 'mt-3' }, compTextEditor('annual')) : null]));
   }
   const yearSeg = el('div', { class: 'inline-flex rounded-lg border overflow-hidden ml-auto', style: { borderColor: 'var(--border-2)' } },
     ...[NOWY, NOWY + 1].map(y => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold transition', style: y === Y ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._ocSetYear = y; state._ocSetOpen = undefined; mountApp(); } }, String(y))));

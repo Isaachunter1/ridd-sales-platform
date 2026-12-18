@@ -39,8 +39,10 @@ function mountLoading() {
   // the two never moves the wordmark or spinner.
   mount(el('div', { style: { position: 'fixed', inset: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)', zIndex: '1' } },
     el('div', { style: { position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' } },
-      el('div', { id: 'splashMark', style: { color: 'var(--text)', lineHeight: '0' } }, (typeof riddmadeWordmark === 'function') ? riddmadeWordmark(220) : 'RIDDMADE'),
-      el('span', { class: 'spinner', style: { width: '20px', height: '20px', marginTop: '2px' } }),
+      // Shimmer (per Isaac, Dec 17 2026): faint wordmark with a light band sweeping across it (styles live in index.html).
+      el('div', { id: 'splashMark', class: 'splash-shimmer', style: { color: 'var(--text)', lineHeight: '0' } },
+        el('div', { class: 'sm-base' }, (typeof riddmadeWordmark === 'function') ? riddmadeWordmark(220) : 'RIDDMADE'),
+        el('div', { class: 'sm-shine', 'aria-hidden': 'true' }, (typeof riddmadeWordmark === 'function') ? riddmadeWordmark(220) : 'RIDDMADE')),
       el('div', { id: 'splash-watchdog', style: { position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)' } }))));
   _armSplashWatchdog();
 }

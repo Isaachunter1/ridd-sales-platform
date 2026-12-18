@@ -75,7 +75,8 @@ function viewReporting() {
           ...[['config', 'Configurations'], ['marketing', 'Marketing & lead sources'], ['data', 'Connections']].map(([k, l]) => el('button', { class: 'rounded-lg border px-3 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', minHeight: '40px' }, onclick: () => { state.view = 'admin'; state.adminSection = k; mountApp(); } }, l + ' →')))) :
     state.reportingSubTab === 'uploads'    ? reportingUploadsPanel() :
     state.reportingSubTab === 'putis'      ? reportingPutis() :
-    state.reportingSubTab === 'market'     ? (isAdminRole(state.profile?.role) || devSampleData() ? reportingMarketWatch() : reportingOverview()) :
+    state.reportingSubTab === 'market'     ? reportingOverview() :   // Market Watch tab dropped (Dec 17 2026); an old saved tab lands on Overview
+
     state.reportingSubTab === 'geographic' ? reportingGeographic() :
     state.reportingSubTab === 'waterfall'  ? reportingWaterfall() :
     state.reportingSubTab === 'collections' ? reportingCollectionsView() :
@@ -902,13 +903,19 @@ function _healthQueueView(scored) {
   let _hPhone = false; try { _hPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _hPhone = false; }
   const _hBranchSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
     ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b))));
+  const _hSearch = el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign(_hPhone ? { flex: '1 1 100%', width: '100%', minWidth: '0', boxSizing: 'border-box' } : { minWidth: '0', flex: 'none', boxSizing: 'border-box' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
+      oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } });
+  // One row on a desktop (per Isaac, Dec 17 2026): the search is one board column wide; on the right, How this list is built, Results, Spanish only and the office.
+  const _hBtnSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  const _hHow = el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: _hBtnSty, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built');
+  const _hRes = el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: _hBtnSty, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results');
   const header = el('div', { class: 'flex items-center gap-2 flex-wrap' },
-    el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign(_hPhone ? { flex: '1 1 100%', width: '100%', minWidth: '0', boxSizing: 'border-box' } : { minWidth: '200px' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
-      oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } }),
+    _hSearch,
     undo ? btn('↶ Undo last', 'Put your last disposition back the way it was', () => { _renewalLogSave(_healthKey(undo.id), Object.assign({ result: '', attempts: 0, notes: '' }, undo.prev)); state._healthUndo = null; toast('Undone', 'success'); mountApp(); }) : null,
     // (Per Isaac, Dec 4: the "N to call / checked in / today" line is gone and the office picker sits on the right.)
-    _spanishFilterBtn(),
     _hPhone ? null : el('span', { style: { marginLeft: 'auto' } }),
+    _hPhone ? null : _hHow, _hPhone ? null : _hRes,
+    _spanishFilterBtn(),
     _hPhone ? null : _hBranchSel);
   // ── Board view (per Isaac, Oct 29 — same as Renewals): one column per stage; drag a card (or use its stage
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
@@ -1018,6 +1025,7 @@ function _healthQueueView(scored) {
     // there, which left the card's left side too narrow for the phone number and its copy button: they ran into the numbers panel.
     return el('div', { class: 'grid gap-3 renewal-board', 'data-health-board': '1', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(230px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
   };
+  if (!_hPhone) { const _n = H_STAGES.length; _hSearch.style.width = 'calc((100% - ' + ((_n - 1) * 12) + 'px) / ' + _n + ')'; }   // as wide as the To call column
   state._healthBoard = true;   // board only (per Isaac, Nov 4) — the call list below is kept for reference, never shown
   const body = state._healthBoard ? boardBody() : first ? el('div', { class: 'flex flex-col gap-2' },
       first._triedToday ? el('div', { class: 'text-[12px] font-bold text-center py-2', style: { color: 'var(--ok)' } }, '🎉 Everyone here has been tried today — what is left are second attempts.') : null,
@@ -1027,12 +1035,12 @@ function _healthQueueView(scored) {
       rest.length > LIMIT ? btn('Show all ' + rest.length.toLocaleString(), '', () => { state._healthMore = true; mountApp(); }) : null)
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
   return el('div', { class: 'card p-4 flex flex-col gap-3', style: _hPhone ? { padding: '10px' } : {} },   // less padding on a phone: the cards get the width
-    el('div', { class: 'flex items-center gap-2 flex-wrap' },
+    _hPhone ? el('div', { class: 'flex items-center gap-2 flex-wrap' },
       // (The "Proactive Outreach" headline is gone, per Isaac Dec 4: the tab already says it. The two buttons sit top right.)
       el('span', { style: { marginRight: 'auto' } }),
       // Top right (per Isaac, Dec 4): who is put on this tab and in what order; leads and admins can reorder the rules there.
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built'),
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results'), _hPhone ? _hBranchSel : null),   // (description under the header removed, per Isaac Dec 4)
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results'), _hBranchSel) : null,   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 
@@ -1488,7 +1496,7 @@ function reportingRenewals(srcRows, opts) {
           el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + x.id + ' \u00b7 ' + _titleCaseWords(x.office) + (x.svc ? ' \u00b7 ' + x.svc : '')),
           _custAddressEl(x.id),
           (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
-          g._unconfirmed ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
+          (g._unconfirmed && !x.crm) ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
           laneLine,
           // Phone with its copy button, at the bottom of the left side (per Isaac, Dec 4).
           el('div', { style: { marginTop: 'auto', paddingTop: '2px' } }, x.phone ? phoneCopyEl(x.phone, 'text-[13px] font-black')
@@ -1597,7 +1605,8 @@ function reportingRenewals(srcRows, opts) {
       // and then put the branch to the right of assign reps button"): who works the office, Assign reps and the office
       // picker on the first row; the search on a row of its own under it.
       (() => { let phone = false; try { phone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { phone = false; }
-        if (!phone) return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, _spanishFilterBtn(), el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean));   // office on the right, Assign reps to its left (per Isaac, Dec 4)
+        if (!phone) { const n = STAGES.length; search.style.flex = 'none'; search.style.boxSizing = 'border-box'; search.style.minWidth = '0'; search.style.width = 'calc((100% - ' + ((n - 1) * 12) + 'px) / ' + n + ')';   // as wide as the Eligible column (per Isaac, Dec 17 2026)
+          return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), _spanishFilterBtn(), branchSel].filter(Boolean)); }   // Spanish only to the right of Assign reps (per Isaac, Dec 17 2026)   // office on the right, Assign reps to its left (per Isaac, Dec 4)
         search.style.width = '100%'; search.style.minWidth = '0'; search.style.boxSizing = 'border-box';
         return el('div', { class: 'flex flex-col', 'data-renewal-head': 'phone', style: { gap: '8px' } },
           el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[renewalBranchRepsLine(fBranch, allBranches), branchSel, _spanishFilterBtn()].filter(Boolean)), search); })(),
@@ -1856,7 +1865,7 @@ function openRenewalBranchReps(branches) {
   const th = (t) => el('th', { class: 'px-2 py-2 text-center text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
   const card = el('div', { class: 'card', style: { width: 'min(980px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Reps by branch'),
+      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, 'Reps by branch'),
         el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Tick the branches each active rep works out of. Saves for everyone as you tick.')),
       el('button', { class: 'text-2xl leading-none px-1', style: { color: 'var(--text-muted)' }, 'aria-label': 'Close', onclick: close }, '\u00d7')),
     el('div', { style: { overflow: 'auto' } },
@@ -2185,7 +2194,7 @@ function reportingContractLength() {
 
   const card = (kids, cls) => el('div', { class: 'card ' + (cls || 'p-4') }, ...kids);
   const secHdr = (title, sub) => el('div', { class: 'mb-2' },
-    el('h3', { class: 'text-base font-bold' }, title),
+    el('h3', { class: 'card-h' }, title),
     sub && el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, sub));
   const pct = (v) => (v * 100).toFixed(1) + '%';
 

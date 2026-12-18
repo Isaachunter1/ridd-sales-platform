@@ -278,18 +278,19 @@ function _mktgLeanView() {
   if (typeof refreshLtvFromCloud === 'function') refreshLtvFromCloud();   // LTV cohorts for the LTV / CAC tile (per Isaac, Nov 18)
   const F = mklState(); const RNG = mklRangeOf(F.ym); const ym = RNG ? RNG.through : F.ym;   // a range keys the grid / sparklines on its last month
   // Compare to (per Isaac, Nov 11 — the key-metrics tile look): the previous month, or the same month last year.
-  const cmp = F.cmp === 'year' ? 'year' : F.cmp === 'none' ? 'none' : 'prev';   // No change hides the compare line on the tiles (per Isaac, Nov 16)
-  const pm = _mklShift(ym, cmp === 'year' ? -12 : -1);
-  if (typeof reportingLoadAdSpend === 'function') { reportingLoadAdSpend(Number(ym.slice(0, 4))); if (pm.slice(0, 4) !== ym.slice(0, 4)) reportingLoadAdSpend(Number(pm.slice(0, 4))); const y0 = Number(_mklShift(ym, -11).slice(0, 4)); if (y0 !== Number(ym.slice(0, 4)) && y0 !== Number(pm.slice(0, 4))) reportingLoadAdSpend(y0); }   // the 12-month sparklines
+  // MoM and YoY always show together on every tile (per Isaac, Dec 17 2026): the change dropdown is gone.
+  const pm = _mklShift(ym, -1), pmY = _mklShift(ym, -12);
+  if (typeof reportingLoadAdSpend === 'function') { reportingLoadAdSpend(Number(ym.slice(0, 4))); if (pm.slice(0, 4) !== ym.slice(0, 4)) reportingLoadAdSpend(Number(pm.slice(0, 4))); reportingLoadAdSpend(Number(pmY.slice(0, 4))); const y0 = Number(_mklShift(ym, -11).slice(0, 4)); if (y0 !== Number(ym.slice(0, 4)) && y0 !== Number(pm.slice(0, 4))) reportingLoadAdSpend(y0); }   // the 12-month sparklines
   // Month to date (per Isaac, Nov 16): while the open month is showing, the compare month is cut at today's day of
   // the month — Nov 1–16 vs Oct 1–16 — so the arrows don't read low against a full month. A closed month compares whole.
   const _today = new Date(), _isOpen = ym === _mklYm(_today), _cap = _isOpen ? _today.getDate() : 0;
   // A range (YTD / full year) compares with the same stretch a year earlier, whichever change is picked (MoM has no
   // meaning for a year); the open month of the earlier year is cut at today's day, as month-to-date is.
   const _rCap = RNG ? (RNG.cap || (RNG.year === _today.getFullYear() ? _today.getDate() : 0)) : 0;
-  const cur = RNG ? mklRange(RNG.year, RNG.last, RNG.cap) : mklMonth(ym), prev = RNG ? mklRange(RNG.year - 1, RNG.last, RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? 0 : _rCap) : mklMonth(pm, _cap);
+  const cur = RNG ? mklRange(RNG.year, RNG.last, RNG.cap) : mklMonth(ym), prev = RNG ? mklRange(RNG.year - 1, RNG.last, RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? 0 : _rCap) : mklMonth(pmY, _cap), prevM = RNG ? null : mklMonth(pm, _cap);
   const _mtdLbl = _cap ? ' 1\u2013' + _cap : '';
-  const _cmpTag = RNG ? 'vs ' + (RNG.year - 1) + (RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? ' full year' : ' same stretch') : 'vs ' + new Date(Number(pm.slice(0, 4)), Number(pm.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', pm.slice(0, 4) === ym.slice(0, 4) ? { month: 'short' } : { month: 'short', year: 'numeric' }) + _mtdLbl;   // the corner tag is the COMPARE period — say so (it read as the period shown)
+  const _lblOf = (q) => new Date(Number(q.slice(0, 4)), Number(q.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', q.slice(0, 4) === ym.slice(0, 4) ? { month: 'short' } : { month: 'short', year: 'numeric' }) + _mtdLbl;
+  const _rngLbl = RNG ? String(RNG.year - 1) + (RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? ' full year' : ' same stretch') : '';
   const muted = { color: 'var(--text-muted)' };
   const selSt = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const months = []; for (let i = 0; i < 18; i++) months.push(_mklYm(new Date(new Date().getFullYear(), new Date().getMonth() - i, 1)));
@@ -392,34 +393,27 @@ function _mktgLeanView() {
     ltv: '<path d="M3 20h18"/><path d="M4 16c3-9 6-12 9-12 2 0 4 2 7 8"/><path d="M14 4h6v6"/>',
   };
   const icon = (k) => { const w = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); w.setAttribute('viewBox', '0 0 24 24'); w.setAttribute('fill', 'none'); w.setAttribute('stroke', 'currentColor'); w.setAttribute('stroke-width', '1.8'); w.setAttribute('stroke-linecap', 'round'); w.setAttribute('stroke-linejoin', 'round'); w.style.cssText = 'width:18px;height:18px;flex:none;color:var(--text-subtle)'; w.innerHTML = ICON[k] || ''; return w; };
-  const cmpLbl = RNG ? 'last year' : cmp === 'year' ? 'last year' : 'prior month';
   const tile = (o) => {
-    const a = o.get(cur), b = o.get(prev);
-    const dv = a != null && b != null && isFinite(a) && isFinite(b) && b !== 0 ? (a - b) / Math.abs(b) : null;
-    const good = dv == null ? null : o.upGood == null ? null : (dv >= 0) === o.upGood;
-    const col = good == null ? 'var(--text-muted)' : good ? '#5F6C5B' : '#DC2626';
-    const vals = series(o.get);
-    const noPrior = b == null || !isFinite(b);
-    // The change sits to the RIGHT of the big number, a size smaller, stacked: % on top, the comparison under it
-    // (per Isaac, Nov 23) — frees the line under the number so the sparkline moves up.
-    const cmpLine = el('div', { class: 'flex flex-col items-end text-[11px] tabular-nums leading-tight text-right shrink-0', style: { color: 'var(--text-muted)' } },
-      dv == null ? el('span', {}, noPrior ? '—' : '—') : el('span', { class: 'font-bold', style: { color: col } }, (dv >= 0 ? '↑ +' : '↓ ') + (dv * 100).toFixed(1) + '%'),
-      el('span', { class: 'whitespace-nowrap' }, 'vs. ' + (noPrior ? 'no ' + cmpLbl : o.fmt(b))));
+    const a = o.get(cur), vals = series(o.get);
+    const delta = (D) => { const b = D ? o.get(D) : null; const dv = a != null && b != null && isFinite(a) && isFinite(b) && b !== 0 ? (a - b) / Math.abs(b) : null; return { b, dv, col: dv == null || o.upGood == null ? 'var(--text-muted)' : (dv >= 0) === o.upGood ? '#5F6C5B' : '#DC2626' }; };
+    // Both changes sit in a two-cell footer (per Isaac, Dec 17 2026, option C): vs the month before and vs the same month a year ago,
+    // each with the old figure. A range (YTD / full year) has no month-over-month, so its footer is one cell: vs last year's stretch.
+    const cell = (tag, D, st) => { const d = delta(D); return el('div', { class: 'min-w-0', style: Object.assign({ padding: '7px 12px 7px 0' }, st || {}) },
+      el('div', { class: 'whitespace-nowrap truncate', style: { color: 'var(--text-subtle)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '.05em' }, title: tag + (d.b == null || !isFinite(d.b) ? ' \u00b7 no data' : ' \u00b7 ' + o.fmt(d.b)) }, 'vs ' + tag + (d.b != null && isFinite(d.b) ? ' \u00b7 ' + o.fmt(d.b) : '')),
+      el('div', { class: 'font-bold tabular-nums', style: { color: d.col, fontSize: '12px', fontFamily: 'ui-monospace, monospace' } }, d.dv == null ? '\u2014' : (d.dv >= 0 ? '\u2191 +' : '\u2193 ') + (d.dv * 100).toFixed(1) + '%')); };
+    const foot = el('div', { 'data-tile-foot': '1', style: { display: 'grid', gridTemplateColumns: RNG ? '1fr' : '1fr 1fr', borderTop: '1px solid var(--border)', margin: 'auto 0 -16px' } },
+      ...(RNG ? [cell(_rngLbl, prev)] : [cell(_lblOf(pm), prevM), cell(_lblOf(pmY), prev, { borderLeft: '1px solid var(--border)', padding: '7px 0 7px 14px' })]));
     return el('div', { class: 'card p-4 flex flex-col gap-2' + (o.onClick ? ' cursor-pointer' : ''), onclick: o.onClick || null },   /* every tile carries the card's own charcoal bar now, not a colour per group (per Isaac, Dec 11 2026: one look across the app) */   // no title on the card itself — the browser tooltip sat on top of the sparkline table (per Isaac, Nov 16); the ⓘ carries the tip
       el('div', { class: 'flex items-center justify-between gap-2' },
         el('div', { class: 'text-[12px] font-semibold', style: { color: 'var(--text-muted)' } }, o.label, o.tip ? el('span', { class: 'ml-1 text-[10px]', style: { color: 'var(--text-subtle)' }, title: o.tip }, 'ⓘ') : null),
-        // The comparison period sits beside the icon (per Isaac, Nov 19) — the line under the number keeps just the change.
-        el('div', { class: 'flex items-center gap-2 shrink-0' }, cmp === 'none' ? null : el('span', { class: 'text-[10px] tabular-nums whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, _cmpTag), icon(o.icon))),
-      el('div', { class: 'flex items-end justify-between gap-2 flex-wrap' },
-        el('div', { class: 'leading-none font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace', fontSize: '28px' } }, a == null || !isFinite(a) ? '—' : o.fmt(a),
-          // * = a cost input isn't in for this month yet (per Isaac, Nov 16), so the number will move when it is.
-          o.star ? el('span', { class: 'ml-1', style: { color: '#A9441F', fontSize: '18px', verticalAlign: 'top' }, title: o.star }, '*') : null),
-        cmp === 'none' ? null : cmpLine),
+        el('div', { class: 'flex items-center gap-2 shrink-0' }, icon(o.icon))),
+      el('div', { class: 'leading-none font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace', fontSize: '28px' } }, a == null || !isFinite(a) ? '\u2014' : o.fmt(a),
+        // * = a cost input isn't in for this month yet (per Isaac, Nov 16), so the number will move when it is.
+        o.star ? el('span', { class: 'ml-1', style: { color: '#A9441F', fontSize: '18px', verticalAlign: 'top' }, title: o.star }, '*') : null),
       sparkPop(o, el('div', {}, spark(vals, o.color || 'var(--accent)'))),
-      o.note ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' }, title: o.note }, o.note) : null);
+      o.note ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' }, title: o.note }, o.note) : null,
+      foot);
   };
-  const cmpSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.cmp = e.target.value; mountApp(); } },
-    ...[['none', 'No change'], ['prev', 'MoM change'], ['year', 'YoY change']].map(([v, l]) => el('option', { value: v, selected: v === cmp }, l)));
   // (The old Key metrics bar and Sources line are gone — folded into the header, per Isaac Nov 16.)
   const TEAL = '#2F7F86', EMBER = '#DF643A', INK = 'var(--text)';
   // Two rows of five, full width (per Isaac, Nov 11): what came in, then what it cost.
@@ -494,7 +488,7 @@ function _mktgLeanView() {
       .sort((a, b) => o === cur.ch ? a.toLowerCase().localeCompare(b.toLowerCase()) : ((o[b].spend - o[a].spend) || (o[b].cv - o[a].cv) || (o[b].leads - o[a].leads)));
     const tot = sumOf(o, keys);
     return el('div', { class: 'card overflow-hidden' },
-      el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
+      el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h' }, title), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
       el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
         el('thead', {}, head()),
         el('tbody', {}, ...keys.map(k => row(k, o[k], false, noteOf ? noteOf(k, o[k]) : null)), ...(extraRows || []), keys.length ? row('Total', tot, true) : null))),
@@ -523,7 +517,7 @@ function _mktgLeanView() {
         scales: { x: { grid: { display: false }, ticks: { color: txt, font: { size: 10 }, maxRotation: 0 } }, y: { beginAtZero: true, grid: { color: grid }, ticks: { color: txt, font: { size: 10 }, callback: (v) => fmt.usd0(v) } } } } });
   }, 40);
   const chart = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold', title: 'Bars are QuickBooks marketing spend by charge month; the line is Office Staff new-sale contract value by sale month. A month with no QuickBooks lines shows no bar, not $0.' }, 'Spend vs new revenue · ' + _gy)),
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h', title: 'Bars are QuickBooks marketing spend by charge month; the line is Office Staff new-sale contract value by sale month. A month with no QuickBooks lines shows no bar, not $0.' }, 'Spend vs new revenue · ' + _gy)),
     el('div', { class: 'p-3', style: { height: '190px' } }, el('canvas', { id: idC })));
 
   // One header (per Isaac, Nov 16): title + compare note on the left; Previous month / Last year beside the month
@@ -531,13 +525,13 @@ function _mktgLeanView() {
   const ownerHint = (typeof isOwnerUser === 'function' && isOwnerUser()) ? el('span', { class: 'text-[11px]', style: muted }, 'Drag tiles to reorder', Array.isArray(_mktgStore().tileOrder) && _mktgStore().tileOrder.length ? el('button', { class: 'ml-2 font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { delete _mktgStore().tileOrder; _mktgSave(); mountApp(); } }, 'Reset') : null) : null;
   const srcTip = 'Sources · QuickBooks marketing' + (P && P.pulledAt ? ' ' + _mklAgo(P.pulledAt) : cur.hasSpend ? '' : ' (no lines for ' + _mklLblS(ym) + ')') + ' · FieldRoutes new sales' + (state.reportingSubscriptions ? '' : ' (loading)') + ' · GoHighLevel leads' + (G && G.at ? ' ' + _mklAgo(G.at) : ' (loading)');
   // Header controls ride on the Marketing sub-tab bar (per Isaac, Nov 16) — see mklHeaderControls(); no header card here.
-  void ownerHint; void cmpSel; void monthSel; void srcTip;
+  void ownerHint; void monthSel; void srcTip;
   // ── The one grid (per Isaac, Nov 16): rows = offices (or channels), Jan–Dec + YTD, one metric at a time — the
   // old Marketing P&L table with every metric in its dropdown. Replaces the two single-month tables and the P&L tab.
   // One card, two tables (per Isaac, Nov 25): by office and channel, or by month — a switch in the header swaps them.
   // Only the one showing is built.
   const _tblView = state._mkxTblView === 'month' ? 'month' : state._mkxTblView === 'oc' ? 'oc' : 'sum';   // All measures (the old Channel metrics) opens first
-  const grid = _tblView === 'month' ? mklYearGrid(ym) : null;
+  const grid = null;   // Office metrics (and its Office × channel / Trend views) moved to the Media Plan's Channel metrics card (Dec 17)
   void brTable; void chTable;
   // Channels × offices grid + traffic by hour (marketing-dash.js) sit between the tiles and the year grid (per Isaac, Nov 18).
   // Time to close, Traffic by hour and Calls by day and hour are off the Dashboard (per Isaac, Dec 1 — being built
@@ -549,10 +543,10 @@ function _mktgLeanView() {
   // (Funnel by channel became Channel metrics, and Channel payback is off for now — per Isaac, Nov 25. mkxFunnelCard / mkxPaybackCard are kept, not built.)
   // Channel metrics is folded into the table card as "All measures" (per Isaac, Dec 1) — one card, a dropdown to switch.
   const provPulse = null;
-  const summary = _tblView === 'sum' && typeof mkxSummaryCard === 'function' ? _safe('summary', () => mkxSummaryCard(ym, cur, RNG)) : null;
+  const summary = null;
   // Office × channel (per Isaac, Nov 25) — the first table on the page; it replaced the Channels × offices grid lower down.
-  const officeChannel = _tblView === 'oc' && typeof mkxOfficeChannelCard === 'function' ? _safe('officeChannel', () => mkxOfficeChannelCard(ym, cur, RNG && RNG.label)) : null;
-  const tables = summary || officeChannel || grid || mklYearGrid(ym);   // nothing to show by office and channel yet: the month table stands in
+  const officeChannel = null;
+  const tables = null;
   // Payback and lifetime value against CAC, by channel or office (back per Isaac, Nov 25 — the join between this tab and Retention).
   // Off again (per Isaac, Nov 30 — "get rid of payback and lifetime value table on marketing"). mkxPaybackCard is kept, not built.
   const payback = null;
@@ -564,7 +558,7 @@ function _mktgLeanView() {
     el('span', { class: 'spinner', style: { width: '14px', height: '14px' } }), 'Sales numbers are from the previous sync. The newest sync is loading and will replace them.') : null;
   // Channel metrics leads, straight under the tiles, and the office-by-channel grid sits beneath it as the drill-down
   // (per Isaac, Dec 1 — the two tables answer the same question, so the simpler one comes first).
-  return el('div', { class: 'flex flex-col gap-4' }, subsWait, subsOld, tiles, provPulse, tables, (typeof mktgLeadFlowCard === 'function' ? _safe('leadFlow', () => mktgLeadFlowCard(ym, RNG, cur)) : null), payback, chart, ttc, ...dash);   // LTV / CAC section off for now (per Isaac, Nov 24) — mklLtvSection still built, just not shown   // tiles first, Spend vs new revenue under them (per Isaac, Nov 19); the header card is gone — its controls sit on the sub-tab bar (per Isaac, Nov 16)
+  return el('div', { class: 'flex flex-col gap-4' }, (typeof mkwNewsBar === 'function' ? _safe('newsBar', () => mkwNewsBar()) : null), subsWait, subsOld, tiles, provPulse, tables, (typeof mktgLeadFlowCard === 'function' ? _safe('leadFlow', () => mktgLeadFlowCard(ym, RNG, cur)) : null), payback, chart, ttc, ...dash);   // LTV / CAC section off for now (per Isaac, Nov 24) — mklLtvSection still built, just not shown   // tiles first, Spend vs new revenue under them (per Isaac, Nov 19); the header card is gone — its controls sit on the sub-tab bar (per Isaac, Nov 16)
 }
 // The month's new sales behind the New revenue tile (same rows the table counts).
 function mklOpenSales(D, title) {
@@ -622,7 +616,7 @@ function mklTimeToCloseCard(D, lbl) {
     const hth = (t) => el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
     overlay.append(el('div', { class: 'card', style: { width: 'min(1300px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
       el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-        el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Time to close · ' + title),
+        el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, 'Time to close · ' + title),
           el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, fmt.int(list.length) + ' timed sale' + (list.length === 1 ? '' : 's') + ', slowest first' + ((lateList || []).length ? ' · ' + lateList.length + ' not timed (lead stamped after the sale), at the bottom' : '') + ' · each sale is matched to the latest Pest AI lead on its phone or email')),
         el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
         el('button', { class: 'text-2xl leading-none px-1', style: { color: 'var(--text-muted)' }, 'aria-label': 'Close', onclick: close }, '×')),
@@ -637,7 +631,7 @@ function mklTimeToCloseCard(D, lbl) {
     td(k, true), td(a.length.toLocaleString(), tot, true), td(dur(a.reduce((x, y) => x + y, 0) / a.length), true, true), td(dur(med(a)), tot, true),
     td(pc(a, h => h < 24), tot, true), td(pc(a, h => h < 168), tot, true), td(pc(a, h => h >= 720), tot, true));
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-ttc' },
-    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, 'Time to close · ' + lbl),
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h' }, 'Time to close · ' + lbl),
       null),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), th('Sales', 'New sales timed', 1), th('Average', 'Mean time from lead to sale', 1), th('Median', 'Half close faster, half slower — not pulled by a few slow ones', 1), th('Same day', 'Closed within 24 hours of the lead', 1), th('Within 7 days', '', 1), th('30+ days', '', 1))),
@@ -675,7 +669,7 @@ function mklYearGrid(ym) {
   // before (Jan reads against last December) or the same month a year earlier; YTD compares year to date to the
   // same stretch of last year.
   // The grid follows the change dropdown on the Metrics/Spend bar (per Isaac, Nov 16) — one control for tiles and grid.
-  const _cmpF = mklState().cmp; const chg = _cmpF === 'year' ? 'yoy' : _cmpF === 'none' ? 'none' : 'mom';
+  const chg = 'mom';   // the change dropdown is gone (per Isaac, Dec 17 2026); the grid keeps its month-over-month default
   const prevMonths = chg === 'none' ? null : (() => { const o = []; for (let i = 0; i < 12; i++) o.push(mklMonth((year - 1) + '-' + String(i + 1).padStart(2, '0'))); return o; })();
   const zero = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, labor: 0, wages: 0, inc: 0 });
   const add = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.labor += c.labor || 0; t.wages += c.wages || 0; t.inc += c.inc || 0; return t; };
@@ -750,7 +744,7 @@ function mklYearGrid(ym) {
   const _swap = () => { const y = window.scrollY, next = mklYearGrid(ym); card.replaceWith(next); window.scrollTo(0, y); };
   const card = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + (SM ? ' · rolling 3 months · ' : ' by month · ') + year),
+      el('h3', { class: 'card-h', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + (SM ? ' · rolling 3 months · ' : ' by month · ') + year),
       chgLbl ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, chgLbl.replace(/^ · /, '') + ' on hover') : null,
       el('span', { class: 'ml-auto' }), typeof mkxTableSwitch === 'function' ? mkxTableSwitch('month') : null, smSel, bySel, metricSel),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
@@ -796,7 +790,7 @@ function mklCellPop(p) {
     : el('div', { class: 'text-[11px] py-2', style: muted }, 'Nothing to break down here.');
   const card = el('div', { class: 'card', style: { width: 'min(820px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, who + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, p.key == null ? 'Every office' : (p.by === 'br' ? 'Office' : 'Channel') + ' · every metric, then ' + otherLbl.toLowerCase())),
+      el('div', {}, el('h3', { class: 'card-h' }, who + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, p.key == null ? 'Every office' : (p.by === 'br' ? 'Office' : 'Channel') + ' · every metric, then ' + otherLbl.toLowerCase())),
       el('button', { class: 'ml-auto text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'px-5 py-3' }, metricsEl),
     el('div', { class: 'px-5 pt-2 pb-1 text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, otherLbl + (p.ym ? '' : ' · YTD')),
@@ -843,7 +837,7 @@ function mklMetricPop(k, D, ym, cap) {
     el('div', { class: 'text-[11px] py-2 px-1', style: muted }, M.label + ' is not split by channel: wages and incentives belong to an office, not a channel.'));
   const card = el('div', { class: 'card', style: { width: 'min(760px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, M.label + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, M.tip)),
+      el('div', {}, el('h3', { class: 'card-h' }, M.label + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, M.tip)),
       el('div', { class: 'ml-auto text-2xl font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace' } }, big),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'p-4 grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' } }, tableOf('br', D.br, 'By office'), _splits.includes('ch') ? tableOf('ch', D.ch, 'By channel') : notByCh),
@@ -854,15 +848,13 @@ function mklMetricPop(k, D, ym, cap) {
 // The Metrics controls for the Marketing sub-tab bar (per Isaac, Nov 16): owner's drag hint + Reset, the compare
 // dropdown, the month picker.
 function mklHeaderControls(monthOnly) {
-  const F = mklState(); const cmp = F.cmp === 'year' ? 'year' : F.cmp === 'none' ? 'none' : 'prev';
+  const F = mklState();
   const selSt = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const monthSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.ym = e.target.value; mountApp(); } }, ..._mklPickerOptions(F.ym));
-  const cmpSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.cmp = e.target.value; mountApp(); } },
-    ...[['none', 'No change'], ['prev', 'MoM change'], ['year', 'YoY change']].map(([v, l]) => el('option', { value: v, selected: v === cmp }, l)));
   const m = _mktgStore();
   const ownerHint = (typeof isOwnerUser === 'function' && isOwnerUser()) ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Drag tiles to reorder', Array.isArray(m.tileOrder) && m.tileOrder.length ? el('button', { class: 'ml-2 font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { delete m.tileOrder; _mktgSave(); mountApp(); } }, 'Reset') : null) : null;
   void ownerHint;   // the "Drag tiles to reorder · Reset" hint is gone (per Isaac, Nov 19) — the tiles still drag
   // Morning brief sits on this bar, left of the change picker (per Isaac, Nov 24).
   const briefBtn = null;   // Morning brief button removed (per Isaac, Nov 25); mkxOpenBrief stays in the code.
-  return (monthOnly ? [briefBtn, monthSel] : [briefBtn, cmpSel, monthSel]).filter(Boolean);   // Dashboard shows just the month (per Isaac, Nov 18)
+  return [briefBtn, monthSel].filter(Boolean);   // Dashboard shows just the month (per Isaac, Nov 18)
 }

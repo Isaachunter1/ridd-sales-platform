@@ -203,6 +203,24 @@ export function decideStage(s, r, d) {
     else if (s.audit_status === 'below_minimums' && !bm && /Auto: Below Minimums/.test(String(s.notes || ''))) { upd.audit_status = 'serviced'; upd.notes = ((s.notes || '') + ' · Auto: back at/above the pricing minimums').trim(); }
   }
   const lock = s.lock_status || 'pending';
+  // Backend term (per Isaac, Dec 17 2026): while an Office Staff account waits on its lock, the backend % follows the term FieldRoutes
+  // shows NOW (12 = 0%, 18 = 2%, 24 = 3%). A downgrade (24 or 18 months cut to a shorter real term) is written to backend_months so the
+  // backend is paid at the lower rate; contract_months stays what the upfront was paid on. A longer term than the one sold is never
+  // paid automatically: backend_months stays empty and a note asks for an audit. Frozen the moment the account locks or is charged
+  // back (this pass only sees lock = pending), so a change after the lock changes nothing. Only runs once the column exists
+  // ('backend_months' in s), so nothing is written before the migration.
+  if (lock === 'pending' && s.payroll_processed_at && !s.backend_payroll_processed_at && (s.queue_type || 'office') === 'office' && s.sale_kind !== 'upsell'
+      && !_isRenewal && !cancelled && 'backend_months' in s) {
+    const paidM = Number(s.contract_months) || 0, curM = Number(r.agreement_length) || 0;
+    if (paidM >= 12 && curM >= 12) {
+      const want = curM < paidM ? curM : null, has = s.backend_months == null ? null : Number(s.backend_months);
+      if (want !== has) upd.backend_months = want;
+      if (curM > paidM) {
+        const tag = ' · Auto: FieldRoutes term is now ' + curM + ' mo (sold as ' + paidM + ' mo) — backend stays at the ' + paidM + '-month rate until audited';
+        if (!String(s.notes || '').includes(tag.trim())) upd.notes = ((upd.notes != null ? upd.notes : (s.notes || '')) + tag).trim();
+      }
+    }
+  }
   if (lock === 'pending' && s.payroll_processed_at && ['approved', 'serviced', 'below_minimums'].includes(upd.audit_status || s.audit_status)) {   // Below Minimums locks the same way (it was stuck before)
     const ageDays = (today - (Date.parse(String(s.sold_date || '')) || today)) / 86400000;
     if (cancelled) { upd.lock_status = 'chargeback'; upd.audit_2_at = stamp; }

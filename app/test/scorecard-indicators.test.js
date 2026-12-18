@@ -8,15 +8,17 @@ const make = (pool, extra) => new Function('POOL', 'X', 'const state = Object.as
   + 'function meanInitial(l){const x=l.filter(avgInitialEligible);return x.length?x.reduce((t,s)=>t+s.initial_amount,0)/x.length:0}'
   + 'function myBucketOf(s){return s._crmRenewal?null:s.contract_months>=18?"multi":s.contract_months===12?"twelve":null}'
   + between(src, 'const SCORECARD_INDICATORS_FROM', 'function computeScorecardScore')
-  + ';return { scorecardTplFor, scorecardIndicatorScore, scorecardIndicatorStats, scorecardIndicators, scorecardAuditBlend, scorecardUsesIndicators, SCORECARD_INDICATORS_FROM };')(pool || [], extra || {});
+  + ';return { scorecardTplFor, scorecardIndicatorScore, scorecardIndicatorStats, scorecardIndicators, scorecardAuditBlend, scorecardAuditRowScore, scorecardUsesIndicators, SCORECARD_INDICATORS_FROM };')(pool || [], extra || {});
 const IS = { name: 'Inside Sales', metrics: [{ id: 'close_pct', label: 'Close %', weight: 0.35, source: 'manual' }, { id: 'audit', label: 'Call Audits', weight: 0.30, source: 'manual' },
   { id: 'accuracy', label: 'Accuracy', weight: 0.20, source: 'manual' }, { id: 'attendance', label: 'Attendance Score', weight: 0.15, source: 'attendance' }] };
 const LOY = { name: 'Loyalty', metrics: IS.metrics.map(m => m.id === 'close_pct' ? { ...m, id: 'save_pct', label: 'Save %' } : m) };
 
-test('template: months before January 2027 and Loyalty are untouched; Inside Sales gets Indicators at 35 / 30 / 25 / 10', () => {
+test('template: months before December 2026 are untouched; Loyalty folds Accuracy into Call Audits; Inside Sales gets Indicators at 35 / 30 / 25 / 10', () => {
   const M = make();
   assert.equal(M.SCORECARD_INDICATORS_FROM, '2026-12');   // December 2026's scorecard, reviewed in January 2027, is the first on the new template
-  assert.strictEqual(M.scorecardTplFor(IS, '2026-11'), IS); assert.strictEqual(M.scorecardTplFor(IS, '2026-10'), IS); assert.notStrictEqual(M.scorecardTplFor(IS, '2026-12'), IS); assert.strictEqual(M.scorecardTplFor(LOY, '2027-03'), LOY);
+  assert.strictEqual(M.scorecardTplFor(IS, '2026-11'), IS); assert.strictEqual(M.scorecardTplFor(IS, '2026-10'), IS); assert.notStrictEqual(M.scorecardTplFor(IS, '2026-12'), IS); assert.strictEqual(M.scorecardTplFor(LOY, '2026-11'), LOY);
+  // Loyalty from December 2026 (per Isaac, Dec 17 2026): Accuracy folded into Call Audits; Indicators take its place at the Inside Sales weights (not calculated until Loyalty has benchmarks)
+  const lt = M.scorecardTplFor(LOY, '2027-03'); assert.deepEqual(lt.metrics.map(m => [m.id, Math.round(m.weight * 100)]), [['save_pct', 35], ['audit', 30], ['indicators', 25], ['attendance', 10]]); assert.equal(LOY.metrics.length, 4);
   const t = M.scorecardTplFor(IS, '2027-01');
   assert.deepEqual(t.metrics.map(m => [m.id, m.weight]), [['close_pct', 0.35], ['audit', 0.30], ['indicators', 0.25], ['attendance', 0.10]]);
   assert.equal(t.metrics[2].source, 'indicators'); assert.equal(Math.round(t.metrics.reduce((a, m) => a + m.weight, 0) * 100), 100);
@@ -57,7 +59,32 @@ test('a rep month, by the TV board rules', () => {
   assert.equal(M.scorecardIndicators('nobody', '2027-01').score, null);            // no sales: nothing to score
   const N = make(pool, { notLoaded: true }).scorecardIndicators('a', '2027-01'); assert.equal(N.loaded, false); assert.equal(N.score, null);   // never scored from half the data
 });
-test('Call Audits in an Indicators month: the call audit and the accuracy check together, 60 / 40', () => {
+test('Call Audits in an Indicators month: the call audit and the accuracy check together, each audit 80 / 20, N/A accuracy = the call alone', () => {
   const M = make();
-  assert.equal(M.scorecardAuditBlend(90, 100), 94); assert.equal(M.scorecardAuditBlend(90, null), 90); assert.equal(M.scorecardAuditBlend(null, 80), 80); assert.equal(M.scorecardAuditBlend(null, null), null);
+  assert.equal(M.scorecardAuditBlend(90, 100), 92); assert.equal(M.scorecardAuditBlend(90, null), 90); assert.equal(M.scorecardAuditBlend(null, 80), 80); assert.equal(M.scorecardAuditBlend(null, null), null);
+  // Per audit (Dec 17 2026): 80% call + 20% accuracy; no account (accuracy N/A) = the call score alone, never a free 100.
+  const R = M.scorecardAuditRowScore;
+  assert.equal(R({ call_score: 90, accuracy_score: 100 }), 92); assert.equal(R({ call_score: 90, accuracy_score: null }), 90); assert.equal(R({ call_score: 80 }), 80);
+  assert.ok(Math.abs(R({ call_score: 0, accuracy_score: 100 }) - 20) < 1e-9); assert.equal(R({ call_score: null, accuracy_score: 100 }), null); assert.equal(R(null), null);
+});
+
+// Loyalty Indicators (per Isaac, Dec 17 2026): in / out of contract save %, Save %, 90-day retention, from the stored RevHawk numbers.
+test('Loyalty indicators: scored by the Inside Sales rule against Isaac\'s bands; retention reads the save month three months back', () => {
+  const store = { months: {}, days: { '2027-01-05': { 'dylan kozian': { name: 'Dylan Kozian', si: 7, so: 3, ci: 3, co: 6 } }, '2027-01-20': { 'dylan kozian': { name: 'Dylan Kozian', si: 7, so: 1, ci: 3, co: 0 } } },
+    retention: { '2026-10': { 'dylan kozian': { name: 'Dylan Kozian', saved: 200, kept: 150 } } } };
+  const M = new Function('S', 'const state = { allProfiles: [{ id: "p1", full_name: "Dylan Kozian" }] };'
+    + 'function _saveRatesStore(){return S} function _crMatchKey(map, o, name){const k=String(name).toLowerCase();return map[k]?k:null}'
+    + 'function scorecardRevhawkSaveRate(){return { pct: 62.5, saves: 25, cancels: 15 }}'
+    + between(src, 'function scorecardIndicatorTone', 'const _scIndCache') + between(src, 'const SCORECARD_LOYALTY_INDICATOR_BANDS', 'function scorecardUsesIndicators')
+    + ';return { scorecardLoyaltyStats, scorecardIndicatorScore, SCORECARD_LOYALTY_INDICATOR_BANDS };')(store);
+  const st = M.scorecardLoyaltyStats('p1', '2027-01');
+  assert.equal(st.inSave, 70);        // 14 saves, 6 cancels in contract
+  assert.equal(st.outSave, 4 / 10 * 100);   // 4 saves, 6 cancels out of contract
+  assert.equal(st.savePct, 62.5); assert.equal(st.ret90, 75); assert.equal(st.ret90Cohort, '2026-10');
+  const sc = M.scorecardIndicatorScore(st, M.SCORECARD_LOYALTY_INDICATOR_BANDS), by = Object.fromEntries(sc.items.map(x => [x.key, x]));
+  assert.equal(by.inSave.tone, 'green'); assert.equal(by.inSave.score, 100); assert.equal(by.outSave.tone, 'green');
+  assert.equal(by.savePct.tone, 'green'); assert.equal(by.ret90.tone, 'yellow'); assert.equal(by.ret90.score, 87.5);   // 75 is halfway between red 70 and green 80
+  const lo = M.scorecardIndicatorScore({ inSave: 55, outSave: 25, savePct: 45, ret90: 65 }, M.SCORECARD_LOYALTY_INDICATOR_BANDS);
+  assert.ok(lo.items.every(x => x.tone === 'red'));
+  assert.equal(M.scorecardLoyaltyStats('p1', '2027-02').ret90, null);   // no cohort stored for November: not scored, never 0
 });

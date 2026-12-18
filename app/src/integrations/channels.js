@@ -145,7 +145,7 @@ function channelsView() {
     sel(off, [['all', 'All offices'], ...offices.map(o => [o, o])], (v) => { state.chOffice = v; mountApp(); }),
     el('span', { class: 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, (AL ? fmt.int(tot.leads) + ' leads' : 'GoHighLevel loading…') + ' · ' + fmt.int(tot.sold) + ' sold · ' + (spendMonths ? fmt.usd0(tot.spend) + ' spend over ' + spendMonths + ' month' + (spendMonths === 1 ? '' : 's') : 'no QuickBooks months loaded')));
   const table = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, 'Channels'),
+    el('div', { class: 'px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Channels'),
       el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Click a channel for its card · click a header to sort')),
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '70vh' } }, el('table', { class: 'w-full frozen-table', style: { borderCollapse: 'collapse', fontSize: '11px' } },
       el('thead', { style: { position: 'sticky', top: 0, zIndex: 3 } }, grpRow, el('tr', {}, ...cols.map(th))),
@@ -182,7 +182,7 @@ function chAttributionAudit(sales, from, to) {
   const muted = { color: 'var(--text-muted)' };
   const card = (...kids) => el('div', { class: 'card overflow-hidden' }, ...kids);
   const head = (sub) => el('div', { class: 'px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-wrap' },
-    el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Misattributed in FieldRoutes'), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)));
+    el('div', {}, el('h3', { class: 'card-h' }, 'Misattributed in FieldRoutes'), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)));
   if (!G || !G.opps || !G.opps.length) return card(head('Pest AI (GoHighLevel) opportunities ' + (G === null || G === undefined ? 'loading…' : 'not loaded — nothing to compare against')));
   const lab = G.labels || [];
   // Opportunities by phone, each [date, HH:MM, provider, label].
@@ -224,7 +224,7 @@ function chAttributionAudit(sales, from, to) {
   };
   return card(
     el('div', { class: 'px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Misattributed in FieldRoutes'), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Misattributed in FieldRoutes'), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
       rows.length ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: csv }, '⬇ Export ' + rows.length) : null),
     rows.length ? el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '60vh', borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full', style: { borderCollapse: 'collapse', fontSize: '11px' } },
       el('thead', { style: { position: 'sticky', top: 0, zIndex: 2 } }, el('tr', {}, th('Customer'), th('Sold'), th('Office'), th('FieldRoutes source'), th('Pest AI last touch'), th('Touched at'), th('Earlier touches'), th('After sale'), th('Contract'))),

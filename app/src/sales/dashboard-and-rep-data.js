@@ -1486,8 +1486,16 @@ const USER_TZ_CHOICES = [
   ['America/Phoenix', 'Arizona (AZ)'],
   ['America/Los_Angeles', 'Pacific (PT)'],
 ];
-function userTzPref() { try { return localStorage.getItem(USER_TZ_KEY) || 'auto'; } catch { return 'auto'; } }
-function setUserTzPref(v) { try { localStorage.setItem(USER_TZ_KEY, v); } catch { /* private mode */ } }
+// No manual choice any more (per Isaac, Dec 17 2026): the zone always follows where the device is. The browser's own zone is matched to the five US zones the clocks know; anywhere else falls back to 'auto' (role default).
+const _TZ_BROWSER_MAP = {
+  'America/New_York': 'America/New_York', 'America/Detroit': 'America/New_York', 'America/Indiana/Indianapolis': 'America/New_York', 'America/Kentucky/Louisville': 'America/New_York', 'America/Toronto': 'America/New_York',
+  'America/Chicago': 'America/Chicago', 'America/Indiana/Knox': 'America/Chicago', 'America/Menominee': 'America/Chicago', 'America/Winnipeg': 'America/Chicago',
+  'America/Denver': 'America/Denver', 'America/Boise': 'America/Denver', 'America/Edmonton': 'America/Denver',
+  'America/Phoenix': 'America/Phoenix',
+  'America/Los_Angeles': 'America/Los_Angeles', 'America/Vancouver': 'America/Los_Angeles',
+};
+function userTzPref() { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return _TZ_BROWSER_MAP[z] || 'auto'; } catch { return 'auto'; } }
+function setUserTzPref() { /* retired — the zone is always automatic */ }
 // Hours to ADD to the raw FieldRoutes clock per zone — same convention as
 // _saleHourOffset below (Mountain = +1), so CRM wall-clocks convert between
 // zones by simple offset difference.
@@ -1562,6 +1570,7 @@ const CARD_SCOPE_PRESETS = [
   { id: 'last_30',     label: 'Last 30 days' },
   { id: 'last_90',     label: 'Last 90 days' },
   { id: 'ytd',         label: 'Year to date' },
+  { id: 'last_year',   label: 'Last year' },   // the whole previous calendar year (per Isaac, Dec 17 2026)
 ];
 function getCardScopeBounds(preset) {
   if (!preset || preset === 'all') return null;
@@ -1589,6 +1598,7 @@ function getCardScopeBounds(preset) {
     case 'last_30':    { const s = new Date(anchor); s.setDate(s.getDate() - 29); return { start: s, end: endOfDay(anchor) }; }
     case 'last_90':    { const s = new Date(anchor); s.setDate(s.getDate() - 89); return { start: s, end: endOfDay(anchor) }; }
     case 'ytd':        { const ys = new Date(anchor.getFullYear(), 0, 1); return { start: ys, end: endOfDay(anchor) }; }
+    case 'last_year':  { const ys = new Date(anchor.getFullYear() - 1, 0, 1), ye = new Date(anchor.getFullYear() - 1, 11, 31); return { start: ys, end: endOfDay(ye) }; }
     default: return null;
   }
 }
@@ -3974,9 +3984,9 @@ function openIndicatorRepCard(rep, allReps = []) {
   // Benchmark (per Isaac, Dec 17 2026, mockup option E): for each cancel reason, where this rep sits among the OTHER reps of
   // the SAME rep type (the page's department, never mixed), over the card's date range, on the same live attrition
   // definition. The number compared is a RATE: dollars lost to that reason / the rep's serviced dollars. Peers = active
-  // reps who sold more than CXL_PEER_FLOOR of revenue in the range, at least CXL_PEER_MIN of them; reps see only their
+  // reps with more than CXL_PEER_FLOOR of SERVICED revenue (the rate's own denominator, renewals included) in the range, at least CXL_PEER_MIN of them; reps see only their
   // own position (percent of reps, the middle half, the type's pooled average), never another rep's name or number.
-  const CXL_PEER_FLOOR = 20000, CXL_PEER_MIN = 5;   // floor = revenue SOLD in the range (per Isaac, Dec 17 2026: don't compare against reps who barely sell)
+  const CXL_PEER_FLOOR = 20000, CXL_PEER_MIN = 5;   // floor = SERVICED revenue in the range, everything counted (per Isaac, Dec 17 2026: "just count everything"); the rate's own denominator
   let _cxlPeerMemo = null;
   function cancelPeerStats() {
     try {
@@ -4005,7 +4015,6 @@ function openIndicatorRepCard(rep, allReps = []) {
         if (want && _kindOf(x) !== want) continue;
         const p = _attrRevParts(x);
         let r = per.get(nm); if (!r) { r = { serv: 0, sold: 0, by: new Map() }; per.set(nm, r); }
-        r.sold += Number(x.contractValue) || 0;
         if (!(p.serv > 0)) continue;
         r.serv += p.serv;
         if (p.cxl > 0) {
@@ -4014,7 +4023,7 @@ function openIndicatorRepCard(rep, allReps = []) {
           r.by.set(k, (r.by.get(k) || 0) + p.cxl);
         }
       }
-      const peers = [...per.entries()].filter(([nm, r]) => r.sold > CXL_PEER_FLOOR && r.serv > 0 && (typeof isRepActive !== 'function' || isRepActive(nm))).map(([, r]) => r);
+      const peers = [...per.entries()].filter(([nm, r]) => r.serv > CXL_PEER_FLOOR && (typeof isRepActive !== 'function' || isRepActive(nm))).map(([, r]) => r);
       const out = peers.length >= CXL_PEER_MIN ? { n: peers.length, peers, want } : { n: peers.length, peers: null, want };
       _cxlPeerMemo = { src, key: mk, out };
       return out;
@@ -4024,7 +4033,9 @@ function openIndicatorRepCard(rep, allReps = []) {
   function cancelPeerPos(stats, k, rate) {
     const rates = stats.peers.map(r => (r.by.get(k) || 0) / r.serv).sort((a, b) => a - b);
     const q = (f) => rates[Math.min(rates.length - 1, Math.max(0, Math.round((rates.length - 1) * f)))];
-    const pool = stats.peers.reduce((t, r) => t + (r.by.get(k) || 0), 0) / (stats.peers.reduce((t, r) => t + r.serv, 0) || 1);
+    // Average rep = the mean of the reps' RATES (per Isaac, Dec 17 2026: "based on the %, not the total amount"), so a rep who
+    // services a lot of dollars no longer pulls the average toward their own rate.
+    const pool = rates.reduce((t, v) => t + v, 0) / (rates.length || 1);
     const lower = rates.filter(v => v < rate - 1e-12).length / rates.length, higher = rates.filter(v => v > rate + 1e-12).length / rates.length;
     const max = Math.max(q(0.95), rate, pool, 1e-9) * 1.08;
     return { p25: q(0.25), p75: q(0.75), pool, lower, higher, max, worse: rate > q(0.5) };
@@ -4053,10 +4064,10 @@ function openIndicatorRepCard(rep, allReps = []) {
         el('div', { style: { margin: '6px 0 2px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' } },
           el('span', { class: 'tabular-nums', style: { fontSize: '24px', fontWeight: '800' } }, serv > 0 ? (lost / serv * 100).toFixed(1) + '%' : '\u2014'),
           el('span', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, 'attrition \u00b7 ' + k1(lost) + ' of ' + k1(serv))),
-        ...shown.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) },
+        ...shown.map(g => el('div', { style: { margin: '9px 0 0' }, title: g.n + ' account' + (g.n === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '% of this rep\u2019s cancellations' },
           el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '12px' } },
             el('b', { style: { fontWeight: '700', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, g.label),
-            el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, k1(g.amt) + ' \u00b7 ' + Math.round(g.amt / lost * 100) + '%')),
+            el('span', { class: 'tabular-nums', style: { whiteSpace: 'nowrap' } }, (serv > 0 ? (g.amt / serv * 100).toFixed(1) : '0.0') + '% \u00b7 ' + k1(g.amt))),
           el('div', { style: { height: '14px', background: 'var(--border)', marginTop: '3px' } },
             el('div', { style: { height: '100%', width: Math.max(2, Math.round(g.amt / lost * 100)) + '%', background: 'var(--accent)' } })),
           (_peerStats && _peerStats.peers && serv > 0) ? (() => {
@@ -4072,13 +4083,13 @@ function openIndicatorRepCard(rep, allReps = []) {
                 el('div', { style: { position: 'absolute', top: '5px', height: '8px', left: pos(P.p25), width: 'calc(' + pos(P.p75) + ' - ' + pos(P.p25) + ')', background: 'var(--card)', border: '1px solid var(--border-2)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', bottom: '2px', width: '2px', left: pos(P.pool), background: 'var(--text)' } }),
                 el('div', { style: { position: 'absolute', top: '2px', width: '14px', height: '14px', left: pos(rate), marginLeft: '-7px', borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card-2)', boxSizing: 'border-box' } })));
-            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75), 'Share of serviced dollars lost to this reason'] });
+            attachExplainer(node, { title: txt.charAt(0).toUpperCase() + txt.slice(1).replace(/of reps$/, 'of ' + who), desc: ['You: ' + pc(rate), 'Average rep: ' + pc(P.pool), 'Most reps (middle half): ' + pc(P.p25) + ' \u2013 ' + pc(P.p75)] });
             return node;
           })() : null)),
         (_peerStats && !_peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
-          'Rep comparison needs ' + CXL_PEER_MIN + ' other reps of your type with more than ' + fmt.usd0(CXL_PEER_FLOOR) + ' sold in this range \u00b7 ' + _peerStats.n + ' so far') : null,
+          'Rep comparison needs ' + CXL_PEER_MIN + ' other reps of your type with more than ' + fmt.usd0(CXL_PEER_FLOOR) + ' of serviced revenue in this range \u00b7 ' + _peerStats.n + ' so far') : null,
         (_peerStats && _peerStats.peers) ? el('div', { style: { marginTop: '10px', fontSize: '10px', color: 'var(--text-muted)' } },
-          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d') ? 'Sales Reps' : _peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office') ? 'Office Staff reps' : _peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs') ? 'technicians' : 'reps') + ' \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
+          'Strip: you (dot) vs ' + _peerStats.n + ' other ' + (_peerStats.want === 'sales_rep' || (!_peerStats.want && state.indicatorDept === 'd2d') ? 'Sales Reps' : _peerStats.want === 'office_staff' || (!_peerStats.want && state.indicatorDept === 'office') ? 'Office Staff reps' : _peerStats.want === 'technician' || (!_peerStats.want && state.indicatorDept === 'techs') ? 'technicians' : 'reps') + ' who each have over ' + fmt.usd0(CXL_PEER_FLOOR) + ' of serviced revenue in this range \u00b7 shaded = the middle half \u00b7 black line = the average \u00b7 further left is fewer losses') : null,
         hiddenN > 0 ? el('button', { type: 'button', onclick: (e) => { e.stopPropagation(); _cxlMore = !_cxlMore; renderBody(); },
           style: { marginTop: '10px', width: '100%', border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text)', fontSize: '11px', fontWeight: '800', padding: '5px 0', cursor: 'pointer' } },
           _cxlMore ? 'Show fewer' : hiddenN + ' more reason' + (hiddenN === 1 ? '' : 's') + ' \u203a') : null);
@@ -4099,7 +4110,7 @@ function openIndicatorRepCard(rep, allReps = []) {
   const _isPhoneCard = () => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } };
   const _whenToggle = () => el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: { borderColor: 'var(--border-2)' } },
     // Phones (per Isaac, Oct 17): shorter labels so the switch fits top-right beside the month.
-    ...(_isPhoneCard() ? [['calendar', '📅 Calendar'], ['clock', '🕐 Time']] : [['calendar', '📅 Calendar'], ['clock', '🕐 Time of day']]).map(([m, label]) => el('button', {
+    ...(_isPhoneCard() ? [['calendar', 'Calendar'], ['clock', 'Time']] : [['calendar', 'Calendar'], ['clock', 'Time of day']]).map(([m, label]) => el('button', {
       class: (_isPhoneCard() ? 'px-1.5' : 'px-2.5') + ' py-1 text-[10px] font-bold transition cursor-pointer whitespace-nowrap',
       style: _calMode === m ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)', background: 'var(--card)' },
       onclick: () => { if (_calMode !== m) { _calMode = m; _calDrillIso = null; renderBody(); } },
@@ -5042,63 +5053,10 @@ function openIndicatorRepCard(rep, allReps = []) {
     // of the card while the body scrolls, so any screenshot says who it is.
     // The modal is the scroll container, so sticky works here; the negative
     // margins let it span the card's padding edge to edge.
-    const _hdr = el('div', { class: 'flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-5', style: { position: 'sticky', top: 'calc(-1 * var(--pc-pt, 24px))', zIndex: 20, background: 'var(--card)', margin: 'calc(-1 * var(--pc-pt, 24px)) -24px 20px', padding: 'calc(var(--pc-pt, 24px) - 8px) 24px 12px', borderBottom: '1px solid var(--border)' } },   // --pc-pt = the modal's real top padding, so no gap shows above the pinned header (per Isaac, Oct 18)
-      el('div', { class: 'flex items-center gap-4 flex-1 min-w-0' },
-        avatarNode((profileForRepName(rep.name) || {}).avatar_url || null, initials, 'w-16 h-16 text-lg'),
-        el('div', { class: 'flex-1 min-w-0' },
-          el('div', { class: 'text-xl font-bold flex items-center gap-2 flex-wrap' },
-            rep.name,
-            tierMeta && el('span', {
-              class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded',
-              style: { background: tierMeta.color + '22', color: tierMeta.color },
-            }, tierMeta.label),
-          ),
-          el('div', { class: 'text-xs text-muted- mt-1 flex items-center gap-2 flex-wrap tabular-nums' },
-            // (team + office labels removed — identity is name + tier here)
-            // Selling days = days with ≥1 sale, scoped to the timeframe
-            // dropdown (which already names the window — no need to repeat
-            // a second figure here).
-            (() => {
-              const scopedDays = new Set((scopedRep.sales || []).map(x => dateSoldToIso(x.dateSold)).filter(Boolean)).size;
-              return el('span', {},
-                el('b', { style: { color: 'var(--text)' } }, fmt.int(scopedDays)),
-                ' selling days',
-              );
-            })(),
-          ),
-        ),
-        el('button', {
-          class: 'text-2xl leading-none text-muted- sm:hidden transition self-start ml-auto', 'aria-label': 'Close', title: 'Close',
-          style: { lineHeight: '1' },
-          onclick: () => overlay.remove(),
-        }, '×'),
-      ),
-      // Sales | Retention on the left, Year to date + its date range on the right (per Isaac, Oct 18).
-      // Phone (per Isaac, Dec 12 2026): the switch takes its own full row and the date controls wrap under it, so the
-      // header no longer runs off the right edge on the Retention view.
-      el('div', { class: 'flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0', 'data-pc-controls': '1', style: { flexWrap: _hPh ? 'wrap' : 'nowrap' } },
-        // Sales ↔ Retention view toggle — Retention mirrors the Auditing
-        // player card (audits, serviced/active/cancelled revenue, attrition)
-        // computed from this rep's sales in the shared dataset, so reps can
-        // see it without the admin-only Reporting snapshot.
-        fullAccess ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden shrink-0', style: Object.assign({ borderColor: 'var(--border-2)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' }, _hPh ? { width: '100%' } : {}) },   // all the header controls are 28px tall (per Isaac, Dec 17 2026)
-          ...[['sales', 'Sales'], ['retention', 'Retention']].map(([vid, lab]) => el('button', {
-            class: 'px-2.5 text-[11px] font-semibold transition' + (_hPh ? ' flex-1' : ''),
-            style: Object.assign({ height: '100%', lineHeight: '26px' }, cardView === vid
-              ? { background: 'var(--accent)', color: 'var(--accent-text)' }
-              : { background: 'transparent', color: 'var(--text)' }),
-            onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } },
-          }, lab)),
-        ) : el('span', {}),
-        el('div', { 'data-pc-dates': '1', class: 'flex items-center gap-2 ' + (_hPh ? 'flex-wrap' : 'shrink-0'), style: _hPh ? { minWidth: '0', flex: '1 1 100%' } : {} },
-        // Scope dropdown — every stat / chart in the modal recomputes to
-        // this window. Anchored to the dataset's latest sale date so
-        // "Today" means the data's latest, not the system clock. The
-        // resolved date range shows as a subtle chip to the left so the
-        // dropdown + close button stay on a tidy single line.
-        // Opens DOWNWARD (per Isaac, Oct 15): a native <select> on macOS pops the list up around the chosen item,
-        // and Year to date is last — so this is a small menu that always drops below the button.
-        (() => {
+    // Option B (per Isaac, Dec 17 2026): light header. Photo, name + tier, one muted line (selling days, last sale), then
+    // Sales | Retention as underlined tabs on the header's bottom edge. The date controls sit top right on desktop and to
+    // the right of the tabs on phones. Selling days / last sale follow the card's date window.
+    const _scopeWrap = (() => {
           const cur = CARD_SCOPE_PRESETS.find(p => p.id === cardScope) || CARD_SCOPE_PRESETS[0];
           const panel = el('div', { class: 'card', style: { position: 'absolute', background: 'var(--card)', top: 'calc(100% + 4px)', right: '0', zIndex: '60', minWidth: '100%', padding: '4px', display: 'none', boxShadow: '0 8px 24px rgba(0,0,0,.14)' } },
             ...CARD_SCOPE_PRESETS.map(p => el('button', { type: 'button', class: 'w-full text-left rounded px-2.5 py-1.5 text-[11px] whitespace-nowrap transition hover:brightness-95',
@@ -5110,29 +5068,38 @@ function openIndicatorRepCard(rep, allReps = []) {
             cur.label, el('span', { style: { fontSize: '9px', color: 'var(--text-muted)' } }, '\u25BE'));
           const wrap = el('span', { 'data-pc-scope': '1', style: { position: 'relative', display: 'inline-block' } }, btn, panel);
           return wrap;
-        })(),
-        scopeRangeLabel && el('span', { 'data-pc-range': '1',
-          class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 rounded inline-flex items-center',
-          style: { background: 'var(--card-2)', border: '1px solid var(--border)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
-        }, scopeRangeLabel),
-        // Retention "as of" (per Isaac, Nov 17): replay the card to a past date. Blank = today.
-        cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Audit and aging are as of today.' },
+        })();
+    const _rangeChip = scopeRangeLabel && el('span', { 'data-pc-range': '1',
+      class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 rounded inline-flex items-center',
+      style: { background: 'var(--card-2)', border: '1px solid var(--border)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
+    }, scopeRangeLabel);
+    const _asOf = cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Audit and aging are as of today.' },
           'as of', el('input', { type: 'date', value: retAsOf, max: new Date().toISOString().slice(0, 10), class: 'rounded border px-1 py-0.5 text-[10px] tabular-nums', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-            onchange: (e) => { retAsOf = e.target.value || ''; retDrill = null; renderBody(); } })) : null,
-        el('button', {
-          class: 'text-2xl leading-none text-muted- hidden sm:block hover:text-default transition -mr-1', 'aria-label': 'Close', title: 'Close',
-          style: { lineHeight: '1' },
-          onclick: () => overlay.remove(),
-        }, '×'),
-      )),
+            onchange: (e) => { retAsOf = e.target.value || ''; retDrill = null; renderBody(); } })) : null;
+    const _days = new Set((scopedRep.sales || []).map(x => dateSoldToIso(x.dateSold)).filter(Boolean));
+    const _lastIso = [..._days].sort().pop();
+    const _lastLabel = _lastIso ? new Date(_lastIso + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '\u2014';
+    const _closeBtn = el('button', { class: 'text-2xl leading-none text-muted- hover:text-default transition', 'aria-label': 'Close', title: 'Close', style: { lineHeight: '1', alignSelf: 'flex-start' }, onclick: () => overlay.remove() }, '\u00d7');
+    const _tab = (vid, lab) => el('button', { type: 'button', 'data-pc-tab': vid,
+      style: { padding: '8px 2px', marginRight: '18px', marginBottom: '-1px', fontSize: '13px', fontWeight: '600', background: 'transparent', cursor: 'pointer',
+        color: cardView === vid ? 'var(--text)' : 'var(--text-muted)', borderBottom: '2px solid ' + (cardView === vid ? 'var(--accent)' : 'transparent') },
+      onclick: () => { if (cardView !== vid) { cardView = vid; retDrill = null; renderBody(); } } }, lab);
+    const _hdr = el('div', { class: 'flex flex-col mb-5', style: { position: 'sticky', top: 'calc(-1 * var(--pc-pt, 24px))', zIndex: 20, background: 'var(--card)', margin: 'calc(-1 * var(--pc-pt, 24px)) -24px 20px', padding: '0', borderBottom: '1px solid var(--border)' } },   // --pc-pt = the modal's real top padding, so no gap shows above the pinned header (per Isaac, Oct 18)
+      el('div', { 'data-pc-band': '1', style: { display: 'flex', alignItems: 'flex-start', gap: '14px', padding: 'calc(var(--pc-pt, 24px) - 8px) 24px ' + (fullAccess ? '0' : '12px') } },
+        avatarNode((profileForRepName(rep.name) || {}).avatar_url || null, initials, _hPh ? 'w-11 h-11 text-sm' : 'w-14 h-14 text-base'),
+        el('div', { style: { flex: '1 1 0', minWidth: '0' } },
+          el('div', { class: 'font-bold flex items-center gap-2 flex-wrap', style: { fontSize: _hPh ? '17px' : '20px', lineHeight: '1.2' } },
+            rep.name,
+            tierMeta && el('span', { class: 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: tierMeta.color + '22', color: tierMeta.color } }, tierMeta.label)),
+          el('div', { class: 'tabular-nums', style: { fontSize: _hPh ? '11px' : '12px', color: 'var(--text-muted)', marginTop: '3px', fontFamily: 'var(--font-mono, ui-monospace, Menlo, monospace)' } },
+            el('b', { style: { color: 'var(--text)' } }, fmt.int(_days.size)), _hPh ? ' days' : ' selling days', ' \u00b7 ', _hPh ? 'last ' : 'last sale ', el('b', { style: { color: 'var(--text)' } }, _lastLabel))),
+        // Desktop: the date controls sit here; phones put them on the tab row below (or here when there are no tabs).
+        (!_hPh || !fullAccess) ? el('div', { 'data-pc-dates': '1', class: 'flex items-center gap-2', style: { flexShrink: '0', alignSelf: 'flex-start' } }, _scopeWrap, !_hPh ? _rangeChip : null) : null,
+        _closeBtn),
+      fullAccess ? el('div', { 'data-pc-controls': '1', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '6px 24px 0' } },
+        el('div', { style: { display: 'flex' } }, _tab('sales', 'Sales'), _tab('retention', 'Retention')),
+        el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingBottom: '4px' } }, _hPh ? _scopeWrap : null, _hPh ? _rangeChip : null, _asOf)) : (_asOf ? el('div', { style: { padding: '0 24px 8px' } }, _asOf) : null),
     );
-    // Phone (per Isaac, Dec 14 2026: "can you have the year to date and date above and to the right of the name? We
-    // SHOULD have room there"): the range picker and its dates sit in the name's row, at the right, one over the other.
-    // They had a row of their own under Sales | Retention. Retention's "as of" date stays on that row.
-    if (_hPh) { try { const idRow = _hdr.firstElementChild, dd = _hdr.querySelector('[data-pc-scope]'), ch = _hdr.querySelector('[data-pc-range]'), rest = _hdr.querySelector('[data-pc-dates]');
-      if (idRow && dd) { const col = el('div', { 'data-pc-scopecol': '1', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', flexShrink: '0', alignSelf: 'center' } }, dd, ch || null);
-        idRow.insertBefore(col, idRow.lastElementChild);
-        if (rest && ![...rest.children].some(c => c.offsetParent !== null || !c.classList.contains('hidden'))) rest.remove(); } } catch (e) { /* the controls stay on their own row */ } }
     return _hdr;
   }
 

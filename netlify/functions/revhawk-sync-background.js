@@ -1180,8 +1180,12 @@ exports.handler = async (event) => {
             }
             if (!svcId) continue;
             const months = Number(r.agreement_length) || 12;
-            const initial = Number(r.initial_price) || 0;
-            const monthly = Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);   // inverse of the app's revenue = initial + monthly×11
+            // No recurring charge (a one-time service): the whole contract value is the initial, recurring is 0. The old
+            // inverse (cv − initial) ÷ 11 spread the service fee over 11 months (sub 199115: $199 + $0.44, should be
+            // $203.87 + $0) (per Isaac, Dec 17 2026).
+            const _noRec = !(Number(r.recurring_charge) > 0) && cv > 0;
+            const initial = _noRec ? cv : (Number(r.initial_price) || 0);
+            const monthly = _noRec ? 0 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);   // inverse of the app's revenue = initial + monthly×11
             batch.push({
               rep_id: prof ? prof.id : null,
               ...(prof ? {} : { crm_seller_id: masterOf.get(soldById) || soldById, crm_seller_name: (String(r.sold_by || '').trim() || null) }),
@@ -1403,8 +1407,9 @@ exports.handler = async (event) => {
             const prof = profByEmp.get(soldById) || profByEmp.get(masterOf.get(soldById) || '') || null;
             if (!prof || !/^rep/.test(String(prof.role || 'rep'))) { skippedNoRep++; continue; }
             const months = Number(r.agreement_length) || 12;
-            const initial = Number(r.initial_price) || 0;
-            const monthly = Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
+            const _noRec = !(Number(r.recurring_charge) > 0) && cv > 0;   // one-time service: all initial, no recurring (Dec 17 2026)
+            const initial = _noRec ? cv : (Number(r.initial_price) || 0);
+            const monthly = _noRec ? 0 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
             const row = {
               rep_id: prof.id,
               customer_number: String(r.customer_id),

@@ -355,7 +355,9 @@ function getBackendAmount(sale) {
   if (sale?.paid_in_full) return 0;
   if (isOneTimeSale(sale)) return 0;   // one-time services have no backend
   if (isRenewalSource(sale)) return rev * (Number(s.renewal_backend_rate) / 100);
-  const m = Number(sale?.contract_months);
+  // The backend follows the term the account has when it locks (per Isaac, Dec 17 2026): backend_months is set by the staging
+  // sync when FieldRoutes shows a shorter real term than the one sold; empty = the term it was sold on.
+  const m = Number(sale?.backend_months) || Number(sale?.contract_months);
   if (m === 18) return rev * (Number(s.multi_year_rate_18) / 100);
   if (m >= 24) return rev * (Number(s.multi_year_rate_24) / 100);   // longer than 24 months pays the 24-month rate
   return 0;

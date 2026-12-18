@@ -139,7 +139,8 @@ test('history is the 12 closed months before the plan year (or before this month
   assert.equal(new Function('mklMonth', between(planSrc, 'const MKP_HIST_MIN_LEADS', 'function mkpPlanChannels') + ';return mkpHist;')(() => null)(2027, new Date(2026, 11, 9)), null);
 });
 test('channel names are shown short', () => {
-  assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads — P Max']);
+  assert.deepEqual(['Facebook / Meta', 'DoLead (pay per lead)', 'Angi / HomeAdvisor', 'Baton (referral network)', 'Google Ads — Performance Max'].map(P._mkpShortName), ['Facebook', 'DoLead', 'Angi', 'Baton', 'Google Ads - TOFU']);
+  assert.deepEqual(['Google Ads — Search', 'Google Ads - Search', 'Google Ads — P Max'].map(P._mkpShortName), ['Google Ads - BOFU', 'Google Ads - BOFU', 'Google Ads - TOFU']);
 });
 
 test('competition cost: pools per department, per-rep prizes by headcount, hit rate per competition', () => {

@@ -113,7 +113,7 @@ function mktgCallsView() {
   const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([v, l, tip]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold', title: tip || '', style: cur === v ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { set(v); mountApp(); } }, l)));
   const pulled = S.pulled_at ? new Date(S.pulled_at) : null;
   const head = el('div', { class: 'card px-5 py-3 flex items-center gap-3 flex-wrap' },
-    el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Calls · ' + lbl(ym)),
+    el('div', {}, el('h3', { class: 'card-h' }, 'Calls · ' + lbl(ym)),
       el('div', { class: 'text-[11px] mt-0.5', style: muted }, (M.lines === 'sales' ? 'Calls: the ' + ((S.queues || []).join(' and ') || 'sales') + ' queues only, from Plaibook' : 'From Plaibook, every inbound line (this month was saved before the sales-queue rule)') + (pulled && !isNaN(pulled) ? ' · updated ' + pulled.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''))),
     el('span', { class: 'ml-auto' }),
     seg([[false, 'FieldRoutes sources', 'Each name read as the FieldRoutes source it maps to'], [true, 'As named', 'The names Five9 and GoHighLevel gave the calls and leads']], state._mkcRaw === true, (v) => { state._mkcRaw = v; }),
@@ -134,7 +134,7 @@ function mktgCallsView() {
   const td = (t, r, st) => el('td', { class: 'px-3 py-1.5 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: st || {} }, t);
   const tr = (cells, strong) => el('tr', { class: 'border-t', style: Object.assign({ borderColor: 'var(--border)' }, strong ? { background: 'var(--card-2)', fontWeight: '800', borderTop: '2px solid var(--border-2)' } : {}) }, ...cells);
   const tbl = (heads, body) => el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } }, el('thead', {}, el('tr', {}, ...heads)), el('tbody', {}, ...body)));
-  const hdr = (title, sub, right) => el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null, right ? el('span', { class: 'ml-auto' }, right) : null);
+  const hdr = (title, sub, right) => el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null, right ? el('span', { class: 'ml-auto' }, right) : null);
   const tagUn = (r, t) => asFr && r._un && by !== 'queue' ? el('span', {}, t, el('span', { class: 'font-normal', style: subtle }, ' \u00b7 not mapped')) : t;
   const nm = (r) => tagUn(r, r.name || (by === 'queue' ? 'No queue' : 'No source'));
   const sortK = state._mkcSort === 'missed' ? 'missed' : 'calls';

@@ -24,6 +24,18 @@
 // │ Population: Office Staff sales (seller:office) — the marketing
 // │ dashboard's department — by office through office_seller:<id>|office.
 // └─────────────────────────────────────────────────────────────────────────
+// LTV / CAC colour (per Isaac, Dec 17 2026: "conditional format that from green to red using our colors, I don't like all the orange and
+// red"): a smooth scale instead of three steps. Red at 1x or under, a quiet grey-sage at 2x, RIDD green at 3x and up, mixed in between,
+// with the same colour as a light wash behind the cell. No amber/orange anywhere on it.
+function mklLtvTone(v) {
+  if (v == null || !isFinite(v)) return null;
+  const RED = [220, 38, 38], MID = [138, 133, 124], GRN = [95, 108, 91];
+  const t = Math.max(0, Math.min(1, (v - 1) / 2)), a = t < 0.5 ? RED : MID, b = t < 0.5 ? MID : GRN, u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+  const c = a.map((x, k) => Math.round(x + (b[k] - x) * u));
+  return { fg: 'rgb(' + c.join(',') + ')', bg: 'rgba(' + c.join(',') + ',.16)' };
+}
+function mklLtvFg(v) { const t = mklLtvTone(v); return t ? t.fg : 'var(--text)'; }
+function mklLtvCell(v) { const t = mklLtvTone(v); return t ? { color: t.fg, background: t.bg } : {}; }
 const LTV_MIN_N = 150;      // customers needed behind a month for a population's own number to count
 const LTV_HORIZONS = [12, 24, 36];
 
@@ -140,7 +152,7 @@ function mklLtvSection(D, ym, cap) {
   const muted = { color: 'var(--text-muted)' }, mono = { fontFamily: 'ui-monospace, monospace' };
   const L = state._ltv;
   const head = (right) => el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap', style: { borderBottom: '1px solid var(--border)' } },
-    el('h3', { class: 'text-base font-bold' }, 'LTV / CAC'), el('span', { class: 'ml-auto' }), ...(right || []));
+    el('h3', { class: 'card-h' }, 'LTV / CAC'), el('span', { class: 'ml-auto' }), ...(right || []));
   if (!L) return el('div', { class: 'card overflow-hidden' }, head(),
     el('div', { class: 'px-5 py-4 text-sm', style: muted }, state._ltvMissing ? 'The LTV cohort file has not been published yet — it is built nightly by the ltv-cohorts job.' : 'Loading the LTV cohorts…',
       state._ltvMissing && isAdminRole(state.profile?.role) ? el('button', { class: 'ml-3 px-2.5 py-1 rounded-lg text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => _ltvKick(ev.currentTarget) }, 'Build now') : null));
@@ -154,7 +166,7 @@ function mklLtvSection(D, ym, cap) {
   const ltv = M && M.ltv ? M.ltv : null;
   const r = (c) => ltv && c ? ltv / c : null;
   const x = (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1) + 'x', usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), pct = (v) => v == null ? '—' : Math.round(v * 100) + '%';
-  const col = (v) => v == null ? 'var(--text)' : v >= 3 ? '#5F6C5B' : v >= 2 ? '#A9441F' : '#DC2626';
+  const col = mklLtvFg;
   const when = D && D.range ? 'this range' : _mklLblS(ym) + (cap ? ' to date' : '');
   const stat = (label, value, sub, color, big) => el('div', { class: 'px-4 py-3 min-w-0', style: { borderRight: '1px solid var(--border)' } },
     el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: muted }, label),
@@ -172,7 +184,7 @@ function mklLtvSection(D, ym, cap) {
       stat('LTV · ' + (M ? M.horizon : ltvHorizon()) + ' mo', usd(ltv), M ? (M.margin ? Math.round(M.margin * 100) + '% margin · ' : 'collected revenue · ') + (M.observedTo >= M.horizon ? 'all observed' : M.observedTo + ' mo observed') : ''),
       stat('Payback', M && cac && M.payback(cac) != null ? M.payback(cac) + ' mo' : '—', 'months to earn back CAC'),
       stat('Retained · 12 mo', M ? pct(M.ret12) : '—', M ? '24 mo ' + pct(M.ret24) : '')),
-    el('div', { class: 'px-5 py-2 text-[10px]', style: { borderTop: '1px solid var(--border)', color: 'var(--text-subtle)' } }, 'Green at 3x and up, amber 2–3x, red under 2x. CAC = (marketing spend + wages + incentives) ÷ new sales; LTV from the nightly cohort file' + (L.asOf ? ' (as of ' + fmt.dateShort(String(L.asOf).slice(0, 10)) + ')' : '') + '.'));
+    el('div', { class: 'px-5 py-2 text-[10px]', style: { borderTop: '1px solid var(--border)', color: 'var(--text-subtle)' } }, 'Shaded green at 3x and up, fading through grey at 2x to red at 1x or under. CAC = (marketing spend + wages + incentives) ÷ new sales; LTV from the nightly cohort file' + (L.asOf ? ' (as of ' + fmt.dateShort(String(L.asOf).slice(0, 10)) + ')' : '') + '.'));
 }
 
 // ── Drill-down ─────────────────────────────────────────────────────────────
@@ -188,7 +200,7 @@ function mklLtvPop(D, ym, cap) {
   const rerender = () => { close(); mklLtvPop(D, ym, cap); };
   if (!L) {
     overlay.append(el('div', { class: 'card p-6', style: { width: 'min(560px, calc(100vw - 32px))', margin: '12vh auto 0' }, onclick: (e) => e.stopPropagation() },
-      el('h3', { class: 'text-base font-bold mb-2' }, 'LTV / CAC'),
+      el('h3', { class: 'card-h mb-2' }, 'LTV / CAC'),
       el('p', { class: 'text-sm', style: muted }, state._ltvMissing ? 'The LTV cohort file has not been published yet. It is written nightly by the ltv-cohorts job on the server; build it now or wait for tonight’s run.' : 'Loading the LTV cohorts…'),
       el('div', { class: 'mt-4 flex justify-end gap-2' },
         state._ltvMissing ? el('button', { class: 'px-3 py-1.5 rounded-lg text-[12px] font-semibold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => _ltvKick(ev.currentTarget).then(() => { if (state._ltv) { close(); mklLtvPop(D, ym, cap); } }) }, 'Build now') : null,
@@ -207,7 +219,7 @@ function mklLtvPop(D, ym, cap) {
   const when = _mklLbl(ym) + (cap ? ' to date' : '');
   const usd = (v) => v == null || !isFinite(v) ? '—' : fmt.usd0(v), pct = (v) => v == null ? '—' : Math.round(v * 100) + '%', x = (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1) + 'x';
   const tilde = (M2, hh) => M2 && M2.observedTo < hh ? '~' : '';
-  const ratioColor = (v) => v == null ? 'var(--text)' : v >= 3 ? '#5F6C5B' : v >= 2 ? '#A9441F' : '#DC2626';
+  const ratioColor = mklLtvFg;
 
   // ── Header stats ──
   const stat = (label, value, sub, color) => el('div', { class: 'rounded-xl border p-3 min-w-0', style: { borderColor: 'var(--border)' } },
@@ -222,7 +234,7 @@ function mklLtvPop(D, ym, cap) {
       el('input', { type: 'number', min: '0', max: '100', step: '1', placeholder: '—', value: MG == null ? '' : MG, disabled: !owner, class: 'rounded-lg border px-2 py-1 text-[11px] tabular-nums', style: { width: '58px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
         onchange: (e) => { const v = Number(e.target.value); _ltvCfg().margin = v > 0 && v <= 100 ? v : null; _mktgSave(); rerender(); } }), '%'));
   const header = el('div', { class: 'px-5 py-3 border-b flex items-start gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-    el('div', { class: 'min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'LTV / CAC · ' + when),
+    el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, 'LTV / CAC · ' + when),
       el('div', { class: 'text-[11px] mt-0.5', style: muted }, (M ? M.horizon + '-month lifetime value per new customer' + (MG ? ' at ' + MG + '% gross margin' : ' (collected revenue)') : 'LTV') + ' ÷ ' + cacL + '. Cohorts as of ' + fmt.dateShort(String(L.asOf || '').slice(0, 10)) + '.')),
     el('div', { class: 'ml-auto flex items-center gap-3' }, controls, el('div', { class: 'text-2xl font-black tabular-nums', style: Object.assign({}, mono, { color: ratioColor(ratio) }) }, x(ratio)),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')));
@@ -279,7 +291,7 @@ function mklLtvPop(D, ym, cap) {
     el('tbody', {}, ...offRows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
       td(r.o, false, { fontWeight: '700' }), td(r.Mo ? fmt.int(r.Mo.n) : '—', true), td(r.Mo ? usd(r.Mo.acv) : '—', true), td(r.Mo ? pct(r.Mo.ret12) : '—', true),
       td(r.Mo ? tilde(r.Mo, 12) + usd(r.Mo.ltv12) : '—', true), td(r.Mo ? tilde(r.Mo, 24) + usd(r.Mo.ltv24) : '—', true), td(r.Mo ? tilde(r.Mo, H) + usd(r.Mo.ltv) : '—', true, { fontWeight: '700' }),
-      td(usd(r.cacO), true), td(x(r.ratio), true, { fontWeight: '800', color: ratioColor(r.ratio) }), td(r.Mo && r.Mo.payback(r.cacO) != null ? r.Mo.payback(r.cacO) + ' mo' : '—', true))),
+      td(usd(r.cacO), true), td(x(r.ratio), true, Object.assign({ fontWeight: '800' }, mklLtvCell(r.ratio))), td(r.Mo && r.Mo.payback(r.cacO) != null ? r.Mo.payback(r.cacO) + ' mo' : '—', true))),
       (() => { const t = D; const Mt = M; const c = ltvCacOf(t); return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: 'var(--card-2)', borderTop: '2px solid var(--text)', fontWeight: '800' } },
         td('RIDD', false, { fontWeight: '800' }), td(Mt ? fmt.int(Mt.n) : '—', true), td(Mt ? usd(Mt.acv) : '—', true), td(Mt ? pct(Mt.ret12) : '—', true), td(Mt ? tilde(Mt, 12) + usd(Mt.ltv12) : '—', true), td(Mt ? tilde(Mt, 24) + usd(Mt.ltv24) : '—', true), td(Mt ? tilde(Mt, H) + usd(Mt.ltv) : '—', true), td(usd(c), true), td(x(ratio), true, { color: ratioColor(ratio) }), td(Mt && Mt.payback(c) != null ? Mt.payback(c) + ' mo' : '—', true)); })()))) : empty('No office cells for ' + when + '.');
 
@@ -302,7 +314,7 @@ function mklLtvPop(D, ym, cap) {
     .filter(r => r.Ms && r.Ms.nAll >= 200).sort((a, b) => (b.Ms.n || 0) - (a.Ms.n || 0));
   const sourceTable = srcRows.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
     el('thead', {}, el('tr', {}, th('FieldRoutes source'), th('New cust · 12 mo', true), th('ACV', true), th('Retained 12', true), th('LTV ' + H, true), th('Channel'), th('Mkt CAC · ' + _mklLblS(ym), true), th('LTV / CAC', true))),
-    el('tbody', {}, ...srcRows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(r.src, false, { fontWeight: '700' }), td(fmt.int(r.Ms.n), true), td(usd(r.Ms.acv), true), td(pct(r.Ms.ret12), true), td(tilde(r.Ms, H) + usd(r.Ms.ltv), true, { fontWeight: '700' }), td(r.ch || '—', false, r.ch ? {} : muted), td(usd(r.cacS), true), td(x(r.ratio), true, { fontWeight: '800', color: ratioColor(r.ratio) })))))) : empty('No source cohorts with 200+ customers.');
+    el('tbody', {}, ...srcRows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(r.src, false, { fontWeight: '700' }), td(fmt.int(r.Ms.n), true), td(usd(r.Ms.acv), true), td(pct(r.Ms.ret12), true), td(tilde(r.Ms, H) + usd(r.Ms.ltv), true, { fontWeight: '700' }), td(r.ch || '—', false, r.ch ? {} : muted), td(usd(r.cacS), true), td(x(r.ratio), true, Object.assign({ fontWeight: '800' }, mklLtvCell(r.ratio)))))))) : empty('No source cohorts with 200+ customers.');
 
   const method = el('div', { class: 'px-5 py-3 text-[11px] leading-relaxed border-t', style: Object.assign({ borderColor: 'var(--border)' }, muted) },
     el('b', {}, 'How this is built. '), 'A customer joins a cohort the month their first recurring subscription starts (residential only, one-time services out). LTV is what those customers actually paid RIDD, month by month, averaged per customer: the population’s own months while at least ' + LTV_MIN_N + ' customers are behind them, then RIDD’s all-customer curve scaled to the population’s first months (~ marks a number that leans on that projection). Retained = customers with an active subscription at the end of that month. CAC is the dashboard’s own: (marketing spend' + ' + wages + incentives) ÷ new sales with the initial pending or serviced, marketing spend alone until wages are entered. A gross margin % turns revenue LTV into contribution LTV. By-source numbers use the FieldRoutes source on the first subscription and are directional until GoHighLevel attribution is clean. Data: FieldRoutes via RevHawk, nightly', L.generatedAt ? ' (built ' + fmt.dateShort(String(L.generatedAt).slice(0, 10)) + ')' : '', '. ',

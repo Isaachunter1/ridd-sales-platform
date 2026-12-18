@@ -247,7 +247,7 @@ function reportingOverview() {
       const card = el('div', { class: 'card w-full max-w-md my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } },
         el('div', { class: 'flex items-start justify-between gap-3 p-4 pb-2' },
           el('div', {},
-            el('h2', { class: 'text-base font-bold' }, chartTitle + ' — the other ' + otherLabels.length),
+            el('h2', { class: 'card-h' }, chartTitle + ' — the other ' + otherLabels.length),
             el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } },
               fmtV(otherTotal) + ' combined' + (overall > 0 ? ' · ' + (otherTotal / overall * 100).toFixed(1) + '% of total' : '') + ' · click a category for its accounts')),
           el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', style: { color: 'var(--text-muted)' }, onclick: () => overlay.remove() }, '×')),

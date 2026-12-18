@@ -76,10 +76,13 @@ export default job('staging', {
   const S = stageSettings(AL2);
   const { _autoApproveOn, OFFICE_PAID_N } = S;
 
-  const { data: crmSales, error: csErr } = await selectAll(() => supabase.from('sales')
-    .select('id, crm_subscription_id, sold_date, audit_status, lock_status, payroll_processed_at, backend_payroll_processed_at, contract_months, notes, crm_audit, queue_type, crm_contract_state, rep_id')
+  // backend_months (20261217c_sales_backend_months.sql) rides along when the column exists; without it the pass runs exactly as before.
+  const _stageSel = (cols) => selectAll(() => supabase.from('sales').select(cols)
     .not('crm_subscription_id', 'is', null)
     .or('audit_status.eq.pending,lock_status.eq.pending'));
+  const _baseCols = 'id, crm_subscription_id, sold_date, audit_status, lock_status, payroll_processed_at, backend_payroll_processed_at, contract_months, notes, crm_audit, queue_type, crm_contract_state, rep_id';
+  let { data: crmSales, error: csErr } = await _stageSel(_baseCols + ', sale_kind, backend_months');
+  if (csErr && /backend_months/i.test(String(csErr.message || ''))) { log.warn('backend_months missing — run db/migrations/20261217c_sales_backend_months.sql to follow downgrades at the backend lock'); ({ data: crmSales, error: csErr } = await _stageSel(_baseCols + ', sale_kind')); }
   if (csErr) throw new Error(csErr.message);
   const stamp = new Date().toISOString();
   const today = Date.now();

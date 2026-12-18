@@ -4601,3 +4601,300 @@ Current-period cards in `dashp/office.js`: 'Held · needs audit' (a count) becom
 - `confirmPayrollRun` calls it first; if the function is not installed yet it falls back to the step-by-step path (which keeps the live re-check and guarded stamps from the earlier commit). Any other error aborts with nothing written.
 - No unique key on `pay_runs(rep, period, kind)`: a rep can legitimately have more than one run in a period, so double-pay is prevented by the guarded stamp inside the function instead. Corrects the audit doc's earlier suggestion.
 - No commission amount or rule changed. Isaac pastes the SQL into Supabase.
+
+## 2026-12-17 — Why accounts cancelled: percents, not dollars (per Isaac)
+- Each reason row now leads with the rep's RATE (cancelled dollars for that reason / serviced dollars, one decimal) with the dollar amount second; the share-of-cancellations percent moves to the hover title.
+- The benchmark's "Average rep" is now the mean of the peer reps' rates instead of pooled dollars (a big rep no longer weights it). "Worse/better than X% of reps" was already a percentile of rates and is unchanged. Display only; no stored value or commission touched.
+
+## 2026-12-17 — Call audit bar shows before any call is logged (per Isaac)
+- Monthly review, Call Audits: the section pills (Introduction 5%, Investigation 20%, …) are gone; with no scored calls the same thin segmented bar shows empty grey, and each segment's hover gives its name and weight. Display only.
+
+## 2026-12-17 — Call Audits: accuracy is 20% of each audit, N/A = the call alone (per Isaac)
+- Rule (Isaac): from the Indicators months (December 2026's scorecard on, Inside Sales) each call audit is 80% call score + 20% accuracy; if there is no account to check, accuracy is N/A and the call score is the whole audit ("the call audit 80% just becomes 100% of that call's score"). N/A is NOT a free 100.
+- `SCORECARD_AUDIT_CALL_SHARE` 0.6 → 0.8 (the 60/40 was my assumption). New `scorecardAuditRowScore(a)`; `callAuditRollup` returns `blend` = the average of the audits' own scores, which is what the Call Audits metric uses in those months. Earlier months are unchanged (call average only).
+- Accuracy-only rows (an accuracy grade with no call) are not audits on their own and are left out of the blend (still counted in the "with the account checked" figure).
+- Review screen: the audit rows show each audit's own score; the separate accuracy list and "accounts checked" counter are gone; in the audit sheet the tick box now reads "Grade the account too (accuracy, 20% of this audit) — no account? leave it unticked, N/A". Stored grades and past months are untouched.
+
+## 2026-12-17 — Why accounts cancelled: the $20k peer floor is NEW revenue (per Isaac)
+- The floor that decides which reps the benchmark compares against (`CXL_PEER_FLOOR`, $20,000 sold in the range) counted every sale's contract value, renewals included, so a Loyalty-style rep qualified on renewals. It now counts non-renewal revenue only (`_indicatorIsRenewal`), the same split the New revenue tile uses. The "N other reps" figure will drop accordingly; the footer now says "of new revenue". Display only.
+
+## 2026-12-17 — Why accounts cancelled: the peer floor counts everything (per Isaac: "just count everything")
+- Replaces the new-revenue floor from earlier today. A rep is a peer when their SERVICED revenue in the range is over $20,000 — the same dollars the attrition rate divides by (renewals included; one-time services and 3-day cancellations are already out of it). Footer text now says "of serviced revenue". Display only.
+- Open: the Office Staff pool is not split into Inside Sales and Loyalty; renewals rarely cancel, so Loyalty reps may lower the average for Inside Sales reps. Not changed.
+
+## 2026-12-17 — Player card: dark banner header (option C) and no emoji on the calendar toggle (per Isaac)
+- Header is now a charcoal banner: photo, name + tier chip, Selling days and Last sale (both in the card's date window), and the close button. Sales | Retention and the date controls sit on their own bar underneath, on desktop and phone (the phone no longer moves the date picker into the name row). Team, office and rank are not shown: team/office were removed from here on purpose earlier, and rank has no agreed definition yet.
+- Calendar / Time of day switch: the calendar and clock emoji are gone, text only. Display only.
+
+## 2026-12-17 — Player card: "Last year" date option (per Isaac)
+- Added `last_year` to the card's date dropdown: January 1 to December 31 of the previous calendar year, relative to the data's latest day. Display only.
+
+## 2026-12-17 — Loading screen: shimmer (per Isaac: "do the shimmer")
+- The boot splash in `app/public/index.html` and the in-app loading screen (`mountLoading` in `app/src/core/lifecycle.js`) now show the RIDDMADE wordmark faint with a light band sweeping across it, centered, instead of the wordmark plus spinner. Pure CSS (`#splash-css` in index.html), follows the light/dark theme, slows to 5s under reduced-motion. The 12-second watchdog (Retry / Sign out) is unchanged.
+
+## 2026-12-17 — Why accounts cancelled hover: last line dropped (per Isaac)
+- The hover box on a reason's strip shows only You / Average rep / Most reps (middle half); the "Percent of serviced dollars lost…" line is gone. Display only.
+
+## 2026-12-17 — Player card header: option B (tabs on the bottom edge)
+Per Isaac, replaces the dark charcoal band. Light header: photo, name + tier chip, one muted mono line (selling days · last sale). Sales | Retention are underlined tabs on the header's bottom border (orange underline when active); date scope dropdown + range chip top right on desktop, on the tab row on phones; Retention "as of" date sits on the tab row. Team/office/rank still not shown. Display only, no calculation changes.
+
+## 2026-12-17 — Competition wording editable in Settings
+Per Isaac ("maybe we have a spot in settings where we type out the descriptions"). Settings → Competitions → Office Staff: each competition row and the annual prizes get "Edit wording" (description, rules one per line per department, prizes as `Label | Prize`; annual: headline and prize line). Stored in `state._compExtras.comp_text` (synced) and laid over the built-in wording by `compTextApply()`, called by every competition page and the Settings table; Reset restores built-in text. RIDDTOPIA/RIDDMAS rules and prizes stay generated from their own editors (description only is typed). Finalized competitions still use their locked snapshot. Wording only: the Golden Phone / Loyalty Royalty scoring minimums, "up to $X a rep" and pool totals are not changed by typed text. The $300 annual strings on the cards now read from the annual prize line instead of being typed in four places.
+
+## 2026-12-17 — Pending backend tab: add-ons shown apart from recurring accounts
+Per Isaac ("break out on the pending backends the difference between add ons and recurring ... with add ons we are just making sure they stay active. With recurring accounts, we have a backend amount to payout"). `app/src/dashp/office.js` `dashpOfficeBackend`: a standalone add-on (sale_kind 'upsell' with an add_on_id) is shown in its own "Add-ons · stay active" group per rep with a Still on / Dropped state, no backend amount; recurring accounts keep the backend groups and amounts; the tiles, per-rep counts and "in this run" counts are recurring only (add-on count noted beside). Display only: the add-on rows stay in the lists the run stamps from, and getBackendAmount is unchanged (base plan only, $0 for add-ons). Flag for the dashp developer in the PR.
+
+## 2026-12-17 — One-time services: the whole contract value is the initial, recurring is 0
+Per Isaac (customer 130036, sub 199115, a one-time service: FieldRoutes shows Initial $203.87 with the $4.87 service fee on the INITIAL ticket, nothing recurring; the app showed Initial $199 + Recurring $0.44). Cause: the sync back-calculates Monthly as (contract value − initial) ÷ 11, which spreads the fee over 11 months when there is no recurring charge. Fix in `netlify/functions/revhawk-sync-background.js` (both the auto-add and the unlogged-sales paths) and `netlify/functions/fieldroutes-live-sync-background.js` (new rows and the 15-minute true-up): when the subscription has no recurring charge and a contract value, Initial = contract value and Monthly = 0. Subscriptions with a recurring charge are unchanged. Revenue (contract value) is unchanged, so commissionable revenue does not move; only the initial / monthly split. The true-up will correct existing unpaid and paid rows' initial/monthly display figures as it cycles; no commission is recalculated by this change. Netlify function paths need Isaac's review and a deploy.
+
+## 2026-12-17 — Audit column on the Office Staff Pay run tabs
+Per Isaac. `app/src/dashp/office.js`: a new "Audit" column on the one-line account rows (Upfront and the other Pay run tabs, via `dashpOfficeOneLine`): Passed audit / Failed audit / No audit (no flag on the FieldRoutes customer card yet), read from `crm_audit`. Add-ons, renewals and Sentricon accounts show a dash, using the same exemption the Passed Audit pay tier uses (`passedAuditExempt`). Display only; no pay or status logic changed. Flag for the dashp developer in the PR.
+
+## 2026-12-17 — Upfront rep table: Pending backend column, "Backend addition" rename
+Per Isaac. `app/src/dashp/office.js` rep summary table on the Upfront tab: a new "Pending backend" column to the left of Sales pay (the backend the rep's already-paid accounts are building toward lock, the same figure as the Pending backend tab), and the old "Pending backend" column (what this run's ready accounts would add) is renamed "Backend addition". Labels and one extra figure only; no calculation changed. Flag for the dashp developer in the PR.
+
+## 2026-12-17 — Upfront rep table: the new column is "Pending pay", not "Pending backend"
+Per Isaac ("pending backend should be pending pay. This is the amount they are accumulating on accounts that aren't payable this pay period but are still waiting to be cleared for upfront commission"). The column added left of Sales pay now shows the estimated upfront commission on the rep's pending accounts (the same estimate as the rep's pending figure, `est(pending, period)`), labelled "Pending pay". "Backend addition" is unchanged. Label and which existing figure it reads only.
+
+## 2026-12-17 — Upfront rep table: Pending | Eligible, and Status waits on manual audits (dashp, flag for the other developer)
+Per Isaac: columns are now Pending accounts, Pending revenue, Pending pay, a vertical line, then Eligible accounts, Eligible revenue, Sales pay, Backend pay ("Backend addition" renamed). A rep whose Held (needs audit) accounts are not all changed shows "Needs audit · N" instead of "Ready"; a ticked rep still shows Approved, and the tick/Run payroll are not blocked (no amount or payroll rule changed). Display only, in `app/src/dashp/office.js` (`dashpOfficePayRun`).
+Finding, not changed: a hand-set status is stamped `status_set_by = 'manual'`, but only the pricing-floors job honours it; the RevHawk sync does not read it. Cases where the sync can still override a manual pick: a manual NSF flips back to Pending once the invoice is paid; a manual Commissionable / Below Minimums is taken back to Cancelled if FieldRoutes shows the initial cancelled before service and before payroll. Needs Isaac's decision before the sync is touched.
+
+## 2026-12-17 — Upfront rep table: divider centered between Pending pay and Eligible accounts
+Per Isaac. The vertical line sat tight against the right-aligned Pending pay figures; that column now has 36px of right padding so the line sits mid-way to the Eligible columns. Layout only (`dashpOfficePayRun`, dashp).
+
+## 2026-12-17 — Market tab falls back to this tab when the new tab is blocked
+Per Isaac: Drew Sauer's Market tab did nothing. Market is a link out to whyridd.com/market (a sign-in page, "reps get a login on their first day"). The tab used `window.open(..., 'noopener')`, which returns nothing whether it worked or was blocked, so a blocked new tab (popup blocker, installed phone app) looked like a dead button. New `openMarket()` tries a new tab and, if it is blocked, opens Market in the current tab. No change to what Market is or who sees it. Cause not confirmed: if Drew has no Market login the page would still land on its sign-in screen.
+
+## 2026-12-17 — Menu: real RIDD logo; no menu when there is one place to go
+Per Isaac. The brand block at the top of the phone menu showed the typed word "RIDD" in the display font; it now shows the real logo (`ridd-logo.png`, lightened with a CSS filter on the dark theme). When a user's menu has only one entry (a Sales Rep sees only Home), the mark in the top bar no longer opens a dropdown; tapping it goes Home and the menu is not built. Users with two or more entries (Reporting, Commission Credit, admins) are unchanged. Navigation only, no permission change.
+
+## 2026-12-17 — Archived, Chargebacks and Sales history rows follow the Upfront table (dashp, flag for the other developer)
+Per Isaac: "duplicate that across all the different tabs". `dashpOfficeRepList` now draws the Upfront look: header band, rep name over its team, right-aligned mono columns (Accounts, Revenue, a count per group on Archived and Chargebacks, the amount on Chargebacks and Sales history), a Status chip on Chargebacks ("N to take back" / "Settled") and Sales history ("Paid"), and a chevron; the expanded rep is unchanged (grouped one-line accounts). Pending backend already had that build (tick, rep, figures, status, chevron, one-line accounts) and is unchanged. Revenue is the sum of the accounts' contract revenue. No amount, status or rule changed; display only.
+
+## 2026-12-17 — Renewals header: Spanish only beside Assign reps; search as wide as the Eligible column
+Per Isaac. Desktop header order is now search, then (right side) reps line + Assign reps, Spanish only, the office picker. The search box is exactly one board column wide (`(100% - gaps) / columns`), so it lines up with the Eligible column. Phone layout unchanged. Layout only (`app/src/reporting/view.js`).
+
+## 2026-12-17 — Renewals: no "no Renewal subscription" warning on a card FieldRoutes already confirms
+Per Isaac (customer 115086): a card in the Renewed column showed "Marked renewed 2026-12-03 by Jason · no Renewal subscription in FieldRoutes" even though FieldRoutes has the renewal (subscription 198691, source "Renewal - Outbound", active, sold Dec 3). The card was the confirmed CRM card; the warning came from the rep's own mark in the worklog, which turns "unconfirmed" 14 days after it was made and does not know the CRM card exists. The warning now shows only on cards that are not CRM-confirmed. Display only; the 14-day send-back to Eligible for a mark with no Renewal subscription is unchanged (it never applied to this customer, who is off the Eligible list because the Renewal-source plan exists).
+
+## 2026-12-17 — Proactive Outreach header: one row on a desktop
+Per Isaac. The two buttons no longer sit on a row of their own above the office picker. On a desktop the header is one row: the search (exactly one board column wide, as wide as To call), then on the right How this list is built, Results, Spanish only and the office picker. Phone layout unchanged. Layout only (`app/src/reporting/view.js`).
+
+## 2026-12-17 — Calendar: toolbar "+ New shift" button removed
+Per Isaac ("do we need the new shift button on the calendar?"). Settings → Calendar holds the calendar's settings, not individual shifts, so shifts are still added on the calendar itself: click the day in the week view, the + on a day in the month view, or + Shift on a phone's day sheet (each opens the same New shift form). Only the redundant toolbar button is gone; nothing about who can add shifts changed.
+
+## 2026-12-17 — Calendar toolbar order
+Per Isaac. Left to right on a desktop: the month's (or week's) name, Today with its arrows, Week / Month, then the Department picker on the far right (it is the only dropdown in the bar). The phone keeps its rows (department | Week-Month, then the arrows, the name under them): explicit `order` rules in `app.css`. Layout only.
+
+## 2026-12-17 — Calendar toolbar: controls on the right
+Per Isaac. Only the month's (or week's) name stays on the left; Today with its arrows, Week / Month and the Department picker sit together on the right, department last. Layout only.
+
+## 2026-12-17 — Calendar toolbar: the month's name moves right too
+Per Isaac. The whole toolbar sits on the right: the month's (or week's) name, Today with its arrows, Week / Month, then the Department picker last. Layout only (phone unchanged).
+
+## 2026-12-17 — Calendar: the month's name is centred
+Per Isaac. On a desktop the month's (or week's) name sits in the middle of the toolbar; Today with its arrows, Week / Month and Department stay on the right. Phone unchanged. Layout only (`app.css`).
+
+## 2026-12-17 — Sub-tab row stays in one spot on every tab
+Per Isaac ("the whole screen slightly shifts" on Commissions). Commissions drew its bar without the pinned wrapper, so it sat 8px lower than the others; it now goes through the same wrapper. On the Dashboard the bar rides inside the Indicators filter bar and sat about 7px higher, so it gets a matching top pad on desktop. The page also reserves its scrollbar width on desktop so tabs with a scrollbar (Calendar) do not nudge the row sideways. Layout only.
+
+## 2026-12-17 — Add-on rows: Package names the add-on, Contract says Add On
+Per Isaac. On every Office Staff account row (`dashpOfficeOneLine`) an add-on sold on its own (`sale_kind = upsell`) shows the add-on's name under Package and "Add On" under Contract instead of the plan and a dash. Display only; pay math untouched. `dashp` change, flagged for the other developer.
+
+## 2026-12-17 — Commissionable needs an audit flag first; Sold date filter on the Pay run tabs
+Per Isaac (acct 186947: commissionable but no audit flag yet). On Commissions → Office Staff an account whose status is Commissionable or Below minimums but has no Passed / Failed Audit flag on the FieldRoutes customer card (`crm_audit`) is now held: it is out of Eligible, out of the payroll run and its estimate, and sits under "Held · needs audit" with the reason "Commissionable, waiting on the audit flag". Add-ons, renewals and Sentricon are exempt (`passedAuditExempt`), as in the Audit column. The stored status is NOT changed and the sync / `server/` auto-approval rules are untouched; the pay run reads the flag live, so the account moves to Eligible by itself when the flag appears. Other pay screens (the rep's own stub, Pay tab) still use the old rule until Isaac decides to move it into the engine. Also: a Sold From / To date range beside the tab row filters Archived, Chargebacks, Sales history, Pending backend (building accounts) and the Pending / Held groups on Upfront. Accounts payroll pays (Upfront eligible, Backend decided) are never hidden by it. `dashp` change, flagged for the other developer.
+
+## 2026-12-17 — Loyalty scorecard: accuracy folded into Call Audits (December 2026 review on)
+Per Isaac (Dylan Kozian's card still showed Save %, Call Audits, Accuracy, Attendance). From December 2026's scorecard, the same month Inside Sales moved, the Loyalty card has no separate Accuracy section: each call audit is 80% call and 20% accuracy (accuracy N/A = call alone), the audit modal's "grade the account too" box now shows for Loyalty, and the Call Audits detail lists both counts. SUPERSEDED the same day (Isaac: "for january 2027 indicators isnt even showing up"): Loyalty gets an Indicators section in Accuracy's place at the Inside Sales weights, Save % 35 / Call Audits 30 / Indicators 25 / Attendance 10. Loyalty's indicators and benchmarks are not set, so the section is not calculated: a typed score fills it, and until then it counts 0 and the card reads as partly filled. Fill `scorecardIndicators` for Loyalty when Isaac sets them. Cards saved before still score from the template stored with them for months before December 2026.
+
+## 2026-12-17 — Scorecards header: Meetings | Scores, then Department, then Month, all 30px tall
+Per Isaac. The department picker sits next to the month picker (after the Meetings / Scores switch), and the switch and both pickers share one height; the two pickers share one width. Layout only.
+
+## 2026-12-17 — Loyalty Indicators built from RevHawk (first four)
+Per Isaac: In-contract save % (green 70 and up), Out-of-contract save % (40), Save % (60), each with yellow the 10 points under green and red below that; 90-day retention (green 80, yellow 70 to 80, red under 70). Scored by the Inside Sales rule (100 at green, 75 at the red line, straight line between and below); the section is the average of the indicators with data. In / out of contract and Save % are read in the app from `app_settings.save_rates` (`days` and `months`, already written by `loyalty-save-rates`). 90-day retention is new: `server/services/pay/functions/fetchSaveRetention.sql` + `shapeSaveRetention`, written by the same job to `save_rates.retention` (needs `server/` review and deploy; the query was run against RevHawk first). Definitions I chose, to confirm: retention is the share of a save month's qualified saves whose subscription was not cancelled within 90 days of the save call (a renewal-reason cancel is not a loss; saves whose 90 days have not passed are not counted), and a scorecard month reads the save month three months earlier (December reads September). "Above 70" is green at 70 and up, like the close and save zones. Save % here is the same number as the Save % section, so it counts twice (35% + 25% x a quarter), as Isaac listed it. Renewal revenue per month, saved ARR and repeat cancel rate are not built yet. Existing cards are untouched until their month is scored. `server/` and `app/src/indicators/` change; `dashp` not touched.
+
+## 2026-12-17 — Sub-tab row: fixed height, so it does not move a second after a tab opens
+Per Isaac ("they move after a second or two"). The bar was 28px tall until the Inside / D2D toggle (42px) drew into it, which lowered the tab buttons by 7.5px. On desktop the bar now has a 43px minimum height, so the buttons sit on the same line from the first paint on every tab; the earlier top-pad on the Dashboard bar is removed. Layout only.
+
+## 2026-12-17 — My Settings: goal Year picker, matching Save height, simpler install card
+Per Isaac. Goals gets a Year picker (this year +/- 3). This year is the same goal and window as before, so the Revenue Pacer and everything reading `annual_revenue_goal` are untouched; any other year is stored in `profiles.year_goals.by_year` through a new RPC, `set_my_year_goal` (`db/migrations/20261217b_my_year_goal.sql`, own row only, Isaac runs it in Supabase; until then saving another year says so). Nothing reads other years yet except this picker. The goal field and its Save button are both 34px tall. The install card drops the phone icon and the description: it reads "Install RIDD Sales App on your phone" with the Install button; the iPhone / Android how-to is its hover text.
+
+## 2026-12-17 — My Settings: current password first, and a Forgot password link
+Per Isaac. Change Password now asks for the current password and checks it with the same sign-in the login screen uses before anything is changed; a wrong one stops the change ("Current password is incorrect"). The sign-out row also has Forgot password? at the right, which emails the user's own account the same reset link the login screen sends. Client-side check only: Supabase itself still lets a signed-in session change its password without the old one, so this stops a borrowed open screen, not someone calling the API (turning on "Secure password change" in Supabase Auth settings would enforce it server-side). Needs no migration.
+
+## 2026-12-17 — Time zone is always automatic
+Per Isaac. The Time Zone picker is gone from My Settings. `userTzPref()` now reads the device's own zone (Intl) and maps it to the five US zones the app's clocks use (Eastern, Central, Mountain, Arizona, Pacific); anything unrecognised falls back to the old role default. Any value saved earlier in the browser is ignored. No migration.
+
+## 2026-12-17 — My Settings: one box size, year on the Goals row
+Per Isaac. The goal year picker moved onto the Goals title row (the separate Year line is gone) and the goal box, Save, both date boxes, the year picker and the three password boxes are all 34px tall. Display only.
+
+## 2026-12-17 — Reporting: Lead flow shows 15 rows at a time, card titles use the one header style
+Per Isaac. The Lead flow table on the Marketing dashboard shows the top 15 Source | Office rows with a Show 15 more button (the All sources total stays at the bottom). Every card title in the Reporting tabs (and the Marketing pages under it) that used `text-base font-bold` now uses `.card-h`, the same 13px heavy uppercase header as the Home page cards. Display only; no numbers changed.
+
+## 2026-12-17 — Channel metrics moves to the Media Plan tab; Sales Mix metric box fits on phones
+Per Isaac. (1) A second Channel metrics table sits on the Media Plan tab under the calendar (`mkpChannelMetricsCard`): it is the Dashboard table (Leads, Projected and Actual spend, New sales, New revenue, ACV, Plaibook close rate, ROAS, Cost per job, Marketing CAC %, agency rows with the sales CSV, the QuickBooks strip for admins) with its own period picker (Year to date or any month so far). The Dashboard's table card no longer offers "By channel"; it opens on By office and keeps By office / month / rep / Office x channel / Trend. The Media Plan's existing plan-vs-actual calendar is untouched so the two can be compared. Nothing is recalculated: both use mklMonth / mklRange. (2) Sales Mix on a phone: the metric dropdown was capped at 92px and cut "Total Revenue" off; it now sizes to its longest option and the Subscriptions / Offices switch is a little tighter.
+
+## 2026-12-17 — Lead flow: one row per source, offices folded under it, and a FieldRoutes tie column
+Per Isaac ("Facebook would be the main tab, then Facebook | Detroit, Facebook | Atlanta ... do they tie to a source inside FieldRoutes"). The Marketing Dashboard's Lead flow table now has one row per Pest AI source (channel) with leads and share; click it to fold open its Source | Office rows. New columns: FieldRoutes source (the active FieldRoutes sources, from Configurations > FieldRoutes sources / frChannelOf, that land on this channel; amber "No FieldRoutes source" = those leads cannot tie to a booked sale, red "Not mapped to a channel" = a Pest AI source no channel claims) and FR new sales (the channel's new sales for the period, same figure as Channel metrics). Top 15 sources, Show more adds 15. The CSV export is unchanged. Display only.
+
+## 2026-12-17 — Phone header says HOME
+Per Isaac. The header title over the main tab reads HOME (not SALES) for admins, Office Staff and developers, matching the menu entry; Sales Reps, technicians and auditors still read SALES. Title text only.
+
+## 2026-12-17 — Market Watch tab replaced by a news bar on the Marketing dashboard
+Per Isaac ("a SUPER simple news bar at the top of the marketing dashboard ... I still want to see the Rollins share price"). The Market Watch tab is gone from Reporting; its benchmark tables (Rollins and Rentokil figures, the cost-structure comparison with RIDD's P&L) are no longer shown anywhere (the data stays in `MARKET_WATCH` in market-watch.js). `mkwNewsBar()` puts one line at the top of the Marketing dashboard: the latest of the five "what to act on" headlines (paraphrased, each with its source link), arrows to flip through them, "All" to open the list with the "For RIDD" notes and the next Rollins earnings date, and the ROL share price and day change from the existing `/api/market-quote` function. That function was never tested against the live sources from the build machine (see the Nov 24 entry): if both Yahoo and Stooq fail the chip is a plain "ROL" link to Google Finance, never a number we made up. Check it on the live site after deploy. No new function, key or migration.
+
+## 2026-12-17 — Dashboard first paint no longer flashes the old colours
+Pere saw the RIDDMAS card green for a second after a refresh, then black. The black comes from the Level 2 skin (`data-skin="l2"`), which was only put on the page for the named Sales views; the saved `#indicators` address renders the same dashboard for a moment before it is mapped to the user's home view, and in that moment there was no skin. `indicators` now gets the skin too. This is my reading of the code, not a reproduction: if the flash is still there after the deploy, tell me which address Pere was on (the part after the # in the URL) and what his role is.
+
+## 2026-12-17 — Lead flow: contact list and contact export, with the reason for each source and office
+Per Isaac, to check the attribution logic and fix misattributed leads in Pest AI. Every Source, Source | Office and All sources row on the Marketing dashboard's Lead flow has a Contacts link that opens a table of the Pest AI leads behind it (same filter as the row's count, so it adds up): lead date, phone, email, the raw Pest AI source label, the channel, WHY that channel, the office, WHY that office, campaign, stage and how it came in; searchable, with its own CSV. A new "Export contacts (CSV)" next to the existing aggregate export gives one row per lead for the whole period. Why-channel is recorded where the rule fires in `mkpAllLeads` (`provBy`: tracking-number label took the contact's source, first-touch view, PestBooker stamp, PestBooker booking counted as Organic, DoLead / ElectGen vendor rule; otherwise "Pest AI source X is mapped to Y"). Why-office is the existing `mktBy` (source label, office tag or ZIP, or none = Unknown). Only phone and email are kept in the app for a contact: there is no name or Pest AI contact id in the synced data, so phone and email are what to search in Pest AI. Display and export only; no attribution rule changed.
+
+## 2026-12-17 — Lead flow: only the contacts export
+Per Isaac. The per-row summary "Export (CSV)" button is gone from Lead flow; "Export contacts (CSV)" (one row per lead) is the only export. The summary builder (`mktgLeadFlowCsv`, `mktgLeadFlowExportRows`) stays in the code, unused.
+
+## 2026-12-17 — Lead flow Pipeline view; Reconcile button off the Attrition Steps table
+Per Isaac. (1) Lead flow has a Sources / Pipeline toggle. Pipeline: one row per channel with a stacked bar of where its Pest AI leads sit now (stages in pipeline order, click a segment for the contacts behind it), the count in a Sold stage, Lost and No contact (red when a channel's share is more than 15% above the all-channel average, 20+ leads), the channel's FieldRoutes new sales, and Lead to Booked (FieldRoutes new sales over Pest AI leads, same new-sales figure as Channel metrics; blank when no FieldRoutes source ties to the channel). Only each opportunity's CURRENT stage is kept (and the first stage the sync saw), so this shows where leads are now, not how far each got or when it was lost; a true drop-off funnel needs stage history from the GoHighLevel sync (a netlify/ change). (2) The "Reconcile" upload button is removed from the Attrition Steps header on Retention; the reconcile code stays.
+
+## 2026-12-17 — LTV / CAC colours: one green-to-red scale, no orange
+Per Isaac. LTV / CAC (the Marketing card, its Full breakdown popup, and the office and FieldRoutes-source tables in it) was three colour steps (green 3x+, orange 2-3x, red under 2x). It is now a smooth scale from red (1x or under) through a quiet grey at 2x to RIDD green (3x and up), and the table cells carry a light wash of the same colour. Colour only; the numbers and the thresholds' meaning are unchanged. If you meant a different table (the Retention LTV card is currently not shown), tell me which.
+
+## 2026-12-17 — Pipeline view stage order
+Per Isaac, the Lead flow Pipeline view orders stages as Pest AI does: New Lead - Calls, New Lead - Forms, Text Preferred, AI Calls, No Contact, Needs Follow Up, Sold, Lost, Current Customer. Any other stage name that appears in the data sorts after those (and shows in the legend), so a stage missing from this list is visible rather than dropped. I cannot see the live stage names from here: check the legend against Pest AI.
+
+## 2026-12-17 — Pipeline view: Pest AI's board stages and colours
+Per Isaac, from the Pest AI board: New Lead (Calls and Forms combined into one stage), AI Calls, Text Preferred, No Contact, Needs Follow Up, Sold, Lost, Current Customers, each in the board's column colour. Replaces the order I wrote from his typed list a moment earlier (that had AI Calls after Text Preferred; the board has it before). Other stage names sort after these and show in the legend. The contacts popup still shows the raw Pest AI stage name for each lead.
+
+## 2026-12-17 — Lead flow header: view toggle top right, export as an arrow
+The Sources | Pipeline toggle moved onto the Lead flow title row, right-aligned, with "Export contacts (CSV)" shrunk to a 28px download-arrow button to its right (tooltip keeps the description). No logic change.
+
+## 2026-12-17 — Lead flow opens on Pipeline
+The Lead flow card now defaults to the Pipeline view (toggle shows Pipeline selected); Sources is one click away. No logic change.
+
+## 2026-12-17 — Lead flow Pipeline: "In a Sold stage" column renamed "Sold"
+Header label only; tooltip now says the Sold stage in Pest AI.
+
+## 2026-12-17 — Lead flow Pipeline: channel name opens the contacts
+The Pipeline table's Contacts column is gone; the channel name on the left is the link that opens the same contacts popup (the Sources table keeps its Contacts column because clicking a source row expands its offices). No logic change.
+
+## 2026-12-17 — Lead flow Pipeline: ACV and Revenue columns
+Added ACV (sum of annual_recurring_value) and Revenue (sum of subscription_contract_value) of the FieldRoutes new sales booked on each channel (last touch, same sales behind "FR new sales"). `acv` is now summed on the per-channel cell in marketing-lean.js alongside the existing `cv`; no change to any existing figure.
+
+## 2026-12-17 — Lead flow toggle: "Sources" renamed "Attribution"
+Label only; the view and its internal key are unchanged.
+
+## 2026-12-17 — Lead flow toggle order and size
+Pipeline now sits left of Attribution, and both buttons are the same fixed width (88px) so the two boxes match.
+
+## 2026-12-17 — Lead flow: "FR new sales" renamed Bookings; ACV = Revenue ÷ Bookings
+Per Isaac: Bookings are FieldRoutes accounts whose initial is pending or serviced (the existing `booked()` rule, unchanged); Revenue is the contract value of those same bookings; ACV on the Pipeline table is Revenue ÷ Bookings, not annual recurring value. These can move slightly as pending accounts are serviced or cancel. Reverted the per-channel `acv` total I had added in marketing-lean.js; no figure changed.
+
+## 2026-12-17 — Lead flow: Attribution tab folded into the Pipeline table
+Per Isaac: the Pipeline | Attribution toggle is gone. Each channel row in Pipeline has a ▸ arrow that opens its office rows (Pest AI office tag, same grouping the Attribution table used): leads, stage bar, Sold, Lost, No contact, each clickable to the contacts popup. Office rows show "—" for Bookings, Lead → Booked, ACV and Revenue because FieldRoutes bookings are only tied to a channel, not to Pest AI's office tag. The FieldRoutes-tie check survives as a red/amber "⚠ No FieldRoutes source" / "Not mapped to a channel" tag next to any channel that cannot tie. Only the Export contacts arrow remains in the header.
+
+## 2026-12-17 — Lead flow: bookings by office, and hidden FieldRoutes sources count
+Office rows under each Pipeline channel now show Bookings, Lead → Booked, ACV and Revenue, from the same FieldRoutes bookings (initial pending or serviced, last-touch channel) split by FieldRoutes office and matched to the Pest AI office tag by name (case-insensitive); "Unknown" office stays "—", and an office whose name does not match a FieldRoutes office shows "—" rather than a guess. Per Isaac, Pest Net is a hidden source in FieldRoutes: the Lead flow tie check now includes hidden FieldRoutes sources (the shared `mkpFrSources()` is unchanged and still skips them), so Pest Net no longer reads "No FieldRoutes source" or loses its bookings.
+
+## 2026-12-17 — Lead flow: current month only, plus a Total row
+Per Isaac, the Lead flow card is pinned to the CURRENT month (leads, stage bars, bookings, revenue and the office split all come from `mklMonth(current ym)`), regardless of the dashboard period picker; the title shows the month. Added a "Total" row at the bottom of the Pipeline table: all leads, the all-channel stage bar, Sold / Lost / No contact, and Bookings, Lead → Booked, ACV and Revenue summed over the channels that tie to a FieldRoutes source (Lead → Booked uses those channels' leads, so it matches the rows above).
+
+## 2026-12-17 — Lead flow: month picker and a cohort Lead → Booked rate
+Per Isaac: a lead stays in the month it landed, so a booking in a later month raises that earlier month's rate (pending accounts that are serviced or cancel also move it). The Lead flow card now has a month picker (current month plus the 11 before, default current) and **Lead → Booked** is a cohort rate: of the leads that landed in the chosen month (same deduped leads as the table), the share matched by phone / email, via `semLeadConversions` and the Marketing dashboard's conversion window (`mkpFilters().win`, default 30 days), to an Office Staff-style FieldRoutes sale whose initial is pending or serviced. It shows "—" when the FieldRoutes subscriptions are not loaded. Bookings, ACV and Revenue are unchanged (sold in the month, last-touch channel, office split by name), so Lead → Booked will not equal Bookings ÷ Leads. Applies to channel, office and Total rows.
+
+## 2026-12-17 — Office metrics moved off the Dashboard onto the Media Plan's Channel metrics card
+Per Isaac: the Marketing Dashboard no longer shows the Office metrics card (By office / By month / By rep / Office × channel / Trend by month). The Media Plan's Channel metrics card now has one table dropdown, By channel (the existing card, default) / By office / By month / By rep / Office × channel / Trend by month, next to its existing period picker (Year to date or any month). The five new views are the same builders the Dashboard used (`mkxSummaryCard`, `mkxOfficeChannelCard`, `mklYearGrid`) fed this card's period, so no figure is computed differently; their own table switch and Month / Year to date toggle are removed in favour of the two dropdowns. Trend by month always shows the whole year. Nothing was deleted: the builders are intact, the Dashboard just does not call them. Verified in demo mode with injected sales: all six views render and the month picker applies.
+
+## 2026-12-17 — Office Staff backend follows the contract term at the lock (downgrades)
+Per Isaac: 12 months pays 0% backend (still 4 paid invoices before the upfront locks), 18 months 2%, 24 months 3%, and when an account locks the backend % must follow the term it has THEN. Before this, `contract_months` followed FieldRoutes only until the upfront was paid and then froze, so a 24-month sale that downgraded to 12 after its upfront still paid 3% at the lock.
+- New column `sales.backend_months` (db/migrations/20261217c_sales_backend_months.sql). `contract_months` is untouched: it stays what the upfront was paid on and the "Paid as X mo, FieldRoutes now Y mo" audit still reads it.
+- Cloud Run staging pass (`server/services/sync/functions/stageRules.js` `decideStage`): while an Office Staff, non-add-on, non-renewal account is paid upfront and still `lock_status = pending`, if FieldRoutes' `agreement_length` is a shorter real term than `contract_months` (both 12+ months) it writes `backend_months` = that term (and clears it again if the term goes back up). Because the pass only sees pending accounts, it freezes at the lock, so a change after the lock changes nothing, and it runs on the same pass that locks an account so the lock stamps the latest term. Nothing is written until the column exists (`'backend_months' in s`), and `staging.js` retries its select without the column if the migration has not been run.
+- `getBackendAmount` (app/src/pay/commission-rates.js) uses `backend_months` when set, else `contract_months`, so the Pending backend tab, pay stubs, locks and chargebacks all read the same figure. PIF, one-time, add-ons and renewals are unchanged.
+- Upgrades (e.g. sold 12, FieldRoutes now 24) are never paid automatically: `backend_months` stays empty and a note is added once, "FieldRoutes term is now X mo (sold as Y mo) — backend stays at the Y-month rate until audited" (the existing service-change audit item also lists it), in line with the rule to audit anything changed after the sale for better with no new addendum.
+- Applies to every Office Staff account not yet locked, including the imported Pending Backend handover accounts (per Isaac). Accounts already locked or backend-paid are never touched, so no historical amount changes. The revenue the % applies to is not changed by this rule.
+- Not changed: the legacy `netlify/functions/revhawk-sync-background.js` staging copy (it was not updated for the Dec 14 paid-invoice rules either), upfront commission, the 4-invoice lock.
+Needs Isaac: run the migration, then deploy `server/`.
+
+## 2026-12-17 — Lead flow follows the page's date range, with a Month | Year toggle
+Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow card follows the Marketing page's own date range, and a Month | Year toggle sits top right: Month = the page's month (the last month when the page is on a range), Year = January through that month (or the page's range itself when it already is one), so a channel's year to date is one click away. Leads, stage bars, bookings, revenue and the cohort Lead → Booked rate (leads that landed anywhere in the period, matched to sales within the conversion window) all use the chosen span. Default is Month.
+
+## 2026-12-17 — Lead flow: hidden FieldRoutes sources, Referral tie, Click-To-Buy into Organic
+- Lead flow's FieldRoutes tie list no longer requires `sources.is_active` (the RevHawk sync sets hidden FieldRoutes sources to is_active=false, which dropped Pest Net). Renewal sources are still excluded.
+- A channel also ties to a FieldRoutes source whose name equals the channel name (ignoring case/punctuation), so Referral finds its source even though the auto rules send the name "referral" to Organic.
+- Click-To-Buy now maps to Organic in the GHL/FR auto rules (per Isaac). An explicit Configurations mapping still wins.
+
+## 2026-12-17 — Lead flow / leads CSV exports open correctly in Excel
+- The CSV exports now start with a UTF-8 byte-order mark and declare charset=utf-8. Without it Excel read the file as Mac Roman and turned quotes, arrows and dashes into garbage (e.g. ,Äú). Contents unchanged.
+
+## 2026-12-17 — Lead flow month over month (grid + months under each channel)
+- Removed the Month | Year toggle: Lead flow follows the page date range (a month = one column; a range such as YTD = one column per month).
+- New card "Lead flow · by month": channels down, months of the range across, a "vs prior mo" change and the range total on the right, with a metric switch (Leads, Bookings, Lead → Booked, ACV, Revenue) and an All channels row. Clicking a channel opens it in the pipeline table.
+- Pipeline table: the ▸ arrow on a channel now shows "By month" rows (newest first, same columns, Leads with change vs the month before) above the existing "By office" rows. A single-month range keeps only the office rows and hides the grid.
+- Definitions unchanged: leads stay in the month they landed (cohort Lead → Booked), Bookings/Revenue are the FieldRoutes month (initial pending or serviced, last-touch channel). Only channels with a FieldRoutes source show bookings, as before. The last month of a partial range is capped to the same day on leads and bookings.
+
+## 2026-12-17 — Market bar: dates and source links
+- Each Market bar item now shows the date of its main source (Rollins Q3 release Oct 21, call Oct 22, 10-K Feb 12, Rentokil H1 Jul 30 2026) in the one-line view and in the All list, plus a link to every document it rests on (items can list extra sources; the AI-search and insurance/fleet items also link the Q3 results release). Only links already in MARKET_WATCH.sources are used; no new URLs or figures were added.
+
+## 2026-12-17 — Geographic: Office / State / ZIP / County breakdown headers use the card header style
+- The four breakdown titles on the Geographic tab were h2s in the display font; they now use the same .card-h style as every other card header (Archivo, 13px, bold, uppercase).
+
+## 2026-12-17 — Geographic: one ZIP export, and a "Best ZIP opportunities by office" table
+- ZIP breakdown: the full Excel export button is removed; "ZIPs only" stays. Counties keep their CSV.
+- New card under the ZIP table: for each office, its ZIPs with 10+ subscriptions and 5+ active, scored 0-100 by percentile within the office: retention 30%, active accounts 25%, LTV per customer 20%, ACV 15%, 2yr+ share 10%. Top 5 per office, "Show all" per office; rows open the same ZIP drill. The weights are a proposal for Isaac to adjust.
+- We hold no household / market-size data, so this ranks where RIDD already performs and has a base; it does not estimate untapped households. It uses the same rows as the breakdown above (office picker and state drill apply).
+
+## 2026-12-17 — Lead flow by-month grid: "vs prior mo" column removed
+- Per Isaac. The Range column stays: totals for Leads, Bookings and Revenue; ACV = range revenue ÷ range bookings; Lead → Booked = leads in the range that booked ÷ leads in the range. The month rows under each channel keep their change-vs-last-month arrows.
+
+## 2026-12-17 — Marketing tiles: MoM and YoY always on (footer layout)
+- The "No change / MoM change / YoY change" dropdown is gone. Every Marketing tile now has a two-cell footer: vs the month before and vs the same month last year, each with the old figure and a coloured % (green/red by whether up is good for that tile). A range (YTD / full year) keeps one cell, vs the same stretch of last year, as it always compared.
+- The month-by-month grid that followed the dropdown keeps its month-over-month default.
+
+## 2026-12-17 — Seasonal curve card: heavy rule above Total spend
+- Total spend adds the rows above it (marketing spend, wages, incentives), so it gets the same 2px rule the New revenue row has. Per Isaac.
+
+## 2026-12-17 — Media calendar tiles: Actual spend before Projected marketing spend
+- The two spend tiles swap places: Actual spend on the left, Projected marketing spend to its right. Per Isaac.
+
+## 2026-12-17 — Content Calendar: promotions table, builder and weather table out; 7-day high/low beside each market (Isaac)
+- Per Isaac: the grid's "Promotions" rows (Standard / Warm dropdowns), the Builder card and the "Weather and demand" table are removed. Markets are the FieldRoutes locations and are no longer added, renamed or removed on the page (✕, "+ Add a market" and the name boxes are gone; satellites and climate stay editable).
+- New "Next 7 days" column right after Market: warmest day (H) and coldest night (L) from the same National Weather Service forecast the weather table used (cached 3 hours; colour steps unchanged). Phone shows it under the market name.
+- Promotion library is now four seasonal boxes (Winter Nov–mid Feb, Spring mid Feb–Apr, Summer May–Aug, Fall Sep–Oct) and a Holiday box; the box for the current period is open by default. Each lists the promotions that can run in it with offer line, headline and primary text (Copy buttons). Prices come from the offer price and regular prices at the top; no new prices. The promotion sets per box and the holiday list are Claude's proposal for Isaac to edit.
+- Not touched: saved calendar data (focus per period, saved promo rows, custom promotions) stays in the saved config, unused by the page for now; nothing is deleted.
+
+## 2026-12-17 — Media calendar: offices inside the channel rows plus a Media by office card; Google Ads renamed (Isaac)
+- Per Isaac ("get rid of the offices tab ... channel listed with a dropdown that shows the office locations and the allocation of the channel spend by office", "do a on top of b"): the By channel | By office toggle on the Media calendar is gone, and so is the old Office × channel matrix. Each channel row has a ▸ that opens one row per office with the channel's dollars by month. An office's month = the channel's month × that office's share of the media pool that month (its flight calendar). Typing an office's year dollars on a channel sets its share; the channel's other offices give up or take the difference, so a channel's offices add up to the channel and the channels add up to the Media pool. Saved as `ox` in the plan, as before (same keys: `lsa`, `c:<channel name>`).
+- New "Media by office" card under the Media calendar: each office's media for the year as one bar split by channel (length = office size against the biggest), then year plan, plan to date, actual (QuickBooks allocated media, agency fees left out) and the difference. "Back to each office's share" clears typed splits. Office share and flight calendar are still set in the Offices card (unchanged).
+- Actuals mode shows no office rows in the table; the card carries office actuals.
+- Channel names: "Google Ads — Search" shows as "Google Ads - BOFU" and "Google Ads — P Max" / Performance Max as "Google Ads - TOFU" (display and new-plan defaults; the app channel behind them is still Google Ads). A plan row typed over to a different name keeps it. Saved office splits keyed by the old row name (`c:Google Ads — Search`) would not follow the rename; none were saved before this.
+
+## 2026-12-17 — Media calendar: new fixed cost takes all twelve months (Isaac)
+- Per Isaac: adding a fixed cost (an agency or tool) now shows a box under every month, lined up with the calendar, a running year total, a "Copy first month to all months" link (repeat one typed month across the year) and a + to add the line. Some agencies' fixed costs differ month to month but still belong in fixed costs.
+- Saving: twelve equal months are stored as one monthly amount (as before); anything else is stored month by month. Months left blank in a varying line are saved as $0. Nothing about existing fixed-cost lines changed.
+
+## 2026-12-17 — New fixed cost: "Copy amount" beside the name box (Isaac)
+- The link that repeats the first typed month across the year now reads "Copy amount" and sits to the right of the new fixed cost's name box (was "Copy first month to all months" underneath). Behaviour unchanged.
+
+## 2026-12-17 — Media calendar: plans with no offices show the Offices prompt (Isaac)
+- The office split (channel rows opening to offices, Media by office table) only exists once a plan has offices, and the prompt that adds them was hidden, so a plan without offices showed nothing. The prompt (Start from the agency's office plan / Add office) now shows under the Media calendar when the plan has no offices and the person can edit.
+
+## 2026-12-17 — Media calendar: channel up/down arrows removed (Isaac)
+- The ▲▼ arrows beside each channel are gone; the lines always list lowest cost per job first (channels with no record last, by size), the default. A manual order saved earlier is ignored.
+- "Pick a channel…" stays: its list is the FieldRoutes sources (visible, active, not renewals) that the sync writes to the app's `sources` table every 5 minutes, so a source added in FieldRoutes shows once the sync has it and the page has been reloaded. Not changed: auto-adding every active source as a 0% row (would add dozens of rows to every plan; left for Isaac to decide).
+
+## 2026-12-17 — Media calendar: pick the plan's channels from every active FieldRoutes source (Isaac)
+- Per Isaac ("bring them in, but then I just select the ones I want to add to the media pool and we hide the rest"): the "Pick a channel… + Add channel" row is replaced by "Channels in the plan · N of M sources". Opened, it lists every active FieldRoutes source (same list as before: visible, active, not renewals, plus Google Ads, Google Local Services and Facebook) with a tick box. Ticking adds the channel to the plan at 0%; unticking removes it (asked first when it has dollars in the plan, which are then released to Left to spend). Google Local Services uses its existing on/off. Unticked sources are not shown anywhere on the plan.
+
+## 2026-12-17 — Media calendar: every channel opens to all locations; hide a location per channel; Offices prompt removed (Isaac)
+- Per Isaac: the "No offices in this plan yet" prompt is gone. A channel's ▸ now opens to every FieldRoutes location (the app's active `offices`), whether or not the plan has its own office layer. With no plan offices the split is even until a location's year dollars are typed; the media pool is not changed by this (a plan that has offices keeps their shares and flight calendars as before).
+- Each location row has Hide / Show: a hidden location is left out of that channel's spend (struck through, $0) and its dollars go to the channel's other locations in proportion, so the channel still adds up. Saved per channel as `oxOff` in the plan ({ channel: [location names] }); the last visible location cannot be hidden. "Back to even splits" clears typed splits and hidden locations.
+- The Media by office card now exists for every plan: an office's plan is its dollars across the channels plus its share of Left to spend; plan to date and actual (QuickBooks allocated media) are by month.
+- Open question for Isaac: should a hidden location also be dropped from the Media by office card's actuals? It currently is not.
+
+## 2026-12-17 — Media calendar: type any month for a location on a channel (Isaac)
+- Per Isaac: each location row under a channel now has its twelve months as boxes. Typing a month fixes that location's dollars for that channel-month (underlined in the accent colour); what is left of the channel's month is shared among its other locations, not hidden and not typed, in proportion to their usual shares, so the channel still adds up. Saved as `oxM` in the plan ({ channel: { location: [12 dollars or null] } }). Typing the year dollars for a location clears that channel's typed months; "Back to even splits" clears typed months, typed years and hidden locations. A hidden location ignores its typed months.
+
+## 2026-12-18 — Media Plan: Channel metrics table removed; Returns became "Cost per lead"
+Isaac: drop the Channel metrics table; the only thing needed from Returns is cost per lead across channels, automated if possible.
+- Channel metrics card no longer rendered on the Media Plan page (`mkpChannelMetricsCard` left in code, unused).
+- "Returns" (tiles, Budget, Lead→Booked, Jobs, Cost/job, New revenue, ROAS, By month) replaced by "Cost per lead · year": Channel, Cost / lead, Leads, All-channels blended row. Phone shows the same as a list.
+- Automation unchanged: a channel with no typed cost uses the last 12 closed months of actual cost per lead (QuickBooks spend ÷ Pest AI leads); a typed cost overrides it (saved `cpl` still feeds the plan calc). Actuals-mode card ("What the spend bought") untouched. No commission or historical figures changed.

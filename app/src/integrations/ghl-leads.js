@@ -39,7 +39,7 @@ const GHL_AUTO_RULES = [
   [/chat ?gpt/, 'ChatGPT'],                    // its own FieldRoutes source now (per Isaac, Dec 1) — was Organic
   [/\bgbp\b|google business|google my business/, 'Organic'],   // Google Business Profile is Organic (per Isaac, Nov 30)
   [/^google\s*\|/, 'Organic'],                // 'Google | Office' = Google Reserve, organic (per Isaac, Nov 19)
-  [/click[- ]?to[- ]?buy/, 'Click-To-Buy'],    // the old online booker, before PestBooker
+  [/click[- ]?to[- ]?buy/, 'Organic'],    // the old online booker, before PestBooker — wrapped into Organic (per Isaac, Dec 17 2026)
   [/organic|direct traffic|social media|referral|ridd form|website|vip marketing|pest lead form/, 'Organic'],
 ];
 function ghlSourceMap() { const R = (typeof _adminRules === 'function') ? _adminRules() : null; return (R && R.ghlSourceMap) || {}; }

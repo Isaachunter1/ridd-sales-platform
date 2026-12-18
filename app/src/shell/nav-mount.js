@@ -209,6 +209,9 @@ function _compsSubTab(tabs) {
 // (they keep their own canView); Market is the whyridd.com link, opened in a new tab like before.
 const HOME_MODULE_IDS = ['dashp'];   // Commission Credit (ticketdata) is back on the top bar beside Home and Reporting (per Isaac, Dec 17 2026): it is an admin tool, not a rep tab
 const MARKET_URL = 'https://whyridd.com/market';
+// Market opens in a new tab; when the browser or the installed phone app blocks the new tab (window.open gives back nothing),
+// it opens in this one instead so the tap always goes somewhere (per Isaac, Dec 17 2026: Drew's Market tab did nothing).
+function openMarket() { let w = null; try { w = window.open(MARKET_URL, '_blank'); } catch (e) { w = null; } if (w) { try { w.opener = null; } catch (e) {} } else { location.href = MARKET_URL; } }
 function _marketInHome() { const e = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' }; return !!(e && e.url === 'https://whyridd.com'); }
 function _homeExtraTabs(tabs) {
   const mods = _visibleModules().filter(m => HOME_MODULE_IDS.includes(m.id)).sort((a, b) => HOME_MODULE_IDS.indexOf(a.id) - HOME_MODULE_IDS.indexOf(b.id)).map(m => [m.id, m.label || m.id]);
@@ -240,7 +243,7 @@ function insideSalesSubTabs() {
   const tabs = _homeOrder(_homeExtraTabs(_compsSubTab(insideSalesTabsFor(state.profile?.role))));
   // A one-tab bar is just noise — auditors land straight on Sales.
   if (tabs.length < 2) return null;
-  const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+  const go = (k) => { if (k === '__market') { openMarket(); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   // Desktop: static tab bar. Mobile: the tabs wrapped onto two cramped rows
   // and fought the Inside/D2D toggle for space — consolidated into ONE
   // dropdown that shows the current tab and jumps on select.
@@ -276,7 +279,7 @@ function d2dSalesSubTabs(mode) {
     .filter(([k]) => isAdminRole(state.profile?.role) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]))   // Settings → Permissions
     .filter(([k]) => !isOfficeOfficeRole(state.profile?.role) || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
   tabs.splice(0, tabs.length, ..._homeOrder(_homeExtraTabs(_compsSubTab(tabs))));
-  const go = (k) => { if (k === '__market') { window.open(MARKET_URL, '_blank', 'noopener'); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+  const go = (k) => { if (k === '__market') { openMarket(); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
     ...tabs.map(([k, label]) => {
       const active = state.view === k;
@@ -464,8 +467,9 @@ function openMySettingsModal() {
     el('div', { class: 'flex items-center gap-2' }, slackId, slackBtn));   // (how-to caption dropped per Isaac, Nov 7 — the input's placeholder + title carry it)
 
   // ── Change password — same policy + live checklist as the reset screen. ──
-  const pw1 = el('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
-  const pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
+  const pwCur = el('input', { type: 'password', placeholder: 'Current password', autocomplete: 'current-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });   // the old password comes first (per Isaac, Dec 17 2026)
+  const pw1 = el('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });
+  const pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });
   const policyList = el('div', { class: 'flex flex-col gap-1 text-[11px]' },
     ...PASSWORD_POLICY.map(r => el('div', { 'data-req': r.label, style: { color: 'var(--text-subtle)', transition: 'color .15s' } }, '○ ' + r.label)));
   pw1.addEventListener('input', () => {
@@ -483,11 +487,17 @@ function openMySettingsModal() {
     onclick: async (e) => {
       const btn = e.currentTarget;
       const missing = passwordPolicyErrors(pw1.value);
+      if (!DEMO && !pwCur.value) { toast('Enter your current password first', 'error'); return; }
       if (missing.length) { toast('Password needs: ' + missing.join(' · ').toLowerCase(), 'error'); return; }
       if (pw1.value !== pw2.value) { toast('Passwords don\'t match', 'error'); return; }
       if (DEMO) { toast('Demo mode — password would be updated in production', 'info'); return; }
       btn.disabled = true; btn.textContent = 'Updating…';
       try {
+        // The current password has to be right before anything changes (per Isaac, Dec 17 2026): the same sign-in the login screen uses, for this account only.
+        let mail = String((p && p.email) || ''); if (!mail) { try { const u = await supabase.auth.getUser(); mail = String((u && u.data && u.data.user && u.data.user.email) || ''); } catch (e1) { /* below */ } }
+        if (!mail) throw new Error('Could not confirm who you are \u2014 sign out and back in, then try again.');
+        const chk = await Promise.race([supabase.auth.signInWithPassword({ email: mail, password: pwCur.value }), new Promise((_, rej) => setTimeout(() => rej(new Error('Taking too long \u2014 close other tabs with the app open and try again.')), 12000))]);
+        if (chk.error) throw new Error('Current password is incorrect');
         // Same guard as the reset screen: the SDK's cross-tab auth lock can
         // stall updateUser silently (app open in another tab) — surface a
         // clear retry message instead of an eternal "Updating…".
@@ -497,7 +507,7 @@ function openMySettingsModal() {
             () => rej(new Error('Taking too long — close other tabs with the app open and try again.')), 12000)),
         ]);
         if (error) throw error;
-        pw1.value = ''; pw2.value = '';
+        pwCur.value = ''; pw1.value = ''; pw2.value = '';
         pw1.dispatchEvent(new Event('input'));
         toast('Password updated', 'success');
       } catch (err) {
@@ -511,7 +521,6 @@ function openMySettingsModal() {
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
     const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
     if (standalone) return null;
-    const phone = el('span', { style: { fontSize: '20px', lineHeight: '1' }, 'aria-hidden': 'true' }, '\ud83d\udcf1');
     const canPrompt = !!window._riddInstallEvt;
     const sub = canPrompt ? 'One tap \u2014 opens like a real app, no app store.'
       : isIOS ? 'Safari \u2192 Share \u2192 Add to Home Screen' : 'Chrome or Edge \u2192 \u22ee menu \u2192 Install app';
@@ -521,10 +530,7 @@ function openMySettingsModal() {
       onclick: async (e) => { const evt = window._riddInstallEvt; window._riddInstallEvt = null; e.currentTarget.disabled = true; try { evt.prompt(); } catch { /* dismissed */ } },
     }, 'Install') : null;
     return el('div', { class: 'rounded-xl px-3 py-2.5 flex items-center gap-2.5 flex-wrap', style: { flex: '1 1 0', minWidth: '0', background: 'rgba(223,100,58,.10)', border: '1px solid rgba(223,100,58,.35)' } },   // sits to the right of the photo (per Isaac, Dec 17 2026)
-      phone,
-      el('div', { class: 'flex-1', style: { minWidth: '0' } },
-        el('div', { class: 'text-[12px] font-bold' }, 'Get RIDD on your phone'),
-        el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, sub)),
+      el('div', { class: 'flex-1 text-[12px] font-bold', style: { minWidth: '0' }, title: sub }, 'Install RIDD Sales App on your phone'),   // no icon or description (per Isaac, Dec 17 2026); the how-to is the hover text
       btn);
   })();
   const card = el('div', { class: 'card w-full max-w-sm overflow-hidden flex flex-col' },
@@ -544,25 +550,32 @@ function openMySettingsModal() {
             onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo')),
         // The phone-install card rides to the right of the photo; no email shown (per Isaac, Dec 17 2026).
         installBanner),
-      el('div', { class: 'flex flex-col gap-2' },
-        secLabel('Time Zone'),
-        el('select', {
-          class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]',
-          style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-          onchange: (e) => { setUserTzPref(e.target.value); toast('Time zone updated', 'success'); scheduleBackgroundRemount(); },
-        }, ...USER_TZ_CHOICES.map(([v, label]) => el('option', { value: v, selected: userTzPref() === v }, label)))),   // (caption dropped per Isaac, Nov 7 — labels only)
+      // (Time zone option removed — per Isaac, Dec 17 2026: always automatic from the device's location.)
       // (Slack notifications are no longer a user option — per Isaac, Dec 17 2026: mandatory for reps, and admins decide who gets Slacks.)
       // Goals (per Isaac, Oct 16): anyone with a player card sets their own annual goal here.
-      (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, secLabel('Goals'), myGoalCard(true)) : null,
+      (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, myGoalCard(true)) : null,
       el('div', { class: 'flex flex-col gap-2' },
         secLabel('Change Password'),
-        pw1, pw2, policyList, pwBtn),
-      el('div', { class: 'pt-3 border-t flex' , style: { borderColor: 'var(--border)' } },
+        pwCur, pw1, pw2, policyList, pwBtn),
+      el('div', { class: 'pt-3 border-t flex items-center justify-between', style: { borderColor: 'var(--border)' } },
         el('button', {
           class: 'text-xs font-semibold transition hover:underline',
           style: { color: '#DC2626' },
           onclick: async () => { if (DEMO) { location.href = location.pathname; return; } await supabase.auth.signOut(); },
-        }, 'Sign out'))));
+        }, 'Sign out'),
+        // Forgot password (per Isaac, Dec 17 2026): sends the reset link to the account's own email, the same link the login screen sends.
+        el('button', { class: 'text-xs font-semibold transition hover:underline', style: { color: 'var(--text-muted)' },
+          onclick: async (e) => {
+            if (DEMO) { toast('Demo mode \u2014 a reset link would be emailed', 'info'); return; }
+            const b = e.currentTarget; b.disabled = true;
+            try {
+              let mail = String((p && p.email) || ''); if (!mail) { const u = await supabase.auth.getUser(); mail = String((u && u.data && u.data.user && u.data.user.email) || ''); }
+              if (!mail) throw new Error('No email on this account');
+              const { error } = await supabase.auth.resetPasswordForEmail(mail, { redirectTo: authEmailRedirectUrl() });
+              if (error) throw error;
+              toast('Reset link sent \u2014 check your email', 'success');
+            } catch (err) { toast(err.message || 'Could not send the link', 'error'); } finally { b.disabled = false; }
+          } }, 'Forgot password?'))));
   overlay.append(card);
   document.body.append(overlay);
 }
@@ -1237,7 +1250,7 @@ function _mountAppRender() {
       class: 'px-3 py-2.5 mb-1 border-b flex items-baseline gap-2',
       style: { borderColor: 'var(--border)' },
     },
-      el('div', { class: 'text-xl font-display leading-none', style: { color: 'var(--accent)', letterSpacing: '.02em' } }, CFG.COMPANY_NAME),
+      el('img', { class: 'ridd-menu-logo', src: 'ridd-logo.png', alt: CFG.COMPANY_NAME, style: { height: '22px', width: 'auto', display: 'block', alignSelf: 'center' } }),   // the real RIDD logo (per Isaac, Dec 17 2026), not the typed word
       // Tagline beside the wordmark, not under it (per Isaac).
       el('div', { class: 'text-[9px] tracking-[.22em] whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, CFG.COMPANY_TAGLINE),
     ),
@@ -1299,8 +1312,9 @@ function _mountAppRender() {
     document.head.appendChild(st); }
   const gridBtn = el('button', {
     class: 'icon-btn show hb-bare',
-    onclick: toggleNavMenu,
-    title: 'Menu',
+    // With one place to go (a Sales Rep sees only Home) the menu has nothing to offer, so the mark just takes you Home (per Isaac, Dec 17 2026).
+    onclick: navItems.length < 2 ? () => { if (navItems[0]) navGo(navItems[0][0]); } : toggleNavMenu,
+    title: navItems.length < 2 ? 'Home' : 'Menu',
   }, (() => { const m = riddSpiderMark(26);   // steady, in the palette's ink (var(--text): near-black on light, light on dark); the favicon keeps the orange
     try { m.querySelectorAll('path').forEach(p => p.setAttribute('fill', 'currentColor')); m.setAttribute('fill', 'currentColor'); m.style.color = 'var(--text)'; } catch (e) { /* keeps its own colour */ } return m; })());
 
@@ -1358,13 +1372,13 @@ function _mountAppRender() {
       // THE SHARED TOP BAR (per Isaac, Dec 15 2026 — whyridd.com's header): on a desktop the wordmark and the tabs as a
       // row of mono links, the open one in ink. A phone keeps the menu button and the page title (rm-phone).
       el('span', { class: 'rm-phone inline-flex' }, gridBtn),
-      navMenu,
+      navItems.length < 2 ? null : navMenu,
       el('button', { class: 'rm-desk items-center', title: 'Home', style: { background: 'transparent', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text)' }, onclick: () => { if (navItems[0]) navGo(navItems[0][0]); } }, riddmadeWordmark(124)),
       el('nav', { class: 'rm-desk rm-nav', style: { marginLeft: '14px' } }, ...navItems.flatMap(([k, label], i) => [i ? el('i', {}, '|') : null,
         // The link out to whyridd.com reads "Market" here and opens its Market page: the wordmark beside it already says RIDDMADE.
-        (k === '__whyridd' && _extLink.url === 'https://whyridd.com') ? el('button', { title: 'whyridd.com', onclick: () => window.open('https://whyridd.com/market', '_blank', 'noopener') }, 'Market')
+        (k === '__whyridd' && _extLink.url === 'https://whyridd.com') ? el('button', { title: 'whyridd.com', onclick: () => openMarket() }, 'Market')
           : el('button', { class: navActive(k) ? 'on' : '', onclick: () => navGo(k) }, label)]).filter(Boolean)),
-      el('h1', { class: 'hb-topbar-title font-display rm-phone' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
+      el('h1', { class: 'hb-topbar-title font-display rm-phone' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ ((t) => t === 'SALES' && !isAuditor && (isAdmin || isOfficeStaff || _isDev) ? 'HOME' : t)(TAB_TITLES[state.view]) ||   /* the main tab is Home for everyone who sees it as Home in the menu (per Isaac, Dec 17 2026); Sales Reps, techs and auditors keep SALES */ (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
     ),
     // (Top-bar customer search retired — the Sales tab has its own search row, per Isaac.)
     el('div', { class: 'flex-1' }),
@@ -1488,7 +1502,7 @@ function _mountAppRender() {
   // (the Pricing quote stuck to <main>'s top instead of the viewport).
   const main = el('main', { class: 'flex-1 overflow-x-clip- pt-[76px] px-4 sm:px-6' });
   // Level 2 of the RIDDMADE surface (no boxes; see the end of app.css) on the Sales tab and Competitions (per Isaac, Dec 15 2026).
-  if (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard' || state.view === 'nrla' || state.view === 'competitions' || state.view === 'reporting') main.setAttribute('data-skin', 'l2');   // Reporting wears Level 2 too (Dec 17 2026)
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard' || state.view === 'nrla' || state.view === 'competitions' || state.view === 'reporting' || state.view === 'indicators') main.setAttribute('data-skin', 'l2');   // 'indicators' = the Sales dashboard before it is mapped to the user's home view; without it the first paint on a refresh had no skin (RIDDMAS green, then black) — Dec 17 2026   // Reporting wears Level 2 too (Dec 17 2026)
   // Apple-feel: crossfade + rise ONLY when the view actually changes —
   // in-place re-renders (filters, toggles) stay instant and steady.
   const _viewChanged = state._lastAnimView !== state.view;
@@ -1644,7 +1658,7 @@ function _mountAppRender() {
     let node; try { node = _mod.render(ctx); } catch (e) { console.error('[ridd] module render failed', _mod.id, e); node = emptyCard((_mod.label || _mod.id) + ' failed to render — check the console.'); }
     if (!(node instanceof Node)) node = emptyCard('Module returned nothing.');
     if (_viewChanged) node.classList.add('fade-in');   // in-place re-renders don't fade (perf pass, Oct 13)
-    if (HOME_MODULE_IDS.includes(_mod.id)) { try { const _hb = _homeBarForModule(); if (_hb) contentWrap.append(_hb); } catch (e) { console.warn('[ridd] home bar skipped', e); } }
+    if (HOME_MODULE_IDS.includes(_mod.id)) { try { const _hb = _homeBarForModule(); if (_hb) { const _sp = (typeof reportingPinBar === 'function') ? reportingPinBar('subtabs', _hb) : _hb; _sp.style.marginTop = '-8px'; _sp.style.marginBottom = '20px'; _hb.classList.remove('mb-4'); contentWrap.append(_sp); } } catch (e) { console.warn('[ridd] home bar skipped', e); } }
     contentWrap.append(node);
     return;
   }

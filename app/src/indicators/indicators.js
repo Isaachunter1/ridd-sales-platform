@@ -234,13 +234,30 @@ function goalPlan(type, win, goal, actual) {
 // Me Revenue Pacer and add into the team's goal. Saves through set_my_goal / set_my_goal_window (own row only).
 function myGoalCard(compact) {
   if (typeof indShowMyCard !== 'function' || !indShowMyCard()) return null;
+  // Year picker (per Isaac, Dec 17 2026): look back at a past year's goal or set a future one. The current year is the same goal as ever;
+  // other years live in profiles.year_goals.by_year (set_my_year_goal, db/migrations/20261217b_my_year_goal.sql).
+  const cy = new Date().getFullYear(), host = el('div', { class: 'flex flex-col gap-2.5' });
+  const draw = () => {
+    const gy = Number(state._goalYear) || cy;
+    const sel = el('select', { 'aria-label': 'Goal year', class: 'rounded-lg border px-2.5 py-1 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: compact ? '34px' : '30px', boxSizing: 'border-box' },
+      onchange: (e) => { state._goalYear = Number(e.target.value) || cy; draw(); } },
+      ...[-3, -2, -1, 0, 1, 2, 3].map(d => el('option', { value: String(cy + d), selected: cy + d === gy }, String(cy + d) + (d === 0 ? ' (this year)' : ''))));
+    host.replaceChildren(el('div', { class: 'flex items-center ' + (compact ? 'justify-between' : 'gap-2') }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, compact ? 'Goals' : 'Year'), sel), _myGoalBuild(compact, gy));   // compact (My Settings): the year picker sits on the Goals title row
+  };
+  draw();
+  return compact ? host : el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), host);
+}
+function _myGoalBuild(compact, gy) {
   const p = state.profile || {};
-  const cur = Number(p.annual_revenue_goal) || 0;
-  const type = goalWorkType(p), win = goalWindow(p), y = new Date().getFullYear();
+  const cy = new Date().getFullYear(), isCur = gy === cy, yr = (p.year_goals && p.year_goals.by_year && p.year_goals.by_year[String(gy)]) || {};
+  const cur = isCur ? (Number(p.annual_revenue_goal) || 0) : (Number(yr.goal) || 0);
+  const okD = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && String(v).slice(0, 4) === String(gy);
+  const type = goalWorkType(p), y = gy;
+  const win = isCur ? goalWindow(p) : { start: okD(yr.start) ? new Date(yr.start + 'T00:00') : new Date(gy, 0, 1), end: okD(yr.end) ? new Date(yr.end + 'T00:00') : new Date(gy, 11, 31) };
   const isoOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const field = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const inp = el('input', { type: 'number', min: '0', step: '1000', value: cur > 0 ? String(Math.round(cur)) : '', placeholder: 'e.g. 250000',
-    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px', flex: compact ? '1 1 0' : undefined, minWidth: '0' } });
+    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px', flex: compact ? '1 1 0' : undefined, minWidth: '0', height: compact ? '34px' : undefined, boxSizing: 'border-box' } });
   const dS = el('input', { type: 'date', value: isoOf(win.start), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const dE = el('input', { type: 'date', value: isoOf(win.end), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const preview = el('div', { class: 'text-[11px] tabular-nums', style: { color: 'var(--text-muted)' } });
@@ -252,7 +269,7 @@ function myGoalCard(compact) {
   };
   [inp, dS, dE].forEach(x => { x.oninput = paint; x.onchange = paint; });
   paint();
-  const btn = el('button', { type: 'button', class: 'rounded-lg text-[11px] font-bold ' + (compact ? 'shrink-0 px-5' : 'px-3 py-1 self-start'), style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
+  const btn = el('button', { type: 'button', class: 'rounded-lg text-[11px] font-bold ' + (compact ? 'shrink-0 px-5' : 'px-3 py-1 self-start'), style: Object.assign({ background: 'var(--accent)', color: 'var(--accent-text)' }, compact ? { height: '34px', boxSizing: 'border-box' } : {}) }, 'Save');
   btn.onclick = async () => {
     const n = Math.max(0, Math.round(Number(inp.value) || 0));
     const s0 = dS.value || null, e0 = dE.value || null;
@@ -261,6 +278,17 @@ function myGoalCard(compact) {
     const full = s0 === y + '-01-01' && e0 === y + '-12-31';
     btn.disabled = true;
     try {
+      if (!isCur) {   // another year: kept under year_goals.by_year, the current year's goal and pacer are untouched
+        const clear = !n && !s0 && !e0;
+        if (!(typeof DEMO !== 'undefined' && DEMO)) {
+          const r = await supabase.rpc('set_my_year_goal', { p_year: gy, p_goal: n || null, p_start: s0 && !(s0 === gy + '-01-01' && e0 === gy + '-12-31') ? s0 : null, p_end: e0 && !(s0 === gy + '-01-01' && e0 === gy + '-12-31') ? e0 : null });
+          if (r.error) { if (/set_my_year_goal|function|schema cache/i.test(String(r.error.message))) { toast('Needs db/migrations/20261217b_my_year_goal.sql run in Supabase first', 'warn'); return; } throw r.error; }
+        }
+        const yg = Object.assign({}, state.profile.year_goals || {}), by = Object.assign({}, yg.by_year || {});
+        if (clear) delete by[String(gy)]; else by[String(gy)] = { goal: n || null, start: s0, end: e0 };
+        yg.by_year = by; state.profile.year_goals = yg; const me2 = (state.allProfiles || []).find(x => x.id === state.profile.id); if (me2) me2.year_goals = yg;
+        toast(gy + ' goal saved', 'success'); return;
+      }
       if (!(typeof DEMO !== 'undefined' && DEMO)) {
         const r1 = await supabase.rpc('set_my_goal', { goal: n }); if (r1.error) throw r1.error;
         const r2 = await supabase.rpc('set_my_goal_window', { p_start: full ? null : s0, p_end: full ? null : e0 });
@@ -285,7 +313,7 @@ function myGoalCard(compact) {
     // My Settings (compact): the dates are ordinary single-border fields like the goal and password boxes, label above
     // (per Isaac, Dec 17 2026: the box-in-a-box read wrong next to the other fields).
     compact ? el('div', { class: 'flex items-start gap-2' },
-      ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'rounded-lg border px-2.5 py-1 text-[12px] w-full'; d.style.cssText = 'border-color: var(--border-2); background: var(--card); color: var(--text); min-width: 0; width: 100%';
+      ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'rounded-lg border px-2.5 py-1 text-[12px] w-full'; d.style.cssText = 'border-color: var(--border-2); background: var(--card); color: var(--text); min-width: 0; width: 100%; height: 34px; box-sizing: border-box';
         return el('label', { class: 'flex flex-col gap-1 flex-1', style: { minWidth: '0' }, title: t }, lab(t), d); })) :
     el('div', { class: 'flex items-center gap-2' },
       ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'text-[12px] bg-transparent border-0 outline-none p-0 w-full'; d.style.cssText = 'color: var(--text); min-width: 0; width: 100%';
@@ -6552,8 +6580,8 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
   // Phone (per Isaac, Oct 16): title, the Subscriptions / Offices switch and the metric dropdown share ONE row —
   // the controls tighten up so they fit beside the title.
   if (narrow) {
-    if (opts.headerExtra && opts.headerExtra.querySelectorAll) opts.headerExtra.querySelectorAll('button').forEach(b => { b.style.fontSize = '10px'; b.style.padding = '4px 6px'; });
-    if (mobileSel) { mobileSel.style.fontSize = '10px'; mobileSel.style.padding = '3px 18px 3px 6px'; mobileSel.style.maxWidth = '92px'; }
+    if (opts.headerExtra && opts.headerExtra.querySelectorAll) opts.headerExtra.querySelectorAll('button').forEach(b => { b.style.fontSize = '10px'; b.style.padding = '4px 5px'; });   // a touch tighter so the metric box gets the room (per Isaac, Dec 17 2026)
+    if (mobileSel) { mobileSel.style.fontSize = '10px'; mobileSel.style.padding = '3px 20px 3px 6px'; mobileSel.style.width = 'auto'; mobileSel.style.minWidth = '112px'; mobileSel.style.flexShrink = '0'; }   // wide enough for "Total Revenue" (was capped at 92px and cut off)
   }
   return el('div', { class: 'card p-5' },
       el('div', { class: 'flex items-center justify-between mb-4 gap-2', style: narrow ? { flexWrap: 'nowrap' } : { flexWrap: 'wrap', gap: '12px' } },
@@ -12843,7 +12871,7 @@ function scorecardAutoMetric(profileId, metricId, periodKey) {
   const r = callAuditRollup(profileId, periodKey);
   if (!r || !r.n) return null;
   // From the Indicators months on, Call Audits is the call audit and the accuracy check together (see scorecardAuditBlend).
-  const v = metricId === 'audit' ? (scorecardUsesIndicators(periodKey) ? scorecardAuditBlend(r.call, r.accuracy) : r.call) : r.accuracy;
+  const v = metricId === 'audit' ? (scorecardUsesIndicators(periodKey) ? r.blend : r.call) : r.accuracy;
   return Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
 }
 // ── Indicators on the scorecard (per Isaac, Dec 9 2026) ─────────────────────────────────────────────────────────
@@ -12857,12 +12885,13 @@ function scorecardAutoMetric(profileId, metricId, periodKey) {
 //   · an indicator scores 100 at green, 75 at the red line, a straight line in between and below (red line value × 75);
 //     a 100%-only indicator therefore scores 100 at 100% and its percent × 0.75 short of it;
 //   · the Indicators score is the plain average of the indicators that have sales behind them;
-//   · inside Call Audits the call audit is 60% and the accuracy check 40% (the 30 / 20 they were worth apart).
+//   · inside Call Audits each audit is 80% call and 20% accuracy; an audit with no account to check (N/A) is scored on the call alone
+//     (per Isaac, Dec 17 2026 — it was a 60 / 40 split of the month's two averages, my assumption).
 // Starts with DECEMBER 2026's scorecard, the one reviewed in January 2027 (per Isaac, Dec 9 2026: "january 2027's review for
 // december works just so we can start the new year doing it the new way"). It was '2027-01' (Claude's assumption) until then.
 const SCORECARD_INDICATORS_FROM = '2026-12';
 const SCORECARD_INDICATOR_WEIGHTS = { close_pct: 0.35, audit: 0.30, indicators: 0.25, attendance: 0.10 };
-const SCORECARD_AUDIT_CALL_SHARE = 0.6;
+const SCORECARD_AUDIT_CALL_SHARE = 0.8;
 // Same lines as the TV board tiles (app/src/competitions/tv-board.js, band()): red under `red`, green at `green`
 // (strict: above it), yellow between.
 const SCORECARD_INDICATOR_BANDS = [
@@ -12874,6 +12903,37 @@ const SCORECARD_INDICATOR_BANDS = [
   { key: 'signedPct',  label: 'Signed agreement', red: 100, green: 100, unit: '%' },
   { key: 'autoPayPct', label: 'Auto Pay %',       red: 100, green: 100, unit: '%' },
 ];
+// Loyalty's Indicators (per Isaac, Dec 17 2026), all from RevHawk, scored by the same rule as Inside Sales (100 at green, 75 at the red line, a straight
+// line between). Green at the number he gave ("should be above"); yellow is the 10 points under it; under that is red. More indicators (renewal revenue
+// per month, saved ARR, repeat cancel rate) are still to come.
+const SCORECARD_LOYALTY_INDICATOR_BANDS = [
+  { key: 'inSave',   label: 'In-contract save %',     red: 60, green: 70, unit: '%' },
+  { key: 'outSave',  label: 'Out-of-contract save %', red: 30, green: 40, unit: '%' },
+  { key: 'savePct',  label: 'Save %',                 red: 50, green: 60, unit: '%' },
+  { key: 'ret90',    label: '90-day retention',       red: 70, green: 80, unit: '%' },
+];
+// 90-day retention of a month's scorecard = saves made three calendar months earlier (their 90 days have fully passed by the end of the month).
+const SCORECARD_RETENTION_LAG_MONTHS = 3;
+function scorecardLoyaltyStats(profileId, periodKey) {
+  const S = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null;
+  if (!S || !/^\d{4}-\d{2}$/.test(String(periodKey || ''))) return null;
+  const prof = (state.allProfiles || []).find(p => p.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+  if (!prof) return null;
+  const out = { inSave: null, outSave: null, savePct: null, ret90: null, saves: 0, cancels: 0 };
+  const sv = scorecardRevhawkSaveRate(profileId, periodKey);
+  if (sv) { out.savePct = sv.pct; out.saves = sv.saves; out.cancels = sv.cancels; }
+  // In / out of contract: the month's days, added up (saves ÷ (saves + cancels), in and out of contract on their own).
+  const days = S.days || {}, names = {}, mine = [];
+  for (const d of Object.keys(days)) if (d.slice(0, 7) === periodKey) for (const k of Object.keys(days[d] || {})) names[k] = days[d][k];
+  const key = typeof _crMatchKey === 'function' ? _crMatchKey(names, {}, prof.full_name) : null;
+  if (key) { let si = 0, so = 0, ci = 0, co = 0; for (const d of Object.keys(days)) if (d.slice(0, 7) === periodKey && days[d][key]) { const r = days[d][key]; si += Number(r.si) || 0; so += Number(r.so) || 0; ci += Number(r.ci) || 0; co += Number(r.co) || 0; }
+    if (si + ci > 0) out.inSave = Math.round(si / (si + ci) * 1000) / 10; if (so + co > 0) out.outSave = Math.round(so / (so + co) * 1000) / 10; }
+  // 90-day retention: the cohort saved SCORECARD_RETENTION_LAG_MONTHS earlier.
+  const y = Number(periodKey.slice(0, 4)), m = Number(periodKey.slice(5, 7)) - 1 - SCORECARD_RETENTION_LAG_MONTHS, cy = y + Math.floor(m / 12), cm = ((m % 12) + 12) % 12;
+  const cohort = cy + '-' + String(cm + 1).padStart(2, '0'), R = (S.retention || {})[cohort];
+  if (R) { const rk = typeof _crMatchKey === 'function' ? _crMatchKey(R, {}, prof.full_name) : null, hit = rk ? R[rk] : null; if (hit && hit.saved > 0) { out.ret90 = Math.round(hit.kept / hit.saved * 1000) / 10; out.ret90Of = hit.saved; out.ret90Cohort = cohort; } }
+  return out;
+}
 function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String(periodKey || '')) && String(periodKey) >= SCORECARD_INDICATORS_FROM; }
 // The template a given month is scored with. Before SCORECARD_INDICATORS_FROM, and for Loyalty, it is the template
 // as it stands. From then on, for Inside Sales (the template with Close %): Accuracy becomes Indicators and the
@@ -12881,6 +12941,14 @@ function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String
 function scorecardTplFor(tpl, periodKey) {
   if (!tpl || !Array.isArray(tpl.metrics) || !scorecardUsesIndicators(periodKey)) return tpl;
   const has = (id) => tpl.metrics.some(m => m && m.id === id);
+  // Loyalty (per Isaac, Dec 17 2026: accuracy is folded into each call audit, and Indicators take its place, same as Inside Sales): the same
+  // 35 / 30 / 25 / 10 split. Loyalty's indicators and their benchmarks are not set yet (Isaac is still choosing them), so the section shows but is
+  // calculated from RevHawk (scorecardLoyaltyStats); a typed score still wins.
+  if (has('save_pct') && has('accuracy') && !has('indicators')) {
+    const W = SCORECARD_INDICATOR_WEIGHTS;
+    return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
+      : m.id === 'audit' ? { ...m, weight: W.audit } : m.id === 'attendance' ? { ...m, weight: W.attendance } : m) };
+  }
   if (!has('close_pct') || !has('accuracy') || has('indicators')) return tpl;
   const W = SCORECARD_INDICATOR_WEIGHTS;
   return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
@@ -12890,6 +12958,14 @@ function scorecardAuditBlend(call, acc) {
   const c = Number.isFinite(call) ? call : null, a = Number.isFinite(acc) ? acc : null;
   if (c == null) return a; if (a == null) return c;
   return c * SCORECARD_AUDIT_CALL_SHARE + a * (1 - SCORECARD_AUDIT_CALL_SHARE);
+}
+// One audit's score from its two grades (per Isaac, Dec 17 2026): 80% call + 20% accuracy; no account to check (accuracy N/A)
+// means the call score alone is the whole audit. An accuracy-only row has no call and is not an audit on its own.
+function scorecardAuditRowScore(a) {
+  const c = a && a.call_score != null && Number.isFinite(Number(a.call_score)) ? Number(a.call_score) : null;
+  const ac = a && a.accuracy_score != null && Number.isFinite(Number(a.accuracy_score)) ? Number(a.accuracy_score) : null;
+  if (c == null) return null;
+  return ac == null ? c : c * SCORECARD_AUDIT_CALL_SHARE + ac * (1 - SCORECARD_AUDIT_CALL_SHARE);
 }
 function scorecardIndicatorTone(b, v) {
   if (v == null || !Number.isFinite(v)) return '';
@@ -12903,8 +12979,8 @@ function scorecardIndicatorPoints(b, v) {
   return b.red > 0 ? Math.max(0, v / b.red * 75) : 0;
 }
 // stats: { avgInitial, avgMonthly, acv, multiPct, recMix, signedPct, autoPayPct } (null = no sales behind it).
-function scorecardIndicatorScore(stats) {
-  const items = SCORECARD_INDICATOR_BANDS.map(b => { const raw = stats ? stats[b.key] : null, v = raw == null ? null : Number(raw);
+function scorecardIndicatorScore(stats, bands) {
+  const items = (bands || SCORECARD_INDICATOR_BANDS).map(b => { const raw = stats ? stats[b.key] : null, v = raw == null ? null : Number(raw);
     const pts = scorecardIndicatorPoints(b, v);
     return { ...b, value: Number.isFinite(v) ? v : null, tone: scorecardIndicatorTone(b, v), score: pts == null ? null : Math.round(pts * 10) / 10 }; });
   const have = items.filter(x => x.score != null);
@@ -12975,6 +13051,9 @@ function scorecardIndicatorStats(profileId, periodKey) {
 // The month's indicators for a rep, scored: { items, score, n, loaded }. null score = nothing to score yet.
 function scorecardIndicators(profileId, periodKey) {
   if (!scorecardUsesIndicators(periodKey)) return null;
+  // Loyalty: no indicators or benchmarks defined yet, so nothing is worked out (never the Inside Sales new-sale numbers).
+  try { const pr = (state.allProfiles || []).find(q => q.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+    if (pr && scorecardDeptOf(pr) === 'loyalty') { const L = scorecardLoyaltyStats(profileId, periodKey), sc = scorecardIndicatorScore(L, SCORECARD_LOYALTY_INDICATOR_BANDS); return { ...sc, n: L ? L.saves + L.cancels : 0, loaded: !!L, loyalty: true, loyaltyStats: L, counts: null, renewal: null }; } } catch (e) { /* inside sales path */ }
   let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
   const sc = scorecardIndicatorScore(st && st.n ? st : null);
   return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null, renewal: st ? st.renewal : null };
@@ -13259,7 +13338,9 @@ function callAuditRollup(profileId, period) {
   const calls = list.filter(a => a.call_score != null).map(a => Number(a.call_score)).filter(Number.isFinite);
   const accs  = list.filter(a => a.accuracy_score != null).map(a => Number(a.accuracy_score)).filter(Number.isFinite);
   const avg = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), flags: list.filter(a => a.flagged).length };
+  // From the Indicators months on each audit is scored on its own (80% call + 20% accuracy, or the call alone when there is no account) and the month is their average.
+  const blends = list.map(a => typeof scorecardAuditRowScore === 'function' ? scorecardAuditRowScore(a) : null).filter(v => v != null && Number.isFinite(v));
+  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), blend: avg(blends), flags: list.filter(a => a.flagged).length };
 }
 
 // ── Scorecards cloud persistence (per Isaac: make the swap permanent) ──
@@ -13521,7 +13602,10 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
     if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...callAuditSections(dept, 'call', meta.call_type).map(sec => secBlock(sec, 'call'))));
     if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
       el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
-      el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
+      (typeof scorecardUsesIndicators === 'function' && scorecardUsesIndicators(period))
+        ? el('div', {}, el('div', { class: 'font-bold' }, 'Grade the account too (accuracy, 20% of this audit)'),
+            el('div', { class: 'text-[10px] text-muted-' }, 'No account to check? Leave it unticked \u2014 accuracy is N/A and the call is scored on its own.'))
+        : el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
         el('div', { class: 'text-[10px] text-muted-' }, 'Grade the account below and this call counts as one of the five accuracy checks too.'))));
     if (!onlyCall || alsoAcc) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {

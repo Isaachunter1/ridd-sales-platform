@@ -442,13 +442,14 @@ function reportingGeographic() {
     el('div', { class: 'p-4 border-b flex items-start justify-between gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' },
         el('div', { class: 'flex items-baseline gap-2 flex-wrap' },
-          el('h2', { class: 'text-lg font-bold' }, breakdown.title),
+          el('h3', { class: 'card-h' }, breakdown.title),
           el('span', { class: 'text-[11px] font-semibold tabular-nums', style: { color: 'var(--accent)' }, title: 'Distinct ' + breakdown.nounPlural + ' with at least one recurring subscription' },
             sortedItems.length.toLocaleString() + ' distinct ' + breakdown.nounPlural)),
       ),
       el('div', { class: 'flex items-center gap-2 shrink-0' },
         bOfficeSel,
-        el('button', {
+        // The full ZIP workbook export is gone (per Isaac, Dec 17 2026: "keep the zips only but get rid of the other export"); counties keep the CSV.
+        breakdown.labelKey !== 'county' ? null : el('button', {
           class: 'shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95',
           style: { background: 'var(--accent)', color: 'var(--accent-text)' },
           // ZIPs export as a workbook — ALL plus a tab per office, 5+ active customers in one block of columns and the
@@ -551,6 +552,45 @@ function reportingGeographic() {
     ),
   );
 
+  // ── Best ZIP opportunities by office (per Isaac, Dec 17 2026) ─────────────
+  // "By office, where are our best opportunities at a zip code level to perform well based on our data". We hold no household or
+  // market-size data, so this ranks the ZIPs where RIDD ALREADY performs best and has a real base: inside each office, every ZIP with
+  // 10+ subs and 5+ active is scored by its percentile among that office's ZIPs: retention 30%, active subs (density) 25%,
+  // LTV per customer 20%, ACV 15%, 2yr+ share 10%. Same rows the breakdown above shows (so the office picker and state drill apply).
+  const oppTable = (breakdown.labelKey === 'zip') ? (() => { try {
+    const W = [['ret', 0.30], ['act', 0.25], ['ltv', 0.20], ['acv', 0.15], ['two', 0.10]];
+    const pool = breakdown.items.filter(z => z.office && z.attritionEligible && z.active >= 5);
+    const byOff = new Map(); for (const z of pool) { if (!byOff.has(z.office)) byOff.set(z.office, []); byOff.get(z.office).push(z); }
+    const val = { ret: z => 1 - z.cancelRate, act: z => z.active, ltv: z => z.ltv, acv: z => z.avgContract, two: z => z.twoYrPct };
+    const groups = [...byOff.entries()].map(([office, zs]) => {
+      const pct = {}; for (const [k] of W) { const sorted = zs.map(val[k]).sort((a, b) => a - b); pct[k] = (z) => { if (sorted.length < 2) return 0.5; const v = val[k](z); let lo = 0; while (lo < sorted.length && sorted[lo] < v) lo++; let hi = lo; while (hi < sorted.length && sorted[hi] === v) hi++; return ((lo + hi - 1) / 2) / (sorted.length - 1); }; }
+      const scored = zs.map(z => ({ z, score: Math.round(W.reduce((t, [k, w]) => t + w * pct[k](z), 0) * 100) })).sort((a, b) => b.score - a.score || b.z.arv - a.z.arv);
+      return { office, scored, arv: zs.reduce((t, z) => t + z.arv, 0) };
+    }).sort((a, b) => b.arv - a.arv);
+    if (!groups.length) return null;
+    const open = state._geoOppOpen || (state._geoOppOpen = {});
+    const TOP = 5, th = (t, tip) => el('th', { class: 'px-3 py-2 font-semibold text-left whitespace-nowrap', title: tip || '', style: { background: 'var(--card-2)' } }, t);
+    const rowsOf = (g) => (open[g.office] ? g.scored : g.scored.slice(0, TOP)).map((x, i) => { const z = x.z;
+      return el('tr', { class: 'border-t cursor-pointer hover:brightness-95 transition tabular-nums', 'data-geo-opp': z.zip, style: { borderColor: 'var(--border)' }, title: 'Open this ZIP: how it compares and its customers',
+        onclick: () => { if (z.state) { state.reportingMapLevel = 'state'; state.reportingMapState = z.state; } breakdown.applyHighlight(z); mountApp(); openReportingAreaStatsModal({ area: z, kind: 'ZIP', peers: breakdown.items }); } },
+        el('td', { class: 'px-3 py-2 text-muted-' }, String(i + 1)), el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap' }, z.zip), el('td', { class: 'px-3 py-2' }, z.state || '\u2014'),
+        el('td', { class: 'px-3 py-2' }, z.active.toLocaleString()), el('td', { class: 'px-3 py-2' }, '$' + Math.round(z.avgContract).toLocaleString()), el('td', { class: 'px-3 py-2' }, '$' + Math.round(z.arv).toLocaleString()),
+        el('td', { class: 'px-3 py-2' }, ((isRetention ? 1 - z.cancelRate : z.cancelRate) * 100).toFixed(1) + '%'), el('td', { class: 'px-3 py-2' }, z.ltv ? '$' + Math.round(z.ltv).toLocaleString() : '\u2014'),
+        el('td', { class: 'px-3 py-2' }, Math.round(z.twoYrPct * 100) + '%'),
+        el('td', { class: 'px-3 py-2', style: { minWidth: '120px' } }, el('div', { class: 'flex items-center gap-2' }, el('div', { style: { flex: '1', height: '8px', background: 'var(--card-2)', borderRadius: '999px', overflow: 'hidden' } }, el('div', { style: { width: x.score + '%', height: '100%', background: 'var(--accent)' } })), el('span', { class: 'font-black', style: { minWidth: '24px' } }, String(x.score)))));
+    });
+    const body = groups.flatMap(g => [
+      el('tr', { 'data-geo-opp-office': g.office }, el('td', { colspan: '10', class: 'px-3 py-2 text-[11px] font-black uppercase tracking-wider', style: { background: 'var(--card-2)', borderTop: '2px solid var(--text)' } }, _mktgTC(g.office), el('span', { class: 'font-normal normal-case tracking-normal ml-2', style: { color: 'var(--text-muted)' } }, g.scored.length.toLocaleString() + ' ZIPs scored \u00b7 $' + Math.round(g.arv).toLocaleString() + ' active ARR in them'))),
+      ...rowsOf(g),
+      g.scored.length > TOP ? el('tr', {}, el('td', { colspan: '10', class: 'px-3 py-1.5' }, el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)', textUnderlineOffset: '2px' }, onclick: () => { open[g.office] = !open[g.office]; mountApp(); } }, open[g.office] ? 'Show top ' + TOP : 'Show all ' + g.scored.length))) : null]);
+    return el('div', { class: 'card overflow-hidden' },
+      el('div', { class: 'p-4 border-b', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'card-h' }, 'Best ZIP opportunities by office'),
+        el('div', { class: 'text-[11px] mt-1', style: { color: 'var(--text-muted)' } }, 'Where each office already does best, and has enough accounts to count: ZIPs with 10+ subscriptions and 5+ active, ranked within their office. Score (0\u2013100) = retention 30%, active accounts 25%, LTV per customer 20%, ACV 15%, 2yr+ share 10%. This shows where the data says we win; it does not measure untapped households.')),
+      el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '620px' } }, el('table', { class: 'w-full text-xs' },
+        el('thead', { class: 'text-[10px] uppercase tracking-wider sticky top-0', style: { color: 'var(--text-muted)', zIndex: 2 } }, el('tr', {}, th('#'), th('ZIP'), th('State'), th('Active', 'Active subscriptions in the ZIP'), th('ACV', 'Average contract value per subscription'), th('Active ARR'), th(isRetention ? 'Retention %' : 'Attrition %'), th('LTV / Cust', 'Realized recurring revenue per customer'), th('2yr+ %', 'Share of subscriptions that lasted 24+ months'), th('Score', 'Percentile score inside the office, 0 to 100'))),
+        el('tbody', {}, ...body))));
+  } catch (e) { console.warn('[geo] opportunity table skipped:', e && e.message); return null; } })() : null;
+
   // ── State-by-state summary (country level only) ─────────────────────
   // Answers "how does THIS branch do in NC vs SC?" — set the office filter
   // and each row is that branch's book within one state. Attrition/retention
@@ -577,7 +617,7 @@ function reportingGeographic() {
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'p-4 border-b flex items-start gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
         el('div', { class: 'flex-1 min-w-0' },
-          el('h2', { class: 'text-lg font-bold' }, summaryBy === 'state' ? 'State breakdown' : 'Office breakdown')),
+          el('h3', { class: 'card-h' }, summaryBy === 'state' ? 'State breakdown' : 'Office breakdown')),
         byToggle),
       el('div', { style: { overflow: 'auto', maxHeight: '70vh' } },
         _geoStickTotal(el('table', { class: 'w-full text-xs' },
@@ -698,6 +738,7 @@ function reportingGeographic() {
     el('div', { class: 'card overflow-hidden' }, metricToggle, svcLegend, mapEl),
     stateSummaryTable,
     breakdownTable,
+    oppTable,
   );
 }
 
