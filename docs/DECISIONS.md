@@ -4916,3 +4916,7 @@ Isaac: the tab row on other tabs sat on a different line than the Dashboard's; m
 ## 2026-12-18 — Rep type picker only where the page is the same for every rep type
 Isaac: the Rep type dropdown and default star belong on the Dashboard, and can stay on Commissions and Competitions; drop it from tabs that are not visible to every rep type.
 - The picker is drawn only on the Dashboards, Commissions and Competitions. Scorecards, Calendar, Wallet, Renewals and Proactive Outreach no longer show it. Display only; the saved default rep type is unchanged.
+
+## 2026-12-18 — RIDDMAS settings: year picker no longer clipped; reset button removed
+Isaac: the year was cut off in the RIDDMAS day-targets editor; drop the "Reset to the original" button.
+- Year dropdown uses the standard control box (wider, same height as the other pickers). The reset button is removed; targets are edited in place as before. No targets or amounts changed.

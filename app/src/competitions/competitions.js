@@ -1245,11 +1245,10 @@ function riddmasDaysEditor() {
     style: (L ? 'loy' : 'is') === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._rmEditDept = k; mountApp(); } }, l)));
   return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-riddmas-editor': L ? 'loy' : 'is' },
     el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('div', { class: 'text-sm font-bold' }, 'RIDDMAS \u00b7 day targets'), tog,
-      el('select', { 'data-rm-year': String(Y), 'aria-label': 'Year', class: 'rounded border px-2 text-[12px] font-bold', style: { height: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._rmEditYear = Number(e.target.value); mountApp(); } },
+      el('select', { 'data-rm-year': String(Y), 'aria-label': 'Year', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { minWidth: '84px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._rmEditYear = Number(e.target.value); mountApp(); } },
         ...years.map(y => { const o = el('option', { value: String(y) }, String(y)); if (y === Y) o.selected = true; return o; })),
       el('span', { class: 'flex-1' }),
-      edited ? el('button', { 'data-rm-reset': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put all ten ' + (L ? 'Loyalty' : 'Inside Sales') + ' days for ' + Y + ' back to ' + (prevY ? 'the ' + prevY + ' targets' : 'the original card') + '?')) return;
-        if (state._compExtras[YKEY]) { state._compExtras[YKEY] = Object.assign({}, state._compExtras[YKEY]); delete state._compExtras[YKEY][Y]; } if (!prevY) delete state._compExtras[KEY]; push('reset'); } }, prevY ? 'Reset to ' + prevY : 'Reset to the original') : null),
+      null),
     el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '1020px' } },
       el('div', { class: 'grid items-center pb-2', style: { gridTemplateColumns: cols, columnGap: '12px' } }, hd('Day'), hd('Shown as'), hd('Counts'), hd('Need'), hd('Detail'), hd('Renewals'), hd('RIDDCOIN')),
       ...cfg.map((d, i) => el('div', { class: 'grid items-center border-t', style: { gridTemplateColumns: cols, columnGap: '12px', padding: '7px 0', borderColor: 'var(--border)' } },
