@@ -4982,3 +4982,9 @@ Per Isaac:
 - The "Next 7 days" column is now "7 day forecast" and sits left of Market; both stay pinned when the months scroll.
 - The Offer price box is removed from the header; the saved offer price ($39 by default) is unchanged and still feeds every offer. The regular prices stay. The Reset button is replaced by a Regular | Promotion toggle. Promotion lists what is running now (the promotion in each market's current period) with its regular value, the offer price, the dollars off and the percent off, and the lowest offer price. Nothing is written by the toggle. The Reset-to-built-in-calendar button is gone with it.
 - UI only, `app/src/integrations/marketing-calendar.js`. No commission, attribution or data changes.
+
+## 2026-12-18 — Content Calendar: promotion side of the price toggle
+Per Isaac: the Promotion side is laid out like the Regular side — one box per service (Pest, Rodent, Mole, Mosquito, Termite) — but holds the promotion price, and under each box shows the dollars off and percent off against that service's regular price (blank when no regular price is set or the promotion is not lower). The running-promotions summary from the earlier version is removed.
+- Promotion prices are saved with the year as `promoPrice` (per service). A promotion's first-service price is the promotion price of its lead service (Pest for "pest + free X" offers, the named service for "X only"); a service with no promotion price falls back to the saved offer price ($39), so nothing changes until a price is typed. Empty box = fall back.
+- Offer lines, headlines, primary text and concepts all read the same price, so changing Pest's promotion price updates them. Per-promotion price overrides, where they exist, still win.
+- UI and saved-calendar field only, `app/src/integrations/marketing-calendar.js`. No commission, attribution or data changes.

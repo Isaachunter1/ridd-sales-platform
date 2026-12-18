@@ -96,6 +96,8 @@ function _mccNorm(C) {
     reg[x[0]] = src == null ? null : (Number(src) > 0 ? Number(src) : 0); });
   return {
     price: Number(C.price) >= 0 && C.price != null ? Number(C.price) : D.price, regular: reg.pest || 0, reg,
+    // The promotion price of each service (per Isaac, Dec 18 2026). Empty = the offer price above stands in for it.
+    promoPrice: (() => { const o = {}; MCC_SERVICES.forEach(x => { const src = C.promoPrice && typeof C.promoPrice === 'object' ? C.promoPrice[x[0]] : null, v = Number(src); o[x[0]] = src != null && src !== '' && v >= 0 ? v : null; }); return o; })(),
     // Promotions built from a service and a shape; they stay in the calendar's dropdowns until deleted.
     built: (Array.isArray(C.built) ? C.built : []).map(String).filter((v, i, a) => mccSpec(v) && a.indexOf(v) === i),
     markets: (Array.isArray(C.markets) ? C.markets : D.markets).filter(m => m).map(m => ({ n: String(m.n || ''),
@@ -241,7 +243,7 @@ function mccDealFields(C, cid, code, draft) {
   const own = ((C && C.deals) || {})[cid] || {}, d = draft || {};
   const pick = (k) => d[k] != null ? d[k] : own[k] != null ? own[k] : null;
   const num = (v, dflt) => { const s = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); return s === '' || !(Number(s) >= 0) ? dflt : Number(s); };
-  const dflt = { price: Number(C && C.price) || 0, reg: sp ? Math.max(0, Number(((C && C.reg) || {})[sp.lead]) || 0) : 0, reason: sp && sp.type === 'free' ? T.reason : '', goal: T.goal,
+  const dflt = { price: (sp && C && C.promoPrice && C.promoPrice[sp.lead] != null && Number(C.promoPrice[sp.lead]) >= 0 ? Number(C.promoPrice[sp.lead]) : Number(C && C.price) || 0), reg: sp ? Math.max(0, Number(((C && C.reg) || {})[sp.lead]) || 0) : 0, reason: sp && sp.type === 'free' ? T.reason : '', goal: T.goal,
     h0: T.hooks[0] || '', h1: T.hooks[1] || '', h2: T.hooks[2] || '', problem: T.problem };
   const txt = (k) => { const v = pick(k); return String(v == null ? dflt[k] : v); };
   return { price: num(pick('price'), dflt.price), reg: num(pick('reg'), dflt.reg), reason: txt('reason'), goal: txt('goal'), hooks: [txt('h0'), txt('h1'), txt('h2')], problem: txt('problem'), dflt };
@@ -512,17 +514,13 @@ function mktgCalendarView() {
   const priceMode = state._mccPriceMode === 'promo' ? 'promo' : 'regular';
   // What is running now: the distinct promotions in the current period across the markets, each with the regular value of
   // what the customer gets, the offer price and the discount against the regular plans.
-  const promoStrip = (() => { const seen = new Map();
-    if (nowP >= 0) C.markets.forEach(m => { const code = ({ PR: 'rodent', PM: 'mosquito', P: 'pest', PT: 'termite' })[m.f[nowP]]; if (code) seen.set(code, (seen.get(code) || 0) + 1); });
-    const items = [...seen.keys()].map(code => { const sp = mccSpec(code); if (!sp) return null; const L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null, f = mccDealFields(C, 'now:' + code, code), V = mccDealValue(C, code, f);
-      return { code, label: L.name + (S ? ' + ' + S.name : ''), V, offer: f.price, off: V > f.price ? Math.round((1 - f.price / V) * 100) : null }; }).filter(Boolean);
-    const low = items.length ? Math.min(...items.map(x => x.offer)) : null;
-    return el('span', { class: 'inline-flex items-center gap-x-4 gap-y-1 flex-wrap', 'data-mcc-promostrip': '1' },
-      el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, 'Lowest offer ', el('b', { style: { color: 'var(--text)' } }, low == null ? '\u2014' : _mccUsd(low))),
-      ...items.map(x => el('span', { class: 'inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap', 'data-mcc-promodisc': x.code },
-        el('b', {}, x.label), el('span', { style: muted }, x.V > 0 ? 'regular ' + _mccUsd(x.V) : 'regular price not set'), el('span', { style: muted }, '\u2192'), el('b', {}, _mccUsd(x.offer)),
-        x.off != null ? el('span', { class: 'font-bold', style: { color: 'var(--accent)' } }, _mccUsd(x.V - x.offer) + ' off \u00b7 ' + x.off + '%') : null)),
-      items.length ? null : el('span', { class: 'text-[11px]', style: subtle }, 'No promotion is running now.')); })();
+  const promoStrip = (() => { const eff = (x) => { const v = (C.promoPrice || {})[x[0]]; return v != null && v >= 0 ? v : (Number(C.price) || 0); };
+    return el('span', { class: 'inline-flex items-start gap-x-2 gap-y-1 flex-wrap', 'data-mcc-promos-price': '1' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: Object.assign({ paddingTop: '7px' }, muted) }, 'Promotion price'),
+      ...MCC_SERVICES.map(x => { const reg = Number(C.reg[x[0]]) || 0, pr = eff(x), off = reg > 0 && pr < reg ? reg - pr : 0;
+        return el('span', { class: 'inline-flex flex-col items-end', 'data-mcc-promo-svc': x[0], style: { gap: '2px' } },
+          el('label', { class: 'inline-flex items-center gap-1' }, el('span', { class: 'text-[10px] font-semibold whitespace-nowrap', style: muted }, x[1]),
+            money('promo_' + x[0], _mccUsd(pr), (v) => edit(n => { n.promoPrice = Object.assign({}, n.promoPrice); n.promoPrice[x[0]] = v; }), 'What the first ' + x[2] + ' costs on a promotion. Empty uses the offer price.', '\u2014', 54)),
+          el('span', { class: 'text-[10px] font-bold whitespace-nowrap', 'data-mcc-disc': x[0], style: { color: off ? 'var(--accent)' : 'transparent' } }, off ? _mccUsd(off) + ' off \u00b7 ' + Math.round(off / reg * 100) + '%' : '\u00a0')); })); })();
   const priceBox = (label, node) => el('label', { class: 'inline-flex items-center gap-1.5' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, label), node);
   const head = el('div', { class: 'card p-4 flex flex-col gap-3' },
     el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Content Calendar · ' + year),
