@@ -980,15 +980,15 @@ function _mktgYearBar(sub) {
   // across a phone, so "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. One full-width
   // dropdown there, like the other tab bars on a phone.
   let _mPhone = false; try { _mPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _mPhone = false; }
-  return el('div', { class: 'card p-3 flex items-center gap-2 flex-wrap mktg-bar' },
+  return el('div', { class: 'flex items-center gap-2 flex-wrap mktg-bar border-b pb-1', style: { borderColor: 'var(--border)' } },
     _mPhone ? el('select', { 'data-mktg-tabs': 'phone', 'aria-label': 'Marketing section', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer',
       style: { flex: '1 1 100%', width: '100%', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
       onchange: (e) => { state._mktSub = e.target.value; state._mktProvView = 'cac'; mountApp(); } },
       ...SUBS.map(([v, l]) => el('option', { value: v, selected: sub === v && !_recon }, l))) :
-    el('div', { class: 'inline-flex rounded-lg border overflow-hidden mktg-bar-tabs', style: { borderColor: 'var(--border-2)' } },
+    el('div', { class: 'flex items-center gap-1 flex-wrap mktg-bar-tabs', 'data-comp-tabs': '1' },
       ...SUBS.map(([v, l]) => el('button', {
-        class: 'px-2.5 py-1 text-[11px] font-semibold transition',
-        style: (v === 'recon' ? _recon : (sub === v && !_recon)) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
+        class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
+        style: (v === 'recon' ? _recon : (sub === v && !_recon)) ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
         onclick: () => { if (v === 'recon') { state._mktSub = 'providers'; state._mktProvView = 'recon'; } else { state._mktSub = v; state._mktProvView = 'cac'; } mountApp(); },
       }, l))),
     // Metrics (per Isaac, Nov 16): its month picker, compare dropdown and the owner's drag hint ride here, right-aligned; the other tabs keep the year.

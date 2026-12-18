@@ -4898,3 +4898,8 @@ Isaac: drop the Channel metrics table; the only thing needed from Returns is cos
 - Channel metrics card no longer rendered on the Media Plan page (`mkpChannelMetricsCard` left in code, unused).
 - "Returns" (tiles, Budget, Lead→Booked, Jobs, Cost/job, New revenue, ROAS, By month) replaced by "Cost per lead · year": Channel, Cost / lead, Leads, All-channels blended row. Phone shows the same as a list.
 - Automation unchanged: a channel with no typed cost uses the last 12 closed months of actual cost per lead (QuickBooks spend ÷ Pest AI leads); a typed cost overrides it (saved `cpl` still feeds the plan calc). Actuals-mode card ("What the spend bought") untouched. No commission or historical figures changed.
+
+## 2026-12-18 — Reporting tabs: sub-tab bars match Competitions; Auditing moved after Collections
+Isaac: Marketing's sub tabs (Dashboard, Media Plan, ...) and Auditing's (Audits, Account Integrity) should look like the other sub tabs (mono text, accent underline on the active one).
+- Both bars now use the same underline tab style as the Competitions rep-type tabs (`data-comp-tabs`); the phone dropdown and the year / month controls are unchanged.
+- Reporting tab order is now Overview · Marketing · Retention · Geographic · P&L · Collections · Auditing. Display only; no data or permission changes.
