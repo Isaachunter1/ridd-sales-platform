@@ -4876,3 +4876,7 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Media calendar: plans with no offices show the Offices prompt (Isaac)
 - The office split (channel rows opening to offices, Media by office table) only exists once a plan has offices, and the prompt that adds them was hidden, so a plan without offices showed nothing. The prompt (Start from the agency's office plan / Add office) now shows under the Media calendar when the plan has no offices and the person can edit.
+
+## 2026-12-17 — Media calendar: channel up/down arrows removed (Isaac)
+- The ▲▼ arrows beside each channel are gone; the lines always list lowest cost per job first (channels with no record last, by size), the default. A manual order saved earlier is ignored.
+- "Pick a channel…" stays: its list is the FieldRoutes sources (visible, active, not renewals) that the sync writes to the app's `sources` table every 5 minutes, so a source added in FieldRoutes shows once the sync has it and the page has been reloaded. Not changed: auto-adding every active source as a 0% row (would add dozens of rows to every plan; left for Isaac to decide).

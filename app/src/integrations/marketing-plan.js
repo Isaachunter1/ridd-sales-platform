@@ -977,15 +977,10 @@ function mktgPlanView() {
   // however id like"). Until an arrow is used the lines are listed lowest cost per job first, numbered by that rank. The
   // first arrow keeps the order on screen and moves the one line; from then on the order is the plan's own (mix order,
   // with Google Local Services at lsaPos) and the rank numbers are gone.
-  const _manual = P.manual === true;
+  const _manual = false;   // always lowest cost per job first (the arrows that set a manual order are gone, Dec 17 2026)
   const _entries = [{ key: 'lsa', w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: P.lsaOff === true ? [] : cgroup(canEdit && !actMode ? nameX('Google Local Services', () => edit(n2 => { n2.lsaOff = true; })) : 'Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true, plain: 'Google Local Services', tip: 'Google Local Services' }) }, ...chanRows].filter(x => x.rows.length);
   const _ordered = _manual ? (() => { const ch = _entries.filter(x => x.key !== 'lsa'), l = _entries.find(x => x.key === 'lsa'); if (!l) return ch; const at = Math.max(0, Math.min(ch.length, Number(P.lsaPos) >= 0 ? Number(P.lsaPos) : 0)); return [...ch.slice(0, at), l, ...ch.slice(at)]; })()
     : _entries.slice().sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
-  const _move = (i, dir) => { const keys = _ordered.map(x => x.key), k = i + dir; if (k < 0 || k >= keys.length) return; const t = keys[i]; keys[i] = keys[k]; keys[k] = t;
-    edit(n2 => { const old = n2.mix || [], seen = new Set(keys.filter(x => x !== 'lsa')); n2.lsaPos = keys.filter((x, q) => x !== 'lsa' && q < keys.indexOf('lsa')).length;
-      n2.mix = [...keys.filter(x => x !== 'lsa').map(x => old[x]), ...old.filter((_, q) => !seen.has(q))].filter(Boolean); n2.manual = true; }); };
-  const _arrow = (i, dir, off) => el('button', { type: 'button', 'data-mkp-move': (dir < 0 ? 'up' : 'down') + i, disabled: off ? true : null, title: dir < 0 ? 'Move up' : 'Move down', 'aria-label': dir < 0 ? 'Move up' : 'Move down',
-    style: { fontSize: '9px', lineHeight: '1', padding: '1px 2px', color: off ? 'var(--text-subtle)' : 'var(--text)', opacity: off ? '.35' : '1', background: 'transparent', border: '0', cursor: off ? 'default' : 'pointer' }, onclick: off ? null : () => _move(i, dir) }, dir < 0 ? '\u25B2' : '\u25BC');
   // (The Rank column came off again, Dec 16 2026. The lines still list lowest cost per job first until an arrow is used.)
   // ── Office split (per Isaac, Dec 17 2026: "channel listed with a dropdown that shows the office locations and the
   // allocation of the channel spend by office"; "a on top of b"). A: each channel opens to its offices by month, here in the
@@ -1018,7 +1013,7 @@ function mktgPlanView() {
     return el('button', { type: 'button', 'data-mkp-offtog': ck, title: (on ? 'Hide' : 'Show') + ' ' + name + ' by office', 'aria-expanded': String(on), style: { fontSize: '10px', lineHeight: '1', marginRight: '6px', padding: '2px 3px', color: 'var(--text)', background: 'transparent', border: '0', cursor: 'pointer' },
       onclick: () => { OPENC[ck] = !on; mountApp(); } }, on ? '\u25BE' : '\u25B8'); };
   const rankedRows = _ordered.flatMap((x, i) => { const c0 = x.rows[0] && x.rows[0].cells[0]; if (!c0) return x.rows;
-    if (canEdit && !actMode) c0.prepend(el('span', { class: 'inline-flex flex-col', style: { marginRight: '6px', verticalAlign: 'middle' } }, _arrow(i, -1, i === 0), _arrow(i, 1, i === _ordered.length - 1)));
+    // (The up/down arrows are gone, Dec 17 2026, per Isaac: the lines always list lowest cost per job first.)
     const _ck = x.key === 'lsa' ? 'lsa' : 'c:' + C.rows[x.key].n, _nm = x.key === 'lsa' ? 'Google Local Services' : C.rows[x.key].n, _mm = x.key === 'lsa' ? C.lsa : C.rows[x.key].m, _tg = offToggle(_ck, _nm);
     if (_tg) c0.prepend(_tg);
     return _tg && OPENC[_ck] === true ? [...x.rows, ...offRowsFor(_ck, _nm, _mm)] : x.rows; });
