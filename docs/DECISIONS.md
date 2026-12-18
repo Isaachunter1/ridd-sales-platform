@@ -4903,3 +4903,8 @@ Isaac: drop the Channel metrics table; the only thing needed from Returns is cos
 Isaac: Marketing's sub tabs (Dashboard, Media Plan, ...) and Auditing's (Audits, Account Integrity) should look like the other sub tabs (mono text, accent underline on the active one).
 - Both bars now use the same underline tab style as the Competitions rep-type tabs (`data-comp-tabs`); the phone dropdown and the year / month controls are unchanged.
 - Reporting tab order is now Overview · Marketing · Retention · Geographic · P&L · Collections · Auditing. Display only; no data or permission changes.
+
+## 2026-12-18 — Geographic: Best ZIP opportunities shows one view with an office picker
+Isaac: show one office at a time with a dropdown; RIDD (all offices) is the default; drop the description.
+- The per-office stacked groups are replaced by one table and a dropdown: "RIDD (all offices)" (default, ZIPs scored against every qualifying ZIP, with an Office column) or one office (scored within that office). Top 10, "Show all N" toggle. Description text removed (the score weights stay in the Score column's hover).
+- Scoring rules and qualifying ZIPs (10+ subs, 5+ active) unchanged. Display only.
