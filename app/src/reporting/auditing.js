@@ -866,6 +866,7 @@ function _auditTaskItemsRaw() {
   try { items.push(...auditSalesItems()); } catch (e) { console.warn('[auditing] sales tasks', e); }
   try { items.push(...auditDataItems()); } catch (e) { console.warn('[auditing] data items', e); }
   try { const sc = auditSourceCheckItem(); if (sc) items.push(...(Array.isArray(sc) ? sc : [sc])); } catch (e) { console.warn('[auditing] source check', e); }
+  items.push({ key: 'Pest AI source list', tag: 'Source check', title: 'Pest AI source list (CSV)', sev: 'ok', count: null, text: 'Every Pest AI opportunity with the source it carries today and what it should be (last touch, frozen when the sale is made, open again only on a cancel and re-sign). Phone and FieldRoutes customer ID only. Click to download.', onClick: () => auditPestAiSourceListExport() });
   for (const t of auditSubTasks()) {
     if (t.warn) { items.push({ key: t.title, tag: t.tag || 'Setup', title: t.title, sev: 'amber', count: null, text: t.warn }); continue; }
     // Only customers who have had an initial service (per Isaac, Dec 1). "Sold but never started" is the one task
@@ -1664,4 +1665,75 @@ function auditSubTasks() {
   }
   auditSubTasks._m = { src: rows, key, tasks };
   return tasks;
+}
+
+// ── Pest AI source list (per Isaac, Dec 18 2026): every Pest AI opportunity, the source it carries today, and what it
+// should be under RIDD's rules, as one CSV to send to Pest AI. Phone and FieldRoutes customer ID only — no names, no emails.
+// Rules (all Isaac's): last touch, not last paid touch; the source FREEZES when the sale is made (initial booked / card
+// moved to Sold) so a touch after that date does not count; the only way it opens again is won, cancelled, won again (the
+// new sale freezes it afresh); an ACTIVE customer's source is never updated (Door to Door included once they have cancelled
+// and signed up again); Local Presence, the Voice AI line, PestBooker and "not a lead" labels are not a source.
+// The sale date is FieldRoutes' sold date: the app's Pest AI file does not keep the day a card entered Sold.
+// Pest AI's source changes are only recorded from Nov 25 2026 (reset Nov 30), so an older opportunity is Medium confidence.
+// h = { prov(label) → channel, isReal(label), day(date, time) → local day, phone10(x), stages: [], labels (already resolved) }.
+function psaBuildSourceList(opps, subs, h) {
+  const HIST_FROM = '2026-11-30', DAY = 86400000, tms = (d) => Date.parse(String(d || '').slice(0, 10) + 'T00:00:00Z');
+  const byPhone = new Map(), byEmail = new Map(), push = (m, k, v) => { if (k) (m.get(k) || m.set(k, []).get(k)).push(v); };
+  for (const s of subs) { if (!s || !String(s.sold_date || '').slice(0, 10)) continue; if (/^renewal/i.test(String(s.subscription_source || ''))) continue; push(byPhone, h.phone10(s.phone), s); push(byEmail, String(s.email || '').trim().toLowerCase(), s); }
+  // Group an opportunity's later source changes (rows with [9] === 1) under the opportunity they belong to.
+  const groups = []; let cur = null; const lastBy = new Map();
+  for (const o of opps) { if (!o || !o[0]) continue; const k = String(o[2] || '') + '|' + String(o[3] || '');
+    if (o[9] === 1) { const g = lastBy.get(k); if (g) g.touches.push([String(o[0]).slice(0, 10), o[4] || '', o[1]]); continue; }
+    cur = { o, touches: [], k }; groups.push(cur); lastBy.set(k, cur); }
+  const out = [];
+  for (const g of groups) {
+    const o = g.o, created = String(o[0]).slice(0, 10), stage = o[6] != null && o[6] >= 0 ? (h.stages[o[6]] || '') : '', status = String(o[5] || '');
+    const cameIn = h.label(o[1]), ph = String(o[2] || '');
+    const tl = [[created, o[4] || '', o[1]]].concat(g.touches.map(t => [t[0], t[1], t[2]])).map(t => ({ day: h.day(t[0], t[1]), label: h.label(t[2]) })).sort((a, b) => a.day.localeCompare(b.day));
+    const today = tl.length ? tl[tl.length - 1].label : cameIn;
+    // FieldRoutes sales behind this opportunity (same phone or email), in date order.
+    const mine = [...new Set([...(byPhone.get(h.phone10(ph)) || []), ...(byEmail.get(String(o[3] || '').trim().toLowerCase()) || [])])]
+      .sort((a, b) => String(a.sold_date).localeCompare(String(b.sold_date)));
+    const cut = tms(created) - DAY;
+    const after = mine.filter(s => tms(s.sold_date) >= cut);
+    const prior = mine.filter(s => tms(s.sold_date) < cut && (!s.subscription_date_canceled || tms(s.subscription_date_canceled) > tms(created)));   // a plan already active when the opportunity opened
+    let F = '', rewon = false, sale = null;
+    if (after.length) { sale = after[0]; F = String(sale.sold_date).slice(0, 10);
+      for (let i = 1; i < after.length; i++) { const p = after[i - 1], c = String(p.subscription_date_canceled || '').slice(0, 10); if (c && c <= String(after[i].sold_date).slice(0, 10)) { F = String(after[i].sold_date).slice(0, 10); sale = after[i]; rewon = true; } } }
+    const real = tl.filter(t => h.isReal(t.label));
+    const want = F ? real.filter(t => t.day <= F).pop() : real.pop();
+    const should = want ? want.label : '';
+    const afterChanges = F ? tl.filter(t => t.day > F && t !== tl[0]) : [];
+    const frCust = (sale || mine[0] || {}).customer_id;
+    let action, why, conf = created >= HIST_FROM ? 'High' : 'Medium';
+    if (!F && prior.length) { action = 'Leave'; why = 'Active customer (a plan sold ' + String(prior[0].sold_date).slice(0, 10) + ' is still active): the source is not updated'; }
+    else if (!F && /^won$/i.test(status)) { action = 'Confirm'; conf = 'Low'; why = 'Card is Sold but no FieldRoutes sale was found on this phone or email, so the freeze date is unknown'; }
+    else if (!should) { action = F ? 'Confirm' : 'OK'; why = F ? 'No real source touch on or before the sale (' + F + '): Organic unless Pest AI knows otherwise' : 'No sale yet and no real source on the card'; if (F) conf = 'Medium'; }
+    else if (h.prov(should) === h.prov(today) && h.office(should) === h.office(today)) { action = 'OK'; why = F ? 'Matches the last touch on or before the sale (' + F + ')' : 'No sale yet; matches the latest real touch'; }
+    else { action = 'Change';
+      why = afterChanges.length ? 'Source changed after the sale (' + F + '): ' + afterChanges.map(t => t.day + ' ' + t.label).join('; ') + ' \u2014 it should have frozen'
+        : !h.isReal(today) ? 'Source today (' + (today || 'blank') + ') is not a real source; the last real touch' + (F ? ' on or before the sale' : '') + ' is ' + should
+        : 'Last real touch' + (F ? ' on or before the sale (' + F + ')' : '') + ' is ' + should + ', not ' + today;
+      if (rewon) why += '. Won again after a cancel (' + F + '), so the newer sale sets it'; }
+    if (rewon && action === 'OK') why += ' (won again after a cancel)';
+    if (F && !/^won$/i.test(status) && action !== 'Leave') why += '. FieldRoutes shows a sale but the card is ' + (stage || status || 'not Sold') + ': move it to Sold';
+    out.push({ ph, cust: frCust == null ? '' : frCust, created, stage, status, cameIn, today, changes: g.touches.length ? tl.slice(1).map(t => t.day + ' ' + t.label).join('; ') : '', sold: F, rewon: rewon ? 'Yes' : '', should: action === 'Leave' ? '' : should, action, why, conf });
+  }
+  const rank = { Change: 0, Confirm: 1, Leave: 2, OK: 3 };
+  return out.sort((a, b) => rank[a.action] - rank[b.action] || b.created.localeCompare(a.created));
+}
+function auditPestAiSourceListExport() {
+  const G = state._ghl; if (!G || !Array.isArray(G.opps) || !G.opps.length) { if (typeof toast === 'function') toast('Pest AI leads are still loading, try again in a moment', 'error'); return; }
+  const lab = G.labels || [], L = (i) => (typeof i === 'number' ? (i >= 0 ? lab[i] : '') : i) || '';
+  const MK = (typeof MKP_NOT_A_SOURCE !== 'undefined') ? MKP_NOT_A_SOURCE : /^\s*local\s*presence\b/i;
+  const prov = (s) => { const v = s && typeof ghlProviderOf === 'function' ? ghlProviderOf(s) : ''; return v === (typeof GHL_NOT_LEAD !== 'undefined' ? GHL_NOT_LEAD : '__notlead') ? 'not a lead' : String(v || ''); };
+  const h = { stages: G.stages || [], label: L, prov: (s) => prov(s),
+    office: (s) => { const m = String(s || '').split('|'); return m.length > 1 ? m[m.length - 1].trim().toLowerCase() : ''; },
+    isReal: (s) => { if (!s || /^null$/i.test(s)) return false; if (MK.test(s) || /voice ai/i.test(s) || /^\s*pest\s*booker\b/i.test(s)) return false; const v = prov(s); return v !== 'not a lead' && v !== 'PestBooker' && v !== ''; },
+    day: (d, t) => (typeof _mkpLocalDay === 'function' ? _mkpLocalDay(String(d).slice(0, 10), t || '', '') : String(d).slice(0, 10)),
+    phone10: (x) => (typeof _chPhone10 === 'function' ? _chPhone10(x) : String(x || '').replace(/\D/g, '').slice(-10)) };
+  const rows = psaBuildSourceList(G.opps, state.reportingSubscriptions || [], h);
+  const head = ['Phone', 'FieldRoutes customer ID', 'Pest AI opportunity created', 'Stage', 'Status', 'Came in as', 'Source today', 'Later source changes', 'FieldRoutes sold date (freeze)', 'Won again after cancel', 'Should be', 'Action', 'Why', 'Confidence'];
+  _reportingCsvDownload('pest-ai-source-list-' + new Date().toISOString().slice(0, 10) + '.csv', head, rows.map(r => [r.ph, r.cust, r.created, r.stage, r.status, r.cameIn, r.today, r.changes, r.sold, r.rewon, r.should, r.action, r.why, r.conf]));
+  const n = rows.filter(r => r.action === 'Change').length; if (typeof toast === 'function') toast(rows.length.toLocaleString() + ' opportunities listed, ' + n.toLocaleString() + ' to change');
 }
