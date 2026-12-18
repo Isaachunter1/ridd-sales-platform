@@ -4944,3 +4944,10 @@ Per Isaac: "put the calendars across the rep types at the top and instead of jus
 - The calendar now sits above the schedule table and shows the whole year as twelve small months (year dropdown replaces the month arrows). Chips: All rep types (default) · Sales Reps · Office Staff · Technicians. Legend under it lists each competition with its rep type and dates. Same sources as before (the saved schedule plus the Office Staff calendar competitions on their first-Monday dates); no dates or rules changed.
 - Sales Reps: the "+ Competition" button and the "Set each comp's first run…" line are removed (the line is gone from Technicians too). Technicians keeps its "+ Competition" button.
 - UI only: `app/src/admin/settings-panels.js`. No commission, data or schema changes.
+
+## 2026-12-18 — Settings → Competitions → Sales Reps in the Office Staff format
+Per Isaac: turn the Sales Reps competitions into the same format as Office Staff so he can explain what each one is, then wire them to real data where that is not already built.
+- One "Sales Rep calendar" table (name, dates, length, final after the service window, board status). Each row opens to: "What it is" (Isaac's own words, saved on that competition's schedule entry as `about`; seeded with his Dec 11 theme notes), "How it is scored today", a "See the full rules" button where a rules popup already exists (Top Gun, Spring Cleaning, The Arena, NRLA), and the dates controls (start, end, repeats, starts on, service days after).
+- "Board" is read from what is built: Top Gun, Spring Cleaning, The Arena, NRLA, Kobe Week, KOTH, Mystery Boxes and Avg Pest & Raffle have scoring; No Bad Days, The Greatest Day in D2D, PR Week, UNKNWN and Team Week only have a plain revenue board for their dates until Isaac defines their rules.
+- A competition with no saved dates shows its 2026 default window (marked "default"), the same window the boards already use. The year calendar includes those defaults.
+- No scoring, commission or data logic changed. `app/src/admin/settings-panels.js` only.

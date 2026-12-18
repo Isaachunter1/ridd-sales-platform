@@ -172,6 +172,70 @@ function adminCompetitionSchedule() {
             el('tbody', {}, ...idx.map(([, i]) => rows[i]))))
         : el('div', { class: 'px-4 py-6 text-center text-xs text-muted- italic' }, 'No ' + group.toLowerCase() + ' competitions scheduled yet.'));
   };
+  // ── Sales Rep competitions in the Office Staff format (per Isaac, Dec 18 2026): one calendar table, each row opens to
+  // what the competition is (his words, saved), how it is scored today, and its dates. "Board" says whether the
+  // competition already has scoring built or only a plain revenue board for its dates.
+  const SR_INFO = {
+    genesis: { about: 'Tied to a yellow smiley face.', how: 'Revenue board only: every serviced D2D sale in the dates, ranked on revenue. No scoring rules built yet.' },
+    greatest_day: { about: 'Tied to Labor Day: one big day.', how: 'Revenue board only: every serviced D2D sale on the day, ranked on revenue. No scoring rules built yet.' },
+    top_gun: { about: 'Like the movie.', how: 'Ranked on passed revenue in three classes: Pros (the top 7 Vets by revenue on the year), Veterans and Rookies. Each class pays its top 3: 1,000,000 / 500,000 / 300,000 RIDDCOIN.', scored: true, rules: () => typeof openTopGunHelpModal === 'function' && openTopGunHelpModal() },
+    spring_cleaning: { about: 'Promotes clean accounts and starting off on the right foot.', how: 'Weekly rounds per office. An account counts only if the initial clears the minimum, it did not cancel before its first service, it is serviced by the end of the following week, and it did not fail audit.', scored: true, rules: () => typeof openSpringCleaningHelpModal === 'function' && openSpringCleaningHelpModal() },
+    last_man_standing: { about: 'A one-man weekend lone wolf competition (The Arena).', how: 'Saturdays only. The first Saturday qualifies anyone with a sale; each Saturday after, the top half by that day\u2019s revenue advance. At three or fewer the round is the final, winner takes all.', scored: true, rules: () => typeof openLastManStandingHelpModal === 'function' && openLastManStandingHelpModal('') },
+    pr_week: { about: 'A mid-summer beat-your-best-week competition.', how: 'Revenue board only: every serviced D2D sale in the week, ranked on revenue. Beat-your-best-week scoring is not built yet.' },
+    nrla: { about: 'The competition of all competitions, for the prize and glory of best team in the company.', how: 'Office against office: 4 seeding rounds, 1 playoff round and 1 championship round, each a 2-day block with Sundays skipped.', scored: true, rules: () => typeof openNrlaHelpModal === 'function' && openNrlaHelpModal() },
+    unknwn: { about: 'New. Not defined yet.', how: 'Revenue board only: every serviced D2D sale in the dates, ranked on revenue. Waiting on the rules.' },
+    team_week: { about: 'A team competition where each team runs its own comps.', how: 'Revenue board only: every serviced D2D sale in the week, ranked on revenue. Team scoring is not built yet.' },
+    kobe_week: { about: 'LA Lakers, Mamba Mentality.', how: 'Beat your own best week, on passed revenue (a switch shows all serviced revenue). Built to follow each rep\u2019s last full week of knocking.', scored: true },
+    koth: { about: 'The biggest days of the summer.', how: 'Biggest single day of the season wins. Each season\u2019s board is frozen once it ends.', scored: true },
+    mystery_box: { about: '', how: 'Boxes are armed for big performances; a rep opens theirs on the page when one shows up.', scored: true },
+    avg_pest_initial: { about: '', how: 'Admin-only board: average pest initial price, with a raffle.', scored: true },
+  };
+  const salesRepsCard = () => {
+    const muted = { color: 'var(--text-muted)' };
+    const ids = comps.filter(c => groupOf(c) === 'Sales Reps');
+    const info = (c) => SR_INFO[c.id] || { about: '', how: 'Custom competition. No scoring built.' };
+    const next = (c) => { const cfg = sc[c.id]; if (!cfg || !cfg.start) { const w = typeof COMP_2026_WINDOWS !== 'undefined' && COMP_2026_WINDOWS[c.id]; const a = w && _csDate(w[0]), z = w && _csDate(w[1]); return a && z ? { start: a, end: z, dflt: true } : null; } const oc = compOccurrences(cfg); return oc.find(o => o.end >= today) || oc[oc.length - 1] || null; };
+    const lenOf = (o) => { const n = Math.round((o.end - o.start) / 86400000) + 1; return n + (n === 1 ? ' day' : ' days'); };
+    const list = ids.map(c => ({ c, o: next(c) })).sort((x, y) => (x.o ? x.o.start.getTime() : 9e15) - (y.o ? y.o.start.getTime() : 9e15));
+    let open = state._srSetOpen;
+    if (open === undefined) { const l = list.find(r => r.o && r.o.start <= today && today <= r.o.end) || list.find(r => r.o && r.o.start > today); open = l ? l.c.id : ''; }
+    const th2 = (t) => el('th', { class: 'text-left px-3 py-2 text-[9px] uppercase tracking-wider font-semibold text-muted- whitespace-nowrap' }, t);
+    const fld = (label, node) => el('label', { class: 'flex flex-col gap-1 text-[10px] uppercase tracking-widest font-semibold', style: muted }, label, node);
+    const body = [];
+    list.forEach(({ c, o }) => {
+      const cfg = sc[c.id] || {}, I = info(c), idx = comps.indexOf(c), isOpen = open === c.id, live = o && o.start <= today && today <= o.end;
+      const fin = o ? new Date(o.end.getFullYear(), o.end.getMonth(), o.end.getDate() + (typeof compServiceDays === 'function' ? compServiceDays(c.id) : 14)) : null;
+      body.push(el('tr', { class: 'border-t cursor-pointer', 'data-sr-row': c.id, style: { borderColor: 'var(--border)' }, onclick: () => { state._srSetOpen = isOpen ? '' : c.id; mountApp(); } },
+        el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, el('span', { class: 'inline-block text-[10px] mr-2', style: muted }, isOpen ? '\u25be' : '\u25b8'),
+          el('span', { class: 'inline-block mr-2 align-middle', style: { width: '9px', height: '9px', borderRadius: '50%', background: typeof compPosterColor === 'function' ? compPosterColor(c.id, idx) : colorOf(idx) } }),
+          cfg.custom ? (cfg.name || c.name) : c.name,
+          live ? el('span', { class: 'ml-2 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(61,122,102,.16)', color: '#5F6C5B' } }, 'Live') : null),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: o ? {} : muted }, o ? fmtD(o.start) + (o.end > o.start ? ' \u2013 ' + fmtD(o.end) : '') + (o.dflt ? ' \u00b7 default' : '') : 'Not set'),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap' }, o ? lenOf(o) : '\u2014'),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: muted }, fin ? fmtD(fin) : '\u2014'),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap text-[11px]', style: I.scored ? {} : { color: '#B45309' } }, I.scored ? 'Scoring built' : 'Revenue board only')));
+      if (isOpen) body.push(el('tr', {}, el('td', { colspan: '5', class: 'px-4 pb-4 pt-3', style: { background: 'var(--card-2)' } },
+        el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1', style: muted }, 'What it is'),
+        el('textarea', { rows: '3', 'data-sr-about': c.id, placeholder: 'Explain what this competition is, who competes and how someone wins.', class: 'w-full rounded-lg border px-2.5 py-1.5 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+          onchange: (e) => { sc[c.id] = sc[c.id] || {}; sc[c.id].about = e.target.value; compScheduleSave(); } }, cfg.about != null ? cfg.about : I.about),
+        el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1', style: muted }, 'How it is scored today'),
+        el('div', { class: 'text-[12px]' }, I.how),
+        I.rules ? el('button', { class: 'text-[11px] font-semibold rounded-lg border px-2.5 py-1 mt-2', style: { borderColor: 'var(--border-2)' }, onclick: (e) => { e.stopPropagation(); I.rules(); } }, 'See the full rules') : null,
+        el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1', style: muted }, 'Dates'),
+        el('div', { class: 'flex items-end gap-3 flex-wrap' },
+          cfg.custom ? fld('Name', el('input', { type: 'text', value: cfg.name || '', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', width: '150px' }, onchange: (e) => { cfg.name = e.target.value; compScheduleSave(); mountApp(); } })) : null,
+          fld('Start', inp(c.id, 'start', 'date')), fld('End', inp(c.id, 'end', 'date')),
+          fld('Repeats', sel(c.id, 'recur', COMP_RECUR)), fld('Starts on', sel(c.id, 'dow', [['', 'Any'], ...COMP_DOW.map((d, k) => [String(k), d])])),
+          fld('Service days after', inp(c.id, 'serviceDays', 'number', { min: '0', placeholder: String(typeof COMP_SERVICE_DAYS !== 'undefined' ? COMP_SERVICE_DAYS : 14), style: { width: '72px', borderColor: 'var(--border-2)', background: 'var(--card)' } })),
+          cfg.custom ? el('button', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' }, onclick: () => { if (!confirm('Remove ' + (cfg.name || 'this competition') + ' from the schedule?')) return; delete sc[c.id]; compScheduleSave(); mountApp(); } }, 'Remove')
+            : (cfg.start ? el('button', { class: 'text-[11px] font-semibold text-muted-', onclick: () => { delete sc[c.id]; compScheduleSave(); mountApp(); } }, 'Clear') : null))))); 
+    });
+    return el('div', { class: 'card overflow-hidden', 'data-sr-card': '1' },
+      el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Sales Rep calendar'), el('span', { class: 'text-[11px] text-muted-' }, ids.length + ' competitions')),
+      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '640px' } },
+        el('thead', {}, el('tr', {}, th2('Competition'), th2('Dates'), th2('Length'), th2('Final after service window'), th2('Board'))),
+        el('tbody', {}, ...body))));
+  };
   // Tabs per user type (per Isaac, Sep 2026): one group on screen at a time
   // instead of all three stacked; the calendar follows the selected tab.
   const GROUPS = ['Sales Reps', 'Office Staff', 'Technicians'];
@@ -192,7 +256,7 @@ function adminCompetitionSchedule() {
       : null,
     // Office Staff has no schedule table (per Isaac, Dec 16 2026: "you can remove it"): its only row was the Inside Sales League,
     // which runs on its own rounds, and the calendar above already dates the rest.
-    groupTab === 'Office Staff' ? null : groupCard(groupTab));
+    groupTab === 'Office Staff' ? null : groupTab === 'Sales Reps' ? salesRepsCard() : groupCard(groupTab));
 
   // ── Year calendar (per Isaac, Dec 18 2026: "put the calendars across the rep types at the top and ... show the calendar
   // schedule over the year instead" of one month) ── every rep type on one calendar, twelve small months; the chips narrow it to one.
@@ -203,8 +267,13 @@ function adminCompetitionSchedule() {
   const yStart = new Date(calYear, 0, 1, 0, 0), yEnd = new Date(calYear, 11, 31, 23, 59);
   const spans = [];   // { key, name, group, color, start, end }
   comps.forEach((c, i) => {
-    const cfg = sc[c.id]; if (!cfg || !cfg.start) return;
+    const cfg = sc[c.id];
     if (calGroup !== CAL_ALL && groupOf(c) !== calGroup) return;
+    if (!cfg || !cfg.start) {   // a Sales Rep competition with no saved dates runs on its 2026 default window
+      const w = calYear === 2026 && groupOf(c) === 'Sales Reps' && typeof COMP_2026_WINDOWS !== 'undefined' && COMP_2026_WINDOWS[c.id], a0 = w && _csDate(w[0]), z0 = w && _csDate(w[1]);
+      if (a0 && z0) spans.push({ key: 's:' + c.id, name: c.name, group: groupOf(c), color: typeof compPosterColor === 'function' ? compPosterColor(c.id, i) : colorOf(i), start: a0, end: new Date(z0.getFullYear(), z0.getMonth(), z0.getDate(), 23, 59) });
+      return;
+    }
     compOccurrences(cfg).forEach(o => { if (o.end >= yStart && o.start <= yEnd) spans.push({ key: 's:' + c.id, name: cfg.name || c.name, group: groupOf(c), color: colorOf(i), start: o.start, end: new Date(o.end.getFullYear(), o.end.getMonth(), o.end.getDate(), 23, 59) }); });
   });
   if ((calGroup === CAL_ALL || calGroup === 'Office Staff') && typeof OFFICE_COMPS !== 'undefined') OFFICE_COMPS.forEach(c => {
