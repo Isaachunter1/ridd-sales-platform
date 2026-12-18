@@ -4908,3 +4908,7 @@ Isaac: Marketing's sub tabs (Dashboard, Media Plan, ...) and Auditing's (Audits,
 Isaac: show one office at a time with a dropdown; RIDD (all offices) is the default; drop the description.
 - The per-office stacked groups are replaced by one table and a dropdown: "RIDD (all offices)" (default, ZIPs scored against every qualifying ZIP, with an Office column) or one office (scored within that office). Top 10, "Show all N" toggle. Description text removed (the score weights stay in the Score column's hover).
 - Scoring rules and qualifying ZIPs (10+ subs, 5+ active) unchanged. Display only.
+
+## 2026-12-18 — One tab row on every page
+Isaac: the tab row on other tabs sat on a different line than the Dashboard's; make it identical tab to tab.
+- Desktop: the Home sub-tab row (Dashboard, Competitions, Commissions, ...) is a fixed 52px on every tab, whether or not a date filter or picker sits on the right. The tab buttons fill the row so the active underline lands on the line under it. Reporting's tab row uses the same height and position. Phones keep their dropdowns. CSS only (`app/src/styles/app.css`).
