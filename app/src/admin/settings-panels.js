@@ -312,10 +312,11 @@ function officeCompsSettings() {
       out.push(cap('Prize'), tbl(['', 'Both teams'], prizeRows(c.prizes, c.prizeNote)));
       return out;
     }
-    if (c.bracket) { isR.unshift('Seed round the week of ' + fD(r.is.seed) + '.'); loyR.unshift('Seed round the week of ' + fD(r.loy.seed) + '.'); isR.push('Bracket sized to the active reps.'); loyR.push('Bracket sized to the active reps.'); }
+    if (c.bracket) { isR.unshift('Seed round the week of ' + fD(r.is.seed) + '.'); loyR.unshift('Seed round the week of ' + fD(r.loy.seed) + '.'); isR.push('Bracket sized to the competing reps.'); loyR.push('Bracket sized to the competing reps.'); }
     if (isR.length || loyR.length) out.push(tbl([['Inside Sales', half], ['Loyalty', half]], zip(isR, loyR).map(([x, y]) => [td(x), td(y)])));
     if (Array.isArray(c.prizes)) { if (c.prizes.length) out.push(cap('Prizes'), tbl(['', 'Both teams'], prizeRows(c.prizes, c.prizeNote))); }
     else if (c.prizes) { const a = c.prizes.is || [], b = c.prizes.loy || []; out.push(cap('Prizes'), tbl(['', 'Inside Sales', 'Loyalty'], zip(a, b).map(([x, y]) => [td((x && x[0]) || (y && y[0]) || ''), rc((x && x[1]) || ''), rc((y && y[1]) || '')]))); }
+    if (c.k === 'riddmania' && typeof riddmaniaRosterEditor === 'function') { out.push(editBtn('roster', 'Choose competing reps')); if (state._ocSetEdit === 'roster') out.push(el('div', { class: 'mt-3' }, riddmaniaRosterEditor())); }
     return out;
   };
   const chev = (k) => el('span', { class: 'inline-block text-[10px] mr-2', style: muted }, open === k ? '▾' : '▸');

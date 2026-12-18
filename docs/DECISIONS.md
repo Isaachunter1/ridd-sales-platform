@@ -4924,3 +4924,9 @@ Isaac: the year was cut off in the RIDDMAS day-targets editor; drop the "Reset t
 ## 2026-12-18 — Annual prize wording is kept per year
 Isaac: the annual prize line changes for 2027, so the editor needs a year dropdown.
 - Settings → Competitions → Office Staff → the annual prize's "Wording on the cards" editor has a Year dropdown (2026 to two years ahead). What is typed is saved for that year only (`comp_text.annualY[year]`), so 2026's cards keep their wording. Wording typed before this (`comp_text.annual`) still applies to every year until a year has its own. The cards show the wording for the year selected on the calendar. Reset wording clears only the selected year. Wording only: no prize amounts or rules that drive pay were changed.
+
+## 2026-12-18 — RIDDMANIA: choose the competing reps; wording trimmed
+Isaac: select the reps in each department who are competing; the bracket changes each year with how many compete. Remove "The prize is the trip. It cannot be swapped." and, under Loyalty, "Double elimination."
+- Settings → Competitions → Office Staff → RIDDMANIA → "Choose competing reps": a Year dropdown, an Inside Sales / Loyalty toggle and a tick-list of the department's active reps, with Select all / Clear and a live "N competing → a X-rep bracket, R rounds, B byes" line. Saved per year and department in `_compExtras.riddmania_roster`. No roster saved = every active rep competes, as before.
+- The RIDDMANIA card's bracket line and the Inside Sales leaderboard use the chosen reps only. Bracket size is the next power of two (unchanged rule). The two wording lines are removed from the built-in rules; the settings rule line now reads "Bracket sized to the competing reps."
+- Display and roster only: no revenue, save % or payout calculation changed. A Loyalty RIDDMANIA leaderboard does not exist yet, so the Loyalty roster feeds the card's bracket size only.
