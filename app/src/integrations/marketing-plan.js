@@ -994,21 +994,29 @@ function mktgPlanView() {
   const OA = (() => {
     const realOff = C.offices.length > 0, names = realOff ? [] : [...new Set((state.offices || []).filter(o => o && String(o.name || '').trim() && o.is_active !== false).map(o => String(o.name).trim()))];
     if (!realOff && !names.length) return null;
-    const OX = P.ox || {}, HID = P.oxOff || {};
+    const OX = P.ox || {}, HID = P.oxOff || {}, OXM = P.oxM || {};   // oxM: { channel: { location: [12 dollars or null] } }, a month typed on its own
     const parts = realOff ? [...C.offices.map(o => ({ n: o.n, m: o.m, off: true })), ...(C.offLeft > 0.05 ? [{ n: 'No office yet', m: C.offRestM, off: false }] : [])]
       : names.map(n => ({ n, m: C.mediaM.map(v => (v || 0) / names.length), off: true }));
     const hid = (ck, q) => (HID[ck] || []).includes(q.n);
     const flat = (ck) => { const o = OX[ck]; if (!o) return null; const raw = parts.map(q => hid(ck, q) ? 0 : Math.max(0, Number(o[q.n]) || 0)), S = raw.reduce((t, v) => t + v, 0); return S > 0 ? Object.fromEntries(parts.map((q, j) => [q.n, raw[j] / S])) : null; };
     const base = (q, ck, k) => { const f = flat(ck); return f ? f[q.n] : (C.mediaM[k] > 0 ? q.m[k] / C.mediaM[k] : 0); };
     const shareK = (q, ck, k) => { if (hid(ck, q)) return 0; const vis = parts.filter(x => !hid(ck, x)), den = vis.reduce((t, x) => t + base(x, ck, k), 0); return den > 0 ? base(q, ck, k) / den : (vis.length ? 1 / vis.length : 0); };
-    const monthV = (q, ck, m, k) => (m[k] || 0) * shareK(q, ck, k), yearV = (q, ck, m) => MON.reduce((t, _, k) => t + monthV(q, ck, m, k), 0);
+    // A month typed for a location keeps those dollars; what is left of the channel's month goes to its other (untyped,
+    // not hidden) locations in proportion, so the channel still adds up.
+    const typedK = (q, ck, k) => { if (hid(ck, q)) return null; const a = (OXM[ck] || {})[q.n]; return Array.isArray(a) && a[k] != null ? Number(a[k]) : null; };
+    const monthV = (q, ck, m, k) => { if (hid(ck, q)) return 0; const T = m[k] || 0, t = typedK(q, ck, k); if (t != null) return Math.min(t, T);
+      const vis = parts.filter(x => !hid(ck, x)), tSum = vis.reduce((a, x) => a + Math.min(typedK(x, ck, k) || 0, T), 0), un = vis.filter(x => typedK(x, ck, k) == null);
+      if (tSum <= 0) return T * shareK(q, ck, k); const den = un.reduce((a, x) => a + base(x, ck, k), 0), rest = Math.max(0, T - tSum);
+      return den > 0 ? rest * base(q, ck, k) / den : (un.length ? rest / un.length : 0); };
+    const yearV = (q, ck, m) => MON.reduce((t, _, k) => t + monthV(q, ck, m, k), 0);
     const setYear = (q, ck, m, v) => { if (hid(ck, q)) return; const T = m.reduce((t, x) => t + (x || 0), 0); if (T <= 0) return; const want = Math.min(1, Math.max(0, v / T)), cur = parts.map(x => ({ n: x.n, s: yearV(x, ck, m) / T })), others = cur.filter(x => x.n !== q.n && !hid(ck, x)), os = others.reduce((t, x) => t + x.s, 0), vec = {};
       parts.forEach(x => { vec[x.n] = 0; }); vec[q.n] = want; others.forEach(x => { vec[x.n] = os > 0 ? x.s / os * (1 - want) : (1 - want) / others.length; });
-      edit(n2 => { n2.ox = n2.ox || {}; n2.ox[ck] = vec; }); };
+      edit(n2 => { n2.ox = n2.ox || {}; n2.ox[ck] = vec; if (n2.oxM) { delete n2.oxM[ck]; if (!Object.keys(n2.oxM).length) delete n2.oxM; } }); };
+    const setMonth = (q, ck, k, v) => edit(n2 => { n2.oxM = n2.oxM || {}; const C1 = Object.assign({}, n2.oxM[ck] || {}), a = Array.isArray(C1[q.n]) ? C1[q.n].slice() : Array(12).fill(null); a[k] = v == null ? null : Number(v); C1[q.n] = a; n2.oxM[ck] = C1; });
     const toggleHide = (ck, q) => edit(n2 => { const H = Object.assign({}, n2.oxOff || {}); let l = (H[ck] || []).slice();
       if (l.includes(q.n)) l = l.filter(x => x !== q.n); else if (parts.length - l.length > 1) l.push(q.n); else return;
       if (l.length) H[ck] = l; else delete H[ck]; if (Object.keys(H).length) n2.oxOff = H; else delete n2.oxOff; });
-    return { parts, realOff, hid, monthV, yearV, setYear, toggleHide, typed: Object.keys(OX).length > 0 || Object.keys(HID).length > 0 }; })();
+    return { parts, realOff, hid, monthV, yearV, setYear, setMonth, typedK, toggleHide, typed: Object.keys(OX).length > 0 || Object.keys(HID).length > 0 || Object.keys(OXM).length > 0 }; })();
   const OPENC = state._mkpChOpen = state._mkpChOpen || {};
   const offRowsFor = (ck, name, m) => { if (!OA || actMode) return [];
     const T = m.reduce((t, x) => t + (x || 0), 0), editable = canEdit && !PH;
@@ -1022,7 +1030,11 @@ function mktgPlanView() {
         el('td', { class: 'px-1 py-1 text-left tabular-nums whitespace-nowrap', style: Object.assign({ fontWeight: '700' }, BG, RULE) },
           editable && !off ? inp('oy_' + ck + '_' + qi, fmt.usd0(yv), (x) => OA.setYear(q, ck, m, x), 84, name + ' \u00b7 ' + q.n + '. Type this location\u2019s dollars for the year; the channel\u2019s other locations adjust so it still adds up to ' + usd(T)) : usd(yv)),
         el('td', { class: 'px-2 py-1', style: Object.assign({}, RULE, BG) }),
-        ...MON.map((_, k) => cell(usd(OA.monthV(q, ck, m, k)), { fontSize: '11px', color: 'var(--text-muted)', background: 'var(--card-2)' }))); }); };
+        ...MON.map((_, k) => { const v = OA.monthV(q, ck, m, k);
+          if (!editable || off) return cell(usd(v), { fontSize: '11px', color: 'var(--text-muted)', background: 'var(--card-2)' });
+          const typed = OA.typedK(q, ck, k) != null;
+          return el('td', { class: 'px-1 py-1 text-left', style: Object.assign({ background: 'var(--card-2)' }, RULE, typed ? { boxShadow: 'inset 0 -2px 0 var(--accent)' } : {}) },
+            inp('om_' + ck + '_' + qi + '_' + k, fmt.usd0(v), (x) => OA.setMonth(q, ck, k, x), 72, MON[k] + ' \u00b7 ' + q.n + '. Type this location\u2019s dollars for the month; the channel\u2019s other locations share what is left of ' + usd(m[k] || 0))); })); }); };
   const offToggle = (ck, name) => { if (!OA || actMode) return null; const on = OPENC[ck] === true;
     return el('button', { type: 'button', 'data-mkp-offtog': ck, title: (on ? 'Hide' : 'Show') + ' ' + name + ' by office', 'aria-expanded': String(on), style: { fontSize: '10px', lineHeight: '1', marginRight: '6px', padding: '2px 3px', color: 'var(--text)', background: 'transparent', border: '0', cursor: 'pointer' },
       onclick: () => { OPENC[ck] = !on; mountApp(); } }, on ? '\u25BE' : '\u25B8'); };
@@ -1809,7 +1821,7 @@ function mktgPlanView() {
       el('div', { class: 'scroll-x' }, el('div', { style: { minWidth: '640px' } },
         el('div', { style: { display: 'grid', gridTemplateColumns: GR, columnGap: '12px', padding: '6px 16px', borderTop: '1px solid var(--border)' } }, hdr('Office'), hdr('Split by channel'), hdr(String(year) + ' plan', true), hdr('Plan to date', true), hdr('Actual', true), hdr('Vs plan', true)),
         ...info.map(rowOf), totalRow)));
-    return block('Media by office \u00b7 ' + year, 'Each office\u2019s media, split by channel. Open a channel above to set the split', OA.typed && canEdit ? el('button', { type: 'button', 'data-mkp-oxreset': '1', class: 'rounded-lg border px-3 text-[11px] font-bold', style: { minHeight: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Clear the splits typed on the channels and the locations left out, and go back to the default split', onclick: () => edit(n2 => { delete n2.ox; delete n2.oxOff; }) }, 'Back to even splits') : null, body); })();
+    return block('Media by office \u00b7 ' + year, 'Each office\u2019s media, split by channel. Open a channel above to set the split', OA.typed && canEdit ? el('button', { type: 'button', 'data-mkp-oxreset': '1', class: 'rounded-lg border px-3 text-[11px] font-bold', style: { minHeight: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Clear the splits typed on the channels and the locations left out, and go back to the default split', onclick: () => edit(n2 => { delete n2.ox; delete n2.oxOff; delete n2.oxM; }) }, 'Back to even splits') : null, body); })();
   // Detail tables fold away (per Isaac, Dec 4 — the page was getting overwhelming): the media calendar and the revenue
   // plan open by default, the rest one click away. What is open is remembered on this browser.
   const OPEN = (() => { if (!state._mkpOpen) { let o = {}; try { o = JSON.parse(localStorage.getItem('mkpOpen') || '{}') || {}; } catch (e) { o = {}; } state._mkpOpen = o; } return state._mkpOpen; })();
