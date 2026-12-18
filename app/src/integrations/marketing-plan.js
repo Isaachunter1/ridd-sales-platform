@@ -550,8 +550,8 @@ function mkpProgressCard(year) {
       const roas = !fee && hasSpend && a.spend > 0 && a.cv > 0 ? a.cv / a.spend : null;
       return el('tr', { class: 'border-t', style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
         el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold'), title: o.tip || '' }, name),
-        // Leads in a column of its own (per Isaac, Dec 15 2026); Lead → Booked and the cost of a lead are on its tooltip.
-        tdp(el('div', { 'data-cm-leads': '1', class: 'font-semibold', title: !fee && a.leads > 0 ? (a.s / a.leads * 100).toFixed(0) + '% Lead → Booked' + (!strong && hasSpend && a.spend > 0 ? ' · ' + usd(a.spend / a.leads) + ' a lead' : '') : '' }, fee ? '—' : int(a.leads || 0))),
+        // Leads in a column of its own (per Isaac, Dec 15 2026); Lead → Serviced and the cost of a lead are on its tooltip.
+        tdp(el('div', { 'data-cm-leads': '1', class: 'font-semibold', title: !fee && a.leads > 0 ? (a.s / a.leads * 100).toFixed(0) + '% Lead → Serviced' + (!strong && hasSpend && a.spend > 0 ? ' · ' + usd(a.spend / a.leads) + ' a lead' : '') : '' }, fee ? '—' : int(a.leads || 0))),
         tdp(el('div', { class: 'font-semibold', title: o.year != null ? 'Whole year in the plan: ' + usd(o.year) : '' }, hasSpend && a.spend ? usd(a.spend) : '—'), bar(used),
           small(used != null ? Math.round(used * 100) + '% of ' + usd(plan) + ' plan to date' : 'plan to date ' + usd(plan), used > 1.1 ? '#DC2626' : used != null && used < 0.7 ? '#A9441F' : undefined)),
         tdp(el('div', { class: 'font-semibold' }, fee || !a.cv ? '—' : usd(a.cv)), fee ? null : small(int(a.s || 0) + ' sales' + (a.s && a.cv ? ' · ' + usd(a.cv / a.s) + ' each' : ''))),
@@ -707,7 +707,7 @@ function mktgPlanView() {
       // (Fixed costs / month removed per Isaac, Dec 9 — the fixed lines and their total are in the Media calendar.)
       // (The ROAS box is gone, per Isaac, Dec 14 2026: it is on the Pulse above. It still follows the spend percent: mkpRoasOf.)
       lever('Average contract value', inp('acv', fmt.usd0(P.acv), (v) => edit(n => { n.acv = v; }), 80), pa(PA && PA.acv, fmt.usd0), int(sum(C.subs)) + ' new subscriptions needed'),
-      lever('Lead → Booked', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), pa(PA && PA.close, pct1), int(sum(C.leads)) + ' leads needed'),
+      lever('Lead → Serviced', inp('close', (P.close * 100).toFixed(1) + '%', (v) => edit(n => { n.close = v / 100; }), 70), pa(PA && PA.close, pct1), int(sum(C.leads)) + ' leads needed'),
       lever('Marketing spend ÷ new revenue', inp('ratio', (P.ratio * 100).toFixed(1) + '%', (v) => edit(n => { n.ratio = v / 100; }), 70), pa(PA && PA.ratio, pct1), 'Fixed + variable. Budget ' + usd(C.budget)),
       // Wages and incentives as a percent of new revenue (per Isaac, Dec 9: "on the top of the media plan, we need a
       // wages % box and an incentives % box"). His targets: 15% and 1%. Wages is the same setting as the box on the
@@ -740,7 +740,7 @@ function mktgPlanView() {
     : el('div', { class: 'text-[10px] tabular-nums', style: muted, title: mult == null ? 'No ' + (year - 1) + ' spend on this channel to compare against, so the cost is used as typed' : 'Planned spend is ' + mult.toFixed(1) + '× ' + (year - 1) + '’s actual spend' },
         mult == null ? 'no ' + (year - 1) + ' spend' : mult > 1 ? fmt.usd0(eff) + ' at ' + mult.toFixed(1) + '×' : 'flat · ' + mult.toFixed(1) + '×');
   // The ROAS a channel's typed cost works out to (revenue the spend buys ÷ the spend), under its cost box.
-  const roasNote = (r) => r == null || !isFinite(r) ? null : el('div', { class: 'text-[10px] tabular-nums font-semibold', title: 'Projected revenue ÷ projected spend, from the cost typed, the Lead → Booked rate and the contract value', style: { color: r >= roas ? '#5F6C5B' : '#A9441F' } }, 'ROAS ' + r.toFixed(2).replace(/0$/, '') + 'x');
+  const roasNote = (r) => r == null || !isFinite(r) ? null : el('div', { class: 'text-[10px] tabular-nums font-semibold', title: 'Projected revenue ÷ projected spend, from the cost typed, the Lead → Serviced rate and the contract value', style: { color: r >= roas ? '#5F6C5B' : '#A9441F' } }, 'ROAS ' + r.toFixed(2).replace(/0$/, '') + 'x');
   // Three tables instead of one (per Isaac, Nov 25 — "split out the spend calendar a bit more, it's a little messy…
   // the most important table for 2027"): the revenue plan, the spend plan by channel, and what the spend buys. The
   // month columns line up down the page (same fixed widths in all three). In the spend plan the two things typed per
@@ -1276,7 +1276,7 @@ function mktgPlanView() {
     let jobsT = 0, revT = 0, known = 0; items.forEach(x => { if (x.cpj > 0) { const j = x.v / x.cpj; jobsT += j; revT += j * acv; known += x.v; } });
     const blended = jobsT > 0 ? known / jobsT : null, scope = wholeYear ? String(year) : MON[i];
     // Projected bookings and new revenue (per Isaac, Dec 16 2026, in place of "It buys"): what the plan's spend buys at each
-    // channel's Lead \u2192 Booked rate and the contract value, plus organic (the last 12 months moved by the growth typed),
+    // channel's Lead \u2192 Serviced rate and the contract value, plus organic (the last 12 months moved by the growth typed),
     // the same sums the Returns card used to show.
     const _o = _hist && _hist.org && _hist.org.rev > 0 ? _hist.org : null, _og = isFinite(Number(P.orgGrow)) ? Number(P.orgGrow) || 0 : 0;
     const _orgM = MON.map((_, k) => _o && C.curveSum > 0 ? _o.rev * (1 + _og / 100) * C.curve[k] / C.curveSum : 0);
@@ -1390,7 +1390,7 @@ function mktgPlanView() {
     const costTxt = (cpl, eff, auto, per) => !(cpl > 0) ? el('span', { style: { color: '#A9441F' } }, 'no cost')
       : el('span', { class: 'tabular-nums', title: (auto ? 'Actual cost per lead, ' + _histLbl + ' (QuickBooks spend \u00f7 Pest AI leads). Type a cost in the Media calendar to use yours.' : 'The cost typed in the Media calendar') + (per === 'lead' && eff > cpl * 1.0005 ? ' Read at ' + fmt.usd0(eff) + ' after the cost of scaling.' : '') },
           fmt.usd0(per === 'lead' && eff > 0 ? eff : cpl), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '4px' }, muted) }, per === 'job' ? '/ job' : auto ? '\u00b7 actual' : '/ lead'));
-    const roasTxt = (r, cl, clAuto, per) => r == null || !isFinite(r) ? null : el('td', { class: 'px-2 py-1.5 text-left tabular-nums font-semibold', title: 'Revenue this channel should produce \u00f7 its spend, from its cost, the contract value and ' + (per === 'job' ? 'a sale per job' : 'a Lead → Booked rate of ' + pct(cl, 1) + (clAuto ? ' (this channel\u2019s own, ' + _histLbl + ')' : ' (the plan\u2019s blended rate)')), style: Object.assign({ color: r >= roas ? '#5F6C5B' : '#A9441F' }, RULE) }, r.toFixed(2).replace(/0$/, '') + 'x');
+    const roasTxt = (r, cl, clAuto, per) => r == null || !isFinite(r) ? null : el('td', { class: 'px-2 py-1.5 text-left tabular-nums font-semibold', title: 'Revenue this channel should produce \u00f7 its spend, from its cost, the contract value and ' + (per === 'job' ? 'a sale per job' : 'a Lead → Serviced rate of ' + pct(cl, 1) + (clAuto ? ' (this channel\u2019s own, ' + _histLbl + ')' : ' (the plan\u2019s blended rate)')), style: Object.assign({ color: r >= roas ? '#5F6C5B' : '#A9441F' }, RULE) }, r.toFixed(2).replace(/0$/, '') + 'x');
     // One entry per plan line: leads (per-lead channels) or jobs (per-job channels) by month.
     const ents = [{ n: 'Google Local Services', ch: MKP_LSA_CH, clT: C.lsaCloseTyped, crId: 'lsaCr', setCl: (x) => edit(n2 => { if (x > 0) n2.lsaCr = x / 100; else delete n2.lsaCr; }), box: () => cplBox('lsaCpl', C.lsaCplAuto ? 0 : C.lsaCpl, MKP_LSA_CH, (x) => edit(n => { n.lsaCpl = x; }), 'lead', null, C.lsaCplAuto ? C.lsaCpl : 0), cpl: C.lsaCpl, eff: C.lsaCplEff, auto: C.lsaCplAuto, per: 'lead', m: C.lsa, roas: C.lsaRoas, cl: C.lsaClose, clA: C.lsaCloseAuto }]
       .concat(C.rows.map((r, j) => ({ n: r.n, ch: r.ch, clT: r.closeTyped, crId: 'cr' + j, setCl: (x) => edit(n2 => { if (x > 0) n2.mix[j].cr = x / 100; else delete n2.mix[j].cr; }), box: () => cplBox('cpl' + j, r.cplAuto ? 0 : r.cpl, r.ch, (x) => edit(n2 => { n2.mix[j].cpl = x; }), r.per, (v) => edit(n2 => { n2.mix[j].per = v; }), r.cplAuto ? r.cpl : 0), cpl: r.cpl, eff: r.cplEff, auto: r.cplAuto, per: r.per, m: r.m, roas: r.roasOut, cl: r.close, clA: r.closeAuto })))
@@ -1421,7 +1421,7 @@ function mktgPlanView() {
     const rowsB = [
       sect(bMetric === 'rev' ? 'New revenue by channel' : bMetric === 'jobs' ? 'Jobs by channel' : 'Leads', ''), ...chRows,
       ...one('Leads bought', C.buys, int, { strong: true, band: true, tip: 'Spend \u00f7 cost per lead, every per-lead channel' }),
-      ...one('Leads needed', leadsBuy, int, { tip: 'The bookings Organic does not bring \u00f7 the plan\u2019s Lead → Booked rate (' + pct(close, 1) + ')' }),
+      ...one('Leads needed', leadsBuy, int, { tip: 'The bookings Organic does not bring \u00f7 the plan\u2019s Lead → Serviced rate (' + pct(close, 1) + ')' }),
       ...one('Cost / lead needed', C.total.map((t, k) => leadsBuy[k] > 0 ? (t - (C.fee[k] || 0)) / leadsBuy[k] : null), usd, { total: sum(leadsBuy) > 0 ? (sum(C.total) - C.feeYear) / sum(leadsBuy) : null, tip: 'Variable spend \u00f7 leads needed: what a lead has to cost, on average, for this budget to reach the goal' }),
       ...(() => { const sp = MON.map((_, k) => (C.lsaCplEff > 0 ? C.lsa[k] : 0) + C.rows.reduce((t, r) => t + (r.per === 'lead' && r.cplEff > 0 ? r.m[k] : 0), 0)), T = sum(sp), B2 = sum(C.buys), need = sum(leadsBuy) > 0 ? (sum(C.total) - C.feeYear) / sum(leadsBuy) : null, got = B2 > 0 ? T / B2 : null;
         return one('Cost / lead actual', sp.map((v, k) => C.buys[k] > 0 ? v / C.buys[k] : null), (v) => v == null ? '\u2014' : el('span', { style: { color: need != null && v > need * 1.005 ? '#DC2626' : '#5F6C5B', fontWeight: '700' } }, usd(v)), { total: got, tip: 'Spend on the per-lead channels \u00f7 the leads they buy. Red = above what the plan needs.' }); })(),
@@ -1452,7 +1452,7 @@ function mktgPlanView() {
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-lg font-black tabular-nums', style: { color: tone || 'var(--text)' } }, big), el('div', { class: 'text-[11px]', style: muted }, sub2));
     const tilesB = el('div', { class: 'flex gap-3 flex-wrap px-4 py-3', 'data-mkp-buystiles': '1', style: { borderTop: '1px solid var(--border)' } },
       tileB('Leads bought', int(leadsT), 'of ' + int(leadsN) + ' needed' + (leadsT > 0 ? ' · ' + usd(leadSpend / leadsT) + ' a lead' : ''), leadsN > 0 ? (leadsT >= leadsN ? GR : leadsT >= leadsN * 0.9 ? AMB : RD) : undefined),
-      tileB('Lead → Booked', blend != null ? pct(blend, 1) : '—', 'plan ' + pct(close, 1) + ' · the channels’ own rates, blended', blend != null && close > 0 ? (blend >= close ? GR : blend >= close * 0.9 ? AMB : RD) : undefined),
+      tileB('Lead → Serviced', blend != null ? pct(blend, 1) : '—', 'plan ' + pct(close, 1) + ' · the channels’ own rates, blended', blend != null && close > 0 ? (blend >= close ? GR : blend >= close * 0.9 ? AMB : RD) : undefined),
       tileB('Jobs', int(jobsPaid + orgJobs), int(jobsPaid) + ' bought + ' + int(orgJobs) + ' organic · ' + int(jobsN) + ' needed', jobsN > 0 ? (jobsPaid + orgJobs >= jobsN ? GR : jobsPaid + orgJobs >= jobsN * 0.9 ? AMB : RD) : undefined),
       tileB('New revenue', usd(revT), 'of the ' + usd(goalT) + ' goal · ' + (revT >= goalT ? usd(revT - goalT) + ' over' : usd(goalT - revT) + ' short'), goalT > 0 ? (revT >= goalT ? GR : revT >= goalT * 0.9 ? AMB : RD) : undefined));
     const bth = (t, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
@@ -1462,7 +1462,7 @@ function mktgPlanView() {
         el('div', { style: { position: 'relative', height: '16px', flex: '1 1 auto', background: 'var(--card-2)', borderRadius: '6px' } }, el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: w + '%', background: col[1], borderRadius: '6px' } }), el('div', { style: { position: 'absolute', top: '-3px', bottom: '-3px', left: 'calc(' + tk + '% - 1px)', width: '2px', background: 'var(--text)' } })),
         el('span', { class: strong ? 'font-black' : 'font-bold', style: { color: col[0], fontSize: '12px', width: '44px', textAlign: 'right', flex: '0 0 auto' } }, x.toFixed(2) + 'x')); };
     const rateCell = (x) => { if (x.per === 'job') return '—'; const tag = x.clT ? 'typed' : x.clA ? 'actual' : 'plan', v = ((x.cl || 0) * 100);
-      return el('span', { class: 'inline-flex items-center', style: { gap: '6px' } }, canEdit ? inp(x.crId, (Math.round(v * 10) / 10) + '%', x.setCl, 52, 'This channel’s Lead → Booked rate. ' + (x.clT ? 'Typed here; clear it to go back to the channel’s own record.' : x.clA ? 'Its own record over ' + _histLbl + '. Type a rate to use yours.' : 'No record yet, so the plan’s ' + pct(close, 1) + '. Type a rate to use yours.')) : (Math.round(v * 10) / 10) + '%', el('span', { class: 'text-[10px]', style: muted }, tag)); };
+      return el('span', { class: 'inline-flex items-center', style: { gap: '6px' } }, canEdit ? inp(x.crId, (Math.round(v * 10) / 10) + '%', x.setCl, 52, 'This channel’s Lead → Serviced rate. ' + (x.clT ? 'Typed here; clear it to go back to the channel’s own record.' : x.clA ? 'Its own record over ' + _histLbl + '. Type a rate to use yours.' : 'No record yet, so the plan’s ' + pct(close, 1) + '. Type a rate to use yours.')) : (Math.round(v * 10) / 10) + '%', el('span', { class: 'text-[10px]', style: muted }, tag)); };
     // On a phone (per Isaac, Dec 12 2026): the chosen month (or the year) as four figures, the channels under "By channel".
     if (PHP) { const pkB = (a) => a ? phPk(a) : null;
       const L2 = ents.map(e => { const bud = pkB(e.m) || 0, leads = e.per === 'lead' && e.q ? pkB(e.q) : null, jobs = e.jobsM ? pkB(e.jobsM) : null;

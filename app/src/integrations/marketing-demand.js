@@ -290,7 +290,7 @@ function mktgLeadFlowTask(opts) {
 // should be a table on the marketing dashboard", then "make that a bit more comprehensive too for all channels").
 // One row per channel for the year on the page: what the ad platform says it delivered (only Facebook, Google Ads and
 // Google Local Services report a count; the rest read "no platform count"), what Pest AI (GoHighLevel) holds, the
-// difference and the share captured, then the new sales FieldRoutes has for the channel and Lead → Booked (new sales ÷
+// difference and the share captured, then the new sales FieldRoutes has for the channel and Lead → Serviced (new sales ÷
 // Pest AI leads, on the Dashboard's own lead and sale counts). The capture figures are the Auditing task's, unchanged.
 // It follows the period picked at the top of the Dashboard (per Isaac, Dec 15 2026: "lead flow table should follow the
 // same date range filter on the top of the marketing table, not just default to ytd"): one month, or the months of a
@@ -321,7 +321,7 @@ function mktgLeadFlowExportRows(chans, xs, offices, plat, platBy) {
 function mktgLeadFlowCsv(rows, label) {
   if (!rows.length) return toast('Nothing to export', 'warn');
   const pc = (v) => v == null ? '' : (v * 100).toFixed(1) + '%', n = (v) => v == null ? '' : v;
-  const lines = [['Source | Office', 'Source', 'Office', 'Platform says', 'In Pest AI', 'Difference', 'Captured', 'New sales', 'Lead to Booked'].join(',')]
+  const lines = [['Source | Office', 'Source', 'Office', 'Platform says', 'In Pest AI', 'Difference', 'Captured', 'New sales', 'Lead to Serviced'].join(',')]
     .concat(rows.map(r => [csvEsc(r.key), csvEsc(r.source), csvEsc(r.office), n(r.plat), r.leads, n(r.diff), pc(r.cap), r.s, pc(r.l2b)].join(',')));
   const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
   const a = el('a', { href: url, download: 'lead-flow-' + String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv' });
@@ -465,7 +465,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
   };
   const _pf = _per ? _per.first : 0, _pl = _per ? _per.last : last, _pc = _per ? _per.cap : 0, _plab = _per ? _per.label : String(y);
   const pick = (src, off) => mktgLeadFlowPick(_AL ? _AL.leads : [], y, _pf, _pl, _pc, src, off);
-  // Lead -> Booked is a COHORT rate (per Isaac, Dec 17 2026): of the leads that landed in this month, how many have booked (initial
+  // Lead -> Serviced is a COHORT rate (per Isaac, Dec 17 2026): of the leads that landed in this month, how many have booked (initial
   // pending or serviced) within the conversion window, matched by phone / email like the Marketing dashboard. A lead stays in the
   // month it landed, so a later booking raises that earlier month's rate. null when the FieldRoutes subscriptions are not loaded.
   const pcell0 = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-left', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v);
@@ -503,7 +503,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
   const dlt = (a, b, pp) => !(b > 0) && !pp ? null : el('span', { class: 'text-[10px] ml-1', style: { color: a >= b ? '#1F9D5C' : '#DC2626' } }, (a >= b ? '\u25B2 ' : '\u25BC ') + (pp ? Math.abs((a - b) * 100).toFixed(1) + ' pt' : Math.abs(Math.round((a - b) / b * 100)) + '%'));
   const rateCell = (b, n, st) => pcell0(b == null || !(n > 0) ? '\u2014' : el('span', { title: b + ' of ' + n + ' leads in this period have a serviced or pending initial within ' + _win + ' days' }, (b / n * 100).toFixed(1) + '%'), Object.assign({ fontWeight: '800' }, st || {}));
   // Pipeline = one row per channel (▸ opens its office breakdown): a bar of where its leads sit now, the share in a Sold stage,
-  // and the lead to booked rate from FieldRoutes (the channel's new sales, same figure as Channel metrics, over its Pest AI leads).
+  // and the lead to serviced rate from FieldRoutes (the channel's new sales, same figure as Channel metrics, over its Pest AI leads).
   const pipeView = el('div', { 'data-lf-view': 'pipeline' });
   let pipeShown = STEP;
   const drawPipe = () => {
@@ -592,8 +592,8 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
     pipeView);
   // By-month grid (per Isaac, Dec 17 2026, "A + B"): one metric at a time, channels down, months of the page range across, the range
   // on the right. Clicking a channel opens its months in the pipeline table underneath.
-  const GM = ['Leads', 'Bookings', 'Lead \u2192 Booked', 'ACV', 'Revenue', 'Cost / lead', 'CAC $', 'CAC %'];
-  const GM_LBL = { 'Bookings': 'Pending / serviced', 'Lead \u2192 Booked': 'Lead \u2192 Serviced' };   // display names (per Isaac, Dec 18 2026); the keys stay
+  const GM = ['Leads', 'Bookings', 'Lead \u2192 Serviced', 'ACV', 'Revenue', 'Cost / lead', 'CAC $', 'CAC %'];
+  const GM_LBL = { 'Bookings': 'Pending / serviced' };   // display names (per Isaac, Dec 18 2026); the keys stay
   let gridMet = 'Leads', gridAll = false;
   const gridView = el('div', { 'data-lf-grid': '1' });
   const drawGrid = () => {
@@ -616,7 +616,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
       if (!ok(src)) return null;
       if (m === 'ACV') { const b = sum(k => val(src, k, 'Bookings')); return b > 0 ? sum(k => val(src, k, 'Revenue')) / b : null; }
       const n = sum(k => ML.get(src + '|' + MIDX[k])); return COH && n > 0 ? (COH.bySrc.get(src) || 0) / n : null; };
-    const F = m => m === 'Leads' || m === 'Bookings' ? fmt.int : m === 'Lead \u2192 Booked' || m === 'CAC %' ? (v => (v * 100).toFixed(1) + '%') : fmt.usd0, f = F(gridMet);
+    const F = m => m === 'Leads' || m === 'Bookings' ? fmt.int : m === 'Lead \u2192 Serviced' || m === 'CAC %' ? (v => (v * 100).toFixed(1) + '%') : fmt.usd0, f = F(gridMet);
     const shownS = gridAll ? srcs : srcs.slice(0, STEP);
     const gh = (t, st) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-right', style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)' }, st || {}) }, t);
     const cellTd = (v, st) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap text-right', style: Object.assign({ borderLeft: '1px solid var(--border)' }, st || {}) }, v == null ? '\u2014' : f(v));
