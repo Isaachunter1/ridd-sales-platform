@@ -5046,3 +5046,6 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-18 — Media plan: shading swapped on the pinned rows
 - Isaac: Left to spend is shaded, Month's budget is not. Display only.
+
+## 2026-12-18 — Media plan: no see-through gaps around the pinned rows
+- Isaac: rows behind showed through gaps around Month's budget while pinned. Moved rows lose their collapsed table borders, so each pinned cell now paints its own colour 2px past its edges (the first row also reaches up to the month header), and the pinned rows draw their column lines as inset shadows instead of table borders. Display only.
