@@ -1033,14 +1033,23 @@ function mktgPlanView() {
       ...rankedRows,
       // Add a channel (per Isaac, Nov 25): pick one of the app's channels or type a new name; it joins at 0% and takes
       // its share out of Left over.
-      canEdit && !actMode ? (() => { const have = new Set(C.rows.map(r => r.ch).filter(Boolean)); const opts = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []).filter(c => (c !== MKP_LSA_CH || P.lsaOff === true) && !have.has(c));
-        // From the app's own channel list only (per Isaac, Nov 30 — nothing added by hand): the list is the FieldRoutes sources.
-        const add = (name) => { const ch = opts.find(c => c === name); if (!ch) return; if (ch === MKP_LSA_CH) { edit(n => { delete n.lsaOff; }); return; } edit(n => { n.mix = (n.mix || []).concat([{ n: ch, ch, p: 0 }]); }); };
-        const box = el('select', { 'data-mp': 'addCh', class: 'rounded-md border px-2 py-1 text-[11px]', style: { width: '170px', borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' } },
-          el('option', { value: '' }, opts.length ? 'Pick a channel…' : 'Every channel is in the plan'), ...opts.map(c => el('option', { value: c }, c)));
-        return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5', style: { paddingLeft: '14px' } }, el('span', { class: 'inline-flex items-center gap-2' },
-          box,
-          el('button', { class: 'rounded-md border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)' }, onclick: () => add(box.value) }, '+ Add channel')))); })() : null,
+      // Channels (per Isaac, Dec 17 2026: "bring them in, but then I just select the ones I want to add to the media pool and
+      // we hide the rest"): every active FieldRoutes source is listed here; a ticked one is a line in the plan, the rest stay
+      // out of sight. Ticking adds it at 0%; unticking takes it out (asked first when it has dollars in the plan).
+      canEdit && !actMode ? (() => { const all = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []), have = new Set(C.rows.map(r => r.ch).filter(Boolean)); if (P.lsaOff !== true) have.add(MKP_LSA_CH);
+        const open = state._mkpChPick === true, nIn = all.filter(c => have.has(c)).length;
+        const tog = (c, on) => { if (c === MKP_LSA_CH) { if (on) edit(n => { delete n.lsaOff; }); else if (!C.lsaYear || window.confirm('Take Google Local Services out of the plan? Its ' + usd(C.lsaYear) + ' is released.')) edit(n => { n.lsaOff = true; }); else mountApp(); return; }
+          if (on) { edit(n => { n.mix = (n.mix || []).concat([{ n: c, ch: c, p: 0 }]); }); return; }
+          const dollars = C.rows.filter(r => r.ch === c).reduce((t, r) => t + sum(r.m), 0);
+          if (dollars > 0.5 && !window.confirm('Take ' + c + ' out of the plan? Its ' + usd(dollars) + ' is released.')) { mountApp(); return; }
+          edit(n => { n.mix = (n.mix || []).filter(t => t && t.ch !== c); }); };
+        return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5', style: { paddingLeft: '14px' } },
+          el('button', { type: 'button', 'data-mkp-chpick': '1', class: 'rounded-md border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)' }, 'aria-expanded': String(open), onclick: () => { state._mkpChPick = !open; mountApp(); } },
+            (open ? '\u25BE ' : '\u25B8 ') + 'Channels in the plan \u00b7 ' + nIn + ' of ' + all.length + ' sources'),
+          open ? el('div', { 'data-mkp-chlist': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '6px 16px', padding: '10px 2px 4px' } },
+            ...all.map(c => { const on = have.has(c);
+              return el('label', { class: 'inline-flex items-center text-[12px]', style: { gap: '7px', cursor: 'pointer', fontWeight: on ? '700' : '500', color: on ? 'var(--text)' : 'var(--text-muted)' } },
+                el('input', { type: 'checkbox', checked: on, 'data-mkp-chk': c, onchange: (e) => tog(c, e.target.checked) }), c); })) : null)); })() : null,
       // Total variable costs (per Isaac, Dec 9: "like you did with total fixed costs"): what Google Local Services and
       // the channels take, i.e. total spend less fixed costs. The Media pool above is the money available; Left over
       // below is the pool less this row.
