@@ -5058,3 +5058,6 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-18 — Pinned tab bars cover the side gutters
 - Isaac: scrolling the Media Plan, the edges of the content showed beside the pinned tab bars on the left. The bars are fixed to the content column's width, so the few pixels of page margin (and cards that sit slightly wider than the bar) were uncovered. The pinned Reporting tab bars (core.js), the Executive P&L bar and the Retention frozen block now carry the page colour 48px past each side with a box-shadow, so the bars sit over everything. Display only.
+
+## 2026-12-18 — Media plan: bold line above Left to spend
+- Isaac: a bold line on top of the Left to spend row (the pinned rows draw it as an inset 2px shadow, since table borders do not travel with them). Display only.
