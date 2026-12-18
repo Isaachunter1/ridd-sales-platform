@@ -5061,3 +5061,9 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-18 — Media plan: bold line above Left to spend
 - Isaac: a bold line on top of the Left to spend row (the pinned rows draw it as an inset 2px shadow, since table borders do not travel with them). Display only.
+
+## 2026-12-18 — Lead flow: Cost / lead, CAC $ and CAC % (by channel, month and office)
+- Isaac: add cost per lead and CAC by channel to the Lead flow table, and break each channel down by office there; the Media Plan's Cost per lead table may then go. (The Channel metrics card is no longer on the Media Plan, removed earlier today, so the office breakdown lives here.)
+- Lead flow · by month: three more metrics in the toggle: Cost / lead, CAC $, CAC %. Cost reads red when high. Range and All channels use only the months that have spend loaded.
+- Lead flow · pipeline: four new columns on the channel rows, their By month rows and their By office rows: Spend, Cost / lead, CAC $, CAC %, plus the All total.
+- Definitions: spend = QuickBooks spend as the Marketing tab allocates it (offices from the office split); cost per lead = spend ÷ leads shown in the same row; CAC $ = spend ÷ Bookings (new sales, last touch; the cost per job the old Channel metrics showed); CAC % = spend ÷ Revenue. CAC needs the channel tied to a FieldRoutes source, so Unmapped and untied channels show a dash. No stored data or commission logic changes.
