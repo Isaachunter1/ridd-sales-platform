@@ -4938,3 +4938,9 @@ Isaac: the fonts differ inside the Settings pages (the Office Staff calendar mix
 ## 2026-12-18 — Settings: section titles follow the dashboard
 Isaac: the dashboard's fonts are the reference; Settings still looked different.
 - Settings section titles (h2/h3/h4, display-font labels) now use the dashboard's section-title style: Archivo, 13px, extra bold, uppercase, tracked (like REVENUE PACER / INDICATORS), instead of the Anton poster face. Body text, figures and inputs were already matched (previous entry). The small uppercase captions and column headers keep the monospace label style, as on the dashboard. CSS only, scoped to Settings.
+
+## 2026-12-18 — Settings → Competitions: year calendar on top, Sales Reps cleanup
+Per Isaac: "put the calendars across the rep types at the top and instead of just showing the month just show the calendar schedule over the year" and "get rid of the + competition button on sales reps and the description right above the sales reps table".
+- The calendar now sits above the schedule table and shows the whole year as twelve small months (year dropdown replaces the month arrows). Chips: All rep types (default) · Sales Reps · Office Staff · Technicians. Legend under it lists each competition with its rep type and dates. Same sources as before (the saved schedule plus the Office Staff calendar competitions on their first-Monday dates); no dates or rules changed.
+- Sales Reps: the "+ Competition" button and the "Set each comp's first run…" line are removed (the line is gone from Technicians too). Technicians keeps its "+ Competition" button.
+- UI only: `app/src/admin/settings-panels.js`. No commission, data or schema changes.

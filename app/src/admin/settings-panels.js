@@ -162,7 +162,7 @@ function adminCompetitionSchedule() {
       el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } },
         el('h3', { class: 'text-base font-bold' }, group),
         el('span', { class: 'text-[11px] text-muted-' }, idx.length + ' competition' + (idx.length === 1 ? '' : 's')),
-        el('button', {
+        group === 'Sales Reps' ? null : el('button', {
           class: 'ml-auto rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
           onclick: () => { const id = 'custom_' + Date.now(); sc[id] = { custom: true, name: 'New competition', group, recur: 'none' }; compScheduleSave(); mountApp(); },
         }, '+ Competition')),
@@ -189,62 +189,66 @@ function adminCompetitionSchedule() {
   const table = el('div', { class: 'flex flex-col gap-4' },
     tabs,
     groupTab === 'Office Staff' ? (typeof officeCompsSettings === 'function' ? officeCompsSettings() : null)
-      : el('div', { class: 'text-[11px] text-muted-' }, 'Set each comp’s first run + how it repeats; "Starts on" pins the weekday for monthly / quarterly / yearly repeats.'),
+      : null,
     // Office Staff has no schedule table (per Isaac, Dec 16 2026: "you can remove it"): its only row was the Inside Sales League,
     // which runs on its own rounds, and the calendar above already dates the rest.
     groupTab === 'Office Staff' ? null : groupCard(groupTab));
 
-  // ── Month calendar ──
-  if (!state._compCalYm) state._compCalYm = _csIso(today).slice(0, 7);
-  const [cy, cm] = state._compCalYm.split('-').map(Number);
-  const first = new Date(cy, cm - 1, 1, 12), daysIn = new Date(cy, cm, 0).getDate();
-  const shiftMonth = (n) => { const d = new Date(cy, cm - 1 + n, 1); state._compCalYm = _csIso(d).slice(0, 7); mountApp(); };
-  const perDay = Array.from({ length: daysIn }, () => []);
+  // ── Year calendar (per Isaac, Dec 18 2026: "put the calendars across the rep types at the top and ... show the calendar
+  // schedule over the year instead" of one month) ── every rep type on one calendar, twelve small months; the chips narrow it to one.
+  const CAL_ALL = 'All rep types';
+  const calGroup = (GROUPS.concat([CAL_ALL]).includes(state._compCalGroup)) ? state._compCalGroup : CAL_ALL;
+  const NOWY = today.getFullYear(), calYears = []; for (let y = 2026; y <= NOWY + 2; y++) calYears.push(y);
+  const calYear = Number(state._compCalYear) || NOWY;
+  const yStart = new Date(calYear, 0, 1, 0, 0), yEnd = new Date(calYear, 11, 31, 23, 59);
+  const spans = [];   // { key, name, group, color, start, end }
   comps.forEach((c, i) => {
     const cfg = sc[c.id]; if (!cfg || !cfg.start) return;
-    if (groupOf(c) !== groupTab) return;
-    compOccurrences(cfg).forEach(o => {
-      for (let d = 1; d <= daysIn; d++) {
-        const day = new Date(cy, cm - 1, d, 12);
-        if (day >= o.start && day <= o.end) perDay[d - 1].push({ name: cfg.name || c.name, color: colorOf(i), starts: _csIso(day) === _csIso(o.start) });
-      }
-    });
+    if (calGroup !== CAL_ALL && groupOf(c) !== calGroup) return;
+    compOccurrences(cfg).forEach(o => { if (o.end >= yStart && o.start <= yEnd) spans.push({ key: 's:' + c.id, name: cfg.name || c.name, group: groupOf(c), color: colorOf(i), start: o.start, end: new Date(o.end.getFullYear(), o.end.getMonth(), o.end.getDate(), 23, 59) }); });
   });
-  // Office Staff: the calendar competitions too, on their first-Monday dates (Inside Sales and Loyalty; named apart
-  // only where the two run on different dates).
-  if (groupTab === 'Office Staff' && typeof OFFICE_COMPS !== 'undefined') OFFICE_COMPS.forEach(c => {
-    for (const yr of [cy - 1, cy, cy + 1]) {
-      const a = officeCompDates(c, 'is', yr), b = officeCompDates(c, 'loy', yr), same = officeCompIso(a.start) === officeCompIso(b.start) && officeCompIso(a.end) === officeCompIso(b.end);
-      for (const [D, tag] of (same ? [[a, '']] : [[a, ' \u00b7 Inside Sales'], [b, ' \u00b7 Loyalty']])) for (let d = 1; d <= daysIn; d++) {
-        const day = new Date(cy, cm - 1, d, 12);
-        if (day >= D.start && day <= new Date(D.end.getFullYear(), D.end.getMonth(), D.end.getDate(), 23, 59)) perDay[d - 1].push({ name: c.n + tag, color: c.color, starts: _csIso(day) === officeCompIso(D.start) });
-      }
+  if ((calGroup === CAL_ALL || calGroup === 'Office Staff') && typeof OFFICE_COMPS !== 'undefined') OFFICE_COMPS.forEach(c => {
+    const a = officeCompDates(c, 'is', calYear), b = officeCompDates(c, 'loy', calYear), same = officeCompIso(a.start) === officeCompIso(b.start) && officeCompIso(a.end) === officeCompIso(b.end);
+    for (const [D, tag] of (same ? [[a, '']] : [[a, ' \u00b7 Inside Sales'], [b, ' \u00b7 Loyalty']])) spans.push({ key: 'o:' + c.k + tag, name: c.n + tag, group: 'Office Staff', color: c.color, start: D.start, end: new Date(D.end.getFullYear(), D.end.getMonth(), D.end.getDate(), 23, 59) });
+  });
+  const dayHits = (day) => spans.filter(x => day >= x.start && day <= x.end);
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const miniMonth = (m) => {
+    const lead = new Date(calYear, m, 1, 12).getDay(), dn = new Date(calYear, m + 1, 0).getDate(), cl = [];
+    for (let k = 0; k < lead; k++) cl.push(el('div', {}));
+    for (let d = 1; d <= dn; d++) {
+      const day = new Date(calYear, m, d, 12), hits = dayHits(day), isT = _csIso(day) === _csIso(today);
+      const cols = hits.map(h => h.color).filter((v, k, ar) => ar.indexOf(v) === k);
+      const bg = !cols.length ? 'transparent' : cols.length === 1 ? cols[0] : 'linear-gradient(135deg,' + cols.map((c, k) => c + ' ' + Math.round(k * 100 / cols.length) + '% ' + Math.round((k + 1) * 100 / cols.length) + '%').join(',') + ')';
+      cl.push(el('div', { 'data-cal-day': _csIso(day), title: hits.length ? hits.map(h => h.name).join(', ') : null,
+        class: 'text-[10px] tabular-nums text-center font-semibold', style: { padding: '3px 0', background: bg, color: cols.length ? '#fff' : 'var(--text-muted)', outline: isT ? '2px solid var(--accent)' : 'none', outlineOffset: '-2px' } }, String(d)));
     }
-  });
-  const cells = [];
-  for (let k = 0; k < first.getDay(); k++) cells.push(el('div', { class: 'p-1', style: { minHeight: '64px', background: 'var(--card-2)', opacity: '.5' } }));
-  for (let d = 1; d <= daysIn; d++) {
-    const isToday = _csIso(new Date(cy, cm - 1, d, 12)) === _csIso(today);
-    const items = perDay[d - 1];
-    cells.push(el('div', { class: 'p-1 flex flex-col gap-0.5', style: { minHeight: '64px', borderTop: '1px solid var(--border)', background: isToday ? 'rgba(223,100,58,.08)' : 'var(--card)' } },
-      el('div', { class: 'text-[10px] tabular-nums font-semibold', style: { color: isToday ? 'var(--accent)' : 'var(--text-muted)' } }, String(d)),
-      ...items.slice(0, 3).map(it => el('div', { class: 'text-[9px] font-bold truncate px-1', style: { background: it.color, color: '#fff', opacity: it.starts ? '1' : '.75' }, title: it.name + (it.starts ? ' — starts' : '') }, (it.starts ? '▸ ' : '') + it.name)),
-      items.length > 3 ? el('div', { class: 'text-[9px] text-muted-' }, '+' + (items.length - 3) + ' more') : null));
-  }
-  const calendar = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 py-3 flex items-center gap-2 border-b', style: { borderColor: 'var(--border)' } },
-      el('h3', { class: 'text-base font-bold' }, 'Calendar', el('span', { class: 'ml-2 text-[11px] font-semibold', style: { color: 'var(--text-muted)' } }, groupTab)),
-      el('div', { class: 'ml-auto flex items-center gap-1' },
-        el('button', { class: 'px-2.5 py-1 text-[11px] rounded-lg border', style: { borderColor: 'var(--border-2)' }, onclick: () => shiftMonth(-1) }, '‹'),
-        el('span', { class: 'text-[11px] font-semibold px-2 tabular-nums' }, first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })),
-        el('button', { class: 'px-2.5 py-1 text-[11px] rounded-lg border', style: { borderColor: 'var(--border-2)' }, onclick: () => shiftMonth(1) }, '›'),
-        el('button', { class: 'px-2.5 py-1 text-[11px] rounded-lg border ml-1', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compCalYm = _csIso(today).slice(0, 7); mountApp(); } }, 'Today'))),
-    el('div', { class: 'grid grid-cols-7' }, ...COMP_DOW.map(d => el('div', { class: 'px-1 py-1 text-[9px] uppercase tracking-wider font-semibold text-muted-', style: { background: 'var(--card-2)' } }, d))),
-    el('div', { class: 'grid grid-cols-7' }, ...cells));
+    return el('div', { class: 'p-2', style: { minWidth: '0' } },
+      el('div', { class: 'text-[11px] font-bold mb-1', style: { color: 'var(--text)' } }, MON[m]),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: '2px' } }, ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(w => el('div', { class: 'text-[9px] text-center text-muted- font-semibold' }, w)), ...cl));
+  };
+  const legendMap = new Map(); spans.forEach(x => { const e = legendMap.get(x.key) || { x, dates: [] }; e.dates.push(x); legendMap.set(x.key, e); });
+  const legend = [...legendMap.values()].sort((p, q) => p.dates[0].start - q.dates[0].start).map(({ x, dates }) =>
+    el('div', { class: 'flex items-center gap-2 text-[11px] min-w-0' },
+      el('span', { class: 'inline-block', style: { width: '9px', height: '9px', flex: 'none', background: x.color } }),
+      el('span', { class: 'font-semibold whitespace-nowrap' }, x.name),
+      calGroup === CAL_ALL ? el('span', { class: 'text-muted- whitespace-nowrap' }, x.group) : null,
+      el('span', { class: 'text-muted-', style: { overflowWrap: 'anywhere' } }, dates.map(o => fmtD(o.start) + (o.end > o.start && _csIso(o.end) !== _csIso(o.start) ? ' \u2013 ' + fmtD(o.end) : '')).join(' \u00b7 '))));
+  const calChips = el('div', { class: 'flex items-center gap-1 flex-wrap px-4 pt-2 border-b', style: { borderColor: 'var(--border)' } },
+    ...[CAL_ALL, ...GROUPS].map(g => { const on = g === calGroup; return el('button', { 'data-cal-group': g, class: 'px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap', style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' }, onclick: () => { state._compCalGroup = g; mountApp(); } }, g); }));
+  const calendar = el('div', { 'data-comp-year-cal': '1', class: 'card overflow-hidden' },
+    el('div', { class: 'px-4 py-3 flex items-center gap-2' },
+      el('h3', { class: 'text-base font-bold' }, 'Calendar'),
+      el('select', { 'data-cal-year': '1', 'aria-label': 'Year', class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', minWidth: '84px' }, onchange: (e) => { state._compCalYear = Number(e.target.value); mountApp(); } },
+        ...calYears.map(y => el('option', { value: String(y), selected: y === calYear }, String(y))))),
+    calChips,
+    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: '2px', padding: '6px' } }, ...MON.map((_, m) => miniMonth(m))),
+    legend.length ? el('div', { class: 'flex flex-col gap-1.5 px-4 py-3 border-t', style: { borderColor: 'var(--border)' } }, ...legend)
+      : el('div', { class: 'px-4 py-4 text-xs text-muted- italic border-t', style: { borderColor: 'var(--border)' } }, 'Nothing scheduled in ' + calYear + '.'));
 
   return el('div', { class: 'flex flex-col gap-4' },
     el('h2', { class: 'text-lg font-bold' }, 'Competitions'),
-    table, calendar);   // the RIDDTOPIA tiers and RIDDMAS days editors now open inside their rows of the Office Staff calendar (Dec 15 2026)
+    calendar, table);   // the RIDDTOPIA tiers and RIDDMAS days editors now open inside their rows of the Office Staff calendar (Dec 15 2026)
 }
 
 // ── Settings → Competitions → Office Staff (per Isaac, Dec 15 2026) ─────────────────────────────────────────────
