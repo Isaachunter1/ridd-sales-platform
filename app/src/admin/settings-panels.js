@@ -241,17 +241,7 @@ function adminCompetitionSchedule() {
   const GROUPS = ['Sales Reps', 'Office Staff', 'Technicians'];
   const groupTab = GROUPS.includes(state._compSchedGroup) ? state._compSchedGroup : 'Sales Reps';
   const groupOf = (c) => (sc[c.id] && sc[c.id].group) || c.group;
-  const tabs = el('div', { class: 'flex items-center gap-1 border-b flex-wrap', style: { borderColor: 'var(--border)' } },
-    ...GROUPS.map(g => {
-      const on = g === groupTab, n = comps.filter(c => groupOf(c) === g).length;
-      return el('button', {
-        class: 'px-2.5 py-1.5 text-[11px] font-semibold transition whitespace-nowrap',
-        style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
-        onclick: () => { state._compSchedGroup = g; mountApp(); },
-      }, g, el('span', { class: 'ml-1 text-[10px] font-semibold', style: { color: 'var(--text-muted)' } }, String(n)));
-    }));
   const table = el('div', { class: 'flex flex-col gap-4' },
-    tabs,
     groupTab === 'Office Staff' ? (typeof officeCompsSettings === 'function' ? officeCompsSettings() : null)
       : null,
     // Office Staff has no schedule table (per Isaac, Dec 16 2026: "you can remove it"): its only row was the Inside Sales League,
@@ -261,7 +251,7 @@ function adminCompetitionSchedule() {
   // ── Year calendar (per Isaac, Dec 18 2026: "put the calendars across the rep types at the top and ... show the calendar
   // schedule over the year instead" of one month) ── every rep type on one calendar, twelve small months; the chips narrow it to one.
   const CAL_ALL = 'All rep types';
-  const calGroup = GROUPS.includes(state._compCalGroup) ? state._compCalGroup : 'Sales Reps';   // no "all rep types" view (per Isaac, Dec 18 2026)
+  const calGroup = groupTab;   // one set of rep-type tabs, on the calendar, drives the table below too (per Isaac, Dec 18 2026)
   const NOWY = today.getFullYear(), calYears = []; for (let y = 2026; y <= NOWY + 2; y++) calYears.push(y);
   const calYear = Number(state._compCalYear) || NOWY;
   const yStart = new Date(calYear, 0, 1, 0, 0), yEnd = new Date(calYear, 11, 31, 23, 59);
@@ -304,7 +294,7 @@ function adminCompetitionSchedule() {
       calGroup === CAL_ALL ? el('span', { class: 'text-muted- whitespace-nowrap' }, x.group) : null,
       el('span', { class: 'text-muted-', style: { overflowWrap: 'anywhere' } }, dates.map(o => fmtD(o.start) + (o.end > o.start && _csIso(o.end) !== _csIso(o.start) ? ' \u2013 ' + fmtD(o.end) : '')).join(' \u00b7 '))));
   const calChips = el('div', { class: 'flex items-center gap-1 flex-wrap px-4 pt-2 border-b', style: { borderColor: 'var(--border)' } },
-    ...GROUPS.map(g => { const on = g === calGroup; return el('button', { 'data-cal-group': g, class: 'px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap', style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' }, onclick: () => { state._compCalGroup = g; mountApp(); } }, g); }));
+    ...GROUPS.map(g => { const on = g === calGroup; return el('button', { 'data-cal-group': g, class: 'px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap', style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' }, onclick: () => { state._compSchedGroup = g; mountApp(); } }, g); }));
   const calendar = el('div', { 'data-comp-year-cal': '1', class: 'card overflow-hidden' },
     el('div', { class: 'px-4 py-3 flex items-center gap-2' },
       el('h3', { class: 'text-base font-bold' }, 'Calendar'),

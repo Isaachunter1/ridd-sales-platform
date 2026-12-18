@@ -4957,3 +4957,6 @@ Per Isaac: the "All rep types" tab on the Settings → Competitions year calenda
 
 ## 2026-12-18 — Year calendar: key removed
 Per Isaac: the key (list of competitions and dates) under the Settings → Competitions year calendar is removed. The empty-year note stays. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions: one set of rep-type tabs
+Per Isaac: Sales Reps / Office Staff / Technicians appeared twice. The tabs under the year calendar are removed; the tabs on the calendar now also choose which table shows below. UI only, `app/src/admin/settings-panels.js`.
