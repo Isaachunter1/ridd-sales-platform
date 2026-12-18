@@ -5028,3 +5028,6 @@ Per Isaac: under Best ZIP opportunities, show the most popular package and add-o
 - Packages: the plan's service type as FieldRoutes holds it today (count, share of active subs, average ACV). Several are still combined service types, so it reads messy until the CRM split is done; nothing is guessed or split apart here.
 - Add-ons: ticket items from the add_ons table on those active subscriptions that have not been removed (count, attach % of active subs, average recurring amount). It fills in as add-ons are entered in FieldRoutes; with none it says so.
 - Read only; no scoring or other numbers change (the ZIP score is untouched). Tested on made-up subscriptions and add-ons in the demo.
+
+## 2026-12-18: Best ZIP opportunities: top add-ons per ZIP (replaces the popular packages and add-ons tables)
+Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table, and the separate Most popular packages / add-ons table is removed. New column "Top add-ons": up to three add-on ticket items (add_ons table, not removed) most common on that ZIP's active subscriptions, as "Name (count of subscriptions)". A ZIP with none shows a dash; it fills in as the CRM is broken out into ticket items. Packages are no longer shown. The ZIP score and every other number are unchanged. Tested on made-up data in the demo.
