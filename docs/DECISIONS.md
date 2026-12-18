@@ -4920,3 +4920,7 @@ Isaac: the Rep type dropdown and default star belong on the Dashboard, and can s
 ## 2026-12-18 — RIDDMAS settings: year picker no longer clipped; reset button removed
 Isaac: the year was cut off in the RIDDMAS day-targets editor; drop the "Reset to the original" button.
 - Year dropdown uses the standard control box (wider, same height as the other pickers). The reset button is removed; targets are edited in place as before. No targets or amounts changed.
+
+## 2026-12-18 — Annual prize wording is kept per year
+Isaac: the annual prize line changes for 2027, so the editor needs a year dropdown.
+- Settings → Competitions → Office Staff → the annual prize's "Wording on the cards" editor has a Year dropdown (2026 to two years ahead). What is typed is saved for that year only (`comp_text.annualY[year]`), so 2026's cards keep their wording. Wording typed before this (`comp_text.annual`) still applies to every year until a year has its own. The cards show the wording for the year selected on the calendar. Reset wording clears only the selected year. Wording only: no prize amounts or rules that drive pay were changed.

@@ -682,7 +682,8 @@ const OFFICE_COMP_ANNUAL = {
 // totals are still worked out from the built-in prizes, and the scoring minimums are not changed by this wording.
 const _OC_PRISTINE = JSON.stringify({ c: OFFICE_COMPS.map(c => ({ blurb: c.blurb, rules: c.rules, prizes: c.prizes })), a: OFFICE_COMP_ANNUAL });
 const OC_TEXT_GENERATED = { riddtopia: true, riddmas: true };
-function compTextApply() {
+function compTextApply(yr) {
+  const AY = Number(yr) || Number(typeof state !== 'undefined' && state && state._ocYear) || new Date().getFullYear();   // the annual prize's wording is kept per year (per Isaac, Dec 18 2026: the 2027 prize line changes)
   let P; try { P = JSON.parse(_OC_PRISTINE); } catch (e) { return; }
   const T = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.comp_text) || {};
   const ok = (v) => typeof v === 'string' && v.trim();
@@ -700,7 +701,7 @@ function compTextApply() {
   });
   ['is', 'loy'].forEach(d => {
     const a = OFFICE_COMP_ANNUAL[d], p = P.a[d]; a.blurb = p.blurb; a.rules = p.rules; a.top = p.top; a.line = p.line;
-    const o = (T.annual || {})[d]; if (!o) return;
+    const o0 = (T.annual || {})[d], oy = ((T.annualY || {})[AY] || {})[d], o = (o0 || oy) ? Object.assign({}, o0 || {}, oy || {}) : null; if (!o) return;
     if (ok(o.blurb)) a.blurb = o.blurb.trim();
     if (Array.isArray(o.rules)) a.rules = o.rules.map(String).map(x => x.trim()).filter(Boolean);
     if (ok(o.top)) a.top = o.top.trim();
@@ -708,18 +709,20 @@ function compTextApply() {
   });
 }
 function compTextEditor(k) {
-  compTextApply();
-  const isAnn = k === 'annual', c = isAnn ? null : OFFICE_COMPS.find(x => x.k === k);
+  const isAnn = k === 'annual';
+  const NOWYA = new Date().getFullYear(), EY = Number(state._annEditYear) || Number(state._ocYear) || NOWYA, annYears = []; for (let y = 2026; y <= NOWYA + 2; y++) annYears.push(y);
+  compTextApply(isAnn ? EY : undefined);
+  const _unused = null, c = isAnn ? null : OFFICE_COMPS.find(x => x.k === k);
   if (!isAnn && !c) return null;
   const gen = !isAnn && !!OC_TEXT_GENERATED[k];
   const inS = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
-  const root = () => { state._compExtras = state._compExtras || {}; const t = state._compExtras.comp_text = state._compExtras.comp_text || {}; return t[k] = t[k] || {}; };
+  const root = () => { state._compExtras = state._compExtras || {}; const t = state._compExtras.comp_text = state._compExtras.comp_text || {}; if (isAnn) { t.annualY = t.annualY || {}; return t.annualY[EY] = t.annualY[EY] || {}; } return t[k] = t[k] || {}; };
   const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'Competition wording: ' + k + ' ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
   const put = (d, field, val) => { const r = root(); const tgt = d ? (r[d] = r[d] || {}) : r; tgt[field] = val; push(field); };
   const lines = (v) => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
   const area = (label, value, rows, onSave) => el('label', { class: 'flex flex-col gap-1' }, el('span', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, label),
     el('textarea', { rows: String(rows), class: 'rounded border px-2 py-1 text-[12px] w-full', style: inS, onchange: (e) => onSave(e.target.value) }, value));
-  const edited = !!(state._compExtras && state._compExtras.comp_text && state._compExtras.comp_text[k]);
+  const edited = isAnn ? !!(state._compExtras && state._compExtras.comp_text && state._compExtras.comp_text.annualY && state._compExtras.comp_text.annualY[EY]) : !!(state._compExtras && state._compExtras.comp_text && state._compExtras.comp_text[k]);
   const dept = (d, title) => {
     if (isAnn) { const a = OFFICE_COMP_ANNUAL[d];
       return el('div', { class: 'flex flex-col gap-2' }, el('div', { class: 'text-xs font-bold' }, a.n),
@@ -732,7 +735,9 @@ function compTextEditor(k) {
   };
   return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-comp-text-editor': k },
     el('div', { class: 'flex items-center gap-2 flex-wrap' }, el('div', { class: 'text-sm font-bold flex-1' }, 'Wording on the cards'),
-      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put the built-in wording back?')) return; delete state._compExtras.comp_text[k]; push('reset'); } }, 'Reset wording') : null),
+      isAnn ? el('select', { 'data-ann-year': String(EY), 'aria-label': 'Year', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { minWidth: '84px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._annEditYear = Number(e.target.value); mountApp(); } },
+        ...annYears.map(y => { const o = el('option', { value: String(y) }, String(y)); if (y === EY) o.selected = true; return o; })) : null,
+      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm(isAnn ? 'Put the ' + EY + ' wording back?' : 'Put the built-in wording back?')) return; if (isAnn) delete state._compExtras.comp_text.annualY[EY]; else delete state._compExtras.comp_text[k]; push('reset'); } }, 'Reset wording') : null),
     isAnn ? null : area('Description (both teams)', c.blurb, 2, (v) => put(null, 'blurb', v)),
     gen ? null : el('div', { class: 'grid gap-6', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' } }, ...(isAnn ? [dept('is'), dept('loy')] : [dept('is', 'Inside Sales'), dept('loy', 'Loyalty')])));
 }
