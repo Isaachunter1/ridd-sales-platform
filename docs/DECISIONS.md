@@ -4934,3 +4934,7 @@ Isaac: select the reps in each department who are competing; the bracket changes
 ## 2026-12-18 — Settings: one body font in every section
 Isaac: the fonts differ inside the Settings pages (the Office Staff calendar mixed sans names with monospace dates and figures); match them across everything under Settings.
 - Inside Settings, table cells, figures (`.tabular-nums`, `.font-mono`) and inputs/selects/textareas use the same sans as the text beside them. The small uppercase tracked captions keep the app's label style. Scoped to the Settings page (`data-settings-root`); no other page changes. CSS only.
+
+## 2026-12-18 — Settings: section titles follow the dashboard
+Isaac: the dashboard's fonts are the reference; Settings still looked different.
+- Settings section titles (h2/h3/h4, display-font labels) now use the dashboard's section-title style: Archivo, 13px, extra bold, uppercase, tracked (like REVENUE PACER / INDICATORS), instead of the Anton poster face. Body text, figures and inputs were already matched (previous entry). The small uppercase captions and column headers keep the monospace label style, as on the dashboard. CSS only, scoped to Settings.

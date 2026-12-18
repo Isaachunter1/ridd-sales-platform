@@ -1552,3 +1552,4 @@ h3.card-h, .comp-plain h3.card-h:not(.cb):not(.cb *), .card-h { font-family: 'Ar
    sans as the text beside them. The small uppercase tracked captions keep the app's label style. */
 [data-settings-root] .tabular-nums:not([class*="tracking"]), [data-settings-root] .font-mono:not([class*="tracking"]), [data-settings-root] td:not([class*="tracking"]),
 [data-settings-root] input, [data-settings-root] textarea, [data-settings-root] select { font-family: inherit !important; }
+[data-settings-root] h2, [data-settings-root] h3, [data-settings-root] h4, [data-settings-root] .font-display { font-family: 'Archivo', Inter, ui-sans-serif, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: .1em !important; text-transform: uppercase !important; line-height: 1.3 !important; }   /* Section titles read like the dashboard's (REVENUE PACER, INDICATORS), not the poster face */
