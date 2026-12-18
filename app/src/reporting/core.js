@@ -768,10 +768,10 @@ function reportingPinBar(key, bar) {
       b._pinned = true;
       const r = sp.getBoundingClientRect();
       // Same spacing as the Retention Attrition Steps header (per Isaac, Sep 23): 14px under the header rule, 8px below, page background.
-      Object.assign(b.style, { position: 'fixed', top: top + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', paddingTop: PAD_TOP + 'px', paddingBottom: PAD_BOT + 'px' });
+      Object.assign(b.style, { position: 'fixed', top: top + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', boxShadow: '-48px 0 0 var(--bg), 48px 0 0 var(--bg)', paddingTop: PAD_TOP + 'px', paddingBottom: PAD_BOT + 'px' });   // the shadow carries the page colour into the side gutters so nothing shows beside the bar
     } else if (!pin && b._pinned) {
       b._pinned = false;
-      Object.assign(b.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', paddingTop: '', paddingBottom: '' });
+      Object.assign(b.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', boxShadow: '', paddingTop: '', paddingBottom: '' });
     } else if (pin) { const r = sp.getBoundingClientRect(); b.style.left = r.left + 'px'; b.style.width = r.width + 'px'; b.style.top = top + 'px'; }
   };
   window._rptPinSyncs = window._rptPinSyncs || {};

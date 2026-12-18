@@ -1166,10 +1166,10 @@ function reportingPutis() {
     if (pin && !bar._pinned) {
       bar._pinned = true;
       const r = sp.getBoundingClientRect();
-      Object.assign(bar.style, { position: 'fixed', top: headerH + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', padding: '14px 0 8px' });   // same spacing as the Retention header (per Isaac, Sep 23)
+      Object.assign(bar.style, { position: 'fixed', top: headerH + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', boxShadow: '-48px 0 0 var(--bg), 48px 0 0 var(--bg)', padding: '14px 0 8px' });   // same spacing as the Retention header (per Isaac, Sep 23)
     } else if (!pin && bar._pinned) {
       bar._pinned = false;
-      Object.assign(bar.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', padding: '' });
+      Object.assign(bar.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', boxShadow: '', padding: '' });
     } else if (pin) { const r = sp.getBoundingClientRect(); bar.style.left = r.left + 'px'; bar.style.width = r.width + 'px'; }
   };
   setTimeout(pinPutisBar, 0);
