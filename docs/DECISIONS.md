@@ -5043,3 +5043,6 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 ## 2026-12-18 — Media plan: Month's budget and Left to spend pinned under the month header
 - Isaac: freeze the Month's budget row, move Left to spend directly below it, and freeze that too.
 - `marketing-plan.js`: the Left to spend / Over budget row now sits right under Month's budget (it was after Total spend). Both rows are marked `data-mkp-pin` and follow the page down with the month header (`_mkpHeadFollow` moves them by the same amount as the header, so they stay stacked under it). Display only; no numbers changed.
+
+## 2026-12-18 — Media plan: shading swapped on the pinned rows
+- Isaac: Left to spend is shaded, Month's budget is not. Display only.

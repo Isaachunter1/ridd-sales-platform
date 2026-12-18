@@ -1061,10 +1061,10 @@ function mktgPlanView() {
   // Month's budget and Left to spend stay pinned under the month header while the page scrolls (per Isaac, Dec 18 2026:
   // "freeze months budget and then move the left to spend row below months budget and have that column freeze too").
   const _pin = (rs) => { rs.forEach(tr => { if (tr && tr.setAttribute) { tr.setAttribute('data-mkp-pin', '1'); tr.style.position = 'relative'; tr.style.zIndex = '4'; Array.from(tr.cells).forEach(td => { if (!td.style.background) td.style.background = tr.style.background || 'var(--card)'; }); } }); return rs; };
-  const _leftRows = _pin(cgroup(over ? 'Over budget' : 'Left to spend', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, tip: 'What the channels have not taken, month by month' }));
+  const _leftRows = _pin(cgroup(over ? 'Over budget' : 'Left to spend', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, band: true, tip: 'What the channels have not taken, month by month' }));
   const calRows = [
       // The month's whole marketing budget on top (per Isaac, Dec 10 2026): what there is to place before any line takes it.
-      ..._pin(cgroup('Month\u2019s budget', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, band: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' })),
+      ..._pin(cgroup('Month\u2019s budget', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' })),
       ..._leftRows,
       sect('Fixed costs', ''),
       ...fixedRows, addFixed,
