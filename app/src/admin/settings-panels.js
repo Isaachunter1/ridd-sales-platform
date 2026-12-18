@@ -421,7 +421,7 @@ function officeCompsSettings() {
   const yearSeg = el('div', { class: 'inline-flex rounded-lg border overflow-hidden ml-auto', style: { borderColor: 'var(--border-2)' } },
     ...[NOWY, NOWY + 1].map(y => el('button', { class: 'px-2.5 py-1 text-[11px] font-bold transition', style: y === Y ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._ocSetYear = y; state._ocSetOpen = undefined; mountApp(); } }, String(y))));
   return el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Office Staff calendar'), yearSeg),
+    el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Office Staff competitions'), yearSeg),
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '640px' } },
       el('thead', {}, el('tr', {}, th('Competition'), th('Inside Sales'), th('Loyalty'), th('Length'), th('Final after trailing week'))),
       el('tbody', {}, ...body))));

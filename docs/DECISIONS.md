@@ -4966,3 +4966,6 @@ Per Isaac: the "13" / "1" counts on the rep-type tabs (gone with the duplicate t
 
 ## 2026-12-18 — Settings → Competitions: Sales Rep table title
 Per Isaac: the table title "Sales Rep calendar" is now "Sales Rep competitions". UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions: Office Staff table title
+Per Isaac: the table title "Office Staff calendar" is now "Office Staff competitions". UI only, `app/src/admin/settings-panels.js`.
