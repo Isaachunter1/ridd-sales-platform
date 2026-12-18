@@ -4892,3 +4892,9 @@ Per Isaac: the month picker and the "Dec 26" title label are gone. The Lead flow
 
 ## 2026-12-17 — Media calendar: type any month for a location on a channel (Isaac)
 - Per Isaac: each location row under a channel now has its twelve months as boxes. Typing a month fixes that location's dollars for that channel-month (underlined in the accent colour); what is left of the channel's month is shared among its other locations, not hidden and not typed, in proportion to their usual shares, so the channel still adds up. Saved as `oxM` in the plan ({ channel: { location: [12 dollars or null] } }). Typing the year dollars for a location clears that channel's typed months; "Back to even splits" clears typed months, typed years and hidden locations. A hidden location ignores its typed months.
+
+## 2026-12-18 — Media Plan: Channel metrics table removed; Returns became "Cost per lead"
+Isaac: drop the Channel metrics table; the only thing needed from Returns is cost per lead across channels, automated if possible.
+- Channel metrics card no longer rendered on the Media Plan page (`mkpChannelMetricsCard` left in code, unused).
+- "Returns" (tiles, Budget, Lead→Booked, Jobs, Cost/job, New revenue, ROAS, By month) replaced by "Cost per lead · year": Channel, Cost / lead, Leads, All-channels blended row. Phone shows the same as a list.
+- Automation unchanged: a channel with no typed cost uses the last 12 closed months of actual cost per lead (QuickBooks spend ÷ Pest AI leads); a typed cost overrides it (saved `cpl` still feeds the plan calc). Actuals-mode card ("What the spend bought") untouched. No commission or historical figures changed.
