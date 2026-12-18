@@ -4975,3 +4975,10 @@ Per Isaac: the 2026 / 2027 buttons on the Office Staff competitions table are re
 
 ## 2026-12-18 — Settings → Competitions → Office Staff: Live tags, names
 Per Isaac: Inside Sales League and the annual prize row also carry the Live tag; "Inside Sales League" is written in capitals; the "ANNUAL PRIZE" row is renamed "YEAR-LONG CHAMPIONS" (it holds the Golden Phone and Loyalty Royalty). The league is Live once its season start has passed; the year-long row is Live for the current year. Only this Settings row is renamed; the Competitions page still says "ANNUAL PRIZE". UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Content Calendar: promotion library as concepts, 7 day forecast, Regular | Promotion toggle
+Per Isaac:
+- Promotion library: the five season boxes (Winter, Spring, Summer, Fall, Holiday) now fill the whole row and are larger. Under them each promotion is a concept: a title and one sentence built from the saved prices, for example "Pest Control for $39 — Pay $39 for your first Pest Service and we will throw in Rodent Control for free on initial visit ($249 value)". The free value is the regular price saved for that service on this page ($249 for rodent, $199 for termite inspection); it is not the $359 in Isaac's example. The ad copy (offer line, headline, primary text, with Copy buttons) is behind "Show ad copy" on each concept.
+- The "Next 7 days" column is now "7 day forecast" and sits left of Market; both stay pinned when the months scroll.
+- The Offer price box is removed from the header; the saved offer price ($39 by default) is unchanged and still feeds every offer. The regular prices stay. The Reset button is replaced by a Regular | Promotion toggle. Promotion lists what is running now (the promotion in each market's current period) with its regular value, the offer price, the dollars off and the percent off, and the lowest offer price. Nothing is written by the toggle. The Reset-to-built-in-calendar button is gone with it.
+- UI only, `app/src/integrations/marketing-calendar.js`. No commission, attribution or data changes.

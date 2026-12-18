@@ -509,17 +509,34 @@ function mktgCalendarView() {
   // ── 1. header: the price every offer uses ──
   // One row (per Isaac, Dec 8): title on the left; the two prices sit at the right, just left of Reset. The
   // description under the title is gone.
+  const priceMode = state._mccPriceMode === 'promo' ? 'promo' : 'regular';
+  // What is running now: the distinct promotions in the current period across the markets, each with the regular value of
+  // what the customer gets, the offer price and the discount against the regular plans.
+  const promoStrip = (() => { const seen = new Map();
+    if (nowP >= 0) C.markets.forEach(m => { const code = ({ PR: 'rodent', PM: 'mosquito', P: 'pest', PT: 'termite' })[m.f[nowP]]; if (code) seen.set(code, (seen.get(code) || 0) + 1); });
+    const items = [...seen.keys()].map(code => { const sp = mccSpec(code); if (!sp) return null; const L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null, f = mccDealFields(C, 'now:' + code, code), V = mccDealValue(C, code, f);
+      return { code, label: L.name + (S ? ' + ' + S.name : ''), V, offer: f.price, off: V > f.price ? Math.round((1 - f.price / V) * 100) : null }; }).filter(Boolean);
+    const low = items.length ? Math.min(...items.map(x => x.offer)) : null;
+    return el('span', { class: 'inline-flex items-center gap-x-4 gap-y-1 flex-wrap', 'data-mcc-promostrip': '1' },
+      el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, 'Lowest offer ', el('b', { style: { color: 'var(--text)' } }, low == null ? '\u2014' : _mccUsd(low))),
+      ...items.map(x => el('span', { class: 'inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap', 'data-mcc-promodisc': x.code },
+        el('b', {}, x.label), el('span', { style: muted }, x.V > 0 ? 'regular ' + _mccUsd(x.V) : 'regular price not set'), el('span', { style: muted }, '\u2192'), el('b', {}, _mccUsd(x.offer)),
+        x.off != null ? el('span', { class: 'font-bold', style: { color: 'var(--accent)' } }, _mccUsd(x.V - x.offer) + ' off \u00b7 ' + x.off + '%') : null)),
+      items.length ? null : el('span', { class: 'text-[11px]', style: subtle }, 'No promotion is running now.')); })();
   const priceBox = (label, node) => el('label', { class: 'inline-flex items-center gap-1.5' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, label), node);
   const head = el('div', { class: 'card p-4 flex flex-col gap-3' },
     el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Content Calendar · ' + year),
       el('span', { class: 'flex-1' }),   // the focus colour key that sat here is gone too (per Isaac, Dec 8)
-      priceBox('Offer price', money('price', _mccUsd(C.price), (v) => edit(n => { n.price = v == null ? 0 : v; }), 'What the first service costs on every offer, unless an offer has its own price')),
+      priceMode === 'promo' ? promoStrip : null,
       // One regular price per service (per Isaac, Dec 9), starting from the pricing sheet's one-time prices.
-      el('span', { class: 'inline-flex items-center gap-x-2 gap-y-1 flex-wrap', 'data-mcc-regs': '1' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, 'Regular price'),
+      priceMode === 'promo' ? null : el('span', { class: 'inline-flex items-center gap-x-2 gap-y-1 flex-wrap', 'data-mcc-regs': '1' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, 'Regular price'),
         ...MCC_SERVICES.map(x => el('label', { class: 'inline-flex items-center gap-1' }, el('span', { class: 'text-[10px] font-semibold whitespace-nowrap', style: muted }, x[1]),
           money('reg_' + x[0], C.reg[x[0]] ? _mccUsd(C.reg[x[0]]) : '', (v) => edit(n => { n.reg = Object.assign({}, n.reg); n.reg[x[0]] = v == null ? 0 : v; if (x[0] === 'pest') n.regular = n.reg.pest; }), 'What ' + x[2] + ' costs without an offer. Shown as "regularly $…" and counted in a promotion\u2019s total value. Leave it empty to claim no saving on it.', '—', 54)))),
-      canEdit && saved ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, title: 'Puts ' + year + ' back to the built-in calendar and promotions',
-        onclick: () => { if (!window.confirm('Reset the ' + year + ' content calendar to the built-in one? Your markets and promotions for ' + year + ' are replaced.')) return; mccSave(year, JSON.parse(JSON.stringify(_mccNorm(MCC_DEFAULT)))); mountApp(); } }, 'Reset') : null),
+      // Regular | Promotion (per Isaac, Dec 18 2026): in place of the Reset button. Regular is the regular prices; Promotion
+      // shows what is running now with its regular value, its offer price and the discount against the regular plans.
+      el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mcc-pricemode': priceMode, style: { borderColor: 'var(--border-2)' } },
+        ...[['regular', 'Regular'], ['promo', 'Promotion']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': priceMode === k ? 'true' : 'false', 'data-mcc-pm': k, class: 'px-2.5 py-1 text-[11px] font-semibold',
+          style: priceMode === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._mccPriceMode = k; mountApp(); } }, l)))),
     saved ? null : el('div', { class: 'text-[11px]', style: subtle }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.' + (canEdit ? ' Change anything and ' + year + ' gets its own copy.' : '')));
 
   // ── 2. the calendar and the promotions on one grid ──
@@ -530,8 +547,8 @@ function mktgCalendarView() {
       onchange: (e) => edit(n => { n.markets[j].f[i] = e.target.value; }) },
       ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '— none')), F ? F[2] : '')); };
   const marketRow = (m, j) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-    el('td', { class: TD, style: Object.assign({ paddingLeft: '10px' }, PIN) }, el('span', { class: 'text-xs font-bold' }, m.n)),
-    el('td', { class: TD, style: { fontSize: '11px' } }, wxOf(m)),
+    el('td', { class: TD, style: Object.assign({ fontSize: '11px', paddingLeft: '10px' }, PIN) }, wxOf(m)),   // 7 day forecast now sits left of Market (per Isaac, Dec 18 2026)
+    el('td', { class: TD, style: Object.assign({}, PIN, { left: '116px' }) }, el('span', { class: 'text-xs font-bold' }, m.n)),
     // Satellites: one box each; clear a box to remove it. The "+" beside the last one opens an empty box for another
     // (a market with none shows the empty box straight away), so rows stay one line tall until they need more.
     el('td', { class: TD }, canEdit ? el('div', { class: 'flex flex-col', style: { rowGap: '3px' } },
@@ -556,8 +573,8 @@ function mktgCalendarView() {
       'H ', el('b', { 'data-mcc-temp': 'hi', style: { color: mccWxTempColor(w.hi) } }, _deg(w.hi)), ' \u00b7 L ', el('b', { 'data-mcc-temp': 'lo', style: { color: mccWxTempColor(w.lo) } }, _deg(w.lo))); };
   const grid = el('div', { class: 'card p-0 overflow-hidden' },
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', 'data-mcc-grid': '1', style: { tableLayout: 'fixed', minWidth: '1180px' } },
-      el('colgroup', {}, el('col', { style: { width: '124px' } }), el('col', { style: { width: '104px' } }), el('col', { style: { width: '108px' } }), el('col', { style: { width: '66px' } }), ...PER.map(() => el('col', {}))),
-      el('thead', {}, el('tr', {}, el('th', { class: TH, style: Object.assign({ paddingLeft: '10px' }, muted, PIN) }, 'Market'), el('th', { class: TH, style: muted, title: 'Warmest day and coldest night in the next 7 days' }, 'Next 7 days'), el('th', { class: TH, style: muted }, 'Satellites'), el('th', { class: TH, style: muted }, 'Climate'),
+      el('colgroup', {}, el('col', { style: { width: '116px' } }), el('col', { style: { width: '124px' } }), el('col', { style: { width: '108px' } }), el('col', { style: { width: '66px' } }), ...PER.map(() => el('col', {}))),
+      el('thead', {}, el('tr', {}, el('th', { class: TH, style: Object.assign({ paddingLeft: '10px' }, muted, PIN), title: 'Warmest day and coldest night in the next 7 days' }, '7 day forecast'), el('th', { class: TH, style: Object.assign({}, muted, PIN, { left: '116px' }) }, 'Market'), el('th', { class: TH, style: muted }, 'Satellites'), el('th', { class: TH, style: muted }, 'Climate'),
         ...PER.map((p, i) => i === nowP ? el('th', { class: GTH, 'data-mcc-now': '1', title: 'Running now', style: { color: 'var(--accent)', background: NOWPAD.background, boxShadow: 'inset 0 2px 0 var(--accent)' } }, p[0]) : el('th', { class: GTH, style: muted }, p[0])))),
       el('tbody', {},
         ...C.markets.map(marketRow),
@@ -600,7 +617,7 @@ function mktgCalendarView() {
     const open = state._mccPhPrices === true;
     const prices = open ? head : el('div', { class: 'card', 'data-mcc-phprices': '1', style: { padding: '12px 14px' } },
       el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'card-h', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
-      el('div', { class: 'text-[12px]', style: Object.assign({ marginTop: '6px' }, muted) }, 'Offer ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.price)), ...MCC_SERVICES.filter(x => C.reg[x[0]]).flatMap(x => [' · ' + String(x[1]).toLowerCase() + ' ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.reg[x[0]]))])),
+      el('div', { class: 'text-[12px]', style: Object.assign({ marginTop: '6px' }, muted) }, 'Regular price', ...MCC_SERVICES.filter(x => C.reg[x[0]]).flatMap(x => [' · ' + String(x[1]).toLowerCase() + ' ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.reg[x[0]]))])),
       saved ? null : el('div', { class: 'text-[11px]', style: Object.assign({ marginTop: '6px' }, subtle) }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.'));
     if (open) head.appendChild(el('div', {}, lnk('Done', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = false; mountApp(); } })));
     return [show, markets, prices]; })();
@@ -645,26 +662,41 @@ function mktgCalendarView() {
   const sumOf = (code, f) => { const sp = mccSpec(code); if (!sp) return ''; const L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null;
     return capw(L.plan) + (S ? ' + ' + (sp.type === 'bundle' ? S.plan : S.treat) : '') + ' \u00b7 ' + (sp.type === 'bundle' ? _mccUsd(L.mo + S.add) + ' a month' : _mccUsd(f.price)); };
   const HBn = 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold';
-  const promoCard = (pr, k) => { const [code, label, note] = pr, cid = 'lib:' + box.id + ':' + k + ':' + code, f = mccDealFields(C, cid, code), ends = '';
-    const offer = mccOfferLine(C, code, f, ends), head = mccHeadLine(C, code, f), prim = mccPrimaryText(C, code, f, ends);
-    const row = (lbl, text, what) => el('div', { class: 'flex items-start gap-2' },
+  // The promotion concept shown for each offer (per Isaac, Dec 18 2026): the season boxes fill the row, and under them each
+  // promotion is a concept: its name and one plain sentence ("Pest Control for $39 ... we will throw in Rodent Control for
+  // free on the initial visit"). The ad copy is still there, behind a toggle on each concept.
+  const tcase = (t) => String(t).replace(/\b\w/g, (ch) => ch.toUpperCase());
+  const conceptOf = (code, f) => { const sp = mccSpec(code), L = mccService(sp.lead), S = sp.second ? mccService(sp.second) : null, P = _mccUsd(f.price);
+    if (sp.type === 'bundle') return { title: capw(L.name.toLowerCase()) + ' + ' + S.name + ' for ' + _mccUsd(L.mo + S.add) + ' a month', kick: 'Monthly bundle',
+      text: 'Bundle ' + L.plan + ' and ' + S.plan + ' into one plan at ' + _mccUsd(L.mo + S.add) + ' a month, and your first service is ' + P + '.' };
+    if (sp.type === 'free') { const val = Math.max(0, Number((C.reg || {})[S.code]) || 0);
+      return { title: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + ' for ' + P, kick: 'Free ' + S.plan,
+        text: 'Pay ' + P + ' for your first ' + L.name + ' Service and we will throw in ' + tcase(S.plan) + ' for free on initial visit' + (val > 0 ? ' (' + _mccUsd(val) + ' value)' : '') + '.' }; }
+    return { title: L.name + (L.code === 'termite' ? ' Inspection' : ' Control') + ' for ' + P, kick: 'Initial price only', text: 'Pay ' + P + ' for your first ' + L.name + ' Service and start your plan.' }; };
+  const promoCard = (pr, k) => { const [code, label, note] = pr, cid = 'lib:' + box.id + ':' + k + ':' + code, f = mccDealFields(C, cid, code), ends = '', K = box.id + ':' + k;
+    const offer = mccOfferLine(C, code, f, ends), head = mccHeadLine(C, code, f), prim = mccPrimaryText(C, code, f, ends), cp = conceptOf(code, f), hol = box.id === 'holiday';
+    const openK = state._mccLibOpen === K;
+    const row = (lbl, text, what) => el('div', { class: 'flex items-start gap-2', style: { minWidth: '0' } },
       el('div', { style: { flex: '1 1 0', minWidth: '0' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, lbl), el('div', { class: 'text-[12px]', style: { whiteSpace: 'pre-wrap' } }, text)),
       el('button', { class: HBn, 'data-mcc-copy1': what, style: { borderColor: 'var(--border-2)', flexShrink: '0' }, onclick: () => clip(text, what) }, 'Copy'));
-    return el('div', { class: 'rounded-lg border flex flex-col gap-2', 'data-mcc-promo': code, style: { padding: '12px', minWidth: '0', borderColor: 'var(--border)', background: 'var(--card)' } },
-      el('div', { style: { fontSize: '14px', fontWeight: '800', lineHeight: '1.15' } }, label),
+    return el('div', { class: 'rounded-lg border flex flex-col gap-2', 'data-mcc-promo': code, 'data-mcc-concept': K, style: { padding: '14px 16px', minWidth: '0', borderColor: 'var(--border)', background: 'var(--card)', gridColumn: openK ? '1 / -1' : 'auto' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--accent)' } }, hol ? label : cp.kick),
+      el('div', { style: { fontSize: '16px', fontWeight: '800', lineHeight: '1.15' } }, cp.title),
+      el('div', { class: 'text-[13px]' }, cp.text),
       el('div', { class: 'text-[11px]', style: muted }, note),
-      el('div', { class: 'text-[12px] font-semibold' }, sumOf(code, f)),
-      row('Offer line', offer, 'Offer line'), row('Headline', head, 'Headline'), row('Primary text', prim, 'Primary text')); };
+      el('button', { type: 'button', class: HBn + ' self-start', 'data-mcc-copytoggle': K, style: { borderColor: 'var(--border-2)', marginTop: '2px' }, onclick: () => { state._mccLibOpen = openK ? '' : K; mountApp(); } }, openK ? 'Hide ad copy' : 'Show ad copy'),
+      openK ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', borderTop: '1px solid var(--border)', paddingTop: '10px' } },
+        row('Offer line', offer, 'Offer line'), row('Headline', head, 'Headline'), row('Primary text', prim, 'Primary text')) : null); };
   const libCard = el('div', { class: 'card p-4 flex flex-col gap-3', 'data-mcc-lib': '1' },
     el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Promotion library')),
-    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' } },
+    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' } },
       ...LIBX.map(b => { const on = b.id === boxId, now = b.id === _boxNow && b.periods.length;
         return el('button', { type: 'button', 'data-mcc-box': b.id, 'aria-pressed': on ? 'true' : 'false', class: 'rounded-lg border flex flex-col', title: 'Open the ' + b.name.toLowerCase() + ' promotions',
-          style: { font: 'inherit', textAlign: 'left', cursor: 'pointer', gap: '4px', padding: '12px', minWidth: '0', borderColor: on ? 'var(--text)' : now ? 'var(--accent)' : 'var(--border)', background: 'var(--card)', color: 'var(--text)', boxShadow: on ? 'inset 0 0 0 1px var(--text)' : 'none' },
+          style: { font: 'inherit', textAlign: 'left', cursor: 'pointer', gap: '6px', padding: '18px 20px', minWidth: '0', borderColor: on ? 'var(--text)' : now ? 'var(--accent)' : 'var(--border)', background: 'var(--card)', color: 'var(--text)', boxShadow: on ? 'inset 0 0 0 1px var(--text)' : 'none' },
           onclick: () => { state._mccLibBox = b.id; mountApp(); } },
-          el('span', { style: { fontSize: '15px', fontWeight: '800' } }, b.name),
-          el('span', { style: Object.assign({ fontSize: '11px' }, muted) }, b.when),
-          el('span', { style: { fontSize: '11px', color: now ? 'var(--accent)' : 'var(--text-subtle)', fontWeight: now ? '700' : '400' } }, now ? 'Running now' : b.promos.length + ' promotions')); })),
+          el('span', { style: { fontSize: '22px', fontWeight: '800', lineHeight: '1.1' } }, b.name),
+          el('span', { style: Object.assign({ fontSize: '12px' }, muted) }, b.when),
+          el('span', { style: { fontSize: '12px', color: now ? 'var(--accent)' : 'var(--text-subtle)', fontWeight: now ? '700' : '400' } }, now ? 'Running now' : b.promos.length + ' promotions')); })),
     el('div', { class: 'text-[12px]', style: muted }, box.name + ': ' + box.line + '.'),
     el('div', { 'data-mcc-promos': box.id, style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '10px' } },
       ...box.promos.filter(pr => mccSpec(pr[0])).map((pr, k) => promoCard(pr, k))));
