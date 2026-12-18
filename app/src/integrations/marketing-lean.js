@@ -49,8 +49,8 @@ function mklWindow() {
 // Several months summed into one month-shaped object, so every tile reads a range exactly as it reads a month.
 function mklRange(year, last, cap) {
   const parts = []; for (let i = 0; i <= last; i++) parts.push(mklMonth(year + '-' + String(i + 1).padStart(2, '0'), i === last ? cap : 0));
-  const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
-  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
+  const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, sd: 0, cv: 0, waiting: 0 });
+  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.sd += c.sd || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
   const br = {}, ch = {}, x = {}, rep = {};
   const out = { ym: year + '-range', cap, A: null, spend: 0, spendWaiting: 0, spendUnassigned: 0, spendLines: 0, s: 0, svc: 0, cv: 0, sales: [], leads: 0, linked: 0, unlinked: [], br, ch, x, rep, labor: 0, wages: 0, incentives: 0, hasLabor: false, hasSpend: false, hasLeads: false, hasSubs: false, range: true };
   for (const D of parts) {
@@ -126,7 +126,7 @@ function mklMonth(ym, cap) {
   if (M[mk] && M[mk].sig === sig && M[mk].subs === subs && M[mk].al === AL) return M[mk].v;
   const br = {}, ch = {}, x = {}, rep = {};   // rep = Office Staff rep → cell (per Isaac, Nov 19 — By rep on the year grid); x = office → channel → cell (per Isaac, Nov 16: the grid's cell pop-up breaks an office down by channel and a channel by office)
   const xcell = (b, c) => { const o = x[b] || (x[b] = {}); return cell(o, c); };
-  const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
+  const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, sd: 0, cv: 0, waiting: 0 });   // sd = of the sales (s), how many have the initial SERVICED; the rest are pending (per Isaac, Dec 18 2026)
   // Agency inside a channel (per Isaac, Dec 14 2026): Pest AI tags a contact "ROR" or "Gravitate" (both run Facebook
   // campaigns). A lead counts for the agency on its contact; a sale counts for the agency on the Pest AI lead it links to.
   const agc = (c, t) => { const a = c.ag || (c.ag = {}); return a[t] || (a[t] = { leads: 0, s: 0, cv: 0, spend: 0 }); };
@@ -157,10 +157,10 @@ function mklMonth(ym, cap) {
   for (const r of subs) {
     if (String(r.sold_by_type || '').trim() !== 'Office Staff' || String(r.sold_date || '').slice(0, 7) !== ym || !inCap(r.sold_date) || !booked(r) || !notRen(r) || !notUpsell(r)) continue;
     if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
-    const v = Number(r.subscription_contract_value) || 0, done = 1; s++; svc += done; cv += v; sales.push(r);   // pending or serviced both count (per Isaac)
-    const b = cell(br, TC(r.office_name || 'No branch')); b.s++; b.svc += done; b.cv += v;
-    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.cv += v;
-    const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
+    const v = Number(r.subscription_contract_value) || 0, done = 1, sdn = servicedInit(r) ? 1 : 0; s++; svc += done; cv += v; sales.push(r);   // pending or serviced both count (per Isaac)
+    const b = cell(br, TC(r.office_name || 'No branch')); b.s++; b.svc += done; b.sd += sdn; b.cv += v;
+    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.sd += sdn; c.cv += v;
+    const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.sd += sdn; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
     const rn = String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : String(r.sold_by).trim()) : 'No rep';
     const rc = cell(rep, rn); rc.s++; rc.svc += done; rc.cv += v;
   }

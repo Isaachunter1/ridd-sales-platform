@@ -5074,3 +5074,7 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-18 — "Lead → Booked" renamed "Lead → Serviced" everywhere
 - Isaac: anywhere the app says Lead → Booked it should say Lead → Serviced (the rate already counts a serviced or pending initial). Display text only: Media Plan lever and tooltips, Cost per lead card, Marketing Dashboard tables and metric lists, Lead flow (headers, buttons, CSV header "Lead to Serviced"). Internal keys such as the plan's `close` field are unchanged, so saved plans are untouched.
+
+## 2026-12-18 — Lead → Serviced is Pending / serviced ÷ Leads everywhere
+- Isaac: the calculation should be pending/serviced ÷ leads, matching the new name. The Media Plan, Marketing Dashboard and CSV rates already were new sales (initial pending or serviced) ÷ leads. The Lead flow pipeline table and by-month grid used a cohort rate (the leads that landed in a month and later booked, matched by phone / email). They now use the row's own two columns, Pending / serviced ÷ Leads, so each row reads straight across and ties to the rest of the app. The cohort calculation is no longer shown (its code is left in place, unused).
+- Fix to my earlier hover text: the "serviced · pending" split on Pending / serviced was reading a counter that counts both. FieldRoutes cells now carry `sd` (sales whose initial is serviced), so the hover shows serviced = sd and pending = the rest.
