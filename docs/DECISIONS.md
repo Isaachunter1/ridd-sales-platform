@@ -4912,3 +4912,7 @@ Isaac: show one office at a time with a dropdown; RIDD (all offices) is the defa
 ## 2026-12-18 — One tab row on every page
 Isaac: the tab row on other tabs sat on a different line than the Dashboard's; make it identical tab to tab.
 - Desktop: the Home sub-tab row (Dashboard, Competitions, Commissions, ...) is a fixed 52px on every tab, whether or not a date filter or picker sits on the right. The tab buttons fill the row so the active underline lands on the line under it. Reporting's tab row uses the same height and position. Phones keep their dropdowns. CSS only (`app/src/styles/app.css`).
+
+## 2026-12-18 — Rep type picker only where the page is the same for every rep type
+Isaac: the Rep type dropdown and default star belong on the Dashboard, and can stay on Commissions and Competitions; drop it from tabs that are not visible to every rep type.
+- The picker is drawn only on the Dashboards, Commissions and Competitions. Scorecards, Calendar, Wallet, Renewals and Proactive Outreach no longer show it. Display only; the saved default rep type is unchanged.
