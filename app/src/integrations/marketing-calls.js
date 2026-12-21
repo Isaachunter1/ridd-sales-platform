@@ -184,5 +184,58 @@ function mktgCallsView() {
       mapRows.map(r => tr([td(r.name, false, { fontWeight: '600' }), td(int(r.calls), true, r.calls ? {} : subtle), td(int(r.leads), true, r.leads ? {} : subtle),
         td(canMap ? pickSel(r) : (r.fr === MKC_NOT ? 'Not a lead source' : r.fr || 'Not mapped'), false, r.fr ? {} : { color: AM }), td(HOW[r.how] || '\u2014', false, subtle)])))
       : el('div', { class: 'px-5 py-4 text-sm', style: muted }, 'Every name in ' + lbl(ym) + ' is mapped.')) : null;
-  return el('div', { class: 'flex flex-col gap-4' }, ...[head, tiles, callsCard, heatCard, speedCard, funnelCard, mapCard, errs].filter(Boolean));
+  // ── Decision view (per Isaac, Dec 21 2026, from the Calls mockup: "completely redo this table ... super efficient and high level
+  // decision making priority"). One row per source joining Plaibook's three reads (calls, speed, funnel), ranked by revenue at risk:
+  //   revenue at risk = the larger of missed calls and leads nobody reached × the source's close rate × the average contract value
+  //   (FieldRoutes new revenue ÷ new sales for the month, else Plaibook's revenue ÷ sold). An estimate, and labelled as one.
+  //   fix first = the step furthest below its goal (MKC_GOALS: placeholders until Isaac sets them).
+  // Then the three biggest exceptions in words, the scorecard, and the hour grid. The old tables sit under "Detail".
+  const GOAL = MKC_GOALS, srcCalls = fold((M.sources || []).filter(keep), ['calls', 'answered', 'missed']);
+  const J = new Map(), jr = (n) => J.get(n) || J.set(n, { name: n, calls: 0, answered: 0, missed: 0, leads: 0, contacted: 0, timed: 0, w5: 0, w60: 0, fl: 0, sold: 0, rate: null, rev: 0, _un: false }).get(n);
+  for (const r of srcCalls) { const o = jr(r.name || 'No source'); o.calls += r.calls || 0; o.answered += r.answered || 0; o.missed += r.missed || 0; o._un = o._un || !!r._un; }
+  for (const r of speed) { const o = jr(r.name || 'No source'); o.leads += r.leads || 0; o.contacted += r.contacted || 0; o.timed += r.timed || 0; o.w5 += r.within5 || 0; o.w60 += r.within60 || 0; o._un = o._un || !!r._un; }
+  for (const r of funnel) { const o = jr(r.name || 'No source'); o.fl += r.leads || 0; o.sold += r.sold || 0; o.rev += r.revenue || 0; if (r.rate != null) o.rate = r.rate; }
+  const acv = (() => { try { const D = typeof mklMonth === 'function' ? mklMonth(ym) : null; if (D && D.s > 0 && D.cv > 0) return D.cv / D.s; } catch (e) { /* fall through */ } return ft.s > 0 ? ft.rev / ft.s : 0; })();
+  const allClose = ft.leads > 0 ? ft.s / ft.leads : 0;
+  const R = [...J.values()].map(o => { const close = o.rate != null ? o.rate : o.fl > 0 ? o.sold / o.fl : allClose, ans = o.answered + o.missed > 0 ? o.answered / (o.answered + o.missed) : null,
+      reach = o.leads > 0 ? o.contacted / o.leads : null, f5 = o.timed > 0 ? o.w5 / o.timed : null, lost = Math.max(o.missed, Math.max(0, o.leads - o.contacted)), risk = lost * close * acv;
+      // Fix first: of answer rate and reach, the one below goal that loses more people (missed calls vs unreached leads); speed
+      // to lead only when both of those are on goal. Red when it is more than 20% short of its goal.
+      const short = (v, g) => v != null && v < g ? (g - v) / g : 0, sA = short(ans, GOAL.answered), sR = short(reach, GOAL.reached), sF = short(f5, GOAL.within5);
+      const cand = [['Answer rate', sA, o.missed], ['Reach', sR, Math.max(0, o.leads - o.contacted)]].filter(c => c[1] > 0).sort((x, y) => y[2] - x[2]);
+      const pickF = cand.length ? cand[0] : sF > 0 ? ['Speed to lead', sF] : null;
+      return Object.assign(o, { close, ans, reach, f5, lost, risk, fix: pickF ? pickF[0] : 'OK', sev: pickF ? (pickF[1] > 0.2 ? 'r' : 'a') : 'g' }); })
+    .filter(o => o.calls + o.leads > 0).sort((x, y) => y.risk - x.risk);
+  const riskT = R.reduce((t, o) => t + o.risk, 0);
+  const COL = { r: RD, a: AM, g: G }, chip = (t, k) => el('span', { style: { display: 'inline-block', fontSize: '10px', fontWeight: '800', letterSpacing: '.06em', textTransform: 'uppercase', padding: '3px 7px', color: '#fff', background: COL[k] } }, t);
+  const vs = (v, goal) => v == null ? subtle : { color: v >= goal ? G : v >= goal * 0.8 ? AM : RD, fontWeight: '700' };
+  const pc0 = (v) => v == null ? '\u2014' : Math.round(v * 100) + '%';
+  // Worst two-hour block across the week (the hour grid's own numbers).
+  const HG0 = mkcHourGrid(S.hours), byH = {}; let mT = 0; for (const k in HG0.cells) { const h = Number(k.split('-')[1]); byH[h] = (byH[h] || 0) + HG0.cells[k].missed; mT += HG0.cells[k].missed; }
+  let wb = null; for (const h of HG0.hours) { const v = (byH[h] || 0) + (byH[h + 1] || 0); if (!wb || v > wb.v) wb = { h, v }; }
+  const hl0 = (h) => (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? 'a' : 'p');
+  const dtile = (label, big, sub, color) => el('div', { style: { flex: '1 1 200px', minWidth: '200px' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-xl font-black tabular-nums', style: { color: color || 'var(--text)' } }, big), el('div', { class: 'text-[11px]', style: muted }, sub));
+  const dTiles = el('div', { class: 'px-5 py-3 flex flex-wrap', style: { gap: '10px 28px', borderTop: '1px solid var(--border)' } },
+    dtile('Revenue at risk \u00b7 ' + lbl(ym), acv > 0 ? fmt.usd0(riskT) : '\u2014', 'missed calls or unreached leads \u00d7 each source\u2019s close rate \u00d7 ' + (acv > 0 ? fmt.usd0(acv) + ' ACV' : 'ACV'), riskT > 0 ? RD : undefined),
+    isOpen && U ? dtile('Missed, not returned', int(U.value), 'last 7 days, every line', U.value > 0 ? AM : G) : null,
+    dtile('First response in 5 min', pct(sp.w5, sp.timed), 'goal ' + Math.round(GOAL.within5 * 100) + '% \u00b7 ' + pct(sp.w60, sp.timed) + ' inside an hour', sp.timed ? vs(sp.w5 / sp.timed, GOAL.within5).color : undefined),
+    isOpen && wb && mT > 0 ? dtile('Worst block', hl0(wb.h) + '\u2013' + hl0(wb.h + 2), Math.round(wb.v / mT * 100) + '% of missed calls, last ' + HG0.days + ' days') : null);
+  const ex = R.filter(o => o.fix !== 'OK' && o.risk > 0).slice(0, 3).map(o => {
+    const what = o.fix === 'Answer rate' ? o.name + ': ' + pc0(o.ans) + ' of calls answered (goal ' + pc0(GOAL.answered) + ')' : o.fix === 'Reach' ? o.name + ': ' + pc0(o.reach) + ' of leads reached (goal ' + pc0(GOAL.reached) + ')' : o.name + ': ' + pc0(o.f5) + ' answered inside 5 minutes (goal ' + pc0(GOAL.within5) + ')';
+    const how = o.fix === 'Answer rate' ? int(o.missed) + ' missed calls' + (isOpen && wb ? '; the worst stretch is ' + hl0(wb.h) + '\u2013' + hl0(wb.h + 2) + ', put someone on the sales queue then' : '') : o.fix === 'Reach' ? int(Math.max(0, o.leads - o.contacted)) + ' leads nobody reached; work the uncontacted list today' : int(o.timed - o.w5) + ' timed leads waited longer than 5 minutes; check after-hours forms and the first-call routing';
+    return el('div', { class: 'flex items-baseline', 'data-mkc-ex': o.name, style: { gap: '12px', padding: '9px 0', borderTop: '1px solid var(--border)' } }, chip(o.fix, o.sev),
+      el('div', { style: { flex: '1 1 auto', minWidth: '0' } }, el('div', { class: 'font-bold', style: { fontSize: '13px' } }, what), el('div', { style: Object.assign({ fontSize: '12px' }, muted) }, how)),
+      el('span', { class: 'tabular-nums font-black', style: { color: COL[o.sev], fontSize: '14px', flexShrink: '0' } }, acv > 0 ? fmt.usd0(o.risk) : '\u2014')); });
+  const exCard = ex.length ? card(hdr('Needs attention', 'The three sources costing the most, and the step to fix'), el('div', { style: { padding: '0 20px 8px' } }, ...ex)) : null;
+  const scoreCard = R.length ? card(hdr('Calls by source \u00b7 ' + lbl(ym), 'Ranked by revenue at risk. Goals: answered ' + pc0(GOAL.answered) + ', reached ' + pc0(GOAL.reached) + ', first response in 5 min ' + pc0(GOAL.within5)), dTiles,
+    tbl([th('Source'), th('Calls', true), th('Answered', true), th('Missed', true), th('Leads reached', true), th('In 5 min', true), th('Close rate', true, 'Plaibook\u2019s close rate for the source (its sale attribution), else sold \u00f7 leads'), th('Revenue at risk', true, 'The larger of missed calls and unreached leads \u00d7 close rate \u00d7 ACV. An estimate'), th('Fix first')],
+      [...R.map(o => tr([td(tagUn(o, o.name), false, { fontWeight: '600' }), td(int(o.calls), true, o.calls ? {} : subtle), td(pc0(o.ans), true, vs(o.ans, GOAL.answered)), td(int(o.missed), true, o.missed ? {} : subtle),
+          td(pc0(o.reach), true, vs(o.reach, GOAL.reached)), td(pc0(o.f5), true, vs(o.f5, GOAL.within5)), td(o.close ? Math.round(o.close * 100) + '%' : '\u2014', true), td(acv > 0 ? fmt.usd0(o.risk) : '\u2014', true, { color: o.risk > 0 ? COL[o.sev] : undefined, fontWeight: '800' }),
+          el('td', { class: 'px-3 py-1.5 whitespace-nowrap' }, chip(o.fix, o.sev))])),
+        tr([td(hideCust ? 'Lead lines' : 'Every line'), td(int(tot.calls), true), td(pct(tot.answered, tot.answered + tot.missed), true), td(int(tot.missed), true), td(pct(sp.contacted, sp.leads), true), td(pct(sp.w5, sp.timed), true), td(allClose ? Math.round(allClose * 100) + '%' : '\u2014', true), td(acv > 0 ? fmt.usd0(riskT) : '\u2014', true), td('')], true)])) : null;
+  const detail = el('details', { class: 'card overflow-hidden', 'data-mkc-detail': '1' }, el('summary', { class: 'px-5 py-3 text-sm font-bold cursor-pointer' }, 'Detail \u00b7 calls by source or queue, speed by source, Plaibook\u2019s lead-source table'),
+    el('div', { class: 'flex flex-col gap-4', style: { padding: '0 0 12px' } }, ...[callsCard, speedCard, funnelCard].filter(Boolean)));
+  return el('div', { class: 'flex flex-col gap-4' }, ...[head, exCard, scoreCard || tiles, heatCard, detail, mapCard, errs].filter(Boolean));
 }
+// Goals the Calls tab reads each source against (placeholders until Isaac sets them).
+const MKC_GOALS = { answered: 0.9, reached: 0.8, within5: 0.5 };
