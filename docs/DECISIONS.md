@@ -5182,3 +5182,9 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - On Actuals the Media plan box (the levers, or the "What actually happened…" line that replaced them) is gone; it is the plan's input, so it shows on Projections only.
 - A YTD button sits at the end of the month row under the seasonal curve (above the Media calendar). The cards then read year to date: plan figures are each month × the share of it that has passed (the same "plan to date" the Actual spend card already used), and actuals are the months so far. Clicking a month goes back to that month. Disabled before the year starts. No calculation changed.
+- (same day) The YTD button moved to the top right of the seasonal curve, beside its label, so the month row lines up with the curve again (per Isaac: "bump the YTD option to the top right").
+
+## 2026-12-21 — Media calendar totals (Actuals): Marketing spend % and CAC %
+
+- "Spend ÷ revenue" renamed **Marketing spend %** (per Isaac): actual marketing spend (QuickBooks, media + fixed) ÷ actual new revenue, all channels. Same math as before.
+- New **CAC %** row under it, all in: actual marketing spend + wages and incentives (Spend tab, mklMonth `labor`, as the CAC % card counts them) ÷ the same actual new revenue.
