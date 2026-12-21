@@ -1370,7 +1370,7 @@ function mktgPlanView() {
           const gy = sum(C.goal);
           // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
           const _tot = cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
-          if (_tot[0]) _tot[0].style.borderTop = '2px solid var(--text)';
+          // (No heavy rule above Total spend: removed again per Isaac, Dec 21 2026.)
           return [..._tot,
             ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, blank: true, tip: 'Total spend \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
 
@@ -2010,4 +2010,73 @@ function mktgPlanView() {
   const _safeCm = () => { try { return mkpChannelMetricsCard(year); } catch (e) { return null; } };
   return el('div', { class: 'flex flex-col gap-4' }, builtInNote, PH || PHP ? pulse : null /* desktop: the Pulse figures are the tiles above the calendar (per Isaac, Dec 16 2026) */, phShow, levers, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, /* Channel metrics table removed (per Isaac, Dec 18 2026) */ budgets);
 
+}
+
+// ── Spend pacing (per Isaac, Dec 21 2026, option A of the mockup: "I have majorly overspent for the month of December") ──
+// The current month, one row per channel: the plan (Media Plan, mkbBudgetOf), what is spent so far, where it lands at today's
+// pace, and the daily budget that lands it on plan. Spent so far comes from the fastest honest source each channel has:
+//   platform  Facebook, Google Ads, Local Services: the platforms' own spend this month (/api/ad-spend), current to the last pull;
+//   leads     providers billed after the month (QuickBooks card 5): Pest AI leads × cost per lead (spqProjectedMonth);
+//   charged   everyone else: QuickBooks charges booked to the month so far (they bill as they go, so no pace is projected).
+// Pace = spent so far ÷ the share of the month gone (a calendar average, not last week's). QuickBooks still settles the month.
+function mkpPacingCard() {
+  const now = new Date(), y = now.getFullYear(), mi = now.getMonth(), ym = y + '-' + String(mi + 1).padStart(2, '0');
+  const D = new Date(y, mi + 1, 0).getDate(), elapsed = Math.max(0.5, (now - new Date(y, mi, 1)) / 86400000), left = Math.max(0, D - elapsed);
+  if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
+  const AS = (state._adSpend || {})[y] || {}, rows = AS.rows || [];
+  let A = null; try { A = typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null; } catch (e) { A = null; }
+  let PJ = null; try { PJ = typeof spqProjectedMonth === 'function' ? spqProjectedMonth(ym, A, 0) : null; } catch (e) { PJ = null; }
+  const ARR = typeof spqArrearsSet === 'function' ? spqArrearsSet() : new Set(), PLAT = ['Facebook', 'Google Ads', MKP_LSA_CH];
+  const plat = {}; for (const r of rows) { if (r.ym !== ym || !(r.spend > 0)) continue; const p = typeof adProviderOf === 'function' ? adProviderOf(r) : ''; if (p) plat[p] = (plat[p] || 0) + r.spend; }
+  const agency = typeof _mkpAgencyCh === 'function' ? _mkpAgencyCh() : '';
+  const names = [...new Set([...(typeof mkpPlanChannels === 'function' ? mkpPlanChannels(String(y)) : []), ...Object.keys(plat), ...[...ARR]])].filter(k => k && k !== agency);
+  const list = names.map(ch => {
+    const plan = (typeof mkbBudgetOf === 'function' ? mkbBudgetOf(ym, ch) : null) || 0;
+    let kind = 'charged', mtd = (A && A.byProv && A.byProv[ch] && A.byProv[ch].amt) || 0, extra = '';
+    if (PLAT.includes(ch) && plat[ch] > 0) { kind = 'platform'; mtd = plat[ch]; }
+    else if (ARR.has(ch)) { const q = PJ && PJ.byProv && PJ.byProv[ch]; if (q) { kind = 'leads'; mtd = q.amt; extra = (q.leads / elapsed).toFixed(1) + ' leads/day'; } }
+    const paced = kind !== 'charged', pace = paced ? mtd / elapsed : null, lands = paced ? mtd + pace * left : mtd;
+    return { ch, plan, kind, mtd, pace, lands, over: lands - plan, daily: paced && plan > 0 ? Math.max(0, plan - mtd) / Math.max(1, left) : null, extra };
+  }).filter(x => x.plan > 0 || x.mtd > 0).sort((a, b) => b.over - a.over);
+  if (!list.length) return null;
+  const T = list.reduce((t, x) => { t.plan += x.plan; t.mtd += x.mtd; t.lands += x.lands; t.pace += x.pace || 0; return t; }, { plan: 0, mtd: 0, lands: 0, pace: 0 });
+  const tPacedPlan = list.filter(x => x.pace != null).reduce((t, x) => t + Math.max(0, x.plan - x.mtd), 0);
+  const usd = (v) => fmt.usd0(v || 0), muted = { color: 'var(--text-muted)' }, RD = '#DC2626', AM = '#A9441F', GR = '#5F6C5B';
+  const st = (x) => x.plan > 0 && x.lands > x.plan * 1.1 ? ['Cut now', RD] : x.plan > 0 && x.lands > x.plan ? ['Watch', AM] : x.plan > 0 && x.lands < x.plan * 0.9 ? ['Under', GR] : x.plan > 0 ? ['On plan', GR] : ['No plan', 'var(--text-muted)'];
+  const chip = (t, c) => el('span', { style: { display: 'inline-block', fontSize: '10px', fontWeight: '800', letterSpacing: '.06em', textTransform: 'uppercase', padding: '3px 7px', color: '#fff', background: c } }, t);
+  const bar = (x) => { const mx = Math.max(x.plan, x.lands, x.mtd, 1), w = (v) => Math.min(100, v / mx * 100) + '%', bad = x.plan > 0 && x.lands > x.plan;
+    return el('div', { title: 'Spent ' + usd(x.mtd) + (x.pace != null ? ' \u00b7 lands at ' + usd(x.lands) : '') + (x.plan ? ' \u00b7 plan ' + usd(x.plan) : ''), style: { position: 'relative', height: '14px', width: '200px', background: 'var(--card-2)' } },
+      el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: w(x.mtd), background: 'var(--text)' } }),
+      x.pace != null && x.lands > x.mtd ? el('div', { style: { position: 'absolute', top: 0, bottom: 0, left: w(x.mtd), width: 'calc(' + w(x.lands) + ' - ' + w(x.mtd) + ')', background: bad ? 'repeating-linear-gradient(45deg, rgba(220,38,38,.55) 0 4px, rgba(220,38,38,.25) 4px 8px)' : 'repeating-linear-gradient(45deg, rgba(95,108,91,.5) 0 4px, rgba(95,108,91,.2) 4px 8px)' } }) : null,
+      x.plan > 0 ? el('div', { style: { position: 'absolute', top: '-4px', bottom: '-4px', width: '2px', left: w(x.plan), background: 'var(--accent)' } }) : null); };
+  const th = (t, r, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const td = (t, r, s) => el('td', { class: 'px-3 py-2 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: Object.assign({ borderTop: '1px solid var(--border)' }, s || {}) }, t);
+  const SRC = { platform: 'platform spend', leads: 'leads \u00d7 cost per lead', charged: 'QuickBooks, as charged' };
+  const big = (l, v, s, c) => el('div', { style: { minWidth: '170px' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, l), el('div', { class: 'text-xl font-black tabular-nums', style: { color: c || 'var(--text)' } }, v), el('div', { class: 'text-[11px]', style: muted }, s));
+  const gone = Math.round(elapsed / D * 100), mon = now.toLocaleDateString('en-US', { month: 'long' });
+  const head = el('div', { class: 'px-5 py-3 flex items-end flex-wrap', style: { gap: '10px 32px', borderTop: '1px solid var(--border)' } },
+    big(mon + ' plan', usd(T.plan), 'media, the channels below'),
+    big('Spent so far', usd(T.mtd), (T.plan ? Math.round(T.mtd / T.plan * 100) + '% of plan \u00b7 ' : '') + gone + '% of the month gone', T.plan && T.mtd > T.plan ? RD : undefined),
+    big('Lands at', usd(T.lands), T.plan ? (T.lands > T.plan ? '+' + usd(T.lands - T.plan) + ' over plan at this pace' : usd(T.plan - T.lands) + ' under plan') : '', T.plan && T.lands > T.plan ? RD : GR),
+    big('To land on plan', T.pace > 0 ? usd(tPacedPlan / Math.max(1, left)) + '/day' : '\u2014', 'paced channels, ' + Math.ceil(left) + ' days left (now ' + usd(T.pace) + '/day)'));
+  const trs = list.map(x => { const [s, c] = st(x);
+    return el('tr', { 'data-mkp-pace': x.ch },
+      td(el('span', {}, el('span', { class: 'font-semibold' }, x.ch), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px' }, muted) }, SRC[x.kind])), false),
+      td(x.plan ? usd(x.plan) : '\u2014', true), td(usd(x.mtd), true, { fontWeight: '700' }), td(bar(x), false),
+      td(x.pace != null ? usd(x.lands) : usd(x.mtd), true, { color: x.plan && x.lands > x.plan ? RD : x.plan ? GR : undefined, fontWeight: '700' }),
+      td(x.plan ? (x.over >= 0 ? '+' : '\u2212') + usd(Math.abs(x.over)) : '\u2014', true, { color: x.plan && x.over > 0 ? RD : GR, fontWeight: '700' }),
+      td(x.pace != null ? usd(x.pace) + '/day' + (x.extra ? ' \u00b7 ' + x.extra : '') : '\u2014', true, muted),
+      td(x.daily == null ? el('span', { style: muted }, x.kind === 'charged' ? 'billed as charged' : 'no plan') : x.plan - x.mtd <= 0 ? el('span', { style: { color: RD, fontWeight: '700' } }, 'plan spent') : el('span', { style: { fontWeight: '800' } }, usd(x.daily) + '/day'), true),
+      td(chip(s, c), false)); });
+  const totTr = el('tr', { style: { background: 'var(--card-2)' } }, ...[td('All channels', false, { fontWeight: '900', borderTop: '2px solid var(--text)' }), td(usd(T.plan), true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td(usd(T.mtd), true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td('', false, { borderTop: '2px solid var(--text)' }),
+    td(usd(T.lands), true, { fontWeight: '800', borderTop: '2px solid var(--text)', color: T.plan && T.lands > T.plan ? RD : undefined }), td(T.plan ? (T.lands >= T.plan ? '+' : '\u2212') + usd(Math.abs(T.lands - T.plan)) : '\u2014', true, { fontWeight: '800', borderTop: '2px solid var(--text)', color: T.lands > T.plan ? RD : GR }),
+    td(usd(T.pace) + '/day', true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td(T.pace > 0 ? usd(tPacedPlan / Math.max(1, left)) + '/day' : '\u2014', true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td('', false, { borderTop: '2px solid var(--text)' })]);
+  const pulled = AS.pulledAt ? new Date(AS.pulledAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  return el('div', { class: 'card overflow-hidden', 'data-mkp-pacing': '1' },
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Spend pacing \u00b7 ' + mon + ' ' + y),
+      el('span', { class: 'text-[11px]', style: muted }, 'Lands at = spent so far + today\u2019s daily pace \u00d7 the days left. Daily to land on plan = what is left of the plan \u00f7 the days left' + (pulled ? ' \u00b7 platforms as of ' + pulled : ''))),
+    head,
+    el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, th('Channel'), th('Plan', true), th('Spent so far', true), th('Pace vs plan', false, 'Solid = spent so far; striped = where today\u2019s pace takes it (red past plan); orange tick = the month\u2019s plan'), th('Lands at', true), th('vs plan', true), th('Pace now', true), th('Daily to land on plan', true, 'What is left of the plan \u00f7 the days left: the daily budget to set'), th('Status'))),
+      el('tbody', {}, ...trs, totTr))));
 }

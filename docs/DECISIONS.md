@@ -5108,3 +5108,46 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-21 — Overview: Active ARR table colours only Attrition, Net and Book growth
 - Isaac: every other column reads black. Attrition · 12 mo, Net · 12 mo and Book growth keep their green / red against the other branches; Active ARR, Share, Customers, New ARR and the sales columns are plain black. Display only.
+
+## 2026-12-21 — Snapshot download resumes instead of hanging
+- Isaac: "Downloading snapshot" gets stuck near the end on most refreshes. The download waited 45s on a stalled socket, then started the whole file over (3 tries) with the bar frozen.
+- `_downloadSnapshotBlob` (snapshot-loaders.js): 45s for the first byte, then a 12s gap counts as stalled; up to 5 tries, each resuming from the bytes already received with an HTTP Range request (Storage answers 206; a full 200 starts over cleanly; resume is switched off if the browser is decoding gzip on the fly, since offsets would not line up). A stream that ends short of its length now retries instead of handing back a cut file. The bar shows "Reconnecting (n of 5)". Same data, same caching; the paged fallback is unchanged.
+
+## 2026-12-21 — Market bar: industry news refreshed daily; speed to lead hidden until there is data
+- Isaac: "can this refresh daily? ANYTHING related to pest control space that is relevant. M&A deals, quarterly earnings".
+- New `netlify/functions/market-news.js` (code-owner path, needs Isaac's review) + `/api/market-news` redirect in `netlify.toml`: fixed public feeds only (Google News search RSS for pest-control M&A, Rollins / Orkin / Rentokil / Terminix earnings and results, the private players, the industry; Rollins' SEC filings from EDGAR). Headline, publisher, date and link only (no article text copied), last 45 days, relevance-filtered, de-duplicated, tagged M&A / Earnings / SEC filing / Industry by its headline. No input taken, no secrets, nothing stored. The CDN keeps an answer up to 12 hours, so it refreshes at least daily.
+- Market bar (market-watch.js): "All" shows how many headlines arrived in the last 7 days; the open panel keeps the quarterly takeaways and adds "Industry news · Updated daily" with All / M&A / Earnings / SEC filings / Industry filters, each headline linking out.
+- Lead flow · pipeline: the Speed to lead column is hidden until at least one lead has been timed (it appears on its own once the new GoHighLevel sync has recorded stage moves).
+
+## 2026-12-21 — Providers billed the month after: charges counted in the month they pay for
+- Isaac: Facebook charges through the month (QuickBooks is current-month spend), but DoLead bills at the start of a month for the month before, so December's DoLead charge is November's spend and has to be backed into November.
+- Card 5 on the QuickBooks tab gets a "Billed the month after" switch per provider (on by default when a provider is added there). `spqAllocMonth`: for those providers, a charge dated in month M is counted in M−1: this month's charge moves out to last month, and next month's charge comes in (shown on the line: "charged Jan '27, counted here"). The month with no next-month charge yet (the current one) is projected by card 5 (leads × cost per lead) until that charge lands, then the actual replaces it. The tab header says how much moved in and out, so the total still traces to QuickBooks. A "this charge only" pick on a moved charge keeps its own month's key. Providers not marked are unchanged.
+
+## 2026-12-21 — Lead flow: data health moves into the Lead flow header
+- Isaac: drop the separate data health card; put its figures to the right of the Lead flow title. Same three figures (spend placed, leads on a channel, sales with a source) and the projected dollars when there are any; the "stage moves since" note is dropped.
+
+## 2026-12-21 — Seasonal curve: no bold line above Total spend
+- Isaac: drop the heavy rule above Total spend on the Seasonal curve table again; the row keeps its normal thin border. Display only.
+
+## 2026-12-21 — Early cancel on serviced customers; LTV : CAC on one Office Staff baseline
+- Isaac: early cancel should only count jobs that booked (initial service completed), and LTV is hard to judge per channel for new channels, so use the Office Staff LTV as one baseline against each channel's acquisition cost.
+- `mklRetentionIdx`: the cohort is Office Staff new sales with the initial COMPLETED (initial done in the last 24 months); each customer's clock starts at the initial service (sold date if a completed initial has no service date). Early cancel = cancelled within 90 days of the initial, of those serviced 90+ days ago. Life and LTV use the same cohort.
+- Lead flow: LTV : CAC = the all-Office-Staff LTV ÷ the row's CAC $, on every row (so it compares acquisition cost only). Early cancel stays each row's own. Hover text and headers updated.
+
+## 2026-12-21 — LTV : CAC switches to a channel's own LTV once it has enough history
+- Isaac: use the Office Staff baseline for now, but swap to each channel's actual LTV : CAC once there is enough data.
+- `mklRetentionIdx` marks a group `ready` when it has its own cancel rate and at least MKL_OWN_MIN (100) serviced customers, MKL_OWN_CX (10) cancels and MKL_OWN_YRS (50) customer-years in the last 24 months. Lead flow uses the row's own LTV when ready, an office falls back to its channel's own when the channel is ready, otherwise the Office Staff baseline. Own figures carry a small "OWN" tag; the hover says which LTV was used and what it takes to switch. Thresholds are constants in marketing-lean.js.
+
+## 2026-12-21 — QuickBooks tab: Assigned charges condensed by FieldRoutes source
+- Isaac: instead of one long table of assigned charges, a condensed table by FieldRoutes source he can click into for the charges behind it.
+- `spend-ledger.js`: the Assigned section is one row per channel or bucket (the "Counted as" label: each FieldRoutes source / channel, the Google pool, Agency, Wages, Incentives, Left out): charges, amount, share of the assigned dollars, the offices its dollars went to (top three) and the latest charge date, largest first. Click a row to open its charges in the same table as before (same pickers, same saved rules); Expand all / Collapse all. A search or a bucket filter opens every matching row. Phone shows the same groups as tap-to-open blocks. Not assigned yet stays a full charge list. Display only; nothing recomputed.
+
+## 2026-12-21 — Spend pacing card on the Marketing Dashboard (option A)
+- Isaac: December is far over plan; build option A of the pacing mockup.
+- `mkpPacingCard` (marketing-plan.js), placed under the Market bar on the Dashboard. Always the CURRENT month. Per channel: plan (Media Plan via mkbBudgetOf), spent so far, a bar (spent / where today's pace lands / plan tick), lands at, vs plan, pace now, daily to land on plan, status (Cut now = lands >10% over plan, Watch = over, On plan, Under = >10% under). Header: plan, spent so far, lands at, and the all-channel daily that lands the paced channels on plan.
+- Spent so far: Facebook / Google Ads / Local Services from the platforms' own spend this month (/api/ad-spend); providers billed after the month from Pest AI leads × cost per lead (QuickBooks card 5); everything else from QuickBooks charges so far (no pace projected for those, they bill as they go). Pace = spent so far ÷ the share of the month gone (calendar average). Agency fees are left out. Display only; QuickBooks still settles the month.
+
+## 2026-12-21 — Calls tab redone around decisions
+- Isaac: redo the Calls tab for high-level decision making (from the Calls mockup: A's scorecard with C's exceptions and hour grid).
+- `mktgCallsView`: (1) Needs attention: the three sources costing the most, each with the step to fix and its dollars. (2) Calls by source: headline figures (revenue at risk, missed not returned, first response in 5 min, worst two-hour block) and one row per source joining Plaibook's calls, speed and lead-source reads: calls, answered %, missed, leads reached %, in 5 min %, close rate, revenue at risk, fix first; ranked by revenue at risk. (3) The missed-calls hour grid. (4) The old tables under a collapsed "Detail". (5) Source mapping unchanged.
+- Revenue at risk = the larger of missed calls and unreached leads × the source's close rate (Plaibook's, else sold ÷ leads) × ACV (FieldRoutes new revenue ÷ new sales for the month, else Plaibook revenue ÷ sold). An estimate, labelled so. Fix first = whichever of answer rate and reach is below goal and loses more people; speed to lead when both are on goal. Goals in MKC_GOALS (answered 90%, reached 80%, 5-min response 50%) are placeholders until Isaac sets them. Nothing stored; nothing feeds pay.
