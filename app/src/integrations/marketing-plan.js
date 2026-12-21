@@ -1156,10 +1156,16 @@ function mktgPlanView() {
         started ? { label: 'Actual revenue \u00b7 paid channels', vals: actOf(paidKeys, true), act: true, rev: true } : null], { strong: true, band: true, blank: true, tip: 'Spend, fixed + variable. Actual revenue here is new revenue from the paid channels only.' }),
       // The whole goal, paid or not: every Office Staff new sale, including channels with no spend (Organic, referrals).
       ...cgroup('New-revenue goal', null, null, [{ label: actMode ? 'goal' : '', vals: C.goal, both: true }, _rvA ? { label: 'Actual \u00b7 all channels', vals: _rvA, act: true, rev: true, cmp: C.goal } : null], { strong: true, band: true, blank: true, tip: 'Every Office Staff new sale, including channels with no spend, against the new-revenue goal' }),
-      ...cgroup(actMode ? 'Spend \u00f7 revenue' : 'Spend \u00f7 goal', null, null, [
+      ...cgroup(actMode ? 'Marketing spend %' : 'Spend \u00f7 goal', null, null, [
         // (The Spend ÷ goal row on Projections is gone per Isaac, Dec 9. Actuals keeps Spend ÷ revenue.)
         _spA && _rvA ? (() => { const S = _spA.reduce((a, v) => a + (v || 0), 0), Rv = _rvA.reduce((a, v) => a + (v || 0), 0);
-          return { label: '', vals: _spA.map((v, k) => v != null && _rvA[k] > 0 ? v / _rvA[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })() : null], { strong: true, band: true, blank: true })].flat();
+          return { label: '', vals: _spA.map((v, k) => v != null && _rvA[k] > 0 ? v / _rvA[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })() : null], { strong: true, band: true, blank: true, tip: 'Actual marketing spend (QuickBooks, media + fixed) \u00f7 actual new revenue, all channels' }),
+      // CAC % (per Isaac, Dec 21 2026: "CAC % row would be all in costs"): marketing spend plus wages and incentives (the
+      // Spend tab, as the CAC % card counts them) \u00f7 the same actual new revenue.
+      ...(actMode && _spA && _rvA ? cgroup('CAC %', null, null, [(() => { const lab = Ds.map(D => D ? (D.labor || 0) : 0);
+          const S = _spA.reduce((a, v, k) => a + (v == null ? 0 : v + lab[k]), 0), Rv = _rvA.reduce((a, v) => a + (v || 0), 0);
+          return { label: '', vals: _spA.map((v, k) => v != null && _rvA[k] > 0 ? (v + lab[k]) / _rvA[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })()],
+        { strong: true, band: true, blank: true, tip: 'All-in: actual marketing spend + wages and incentives \u00f7 actual new revenue, all channels' }) : [])].flat();
   // The Media calendar has no Cost column (per Isaac, Dec 9: "get rid of the cost column. Move that to the what the
   // spend buys table so it cleans up the media plan table a bit but then we can still use it"). Its rows are built
   // four columns wide like the other tables, then the fourth is taken out; the three left share the same total width,
