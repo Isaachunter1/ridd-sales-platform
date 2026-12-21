@@ -978,7 +978,8 @@ function reportingOverview() {
     const S = state._brSort || { k: 'arr', dir: -1 };
     rows.sort((a, b) => ((a[S.k] == null ? -Infinity : a[S.k]) - (b[S.k] == null ? -Infinity : b[S.k])) * S.dir);
     const tone = {}; for (const c of COLS) { if (c.up == null) continue; const v = rows.map(r => r[c.k]).filter(x => x != null && isFinite(x)).sort((a, b) => a - b); if (v.length < 6) continue; tone[c.k] = { lo: v[2], hi: v[v.length - 3] }; }
-    const colorOf = (c, v) => { const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#5F6C5B' : bad ? '#DC2626' : undefined; };
+    const TONED = new Set(['churn', 'net', 'growth']);   // only Attrition, Net and Book growth are coloured (per Isaac, Dec 21 2026); the rest read black
+    const colorOf = (c, v) => { if (!TONED.has(c.k)) return undefined; const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#5F6C5B' : bad ? '#DC2626' : undefined; };
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     // Each branch's bar colour, as a swatch beside its name (per Isaac, Nov 24 — it replaces the legend under the bar).
     const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
@@ -996,7 +997,7 @@ function reportingOverview() {
       el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap' }, el('span', { class: 'inline-flex items-center gap-2' },
           el('span', { style: { width: '10px', height: '10px', borderRadius: '2px', background: _brColor.get(r.label) || 'var(--border-2)', display: 'inline-block', flexShrink: '0' } }), nm(r.label))),
-        ...COLS.map(c => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap', style: { color: colorOf(c, r[c.k]), fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))))),
+        ...COLS.map(c => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap', style: { color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))))),
         el('tr', { 'data-br-total': '1', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
           el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'Total'),
           ...COLS.map(c => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap font-black' }, c.f(TOT[c.k])))))));

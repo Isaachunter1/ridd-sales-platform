@@ -5105,3 +5105,6 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-21 — Overview: Active ARR by branch bar squared off, white labels
 - Isaac: square corners on the Active ARR by branch bar, and white percent labels on every segment (the light green and light blue ones were black). Display only.
+
+## 2026-12-21 — Overview: Active ARR table colours only Attrition, Net and Book growth
+- Isaac: every other column reads black. Attrition · 12 mo, Net · 12 mo and Book growth keep their green / red against the other branches; Active ARR, Share, Customers, New ARR and the sales columns are plain black. Display only.
