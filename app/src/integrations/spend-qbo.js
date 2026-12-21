@@ -189,6 +189,17 @@ function _spqClassify(line, m, gAccts, ym) {
   if (pv) return { prov: pv, how: 'payee' };
   const lv = _spqLiveMatch(payee);
   if (lv) return { prov: lv, how: 'payee name matches the FieldRoutes source ' + lv };
+  // Auto-assign, only where it is clear (per Isaac, Dec 21 2026: "auto assign where you think you can get it right"):
+  // the same vendor written another way as one you already picked ("DOLEAD LLC" vs "DoLead"), or a memo that names a vendor.
+  const nk = (t) => String(t || '').toLowerCase().replace(/\b(llc|inc|co|corp|ltd|com|www|the)\b/g, ' ').replace(/[^a-z]/g, '');
+  const pk = nk(payee);
+  if (pk.length >= 4) { const hits = new Set(); let who = '';
+    for (const k in m.qbRules) { if (!/^p:/.test(k) || nk(k.slice(2)) !== pk) continue; const v = m.qbRules[k]; if (v) { hits.add(v); who = k.slice(2); } }
+    if (hits.size === 1) return { prov: [...hits][0], how: 'auto \u00b7 same vendor as your pick for \u201c' + who + '\u201d' }; }
+  const pm = typeof qboPayeeProvider === 'function' ? qboPayeeProvider(memo) : '';
+  if (pm && pm !== 'Sellify' && (typeof QBO_PAYEE_SKIP === 'undefined' || pm !== QBO_PAYEE_SKIP)) return { prov: pm, how: 'auto \u00b7 the memo names ' + pm };
+  const lm = _spqLiveMatch(memo);
+  if (lm) return { prov: lm, how: 'auto \u00b7 the memo matches the FieldRoutes source ' + lm };
   return { prov: '', how: '' };
 }
 // Shares {BRANCH: weight} for a provider in a month, and how they were found.
@@ -298,6 +309,26 @@ function spqAllocMonth(ym) {
   const v = { ym, lines, cells, byProv, waiting, total: Math.round(total * 100) / 100, unassigned, skipped, booked, AD, branches, gAccts };
   state._spqMemo[ym] = { sig, v };
   return v;
+}
+// Projected spend from Pest AI leads (per Isaac, Dec 21 2026): "I can hard code the cost/lead/provider or / office ... some
+// providers I only pay at the beginning of each month for the prior month so once we back charges into the current months we
+// can get actuals". m.projCpl = { provider: { cpl, off: { BRANCH: cpl } } }. For a month where that provider has NO QuickBooks
+// dollars yet, its spend is projected as its GoHighLevel leads in the month \u00d7 the cost per lead (the office's own when set).
+// The moment a charge for it is booked into the month, the QuickBooks actual replaces the projection. cap = only leads through
+// that day (a part month). -> { byProv: { prov: { amt, leads, cells: {BRANCH: $}, noOffice } }, total } or null.
+function spqProjCfg() { const m = _spqStore(); m.projCpl = (m.projCpl && typeof m.projCpl === 'object') ? m.projCpl : {}; return m.projCpl; }
+function spqProjectedMonth(ym, A, cap) {
+  const cfg = spqProjCfg(), provs = Object.keys(cfg).filter(p => cfg[p] && (Number(cfg[p].cpl) > 0 || Object.values(cfg[p].off || {}).some(v => Number(v) > 0)));
+  if (!provs.length) return null;
+  const GL = typeof ghlLeads === 'function' ? ghlLeads() : null; if (!GL || !GL.leads) return null;
+  const has = (p) => { const b = A && A.byProv && A.byProv[p]; const w = A && A.waiting && A.waiting[p]; return (b && b.amt > 0) || (w && w.amt > 0); };
+  const want = provs.filter(p => !has(p)); if (!want.length) return null;
+  const set = new Set(want), byProv = {}; let total = 0;
+  for (const l of GL.leads) { if (String(l.d || '').slice(0, 7) !== ym || !set.has(l.prov)) continue; if (cap && Number(String(l.d).slice(8, 10)) > cap) continue;
+    const c = cfg[l.prov], off = l.office || '', rate = Number((c.off || {})[off]) > 0 ? Number(c.off[off]) : Number(c.cpl) || 0; if (!(rate > 0)) continue;
+    const o = byProv[l.prov] || (byProv[l.prov] = { amt: 0, leads: 0, cells: {}, noOffice: 0 }); o.amt += rate; o.leads++; total += rate;
+    if (off) o.cells[off] = (o.cells[off] || 0) + rate; else o.noOffice += rate; }
+  return total > 0 ? { byProv, total } : null;
 }
 // Office totals for a month (CAC): { BRANCH: $ } — null when QuickBooks has no lines for it.
 function spqOfficeTotals(ym) {
@@ -461,7 +492,32 @@ function mktgSpendQboView() {
     el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Spent on the platforms, not in QuickBooks yet'), el('span', { class: 'text-sm font-black tabular-nums' }, usd0(PA.ahead)),
       el('span', { class: 'text-[11px]', style: muted }, 'Google and Facebook only: no other channel reports its own spend. ' + reportingMonthLbl(PA.prev) + ' and ' + reportingMonthLbl(PA.ym) + ' together, since a charge often posts the month after. Not added into any total.')),
     el('div', { class: 'flex flex-wrap text-[11px] tabular-nums', style: { columnGap: '20px', rowGap: '4px' } }, ...PA.rows.map(r => el('span', {}, el('b', {}, r.prov), ' platform ' + usd0(r.plat) + ' · QuickBooks ' + usd0(r.qbo) + (r.ahead >= 1 ? ' · ' : ''), r.ahead >= 1 ? el('b', { style: { color: '#A9441F' } }, usd0(r.ahead) + ' to come') : null)))) : null;
+  // 5 · Projected spend from Pest AI leads (per Isaac, Dec 21 2026): providers billed after the month (DoLead and the like) get
+  // leads \u00d7 cost per lead until their charge is booked into the month; then QuickBooks takes over. Admins type the rates.
+  const projCard = (() => { const cfg = spqProjCfg(), names = Object.keys(cfg).sort(), PJ = spqProjectedMonth(ym, A, 0) || { byProv: {} };
+    const GL = typeof ghlLeads === 'function' ? ghlLeads() : null, leadsOf = (p) => GL && GL.leads ? GL.leads.filter(l => l.prov === p && String(l.d || '').slice(0, 7) === ym) : [];
+    const save = (fn) => { fn(cfg); _spqStore().projCpl = cfg; state._spqMemo = {}; state._mkpMemo = null; state._mklMemo = {}; _mktgSave(); mountApp(); };
+    const num = (v, on, w, tip) => el('input', { type: 'number', min: '0', step: '0.01', value: v > 0 ? String(v) : '', placeholder: '$', title: tip || '', disabled: !admin, class: 'rounded border px-1.5 py-0.5 text-[11px] tabular-nums', style: Object.assign({ width: (w || 70) + 'px' }, selSt), onchange: (e) => on(Number(e.target.value) || 0) });
+    const rows = names.map(p => { const c = cfg[p] || {}, ls = leadsOf(p), qb = A.byProv[p] ? A.byProv[p].amt : 0, pj = PJ.byProv[p];
+      const calc = ls.reduce((t, l) => t + (Number((c.off || {})[l.office]) > 0 ? Number(c.off[l.office]) : Number(c.cpl) || 0), 0);
+      const st = qb > 0 ? el('span', { title: 'QuickBooks has ' + usd(qb) + ' for ' + p + ' in ' + reportingMonthLbl(ym) + '; leads \u00d7 cost per lead would be ' + usd(calc) }, 'Actual (QuickBooks) ' + usd(qb) + (calc > 0 ? ' \u00b7 ' + (qb >= calc ? '+' : '\u2212') + usd(Math.abs(qb - calc)) + ' vs leads \u00d7 rate' : ''))
+        : pj ? el('span', { style: { color: 'var(--accent)', fontWeight: '700' } }, 'Projected ' + usd(pj.amt) + ' (' + fmt.int(pj.leads) + ' leads)') : el('span', { style: muted }, 'No leads this month');
+      const offs = A.branches;
+      return [el('tr', { class: 'border-t', 'data-spq-proj': p, style: { borderColor: 'var(--border)' } }, td(spqLabel(p), { fontWeight: '700' }), el('td', { class: 'px-3 py-1.5' }, num(Number(c.cpl) || 0, (v) => save(o => { o[p] = Object.assign({}, o[p], { cpl: v }); }), 70, 'Cost per lead, all offices')),
+        td(fmt.int(ls.length), null, true), el('td', { class: 'px-3 py-1.5 text-[11px]' }, st),
+        el('td', { class: 'px-3 py-1.5 text-[11px]' }, admin ? el('button', { type: 'button', class: 'underline', style: { color: 'var(--accent)' }, onclick: () => { state._spqProjOpen = state._spqProjOpen === p ? null : p; mountApp(); } }, state._spqProjOpen === p ? 'Hide offices' : 'By office') : null,
+          admin ? el('button', { type: 'button', class: 'underline ml-3', style: { color: 'var(--text-muted)' }, onclick: () => save(o => { delete o[p]; }) }, 'Remove') : null)),
+        state._spqProjOpen === p ? el('tr', { style: { background: 'var(--card-2)' } }, el('td', { colspan: '5', class: 'px-3 py-2' }, el('div', { class: 'flex flex-wrap', style: { gap: '8px 16px' } },
+          ...offs.map(b => el('label', { class: 'inline-flex items-center text-[11px]', style: { gap: '6px' } }, _mktgTC(b), num(Number((c.off || {})[b]) || 0, (v) => save(o => { const q = Object.assign({}, o[p]); q.off = Object.assign({}, q.off); if (v > 0) q.off[b] = v; else delete q.off[b]; o[p] = q; }), 64, _mktgTC(b) + ': cost per lead (blank = the all-offices rate)')))))) : null]; }).flat().filter(Boolean);
+    const addSel = admin ? el('select', { class: 'rounded-lg border px-2 py-1 text-[11px]', style: selSt, onchange: (e) => { const v = e.target.value; if (v) save(o => { o[v] = o[v] || { cpl: 0 }; }); } },
+      el('option', { value: '' }, '+ Add a provider billed after the month\u2026'), ...chanOpts.filter(c => !cfg[c] && !/^(Google Ads|Google Local Services|Facebook)$/.test(c)).map(c => el('option', { value: c }, c))) : null;
+    if (!names.length && !admin) return null;
+    return el('div', { class: 'card overflow-hidden', 'data-spq-projcard': '1' },
+      el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' }, el('div', {}, el('h3', { class: 'card-h' }, '5 \u00b7 Projected spend from Pest AI leads \u00b7 ' + reportingMonthLbl(ym)),
+        el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'For providers billed after the month: leads \u00d7 cost per lead until their charge is booked into the month, then QuickBooks.')), el('span', { class: 'ml-auto' }), addSel),
+      names.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+        el('thead', {}, el('tr', {}, th('Provider'), th('Cost / lead'), th('Leads', true), th(reportingMonthLbl(ym)), th(''))), el('tbody', {}, ...rows))) : null); })();
   return el('div', { class: 'flex flex-col gap-4' },
     head(usd(A.total) + ' of Advertising & Marketing in QuickBooks for ' + reportingMonthLbl(ym) + ' · ' + provs.length + ' providers · ' + offices.length + ' offices'),
-    ...[aheadCard, qualityCard, linesCard, tableCard, campCard, up].filter(Boolean));
+    ...[aheadCard, qualityCard, linesCard, tableCard, campCard, up, projCard].filter(Boolean));
 }

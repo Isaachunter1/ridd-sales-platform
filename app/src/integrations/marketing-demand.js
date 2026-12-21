@@ -522,8 +522,9 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
     const sub = (t) => el('tr', {}, el('td', { colspan: '12', class: 'px-3 py-1 text-[10px] uppercase tracking-wider font-semibold', style: { paddingLeft: '34px', background: 'var(--card-2)', color: 'var(--text-muted)', borderTop: '1px solid var(--border)' } }, t));
     // Cost columns (per Isaac, Dec 18 2026): spend from QuickBooks (allocated), cost per lead = spend ÷ leads, CAC $ = spend ÷ new sales (cost per job),
     // CAC % = spend ÷ new revenue. A dash where spend is not loaded, or where the divisor is zero or not tied to FieldRoutes.
-    const costCells = (sp, leads, bk, cv, tie) => { const hasSp = sp > 0, dash = { color: 'var(--text-subtle)' }, one = (ok, v) => pcell(ok ? v : '\u2014', ok ? {} : dash);
-      return [one(hasSp, fmt.usd0(sp)), one(hasSp && leads > 0, fmt.usd0(sp / leads)), one(hasSp && tie && bk > 0, fmt.usd0(sp / bk)), one(hasSp && tie && cv > 0, (sp / cv * 100).toFixed(1) + '%')]; };
+    const costCells = (sp, leads, bk, cv, tie, proj) => { const hasSp = sp > 0, dash = { color: 'var(--text-subtle)' }, one = (ok, v) => pcell(ok ? v : '\u2014', ok ? {} : dash);
+      // proj = the part of the spend that is projected (leads \u00d7 cost per lead, not billed yet): shown in the accent colour with a note.
+      return [one(hasSp, proj > 0.5 ? el('span', { 'data-lf-proj': '1', title: fmt.usd0(proj) + ' of this is projected (Pest AI leads \u00d7 cost per lead) until the provider\u2019s charge is booked in QuickBooks', style: { color: 'var(--accent)' } }, fmt.usd0(sp) + '*') : fmt.usd0(sp)), one(hasSp && leads > 0, fmt.usd0(sp / leads)), one(hasSp && tie && bk > 0, fmt.usd0(sp / bk)), one(hasSp && tie && cv > 0, (sp / cv * 100).toFixed(1) + '%')]; };
     // Speed to lead (per Isaac, Dec 21 2026): minutes from the opportunity opening to its first stage move, for leads that
     // opened after the sync began keeping stage moves (G.movesFrom); earlier leads are not timed. The sync runs hourly and
     // dates a move by GoHighLevel's own lastStageChangeAt, so a single move is exact; two moves inside one hour keep the later.
@@ -549,7 +550,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
         pcell(el('span', {}, fmt.int(n), k > 0 ? dlt(n, pn) : null)), el('td', { class: 'px-3 py-1.5', style: { borderLeft: '1px solid var(--border)' } }, mbar), speedCell(ls),
         pcell(has ? el('span', { title: fmt.int(mc.sd || 0) + ' serviced \u00b7 ' + fmt.int(Math.max(0, mc.s - (mc.sd || 0))) + ' pending' }, fmt.int(mc.s)) : '\u2014', has ? {} : dash), rateCell(frOk ? (mc.s || 0) : null, n),
         pcell(has ? fmt.usd0((Number(mc.cv) || 0) / mc.s) : '\u2014', has ? {} : dash), pcell(has ? fmt.usd0(Number(mc.cv) || 0) : '\u2014', has ? {} : dash),
-        ...costCells(MO[k] && MO[k].hasSpend ? (mc.spend || 0) : 0, n, mc.s || 0, Number(mc.cv) || 0, frOk));
+        ...costCells(MO[k] && MO[k].hasSpend ? (mc.spend || 0) : 0, n, mc.s || 0, Number(mc.cv) || 0, frOk, mc.proj || 0));
     });
     const bodyRows = chans.slice(0, pipeShown).flatMap(g => {
       const sold = [...g.st].filter(([k]) => soldRx.test(k)).reduce((t, [, v]) => t + v, 0), fr = (CH[g.src] && CH[g.src].s) || 0, frOk = g.src !== 'Unmapped' && frOf(g.src).length > 0;
@@ -561,7 +562,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
         pcell(frOk ? el('span', { title: fmt.int((CH[g.src] || {}).sd || 0) + ' serviced \u00b7 ' + fmt.int(Math.max(0, fr - ((CH[g.src] || {}).sd || 0))) + ' pending' }, fmt.int(fr)) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }),
         rateCell(frOk ? fr : null, g.n),
         pcell(frOk && fr ? fmt.usd0((Number((CH[g.src] || {}).cv) || 0) / fr) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }), pcell(frOk && fr ? fmt.usd0(Number((CH[g.src] || {}).cv) || 0) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }),
-        ...costCells(Number((CH[g.src] || {}).spend) || 0, g.n, fr, Number((CH[g.src] || {}).cv) || 0, frOk));
+        ...costCells(Number((CH[g.src] || {}).spend) || 0, g.n, fr, Number((CH[g.src] || {}).cv) || 0, frOk, Number((CH[g.src] || {}).proj) || 0));
       if (!openPipe.has(g.src)) return [main];
       const grp = groups.get(g.src), kidRows = ((grp && grp.kids) || []).map(r => {
         const ls = pick(g.src, r.office), st = new Map(); for (const l of ls) { const k = _lfStageName(l.stage); st.set(k, (st.get(k) || 0) + 1); }
@@ -575,7 +576,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
           ...(() => { const xc = r.office === 'Unknown' ? null : xOf(r.office, g.src), has = frOk && xc && xc.s > 0, dash = { color: 'var(--text-subtle)' };
             return [pcell(has ? el('span', { title: fmt.int(xc.sd || 0) + ' serviced \u00b7 ' + fmt.int(Math.max(0, xc.s - (xc.sd || 0))) + ' pending' }, fmt.int(xc.s)) : '\u2014', has ? {} : dash), rateCell(frOk && r.office !== 'Unknown' ? (xc ? xc.s || 0 : 0) : null, o.n),
               pcell(has ? fmt.usd0((xc.cv || 0) / xc.s) : '\u2014', has ? {} : dash), pcell(has ? fmt.usd0(xc.cv || 0) : '\u2014', has ? {} : dash),
-              ...costCells(xc ? Number(xc.spend) || 0 : 0, o.n, xc ? xc.s || 0 : 0, xc ? xc.cv || 0 : 0, frOk)]; })());
+              ...costCells(xc ? Number(xc.spend) || 0 : 0, o.n, xc ? xc.s || 0 : 0, xc ? xc.cv || 0 : 0, frOk, xc ? Number(xc.proj) || 0 : 0)]; })());
       });
       return MIDX.length > 1 ? [main, sub('By month'), ...moRows(g, frOk), sub('By office'), ...kidRows] : [main, ...kidRows];
     });
@@ -586,7 +587,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
         ...order.map(n => el('div', { title: 'All channels \u00b7 ' + n + ': ' + names.get(n) + ' (' + (tot ? names.get(n) / tot * 100 : 0).toFixed(0) + '%)', style: { flex: String(names.get(n)) + ' 1 0', background: col.get(n), minWidth: '2px', borderRight: '1px solid var(--card-2)' } })))), speedCell(all, { fontWeight: '800' }),
       pcell(tBk ? el('span', { title: fmt.int(tb.reduce((t, g) => t + ((CH[g.src] && CH[g.src].sd) || 0), 0)) + ' serviced \u00b7 ' + fmt.int(Math.max(0, tBk - tb.reduce((t, g) => t + ((CH[g.src] && CH[g.src].sd) || 0), 0))) + ' pending' }, fmt.int(tBk)) : '\u2014', { fontWeight: '800' }), rateCell(tBk, tBkLeads),
       pcell(tBk ? fmt.usd0(tRev / tBk) : '\u2014', { fontWeight: '800' }), pcell(tBk ? fmt.usd0(tRev) : '\u2014', { fontWeight: '800' }),
-      ...costCells(chans.reduce((t, g) => t + (Number((CH[g.src] || {}).spend) || 0), 0), tot, tBk, tRev, true).map((c, i) => { c.style.fontWeight = '800'; if (i > 1) { const sp2 = tb.reduce((t, g) => t + (Number((CH[g.src] || {}).spend) || 0), 0); c.textContent = i === 2 ? (sp2 > 0 && tBk > 0 ? fmt.usd0(sp2 / tBk) : '\u2014') : (sp2 > 0 && tRev > 0 ? (sp2 / tRev * 100).toFixed(1) + '%' : '\u2014'); } return c; }));
+      ...costCells(chans.reduce((t, g) => t + (Number((CH[g.src] || {}).spend) || 0), 0), tot, tBk, tRev, true, chans.reduce((t, g) => t + (Number((CH[g.src] || {}).proj) || 0), 0)).map((c, i) => { c.style.fontWeight = '800'; if (i > 1) { const sp2 = tb.reduce((t, g) => t + (Number((CH[g.src] || {}).spend) || 0), 0); c.textContent = i === 2 ? (sp2 > 0 && tBk > 0 ? fmt.usd0(sp2 / tBk) : '\u2014') : (sp2 > 0 && tRev > 0 ? (sp2 / tRev * 100).toFixed(1) + '%' : '\u2014'); } return c; }));
     const left = chans.length - pipeShown;
     pipeView.replaceChildren(legend, el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), th('Leads', 'Pest AI leads counted in the period'), th('Where they are in the pipeline now', 'Each segment is a stage; width = share of the channel\u2019s leads sitting there today. Click a segment, or the channel name, for the contacts. Only the current stage is kept, not how far a lead got'),

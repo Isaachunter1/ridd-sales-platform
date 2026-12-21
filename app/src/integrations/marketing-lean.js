@@ -50,13 +50,13 @@ function mklWindow() {
 function mklRange(year, last, cap) {
   const parts = []; for (let i = 0; i <= last; i++) parts.push(mklMonth(year + '-' + String(i + 1).padStart(2, '0'), i === last ? cap : 0));
   const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, sd: 0, cv: 0, waiting: 0 });
-  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.sd += c.sd || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
+  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.sd += c.sd || 0; if (c.proj) t.proj = (t.proj || 0) + c.proj; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
   const br = {}, ch = {}, x = {}, rep = {};
   const out = { ym: year + '-range', cap, A: null, spend: 0, spendWaiting: 0, spendUnassigned: 0, spendLines: 0, s: 0, svc: 0, cv: 0, sales: [], leads: 0, linked: 0, unlinked: [], br, ch, x, rep, labor: 0, wages: 0, incentives: 0, hasLabor: false, hasSpend: false, hasLeads: false, hasSubs: false, range: true };
   for (const D of parts) {
     out.spend += D.spend || 0; out.spendWaiting += D.spendWaiting || 0; out.spendUnassigned += D.spendUnassigned || 0; out.spendLines += D.spendLines || 0;
     out.s += D.s; out.svc += D.svc; out.cv += D.cv; out.sales = out.sales.concat(D.sales || []); out.leads += D.leads || 0; out.linked += D.linked || 0; out.unlinked = out.unlinked.concat(D.unlinked || []);
-    out.labor += D.labor || 0; out.wages += D.wages || 0; out.incentives += D.incentives || 0;
+    out.labor += D.labor || 0; out.wages += D.wages || 0; out.incentives += D.incentives || 0; out.spendProj = (out.spendProj || 0) + (D.spendProj || 0);
     out.hasLabor = out.hasLabor || D.hasLabor; out.hasSpend = out.hasSpend || D.hasSpend; out.hasLeads = out.hasLeads || D.hasLeads; out.hasSubs = out.hasSubs || D.hasSubs;
     for (const k in D.br) addCell(br[k] || (br[k] = z()), D.br[k]);
     for (const k in D.ch) addCell(ch[k] || (ch[k] = z()), D.ch[k]);
@@ -120,7 +120,7 @@ function mklMonth(ym, cap) {
   const A = typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
   const dayOf = (d) => Number(String(d || '').slice(8, 10)) || 0;
   const inCap = (d) => !cap || dayOf(d) <= cap;
-  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : '', JSON.stringify(_fbSh || 0)].join('§');
+  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, JSON.stringify((typeof spqProjCfg === 'function' && spqProjCfg()) || {}), A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : '', JSON.stringify(_fbSh || 0)].join('§');
   const M = state._mklMemo || (state._mklMemo = {});
   const mk = cap ? ym + '@' + cap : ym;
   if (M[mk] && M[mk].sig === sig && M[mk].subs === subs && M[mk].al === AL) return M[mk].v;
@@ -143,6 +143,13 @@ function mklMonth(ym, cap) {
     if (_fbSh && ch.Facebook && ch.Facebook.spend > 0) for (const g in _fbSh) agc(ch.Facebook, g).spend = ch.Facebook.spend * _fbSh[g];
     for (const p in (A.waiting || {})) { const c = cell(ch, p); c.spend += A.waiting[p].amt * _capF; c.waiting += A.waiting[p].amt * _capF; spendWaiting += A.waiting[p].amt * _capF; }
   }
+  // Projected spend (spqProjectedMonth): providers billed after the month count as their leads \u00d7 cost per lead until their
+  // QuickBooks charge is booked into it. Marked .proj on every cell it lands in, so the tables can say so.
+  let spendProj = 0;
+  const PJ = A && typeof spqProjectedMonth === 'function' ? spqProjectedMonth(ym, A, cap) : null;
+  if (PJ) for (const p in PJ.byProv) { const q = PJ.byProv[p], lb = typeof spqLabel === 'function' ? spqLabel(p) : p, c = cell(ch, lb); c.spend += q.amt; c.proj = (c.proj || 0) + q.amt; spendProj += q.amt;
+    for (const b in q.cells) { const bc = cell(br, TC(b)), xc0 = xcell(TC(b), lb); bc.spend += q.cells[b]; bc.proj = (bc.proj || 0) + q.cells[b]; xc0.spend += q.cells[b]; xc0.proj = (xc0.proj || 0) + q.cells[b]; } }
+  if (spendProj > 0) spend = (spend || 0) + spendProj;
   // New revenue (FieldRoutes): Office Staff, initial booked or done, renewals out, sold this month.
   // A new sale (per Isaac, Nov 16, second pass): a subscription whose initial is PENDING (on the calendar) or
   // SERVICED — the FieldRoutes leaderboard's pending/serviced rule — not a bare card with no appointment. New sales
@@ -211,7 +218,7 @@ function mklMonth(ym, cap) {
       if (best) xc.linked = (xc.linked || 0) + 1; else (xc.unlinked || (xc.unlinked = [])).push(r);
     }
   }
-  const v = { ym, cap, A, spend, spendWaiting, spendUnassigned, spendLines, s, svc, cv, sales, leads, linked: AL ? linked : null, unlinked, br, ch, x, rep, labor, wages, incentives, hasLabor, hasSpend: !!A, hasLeads: !!AL, hasSubs: subs.length > 0 };
+  const v = { ym, cap, A, spend, spendProj, spendWaiting, spendUnassigned, spendLines, s, svc, cv, sales, leads, linked: AL ? linked : null, unlinked, br, ch, x, rep, labor, wages, incentives, hasLabor, hasSpend: !!A, hasLeads: !!AL, hasSubs: subs.length > 0 };
   M[mk] = { sig, subs, al: AL, v };
   return v;
 }
