@@ -5177,3 +5177,8 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 - Needs attention, revenue at risk, missed calls by hour and the old tables moved under Detail; Source mapping stays.
 - Server (code owner): `plaibookCalls` adds `forms`, `reps` per month and `days` (last 28) from Plaibook; closed months already held get only these new reads once. `mklMonth` rep cells now carry `sd`.
 - Open question for Isaac: Plaibook's `contacted` is "someone reached the customer", not strictly "an inbound text after the form or an inbound call". Plaibook has no inbound-text field on a lead, so this is the closest defensible read.
+
+## 2026-12-21 — Media Plan: Media plan box hidden on Actuals; YTD in the top cards
+
+- On Actuals the Media plan box (the levers, or the "What actually happened…" line that replaced them) is gone; it is the plan's input, so it shows on Projections only.
+- A YTD button sits at the end of the month row under the seasonal curve (above the Media calendar). The cards then read year to date: plan figures are each month × the share of it that has passed (the same "plan to date" the Actual spend card already used), and actuals are the months so far. Clicking a month goes back to that month. Disabled before the year starts. No calculation changed.
