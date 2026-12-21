@@ -5108,3 +5108,7 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-21 — Overview: Active ARR table colours only Attrition, Net and Book growth
 - Isaac: every other column reads black. Attrition · 12 mo, Net · 12 mo and Book growth keep their green / red against the other branches; Active ARR, Share, Customers, New ARR and the sales columns are plain black. Display only.
+
+## 2026-12-21 — Snapshot download resumes instead of hanging
+- Isaac: "Downloading snapshot" gets stuck near the end on most refreshes. The download waited 45s on a stalled socket, then started the whole file over (3 tries) with the bar frozen.
+- `_downloadSnapshotBlob` (snapshot-loaders.js): 45s for the first byte, then a 12s gap counts as stalled; up to 5 tries, each resuming from the bytes already received with an HTTP Range request (Storage answers 206; a full 200 starts over cleanly; resume is switched off if the browser is decoding gzip on the fly, since offsets would not line up). A stream that ends short of its length now retries instead of handing back a cut file. The bar shows "Reconnecting (n of 5)". Same data, same caching; the paged fallback is unchanged.
