@@ -5215,3 +5215,8 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - Per Isaac: "Loyalty incentive budgets are based off of inside sales so what I'm really doing is just reallocating some of the budget I can spend for the inside sales department and I'm giving it to the loyalty department." Loyalty reps' RIDDCOIN counts in acquisition incentives again (rcIncentivesMonth: every Office Staff pay role, as before).
 - The rule now: Loyalty WAGES/commissions never count toward acquisition cost (Spend tab wages table, Inside Sales only); Loyalty INCENTIVES do, because they come out of the Inside Sales incentive budget.
+
+## 2026-12-21 — Market bar: industry news only
+
+- Per Isaac: "get rid of those and just show industry news with those tabs." The Market bar no longer shows the takeaway cards (Leads, Speed and price up front, Door-to-door, Price increases, Insurance and fleet). Closed, it steps through the latest industry headlines (‹ ›, each a link); open, it is the Industry news list with the All / M&A / Earnings / SEC filings / Industry tabs, plus the next Rollins earnings date. "All · N new" counts headlines from the last 7 days.
+- Headlines that only match "Rollins" through sports (Ryan Rollins, NBA) are dropped from the list.
