@@ -5210,3 +5210,8 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - Per Isaac: "loyalty commissions dont count at all towards wages here for acquisition costs." The Spend tab's wages table was already Inside Sales only; the RIDDCOIN line of incentives (rcIncentivesMonth) still counted adds to Loyalty reps' wallets. It now counts Inside Sales reps (rep_office, rep_office_lead) only, so Loyalty incentives no longer reach CAC, the Media Plan's actual wages & incentives, or By rep labor.
 - Typed company incentives and QuickBooks charges tagged Incentives are one number each and are not split by department: type only acquisition incentives there.
+
+## 2026-12-21 — Loyalty RIDDCOIN back in acquisition incentives (reverses the entry above)
+
+- Per Isaac: "Loyalty incentive budgets are based off of inside sales so what I'm really doing is just reallocating some of the budget I can spend for the inside sales department and I'm giving it to the loyalty department." Loyalty reps' RIDDCOIN counts in acquisition incentives again (rcIncentivesMonth: every Office Staff pay role, as before).
+- The rule now: Loyalty WAGES/commissions never count toward acquisition cost (Spend tab wages table, Inside Sales only); Loyalty INCENTIVES do, because they come out of the Inside Sales incentive budget.

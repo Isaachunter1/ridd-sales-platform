@@ -205,9 +205,11 @@ function rcIncentivesMonth(ym, opts) {
   const led = state._rcLedger || []; if (!led.length) return { total: 0, coins: 0, n: 0, loaded: !!state._rcLoadedAt, rows: [], all: [] };
   // By role, active or not (Nov 30): dashpOfficeIsRep drops a rep the day they go inactive, which would have taken
   // their past months' incentives out of CAC after the fact. An add counts for the month it was made, whoever has left since.
-  // Inside Sales only (per Isaac, Dec 21 2026: "loyalty commissions dont count at all towards wages here for acquisition
-  // costs"): Loyalty reps' RIDDCOIN is a retention cost, so it stays out of CAC, the same rule as the Spend tab's wages table.
-  const office = new Set((state.allProfiles || []).filter(p => p && ['rep_office', 'rep_office_lead'].includes(String(p.role || ''))).map(p => p.id));
+  // Inside Sales AND Loyalty (per Isaac, Dec 21 2026): Loyalty's incentive budget is carved out of Inside Sales' acquisition
+  // incentive budget ("I'm just reallocating some of the budget I can spend for the inside sales department and giving it to
+  // the loyalty department"), so every office rep's RIDDCOIN counts in CAC. Wages are different: Loyalty pay never counts
+  // (the Spend tab's wages table is Inside Sales only).
+  const office = new Set((state.allProfiles || []).filter(p => p && (typeof OFFICE_PAY_ROLES !== 'undefined' ? OFFICE_PAY_ROLES.has(String(p.role || '')) : dashpOfficeIsRep(p))).map(p => p.id));
   let coins = 0, n = 0; const rows = [], all = [];
   for (const r of led) {
     if (!(Number(r.delta) > 0) || r.ref_id || !office.has(r.user_id) || String(r.created_at || '').slice(0, 7) !== ym) continue;
