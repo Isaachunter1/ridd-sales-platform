@@ -835,6 +835,10 @@ function mktgPlanView() {
         const planTo = L.cmp ? (L.cmp[i] || 0) * part[i] : 0, r = planTo > 0 ? v / planTo : null;
         return el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', title: L.cmp ? MON[i] + ': ' + usd(v) + ' actual' + (planTo > 0 ? ' \u00b7 ' + pct(r, 0) + ' of ' + usd(planTo) + (part[i] < 1 ? ' to date' : '') : '') : '', style: Object.assign({ fontWeight: '700', color: toneOf(r, L.rev) }, RULE) }, f(v)); };
       const ycell = () => { if (!isAct && o.yearNote && k === 0 && !actMode) return el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', style: Object.assign({ fontWeight: '800' }, RULE) }, el('div', {}, f(L.total != null ? L.total : sum(L.vals))), el('div', { class: 'text-[10px]', style: Object.assign({ fontWeight: '400', lineHeight: '1.1' }, muted) }, o.yearNote));   // the year's dollars with its share of the whole budget under it
+        // A typed year (per Isaac, Dec 21 2026: "a forecast for spend for PPC from my agency but it's just an annual spend plan"):
+        // the year box takes the annual dollars and spreads them over the months in the line's current shape.
+        if (!isAct && !actMode && k === 0 && L.yearEdit && canEdit) return el('td', { class: 'px-1 py-1 text-left', 'data-mkp-yearedit': '1', style: Object.assign({}, RULE) },
+          inp(L.yearEdit.id, fmt.usd0(L.total != null ? L.total : sum(L.vals)), (x) => L.yearEdit.fn(x), 92, 'Type the year\u2019s dollars: the months are reset to it, in the same shape they have now (each month is then typed, so the seasonal curve no longer moves them)'));
         if (!isAct) return cell(f(L.total != null ? L.total : sum(L.vals)), { fontWeight: '800' });
         if (L.total !== undefined) return cell(L.total == null || !isFinite(L.total) ? '\u2014' : f(L.total), { fontWeight: '800' });   // a ratio line brings its own year figure
         if (!L.vals.some(v => v != null)) return cell('\u2014', subtle);
@@ -912,6 +916,10 @@ function mktgPlanView() {
     const p1 = (v) => (Math.round(v * 10) / 10) + '%', yrPct = C.budget > 0 ? sum(r.m) / C.budget * 100 : 0, typed = !!(r.d && r.d.some(v => v != null));
     // Every month can be typed over in dollars (per Isaac, Dec 10 2026); a typed month keeps those dollars and is underlined.
     const lines = four(r.m, lead ? [r.ch] : null, lead && shared ? groupSpend(r.ch) : null, monthEd('cd' + j, r.d, (n2, i, x) => { const t = n2.mix[j], d = Array.isArray(t.d) && t.d.length === 12 ? t.d.slice() : Array(12).fill(null); d[i] = x; t.d = d; })), n = lines.filter(Boolean).length;
+    // The year box is typeable too: the annual figure is spread over the months in the line's current shape (the goal's
+    // shape when the line is empty), rounded to dollars with the last month taking the rounding, and saved as typed months.
+    if (lines[0] && canEdit && !actMode) lines[0].yearEdit = { id: 'cy' + j, fn: (x) => edit(n2 => { const X = Math.max(0, Number(x) || 0), base = sum(r.m) > 0 ? r.m : (C.goal || []).map(v => v || 0), S0 = sum(base);
+      const d = S0 > 0 ? base.map(v => Math.round(X * v / S0)) : Array(12).fill(Math.round(X / 12)); d[11] += X - sum(d); n2.mix[j].d = d; }) };
     // Share cell: the year's percent of the whole marketing budget. Once a month is typed the percent is what the months
     // add up to, and "back to curve" puts every month back on the curve at that percent.
     const shareNode = perMonthBox('mix' + j, r.m, (n2, d) => { n2.mix[j].d = d; });

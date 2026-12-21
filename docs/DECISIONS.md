@@ -5154,3 +5154,8 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-21 — Spend pacing: "Pacing for", header as cards
 - Isaac: rename Lands at to Pacing for (header and column), drop the "To land on plan" header figure, make the header figures cards, and drop the description beside the title (it is now the title's hover). The per-channel "Daily to land on plan" column stays. Display only.
+
+## 2026-12-21 — Media calendar: a channel's year total is typeable
+- Isaac: the agency's PPC forecast is an annual number only, so the year column must take a typed total and re-spread the months.
+- Each channel line's year cell in the Media calendar is an input (Projections, admins). Typing the year's dollars sets all twelve months in the line's current shape (the goal's shape if the line is empty), rounded to dollars with December taking the rounding, saved as typed months (underlined, so the seasonal curve no longer moves them; "back to curve" still resets). Office rows already had a typed year.
+- Channels in the plan: ticking a source adds it as a line (checked in the demo). On localhost test mode nothing is saved, so a ticked channel drops off the next time the shared settings reload; on the live site the pick saves with the plan.
