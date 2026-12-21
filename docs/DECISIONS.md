@@ -5205,3 +5205,8 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 - Seasonal curve card gets a **$ | %** switch (per Isaac: "toggle between $ amounts and % amounts both on the projections table and the actuals table. Keep the projections table with the CAC % on there"). % = each line ÷ that month's new revenue (the goal on Projections, the actual on Actuals); New revenue in % is its share of the year. CAC % stays in both views.
 - Actuals now has its own seasonal curve card: actual share of the year, new revenue (FieldRoutes, all channels), marketing spend (QuickBooks, media + fixed, the Media calendar's Actual line), wages and incentives (Spend tab), total spend and CAC %.
 - The Projections | Actuals switch keeps your place: the card at the top of the screen (by its title) is put back at the same spot after the switch.
+
+## 2026-12-21 — Loyalty RIDDCOIN out of acquisition cost
+
+- Per Isaac: "loyalty commissions dont count at all towards wages here for acquisition costs." The Spend tab's wages table was already Inside Sales only; the RIDDCOIN line of incentives (rcIncentivesMonth) still counted adds to Loyalty reps' wallets. It now counts Inside Sales reps (rep_office, rep_office_lead) only, so Loyalty incentives no longer reach CAC, the Media Plan's actual wages & incentives, or By rep labor.
+- Typed company incentives and QuickBooks charges tagged Incentives are one number each and are not split by department: type only acquisition incentives there.
