@@ -5188,3 +5188,7 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - "Spend ÷ revenue" renamed **Marketing spend %** (per Isaac): actual marketing spend (QuickBooks, media + fixed) ÷ actual new revenue, all channels. Same math as before.
 - New **CAC %** row under it, all in: actual marketing spend + wages and incentives (Spend tab, mklMonth `labor`, as the CAC % card counts them) ÷ the same actual new revenue.
+
+## 2026-12-21 — Dashboard lens button: "All"
+
+- The dashboard's Me · My Team · All Sales Reps (All Office Staff, All Technicians) button now always reads **All** (per Isaac: "just change all sales reps to all"). Only the button text changed; card titles still name the department, and who can see what is unchanged. Shared indicators code, not `dashp`.
