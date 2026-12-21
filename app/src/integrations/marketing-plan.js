@@ -835,6 +835,10 @@ function mktgPlanView() {
         const planTo = L.cmp ? (L.cmp[i] || 0) * part[i] : 0, r = planTo > 0 ? v / planTo : null;
         return el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', title: L.cmp ? MON[i] + ': ' + usd(v) + ' actual' + (planTo > 0 ? ' \u00b7 ' + pct(r, 0) + ' of ' + usd(planTo) + (part[i] < 1 ? ' to date' : '') : '') : '', style: Object.assign({ fontWeight: '700', color: toneOf(r, L.rev) }, RULE) }, f(v)); };
       const ycell = () => { if (!isAct && o.yearNote && k === 0 && !actMode) return el('td', { class: 'px-2 py-1.5 text-left tabular-nums whitespace-nowrap', style: Object.assign({ fontWeight: '800' }, RULE) }, el('div', {}, f(L.total != null ? L.total : sum(L.vals))), el('div', { class: 'text-[10px]', style: Object.assign({ fontWeight: '400', lineHeight: '1.1' }, muted) }, o.yearNote));   // the year's dollars with its share of the whole budget under it
+        // A typed year (per Isaac, Dec 21 2026: "a forecast for spend for PPC from my agency but it's just an annual spend plan"):
+        // the year box takes the annual dollars and spreads them over the months in the line's current shape.
+        if (!isAct && !actMode && k === 0 && L.yearEdit && canEdit) return el('td', { class: 'px-1 py-1 text-left', 'data-mkp-yearedit': '1', style: Object.assign({}, RULE) },
+          inp(L.yearEdit.id, fmt.usd0(L.total != null ? L.total : sum(L.vals)), (x) => L.yearEdit.fn(x), 92, 'Type the year\u2019s dollars: the months are reset to it, in the same shape they have now (each month is then typed, so the seasonal curve no longer moves them)'));
         if (!isAct) return cell(f(L.total != null ? L.total : sum(L.vals)), { fontWeight: '800' });
         if (L.total !== undefined) return cell(L.total == null || !isFinite(L.total) ? '\u2014' : f(L.total), { fontWeight: '800' });   // a ratio line brings its own year figure
         if (!L.vals.some(v => v != null)) return cell('\u2014', subtle);
@@ -912,6 +916,10 @@ function mktgPlanView() {
     const p1 = (v) => (Math.round(v * 10) / 10) + '%', yrPct = C.budget > 0 ? sum(r.m) / C.budget * 100 : 0, typed = !!(r.d && r.d.some(v => v != null));
     // Every month can be typed over in dollars (per Isaac, Dec 10 2026); a typed month keeps those dollars and is underlined.
     const lines = four(r.m, lead ? [r.ch] : null, lead && shared ? groupSpend(r.ch) : null, monthEd('cd' + j, r.d, (n2, i, x) => { const t = n2.mix[j], d = Array.isArray(t.d) && t.d.length === 12 ? t.d.slice() : Array(12).fill(null); d[i] = x; t.d = d; })), n = lines.filter(Boolean).length;
+    // The year box is typeable too: the annual figure is spread over the months in the line's current shape (the goal's
+    // shape when the line is empty), rounded to dollars with the last month taking the rounding, and saved as typed months.
+    if (lines[0] && canEdit && !actMode) lines[0].yearEdit = { id: 'cy' + j, fn: (x) => edit(n2 => { const X = Math.max(0, Number(x) || 0), base = sum(r.m) > 0 ? r.m : (C.goal || []).map(v => v || 0), S0 = sum(base);
+      const d = S0 > 0 ? base.map(v => Math.round(X * v / S0)) : Array(12).fill(Math.round(X / 12)); d[11] += X - sum(d); n2.mix[j].d = d; }) };
     // Share cell: the year's percent of the whole marketing budget. Once a month is typed the percent is what the months
     // add up to, and "back to curve" puts every month back on the curve at that percent.
     const shareNode = perMonthBox('mix' + j, r.m, (n2, d) => { n2.mix[j].d = d; });
@@ -2045,20 +2053,20 @@ function mkpPacingCard() {
   const st = (x) => x.plan > 0 && x.lands > x.plan * 1.1 ? ['Cut now', RD] : x.plan > 0 && x.lands > x.plan ? ['Watch', AM] : x.plan > 0 && x.lands < x.plan * 0.9 ? ['Under', GR] : x.plan > 0 ? ['On plan', GR] : ['No plan', 'var(--text-muted)'];
   const chip = (t, c) => el('span', { style: { display: 'inline-block', fontSize: '10px', fontWeight: '800', letterSpacing: '.06em', textTransform: 'uppercase', padding: '3px 7px', color: '#fff', background: c } }, t);
   const bar = (x) => { const mx = Math.max(x.plan, x.lands, x.mtd, 1), w = (v) => Math.min(100, v / mx * 100) + '%', bad = x.plan > 0 && x.lands > x.plan;
-    return el('div', { title: 'Spent ' + usd(x.mtd) + (x.pace != null ? ' \u00b7 lands at ' + usd(x.lands) : '') + (x.plan ? ' \u00b7 plan ' + usd(x.plan) : ''), style: { position: 'relative', height: '14px', width: '200px', background: 'var(--card-2)' } },
+    return el('div', { title: 'Spent ' + usd(x.mtd) + (x.pace != null ? ' \u00b7 pacing for ' + usd(x.lands) : '') + (x.plan ? ' \u00b7 plan ' + usd(x.plan) : ''), style: { position: 'relative', height: '14px', width: '200px', background: 'var(--card-2)' } },
       el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: w(x.mtd), background: 'var(--text)' } }),
       x.pace != null && x.lands > x.mtd ? el('div', { style: { position: 'absolute', top: 0, bottom: 0, left: w(x.mtd), width: 'calc(' + w(x.lands) + ' - ' + w(x.mtd) + ')', background: bad ? 'repeating-linear-gradient(45deg, rgba(220,38,38,.55) 0 4px, rgba(220,38,38,.25) 4px 8px)' : 'repeating-linear-gradient(45deg, rgba(95,108,91,.5) 0 4px, rgba(95,108,91,.2) 4px 8px)' } }) : null,
       x.plan > 0 ? el('div', { style: { position: 'absolute', top: '-4px', bottom: '-4px', width: '2px', left: w(x.plan), background: 'var(--accent)' } }) : null); };
   const th = (t, r, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (t, r, s) => el('td', { class: 'px-3 py-2 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: Object.assign({ borderTop: '1px solid var(--border)' }, s || {}) }, t);
   const SRC = { platform: 'platform spend', leads: 'leads \u00d7 cost per lead', charged: 'QuickBooks, as charged' };
-  const big = (l, v, s, c) => el('div', { style: { minWidth: '170px' } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, l), el('div', { class: 'text-xl font-black tabular-nums', style: { color: c || 'var(--text)' } }, v), el('div', { class: 'text-[11px]', style: muted }, s));
+  // Header figures as cards (per Isaac, Dec 21 2026), the same tile the QuickBooks tab uses.
+  const big = (l, v, s, c) => el('div', { class: 'card p-3 flex flex-col', style: { gap: '2px', borderTop: '3px solid ' + (c === RD ? RD : 'var(--border-2)') } }, el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: c === RD ? { color: RD } : muted }, l), el('div', { class: 'text-lg font-black tabular-nums', style: { color: c || 'var(--text)' } }, v), el('div', { class: 'text-[10px] tabular-nums', style: muted }, s));
   const gone = Math.round(elapsed / D * 100), mon = now.toLocaleDateString('en-US', { month: 'long' });
-  const head = el('div', { class: 'px-5 py-3 flex items-end flex-wrap', style: { gap: '10px 32px', borderTop: '1px solid var(--border)' } },
+  const head = el('div', { class: 'px-5 py-3 grid gap-3', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', borderTop: '1px solid var(--border)' } },
     big(mon + ' plan', usd(T.plan), 'media, the channels below'),
     big('Spent so far', usd(T.mtd), (T.plan ? Math.round(T.mtd / T.plan * 100) + '% of plan \u00b7 ' : '') + gone + '% of the month gone', T.plan && T.mtd > T.plan ? RD : undefined),
-    big('Lands at', usd(T.lands), T.plan ? (T.lands > T.plan ? '+' + usd(T.lands - T.plan) + ' over plan at this pace' : usd(T.plan - T.lands) + ' under plan') : '', T.plan && T.lands > T.plan ? RD : GR),
-    big('To land on plan', T.pace > 0 ? usd(tPacedPlan / Math.max(1, left)) + '/day' : '\u2014', 'paced channels, ' + Math.ceil(left) + ' days left (now ' + usd(T.pace) + '/day)'));
+    big('Pacing for', usd(T.lands), T.plan ? (T.lands > T.plan ? '+' + usd(T.lands - T.plan) + ' over plan at this pace' : usd(T.plan - T.lands) + ' under plan') : '', T.plan && T.lands > T.plan ? RD : GR));
   const trs = list.map(x => { const [s, c] = st(x);
     return el('tr', { 'data-mkp-pace': x.ch },
       td(el('span', {}, el('span', { class: 'font-semibold' }, x.ch), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px' }, muted) }, SRC[x.kind])), false),
@@ -2073,10 +2081,9 @@ function mkpPacingCard() {
     td(usd(T.pace) + '/day', true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td(T.pace > 0 ? usd(tPacedPlan / Math.max(1, left)) + '/day' : '\u2014', true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td('', false, { borderTop: '2px solid var(--text)' })]);
   const pulled = AS.pulledAt ? new Date(AS.pulledAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   return el('div', { class: 'card overflow-hidden', 'data-mkp-pacing': '1' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Spend pacing \u00b7 ' + mon + ' ' + y),
-      el('span', { class: 'text-[11px]', style: muted }, 'Lands at = spent so far + today\u2019s daily pace \u00d7 the days left. Daily to land on plan = what is left of the plan \u00f7 the days left' + (pulled ? ' \u00b7 platforms as of ' + pulled : ''))),
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap', title: 'Pacing for = spent so far + today\u2019s daily pace \u00d7 the days left. Daily to land on plan = what is left of the plan \u00f7 the days left' + (pulled ? ' \u00b7 platforms as of ' + pulled : '') }, el('h3', { class: 'card-h' }, 'Spend pacing \u00b7 ' + mon + ' ' + y)),
     head,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, th('Channel'), th('Plan', true), th('Spent so far', true), th('Pace vs plan', false, 'Solid = spent so far; striped = where today\u2019s pace takes it (red past plan); orange tick = the month\u2019s plan'), th('Lands at', true), th('vs plan', true), th('Pace now', true), th('Daily to land on plan', true, 'What is left of the plan \u00f7 the days left: the daily budget to set'), th('Status'))),
+      el('thead', {}, el('tr', {}, th('Channel'), th('Plan', true), th('Spent so far', true), th('Pace vs plan', false, 'Solid = spent so far; striped = where today\u2019s pace takes it (red past plan); orange tick = the month\u2019s plan'), th('Pacing for', true), th('vs plan', true), th('Pace now', true), th('Daily to land on plan', true, 'What is left of the plan \u00f7 the days left: the daily budget to set'), th('Status'))),
       el('tbody', {}, ...trs, totTr))));
 }
