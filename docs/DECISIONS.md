@@ -5166,3 +5166,14 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 - Projections shows only projected figures: the Actual spend/revenue/bookings tiles that sat in the top cards are gone from that view.
 - Actuals swaps the top cards to Actual spend, Actual new revenue, Actual bookings, ROAS and CAC % · cost per job (plan figures as the sub-line), and Wages shows its actual rows.
 - Removed the separate Projected/Actuals switch inside the Wages card and the old switch in the Pulse box; the page-level switch replaces both. No calculation changed.
+
+## 2026-12-21 — Calls tab rebuilt (the A + C mockup)
+
+Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...), In 5 min can just be speed to lead number. And then yeah close rate which is serviced initial appt in field routes."
+- Top: five numbers with a 14-day trend under each. Calls in and Answer rate are Plaibook's inbound sales-queue calls (as before). Leads reached = of the leads that did not arrive as a phone call (forms, messages), the share Plaibook marks `contacted`. Speed to lead = of those Plaibook could time, the share answered inside 5 minutes. Close rate = FieldRoutes new Office Staff sales with the initial serviced ÷ Pest AI leads (mklMonth `sd` ÷ leads, the Lead flow table's numbers, last touch).
+- Daily grid, last 14 days, the same five rows coloured against goal. A day's close rate = that day's serviced new sales ÷ that day's leads.
+- One table with By source | By rep. By source groups by the Lead flow channels (call and lead names → FieldRoutes source → channel). By rep: calls answered, leads worked (Plaibook `workedBy`), speed to lead, close rate = the rep's serviced initials (FieldRoutes sold by) ÷ leads worked.
+- Goals are typed on the tab by an admin (admin rule `callGoals`). Answer 90 / reached 80 / 5 min 50 stay as placeholders until typed; close rate has none, so it is uncoloured until a goal is set.
+- Needs attention, revenue at risk, missed calls by hour and the old tables moved under Detail; Source mapping stays.
+- Server (code owner): `plaibookCalls` adds `forms`, `reps` per month and `days` (last 28) from Plaibook; closed months already held get only these new reads once. `mklMonth` rep cells now carry `sd`.
+- Open question for Isaac: Plaibook's `contacted` is "someone reached the customer", not strictly "an inbound text after the form or an inbound call". Plaibook has no inbound-text field on a lead, so this is the closest defensible read.

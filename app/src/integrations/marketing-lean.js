@@ -169,7 +169,7 @@ function mklMonth(ym, cap) {
     const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.sd += sdn; c.cv += v;
     const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.sd += sdn; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
     const rn = String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : String(r.sold_by).trim()) : 'No rep';
-    const rc = cell(rep, rn); rc.s++; rc.svc += done; rc.cv += v;
+    const rc = cell(rep, rn); rc.s++; rc.svc += done; rc.sd += sdn; rc.cv += v;
   }
   // Leads (GoHighLevel, deduped).
   let leads = null;

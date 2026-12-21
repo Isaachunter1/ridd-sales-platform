@@ -15,6 +15,13 @@
 // │   }
 // │   hours: [{ h: 'YYYY-MM-DDTHH:00', calls, answered, missed }]   inbound, last 28 days, board time
 // │   unreturned: { week: { start, end, value }, month: { start, end, value } }   missed calls nobody returned
+// │ Added Dec 21 2026 (Calls tab redo, per Isaac: "connection rate (of forms ...)"; "In 5 min can just be speed to lead"):
+// │   months[ym].forms:  [{ name, leads, forms, reached, timed, within5 }]   leads by source (arrived in the month);
+// │              forms = leads that did not arrive as a phone call; reached = of those, Plaibook's `contacted` fact;
+// │              timed / within5 = of those, a measured first response / one inside 5 minutes
+// │   months[ym].reps:   { leads: [{ name, leads, forms, reached, timed, within5 }] by the rep who worked the lead,
+// │                        calls: [{ name, calls, answered, missed }] inbound sales-queue calls by the rep on the call }
+// │   days: [{ d: 'YYYY-MM-DD', leads, forms, reached, timed, within5 }]   the same lead read by arrival day, last 28 days
 // │ answered = someone at RIDD picked up (connection 'connected'); missed = nobody did ('not_connected'). Calls
 // │ Plaibook cannot place either way are in `calls` only, so answered + missed can be under calls.
 // │ The funnel's sold and revenue follow Plaibook's own Sale attribution setting (First Touch when this was
@@ -46,6 +53,12 @@ export const shapeFunnel = (payload) => rowsOf(payload)
   .map(x => ({ name: nameOf(x.source), leads: n(x.leads), qualified: n(x.qualified), sold: n(x.sold), revenue: n(x.revenue), rate: rateOf(x.closeRate), rateText: figText(x.closeRate) }))
   .filter(r => r.leads > 0 || r.sold > 0).sort((a, b) => b.leads - a.leads);
 // A report that is one number: { value, measure }.
+export const shapeLeads = (payload, key) => rowsOf(payload)
+  .map(x => ({ name: nameOf(x[key]), leads: n(x.leads), forms: n(x.forms), reached: n(x.reached), timed: n(x.timed), within5: n(x.within5) }))
+  .filter(r => r.leads > 0).sort((a, b) => b.leads - a.leads);
+export const shapeLeadDays = (payload) => rowsOf(payload)
+  .map(x => ({ d: String(x.arrived_day || x.arrived || '').slice(0, 10), leads: n(x.leads), forms: n(x.forms), reached: n(x.reached), timed: n(x.timed), within5: n(x.within5) }))
+  .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.d)).sort((a, b) => (a.d < b.d ? -1 : 1));
 export const reportValue = (payload) => { let j = payload;
   if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { const m = j.match(/"value"\s*:\s*(-?\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; } }
   return j && j.value != null && Number.isFinite(Number(j.value)) ? Number(j.value) : null; };
@@ -68,6 +81,9 @@ export const SALES_QUEUES = ['Premiere League', 'Division 1'];
 const INBOUND = [{ field: 'direction', is: 'inbound' }, { field: 'queue', in: SALES_QUEUES }];
 const SPEED = { leads: { count: true }, contacted: { countWhere: [{ fact: 'contacted' }] }, timed: { countWhere: [{ field: 'speedToLeadSeconds', known: true }] },
   within5: { countWhere: [{ field: 'speedToLeadSeconds', atMost: 300 }] }, within60: { countWhere: [{ field: 'speedToLeadSeconds', atMost: 3600 }] } };
+const NOTCALL = { field: 'arrivalKind', not: 'call' };
+export const LEADS = { leads: { count: true }, forms: { countWhere: [NOTCALL] }, reached: { countWhere: [NOTCALL, { fact: 'contacted' }] },
+  timed: { countWhere: [NOTCALL, { field: 'speedToLeadSeconds', known: true }] }, within5: { countWhere: [NOTCALL, { field: 'speedToLeadSeconds', atMost: 300 }] } };
 const FUNNEL = { leads: { figure: 'leads' }, qualified: { figure: 'qualified_leads' }, sold: { figure: 'deals_won' }, closeRate: { figure: 'close_rate' }, revenue: { figure: 'total_revenue' } };
 
 // Pull everything. `prev` is the value saved last time: closed months already held are kept as they are, so an hourly
@@ -77,13 +93,21 @@ export async function pullPlaibookCalls(mcp, now, prev, log) {
   const held = (prev && prev.months) || {}, list = callMonths(now), months = {};
   for (let i = 0; i < list.length; i++) {
     const M = list[i], recent = i >= list.length - 2;
-    if (!recent && held[M.ym] && held[M.ym].lines === 'sales' && Array.isArray(held[M.ym].sources) && held[M.ym].sources.length) {   // a month saved before the sales-queue rule is read again
+    if (!recent && held[M.ym] && held[M.ym].lines === 'sales' && Array.isArray(held[M.ym].sources) && held[M.ym].sources.length && Array.isArray(held[M.ym].forms)) {   // a month saved before the sales-queue rule is read again
       months[M.ym] = held[M.ym]; continue; }
-    const win = { start: M.start, end: M.end }, out = { start: M.start, end: M.end, lines: 'sales', sources: [], queues: [], speed: [], funnel: [] };
+    // Held and closed but saved before the Dec 21 lead reads: keep it, and read only those.
+    const onlyNew = !recent && held[M.ym] && held[M.ym].lines === 'sales' && Array.isArray(held[M.ym].sources) && held[M.ym].sources.length;
+    const win = { start: M.start, end: M.end }, out = onlyNew ? Object.assign({}, held[M.ym], { forms: [], reps: { leads: [], calls: [] } }) : { start: M.start, end: M.end, lines: 'sales', sources: [], queues: [], speed: [], funnel: [], forms: [], reps: { leads: [], calls: [] } };
+    if (!onlyNew) {
     try { out.sources = shapeCalls(await mcp.call('aggregate', { record: 'call', where: INBOUND, groupBy: ['marketingSource'], measures: CALLS, window: win, sort: [{ by: 'calls', desc: true }], limit: 300 }), 'marketingSource'); } catch (e) { warn(M.ym + ' calls by source', e); }
     try { out.queues = shapeCalls(await mcp.call('aggregate', { record: 'call', where: INBOUND, groupBy: ['queue'], measures: CALLS, window: win, sort: [{ by: 'calls', desc: true }], limit: 300 }), 'queue'); } catch (e) { warn(M.ym + ' calls by queue', e); }
     try { out.speed = shapeSpeed(await mcp.call('aggregate', { record: 'sale', where: [{ fact: 'countsAsLead' }], groupBy: ['leadSource'], measures: SPEED, window: { start: M.start, end: M.end, on: 'arrived' }, sort: [{ by: 'leads', desc: true }], limit: 300 })); } catch (e) { warn(M.ym + ' speed to lead', e); }
     try { out.funnel = shapeFunnel(await mcp.call('aggregate', { record: 'sale', groupBy: ['source'], measures: FUNNEL, window: win, limit: 300 })); } catch (e) { warn(M.ym + ' lead sources', e); }
+    }
+    const arrived = { start: M.start, end: M.end, on: 'arrived' };
+    try { out.forms = shapeLeads(await mcp.call('aggregate', { record: 'sale', where: [{ fact: 'countsAsLead' }], groupBy: ['leadSource'], measures: LEADS, window: arrived, limit: 300 }), 'leadSource'); } catch (e) { warn(M.ym + ' form leads by source', e); }
+    try { out.reps.leads = shapeLeads(await mcp.call('aggregate', { record: 'sale', where: [{ fact: 'countsAsLead' }], groupBy: ['workedBy'], measures: LEADS, window: arrived, limit: 200 }), 'workedBy'); } catch (e) { warn(M.ym + ' leads by rep', e); }
+    try { out.reps.calls = shapeCalls(await mcp.call('aggregate', { record: 'call', where: INBOUND, groupBy: ['rep'], measures: CALLS, window: win, limit: 200 }), 'rep'); } catch (e) { warn(M.ym + ' calls by rep', e); }
     // Nothing came back for a month already held: keep what was there rather than blank it.
     months[M.ym] = (out.sources.length || out.queues.length || out.speed.length || out.funnel.length) ? out : (held[M.ym] || out);
   }
@@ -93,9 +117,13 @@ export async function pullPlaibookCalls(mcp, now, prev, log) {
     try { hours = hours.concat(shapeHours(await mcp.call('aggregate', { record: 'call', where: INBOUND, groupBy: [{ field: 'when', per: 'hour' }], measures: CALLS, window: { start: isoOf(y, m, d - a), end: isoOf(y, m, d - b) }, limit: 500 }))); } catch (e) { warn('calls by hour', e); }
   }
   if (!hours.length && prev && Array.isArray(prev.hours)) hours = prev.hours;
+  // Leads by arrival day, the last 28 days.
+  let days = [];
+  try { days = shapeLeadDays(await mcp.call('aggregate', { record: 'sale', where: [{ fact: 'countsAsLead' }], groupBy: [{ field: 'arrived', per: 'day' }], measures: LEADS, window: { start: isoOf(y, m, d - 27), end: isoOf(y, m, d), on: 'arrived' }, limit: 60 })); } catch (e) { warn('leads by day', e); }
+  if (!days.length && prev && Array.isArray(prev.days)) days = prev.days;
   const unreturned = {};
   for (const [k, start, end] of [['week', isoOf(y, m, d - 6), isoOf(y, m, d)], ['month', isoOf(y, m, 1), isoOf(y, m, d)]]) {
     try { const v = reportValue(await mcp.call('read_report', { report: 'callAnalytics.getUnreturnedMissedCalls', input: { startDate: start, endDate: end } })); if (v != null) unreturned[k] = { start, end, value: v }; } catch (e) { warn('unreturned missed calls (' + k + ')', e); }
   }
-  return { source: 'plaibook', tz: BOARD_TZ, pulled_at: new Date(now).toISOString(), queues: SALES_QUEUES, months, hours, unreturned, errors };
+  return { source: 'plaibook', tz: BOARD_TZ, pulled_at: new Date(now).toISOString(), queues: SALES_QUEUES, months, hours, days, unreturned, errors };
 }
