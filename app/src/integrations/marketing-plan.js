@@ -1303,6 +1303,7 @@ function mktgPlanView() {
     const cacP = goal > 0 && bud + labP > 0 ? (bud + labP) / goal : null, cpjP = goal > 0 && acv > 0 && bud + labP > 0 ? (bud + labP) / (goal / acv) : null;
     const cacA = actOn && aRev > 0 && aSp + aLab > 0 ? (aSp + aLab) / aRev : null, cpjA = actOn && aJobs > 0 && aSp + aLab > 0 ? (aSp + aLab) / aJobs : null;
     const withA = (base, txt) => actOn ? (base ? base + ' \u00b7 ' : '') + 'Actual ' + txt : base;
+    const noA = (base) => base;   // Projections tiles carry no actuals
     const colOf = (cpj) => cpj == null || _cpjTarget == null ? undefined : cpj <= _cpjTarget ? '#5F6C5B' : cpj <= _cpjTarget * 1.25 ? '#A9441F' : '#DC2626';
     const tileB = (label, val, sub2, dark, color) => el('div', { 'data-mkp-tile': label, style: { flex: '1 1 140px', minWidth: '0', borderRadius: 'var(--r-ctl)', padding: '12px 14px', background: dark ? 'var(--text)' : 'var(--card)', color: dark ? 'var(--bg, #fff)' : 'var(--text)', border: '1px solid ' + (dark ? 'var(--text)' : 'var(--border)') } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { opacity: dark ? '.75' : '1', color: dark ? 'inherit' : 'var(--text-muted)' } }, label),
@@ -1324,13 +1325,18 @@ function mktgPlanView() {
         el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope)),
       svg, moRow);
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
-      // Actual spend first, projected marketing spend beside it (per Isaac, Dec 17 2026).
-      tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? usd(planTo) + ' projected to date' : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), true, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#FFB4A2' : undefined),
-      tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
-      tileB('Projected new revenue', projRev > 0 ? usd(projRev) : '\u2014', withA(goal > 0 ? (projRev >= goal ? usd(projRev - goal) + ' over the ' + usd(goal) + ' goal' : usd(goal - projRev) + ' short of the ' + usd(goal) + ' goal') : '', usd(aRev)), false, goal > 0 && projRev < goal - 0.5 ? '#DC2626' : undefined),
-      tileB('Projected bookings', projBk > 0 ? int(projBk) : '\u2014', withA(needBk > 0 ? int(needBk) + ' needed for the goal' : '', int(aJobs)), false, needBk > 0 && projBk < needBk - 0.5 ? '#DC2626' : undefined),
-      tileB('ROAS', roasP != null ? roasP.toFixed(2) + 'x' : '\u2014', withA('plan', roasA != null ? roasA.toFixed(2) + 'x' : '\u2014'), false, roasA != null && roasP != null && roasA < roasP ? '#A9441F' : undefined),
-      tileB('CAC % \u00b7 cost per job', (cacP != null ? pct(cacP, 1) : '\u2014') + ' \u00b7 ' + (cpjP != null ? usd(cpjP) : '\u2014'), withA('marketing + wages & incentives', (cacA != null ? pct(cacA, 1) : '\u2014') + ' \u00b7 ' + (cpjA != null ? usd(cpjA) : '\u2014')), false, cacA != null && cacP != null && cacA > cacP ? '#A9441F' : undefined)); })();
+      // Fully projections OR fully actuals (per Isaac, Dec 21 2026: "I just want it to be FULLY projections or FULLY actuals"):
+      // Projections shows only the plan's figures; Actuals shows only what happened, with the plan as the reference line.
+      ...(!actMode ? [      tileB('Projected marketing spend', usd(placed), left < -0.5 ? usd(-left) + ' over the ' + usd(bud) + ' budget' : usd(left) + ' left of the ' + usd(bud) + ' budget', false, left < -0.5 ? '#DC2626' : undefined),
+      tileB('Projected new revenue', projRev > 0 ? usd(projRev) : '\u2014', noA(goal > 0 ? (projRev >= goal ? usd(projRev - goal) + ' over the ' + usd(goal) + ' goal' : usd(goal - projRev) + ' short of the ' + usd(goal) + ' goal') : '', usd(aRev)), false, goal > 0 && projRev < goal - 0.5 ? '#DC2626' : undefined),
+      tileB('Projected bookings', projBk > 0 ? int(projBk) : '\u2014', noA(needBk > 0 ? int(needBk) + ' needed for the goal' : '', int(aJobs)), false, needBk > 0 && projBk < needBk - 0.5 ? '#DC2626' : undefined),
+      tileB('ROAS', roasP != null ? roasP.toFixed(2) + 'x' : '\u2014', noA('plan', roasA != null ? roasA.toFixed(2) + 'x' : '\u2014'), false, roasA != null && roasP != null && roasA < roasP ? '#A9441F' : undefined),
+      tileB('CAC % \u00b7 cost per job', (cacP != null ? pct(cacP, 1) : '\u2014') + ' \u00b7 ' + (cpjP != null ? usd(cpjP) : '\u2014'), noA('marketing + wages & incentives', (cacA != null ? pct(cacA, 1) : '\u2014') + ' \u00b7 ' + (cpjA != null ? usd(cpjA) : '\u2014')), false, cacA != null && cacP != null && cacA > cacP ? '#A9441F' : undefined)] : [
+      tileB('Actual spend', actHas ? usd(actSpend) : '\u2014', actHas ? 'plan to date ' + usd(planTo) : (started ? 'QuickBooks spend isn\u2019t loaded yet' : scope + ' has not started'), true, actHas && planTo > 0 && actSpend > planTo * 1.1 ? '#FFB4A2' : undefined),
+      tileB('Actual new revenue', actOn ? usd(aRev) : '\u2014', goal > 0 ? 'goal ' + usd(goal) : '', false),
+      tileB('Actual bookings', actOn ? int(aJobs) : '\u2014', needBk > 0 ? int(needBk) + ' needed for the goal' : '', false),
+      tileB('ROAS', roasA != null ? roasA.toFixed(2) + 'x' : '\u2014', roasP != null ? 'plan ' + roasP.toFixed(2) + 'x' : '', false, roasA != null && roasP != null && roasA < roasP ? '#A9441F' : undefined),
+      tileB('CAC % \u00b7 cost per job', (cacA != null ? pct(cacA, 1) : '\u2014') + ' \u00b7 ' + (cpjA != null ? usd(cpjA) : '\u2014'), 'plan ' + (cacP != null ? pct(cacP, 1) : '\u2014') + ' \u00b7 ' + (cpjP != null ? usd(cpjP) : '\u2014'), false, cacA != null && cacP != null && cacA > cacP ? '#A9441F' : undefined)])); })();
   const _calWrap = (tbl) => el('div', {}, topCards, tbl);
   const spendCard = block('Media calendar · ' + (monthMode ? MON[calMonth] + ' ' : '') + year + (actMode ? ' · actuals' : ''), actMode && !started ? year + ' has not started, so there are no actuals yet' : '', PHP && !phYear ? null : calHead,   /* the descriptions beside the title are gone (per Isaac, Dec 8) */ phCal || monthBody || _calWrap(cTable(heads.filter((_, k) => k !== 1 && k !== 3), dropCols([...calRows, ...(actMode && totalRows.filter(Boolean).length ? [sect('Totals', ''), ...totalRows] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));   // the Rank column is gone too (per Isaac, Dec 16 2026: "this is the rank column on the media calendar we can get rid of"); the Per month column is gone (per Isaac, Dec 14 2026); every month is typed in its own cell   // the fourth column is back as Cost / job (per Isaac, Dec 10 2026)   // on Projections the totals sit under the seasonal curve (per Isaac, Dec 9)
 
@@ -1715,7 +1721,7 @@ function mktgPlanView() {
       const stripOf = (kids) => inRow ? null : el('div', { 'data-mkp-labstrip': '1', class: 'flex items-center flex-wrap px-4 py-2.5', style: { gap: '8px 20px', borderTop: '1px solid var(--border)' } }, ...kids());   // a function, so a box is only moved into the strip when there is one
       void strip;
       // Projected wages are the default (per Isaac, Dec 16 2026); Actuals is a toggle on the card, there once the year has started.
-      const wAct = started && state._mkpWagesView === 'act';
+      const wAct = started && actMode;   // follows the page's Projections | Actuals switch (per Isaac, Dec 21 2026; its own switch is gone)
       const wagesT = tbl('wages', [
         trow('Wages', usd(sum(LB.wagesP)), LB.wagesP, { tip: 'Projected wages = ' + plain(LB.comm) + '% of the new-revenue goal' }),
         ...(wAct ? [...(() => {   // the reps whose wages add up to the Actual line (per Isaac, Dec 16 2026); the Difference row is gone
@@ -1727,7 +1733,7 @@ function mktgPlanView() {
             if (rest.some(v => v != null && v > 0.5)) rows.push(trow('Not tied to a rep', usd(sum(rest.map(v => v || 0))), rest.map(v => v > 0.5 ? v : null), { sub: true, tip: 'Wages in the month that are not on a named rep, so the reps above plus this line add up to Actual' }));
             rows.push(trow('Actual', usd(actW.reduce((a, v) => a + (v || 0), 0)), actW, { total: true, tip: 'Spend \u2192 Wages. The reps above add up to this' }));   // the total goes last (per Isaac, Dec 16 2026)
             return rows; })()] : [])], true);   // the year column on the right, after December
-      const wagesTog = !started ? null : el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-wagestog': '1', style: { borderColor: 'var(--border-2)' } }, ...[['proj', 'Projected'], ['act', 'Actuals']].map(([k, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap', style: (k === 'act') === wAct ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: (e) => { e.stopPropagation(); state._mkpWagesView = k; mountApp(); } }, l)));
+      const wagesTog = null;   // (the Wages card's own Projected | Actuals switch is gone: the page switch drives it)
       const incT = tbl('incentives', [
         trow('Incentives budget', usd(budY), incBud, { tip: plain(LB.incPct) + '% of each month’s new-revenue goal: what there is for competitions and team activities' }),
         started ? trow('Actual', usd(actI.reduce((a, v) => a + (v || 0), 0)), actI, { sub: true, tip: 'Spend → Incentives' }) : null,
@@ -2003,7 +2009,7 @@ function mktgPlanView() {
   // (they are the plan's inputs), and a line says where the numbers come from.
   try { const tog = el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...[['proj', 'Projections'], ['act', 'Actuals']].map(([k, l]) => el('button', { class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: (k === 'act') === actMode ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { if ((k === 'act') === actMode) return; state._mkpMode = k; mountApp(); } }, l)));
     // Top right of the Pulse box (per Isaac, Dec 15 2026); in the Media Plan box's header only if there is no Pulse box.
-    if (pulse && pulse.firstChild) { tog.style.marginLeft = 'auto'; pulse.firstChild.style.alignItems = 'center'; pulse.firstChild.appendChild(tog); } else levers.firstChild.appendChild(tog);
+    void tog;   // the switch now sits next to the year arrows at the top right (per Isaac, Dec 21 2026; _mktgYearBar)
     if (actMode) { const lr = levers.querySelector('[data-mkp-part="levers"]'); if (lr) lr.replaceWith(el('div', { class: 'text-[12px]', style: muted }, started ? 'What actually happened in ' + year + ': spend from QuickBooks, leads from Pest AI, sales and revenue from FieldRoutes (last-touch source), wages and incentives from the Spend tab. Same layout as Projections.' : year + ' has not started yet, so there are no actuals. Switch back to Projections to see the plan.')); }
   } catch (e) { /* no switch */ }
   // On a phone the levers fold to one line with Edit (per Isaac, Dec 12 2026, mockup A).

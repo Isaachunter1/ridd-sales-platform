@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSalesKpis, parseSalesKpisTable, parseRecords, recordCount, PlaibookMcp, parseAggregateKpis, parseAgentStatsRates, parseListCounts, parseSaleRows, replyRows, replyCut, figText } from '../services/pay/functions/plaibookMcp.js';
 import { tvWindow, tvWindows, TV_RANGE_IDS } from '../services/pay/functions/tvWindows.js';
-import { shapeCalls, shapeHours, shapeSpeed, shapeFunnel, rateOf, reportValue, callMonths, pullPlaibookCalls } from '../services/pay/functions/plaibookCalls.js';
+import { shapeCalls, shapeHours, shapeSpeed, shapeLeads, shapeLeadDays, shapeFunnel, rateOf, reportValue, callMonths, pullPlaibookCalls } from '../services/pay/functions/plaibookCalls.js';
 
 const kpis = { metadata: { action: 'query_sales_kpis', metrics: {
   a: { label: 'close rate, Drew Sauer', text: '45.1% (390/865)' }, b: { label: 'revenue, Drew Sauer', text: '$268,092.92' }, c: { label: 'opportunities, Drew Sauer', text: '1,584' },
@@ -194,7 +194,7 @@ test('callMonths + pullPlaibookCalls: six months, closed months already held are
   const prev = { months: { '2026-07': { lines: 'sales', sources: [{ name: 'Old', calls: 1, answered: 1, missed: 0 }] }, '2026-11': { sources: [{ name: 'Stale', calls: 9, answered: 9, missed: 0 }] } } };
   const v = await pullPlaibookCalls(mcp, now, prev, null);
   assert.equal(v.months['2026-07'].sources[0].name, 'Old');                 // closed and held: kept, not read
-  assert.equal(seen.some(x => x.endsWith(':2026-07-01')), false);
+  assert.equal(seen.some(x => x.endsWith(':2026-07-01') && !/countsAsLead|\["workedBy"\]|\["leadSource"\]|\["rep"\]/.test(x)), false);
   assert.equal(v.months['2026-11'].sources[0].name, 'Existing Customer');   // last month is read again
   assert.equal(v.months['2026-12'].sources.length, 3);
   assert.equal(v.hours.length, 2);
@@ -216,4 +216,11 @@ test('riddtopiaWindow: first Monday of January, two weeks, matching the dates th
   assert.deepEqual(riddtopiaWindow(2029), { start: '2029-01-01', end: '2029-01-14' });   // Jan 1 is a Monday
   assert.equal(new Date(riddtopiaWindow(2028).start + 'T12:00:00Z').getUTCDay(), 1);
   assert.equal(addDaysIso('2027-01-17', 7), '2027-01-24');
+});
+
+test('shapeLeads / shapeLeadDays: form leads reached and timed, by source, rep and day', () => {
+  const by = [{ workedBy: 'Rep A', leads: 10, forms: 6, reached: 5, timed: 4, within5: 1 }, { workedBy: null, leads: 3, forms: 3, reached: 0, timed: 0, within5: 0 }, { workedBy: 'Rep B', leads: 0, forms: 0 }];
+  assert.deepEqual(shapeLeads(by, 'workedBy'), [{ name: 'Rep A', leads: 10, forms: 6, reached: 5, timed: 4, within5: 1 }, { name: '', leads: 3, forms: 3, reached: 0, timed: 0, within5: 0 }]);
+  assert.deepEqual(shapeLeadDays([{ arrived_day: '2026-12-19', leads: 67, forms: 64, reached: 30, timed: 20, within5: 3 }, { arrived_day: '2026-12-18', leads: 123, forms: 89 }, { arrived_day: 'x', leads: 1 }]),
+    [{ d: '2026-12-18', leads: 123, forms: 89, reached: 0, timed: 0, within5: 0 }, { d: '2026-12-19', leads: 67, forms: 64, reached: 30, timed: 20, within5: 3 }]);
 });
