@@ -879,7 +879,10 @@ function mklHeaderControls(monthOnly) {
 //   ltv    = the average annual recurring value of the sales × life. Revenue, not margin: no cost of service is taken off.
 // A group needs MKL_RET_MIN sales and MKL_RET_MIN_CX cancels for its own churn; with fewer it borrows its channel's (an office)
 // or the company's (a channel), and says so (borrowed). Keys: channel, channel + '|' + office (lower case), '*' for all.
-const MKL_LIFE_CAP = 5, MKL_RET_MIN = 30, MKL_RET_MIN_CX = 5;
+// ready = enough history for the group's OWN LTV to stand in Lead flow's LTV : CAC (per Isaac, Dec 21 2026: "once we have enough
+// data, we SHOULD swap it to an actual LTV:CAC by channel"): MKL_OWN_MIN serviced customers, MKL_OWN_CX cancels and MKL_OWN_YRS
+// customer-years of its own. Until then Lead flow uses the Office Staff baseline. Raise or lower these to taste.
+const MKL_LIFE_CAP = 5, MKL_RET_MIN = 30, MKL_RET_MIN_CX = 5, MKL_OWN_MIN = 100, MKL_OWN_CX = 10, MKL_OWN_YRS = 50;
 function mklRetentionIdx(now) {
   const subs = state.reportingSubscriptions || []; if (!subs.length) return null;
   const M = mklRetentionIdx._m; if (M && M.subs === subs) return M.v;
@@ -903,6 +906,6 @@ function mklRetentionIdx(now) {
     let churn = own(o), borrowed = '';
     if (churn == null && base) { churn = own(base); borrowed = k.includes('|') ? 'channel' : 'company'; if (churn == null && k.includes('|')) { churn = own(G['*']); borrowed = 'company'; } }
     const life = churn > 0 ? Math.min(MKL_LIFE_CAP, 1 / churn) : (churn === 0 ? MKL_LIFE_CAP : null), arv = o.n ? o.arv / o.n : 0;
-    v[k] = { n: o.n, n90: o.n90, c90: o.c90, early: o.n90 >= 10 ? o.c90 / o.n90 : null, cx: o.cx, churn, life, arv, ltv: life != null && arv > 0 ? arv * life : null, borrowed }; }
+    v[k] = { n: o.n, n90: o.n90, c90: o.c90, early: o.n90 >= 10 ? o.c90 / o.n90 : null, cx: o.cx, yrs: o.yrs, churn, life, arv, ltv: life != null && arv > 0 ? arv * life : null, borrowed, ready: !borrowed && o.n >= MKL_OWN_MIN && o.cx >= MKL_OWN_CX && o.yrs >= MKL_OWN_YRS }; }
   mklRetentionIdx._m = { subs, v }; return v;
 }

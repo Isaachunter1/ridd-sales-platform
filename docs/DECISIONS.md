@@ -5133,3 +5133,7 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 - Isaac: early cancel should only count jobs that booked (initial service completed), and LTV is hard to judge per channel for new channels, so use the Office Staff LTV as one baseline against each channel's acquisition cost.
 - `mklRetentionIdx`: the cohort is Office Staff new sales with the initial COMPLETED (initial done in the last 24 months); each customer's clock starts at the initial service (sold date if a completed initial has no service date). Early cancel = cancelled within 90 days of the initial, of those serviced 90+ days ago. Life and LTV use the same cohort.
 - Lead flow: LTV : CAC = the all-Office-Staff LTV ÷ the row's CAC $, on every row (so it compares acquisition cost only). Early cancel stays each row's own. Hover text and headers updated.
+
+## 2026-12-21 — LTV : CAC switches to a channel's own LTV once it has enough history
+- Isaac: use the Office Staff baseline for now, but swap to each channel's actual LTV : CAC once there is enough data.
+- `mklRetentionIdx` marks a group `ready` when it has its own cancel rate and at least MKL_OWN_MIN (100) serviced customers, MKL_OWN_CX (10) cancels and MKL_OWN_YRS (50) customer-years in the last 24 months. Lead flow uses the row's own LTV when ready, an office falls back to its channel's own when the channel is ready, otherwise the Office Staff baseline. Own figures carry a small "OWN" tag; the hover says which LTV was used and what it takes to switch. Thresholds are constants in marketing-lean.js.
