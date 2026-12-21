@@ -867,3 +867,39 @@ function mklHeaderControls(monthOnly) {
   const briefBtn = null;   // Morning brief button removed (per Isaac, Nov 25); mkxOpenBrief stays in the code.
   return [briefBtn, monthSel].filter(Boolean);   // Dashboard shows just the month (per Isaac, Nov 18)
 }
+
+// Customer quality by channel and office (per Isaac, Dec 21 2026: early cancels and "LTV/CAC").
+// Cohort: Office Staff new sales (renewals, upsells and non-sale services out, the same rules as mklMonth) sold in the last
+// 24 months, WHATEVER the initial's status, so a sale that cancels before its first service counts as the early cancel it is.
+//   early  = cancelled within 90 days of the sold date, of the sales sold at least 90 days ago (each had its full 90 days);
+//   churn  = cancels per customer-year: cancels ÷ the years every sale was active (sold date to its cancel, or to today);
+//   life   = 1 ÷ churn, capped at MKL_LIFE_CAP years (a channel with almost no cancels yet would otherwise read as forever);
+//   ltv    = the average annual recurring value of the sales × life. Revenue, not margin: no cost of service is taken off.
+// A group needs MKL_RET_MIN sales and MKL_RET_MIN_CX cancels for its own churn; with fewer it borrows its channel's (an office)
+// or the company's (a channel), and says so (borrowed). Keys: channel, channel + '|' + office (lower case), '*' for all.
+const MKL_LIFE_CAP = 5, MKL_RET_MIN = 30, MKL_RET_MIN_CX = 5;
+function mklRetentionIdx(now) {
+  const subs = state.reportingSubscriptions || []; if (!subs.length) return null;
+  const M = mklRetentionIdx._m; if (M && M.subs === subs) return M.v;
+  now = now || new Date(); const T = now.getTime(), DAY = 86400000, from = T - 730 * DAY;
+  const srcClass = (s) => typeof reportingSourceClass === 'function' ? reportingSourceClass(reportingSourceOf(s)) : '';
+  const G = {}, g = (k) => G[k] || (G[k] = { n: 0, n90: 0, c90: 0, cx: 0, yrs: 0, arv: 0 });
+  for (const r of subs) {
+    if (String(r.sold_by_type || '').trim() !== 'Office Staff') continue;
+    const sd = Date.parse(String(r.sold_date || '').slice(0, 10) + 'T00:00:00Z'); if (!sd || sd < from || sd > T) continue;
+    const cls = srcClass(r); if (cls === 'renewal' || cls === 'upsell') continue;
+    if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
+    const cd = Date.parse(String(r.subscription_date_canceled || '').slice(0, 10) + 'T00:00:00Z') || 0, cx = cd && cd <= T && cd >= sd;
+    const ch = _mklSaleChannel(r), off = String(typeof _mktgTC === 'function' ? _mktgTC(r.office_name || '') : (r.office_name || '')).trim().toLowerCase();
+    for (const k of ['*', ch, ch + '|' + off]) { const o = g(k); o.n++; o.arv += Number(r.annual_recurring_value) || 0; o.yrs += ((cx ? cd : T) - sd) / (365 * DAY); if (cx) o.cx++;
+      if (T - sd >= 90 * DAY) { o.n90++; if (cx && cd - sd <= 90 * DAY) o.c90++; } }
+  }
+  const own = (o) => o && o.n >= MKL_RET_MIN && o.cx >= MKL_RET_MIN_CX && o.yrs > 0 ? o.cx / o.yrs : null;
+  const v = {};
+  for (const k in G) { const o = G[k], base = k === '*' ? null : k.includes('|') ? G[k.split('|')[0]] : G['*'];
+    let churn = own(o), borrowed = '';
+    if (churn == null && base) { churn = own(base); borrowed = k.includes('|') ? 'channel' : 'company'; if (churn == null && k.includes('|')) { churn = own(G['*']); borrowed = 'company'; } }
+    const life = churn > 0 ? Math.min(MKL_LIFE_CAP, 1 / churn) : (churn === 0 ? MKL_LIFE_CAP : null), arv = o.n ? o.arv / o.n : 0;
+    v[k] = { n: o.n, n90: o.n90, c90: o.c90, early: o.n90 >= 10 ? o.c90 / o.n90 : null, cx: o.cx, churn, life, arv, ltv: life != null && arv > 0 ? arv * life : null, borrowed }; }
+  mklRetentionIdx._m = { subs, v }; return v;
+}
