@@ -522,9 +522,13 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
     const sub = (t) => el('tr', {}, el('td', { colspan: '14', class: 'px-3 py-1 text-[10px] uppercase tracking-wider font-semibold', style: { paddingLeft: '34px', background: 'var(--card-2)', color: 'var(--text-muted)', borderTop: '1px solid var(--border)' } }, t));
     // Cost columns (per Isaac, Dec 18 2026): spend from QuickBooks (allocated), cost per lead = spend ÷ leads, CAC $ = spend ÷ new sales (cost per job),
     // CAC % = spend ÷ new revenue. A dash where spend is not loaded, or where the divisor is zero or not tied to FieldRoutes.
-    const costCells = (sp, leads, bk, cv, tie, proj) => { const hasSp = sp > 0, dash = { color: 'var(--text-subtle)' }, one = (ok, v) => pcell(ok ? v : '\u2014', ok ? {} : dash);
+    // The plan's typed cost per lead for the channel (Media Plan, the page's year) is the target the Cost / lead cell is read
+    // against: green at or under it, amber up to 25% over, red above (the same colours as the Media Plan's Cost per lead card).
+    const _PL = (() => { try { const P = typeof mkpPlan === 'function' ? mkpPlan(y) : null, o = {}; if (!P) return o; for (const r of (P.mix || [])) { const c = Number(r.cpl); if (r.ch && c > 0 && r.per !== 'job' && !(r.ch in o)) o[r.ch] = c; } if (Number(P.lsaCpl) > 0 && typeof MKP_LSA_CH !== 'undefined') o[MKP_LSA_CH] = Number(P.lsaCpl); return o; } catch (e) { return {}; } })();
+    const costCells = (sp, leads, bk, cv, tie, proj, chn) => { const hasSp = sp > 0, dash = { color: 'var(--text-subtle)' }, one = (ok, v) => pcell(ok ? v : '\u2014', ok ? {} : dash);
+      const tgt = chn && _PL[chn], cpl = hasSp && leads > 0 ? sp / leads : null, cplCell = cpl != null && tgt ? pcell(el('span', { 'data-lf-cplvs': '1', title: 'Plan cost per lead ' + fmt.usd0(tgt) + ' (Media Plan ' + y + ')' }, fmt.usd0(cpl)), { fontWeight: '700', color: cpl <= tgt * 1.005 ? '#5F6C5B' : cpl <= tgt * 1.25 ? '#A9441F' : '#DC2626' }) : one(cpl != null, fmt.usd0(cpl || 0));
       // proj = the part of the spend that is projected (leads \u00d7 cost per lead, not billed yet): shown in the accent colour with a note.
-      return [one(hasSp, proj > 0.5 ? el('span', { 'data-lf-proj': '1', title: fmt.usd0(proj) + ' of this is projected (Pest AI leads \u00d7 cost per lead) until the provider\u2019s charge is booked in QuickBooks', style: { color: 'var(--accent)' } }, fmt.usd0(sp) + '*') : fmt.usd0(sp)), one(hasSp && leads > 0, fmt.usd0(sp / leads)), one(hasSp && tie && bk > 0, fmt.usd0(sp / bk)), one(hasSp && tie && cv > 0, (sp / cv * 100).toFixed(1) + '%')]; };
+      return [one(hasSp, proj > 0.5 ? el('span', { 'data-lf-proj': '1', title: fmt.usd0(proj) + ' of this is projected (Pest AI leads \u00d7 cost per lead) until the provider\u2019s charge is booked in QuickBooks', style: { color: 'var(--accent)' } }, fmt.usd0(sp) + '*') : fmt.usd0(sp)), cplCell, one(hasSp && tie && bk > 0, fmt.usd0(sp / bk)), one(hasSp && tie && cv > 0, (sp / cv * 100).toFixed(1) + '%')]; };
     // Speed to lead (per Isaac, Dec 21 2026): minutes from the opportunity opening to its first stage move, for leads that
     // opened after the sync began keeping stage moves (G.movesFrom); earlier leads are not timed. The sync runs hourly and
     // dates a move by GoHighLevel's own lastStageChangeAt, so a single move is exact; two moves inside one hour keep the later.
@@ -559,7 +563,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
         pcell(el('span', {}, fmt.int(n), k > 0 ? dlt(n, pn) : null)), el('td', { class: 'px-3 py-1.5', style: { borderLeft: '1px solid var(--border)' } }, mbar), speedCell(ls),
         pcell(has ? el('span', { title: fmt.int(mc.sd || 0) + ' serviced \u00b7 ' + fmt.int(Math.max(0, mc.s - (mc.sd || 0))) + ' pending' }, fmt.int(mc.s)) : '\u2014', has ? {} : dash), rateCell(frOk ? (mc.s || 0) : null, n),
         pcell(has ? fmt.usd0((Number(mc.cv) || 0) / mc.s) : '\u2014', has ? {} : dash), pcell(has ? fmt.usd0(Number(mc.cv) || 0) : '\u2014', has ? {} : dash),
-        ...costCells(MO[k] && MO[k].hasSpend ? (mc.spend || 0) : 0, n, mc.s || 0, Number(mc.cv) || 0, frOk, mc.proj || 0), ...qualCells(g.src, MO[k] && MO[k].hasSpend ? (mc.spend || 0) : 0, mc.s || 0, frOk));
+        ...costCells(MO[k] && MO[k].hasSpend ? (mc.spend || 0) : 0, n, mc.s || 0, Number(mc.cv) || 0, frOk, mc.proj || 0, g.src), ...qualCells(g.src, MO[k] && MO[k].hasSpend ? (mc.spend || 0) : 0, mc.s || 0, frOk));
     });
     const bodyRows = chans.slice(0, pipeShown).flatMap(g => {
       const sold = [...g.st].filter(([k]) => soldRx.test(k)).reduce((t, [, v]) => t + v, 0), fr = (CH[g.src] && CH[g.src].s) || 0, frOk = g.src !== 'Unmapped' && frOf(g.src).length > 0;
@@ -571,7 +575,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
         pcell(frOk ? el('span', { title: fmt.int((CH[g.src] || {}).sd || 0) + ' serviced \u00b7 ' + fmt.int(Math.max(0, fr - ((CH[g.src] || {}).sd || 0))) + ' pending' }, fmt.int(fr)) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }),
         rateCell(frOk ? fr : null, g.n),
         pcell(frOk && fr ? fmt.usd0((Number((CH[g.src] || {}).cv) || 0) / fr) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }), pcell(frOk && fr ? fmt.usd0(Number((CH[g.src] || {}).cv) || 0) : '\u2014', frOk ? {} : { color: 'var(--text-subtle)' }),
-        ...costCells(Number((CH[g.src] || {}).spend) || 0, g.n, fr, Number((CH[g.src] || {}).cv) || 0, frOk, Number((CH[g.src] || {}).proj) || 0), ...qualCells(g.src, Number((CH[g.src] || {}).spend) || 0, fr, frOk));
+        ...costCells(Number((CH[g.src] || {}).spend) || 0, g.n, fr, Number((CH[g.src] || {}).cv) || 0, frOk, Number((CH[g.src] || {}).proj) || 0, g.src), ...qualCells(g.src, Number((CH[g.src] || {}).spend) || 0, fr, frOk));
       if (!openPipe.has(g.src)) return [main];
       const grp = groups.get(g.src), kidRows = ((grp && grp.kids) || []).map(r => {
         const ls = pick(g.src, r.office), st = new Map(); for (const l of ls) { const k = _lfStageName(l.stage); st.set(k, (st.get(k) || 0) + 1); }
@@ -585,7 +589,7 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
           ...(() => { const xc = r.office === 'Unknown' ? null : xOf(r.office, g.src), has = frOk && xc && xc.s > 0, dash = { color: 'var(--text-subtle)' };
             return [pcell(has ? el('span', { title: fmt.int(xc.sd || 0) + ' serviced \u00b7 ' + fmt.int(Math.max(0, xc.s - (xc.sd || 0))) + ' pending' }, fmt.int(xc.s)) : '\u2014', has ? {} : dash), rateCell(frOk && r.office !== 'Unknown' ? (xc ? xc.s || 0 : 0) : null, o.n),
               pcell(has ? fmt.usd0((xc.cv || 0) / xc.s) : '\u2014', has ? {} : dash), pcell(has ? fmt.usd0(xc.cv || 0) : '\u2014', has ? {} : dash),
-              ...costCells(xc ? Number(xc.spend) || 0 : 0, o.n, xc ? xc.s || 0 : 0, xc ? xc.cv || 0 : 0, frOk, xc ? Number(xc.proj) || 0 : 0), ...qualCells(g.src + '|' + String(r.office || '').trim().toLowerCase(), xc ? Number(xc.spend) || 0 : 0, xc ? xc.s || 0 : 0, frOk && r.office !== 'Unknown')]; })());
+              ...costCells(xc ? Number(xc.spend) || 0 : 0, o.n, xc ? xc.s || 0 : 0, xc ? xc.cv || 0 : 0, frOk, xc ? Number(xc.proj) || 0 : 0, g.src), ...qualCells(g.src + '|' + String(r.office || '').trim().toLowerCase(), xc ? Number(xc.spend) || 0 : 0, xc ? xc.s || 0 : 0, frOk && r.office !== 'Unknown')]; })());
       });
       return MIDX.length > 1 ? [main, sub('By month'), ...moRows(g, frOk), sub('By office'), ...kidRows] : [main, ...kidRows];
     });
@@ -670,7 +674,23 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
       el('div', { class: 'inline-flex border', 'data-lf-metric': '1', style: { borderColor: 'var(--border-2)', height: '28px', width: 'fit-content' } },
         ...GM.map(m => el('button', { type: 'button', 'data-m': m, 'data-lbl': GM_LBL[m] || m, class: 'text-[11px] font-bold px-3', style: { background: gridMet === m ? 'var(--text)' : 'transparent', color: gridMet === m ? 'var(--card)' : 'var(--text)' }, onclick: () => { gridMet = m; for (const b of gridCard.querySelectorAll('[data-lf-metric] button')) { const on = b.getAttribute('data-m') === m; b.style.background = on ? 'var(--text)' : 'transparent'; b.style.color = on ? 'var(--card)' : 'var(--text)'; } drawGrid(); } }, GM_LBL[m] || m)))),
     gridView) : null;
-  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, gridCard, pipeCard);
+  // Data health for the page's period (per Isaac, Dec 21 2026: know when the numbers are safe to act on). Spend placed = QuickBooks
+  // dollars with a provider; projected = leads × cost per lead not billed yet; leads on a channel = Pest AI leads whose source maps
+  // to a channel; sales on a source = FieldRoutes sales with a source set; stage moves = when speed to lead and exact Sold dates start.
+  const healthCard = (() => { const D = (cur && cur.ch ? cur : null) || (() => { try { return typeof mklRange === 'function' ? mklRange(Number(y), last, 0) : null; } catch (e) { return null; } })() || {}, pc = (v) => Math.round(v * 100) + '%', tone = (v) => v == null ? 'var(--text-muted)' : v >= 0.95 ? '#5F6C5B' : v >= 0.85 ? '#A9441F' : '#DC2626';
+    const sp = D.hasSpend && D.spend > 0 ? (D.spend - (D.spendUnassigned || 0) - (D.spendProj || 0)) / (D.spend - (D.spendProj || 0)) : null;
+    const al = pick(null, null), um = al.filter(l => l._src === 'Unmapped').length, lm = al.length ? 1 - um / al.length : null;
+    const chs = D.ch || {}, un = ['Unspecified', 'Unmapped', 'Unknown'].reduce((t, k) => t + ((chs[k] && chs[k].s) || 0), 0), sm = D.s > 0 ? 1 - un / D.s : null;
+    const item = (label, v, tip) => el('span', { class: 'inline-flex items-baseline', title: tip, style: { gap: '6px' } }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label), el('span', { class: 'text-sm font-black tabular-nums', style: { color: tone(v) } }, v == null ? '\u2014' : pc(v)));
+    const mvFrom = state._ghl && state._ghl.movesFrom;
+    return el('div', { class: 'card px-5 py-2.5 flex items-center flex-wrap', 'data-lf-health': '1', style: { gap: '8px 22px' } },
+      el('span', { class: 'text-[11px] font-bold' }, 'Data health \u00b7 ' + _plab),
+      item('Spend placed', sp, D.hasSpend ? fmt.usd0((D.spendUnassigned || 0)) + ' of QuickBooks spend has no provider yet (QuickBooks tab)' : 'QuickBooks spend is not loaded for this period'),
+      D.spendProj > 0 ? el('span', { class: 'text-[11px]', style: { color: 'var(--accent)' }, title: 'Leads \u00d7 cost per lead for providers billed after the month (QuickBooks tab, card 5)' }, fmt.usd0(D.spendProj) + ' projected') : null,
+      item('Leads on a channel', lm, fmt.int(um) + ' of ' + fmt.int(al.length) + ' Pest AI leads have a source no channel claims (Unmapped)'),
+      item('Sales with a source', sm, fmt.int(un) + ' of ' + fmt.int(D.s || 0) + ' FieldRoutes sales have no source a channel maps to'),
+      el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' }, title: 'Speed to lead and exact Sold dates count from this day' }, mvFrom ? 'Stage moves since ' + String(mvFrom).slice(0, 10) : 'Stage moves start with the next GoHighLevel sync deploy')); })();
+  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, healthCard, gridCard, pipeCard);
   if (gridCard) drawGrid();
   drawPipe();
   return root;
