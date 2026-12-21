@@ -751,7 +751,7 @@ function mktgPlanView() {
   const tableOf = (split, headCells, rows) => el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } },
     el('table', { class: 'text-xs', style: { borderCollapse: 'collapse', tableLayout: 'fixed', width: (W_FIRST + 12 * W_MON + W_YEAR) + 'px', minWidth: '100%' } }, cols(split),
       el('thead', {}, el('tr', {}, ...headCells, ...MON.map(m => th(m, true)), th(String(year), true))), el('tbody', {}, ...rows.filter(Boolean))));
-  const block = (title, sub, right, table) => el('div', { class: 'card overflow-hidden' },
+  const block = (title, sub, right, table) => el('div', { class: 'card overflow-hidden', 'data-mkp-sec': String(typeof title === 'string' ? title : '').split('\u00b7')[0].split('·')[0].trim().toLowerCase() },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null, right ? el('span', { class: 'ml-auto text-sm font-black tabular-nums' }, right) : null), table);
   const dash = () => cell('—', subtle);
   // A spend-plan row: name · share of the pool · cost · 12 months · year.
@@ -1360,13 +1360,43 @@ function mktgPlanView() {
   // Same table as the Media calendar (per Isaac, Dec 9: "fit the seasonal curve table so it doesn't have a horizontal
   // slider"): the year sits on the left and there is no extra column at the far right, so it is the calendar's width
   // and its months line up with the calendar's.
-  const curveCard = actMode ? null : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
+  // $ | % (per Isaac, Dec 21 2026: "a way to toggle between $ amounts and % amounts both on the projections table and the
+  // actuals table. Keep the projections table with the CAC % on there"). % = each line \u00f7 that month's new revenue (the goal on
+  // Projections, the actual on Actuals); New revenue in % = its share of the year. CAC % stays as it is in both.
+  const crvPct = state._mkpCurvePct === true;
+  const crvTog = el('span', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-curvepct': crvPct ? 'pct' : 'usd', style: { borderColor: 'var(--border-2)', fontWeight: '700' } },
+    ...[[false, '$'], [true, '%']].map(([v, l]) => el('button', { type: 'button', class: 'px-2.5 py-0.5 text-[11px] font-bold', style: crvPct === v ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
+      title: v ? 'Each line as a % of that month\u2019s new revenue' : 'Dollars', onclick: () => { if (crvPct === v) return; state._mkpCurvePct = v; mountApp(); } }, l)));
+  const crvRight = (extra) => el('span', { class: 'inline-flex items-center', style: { gap: '10px' } }, crvTog, extra || null);
+  // A $ line as the switch wants it: dollars, or each month \u00f7 base[k] with the year as total \u00f7 total base.
+  const crvLine = (vals, base, o) => { o = o || {}; if (!crvPct) return Object.assign({ label: '', vals }, o);
+    const sb = base.reduce((t, v) => t + (v || 0), 0), sv = vals.reduce((t, v) => t + (v || 0), 0);
+    return Object.assign({}, o, { label: '', vals: vals.map((v, k) => v != null && base[k] > 0 ? v / base[k] : null), f: (v) => pct(v, 1), total: sb > 0 && vals.some(v => v != null) ? sv / sb : null }); };
+  const crvShare = (vals) => { const t = vals.reduce((a, v) => a + (v || 0), 0); return vals.map(v => v != null && t > 0 ? v / t : null); };
+  const curveActCard = actMode && !PHP ? (() => {
+    if (!started) return el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', year + ' has not started, so there are no actuals yet', crvRight(), null));
+    const rv = _rvA || MON.map(() => null), sp = _spA || MON.map(() => null);
+    const wg = Ds.map(D => D ? (D.wages || 0) : null), ic = Ds.map(D => D ? (D.incentives || 0) : null);
+    const all = MON.map((_, k) => sp[k] == null && Ds[k] == null ? null : (sp[k] || 0) + (wg[k] || 0) + (ic[k] || 0));
+    const yRv = rv.reduce((t, v) => t + (v || 0), 0), yAll = all.reduce((t, v) => t + (v || 0), 0);
+    return el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', '', crvRight(),
+      cTable([th('Line'), th(String(year), true)], dropCols([
+        ...cgroup('Share of the year', null, null, [{ label: '', vals: crvShare(rv), f: (v) => pct(v, 1), total: yRv > 0 ? 1 : null, act: true }], { blank: true, tip: 'Each month\u2019s actual new revenue \u00f7 the year\u2019s so far' }),
+        ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(rv), f: (v) => pct(v, 1), total: yRv > 0 ? 1 : null, act: true } : { label: '', vals: rv, act: true, rev: true }], { blank: true, tip: 'FieldRoutes new revenue, every channel' }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
+        ...cgroup('Marketing spend', null, null, [crvLine(sp, rv, { act: true })], { blank: true, tip: 'QuickBooks marketing spend, media + fixed' }),
+        ...(canEdit ? [
+          ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
+          ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
+          ...cgroup('Total spend', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
+          ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), f: (v) => pct(v, 1), total: yRv > 0 ? yAll / yRv : null, act: true }], { strong: true, blank: true, tip: 'Total spend \u00f7 actual new revenue' })] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
+  })() : null;
+  const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
     phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
     canEdit ? phRow('Total spend', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
-    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)),
+    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
     // ones are taken out and their width goes to the names.
     cTable([th('Line'), th(String(year), true)], dropCols([
@@ -1376,14 +1406,14 @@ function mktgPlanView() {
       // can see total new revenue goal, spend goal, wages goal, incentives goal there"). Wages and incentives are the
       // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
       // Not bold, and a heavy rule above it (per Isaac, Dec 14 2026): the curve dictates every line under it.
-      ...(() => { const r = cgroup('New revenue', null, null, [{ label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-      ...cgroup('Marketing spend', null, null, [{ label: '', vals: C.total }], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
+      ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(C.goal), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? 1 : null } : { label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
+      ...cgroup('Marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.
       ...(canEdit ? [
-        ...cgroup('Wages', null, null, [{ label: '', vals: C.lab.wagesP }], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
-        ...cgroup('Incentives', null, null, [{ label: '', vals: C.lab.incP }], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' }),
+        ...cgroup('Wages', null, null, [crvLine(C.lab.wagesP, C.goal)], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
+        ...cgroup('Incentives', null, null, [crvLine(C.lab.incP, C.goal)], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' }),
         // The two totals that sat at the foot of Wages & incentives (per Isaac, Dec 9: "if these are relevant under the
         // seasonal curve, move them there"). Here they add the rows above: marketing spend + wages + incentives, the
         // same basis as the plan CAC on the Pulse tile.
@@ -1394,7 +1424,7 @@ function mktgPlanView() {
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
           // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
-          const _tot = cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
+          const _tot = cgroup('Total spend', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
           // (No heavy rule above Total spend: removed again per Isaac, Dec 21 2026.)
           return [..._tot,
             ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, blank: true, tip: 'Total spend \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));

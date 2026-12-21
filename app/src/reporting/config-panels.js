@@ -996,7 +996,7 @@ function _mktgYearBar(sub) {
     sub === 'providers' && !_recon && (typeof mktgLeanView === 'function' || typeof mktgPulseView === 'function') ? null : sub === 'providers' && !_recon && typeof mkmRangeControl === 'function' ? mkmRangeControl() : el('div', { class: 'inline-flex items-center gap-1 ml-auto' },
       // Media Plan: Projections | Actuals beside the year (per Isaac, Dec 21 2026); the whole page swaps.
       sub === 'plan' ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-modetog': '1', style: { borderColor: 'var(--border-2)', marginRight: '8px' } }, ...[['proj', 'Projections'], ['act', 'Actuals']].map(([k, l]) => { const on = (k === 'act') === (state._mkpMode === 'act');
-        return el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: on ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { if (on) return; state._mkpMode = k; mountApp(); } }, l); })) : null,
+        return el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: on ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { if (on) return; const keep = _mkpScrollAnchor(); state._mkpMode = k; mountApp(); _mkpScrollRestore(keep); } }, l); })) : null,
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y - 1; mountApp(); } }, '‹'),
       el('span', { class: 'text-sm font-black tabular-nums px-1' }, String(y)),
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y + 1; mountApp(); } }, '›')));
@@ -1886,4 +1886,18 @@ function reportingOpsBaselinePanel() {
       el('div', { class: 'flex items-center gap-2' },
         el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { const { values, bad } = parse(ta.value); if (!Object.keys(values).length) { msg.textContent = 'Nothing parsed' + (bad ? ' — ' + bad + ' line' + (bad === 1 ? '' : 's') + ' not understood' : '') + '.'; return; } _setAdminRule('opsBaseline', { year: Number(yearIn.value) || B.year, values }); toast('Operations baseline saved' + (bad ? ' · ' + bad + ' line' + (bad === 1 ? '' : 's') + ' skipped' : ''), 'success'); mountApp(); } }, 'Save baseline'),
         stored ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { _setAdminRule('opsBaseline', null); toast('Back to the default baseline', 'success'); mountApp(); } }, 'Use default') : null)) : null);
+}
+
+// Projections | Actuals keeps your place (per Isaac, Dec 21 2026: "the pages should load in the exact same spot where I was
+// from the other tab. This will help me compare numbers"). The card under the top of the screen (its title before the
+// first \u00b7, data-mkp-sec) is noted with how far into it you were, and the same card is put back at the same spot.
+function _mkpScrollAnchor() {
+  const y0 = 120, secs = [...document.querySelectorAll('[data-mkp-sec]')];
+  const hit = secs.find(n => { const r = n.getBoundingClientRect(); return r.top <= y0 && r.bottom > y0; }) || secs.find(n => n.getBoundingClientRect().top > y0);
+  return { y: window.scrollY, key: hit ? hit.getAttribute('data-mkp-sec') : '', top: hit ? hit.getBoundingClientRect().top : 0 };
+}
+function _mkpScrollRestore(a) {
+  const go = () => { const n = a.key ? [...document.querySelectorAll('[data-mkp-sec]')].find(x => x.getAttribute('data-mkp-sec') === a.key) : null;
+    if (n) window.scrollTo(0, window.scrollY + n.getBoundingClientRect().top - a.top); else window.scrollTo(0, a.y); };
+  go(); requestAnimationFrame(() => { go(); setTimeout(go, 60); });
 }
