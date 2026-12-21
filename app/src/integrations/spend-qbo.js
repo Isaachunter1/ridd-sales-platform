@@ -44,6 +44,7 @@ function _spqLineKey(ym, day, payee, memo, amt, txn) { if (txn) return ym + '|t'
 // Assign a QuickBooks line to a provider (Spend tab + Marketing Pulse). onlyThis = just this charge; otherwise the
 // payee is remembered for every month (and any one-off pick on this charge is cleared).
 function spqSetRule(ym, L, prov, onlyThis) {
+  if (L && L.srcYm) ym = L.srcYm;   // a charge counted in the month before it is dated (billed the month after) keeps its own month's key
   const m = _spqStore(), lk = _spqLineKey(ym, L.day, L.payee, L.memo, L.amt, L.txn);
   if (onlyThis) m.qbLineRules[lk] = prov; else { m.qbRules[_spqKey(L.payee, L.memo)] = prov; delete m.qbLineRules[lk]; }
   // A journal entry and the entry that reverses it (same dollars, opposite sign, this month or the month either side —
@@ -232,11 +233,16 @@ function _spqShares(prov, ym, branches, ctx, acct) {
 const usdShort = (v) => '$' + Math.round(v || 0).toLocaleString('en-US');
 function spqAllocMonth(ym) {
   const P = state.reportingIsSpendPayee;
-  const raw = P && P.lines && P.lines[ym];
-  if (!raw || !raw.length) return null;
+  // Billed the month after (per Isaac, Dec 21 2026: "DoLead charges monthly at beginning of month for prior month ... that spend
+  // you're seeing in december is actually for november and we need to back that in to november"). A provider marked so on card
+  // 5 has its charges counted in the month BEFORE the one QuickBooks dates them: this month's charge leaves this month and
+  // next month's charge comes in. Until next month's charge exists, card 5's leads × cost per lead projects it.
+  const _arr = spqArrearsSet(), nxYm = _spqShiftYm(ym, 1);
+  const raw = (P && P.lines && P.lines[ym]) || [], rawNx = _arr.size ? ((P && P.lines && P.lines[nxYm]) || []) : [];
+  if (!raw.length && !rawNx.length) return null;
   const m = _spqStore(), y = Number(ym.slice(0, 4));
   const BL = _mktgBranchList(y), branches = BL.all;
-  const sig = [ym, raw.length, (state.sources || []).length, JSON.stringify(m.qbRules), JSON.stringify(m.qbLineRules), JSON.stringify(m.qbAlloc), JSON.stringify((m.spend || {})[ym] || {}), JSON.stringify(m.spendEvenBranches || {}), (state._adSpend && state._adSpend[y] && state._adSpend[y].pulledAt) || '', JSON.stringify(typeof adCampaignOfficeMap === 'function' ? adCampaignOfficeMap() : {}), JSON.stringify(typeof adMetroMap === 'function' ? adMetroMap() : {}), branches.join('|')].join('§');
+  const sig = [ym, raw.length, rawNx.length, [..._arr].sort().join(','), (state.sources || []).length, JSON.stringify(m.qbRules), JSON.stringify(m.qbLineRules), JSON.stringify(m.qbAlloc), JSON.stringify((m.spend || {})[ym] || {}), JSON.stringify(m.spendEvenBranches || {}), (state._adSpend && state._adSpend[y] && state._adSpend[y].pulledAt) || '', JSON.stringify(typeof adCampaignOfficeMap === 'function' ? adCampaignOfficeMap() : {}), JSON.stringify(typeof adMetroMap === 'function' ? adMetroMap() : {}), branches.join('|')].join('§');
   state._spqMemo = state._spqMemo || {};
   if (state._spqMemo[ym] && state._spqMemo[ym].sig === sig) return state._spqMemo[ym].v;
   const gAccts = _spqGoogleAccts(y);
@@ -252,7 +258,11 @@ function spqAllocMonth(ym) {
   const GL = typeof ghlLeads === 'function' ? ghlLeads() : null;
   if (GL) for (const l of GL.leads) { if (String(l.d).slice(0, 7) !== ym || !l.office || !branches.includes(l.office)) continue; const c = leads[l.prov] || (leads[l.prov] = {}); c[l.office] = (c[l.office] || 0) + 1; }
   const ctx = { m, AD, acctCells, leads };
-  const lines = raw.map(L => Object.assign({ day: L[0], payee: L[1], memo: L[2], amt: Number(L[3]) || 0, acctLeaf: L[4] || '', txn: L[5] || '', journal: L[6] === 'J' }, _spqClassify(L, m, gAccts, ym)));
+  const mk = (L, y0) => Object.assign({ day: L[0], payee: L[1], memo: L[2], amt: Number(L[3]) || 0, acctLeaf: L[4] || '', txn: L[5] || '', journal: L[6] === 'J' }, _spqClassify(L, m, y0 === ym ? gAccts : _spqGoogleAccts(Number(y0.slice(0, 4))), y0));
+  const own = raw.map(L => mk(L, ym)), deferredLines = own.filter(L => _arr.has(L.prov));
+  const moved = rawNx.map(L => mk(L, nxYm)).filter(L => _arr.has(L.prov)).map(L => Object.assign(L, { srcYm: nxYm, how: (L.how ? L.how + ' \u00b7 ' : '') + 'charged ' + (typeof reportingMonthLbl === 'function' ? reportingMonthLbl(nxYm) : nxYm) + ', counted here (billed the month after)' }));
+  const lines = own.filter(L => !_arr.has(L.prov)).concat(moved);
+  const deferred = { amt: deferredLines.reduce((a, L) => a + L.amt, 0), n: deferredLines.length, provs: [...new Set(deferredLines.map(L => L.prov))] }, movedIn = { amt: moved.reduce((a, L) => a + L.amt, 0), n: moved.length };
   // QuickBooks can't tell a Local Services charge from a PPC charge (per Isaac, Nov 9 — the card lines just say
   // "GOOGLE ADS"), so Google is matched separately: every Google charge that wasn't hand-picked goes into one pool;
   // Local Services takes the month's LSA platform spend out of it, account by account (each account to its offices
@@ -306,7 +316,7 @@ function spqAllocMonth(ym) {
   // What the controller has booked to the branch accounts this month (the month-end journal entry), for the check.
   const booked = {}; const SP = (state.reportingIsSpend || {})[ym] || {};
   for (const acct in SP) { const off = typeof _mktgQboOffice === 'function' ? _mktgQboOffice(acct) : null; if (off) booked[off] = (booked[off] || 0) + (Number(SP[acct]) || 0); }
-  const v = { ym, lines, cells, byProv, waiting, total: Math.round(total * 100) / 100, unassigned, skipped, booked, AD, branches, gAccts };
+  const v = { ym, lines, cells, byProv, waiting, total: Math.round(total * 100) / 100, unassigned, skipped, booked, AD, branches, gAccts, deferred, movedIn };
   state._spqMemo[ym] = { sig, v };
   return v;
 }
@@ -316,6 +326,8 @@ function spqAllocMonth(ym) {
 // dollars yet, its spend is projected as its GoHighLevel leads in the month \u00d7 the cost per lead (the office's own when set).
 // The moment a charge for it is booked into the month, the QuickBooks actual replaces the projection. cap = only leads through
 // that day (a part month). -> { byProv: { prov: { amt, leads, cells: {BRANCH: $}, noOffice } }, total } or null.
+function _spqShiftYm(ym, d) { let y = Number(ym.slice(0, 4)), mo = Number(ym.slice(5, 7)) + d; while (mo > 12) { mo -= 12; y++; } while (mo < 1) { mo += 12; y--; } return y + '-' + String(mo).padStart(2, '0'); }
+function spqArrearsSet() { const c = spqProjCfg(); return new Set(Object.keys(c).filter(p => c[p] && c[p].arrears)); }
 function spqProjCfg() { const m = _spqStore(); m.projCpl = (m.projCpl && typeof m.projCpl === 'object') ? m.projCpl : {}; return m.projCpl; }
 function spqProjectedMonth(ym, A, cap) {
   const cfg = spqProjCfg(), provs = Object.keys(cfg).filter(p => cfg[p] && (Number(cfg[p].cpl) > 0 || Object.values(cfg[p].off || {}).some(v => Number(v) > 0)));
@@ -504,12 +516,14 @@ function mktgSpendQboView() {
         : pj ? el('span', { style: { color: 'var(--accent)', fontWeight: '700' } }, 'Projected ' + usd(pj.amt) + ' (' + fmt.int(pj.leads) + ' leads)') : el('span', { style: muted }, 'No leads this month');
       const offs = A.branches;
       return [el('tr', { class: 'border-t', 'data-spq-proj': p, style: { borderColor: 'var(--border)' } }, td(spqLabel(p), { fontWeight: '700' }), el('td', { class: 'px-3 py-1.5' }, num(Number(c.cpl) || 0, (v) => save(o => { o[p] = Object.assign({}, o[p], { cpl: v }); }), 70, 'Cost per lead, all offices')),
-        td(fmt.int(ls.length), null, true), el('td', { class: 'px-3 py-1.5 text-[11px]' }, st),
+        td(fmt.int(ls.length), null, true), el('td', { class: 'px-3 py-1.5 text-[11px]' }, st,
+          el('label', { class: 'inline-flex items-center ml-3', style: Object.assign({ gap: '4px' }, muted), title: 'On: its charges count in the month BEFORE QuickBooks dates them (a charge on Jan 3 is December\u2019s spend). Off: counted in the month charged.' },
+            el('input', { type: 'checkbox', checked: !!c.arrears, disabled: !admin, 'data-spq-arrears': p, onchange: (e) => save(o => { o[p] = Object.assign({}, o[p], { arrears: e.target.checked }); }) }), 'Billed the month after')),
         el('td', { class: 'px-3 py-1.5 text-[11px]' }, admin ? el('button', { type: 'button', class: 'underline', style: { color: 'var(--accent)' }, onclick: () => { state._spqProjOpen = state._spqProjOpen === p ? null : p; mountApp(); } }, state._spqProjOpen === p ? 'Hide offices' : 'By office') : null,
           admin ? el('button', { type: 'button', class: 'underline ml-3', style: { color: 'var(--text-muted)' }, onclick: () => save(o => { delete o[p]; }) }, 'Remove') : null)),
         state._spqProjOpen === p ? el('tr', { style: { background: 'var(--card-2)' } }, el('td', { colspan: '5', class: 'px-3 py-2' }, el('div', { class: 'flex flex-wrap', style: { gap: '8px 16px' } },
           ...offs.map(b => el('label', { class: 'inline-flex items-center text-[11px]', style: { gap: '6px' } }, _mktgTC(b), num(Number((c.off || {})[b]) || 0, (v) => save(o => { const q = Object.assign({}, o[p]); q.off = Object.assign({}, q.off); if (v > 0) q.off[b] = v; else delete q.off[b]; o[p] = q; }), 64, _mktgTC(b) + ': cost per lead (blank = the all-offices rate)')))))) : null]; }).flat().filter(Boolean);
-    const addSel = admin ? el('select', { class: 'rounded-lg border px-2 py-1 text-[11px]', style: selSt, onchange: (e) => { const v = e.target.value; if (v) save(o => { o[v] = o[v] || { cpl: 0 }; }); } },
+    const addSel = admin ? el('select', { class: 'rounded-lg border px-2 py-1 text-[11px]', style: selSt, onchange: (e) => { const v = e.target.value; if (v) save(o => { o[v] = o[v] || { cpl: 0, arrears: true }; }); } },
       el('option', { value: '' }, '+ Add a provider billed after the month\u2026'), ...chanOpts.filter(c => !cfg[c] && !/^(Google Ads|Google Local Services|Facebook)$/.test(c)).map(c => el('option', { value: c }, c))) : null;
     if (!names.length && !admin) return null;
     return el('div', { class: 'card overflow-hidden', 'data-spq-projcard': '1' },
@@ -518,6 +532,8 @@ function mktgSpendQboView() {
       names.length ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
         el('thead', {}, el('tr', {}, th('Provider'), th('Cost / lead'), th('Leads', true), th(reportingMonthLbl(ym)), th(''))), el('tbody', {}, ...rows))) : null); })();
   return el('div', { class: 'flex flex-col gap-4' },
-    head(usd(A.total) + ' of Advertising & Marketing in QuickBooks for ' + reportingMonthLbl(ym) + ' · ' + provs.length + ' providers · ' + offices.length + ' offices'),
+    head(usd(A.total) + ' of Advertising & Marketing for ' + reportingMonthLbl(ym) + ' · ' + provs.length + ' providers · ' + offices.length + ' offices'
+      + (A.movedIn && A.movedIn.amt ? ' · includes ' + usd(A.movedIn.amt) + ' charged in ' + reportingMonthLbl(_spqShiftYm(ym, 1)) + ' for this month' : '')
+      + (A.deferred && A.deferred.amt ? ' · ' + usd(A.deferred.amt) + ' charged this month moved to ' + reportingMonthLbl(_spqShiftYm(ym, -1)) + ' (' + A.deferred.provs.map(spqLabel).join(', ') + ', billed the month after)' : '')),
     ...[aheadCard, qualityCard, linesCard, tableCard, campCard, up, projCard].filter(Boolean));
 }

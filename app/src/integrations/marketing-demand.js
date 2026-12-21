@@ -685,14 +685,15 @@ function mktgLeadFlowCard(_ym0, _RNG0, _cur0) {
     const chs = D.ch || {}, un = ['Unspecified', 'Unmapped', 'Unknown'].reduce((t, k) => t + ((chs[k] && chs[k].s) || 0), 0), sm = D.s > 0 ? 1 - un / D.s : null;
     const item = (label, v, tip) => el('span', { class: 'inline-flex items-baseline', title: tip, style: { gap: '6px' } }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label), el('span', { class: 'text-sm font-black tabular-nums', style: { color: tone(v) } }, v == null ? '\u2014' : pc(v)));
     const mvFrom = state._ghl && state._ghl.movesFrom;
-    return el('div', { class: 'card px-5 py-2.5 flex items-center flex-wrap', 'data-lf-health': '1', style: { gap: '8px 22px' } },
-      el('span', { class: 'text-[11px] font-bold' }, 'Data health \u00b7 ' + _plab),
+    // Sits in the Lead flow header, right of the title (per Isaac, Dec 21 2026: no card of its own).
+    return el('div', { class: 'flex items-center flex-wrap', 'data-lf-health': '1', style: { gap: '4px 18px', marginLeft: '14px' } },
       item('Spend placed', sp, D.hasSpend ? fmt.usd0((D.spendUnassigned || 0)) + ' of QuickBooks spend has no provider yet (QuickBooks tab)' : 'QuickBooks spend is not loaded for this period'),
       D.spendProj > 0 ? el('span', { class: 'text-[11px]', style: { color: 'var(--accent)' }, title: 'Leads \u00d7 cost per lead for providers billed after the month (QuickBooks tab, card 5)' }, fmt.usd0(D.spendProj) + ' projected') : null,
       item('Leads on a channel', lm, fmt.int(um) + ' of ' + fmt.int(al.length) + ' Pest AI leads have a source no channel claims (Unmapped)'),
-      item('Sales with a source', sm, fmt.int(un) + ' of ' + fmt.int(D.s || 0) + ' FieldRoutes sales have no source a channel maps to'),
-      el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' }, title: 'Speed to lead and exact Sold dates count from this day' }, mvFrom ? 'Stage moves since ' + String(mvFrom).slice(0, 10) : 'Stage moves start with the next GoHighLevel sync deploy')); })();
-  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, healthCard, gridCard, pipeCard);
+      item('Sales with a source', sm, fmt.int(un) + ' of ' + fmt.int(D.s || 0) + ' FieldRoutes sales have no source a channel maps to')); })();
+  void 0;   // (the "stage moves since" note is gone; Speed to lead shows itself once there is data)
+  try { const hd = pipeCard.firstChild; if (hd && hd.children && hd.children.length > 1) hd.insertBefore(healthCard, hd.children[1]); else if (hd) hd.appendChild(healthCard); } catch (e) { /* header not built: leave it out */ }
+  const root = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkt-leadflow' }, gridCard, pipeCard);
   if (gridCard) drawGrid();
   drawPipe();
   return root;
