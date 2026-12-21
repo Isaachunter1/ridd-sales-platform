@@ -5102,3 +5102,6 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 ## 2026-12-21 — Lead flow: data health line, and cost per lead read against the plan
 - Data health card at the top of Lead flow for the page's period: Spend placed (QuickBooks dollars with a provider, projections left out), the projected dollars if any, Leads on a channel (Pest AI leads not Unmapped), Sales with a source (FieldRoutes sales not Unspecified / Unmapped), and the day stage moves started. Green ≥95%, amber ≥85%, red below. Display only.
 - Cost / lead in the pipeline table is coloured against the Media Plan's typed cost per lead for that channel (the page's year), same colours as the Media Plan's Cost per lead card (green at or under, amber up to 25% over, red above). Channels with no typed cost stay uncoloured.
+
+## 2026-12-21 — Overview: Active ARR by branch bar squared off, white labels
+- Isaac: square corners on the Active ARR by branch bar, and white percent labels on every segment (the light green and light blue ones were black). Display only.

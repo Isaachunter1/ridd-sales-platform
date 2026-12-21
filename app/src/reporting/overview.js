@@ -1016,9 +1016,9 @@ function reportingOverview() {
       el('div', { class: 'flex items-baseline justify-between gap-3 flex-wrap mb-2' },
         el('div', { class: 'text-sm font-bold' }, 'Active ARR by branch'),
         el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
-      el('div', { style: { display: 'flex', height: '28px', borderRadius: '6px', overflow: 'hidden', background: 'var(--card-2)' } },
+      el('div', { style: { display: 'flex', height: '28px', borderRadius: '0', overflow: 'hidden', background: 'var(--card-2)' } },
         ...sl.map((x, i) => el('div', { title: nm(x.label) + ' · ' + fmt.usd0(x.value) + ' · ' + pc(x.value) + ' of Active ARR', onclick: drill(x.label),
-          style: { width: (x.value / tot * 100) + '%', background: (typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length], color: typeof inkOnColor === 'function' ? inkOnColor((typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length]) : '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
+          style: { width: (x.value / tot * 100) + '%', background: (typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length], color: '#fff',   /* white on every office colour (per Isaac, Dec 21 2026) */ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
           x.value / tot >= 0.06 ? pc(x.value) : ''))),
       branchScorecard);
   })();
