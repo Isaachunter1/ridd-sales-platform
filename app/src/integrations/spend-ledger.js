@@ -176,5 +176,49 @@ function mktgSpendLedgerView() {
   const anyOpen = rows.some(isOpen);
   const needCard = need.length || anyOpen ? section('Not assigned yet', 'Missing from channel spend and CAC until you pick what each one is — or, for a channel waiting on an office, until its split is set on the Spend tab', need, true)
     : el('div', { class: 'card px-5 py-3 text-[11px] font-semibold', style: { color: '#5F6C5B' } }, 'Every charge in this view is assigned.');
-  return el('div', { class: 'flex flex-col gap-4' }, tiles, phToolbar || toolbar, needCard, section('Assigned', PH ? '' : 'Counted where the Counted as column says', done, false));
+  // Assigned, condensed (per Isaac, Dec 21 2026: "turn those into condensed tables by FieldRoutes source and then I can click into
+  // it and see an expanded table of the charges tied to that source"): one row per channel or bucket with its charges, dollars,
+  // share and offices; click a row for its charges, with the same pickers. A search or a bucket filter opens every row it matches.
+  const OPEN = state._splOpen || (state._splOpen = {}), auto = !!(q || S.label);
+  const grouped = (list) => { const G = new Map();
+    for (const r of list) { const g = G.get(r.label) || G.set(r.label, { label: r.label, grp: r.grp, rows: [], amt: 0, offs: {}, last: '' }).get(r.label); g.rows.push(r); g.amt += r.L.amt;
+      for (const [b, f] of (r.offices || [])) g.offs[b] = (g.offs[b] || 0) + r.L.amt * f; const k = r.ym + '-' + String(r.L.day || '').padStart(2, '0'); if (k > g.last) g.last = k; }
+    const gs = [...G.values()].sort((x, y) => y.amt - x.amt), T = sumOf(list) || 1;
+    const offTxt = (g) => { const e = Object.entries(g.offs).filter(([, v]) => v > 0.5).sort((x, y) => y[1] - x[1]), t = e.reduce((a, [, v]) => a + v, 0); return t > 0 ? e.slice(0, 3).map(([b, v]) => tc(b) + ' ' + Math.round(v / t * 100) + '%').join(' \u00b7 ') + (e.length > 3 ? ' \u00b7 +' + (e.length - 3) : '') : ''; };
+    const lastTxt = (g) => g.last ? mon(g.last.slice(0, 7)) + ' ' + Number(g.last.slice(8, 10) || 0) : '';
+    const tog = (g) => { OPEN[g.label] = !OPEN[g.label]; mountApp(); };
+    const head = el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-sm font-bold' }, 'Assigned'),
+      el('span', { class: 'text-[11px] font-semibold tabular-nums' }, fmt.int(list.length) + ' charge' + (list.length === 1 ? '' : 's') + ' \u00b7 ' + usd0(sumOf(list)) + ' \u00b7 ' + gs.length + ' source' + (gs.length === 1 ? '' : 's')),
+      PH ? null : el('span', { class: 'text-[11px]', style: muted }, 'By FieldRoutes source and bucket. Click one for its charges'),
+      gs.length > 1 && !auto ? el('button', { type: 'button', class: 'ml-auto text-[11px] underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { const all = gs.every(g => OPEN[g.label]); gs.forEach(g => { OPEN[g.label] = !all; }); mountApp(); } }, gs.every(g => OPEN[g.label]) ? 'Collapse all' : 'Expand all') : null);
+    if (!list.length) return el('div', { class: 'card overflow-hidden' }, head, el('div', { class: 'px-5 py-4 text-[11px]', style: Object.assign({ borderTop: '1px solid var(--border)' }, muted) }, 'No charges match.'));
+    if (PH) return el('div', { class: 'card overflow-hidden', 'data-spl-groups': '1' }, head, ...gs.map(g => { const op = auto || !!OPEN[g.label];
+      return el('div', { style: { borderTop: '1px solid var(--border)' } },
+        el('button', { type: 'button', 'data-spl-group': g.label, style: { display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'baseline', gap: '10px', padding: '10px 14px', textAlign: 'left' }, onclick: () => tog(g) },
+          el('span', { style: { minWidth: '0' } }, el('span', { style: { fontSize: '13px', fontWeight: '700', color: tone[g.grp] } }, (op ? '\u25BE ' : '\u25B8 ') + g.label), el('div', { style: Object.assign({ fontSize: '10px' }, muted) }, fmt.int(g.rows.length) + ' charge' + (g.rows.length === 1 ? '' : 's') + (offTxt(g) ? ' \u00b7 ' + offTxt(g) : ''))),
+          el('span', { class: 'tabular-nums', style: { fontSize: '13px', fontWeight: '800', flexShrink: '0' } }, usd(g.amt))),
+        op ? el('div', { style: { background: 'var(--card-2)' } }, ...g.rows.slice(0, PH_MAX).map(phRow)) : null); }),
+      el('div', { style: { display: 'flex', justifyContent: 'space-between', padding: '10px 14px', borderTop: '2px solid var(--text)', background: 'var(--card-2)', fontWeight: '900', fontSize: '13px' } }, 'Total', el('span', { class: 'tabular-nums' }, usd(sumOf(list)))));
+    const gth = (t, r) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+    const body = gs.flatMap(g => { const op = auto || !!OPEN[g.label];
+      const row = el('tr', { class: 'border-t cursor-pointer', 'data-spl-group': g.label, style: { borderColor: 'var(--border)', background: op ? 'var(--card-2)' : undefined }, onclick: () => tog(g) },
+        el('td', { class: 'px-3 py-2 whitespace-nowrap font-bold', style: { color: tone[g.grp] } }, (op ? '\u25BE ' : '\u25B8 ') + g.label),
+        el('td', { class: 'px-3 py-2 text-right tabular-nums' }, fmt.int(g.rows.length)),
+        el('td', { class: 'px-3 py-2 text-right tabular-nums font-bold' }, usd(g.amt)),
+        el('td', { class: 'px-3 py-2 text-right tabular-nums', style: muted }, Math.round(g.amt / T * 100) + '%'),
+        el('td', { class: 'px-3 py-2 text-[11px] whitespace-nowrap', style: muted }, offTxt(g) || '\u2014'),
+        el('td', { class: 'px-3 py-2 text-[11px] whitespace-nowrap tabular-nums', style: muted }, lastTxt(g)));
+      if (!op) return [row];
+      const inner = el('tr', { 'data-spl-charges': g.label }, el('td', { colspan: 6, style: { padding: '0 0 8px 24px', background: 'var(--card-2)' } },
+        el('div', { class: 'scroll-x', style: { maxHeight: '50vh', overflowY: 'auto', background: 'var(--card)', border: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+          el('thead', {}, el('tr', {}, th('Date'), th('Payee'), th('Memo'), th('QuickBooks account'), th('Amount', true), th('Counted as'), th('Why it landed there'), th('Offices'))),
+          el('tbody', {}, ...g.rows.slice(0, MAX).map(rowOf))))));
+      return [row, inner]; });
+    return el('div', { class: 'card overflow-hidden', 'data-spl-groups': '1' }, head,
+      el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+        el('thead', {}, el('tr', {}, gth('Source'), gth('Charges', true), gth('Amount', true), gth('Share', true), gth('Offices'), gth('Latest charge'))),
+        el('tbody', {}, ...body, el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
+          el('td', { class: 'px-3 py-2 font-black' }, 'Total'), el('td', { class: 'px-3 py-2 text-right tabular-nums font-black' }, fmt.int(list.length)), el('td', { class: 'px-3 py-2 text-right tabular-nums font-black' }, usd(sumOf(list))), el('td', { colspan: 3 }))))));
+  };
+  return el('div', { class: 'flex flex-col gap-4' }, tiles, phToolbar || toolbar, needCard, grouped(done));
 }
