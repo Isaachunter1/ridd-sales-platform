@@ -1277,12 +1277,14 @@ function mktgPlanView() {
   // ── Above the year table (per Isaac, Dec 16 2026: keep the Month tab's four cards, and a small bell curve in place of the
   // Jan\u2013Dec cards). The curve is the seasonal shape; click a month to read the cards for it, or Whole year.
   const topCards = PH || PHP ? null : (() => {
-    const wholeYear = false, i = calMonth, acv = Number(P.acv) || 0;
-    const pick = (a) => wholeYear ? sum((a || []).map(v => v || 0)) : ((a || [])[i] || 0);
+    // YTD (per Isaac, Dec 21 2026: "a YTD button under the media calendar so i can see YTD stats in the cards"): the plan's
+    // figures to date (each month × the share of it that has passed, as "plan to date" already reads) and the actuals so far.
+    const wholeYear = started && state._mkpTopYear === true, i = calMonth, acv = Number(P.acv) || 0;
+    const pick = (a) => wholeYear ? (a || []).reduce((t, v, k) => t + (Number(v) || 0) * (part[k] || 0), 0) : ((a || [])[i] || 0);
     const bud = pick(budgetM), placed = pick(C.total), left = bud - placed, goal = pick(C.goal);
     const items = [{ ch: MKP_LSA_CH, m: C.lsa }, ...C.rows.map(r => ({ ch: r.ch, m: r.m }))].map(x => ({ v: pick(x.m), cpj: cpjOf(x.ch) }));
     let jobsT = 0, revT = 0, known = 0; items.forEach(x => { if (x.cpj > 0) { const j = x.v / x.cpj; jobsT += j; revT += j * acv; known += x.v; } });
-    const blended = jobsT > 0 ? known / jobsT : null, scope = wholeYear ? String(year) : MON[i];
+    const blended = jobsT > 0 ? known / jobsT : null, scope = wholeYear ? 'YTD ' + year : MON[i];
     // Projected bookings and new revenue (per Isaac, Dec 16 2026, in place of "It buys"): what the plan's spend buys at each
     // channel's Lead \u2192 Serviced rate and the contract value, plus organic (the last 12 months moved by the growth typed),
     // the same sums the Returns card used to show.
@@ -1291,7 +1293,7 @@ function mktgPlanView() {
     // Revenue = the month's marketing spend x the plan's ROAS (1 \u00f7 the Marketing spend lever); bookings = that revenue \u00f7 the contract value (per Isaac, Dec 16 2026).
     const planRoas = mkpRoasOf(P), projRev = placed * planRoas, projBk = acv > 0 ? projRev / acv : 0, needBk = pick(C.subs);
     // Actual spend (per Isaac, Dec 16 2026): what QuickBooks has booked as marketing for the months shown, media plus fixed costs.
-    const _aM = actOf(paidKeys, false), _aF = actOf([agencyCh], false), _ks = wholeYear ? MON.map((_, k) => k) : [i];
+    const _aM = actOf(paidKeys, false), _aF = actOf([agencyCh], false), _ks = wholeYear ? MON.map((_, k) => k).filter(k => part[k] > 0) : [i];
     const actHas = started && !spendOff && _ks.some(k => _aM[k] != null || _aF[k] != null);
     const actSpend = _ks.reduce((t, k) => t + (_aM[k] || 0) + (_aF[k] || 0), 0), planTo = _ks.reduce((t, k) => t + (C.total[k] || 0) * (part[k] || 0), 0);
     // The Pulse box's figures, now here (per Isaac, Dec 16 2026: the Pulse table folds into the media calendar): each tile's plan for the
@@ -1315,11 +1317,14 @@ function mktgPlanView() {
     let d = 'M' + px(0).toFixed(1) + ' ' + py(cv[0]).toFixed(1); for (let k = 0; k < 11; k++) { const x0 = px(k), x1 = px(k + 1), mxp = (x0 + x1) / 2; d += ' C' + mxp.toFixed(1) + ' ' + py(cv[k]).toFixed(1) + ' ' + mxp.toFixed(1) + ' ' + py(cv[k + 1]).toFixed(1) + ' ' + x1.toFixed(1) + ' ' + py(cv[k + 1]).toFixed(1); }
     const NS = 'http://www.w3.org/2000/svg', mk = (tag, at) => { const n = document.createElementNS(NS, tag); Object.keys(at).forEach(k => n.setAttribute(k, at[k])); return n; };
     const svg = mk('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', width: '100%', height: String(H), role: 'img', 'aria-label': 'Seasonal curve by month', style: 'display:block;height:' + H + 'px' });
-    if (!wholeYear) svg.appendChild(mk('rect', { x: i * (W / 12), y: 0, width: W / 12, height: H, fill: 'rgba(223,100,58,.14)' }));
-    svg.appendChild(mk('path', { d: d + ' L' + px(11).toFixed(1) + ' ' + H + ' L' + px(0).toFixed(1) + ' ' + H + ' Z', fill: wholeYear ? 'rgba(95,108,91,.28)' : 'rgba(95,108,91,.12)', stroke: 'none' }));
+    { const n0 = wholeYear ? part.reduce((t, v) => t + (v || 0), 0) : 1; svg.appendChild(mk('rect', { x: wholeYear ? 0 : i * (W / 12), y: 0, width: n0 * (W / 12), height: H, fill: 'rgba(223,100,58,.14)' })); }
+    svg.appendChild(mk('path', { d: d + ' L' + px(11).toFixed(1) + ' ' + H + ' L' + px(0).toFixed(1) + ' ' + H + ' Z', fill: 'rgba(95,108,91,.12)', stroke: 'none' }));
     svg.appendChild(mk('path', { d, fill: 'none', stroke: '#5F6C5B', 'stroke-width': '2', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
     const moRow = el('div', { style: { display: 'flex' } }, ...MON.map((m, k) => { const on = !wholeYear && k === i;
-      return el('button', { type: 'button', 'data-mkp-mo': String(k), title: m + ' ' + year + ' \u00b7 ' + pct(C.curveSum > 0 ? cv[k] / C.curveSum : 0, 1) + ' of the year \u00b7 budget ' + usd(budgetM[k] || 0), class: 'text-[10px]', style: { flex: '1 1 0', minWidth: '0', padding: '2px 0', background: 'transparent', border: '0', cursor: 'pointer', color: on ? '#DF643A' : 'var(--text-muted)', fontWeight: on ? '800' : '500' }, onclick: () => { state._mkpTopYear = false; state._mkpCalMonth = k; mountApp(); } }, m.slice(0, 3)); }));
+      return el('button', { type: 'button', 'data-mkp-mo': String(k), title: m + ' ' + year + ' \u00b7 ' + pct(C.curveSum > 0 ? cv[k] / C.curveSum : 0, 1) + ' of the year \u00b7 budget ' + usd(budgetM[k] || 0), class: 'text-[10px]', style: { flex: '1 1 0', minWidth: '0', padding: '2px 0', background: 'transparent', border: '0', cursor: 'pointer', color: on ? '#DF643A' : 'var(--text-muted)', fontWeight: on ? '800' : '500' }, onclick: () => { state._mkpTopYear = false; state._mkpCalMonth = k; mountApp(); } }, m.slice(0, 3)); }),
+      el('button', { type: 'button', 'data-mkp-ytd': '1', disabled: started ? null : true, title: started ? 'Year to date: the plan to date and what has happened so far' : year + ' has not started',
+        class: 'text-[10px]', style: { flex: '0 0 auto', padding: '2px 10px', marginLeft: '6px', borderRadius: '4px', border: '1px solid ' + (wholeYear ? '#DF643A' : 'var(--border-2)'), background: wholeYear ? '#DF643A' : 'transparent', color: wholeYear ? '#fff' : 'var(--text-muted)', fontWeight: '800', cursor: started ? 'pointer' : 'default', opacity: started ? '1' : '.5' },
+        onclick: () => { state._mkpTopYear = !wholeYear; mountApp(); } }, 'YTD'));
     const curveCard = el('div', { 'data-mkp-bell': '1', style: { flex: '1 1 100%', minWidth: '0' } },
       el('div', { class: 'flex items-center justify-between', style: { gap: '8px', marginBottom: '2px' } },
         el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope)),
@@ -2022,7 +2027,7 @@ function mktgPlanView() {
     if (lr) { lr.parentNode.insertBefore(line, lr); if (!phLevOpen) lr.remove(); } } catch (e) { /* levers stay as they are */ } }
   const builtInNote = _builtIn ? el('div', { class: 'text-[11px] px-1', style: { color: 'var(--text-muted)' } }, 'No plan is saved for ' + year + ': this is the built-in set of levers (the 2027 starting assumptions).' + (canEdit ? ' Change any lever and ' + year + ' gets its own plan.' : '')) : null;
   const _safeCm = () => { try { return mkpChannelMetricsCard(year); } catch (e) { return null; } };
-  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, PH || PHP ? pulse : null /* desktop: the Pulse figures are the tiles above the calendar (per Isaac, Dec 16 2026) */, phShow, levers, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, /* Channel metrics table removed (per Isaac, Dec 18 2026) */ budgets);
+  return el('div', { class: 'flex flex-col gap-4' }, builtInNote, PH || PHP ? pulse : null /* desktop: the Pulse figures are the tiles above the calendar (per Isaac, Dec 16 2026) */, phShow, actMode ? null : levers /* the Media plan box (levers) is a projections input: gone on Actuals (per Isaac, Dec 21 2026) */, /* Reps needed card hidden for now (per Isaac, Dec 16 2026) — put fold(_mkpRepsCard, 'reps', true) back here to show it */ PHP ? null : curveCard, calendar, PHP ? curveCard : null, /* Channel metrics table removed (per Isaac, Dec 18 2026) */ budgets);
 
 }
 
