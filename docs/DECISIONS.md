@@ -5159,3 +5159,10 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 - Isaac: the agency's PPC forecast is an annual number only, so the year column must take a typed total and re-spread the months.
 - Each channel line's year cell in the Media calendar is an input (Projections, admins). Typing the year's dollars sets all twelve months in the line's current shape (the goal's shape if the line is empty), rounded to dollars with December taking the rounding, saved as typed months (underlined, so the seasonal curve no longer moves them; "back to curve" still resets). Office rows already had a typed year.
 - Channels in the plan: ticking a source adds it as a line (checked in the demo). On localhost test mode nothing is saved, so a ticked channel drops off the next time the shared settings reload; on the live site the pick saves with the plan.
+
+## 2026-12-21 — Media Plan: one Projections | Actuals switch for the whole page
+
+- A single Projections | Actuals switch now sits next to the year arrows (top right) on the Media Plan tab and flips the entire page (`state._mkpMode`).
+- Projections shows only projected figures: the Actual spend/revenue/bookings tiles that sat in the top cards are gone from that view.
+- Actuals swaps the top cards to Actual spend, Actual new revenue, Actual bookings, ROAS and CAC % · cost per job (plan figures as the sub-line), and Wages shows its actual rows.
+- Removed the separate Projected/Actuals switch inside the Wages card and the old switch in the Pulse box; the page-level switch replaces both. No calculation changed.

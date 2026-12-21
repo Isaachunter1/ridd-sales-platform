@@ -994,6 +994,9 @@ function _mktgYearBar(sub) {
     // Metrics (per Isaac, Nov 16): its month picker, compare dropdown and the owner's drag hint ride here, right-aligned; the other tabs keep the year.
     sub === 'providers' && !_recon && typeof mklHeaderControls === 'function' ? el('div', { class: 'ml-auto flex items-center gap-2 flex-wrap mktg-bar-ctl' }, ...mklHeaderControls()) :
     sub === 'providers' && !_recon && (typeof mktgLeanView === 'function' || typeof mktgPulseView === 'function') ? null : sub === 'providers' && !_recon && typeof mkmRangeControl === 'function' ? mkmRangeControl() : el('div', { class: 'inline-flex items-center gap-1 ml-auto' },
+      // Media Plan: Projections | Actuals beside the year (per Isaac, Dec 21 2026); the whole page swaps.
+      sub === 'plan' ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-modetog': '1', style: { borderColor: 'var(--border-2)', marginRight: '8px' } }, ...[['proj', 'Projections'], ['act', 'Actuals']].map(([k, l]) => { const on = (k === 'act') === (state._mkpMode === 'act');
+        return el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: on ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { if (on) return; state._mkpMode = k; mountApp(); } }, l); })) : null,
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y - 1; mountApp(); } }, '‹'),
       el('span', { class: 'text-sm font-black tabular-nums px-1' }, String(y)),
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y + 1; mountApp(); } }, '›')));
