@@ -869,9 +869,11 @@ function mklHeaderControls(monthOnly) {
 }
 
 // Customer quality by channel and office (per Isaac, Dec 21 2026: early cancels and "LTV/CAC").
-// Cohort: Office Staff new sales (renewals, upsells and non-sale services out, the same rules as mklMonth) sold in the last
-// 24 months, WHATEVER the initial's status, so a sale that cancels before its first service counts as the early cancel it is.
-//   early  = cancelled within 90 days of the sold date, of the sales sold at least 90 days ago (each had its full 90 days);
+// Cohort (per Isaac, Dec 21 2026: "early cancel should only count jobs that book ... initial service completed"): Office Staff
+// new sales (renewals, upsells and non-sale services out, the same rules as mklMonth) whose INITIAL SERVICE IS COMPLETED, with
+// the initial done in the last 24 months. Each customer's clock starts at its initial service (the sold date if FieldRoutes
+// has no service date on a completed initial).
+//   early  = cancelled within 90 days of the initial service, of the customers serviced at least 90 days ago;
 //   churn  = cancels per customer-year: cancels ÷ the years every sale was active (sold date to its cancel, or to today);
 //   life   = 1 ÷ churn, capped at MKL_LIFE_CAP years (a channel with almost no cancels yet would otherwise read as forever);
 //   ltv    = the average annual recurring value of the sales × life. Revenue, not margin: no cost of service is taken off.
@@ -886,7 +888,8 @@ function mklRetentionIdx(now) {
   const G = {}, g = (k) => G[k] || (G[k] = { n: 0, n90: 0, c90: 0, cx: 0, yrs: 0, arv: 0 });
   for (const r of subs) {
     if (String(r.sold_by_type || '').trim() !== 'Office Staff') continue;
-    const sd = Date.parse(String(r.sold_date || '').slice(0, 10) + 'T00:00:00Z'); if (!sd || sd < from || sd > T) continue;
+    const done = !!r.initial_serviced_date || String(r.initial_status || '').trim().toLowerCase() === 'completed'; if (!done) continue;
+    const sd = Date.parse(String(r.initial_serviced_date || r.sold_date || '').slice(0, 10) + 'T00:00:00Z'); if (!sd || sd < from || sd > T) continue;
     const cls = srcClass(r); if (cls === 'renewal' || cls === 'upsell') continue;
     if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
     const cd = Date.parse(String(r.subscription_date_canceled || '').slice(0, 10) + 'T00:00:00Z') || 0, cx = cd && cd <= T && cd >= sd;

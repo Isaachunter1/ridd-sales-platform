@@ -5128,3 +5128,8 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-21 — Seasonal curve: no bold line above Total spend
 - Isaac: drop the heavy rule above Total spend on the Seasonal curve table again; the row keeps its normal thin border. Display only.
+
+## 2026-12-21 — Early cancel on serviced customers; LTV : CAC on one Office Staff baseline
+- Isaac: early cancel should only count jobs that booked (initial service completed), and LTV is hard to judge per channel for new channels, so use the Office Staff LTV as one baseline against each channel's acquisition cost.
+- `mklRetentionIdx`: the cohort is Office Staff new sales with the initial COMPLETED (initial done in the last 24 months); each customer's clock starts at the initial service (sold date if a completed initial has no service date). Early cancel = cancelled within 90 days of the initial, of those serviced 90+ days ago. Life and LTV use the same cohort.
+- Lead flow: LTV : CAC = the all-Office-Staff LTV ÷ the row's CAC $, on every row (so it compares acquisition cost only). Early cancel stays each row's own. Hover text and headers updated.
