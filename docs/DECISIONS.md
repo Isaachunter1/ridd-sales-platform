@@ -5125,3 +5125,6 @@ Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table,
 
 ## 2026-12-21 — Lead flow: data health moves into the Lead flow header
 - Isaac: drop the separate data health card; put its figures to the right of the Lead flow title. Same three figures (spend placed, leads on a channel, sales with a source) and the projected dollars when there are any; the "stage moves since" note is dropped.
+
+## 2026-12-21 — Seasonal curve: no bold line above Total spend
+- Isaac: drop the heavy rule above Total spend on the Seasonal curve table again; the row keeps its normal thin border. Display only.

@@ -1370,7 +1370,7 @@ function mktgPlanView() {
           const gy = sum(C.goal);
           // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
           const _tot = cgroup('Total spend', null, null, [{ label: '', vals: all }], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
-          if (_tot[0]) _tot[0].style.borderTop = '2px solid var(--text)';
+          // (No heavy rule above Total spend: removed again per Isaac, Dec 21 2026.)
           return [..._tot,
             ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, blank: true, tip: 'Total spend \u00f7 the new-revenue goal' })]; })()] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
 
