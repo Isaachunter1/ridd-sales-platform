@@ -147,7 +147,8 @@ function dashLensOptions() {
     // Company: admins, partners / leads, and anyone on Office Staff (their department pacer was always shared).
     // Plain sales reps / techs never saw company trends, so they get Me · My Team only.
     // The Rep type picker beside it already names the department, so the button just says All (per Isaac, Oct 28).
-    ...(_dashLensCompanyOk() ? [['all', (typeof repWorldOptions === 'function' && repWorldOptions(state.profile?.role).length > 1) ? 'All' : dashLensCompanyLabel()]] : []),
+    // The button always says All (per Isaac, Dec 21 2026: "just change all sales reps to all"); titles keep the department name.
+    ...(_dashLensCompanyOk() ? [['all', 'All']] : []),
   ];
 }
 function _dashLensCompanyOk() {

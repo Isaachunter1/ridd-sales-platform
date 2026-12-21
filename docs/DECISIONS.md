@@ -5188,3 +5188,14 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - "Spend ÷ revenue" renamed **Marketing spend %** (per Isaac): actual marketing spend (QuickBooks, media + fixed) ÷ actual new revenue, all channels. Same math as before.
 - New **CAC %** row under it, all in: actual marketing spend + wages and incentives (Spend tab, mklMonth `labor`, as the CAC % card counts them) ÷ the same actual new revenue.
+
+## 2026-12-21 — Dashboard lens button: "All"
+
+- The dashboard's Me · My Team · All Sales Reps (All Office Staff, All Technicians) button now always reads **All** (per Isaac: "just change all sales reps to all"). Only the button text changed; card titles still name the department, and who can see what is unchanged. Shared indicators code, not `dashp`.
+
+## 2026-12-21 — View the app as: a random real user per role
+
+- Per Isaac: "randomly select a user every time i view rep as a random rep that HAS that role type so i can still see real data" and "we can get rid of the view as rep option".
+- Each role in the View-as menu now opens the app as a random active user with that role (the person preview: their name, id, teams and data). A role nobody has falls back to the old role-only preview on your own account. The hover says how many users it picks from.
+- The "View as a person…" list and search under the roles are gone.
+- The View-as pill gets an **Another** button: a different random user with the same role; Back to Admin still returns to where you started.
