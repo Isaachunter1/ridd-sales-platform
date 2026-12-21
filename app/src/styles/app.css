@@ -1537,4 +1537,19 @@ h3.card-h, .comp-plain h3.card-h:not(.cb):not(.cb *), .card-h { font-family: 'Ar
 @media (min-width:641px){ html { scrollbar-gutter: stable; } }
 
 /* The sub-tab row is always as tall as the one that carries the Inside / D2D toggle, so the tab buttons stay on one line whether or not the toggle (or the date filter) has loaded yet (Dec 17 2026) */
-@media (min-width:641px){ .sales-subtabs { min-height: 43px; } }
+/* One tab row on every page (per Isaac, Dec 18 2026): same height, same line under it, same tab position whether or not the page carries a date filter or a picker on the right. */
+@media (min-width:641px){
+  .sales-subtabs { height: 52px; min-height: 52px; box-sizing: border-box; align-items: stretch !important; flex-wrap: nowrap !important; margin-bottom: 16px !important; }
+  .sales-subtabs > div:first-child { align-self: stretch; align-items: stretch !important; flex-wrap: nowrap !important; }
+  .sales-subtabs > div:first-child > button { display: flex; align-items: center; height: auto !important; align-self: stretch; }
+  .sales-subtabs > :not(:first-child) { align-self: center; }
+  .sales-subtabs .dash-toolbar { margin: 0 0 0 auto !important; }
+  .rpt-subtabs { min-height: 52px; box-sizing: border-box; align-items: stretch !important; margin-top: -8px; margin-bottom: 16px; }
+  .rpt-subtabs > button { display: flex; align-items: center; height: auto !important; align-self: stretch; }
+}
+
+/* One body font across every Settings section (per Isaac, Dec 18 2026): figures, dates, table cells and inputs use the same
+   sans as the text beside them. The small uppercase tracked captions keep the app's label style. */
+[data-settings-root] .tabular-nums:not([class*="tracking"]), [data-settings-root] .font-mono:not([class*="tracking"]), [data-settings-root] td:not([class*="tracking"]),
+[data-settings-root] input, [data-settings-root] textarea, [data-settings-root] select { font-family: inherit !important; }
+[data-settings-root] h2, [data-settings-root] h3, [data-settings-root] h4, [data-settings-root] .font-display { font-family: 'Archivo', Inter, ui-sans-serif, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: .1em !important; text-transform: uppercase !important; line-height: 1.3 !important; }   /* Section titles read like the dashboard's (REVENUE PACER, INDICATORS), not the poster face */

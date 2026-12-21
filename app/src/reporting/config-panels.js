@@ -974,26 +974,26 @@ const _mktgDiv = (a, b) => (b > 0 ? a / b : null);
 function _mktgYearBar(sub) {
   const y = _mktgYearSel();
   // Attribution (lead reconciliation) is a tab of its own (per Isaac, Oct 2) — it lived behind a button on the right.
-  const SUBS = [['providers', 'Dashboard'], ['plan', 'Media Plan'], ['calendar', 'Content Calendar'], ['spend', 'Spend'], ['calls', 'Calls'], ['ledger', 'QuickBooks']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
+  const SUBS = [['providers', 'Dashboard'], ['plan', 'Media Plan'], ['calendar', 'Content Calendar'], ['calls', 'Calls'], ['ledger', 'QuickBooks']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
   const _recon = sub === 'providers' && state._mktProvView === 'recon';
   // Phones (per Isaac, Dec 12 2026: "top tabs here on marketing need to be fitted a bit better"): six tabs do not fit
   // across a phone, so "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. One full-width
   // dropdown there, like the other tab bars on a phone.
   let _mPhone = false; try { _mPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _mPhone = false; }
-  return el('div', { class: 'card p-3 flex items-center gap-2 flex-wrap mktg-bar' },
+  return el('div', { class: 'flex items-center gap-2 flex-wrap mktg-bar border-b pb-1', style: { borderColor: 'var(--border)' } },
     _mPhone ? el('select', { 'data-mktg-tabs': 'phone', 'aria-label': 'Marketing section', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer',
       style: { flex: '1 1 100%', width: '100%', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
       onchange: (e) => { state._mktSub = e.target.value; state._mktProvView = 'cac'; mountApp(); } },
       ...SUBS.map(([v, l]) => el('option', { value: v, selected: sub === v && !_recon }, l))) :
-    el('div', { class: 'inline-flex rounded-lg border overflow-hidden mktg-bar-tabs', style: { borderColor: 'var(--border-2)' } },
+    el('div', { class: 'flex items-center gap-1 flex-wrap mktg-bar-tabs', 'data-comp-tabs': '1' },
       ...SUBS.map(([v, l]) => el('button', {
-        class: 'px-2.5 py-1 text-[11px] font-semibold transition',
-        style: (v === 'recon' ? _recon : (sub === v && !_recon)) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
+        class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
+        style: (v === 'recon' ? _recon : (sub === v && !_recon)) ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
         onclick: () => { if (v === 'recon') { state._mktSub = 'providers'; state._mktProvView = 'recon'; } else { state._mktSub = v; state._mktProvView = 'cac'; } mountApp(); },
       }, l))),
     // Metrics (per Isaac, Nov 16): its month picker, compare dropdown and the owner's drag hint ride here, right-aligned; the other tabs keep the year.
     sub === 'providers' && !_recon && typeof mklHeaderControls === 'function' ? el('div', { class: 'ml-auto flex items-center gap-2 flex-wrap mktg-bar-ctl' }, ...mklHeaderControls()) :
-    sub === 'providers' && !_recon && (typeof mktgLeanView === 'function' || typeof mktgPulseView === 'function') ? null : sub === 'providers' && !_recon && typeof mkmRangeControl === 'function' ? mkmRangeControl() : el('div', { class: 'inline-flex items-center gap-1 ' },
+    sub === 'providers' && !_recon && (typeof mktgLeanView === 'function' || typeof mktgPulseView === 'function') ? null : sub === 'providers' && !_recon && typeof mkmRangeControl === 'function' ? mkmRangeControl() : el('div', { class: 'inline-flex items-center gap-1 ml-auto' },
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y - 1; mountApp(); } }, '‹'),
       el('span', { class: 'text-sm font-black tabular-nums px-1' }, String(y)),
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y + 1; mountApp(); } }, '›')));
@@ -1611,6 +1611,7 @@ function reportingMarketingPnl() {
   if (state._mktSub === 'demand') state._mktSub = 'providers';   // Demand folded into Metrics (per Isaac, Oct 6)
   if (state._mktSub === 'pnl' || state._mktSub === 'recon') { state._mktSub = 'providers'; state._mktProvView = 'cac'; }   // P&L and Channels tabs retired (per Isaac, Nov 16) — the Metrics grid has By office / By channel
   if (state._mktSub === 'dash') state._mktSub = 'providers';   // the separate Dashboard tab folded into Metrics → Dashboard (per Isaac, Nov 18)
+  if (state._mktSub === 'spend') state._mktSub = 'ledger';   // the Spend tab is retired (per Isaac, Dec 18): QuickBooks tab + Media Plan cover it
   if (state._mktSub === 'budget') state._mktSub = 'plan';   // the Budget tab is part of Media plan now
   const sub = ['providers', 'spend', 'disp', 'plan', 'calendar', 'ledger', 'calls'].includes(state._mktSub) ? state._mktSub : 'providers';   // Metrics opens first (per Isaac)
   // Metrics (per Isaac, Sep 30): CAC on the page; Lead providers and Lead

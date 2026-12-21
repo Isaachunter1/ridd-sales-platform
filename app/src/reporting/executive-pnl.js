@@ -1166,10 +1166,10 @@ function reportingPutis() {
     if (pin && !bar._pinned) {
       bar._pinned = true;
       const r = sp.getBoundingClientRect();
-      Object.assign(bar.style, { position: 'fixed', top: headerH + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', padding: '14px 0 8px' });   // same spacing as the Retention header (per Isaac, Sep 23)
+      Object.assign(bar.style, { position: 'fixed', top: headerH + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', boxShadow: '-48px 0 0 var(--bg), 48px 0 0 var(--bg)', padding: '14px 0 8px' });   // same spacing as the Retention header (per Isaac, Sep 23)
     } else if (!pin && bar._pinned) {
       bar._pinned = false;
-      Object.assign(bar.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', padding: '' });
+      Object.assign(bar.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', boxShadow: '', padding: '' });
     } else if (pin) { const r = sp.getBoundingClientRect(); bar.style.left = r.left + 'px'; bar.style.width = r.width + 'px'; }
   };
   setTimeout(pinPutisBar, 0);
@@ -1287,15 +1287,15 @@ function _rptTabTaskCount(k) {
 }
 function reportingSubTabs() {
   const tabs = [
-    // Order (per Isaac, Nov 18): Overview · Marketing · Retention · Auditing · Geographic · P&L.
+    // Order (per Isaac, Dec 18 2026): Overview · Marketing · Retention · Geographic · P&L · Collections · Auditing.
     ['overview',   'Overview'],
     ['marketing',  'Marketing'],
     ['waterfall',  'Retention'],
-    ['auditing',   'Auditing'],
     ['geographic', 'Geographic'],
     // ['ops', 'Operations'] hidden for now (per Isaac, Nov 18) — reportingOpsHub() stays in the code; a saved 'ops' tab lands on Overview.
     ['putis',      'P&L'],
-    ['collections', 'Collections'],   // past-due customers by days owed (per Isaac, Nov 25) — between P&L and Market Watch
+    ['collections', 'Collections'],
+    ['auditing',   'Auditing'],   // after Collections (per Isaac, Dec 18 2026)   // past-due customers by days owed (per Isaac, Nov 25) — between P&L and Market Watch
     // (Market Watch tab dropped — per Isaac, Dec 17 2026: a news bar with the Rollins price sits at the top of the Marketing dashboard instead, see mkwNewsBar.)
     // (Definitions moved to Settings → Reporting rules, per Isaac, Oct 14.)
   ].filter(([k]) => isAdminRole(state.profile?.role) || devSampleData() || !['marketing', 'putis', 'market'].includes(k))

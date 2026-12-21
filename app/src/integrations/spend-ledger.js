@@ -160,7 +160,7 @@ function mktgSpendLedgerView() {
       el('h3', { class: 'text-sm font-bold', style: bad ? { color: '#DC2626' } : {} }, title),
       el('span', { class: 'text-[11px] font-semibold tabular-nums' }, fmt.int(list.length) + ' charge' + (list.length === 1 ? '' : 's') + ' · ' + usd0(sumOf(list))),
       el('span', { class: 'text-[11px]', style: muted }, note),
-      bad && list.some(r => r.grp === 'wait') ? el('button', { class: 'text-[11px] underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'spend'; mountApp(); } }, 'Set office splits on Spend →') : null),
+      bad && list.some(r => r.grp === 'wait') ? el('button', { class: 'text-[11px] underline font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'ledger'; mountApp(); } }, 'Set office splits on QuickBooks →') : null),
     list.length && PH ? el('div', { 'data-spl-phlist': '1' }, ...list.slice(0, S.phAll ? MAX : PH_MAX).map(phRow),
         el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderTop: '2px solid var(--text)', background: 'var(--card-2)', fontWeight: '900', fontSize: '13px' } }, 'Total', el('span', { class: 'tabular-nums' }, usd(sumOf(list)))),
         list.length > PH_MAX && !S.phAll ? el('button', { type: 'button', 'data-spl-more': '1', style: { display: 'block', width: '100%', padding: '10px 14px', textAlign: 'left', fontSize: '12px', fontWeight: '700', color: 'var(--accent)', borderTop: '1px solid var(--border)' }, onclick: () => { S.phAll = true; mountApp(); } }, 'Show ' + fmt.int(Math.min(list.length, MAX) - PH_MAX) + ' more') : null)

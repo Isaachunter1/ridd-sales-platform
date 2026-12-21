@@ -4898,3 +4898,213 @@ Isaac: drop the Channel metrics table; the only thing needed from Returns is cos
 - Channel metrics card no longer rendered on the Media Plan page (`mkpChannelMetricsCard` left in code, unused).
 - "Returns" (tiles, Budget, Lead→Booked, Jobs, Cost/job, New revenue, ROAS, By month) replaced by "Cost per lead · year": Channel, Cost / lead, Leads, All-channels blended row. Phone shows the same as a list.
 - Automation unchanged: a channel with no typed cost uses the last 12 closed months of actual cost per lead (QuickBooks spend ÷ Pest AI leads); a typed cost overrides it (saved `cpl` still feeds the plan calc). Actuals-mode card ("What the spend bought") untouched. No commission or historical figures changed.
+
+## 2026-12-18 — Reporting tabs: sub-tab bars match Competitions; Auditing moved after Collections
+Isaac: Marketing's sub tabs (Dashboard, Media Plan, ...) and Auditing's (Audits, Account Integrity) should look like the other sub tabs (mono text, accent underline on the active one).
+- Both bars now use the same underline tab style as the Competitions rep-type tabs (`data-comp-tabs`); the phone dropdown and the year / month controls are unchanged.
+- Reporting tab order is now Overview · Marketing · Retention · Geographic · P&L · Collections · Auditing. Display only; no data or permission changes.
+
+## 2026-12-18 — Geographic: Best ZIP opportunities shows one view with an office picker
+Isaac: show one office at a time with a dropdown; RIDD (all offices) is the default; drop the description.
+- The per-office stacked groups are replaced by one table and a dropdown: "RIDD (all offices)" (default, ZIPs scored against every qualifying ZIP, with an Office column) or one office (scored within that office). Top 10, "Show all N" toggle. Description text removed (the score weights stay in the Score column's hover).
+- Scoring rules and qualifying ZIPs (10+ subs, 5+ active) unchanged. Display only.
+
+## 2026-12-18 — One tab row on every page
+Isaac: the tab row on other tabs sat on a different line than the Dashboard's; make it identical tab to tab.
+- Desktop: the Home sub-tab row (Dashboard, Competitions, Commissions, ...) is a fixed 52px on every tab, whether or not a date filter or picker sits on the right. The tab buttons fill the row so the active underline lands on the line under it. Reporting's tab row uses the same height and position. Phones keep their dropdowns. CSS only (`app/src/styles/app.css`).
+
+## 2026-12-18 — Rep type picker only where the page is the same for every rep type
+Isaac: the Rep type dropdown and default star belong on the Dashboard, and can stay on Commissions and Competitions; drop it from tabs that are not visible to every rep type.
+- The picker is drawn only on the Dashboards, Commissions and Competitions. Scorecards, Calendar, Wallet, Renewals and Proactive Outreach no longer show it. Display only; the saved default rep type is unchanged.
+
+## 2026-12-18 — RIDDMAS settings: year picker no longer clipped; reset button removed
+Isaac: the year was cut off in the RIDDMAS day-targets editor; drop the "Reset to the original" button.
+- Year dropdown uses the standard control box (wider, same height as the other pickers). The reset button is removed; targets are edited in place as before. No targets or amounts changed.
+
+## 2026-12-18 — Annual prize wording is kept per year
+Isaac: the annual prize line changes for 2027, so the editor needs a year dropdown.
+- Settings → Competitions → Office Staff → the annual prize's "Wording on the cards" editor has a Year dropdown (2026 to two years ahead). What is typed is saved for that year only (`comp_text.annualY[year]`), so 2026's cards keep their wording. Wording typed before this (`comp_text.annual`) still applies to every year until a year has its own. The cards show the wording for the year selected on the calendar. Reset wording clears only the selected year. Wording only: no prize amounts or rules that drive pay were changed.
+
+## 2026-12-18 — RIDDMANIA: choose the competing reps; wording trimmed
+Isaac: select the reps in each department who are competing; the bracket changes each year with how many compete. Remove "The prize is the trip. It cannot be swapped." and, under Loyalty, "Double elimination."
+- Settings → Competitions → Office Staff → RIDDMANIA → "Choose competing reps": a Year dropdown, an Inside Sales / Loyalty toggle and a tick-list of the department's active reps, with Select all / Clear and a live "N competing → a X-rep bracket, R rounds, B byes" line. Saved per year and department in `_compExtras.riddmania_roster`. No roster saved = every active rep competes, as before.
+- The RIDDMANIA card's bracket line and the Inside Sales leaderboard use the chosen reps only. Bracket size is the next power of two (unchanged rule). The two wording lines are removed from the built-in rules; the settings rule line now reads "Bracket sized to the competing reps."
+- Display and roster only: no revenue, save % or payout calculation changed. A Loyalty RIDDMANIA leaderboard does not exist yet, so the Loyalty roster feeds the card's bracket size only.
+
+## 2026-12-18 — Settings: one body font in every section
+Isaac: the fonts differ inside the Settings pages (the Office Staff calendar mixed sans names with monospace dates and figures); match them across everything under Settings.
+- Inside Settings, table cells, figures (`.tabular-nums`, `.font-mono`) and inputs/selects/textareas use the same sans as the text beside them. The small uppercase tracked captions keep the app's label style. Scoped to the Settings page (`data-settings-root`); no other page changes. CSS only.
+
+## 2026-12-18 — Settings: section titles follow the dashboard
+Isaac: the dashboard's fonts are the reference; Settings still looked different.
+- Settings section titles (h2/h3/h4, display-font labels) now use the dashboard's section-title style: Archivo, 13px, extra bold, uppercase, tracked (like REVENUE PACER / INDICATORS), instead of the Anton poster face. Body text, figures and inputs were already matched (previous entry). The small uppercase captions and column headers keep the monospace label style, as on the dashboard. CSS only, scoped to Settings.
+
+## 2026-12-18 — Settings → Competitions: year calendar on top, Sales Reps cleanup
+Per Isaac: "put the calendars across the rep types at the top and instead of just showing the month just show the calendar schedule over the year" and "get rid of the + competition button on sales reps and the description right above the sales reps table".
+- The calendar now sits above the schedule table and shows the whole year as twelve small months (year dropdown replaces the month arrows). Chips: All rep types (default) · Sales Reps · Office Staff · Technicians. Legend under it lists each competition with its rep type and dates. Same sources as before (the saved schedule plus the Office Staff calendar competitions on their first-Monday dates); no dates or rules changed.
+- Sales Reps: the "+ Competition" button and the "Set each comp's first run…" line are removed (the line is gone from Technicians too). Technicians keeps its "+ Competition" button.
+- UI only: `app/src/admin/settings-panels.js`. No commission, data or schema changes.
+
+## 2026-12-18 — Settings → Competitions → Sales Reps in the Office Staff format
+Per Isaac: turn the Sales Reps competitions into the same format as Office Staff so he can explain what each one is, then wire them to real data where that is not already built.
+- One "Sales Rep calendar" table (name, dates, length, final after the service window, board status). Each row opens to: "What it is" (Isaac's own words, saved on that competition's schedule entry as `about`; seeded with his Dec 11 theme notes), "How it is scored today", a "See the full rules" button where a rules popup already exists (Top Gun, Spring Cleaning, The Arena, NRLA), and the dates controls (start, end, repeats, starts on, service days after).
+- "Board" is read from what is built: Top Gun, Spring Cleaning, The Arena, NRLA, Kobe Week, KOTH, Mystery Boxes and Avg Pest & Raffle have scoring; No Bad Days, The Greatest Day in D2D, PR Week, UNKNWN and Team Week only have a plain revenue board for their dates until Isaac defines their rules.
+- A competition with no saved dates shows its 2026 default window (marked "default"), the same window the boards already use. The year calendar includes those defaults.
+- No scoring, commission or data logic changed. `app/src/admin/settings-panels.js` only.
+
+## 2026-12-18 — Year calendar: no "All rep types" tab
+Per Isaac: the "All rep types" tab on the Settings → Competitions year calendar is removed. The calendar opens on Sales Reps, with Office Staff and Technicians beside it. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Year calendar: key removed
+Per Isaac: the key (list of competitions and dates) under the Settings → Competitions year calendar is removed. The empty-year note stays. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions: one set of rep-type tabs
+Per Isaac: Sales Reps / Office Staff / Technicians appeared twice. The tabs under the year calendar are removed; the tabs on the calendar now also choose which table shows below. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions: competition counts removed
+Per Isaac: the "13" / "1" counts on the rep-type tabs (gone with the duplicate tabs) and the "N competitions" labels beside the table titles are removed. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions: Sales Rep table title
+Per Isaac: the table title "Sales Rep calendar" is now "Sales Rep competitions". UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions: Office Staff table title
+Per Isaac: the table title "Office Staff calendar" is now "Office Staff competitions". UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Office Staff competitions table follows the calendar's year
+Per Isaac: the 2026 / 2027 buttons on the Office Staff competitions table are removed; the table now follows the year dropdown on the calendar above it. UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Settings → Competitions → Office Staff: Live tags, names
+Per Isaac: Inside Sales League and the annual prize row also carry the Live tag; "Inside Sales League" is written in capitals; the "ANNUAL PRIZE" row is renamed "YEAR-LONG CHAMPIONS" (it holds the Golden Phone and Loyalty Royalty). The league is Live once its season start has passed; the year-long row is Live for the current year. Only this Settings row is renamed; the Competitions page still says "ANNUAL PRIZE". UI only, `app/src/admin/settings-panels.js`.
+
+## 2026-12-18 — Content Calendar: promotion library as concepts, 7 day forecast, Regular | Promotion toggle
+Per Isaac:
+- Promotion library: the five season boxes (Winter, Spring, Summer, Fall, Holiday) now fill the whole row and are larger. Under them each promotion is a concept: a title and one sentence built from the saved prices, for example "Pest Control for $39 — Pay $39 for your first Pest Service and we will throw in Rodent Control for free on initial visit ($249 value)". The free value is the regular price saved for that service on this page ($249 for rodent, $199 for termite inspection); it is not the $359 in Isaac's example. The ad copy (offer line, headline, primary text, with Copy buttons) is behind "Show ad copy" on each concept.
+- The "Next 7 days" column is now "7 day forecast" and sits left of Market; both stay pinned when the months scroll.
+- The Offer price box is removed from the header; the saved offer price ($39 by default) is unchanged and still feeds every offer. The regular prices stay. The Reset button is replaced by a Regular | Promotion toggle. Promotion lists what is running now (the promotion in each market's current period) with its regular value, the offer price, the dollars off and the percent off, and the lowest offer price. Nothing is written by the toggle. The Reset-to-built-in-calendar button is gone with it.
+- UI only, `app/src/integrations/marketing-calendar.js`. No commission, attribution or data changes.
+
+## 2026-12-18 — Content Calendar: promotion side of the price toggle
+Per Isaac: the Promotion side is laid out like the Regular side — one box per service (Pest, Rodent, Mole, Mosquito, Termite) — but holds the promotion price, and under each box shows the dollars off and percent off against that service's regular price (blank when no regular price is set or the promotion is not lower). The running-promotions summary from the earlier version is removed.
+- Promotion prices are saved with the year as `promoPrice` (per service). A promotion's first-service price is the promotion price of its lead service (Pest for "pest + free X" offers, the named service for "X only"); a service with no promotion price falls back to the saved offer price ($39), so nothing changes until a price is typed. Empty box = fall back.
+- Offer lines, headlines, primary text and concepts all read the same price, so changing Pest's promotion price updates them. Per-promotion price overrides, where they exist, still win.
+- UI and saved-calendar field only, `app/src/integrations/marketing-calendar.js`. No commission, attribution or data changes.
+
+## 2026-12-18 — Marketing tabs: year arrows right-aligned
+Per Isaac: the year arrows on the Content Calendar tab sit at the right end of the Marketing tab bar. The arrows are shared by the Marketing tabs that use a year, so they move together. UI only, `app/src/reporting/config-panels.js`.
+
+## 2026-12-18 — Promotion library: plain list
+Per Isaac ("do the plain list"): on desktop the promotions under the season boxes are one table, a row each: Promotion (type and title), What the customer gets, Regular → offer with dollars and percent off (a bundle shows its monthly rate and first-service price), Best for, and an Ad copy button that opens the offer line, headline and primary text under the row. Holiday shows the occasion in place of Best for. On a phone the cards stay (no sideways scrolling). Prices are the same saved prices as before. UI only, `app/src/integrations/marketing-calendar.js`.
+
+## 2026-12-18: Content Calendar promotion library is editable
+- Removed the season description line under the season boxes (cards already say it).
+- Added "+ Promotion" under each season/holiday list and an Edit button per row (admin only, desktop only): shape, service, free/bundled service, Best for (Occasion for holidays), Remove.
+- Edits are stored with the year's saved calendar as `lib[boxId]`; the first edit copies the built-in list so nothing else changes. Years never edited keep the built-in promotions. No commission or attribution logic touched.
+
+## 2026-12-18: Promotion library: ad copy removed
+- Per Isaac ("we dont need any of that"), removed the Ad copy / Hide copy button and the offer line, headline and primary text panel from every promotion row and phone card in the library. The generators stay for the calendar's own deal copy; no other behavior changes.
+
+## 2026-12-18: Marketing "Spend" sub tab retired
+- Per Isaac ("we have the quickbooks tab and we also have it all under media plan"), the Spend tab is removed from the Marketing sub tab bar. A saved or bookmarked Spend view opens the QuickBooks tab instead; the "Set office splits" and "Open the Spend tab" links now go to QuickBooks.
+- Nothing is deleted: the Spend worksheet code and everything it saved stay in place and every number that reads it (CAC, Metrics, Media Plan actuals) is unchanged. Worth confirming that nothing is still typed only there (per-rep wages, a monthly incentives figure) before the code is removed.
+
+## 2026-12-18: Dashboard tile footers show short figures
+- Per Isaac, the old figure in each tile's "vs …" footer is shortened (208.9k, 1.1m) so it is no longer cut off in the narrow cells. Only dollar and count figures of 1,000 or more are shortened; percentages, ratios and small numbers are unchanged, and the hover title still shows the full figure. The big number on the tile and the % change are untouched.
+
+## 2026-12-18: Pest AI source list (CSV export on Auditing)
+Per Isaac: a list for Pest AI of every opportunity, what its source is, and what it should be. Auditing → Source check gains "Pest AI source list (CSV)" (admins, like the rest of Auditing). One row per Pest AI opportunity; phone and FieldRoutes customer ID only, no names or emails.
+Rules applied (all Isaac's, none new): last touch (not last paid); the source freezes at the sale, so a touch after it does not count; it opens again only when the customer won, cancelled and won again (the newer sale freezes it); an active customer's source is never updated (Door to Door included once they have cancelled and re-signed); Local Presence, the Voice AI line, PestBooker and "not a lead" are not a source.
+OUR READINGS, to confirm: (1) the freeze date is FieldRoutes' sold date matched by phone or email, because the app's Pest AI file does not keep the day a card entered Sold (adding it means a change to netlify/ghl-contacts-sync-background.js, code-owner review); (2) an opportunity with no sale yet is compared to its latest real touch; (3) Pest AI's source changes are only recorded from Nov 25 (reset Nov 30), so an opportunity created before Nov 30 is Medium confidence; Sold with no FieldRoutes sale found is Low ("Confirm"). A plan already active when the opportunity opened, with no newer sale, is "Leave".
+Read only: nothing is written to Pest AI, FieldRoutes or Supabase. Tested on made-up cases only (normal, changed after sale, Local Presence last, won again after cancel, active customer, Sold with no sale, open); not run against live data.
+
+## 2026-12-18: Pest AI source list: freeze = Sold move or initial completed, validated by FieldRoutes
+Per Isaac: the source freezes on the day the opportunity moved to Sold OR the initial service was completed, and the FieldRoutes completed initial is the validation for the Sold move. The list now freezes on the earlier of FieldRoutes' sold date and its initial-completed date (the app does not store the day a card entered Sold, so the sold date stands in for it). A Sold card with no completed initial in FieldRoutes is "Confirm" (not validated); a plan with a sale but no completed initial yet is flagged and drops to Medium confidence. New column: Initial completed (FieldRoutes). Everything else as in the earlier entry; tested on made-up cases only.
+
+## 2026-12-18: Pest AI source list moved under the Lead flow table
+Per Isaac: the Pest AI source list download now sits under the Lead flow table on the Marketing Dashboard as "Lead flow · attribution check" (Download list (CSV)), and is removed from Auditing → Source check. Same file and rules as the earlier entries; only where the button lives changed.
+
+## 2026-12-18: Best ZIP opportunities: most popular packages and add-ons
+Per Isaac: under Best ZIP opportunities, show the most popular package and add-ons, built on ticket items because the CRM is being broken out into base plans plus ticket items over the next couple of months.
+- Scope: the ZIPs shown in the table above (top 10, or all when "Show all" is on; follows the office picker). Active subscriptions only.
+- Packages: the plan's service type as FieldRoutes holds it today (count, share of active subs, average ACV). Several are still combined service types, so it reads messy until the CRM split is done; nothing is guessed or split apart here.
+- Add-ons: ticket items from the add_ons table on those active subscriptions that have not been removed (count, attach % of active subs, average recurring amount). It fills in as add-ons are entered in FieldRoutes; with none it says so.
+- Read only; no scoring or other numbers change (the ZIP score is untouched). Tested on made-up subscriptions and add-ons in the demo.
+
+## 2026-12-18: Best ZIP opportunities: top add-ons per ZIP (replaces the popular packages and add-ons tables)
+Per Isaac: most popular add-ons BY ZIP, inside the Best ZIP opportunities table, and the separate Most popular packages / add-ons table is removed. New column "Top add-ons": up to three add-on ticket items (add_ons table, not removed) most common on that ZIP's active subscriptions, as "Name (count of subscriptions)". A ZIP with none shows a dash; it fills in as the CRM is broken out into ticket items. Packages are no longer shown. The ZIP score and every other number are unchanged. Tested on made-up data in the demo.
+
+## 2026-12-18 — Media plan: daily budget under each Facebook month
+- Isaac: Facebook runs on a per-day budget in Ads Manager (chose option B). Facebook's plan line and its office rows now show a small accent "$X/day" under each monthly box (month ÷ days in that month); the year column shows the average per day (year ÷ days in the plan year).
+- Monthly stays what is typed and saved; daily is display only, so no stored data or calculations change. Add a channel to `DAILY_CH` in `marketing-plan.js` to give it the same view (e.g. Google Ads). Not shown on Actuals.
+
+## 2026-12-18 — Scorecards: inactive reps only show in months with recorded work
+- Isaac: a rep who has gone inactive (e.g. one marked inactive but still listed for January) should show in the months where scores/1:1s were recorded, and fall off in the months after.
+- `scorecard-board.js`: a rep who is inactive now is listed in a month only if something is saved for them in it (scorecard, audited call or written 1:1). Before, any month earlier than their `inactive_at` month listed them even when empty. Months with saved work still show them (counted as active then); months from the inactive month on show them only if work exists, marked Inactive and uncounted. No data changed.
+
+## 2026-12-18 — Media plan: Month's budget and Left to spend pinned under the month header
+- Isaac: freeze the Month's budget row, move Left to spend directly below it, and freeze that too.
+- `marketing-plan.js`: the Left to spend / Over budget row now sits right under Month's budget (it was after Total spend). Both rows are marked `data-mkp-pin` and follow the page down with the month header (`_mkpHeadFollow` moves them by the same amount as the header, so they stay stacked under it). Display only; no numbers changed.
+
+## 2026-12-18 — Media plan: shading swapped on the pinned rows
+- Isaac: Left to spend is shaded, Month's budget is not. Display only.
+
+## 2026-12-18 — Media plan: no see-through gaps around the pinned rows
+- Isaac: rows behind showed through gaps around Month's budget while pinned. Moved rows lose their collapsed table borders, so each pinned cell now paints its own colour 2px past its edges (the first row also reaches up to the month header), and the pinned rows draw their column lines as inset shadows instead of table borders. Display only.
+
+## 2026-12-18 — Media plan: Cost per lead card shows actual spend, leads and cost per lead
+- Isaac: automate cost per lead as spend ÷ leads from the Pest AI (GoHighLevel) integration, trailing 12 months by default, using whatever months exist when there are fewer than 12.
+- `mkpCplActuals(per, year)` (marketing-plan.js): per channel, QuickBooks spend and app lead counts over a window: Trailing 12 months (default; closed months only), Year to date, the previous year, or one month. Spend counts from months with spend loaded, leads from months with leads, and the cost per lead only from months with BOTH, so a month missing one side cannot skew it. The card shows how many months had both.
+- New columns on Cost per lead: Actual spend, Actual leads, Actual cost / lead (green at or under the plan's cost per lead, amber up to 25% over, red above). A "!" beside a channel flags months with spend but no leads, or leads but no spend. Channels that share an app channel (the two Google Ads lines) show the actuals on the first line. Per-job channels (ElectGen) show spend only. Phone shows the actual under the channel name.
+- Leads are the app's lead count (one per paid touch, deduped 30 days per channel, last touch not applied), so a second channel's touch is a lead for that channel too; sales, revenue and close rate still go to the last touch. The plan's own cost-per-lead default is unchanged (it still uses mkpHist). No stored data or commission logic changes.
+
+## 2026-12-18 — Pinned tab bars cover the side gutters
+- Isaac: scrolling the Media Plan, the edges of the content showed beside the pinned tab bars on the left. The bars are fixed to the content column's width, so the few pixels of page margin (and cards that sit slightly wider than the bar) were uncovered. The pinned Reporting tab bars (core.js), the Executive P&L bar and the Retention frozen block now carry the page colour 48px past each side with a box-shadow, so the bars sit over everything. Display only.
+
+## 2026-12-18 — Media plan: bold line above Left to spend
+- Isaac: a bold line on top of the Left to spend row (the pinned rows draw it as an inset 2px shadow, since table borders do not travel with them). Display only.
+
+## 2026-12-18 — Lead flow: Cost / lead, CAC $ and CAC % (by channel, month and office)
+- Isaac: add cost per lead and CAC by channel to the Lead flow table, and break each channel down by office there; the Media Plan's Cost per lead table may then go. (The Channel metrics card is no longer on the Media Plan, removed earlier today, so the office breakdown lives here.)
+- Lead flow · by month: three more metrics in the toggle: Cost / lead, CAC $, CAC %. Cost reads red when high. Range and All channels use only the months that have spend loaded.
+- Lead flow · pipeline: four new columns on the channel rows, their By month rows and their By office rows: Spend, Cost / lead, CAC $, CAC %, plus the All total.
+- Definitions: spend = QuickBooks spend as the Marketing tab allocates it (offices from the office split); cost per lead = spend ÷ leads shown in the same row; CAC $ = spend ÷ Bookings (new sales, last touch; the cost per job the old Channel metrics showed); CAC % = spend ÷ Revenue. CAC needs the channel tied to a FieldRoutes source, so Unmapped and untied channels show a dash. No stored data or commission logic changes.
+
+## 2026-12-18 — Lead flow pipeline: simpler columns
+- Isaac: drop the Sold, Lost and No contact columns (Lost / No contact are read from the pipeline bar: hover a segment for its count and share, click it for the contacts; the legend above the table lists every stage with its count). Bookings becomes "Pending / serviced" (FieldRoutes accounts whose initial is serviced or pending; hover a number for the serviced / pending split) and Lead → Booked becomes "Lead → Serviced" (same rate, which already counted pending accounts). The by-month grid buttons are renamed the same way.
+- Column order is now: Channel, Leads, Where they are in the pipeline now, Pending / serviced, Lead → Serviced, ACV, Revenue, Spend, Cost / lead, CAC $, CAC %. The Sold stage still shows as a segment of the bar (it is a Pest AI stage); only the column is gone. No stored data or commission logic changes. CAC $ is still spend ÷ pending / serviced.
+
+## 2026-12-18 — "Lead → Booked" renamed "Lead → Serviced" everywhere
+- Isaac: anywhere the app says Lead → Booked it should say Lead → Serviced (the rate already counts a serviced or pending initial). Display text only: Media Plan lever and tooltips, Cost per lead card, Marketing Dashboard tables and metric lists, Lead flow (headers, buttons, CSV header "Lead to Serviced"). Internal keys such as the plan's `close` field are unchanged, so saved plans are untouched.
+
+## 2026-12-18 — Lead → Serviced is Pending / serviced ÷ Leads everywhere
+- Isaac: the calculation should be pending/serviced ÷ leads, matching the new name. The Media Plan, Marketing Dashboard and CSV rates already were new sales (initial pending or serviced) ÷ leads. The Lead flow pipeline table and by-month grid used a cohort rate (the leads that landed in a month and later booked, matched by phone / email). They now use the row's own two columns, Pending / serviced ÷ Leads, so each row reads straight across and ties to the rest of the app. The cohort calculation is no longer shown (its code is left in place, unused).
+- Fix to my earlier hover text: the "serviced · pending" split on Pending / serviced was reading a counter that counts both. FieldRoutes cells now carry `sd` (sales whose initial is serviced), so the hover shows serviced = sd and pending = the rest.
+
+## 2026-12-18 — Lead flow: attribution check is a button, not a table
+- Isaac: drop the "Lead flow · attribution check" card; put an "Attribution check ↓" button beside the contacts export arrow on the Lead flow · pipeline header. Same CSV as before (auditPestAiSourceListExport).
+
+## 2026-12-21 — GoHighLevel sync keeps stage moves; exact Sold dates; speed to lead
+- Isaac: record the day an opportunity moved to Sold (exact attribution freeze) and get speed to lead.
+- `netlify/functions/ghl-contacts-sync-background.js` (code-owner path, needs Isaac's review): each stored opportunity keeps its stage history `[when, stageId]` (oppRow [9]), dated by GoHighLevel's `lastStageChangeAt`, capped at 16 entries. On first sight the current stage is dated straight away, so every card sitting in Sold today gets its exact Sold date on the first run after deploy; stages in between are not known and are not invented. Two moves inside one hourly sync keep only the later. The leads file gains opp column [10] (`[date, HH:MM, stage index]`, UTC) and `movesFrom` (when tracking started). No GoHighLevel writes; file grows a little.
+- Attribution check (auditing.js `psaBuildSourceList`): freeze date now uses the recorded move to Sold when there is one (the latest Sold entry between the opportunity opening, or the cancel before a re-won sale, and 14 days after the FieldRoutes sold date); otherwise the sold date still stands in. The completed initial still wins when earlier. CSV gains "Freeze date from" and "Moved to Sold (Pest AI)".
+- Lead flow · pipeline: new "Speed to lead" column after the pipeline bar on channel, month, office and total rows: median minutes from a lead opening to its first stage move, for leads opened after `movesFrom` only (earlier leads are not timed). Hover: share worked within 5 min and an hour, share not worked after a day. Green ≤5 min, amber ≤1 h, red above. Shows a dash until the new sync is deployed.
+
+## 2026-12-21 — QuickBooks: safer auto-assign, and projected spend from Pest AI leads
+- Isaac: auto-assign QuickBooks lines where the app can get it right (he places the rest), and project spend for providers billed after the month from GoHighLevel leads × a cost per lead typed per provider (optionally per office), replaced by actuals once the charge is booked into the month.
+- Auto-assign (`_spqClassify`, after every existing rule): the same vendor written another way as one already picked (letters only, LLC / Inc / .com dropped, must match exactly one provider), a memo that names a vendor (the payee map / auto rules), or a memo matching a FieldRoutes source. Each says "auto ·" in the How column so it can be checked and overridden with the existing picker.
+- Projected spend (`spqProjCfg`, `spqProjectedMonth`): QuickBooks tab card "5 · Projected spend from Pest AI leads" (admins edit): provider, cost per lead, per-office rates, the month's leads, and the status: Projected $ (leads × rate) while QuickBooks has nothing for that provider in the month, or Actual (QuickBooks) with the difference against leads × rate once booked. Google Ads, Local Services and Facebook are not offered (they bill as they spend).
+- Where it counts: `mklMonth` adds projected dollars to the provider's channel and office cells (marked `.proj`), so cost per lead, CAC and the Media Plan's actual-spend columns include it; Lead flow shows such spend in the accent colour with an asterisk and a note. The QuickBooks allocation table and the controller CSV are unchanged (still QuickBooks only, to the cent). Leads with no office add to the channel only. Projections apply only to months that have QuickBooks lines.
+
+## 2026-12-21 — Lead flow: early cancels and LTV : CAC by channel and office
+- Isaac: cancel rates by channel and office, and yes, LTV / CAC.
+- `mklRetentionIdx` (marketing-lean.js): Office Staff new sales from the last 24 months (renewals, upsells and non-sale services out), whatever the initial's status, so a sale cancelled before its first service counts. Early cancel = cancelled within 90 days, of the sales at least 90 days old (shown once there are 10). Yearly cancel rate = cancels ÷ customer-years active; expected life = 1 ÷ that rate, capped at 5 years; LTV = average annual recurring value × life (revenue, not margin). A group needs 30 sales and 5 cancels for its own rate, otherwise it borrows its channel's (an office) or the company's (a channel) and the hover says so.
+- Lead flow · pipeline: two new columns at the end, Early cancel and LTV : CAC (LTV ÷ the row's CAC $), on channel, month, office and total rows. Red when LTV : CAC is under 1x; no other threshold is set (no benchmark invented). Hover shows the full working. Nothing stored; no commission logic touched.
+
+## 2026-12-21 — Lead flow: data health line, and cost per lead read against the plan
+- Data health card at the top of Lead flow for the page's period: Spend placed (QuickBooks dollars with a provider, projections left out), the projected dollars if any, Leads on a channel (Pest AI leads not Unmapped), Sales with a source (FieldRoutes sales not Unspecified / Unmapped), and the day stage moves started. Green ≥95%, amber ≥85%, red below. Display only.
+- Cost / lead in the pipeline table is coloured against the Media Plan's typed cost per lead for that channel (the page's year), same colours as the Media Plan's Cost per lead card (green at or under, amber up to 25% over, red above). Channels with no typed cost stay uncoloured.
+
+## 2026-12-21 — Overview: Active ARR by branch bar squared off, white labels
+- Isaac: square corners on the Active ARR by branch bar, and white percent labels on every segment (the light green and light blue ones were black). Display only.
+
+## 2026-12-21 — Overview: Active ARR table colours only Attrition, Net and Book growth
+- Isaac: every other column reads black. Attrition · 12 mo, Net · 12 mo and Book growth keep their green / red against the other branches; Active ARR, Share, Customers, New ARR and the sales columns are plain black. Display only.

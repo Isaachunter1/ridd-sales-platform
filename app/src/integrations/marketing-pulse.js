@@ -185,7 +185,7 @@ function mkpAllLeads() {
     const mktBy = labMkt ? 'source label' + (zipMkt && zipMkt !== labMkt ? ' · ZIP ' + c[6] + ' is ' + zipMkt : '') : tagMkt ? 'office tag' : zipMkt ? 'ZIP ' + c[6] : '';
     const ld = oT ? _mkpLocalDay(oD, oT, mkt) : oD;
     leads.push({ d: ld, dUtc: oD, t: oT, batch, p: o[2] || '', e: o[3] || '', prov, provBy: provBy || (srcLabel ? 'Pest AI source \u201c' + srcLabel + '\u201d is mapped to ' + prov : 'Mapped to ' + prov), label: srcLabel, group: mkpGroupOf(prov), paid: paid.has(prov),
-      campaign: o[7] != null && o[7] >= 0 ? lab[o[7]] : '', status: String(o[5] || '').toLowerCase(), stage, firstStage,
+      campaign: o[7] != null && o[7] >= 0 ? lab[o[7]] : '', status: String(o[5] || '').toLowerCase(), stage, firstStage, mv: !again && Array.isArray(o[10]) ? o[10] : null,   // mv = stage moves [date, HH:MM, stage index] (sync, Dec 21 2026)
       type: typeOf(firstStage) || bornWorked || typeOf(stage) || typeBySource, typeSure: !!typeOf(firstStage), market: mkt,
       tag: c && c[12] >= 0 && lab[c[12]] ? lab[c[12]] : '', mktBy, again });   // office tag from Pest AI first, ZIP second (per Isaac, Nov 18)
   }

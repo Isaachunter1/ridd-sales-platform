@@ -229,7 +229,13 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
 
   const out = el('div', { class: 'flex flex-col gap-4' });
   // ── One strip for the month: the counts on the left, the filters on the right. ──
-  const ids = roster.concat((former || []).filter(thenActive)).map(p => p.id);   // incl. reps since gone inactive who were still active this month
+  const hasWork = (p) => { const c = (state._scorecardData || {})[p.id + '|' + ym];
+    if (c && (c.finalized || c.reviewed || String(c.notes || '').trim() || Object.keys(c.metrics || {}).length || Object.keys(c.attendance || {}).length)) return true;
+    if ((((state._scorecardAudits || {})[p.id + '|' + ym]) || []).length) return true;
+    return meetingsFor(p.id).some(m => String(m.period || m.meeting_date || '').slice(0, 7) === ym); };
+  // Per Isaac, Dec 18 2026: a rep who has since gone inactive is shown only in months where something was recorded for them; the months after they were marked inactive they fall off, and so do empty months before.
+  const shownThen = (p) => thenActive(p) && hasWork(p);
+  const ids = roster.concat((former || []).filter(shownThen)).map(p => p.id);   // incl. reps since gone inactive who were still active this month
   const tot = meetingCompletion(ids, ym);
   const reviews = ids.filter(id => meetingMonthStatus(id, ym).review.st === 'done').length, coachings = ids.filter(id => meetingMonthStatus(id, ym).coaching.st === 'done').length;
   const openAll = ids.reduce((a, id) => a + meetingMonthStatus(id, ym).openItems.length, 0);
@@ -246,17 +252,13 @@ function scorecardBoard({ roster, isAdmin, canScoreRoster, isAllDepts, dept, per
   // they go inactive"). Their work is kept and still shown in the months they have any: a scorecard, an audited call
   // or a written 1:1 in THIS month puts them at the foot of their department, marked Inactive. They are left out of
   // every count (done, past due, the streak), and a month with nothing saved for them does not list them at all.
-  const hasWork = (p) => { const c = (state._scorecardData || {})[p.id + '|' + ym];
-    if (c && (c.finalized || c.reviewed || String(c.notes || '').trim() || Object.keys(c.metrics || {}).length || Object.keys(c.attendance || {}).length)) return true;
-    if ((((state._scorecardAudits || {})[p.id + '|' + ym]) || []).length) return true;
-    return meetingsFor(p.id).some(m => String(m.period || m.meeting_date || '').slice(0, 7) === ym); };
   // When the day they went inactive is known (profiles.inactive_at, stamped by the database from Dec 4 2026), the rule
   // is Isaac's: "stop displaying them from the current month they were marked as inactive". Every month BEFORE that
   // month they are on the table like any other rep and counted, because they were active then. From that month on
   // they are only listed if something was already saved for them in it, and never counted. With no date on file
   // (anyone marked inactive before the column existed) it is the saved-work rule for every month.
-  const formerThen = (former || []).filter(thenActive);
-  const formerHere = (former || []).filter(p => !thenActive(p) && hasWork(p)).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
+  const formerThen = (former || []).filter(shownThen);
+  const formerHere = (former || []).filter(p => !shownThen(p) && hasWork(p)).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
   // ── Blocks by department (a TL's reps). ──
   const isLead = (p) => typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(p.role);
   for (const d of depts) {

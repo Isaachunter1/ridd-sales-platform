@@ -26,10 +26,10 @@ const AI_KINDS = [
 function reportingAuditingTab() {
   const admin = isAdminRole(state.profile?.role);
   const pane = admin && state._auditPane === 'integrity' ? 'integrity' : 'audits';
-  const tabs = admin ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden self-start', style: { borderColor: 'var(--border-2)' } },
+  const tabs = admin ? el('div', { class: 'flex items-center gap-1 flex-wrap self-start', 'data-comp-tabs': '1' },
     ...[['audits', 'Audits'], ['integrity', 'Account Integrity']].map(([v, l]) => el('button', {
-      type: 'button', class: 'px-3 py-1 text-[11px] font-semibold transition',
-      style: pane === v ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)', background: 'var(--card)' },
+      type: 'button', class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
+      style: pane === v ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
       onclick: () => { if (pane !== v) { state._auditPane = v; mountApp(); } },
     }, l))) : null;
   if (pane === 'integrity') return el('div', { class: 'flex flex-col gap-4' }, tabs, accountIntegrityView());

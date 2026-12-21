@@ -154,6 +154,7 @@ function switchRepWorld(m, toDashboard) {
     history.replaceState(null, '', VIEW_TO_HASH[target] || '#' + target);
     mountApp();
 }
+const REP_TYPE_PICKER_VIEWS = new Set(['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'commission', 'pay', 'sales', 'd2d_sales', 'tech_sales', 'tech_pay', 'nrla', 'competitions']);
 function salesModeToggle(mode) {
   const role = state.profile?.role;
   const opts = repWorldOptions(role);
@@ -161,6 +162,9 @@ function salesModeToggle(mode) {
   // On a dashboard the same picker sits inside the dashboard's Filters panel (indicators: Rep type row, per Isaac
   // Nov 16) — so it isn't drawn twice here.
   if (typeof IND_WORLD !== 'undefined' && IND_WORLD[state.view]) return null;
+  // Rep type (per Isaac, Dec 18 2026): only where the page is the same for every rep type: the Dashboards, Commissions and
+  // Competitions. Scorecards, Renewals, Proactive Outreach, Calendar and Wallet are not, so the picker is not drawn there.
+  if (!REP_TYPE_PICKER_VIEWS.has(state.view)) return null;
   return repWorldPicker(mode, 'sales-mode-toggle flex items-stretch gap-1.5 ml-auto shrink-0 py-1.5');
 }
 // The Rep type picker + default star (per Isaac, Oct 28) — one control, same look on every tab.

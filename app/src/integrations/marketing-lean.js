@@ -49,14 +49,14 @@ function mklWindow() {
 // Several months summed into one month-shaped object, so every tile reads a range exactly as it reads a month.
 function mklRange(year, last, cap) {
   const parts = []; for (let i = 0; i <= last; i++) parts.push(mklMonth(year + '-' + String(i + 1).padStart(2, '0'), i === last ? cap : 0));
-  const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
-  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
+  const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, sd: 0, cv: 0, waiting: 0 });
+  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.sd += c.sd || 0; if (c.proj) t.proj = (t.proj || 0) + c.proj; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
   const br = {}, ch = {}, x = {}, rep = {};
   const out = { ym: year + '-range', cap, A: null, spend: 0, spendWaiting: 0, spendUnassigned: 0, spendLines: 0, s: 0, svc: 0, cv: 0, sales: [], leads: 0, linked: 0, unlinked: [], br, ch, x, rep, labor: 0, wages: 0, incentives: 0, hasLabor: false, hasSpend: false, hasLeads: false, hasSubs: false, range: true };
   for (const D of parts) {
     out.spend += D.spend || 0; out.spendWaiting += D.spendWaiting || 0; out.spendUnassigned += D.spendUnassigned || 0; out.spendLines += D.spendLines || 0;
     out.s += D.s; out.svc += D.svc; out.cv += D.cv; out.sales = out.sales.concat(D.sales || []); out.leads += D.leads || 0; out.linked += D.linked || 0; out.unlinked = out.unlinked.concat(D.unlinked || []);
-    out.labor += D.labor || 0; out.wages += D.wages || 0; out.incentives += D.incentives || 0;
+    out.labor += D.labor || 0; out.wages += D.wages || 0; out.incentives += D.incentives || 0; out.spendProj = (out.spendProj || 0) + (D.spendProj || 0);
     out.hasLabor = out.hasLabor || D.hasLabor; out.hasSpend = out.hasSpend || D.hasSpend; out.hasLeads = out.hasLeads || D.hasLeads; out.hasSubs = out.hasSubs || D.hasSubs;
     for (const k in D.br) addCell(br[k] || (br[k] = z()), D.br[k]);
     for (const k in D.ch) addCell(ch[k] || (ch[k] = z()), D.ch[k]);
@@ -120,13 +120,13 @@ function mklMonth(ym, cap) {
   const A = typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
   const dayOf = (d) => Number(String(d || '').slice(8, 10)) || 0;
   const inCap = (d) => !cap || dayOf(d) <= cap;
-  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : '', JSON.stringify(_fbSh || 0)].join('§');
+  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, JSON.stringify((typeof spqProjCfg === 'function' && spqProjCfg()) || {}), A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : '', JSON.stringify(_fbSh || 0)].join('§');
   const M = state._mklMemo || (state._mklMemo = {});
   const mk = cap ? ym + '@' + cap : ym;
   if (M[mk] && M[mk].sig === sig && M[mk].subs === subs && M[mk].al === AL) return M[mk].v;
   const br = {}, ch = {}, x = {}, rep = {};   // rep = Office Staff rep → cell (per Isaac, Nov 19 — By rep on the year grid); x = office → channel → cell (per Isaac, Nov 16: the grid's cell pop-up breaks an office down by channel and a channel by office)
   const xcell = (b, c) => { const o = x[b] || (x[b] = {}); return cell(o, c); };
-  const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
+  const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, sd: 0, cv: 0, waiting: 0 });   // sd = of the sales (s), how many have the initial SERVICED; the rest are pending (per Isaac, Dec 18 2026)
   // Agency inside a channel (per Isaac, Dec 14 2026): Pest AI tags a contact "ROR" or "Gravitate" (both run Facebook
   // campaigns). A lead counts for the agency on its contact; a sale counts for the agency on the Pest AI lead it links to.
   const agc = (c, t) => { const a = c.ag || (c.ag = {}); return a[t] || (a[t] = { leads: 0, s: 0, cv: 0, spend: 0 }); };
@@ -143,6 +143,13 @@ function mklMonth(ym, cap) {
     if (_fbSh && ch.Facebook && ch.Facebook.spend > 0) for (const g in _fbSh) agc(ch.Facebook, g).spend = ch.Facebook.spend * _fbSh[g];
     for (const p in (A.waiting || {})) { const c = cell(ch, p); c.spend += A.waiting[p].amt * _capF; c.waiting += A.waiting[p].amt * _capF; spendWaiting += A.waiting[p].amt * _capF; }
   }
+  // Projected spend (spqProjectedMonth): providers billed after the month count as their leads \u00d7 cost per lead until their
+  // QuickBooks charge is booked into it. Marked .proj on every cell it lands in, so the tables can say so.
+  let spendProj = 0;
+  const PJ = A && typeof spqProjectedMonth === 'function' ? spqProjectedMonth(ym, A, cap) : null;
+  if (PJ) for (const p in PJ.byProv) { const q = PJ.byProv[p], lb = typeof spqLabel === 'function' ? spqLabel(p) : p, c = cell(ch, lb); c.spend += q.amt; c.proj = (c.proj || 0) + q.amt; spendProj += q.amt;
+    for (const b in q.cells) { const bc = cell(br, TC(b)), xc0 = xcell(TC(b), lb); bc.spend += q.cells[b]; bc.proj = (bc.proj || 0) + q.cells[b]; xc0.spend += q.cells[b]; xc0.proj = (xc0.proj || 0) + q.cells[b]; } }
+  if (spendProj > 0) spend = (spend || 0) + spendProj;
   // New revenue (FieldRoutes): Office Staff, initial booked or done, renewals out, sold this month.
   // A new sale (per Isaac, Nov 16, second pass): a subscription whose initial is PENDING (on the calendar) or
   // SERVICED — the FieldRoutes leaderboard's pending/serviced rule — not a bare card with no appointment. New sales
@@ -157,10 +164,10 @@ function mklMonth(ym, cap) {
   for (const r of subs) {
     if (String(r.sold_by_type || '').trim() !== 'Office Staff' || String(r.sold_date || '').slice(0, 7) !== ym || !inCap(r.sold_date) || !booked(r) || !notRen(r) || !notUpsell(r)) continue;
     if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
-    const v = Number(r.subscription_contract_value) || 0, done = 1; s++; svc += done; cv += v; sales.push(r);   // pending or serviced both count (per Isaac)
-    const b = cell(br, TC(r.office_name || 'No branch')); b.s++; b.svc += done; b.cv += v;
-    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.cv += v;
-    const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
+    const v = Number(r.subscription_contract_value) || 0, done = 1, sdn = servicedInit(r) ? 1 : 0; s++; svc += done; cv += v; sales.push(r);   // pending or serviced both count (per Isaac)
+    const b = cell(br, TC(r.office_name || 'No branch')); b.s++; b.svc += done; b.sd += sdn; b.cv += v;
+    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.sd += sdn; c.cv += v;
+    const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.sd += sdn; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
     const rn = String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : String(r.sold_by).trim()) : 'No rep';
     const rc = cell(rep, rn); rc.s++; rc.svc += done; rc.cv += v;
   }
@@ -211,7 +218,7 @@ function mklMonth(ym, cap) {
       if (best) xc.linked = (xc.linked || 0) + 1; else (xc.unlinked || (xc.unlinked = [])).push(r);
     }
   }
-  const v = { ym, cap, A, spend, spendWaiting, spendUnassigned, spendLines, s, svc, cv, sales, leads, linked: AL ? linked : null, unlinked, br, ch, x, rep, labor, wages, incentives, hasLabor, hasSpend: !!A, hasLeads: !!AL, hasSubs: subs.length > 0 };
+  const v = { ym, cap, A, spend, spendProj, spendWaiting, spendUnassigned, spendLines, s, svc, cv, sales, leads, linked: AL ? linked : null, unlinked, br, ch, x, rep, labor, wages, incentives, hasLabor, hasSpend: !!A, hasLeads: !!AL, hasSubs: subs.length > 0 };
   M[mk] = { sig, subs, al: AL, v };
   return v;
 }
@@ -296,7 +303,7 @@ function _mktgLeanView() {
   const months = []; for (let i = 0; i < 18; i++) months.push(_mklYm(new Date(new Date().getFullYear(), new Date().getMonth() - i, 1)));
   const monthSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.ym = e.target.value; mountApp(); } }, ..._mklPickerOptions(F.ym));
   void months;
-  const goSpend = () => { state._mktSub = 'spend'; state._mktCtrlMonth = ym; mountApp(); };
+  const goSpend = () => { state._mktSub = 'ledger'; state._mktCtrlMonth = ym; mountApp(); };
 
   // ── Data line: where each number comes from and how fresh it is. ──
   const G = state._ghl, P = state.reportingIsSpendPayee;
@@ -398,8 +405,10 @@ function _mktgLeanView() {
     const delta = (D) => { const b = D ? o.get(D) : null; const dv = a != null && b != null && isFinite(a) && isFinite(b) && b !== 0 ? (a - b) / Math.abs(b) : null; return { b, dv, col: dv == null || o.upGood == null ? 'var(--text-muted)' : (dv >= 0) === o.upGood ? '#5F6C5B' : '#DC2626' }; };
     // Both changes sit in a two-cell footer (per Isaac, Dec 17 2026, option C): vs the month before and vs the same month a year ago,
     // each with the old figure. A range (YTD / full year) has no month-over-month, so its footer is one cell: vs last year's stretch.
+    // The old figure in the footer is shortened (52.7k, 1.1m) so it never gets cut off (per Isaac, Dec 18 2026); the full figure stays in the hover title.
+    const short = (v) => { const f = o.fmt(v), m = /^(-?\$?)([\d,]+)(\.\d+)?$/.exec(String(f)); if (!m) return f; const x = Math.abs(Number(String(m[2] + (m[3] || '')).replace(/,/g, ''))); if (!isFinite(x) || x < 1000) return f; return m[1] + (x >= 1e6 ? (x / 1e6).toFixed(1) + 'm' : (x / 1e3).toFixed(1) + 'k'); };
     const cell = (tag, D, st) => { const d = delta(D); return el('div', { class: 'min-w-0', style: Object.assign({ padding: '7px 12px 7px 0' }, st || {}) },
-      el('div', { class: 'whitespace-nowrap truncate', style: { color: 'var(--text-subtle)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '.05em' }, title: tag + (d.b == null || !isFinite(d.b) ? ' \u00b7 no data' : ' \u00b7 ' + o.fmt(d.b)) }, 'vs ' + tag + (d.b != null && isFinite(d.b) ? ' \u00b7 ' + o.fmt(d.b) : '')),
+      el('div', { class: 'whitespace-nowrap truncate', style: { color: 'var(--text-subtle)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '.05em' }, title: tag + (d.b == null || !isFinite(d.b) ? ' \u00b7 no data' : ' \u00b7 ' + o.fmt(d.b)) }, 'vs ' + tag + (d.b != null && isFinite(d.b) ? ' \u00b7 ' + short(d.b) : '')),
       el('div', { class: 'font-bold tabular-nums', style: { color: d.col, fontSize: '12px', fontFamily: 'ui-monospace, monospace' } }, d.dv == null ? '\u2014' : (d.dv >= 0 ? '\u2191 +' : '\u2193 ') + (d.dv * 100).toFixed(1) + '%')); };
     const foot = el('div', { 'data-tile-foot': '1', style: { display: 'grid', gridTemplateColumns: RNG ? '1fr' : '1fr 1fr', borderTop: '1px solid var(--border)', margin: 'auto 0 -16px' } },
       ...(RNG ? [cell(_rngLbl, prev)] : [cell(_lblOf(pm), prevM), cell(_lblOf(pmY), prev, { borderLeft: '1px solid var(--border)', padding: '7px 0 7px 14px' })]));
@@ -479,7 +488,7 @@ function _mktgLeanView() {
       ...(showLabor ? [td(_lab ? _mklUsd(_lab) : '—', _lab ? null : muted, true), td(_mklUsd(_fcac), _fcac == null ? muted : null, true)] : []),
       td(_mklX(_ret), _ret == null ? muted : { fontWeight: '700', color: _ret >= 1 ? '#3E5A3A' : '#DC2626' }, true)); };
   let showLabor = false;   // set per table: the branch table shows wages + fully-loaded CAC when any are entered
-  const head = () => el('tr', {}, th('', false, { background: 'var(--card-2)' }), th('Spend', true), th('Leads', true), th('New sales', true), th('New revenue', true), th('Lead → Booked', true), th('Cost / lead', true), th('Marketing CAC', true), ...(showLabor ? [th('Wages', true), th('CAC', true)] : []), th('Return', true));
+  const head = () => el('tr', {}, th('', false, { background: 'var(--card-2)' }), th('Spend', true), th('Leads', true), th('New sales', true), th('New revenue', true), th('Lead → Serviced', true), th('Cost / lead', true), th('Marketing CAC', true), ...(showLabor ? [th('Wages', true), th('CAC', true)] : []), th('Return', true));
   const sumOf = (o, keys) => keys.reduce((t, k) => { const c = o[k]; t.spend += c.spend; t.leads += c.leads; t.s += c.s; t.cv += c.cv; t.labor += c.labor || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, labor: 0 });
   const table = (title, sub, o, extraRows, noteOf, withLabor) => {
     showLabor = !!withLabor && Object.values(o).some(c => c.labor);
@@ -645,7 +654,7 @@ const MKL_GRID_METRICS = [
   { k: 's', in: 'br ch rep',     label: 'New sales',       fmt: (v) => fmt.int(v),   get: (c) => c.s,                                               tip: 'New sales — initial pending or serviced in FieldRoutes, the leaderboard rule (the same thing as a booking)' },
   { k: 'avg', in: 'br ch rep',   label: 'ACV',             fmt: (v) => fmt.usd0(v),  get: (c) => c.s ? c.cv / c.s : null,                           tip: 'New revenue ÷ new sales — contract value at sale, no add-ons or upsells' },
   { k: 'leads', in: 'br ch', label: 'Leads',       fmt: (v) => fmt.int(v),   get: (c) => c.leads,                                           tip: 'GoHighLevel opportunities, one per person per 30 days' },
-  { k: 'close', in: 'br ch', label: 'Lead → Booked',   fmt: (v) => (v * 100).toFixed(1) + '%', get: (c) => c.leads ? c.s / c.leads : null,     tip: 'New sales ÷ new leads' },
+  { k: 'close', in: 'br ch', label: 'Lead → Serviced',   fmt: (v) => (v * 100).toFixed(1) + '%', get: (c) => c.leads ? c.s / c.leads : null,     tip: 'New sales ÷ new leads' },
   { k: 'spend', in: 'br ch', label: 'Marketing spend', fmt: (v) => fmt.usd0(v),  get: (c) => c.spend,                                           tip: 'QuickBooks Advertising & Marketing, as allocated on the Spend tab' },
   { k: 'wages', in: 'br rep', label: 'Wages',           fmt: (v) => fmt.usd0(v),  get: (c) => c.wages || 0,                                      tip: 'Spend tab → Wages, spread to offices by share of the month’s new revenue' },
   { k: 'inc', in: 'br rep',   label: 'Incentives',      fmt: (v) => fmt.usd0(v),  get: (c) => c.inc || 0,                                        tip: 'Spend tab → Incentives, spread to offices by share of the month’s new revenue' },
@@ -841,7 +850,7 @@ function mklMetricPop(k, D, ym, cap) {
       el('div', { class: 'ml-auto text-2xl font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace' } }, big),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'p-4 grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' } }, tableOf('br', D.br, 'By office'), _splits.includes('ch') ? tableOf('ch', D.ch, 'By channel') : notByCh),
-    /^(spend|wages|inc|tot)$/.test(k) ? el('div', { class: 'px-5 pb-3 text-[11px]' }, el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { close(); state._mktSub = 'spend'; state._mktCtrlMonth = ym; mountApp(); } }, 'Open the Spend tab →')) : null);
+    /^(spend|wages|inc|tot)$/.test(k) ? el('div', { class: 'px-5 pb-3 text-[11px]' }, el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { close(); state._mktSub = 'ledger'; state._mktCtrlMonth = ym; mountApp(); } }, 'Open the QuickBooks tab →')) : null);
   overlay.append(card); document.body.append(overlay);
 }
 
@@ -857,4 +866,40 @@ function mklHeaderControls(monthOnly) {
   // Morning brief sits on this bar, left of the change picker (per Isaac, Nov 24).
   const briefBtn = null;   // Morning brief button removed (per Isaac, Nov 25); mkxOpenBrief stays in the code.
   return [briefBtn, monthSel].filter(Boolean);   // Dashboard shows just the month (per Isaac, Nov 18)
+}
+
+// Customer quality by channel and office (per Isaac, Dec 21 2026: early cancels and "LTV/CAC").
+// Cohort: Office Staff new sales (renewals, upsells and non-sale services out, the same rules as mklMonth) sold in the last
+// 24 months, WHATEVER the initial's status, so a sale that cancels before its first service counts as the early cancel it is.
+//   early  = cancelled within 90 days of the sold date, of the sales sold at least 90 days ago (each had its full 90 days);
+//   churn  = cancels per customer-year: cancels ÷ the years every sale was active (sold date to its cancel, or to today);
+//   life   = 1 ÷ churn, capped at MKL_LIFE_CAP years (a channel with almost no cancels yet would otherwise read as forever);
+//   ltv    = the average annual recurring value of the sales × life. Revenue, not margin: no cost of service is taken off.
+// A group needs MKL_RET_MIN sales and MKL_RET_MIN_CX cancels for its own churn; with fewer it borrows its channel's (an office)
+// or the company's (a channel), and says so (borrowed). Keys: channel, channel + '|' + office (lower case), '*' for all.
+const MKL_LIFE_CAP = 5, MKL_RET_MIN = 30, MKL_RET_MIN_CX = 5;
+function mklRetentionIdx(now) {
+  const subs = state.reportingSubscriptions || []; if (!subs.length) return null;
+  const M = mklRetentionIdx._m; if (M && M.subs === subs) return M.v;
+  now = now || new Date(); const T = now.getTime(), DAY = 86400000, from = T - 730 * DAY;
+  const srcClass = (s) => typeof reportingSourceClass === 'function' ? reportingSourceClass(reportingSourceOf(s)) : '';
+  const G = {}, g = (k) => G[k] || (G[k] = { n: 0, n90: 0, c90: 0, cx: 0, yrs: 0, arv: 0 });
+  for (const r of subs) {
+    if (String(r.sold_by_type || '').trim() !== 'Office Staff') continue;
+    const sd = Date.parse(String(r.sold_date || '').slice(0, 10) + 'T00:00:00Z'); if (!sd || sd < from || sd > T) continue;
+    const cls = srcClass(r); if (cls === 'renewal' || cls === 'upsell') continue;
+    if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
+    const cd = Date.parse(String(r.subscription_date_canceled || '').slice(0, 10) + 'T00:00:00Z') || 0, cx = cd && cd <= T && cd >= sd;
+    const ch = _mklSaleChannel(r), off = String(typeof _mktgTC === 'function' ? _mktgTC(r.office_name || '') : (r.office_name || '')).trim().toLowerCase();
+    for (const k of ['*', ch, ch + '|' + off]) { const o = g(k); o.n++; o.arv += Number(r.annual_recurring_value) || 0; o.yrs += ((cx ? cd : T) - sd) / (365 * DAY); if (cx) o.cx++;
+      if (T - sd >= 90 * DAY) { o.n90++; if (cx && cd - sd <= 90 * DAY) o.c90++; } }
+  }
+  const own = (o) => o && o.n >= MKL_RET_MIN && o.cx >= MKL_RET_MIN_CX && o.yrs > 0 ? o.cx / o.yrs : null;
+  const v = {};
+  for (const k in G) { const o = G[k], base = k === '*' ? null : k.includes('|') ? G[k.split('|')[0]] : G['*'];
+    let churn = own(o), borrowed = '';
+    if (churn == null && base) { churn = own(base); borrowed = k.includes('|') ? 'channel' : 'company'; if (churn == null && k.includes('|')) { churn = own(G['*']); borrowed = 'company'; } }
+    const life = churn > 0 ? Math.min(MKL_LIFE_CAP, 1 / churn) : (churn === 0 ? MKL_LIFE_CAP : null), arv = o.n ? o.arv / o.n : 0;
+    v[k] = { n: o.n, n90: o.n90, c90: o.c90, early: o.n90 >= 10 ? o.c90 / o.n90 : null, cx: o.cx, churn, life, arv, ltv: life != null && arv > 0 ? arv * life : null, borrowed }; }
+  mklRetentionIdx._m = { subs, v }; return v;
 }

@@ -294,8 +294,8 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     return el('tr', { class: 'border-t', style: strong ? { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } : { borderColor: 'var(--border)' } },
       el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, k),
       // Leads in a column of its own (per Isaac, Dec 15 2026: "make leads a column instead of a sub description under the
-      // channel name"). Lead → Booked and the cost of a lead, which sat beside it, are on the number's tooltip.
-      tdR(el('div', { 'data-cm-leads': '1', class: 'font-semibold', title: c.leads > 0 ? (c.s / c.leads * 100).toFixed(0) + '% Lead → Booked' + (c.spend > 0 ? ' · ' + fmt.usd0(c.spend / c.leads) + ' a lead' : '') : '' }, fmt.int(c.leads || 0))),
+      // channel name"). Lead → Serviced and the cost of a lead, which sat beside it, are on the number's tooltip.
+      tdR(el('div', { 'data-cm-leads': '1', class: 'font-semibold', title: c.leads > 0 ? (c.s / c.leads * 100).toFixed(0) + '% Lead → Serviced' + (c.spend > 0 ? ' · ' + fmt.usd0(c.spend / c.leads) + ' a lead' : '') : '' }, fmt.int(c.leads || 0))),
       isRange ? null : tdR(budget ? el('div', { 'data-cm-proj': '1', class: 'font-semibold' }, fmt.usd0(budget))
         : (!strong && owner ? el('button', { class: 'text-[10px] underline', style: { color: 'var(--accent)' }, onclick: () => { state._mktSub = 'plan'; mountApp(); } }, 'set on Media Plan') : el('div', { class: 'font-semibold' }, '—'))),
       tdR(el('div', { 'data-cm-actual': '1', class: 'font-semibold', style: over ? { color: '#DC2626' } : {} }, c.spend ? fmt.usd0(c.spend) : '—')),
@@ -322,7 +322,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
       void sales; _mkdOpenLeads(r.k + ' \u00b7 ' + name + ' \u00b7 ' + (isRange ? rangeLbl : lbl), leads, { contact: true }); };   // straight to the leads (per Isaac, Dec 14 2026: "i just need leads so you can just immediately show it")
     const one = (name, a, tip, g) => el('tr', { 'data-cm-agency': name, class: 'cursor-pointer transition hover:brightness-95', title: 'Open the leads', onclick: () => openAg(name, g), style: { borderTop: '1px dotted var(--border)' } },
       el('td', { class: 'px-3 py-1.5 whitespace-nowrap align-top font-semibold', title: tip, style: { paddingLeft: '28px', color: 'var(--text-muted)' } }, name),
-      tdR(el('div', { class: 'font-semibold', title: a.leads > 0 ? (a.s / a.leads * 100).toFixed(0) + '% Lead \u2192 Booked' : '' }, fmt.int(a.leads))),
+      tdR(el('div', { class: 'font-semibold', title: a.leads > 0 ? (a.s / a.leads * 100).toFixed(0) + '% Lead \u2192 Serviced' : '' }, fmt.int(a.leads))),
       isRange ? null : d(), sp(a) ? tdR(el('div', { 'data-cm-agspend': '1', class: 'font-semibold', title: 'Facebook\u2019s QuickBooks spend \u00d7 this agency\u2019s share of the month\u2019s Meta spend by ad account' }, fmt.usd0(a.spend))) : d(),
       tdR(el('div', { class: 'font-semibold' }, fmt.int(a.s))), tdR(el('div', { class: 'font-semibold' }, a.cv ? fmt.usd0(a.cv) : '\u2014')), tdR(el('div', { class: 'font-semibold' }, a.s > 0 && a.cv > 0 ? fmt.usd0(a.cv / a.s) : '\u2014')),
       d(), sp(a) && a.cv > 0 ? tdR((() => { const x = a.cv / a.spend, col = _roasCol(x); return el('div', { class: 'font-bold', style: col ? { color: col[0] } : {} }, x.toFixed(2) + 'x'); })()) : d(),
@@ -349,7 +349,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Channel metrics · ' + (isRange ? rangeLbl : lbl + (isOpen ? ' · day ' + day + ' of ' + dim : '')))),
     strip,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '1100px' } },
-      el('thead', {}, el('tr', {}, th('Channel'), thR('Leads', 'Pest AI leads. Hover a number for Lead → Booked (new sales ÷ all leads) and spend ÷ leads'), isRange ? null : thR('Projected spend', 'This channel’s budget for the month on the Media Plan'), thR('Actual spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : '. Red = over the projected spend')),
+      el('thead', {}, el('tr', {}, th('Channel'), thR('Leads', 'Pest AI leads. Hover a number for Lead → Serviced (new sales ÷ all leads) and spend ÷ leads'), isRange ? null : thR('Projected spend', 'This channel’s budget for the month on the Media Plan'), thR('Actual spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : '. Red = over the projected spend')),
         thR('New sales', 'Booked jobs: initial appointment scheduled or done, from FieldRoutes, by source (last touch)'),
         thR('New revenue', 'Contract value of the new sales, from FieldRoutes'), thR('ACV', 'New revenue \u00f7 new sales'), thR('Close rate', 'Plaibook: sold \u00f7 qualified leads for the channel, on Plaibook\u2019s own source and sale attribution'),
         thR('ROAS', 'New revenue \u00f7 spend. Green = at or above the Media Plan\u2019s ' + _tgt.toFixed(2) + 'x target, amber = within 20% of it, red = below'),
@@ -601,7 +601,7 @@ function mkxSummaryCard(ym, cur, RNG) {
     : [['Spend', (c) => sp(c) || null, usd, 'QuickBooks marketing spend'], ['New revenue', (c) => c.cv || null, usd, 'Contract value of the bookings'], ['ROAS', (c) => sp(c) > 0 && c.cv > 0 ? c.cv / sp(c) : null, (v) => v.toFixed(2) + 'x', 'New revenue \u00f7 spend'],
        ['Leads', (c) => c.leads || null, int, 'Pest AI leads'], ['Bookings', (c) => c.s || null, int, 'New sales with the initial appointment scheduled or done'],
        ['CAC $', (c) => sp(c) > 0 && c.s > 0 ? sp(c) / c.s : null, usd, 'Spend \u00f7 bookings'],
-       ['CAC %', (c) => sp(c) > 0 && c.cv > 0 ? sp(c) / c.cv : null, p1, 'Spend \u00f7 new revenue'], ['Lead → Booked', (c) => c.leads > 0 ? (c.s || 0) / c.leads : null, p1, 'Bookings \u00f7 leads']];
+       ['CAC %', (c) => sp(c) > 0 && c.cv > 0 ? sp(c) / c.cv : null, p1, 'Spend \u00f7 new revenue'], ['Lead → Serviced', (c) => c.leads > 0 ? (c.s || 0) / c.leads : null, p1, 'Bookings \u00f7 leads']];
   const th = (t, right, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const val = (col, c) => { let v = null; try { v = col[1](c); } catch (e) { v = null; } return v == null || !isFinite(v) || v === 0 ? '\u2014' : col[2](v); };
   const td = (t, strong, soft) => el('td', { class: 'px-3 py-1.5 text-left tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', fontFamily: 'ui-monospace, monospace', fontWeight: strong ? '800' : undefined, color: t === '\u2014' || soft ? 'var(--text-subtle)' : undefined } }, t);

@@ -653,8 +653,8 @@ const OFFICE_COMPS = [
   { k: 'riddmania', n: 'RIDDMANIA', color: '#566579', colorLoy: '#566579', mo: { is: 5, loy: 6 }, months: 2, bracket: true,
     blurb: 'Two-month bracket.',
     rules: { both: [],
-      is: ['Only new revenue counts.', 'Every account is audited and must be payable and above Inside Sales limits.', 'The prize is the trip. It cannot be swapped.'],
-      loy: ['Highest save % moves on. Double elimination.', 'Every account is audited and must be within the save limit, not just payable.'] },
+      is: ['Only new revenue counts.', 'Every account is audited and must be payable and above Inside Sales limits.'],
+      loy: ['Highest save % moves on.', 'Every account is audited and must be within the save limit, not just payable.'] },
     prizes: { is: [['Winner', 'Company trip']], loy: [['Winner', 'Weekend getaway']] }, max: { is: 2200, loy: 1500 } },
   { k: 'riddtober', n: 'RIDDTOBER FEST', color: '#C47A14', mo: { is: 9, loy: 9 }, weeks: 4,
     blurb: 'Top rep each week, for four weeks.',
@@ -680,9 +680,55 @@ const OFFICE_COMP_ANNUAL = {
 // the same thing. Blank / reset puts the built-in wording back. RIDDTOPIA and RIDDMAS keep their rules and prizes
 // generated from their own editors (tiers, days); only their description line is typed. The "up to $X a rep" and pool
 // totals are still worked out from the built-in prizes, and the scoring minimums are not changed by this wording.
+// ── RIDDMANIA: who is competing (per Isaac, Dec 18 2026) ─────────────────────────────────────────────────────────────
+// "Select the reps within each department that are competing. Based on the amount of reps competing, it's a bracket style
+// competition so the bracket will change each year." The roster is chosen per year and department and kept in
+// state._compExtras.riddmania_roster[year][dept] = [profile ids]. No roster saved for a year and department = every
+// active rep in that department competes, as before. The bracket is the next power of two above the number competing.
+const RIDDMANIA_ROLES = { is: ['rep_office', 'rep_office_lead'], loy: ['rep_loyalty', 'rep_loyalty_lead'] };
+function riddmaniaActiveReps(dept) {
+  return (state.allProfiles || []).filter(p => p && p.is_active !== false && RIDDMANIA_ROLES[dept === 'loy' ? 'loy' : 'is'].includes(String(p.role || '')))
+    .sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
+}
+function riddmaniaRosterIds(dept, year) {
+  const R = (state._compExtras && state._compExtras.riddmania_roster) || {}, y = R[String(year)] || {}, v = y[dept === 'loy' ? 'loy' : 'is'];
+  return Array.isArray(v) ? v.map(String) : null;
+}
+function riddmaniaRoster(dept, year) {
+  const ids = riddmaniaRosterIds(dept, year), all = riddmaniaActiveReps(dept);
+  return ids ? all.filter(p => ids.includes(String(p.id))) : all;
+}
+function riddmaniaBracket(n) { if (!(n > 1)) return null; let size = 1; while (size < n) size *= 2; return { size, byes: size - n, rounds: Math.log2(size) }; }
+function riddmaniaRosterEditor() {
+  const NOWY = new Date().getFullYear(), years = []; for (let y = 2026; y <= NOWY + 2; y++) years.push(y);
+  const Y = years.includes(Number(state._rmRosterYear)) ? Number(state._rmRosterYear) : (years.includes(NOWY + 1) && new Date().getMonth() >= 9 ? NOWY + 1 : NOWY);
+  const dept = state._rmRosterDept === 'loy' ? 'loy' : 'is';
+  const all = riddmaniaActiveReps(dept), saved = riddmaniaRosterIds(dept, Y), on = new Set(saved ? saved : all.map(p => String(p.id)));
+  const set = (ids, why) => { state._compExtras = state._compExtras || {}; const R = state._compExtras.riddmania_roster = Object.assign({}, state._compExtras.riddmania_roster || {});
+    R[String(Y)] = Object.assign({}, R[String(Y)] || {}, { [dept]: ids });
+    if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'RIDDMANIA ' + Y + ' ' + (dept === 'loy' ? 'Loyalty' : 'Inside Sales') + ' roster: ' + why });
+    if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
+  const n = all.filter(p => on.has(String(p.id))).length, br = riddmaniaBracket(n);
+  const pick = (opts, cur, fn) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap',
+    style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => fn(k) }, l)));
+  return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-riddmania-roster': dept },
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('div', { class: 'text-sm font-bold' }, 'RIDDMANIA \u00b7 who is competing'),
+      pick([['is', 'Inside Sales'], ['loy', 'Loyalty']], dept, (k) => { state._rmRosterDept = k; mountApp(); }),
+      el('select', { 'data-rmr-year': String(Y), 'aria-label': 'Year', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { minWidth: '84px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._rmRosterYear = Number(e.target.value); mountApp(); } },
+        ...years.map(y => { const o = el('option', { value: String(y) }, String(y)); if (y === Y) o.selected = true; return o; })),
+      el('span', { class: 'flex-1' }),
+      el('button', { type: 'button', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => set(all.map(p => String(p.id)), 'everyone') }, 'Select all'),
+      el('button', { type: 'button', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => set([], 'no one') }, 'Clear')),
+    el('div', { class: 'text-[12px]' }, el('b', {}, n + ' competing'), br ? ' \u2192 a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '') : ' (a bracket needs at least 2)'),
+    all.length ? el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '6px 16px' } },
+      ...all.map(p => el('label', { class: 'flex items-center gap-2 text-[12px] cursor-pointer', style: { minHeight: '28px' } },
+        el('input', { type: 'checkbox', 'data-rmr-rep': String(p.id), checked: on.has(String(p.id)), onchange: (e) => { const next = new Set(on); if (e.target.checked) next.add(String(p.id)); else next.delete(String(p.id)); set(all.filter(x => next.has(String(x.id))).map(x => String(x.id)), (p.full_name || 'rep') + (e.target.checked ? ' in' : ' out')); } }), p.full_name || 'Rep'))) :
+      el('div', { class: 'text-[12px] text-muted-' }, 'No active reps in this department.'));
+}
 const _OC_PRISTINE = JSON.stringify({ c: OFFICE_COMPS.map(c => ({ blurb: c.blurb, rules: c.rules, prizes: c.prizes })), a: OFFICE_COMP_ANNUAL });
 const OC_TEXT_GENERATED = { riddtopia: true, riddmas: true };
-function compTextApply() {
+function compTextApply(yr) {
+  const AY = Number(yr) || Number(typeof state !== 'undefined' && state && state._ocYear) || new Date().getFullYear();   // the annual prize's wording is kept per year (per Isaac, Dec 18 2026: the 2027 prize line changes)
   let P; try { P = JSON.parse(_OC_PRISTINE); } catch (e) { return; }
   const T = (typeof state !== 'undefined' && state && state._compExtras && state._compExtras.comp_text) || {};
   const ok = (v) => typeof v === 'string' && v.trim();
@@ -700,7 +746,7 @@ function compTextApply() {
   });
   ['is', 'loy'].forEach(d => {
     const a = OFFICE_COMP_ANNUAL[d], p = P.a[d]; a.blurb = p.blurb; a.rules = p.rules; a.top = p.top; a.line = p.line;
-    const o = (T.annual || {})[d]; if (!o) return;
+    const o0 = (T.annual || {})[d], oy = ((T.annualY || {})[AY] || {})[d], o = (o0 || oy) ? Object.assign({}, o0 || {}, oy || {}) : null; if (!o) return;
     if (ok(o.blurb)) a.blurb = o.blurb.trim();
     if (Array.isArray(o.rules)) a.rules = o.rules.map(String).map(x => x.trim()).filter(Boolean);
     if (ok(o.top)) a.top = o.top.trim();
@@ -708,18 +754,20 @@ function compTextApply() {
   });
 }
 function compTextEditor(k) {
-  compTextApply();
-  const isAnn = k === 'annual', c = isAnn ? null : OFFICE_COMPS.find(x => x.k === k);
+  const isAnn = k === 'annual';
+  const NOWYA = new Date().getFullYear(), EY = Number(state._annEditYear) || Number(state._ocYear) || NOWYA, annYears = []; for (let y = 2026; y <= NOWYA + 2; y++) annYears.push(y);
+  compTextApply(isAnn ? EY : undefined);
+  const _unused = null, c = isAnn ? null : OFFICE_COMPS.find(x => x.k === k);
   if (!isAnn && !c) return null;
   const gen = !isAnn && !!OC_TEXT_GENERATED[k];
   const inS = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
-  const root = () => { state._compExtras = state._compExtras || {}; const t = state._compExtras.comp_text = state._compExtras.comp_text || {}; return t[k] = t[k] || {}; };
+  const root = () => { state._compExtras = state._compExtras || {}; const t = state._compExtras.comp_text = state._compExtras.comp_text || {}; if (isAnn) { t.annualY = t.annualY || {}; return t.annualY[EY] = t.annualY[EY] || {}; } return t[k] = t[k] || {}; };
   const push = (why) => { if (typeof logActivity === 'function') logActivity('comp_change', { detail: 'Competition wording: ' + k + ' ' + why }); if (typeof saveDemoData === 'function') saveDemoData(); if (typeof saveIndicatorState === 'function') saveIndicatorState(); mountApp(); };
   const put = (d, field, val) => { const r = root(); const tgt = d ? (r[d] = r[d] || {}) : r; tgt[field] = val; push(field); };
   const lines = (v) => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
   const area = (label, value, rows, onSave) => el('label', { class: 'flex flex-col gap-1' }, el('span', { class: 'text-[9px] uppercase tracking-wider font-semibold text-muted-' }, label),
     el('textarea', { rows: String(rows), class: 'rounded border px-2 py-1 text-[12px] w-full', style: inS, onchange: (e) => onSave(e.target.value) }, value));
-  const edited = !!(state._compExtras && state._compExtras.comp_text && state._compExtras.comp_text[k]);
+  const edited = isAnn ? !!(state._compExtras && state._compExtras.comp_text && state._compExtras.comp_text.annualY && state._compExtras.comp_text.annualY[EY]) : !!(state._compExtras && state._compExtras.comp_text && state._compExtras.comp_text[k]);
   const dept = (d, title) => {
     if (isAnn) { const a = OFFICE_COMP_ANNUAL[d];
       return el('div', { class: 'flex flex-col gap-2' }, el('div', { class: 'text-xs font-bold' }, a.n),
@@ -732,7 +780,9 @@ function compTextEditor(k) {
   };
   return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-comp-text-editor': k },
     el('div', { class: 'flex items-center gap-2 flex-wrap' }, el('div', { class: 'text-sm font-bold flex-1' }, 'Wording on the cards'),
-      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put the built-in wording back?')) return; delete state._compExtras.comp_text[k]; push('reset'); } }, 'Reset wording') : null),
+      isAnn ? el('select', { 'data-ann-year': String(EY), 'aria-label': 'Year', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { minWidth: '84px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._annEditYear = Number(e.target.value); mountApp(); } },
+        ...annYears.map(y => { const o = el('option', { value: String(y) }, String(y)); if (y === EY) o.selected = true; return o; })) : null,
+      edited ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm(isAnn ? 'Put the ' + EY + ' wording back?' : 'Put the built-in wording back?')) return; if (isAnn) delete state._compExtras.comp_text.annualY[EY]; else delete state._compExtras.comp_text[k]; push('reset'); } }, 'Reset wording') : null),
     isAnn ? null : area('Description (both teams)', c.blurb, 2, (v) => put(null, 'blurb', v)),
     gen ? null : el('div', { class: 'grid gap-6', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' } }, ...(isAnn ? [dept('is'), dept('loy')] : [dept('is', 'Inside Sales'), dept('loy', 'Loyalty')])));
 }
@@ -1008,7 +1058,8 @@ function officeCompBoard(k, dept, year, now) {
   if (k === 'riddmania') { const seedTo = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth(), D.start.getDate() - 1)), s0 = officeCompIso(D.start);
     const m1End = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 0)), m2Start = officeCompIso(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1));
     const mName = (d) => d.toLocaleDateString('en-US', { month: 'long' });
-    const per = reps.map(p => ({ p, seed: money(of(p.id, from, seedTo).filter(isNew)), a: money(of(p.id, s0, m1End).filter(isNew)), b: money(of(p.id, m2Start, to).filter(isNew)), all: money(of(p.id, s0, to).filter(isNew)) }));
+    const rIds = riddmaniaRosterIds('is', D.start.getFullYear());   // only the reps chosen as competing (none chosen = every active rep)
+    const per = reps.filter(p => !rIds || rIds.includes(String(p.id))).map(p => ({ p, seed: money(of(p.id, from, seedTo).filter(isNew)), a: money(of(p.id, s0, m1End).filter(isNew)), b: money(of(p.id, m2Start, to).filter(isNew)), all: money(of(p.id, s0, to).filter(isNew)) }));
     if (per.some(x => x.seed.v > 0)) per.slice().sort((x, y) => y.seed.v - x.seed.v).forEach((x, i) => { x.seed.sub = 'seed ' + (i + 1) + (x.seed.sub ? ' · ' + x.seed.sub : ''); });
     const rows = per.map(x => named(x.p, { cells: [x.seed, x.a, x.b], total: x.all.t, totalSub: x.all.sub, sort: x.all.v })).sort(byTotal);
     return { loaded: true, cols: ['Seed round', mName(D.start), mName(new Date(D.start.getFullYear(), D.start.getMonth() + 1, 1))], rows, totalLabel: 'New revenue' }; }
@@ -1245,11 +1296,10 @@ function riddmasDaysEditor() {
     style: (L ? 'loy' : 'is') === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._rmEditDept = k; mountApp(); } }, l)));
   return el('div', { class: 'card p-4 flex flex-col gap-3', 'data-riddmas-editor': L ? 'loy' : 'is' },
     el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('div', { class: 'text-sm font-bold' }, 'RIDDMAS \u00b7 day targets'), tog,
-      el('select', { 'data-rm-year': String(Y), 'aria-label': 'Year', class: 'rounded border px-2 text-[12px] font-bold', style: { height: '28px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._rmEditYear = Number(e.target.value); mountApp(); } },
+      el('select', { 'data-rm-year': String(Y), 'aria-label': 'Year', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { minWidth: '84px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._rmEditYear = Number(e.target.value); mountApp(); } },
         ...years.map(y => { const o = el('option', { value: String(y) }, String(y)); if (y === Y) o.selected = true; return o; })),
       el('span', { class: 'flex-1' }),
-      edited ? el('button', { 'data-rm-reset': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (!confirm('Put all ten ' + (L ? 'Loyalty' : 'Inside Sales') + ' days for ' + Y + ' back to ' + (prevY ? 'the ' + prevY + ' targets' : 'the original card') + '?')) return;
-        if (state._compExtras[YKEY]) { state._compExtras[YKEY] = Object.assign({}, state._compExtras[YKEY]); delete state._compExtras[YKEY][Y]; } if (!prevY) delete state._compExtras[KEY]; push('reset'); } }, prevY ? 'Reset to ' + prevY : 'Reset to the original') : null),
+      null),
     el('div', { class: 'overflow-x-auto' }, el('div', { style: { minWidth: '1020px' } },
       el('div', { class: 'grid items-center pb-2', style: { gridTemplateColumns: cols, columnGap: '12px' } }, hd('Day'), hd('Shown as'), hd('Counts'), hd('Need'), hd('Detail'), hd('Renewals'), hd('RIDDCOIN')),
       ...cfg.map((d, i) => el('div', { class: 'grid items-center border-t', style: { gridTemplateColumns: cols, columnGap: '12px', padding: '7px 0', borderColor: 'var(--border)' } },
@@ -1349,7 +1399,8 @@ function officeCompsCalendar() {
     const prizes = L.prizes, max = L.max;
     const rules = L.rules;
     // Bracket sized to the active reps: next power of two, byes to the top seeds.
-    const br = c.bracket && repsN > 1 ? (() => { let size = 1; while (size < repsN) size *= 2; return { size, byes: size - repsN, rounds: Math.log2(size) }; })() : null;
+    const rnN = c.k === 'riddmania' ? riddmaniaRoster(dept, year).length : repsN;   // RIDDMANIA: the reps chosen as competing
+    const br = c.bracket ? riddmaniaBracket(rnN) : null;
     const grid = c.bingo && c.bingo[dept] ? el('details', { class: 'mt-1' }, el('summary', { class: 'text-[11px] font-bold cursor-pointer', style: { color: 'var(--accent)' } }, 'Bingo cards'),
       ...c.bingo[dept].map((sq, w) => el('div', { class: 'mt-2' }, el('div', { class: 'text-[10px] uppercase tracking-wider font-bold mb-1', style: muted }, 'Week ' + (w + 1)),
         el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '3px' } }, ...sq.map(t => el('div', { class: 'text-[9px] text-center rounded', style: { padding: '5px 3px', lineHeight: '1.15', background: t === 'FREE' ? color : 'var(--card-2)', color: t === 'FREE' ? '#1d1d1d' : 'var(--text)', fontWeight: t === 'FREE' ? '900' : '500', border: '1px solid var(--border)' } }, t)))))) : null;
@@ -1364,7 +1415,7 @@ function officeCompsCalendar() {
     const body = (noDays) => [
       el('div', { class: 'text-[12px] font-bold tabular-nums' }, dates + ', ' + D.start.getFullYear(), trailing ? el('span', { class: 'font-normal', style: muted }, ' · final ' + fmtD(new Date(finalOn.getFullYear(), finalOn.getMonth(), finalOn.getDate() + 1))) : null, D.seed ? el('span', { class: 'font-normal', style: muted }, ' · seed round ' + fmtD(D.seed) + ' – ' + fmtD(dayBefore)) : null),
       el('div', { class: 'text-[12px]', style: muted }, c.blurb),
-      br ? el('div', { class: 'text-[12px]' }, el('b', {}, repsN + ' active reps'), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
+      br ? el('div', { class: 'text-[12px]' }, el('b', {}, rnN + (c.k === 'riddmania' ? ' competing' : ' active reps')), ' → a ' + br.size + '-rep bracket, ' + br.rounds + ' round' + (br.rounds === 1 ? '' : 's') + (br.byes ? ', ' + br.byes + ' bye' + (br.byes === 1 ? '' : 's') + ' for the top seed' + (br.byes === 1 ? '' : 's') : '')) : null,
       list(noDays ? rules.filter(t => !/^Day \d+ · /.test(t)) : rules), grid, prizeBlock()];
     return { k: c.k, n: c.n, c, color, D, dates, live, done, trailing, seeding, status, statusTip, top: c.k === 'riddtopia' ? 'Team unlock' : prizes && prizes[0] ? prizes[0][1] : '', sub: 'up to ' + fmt.usd0(max) + ' a rep', rules, body };
   };

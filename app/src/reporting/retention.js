@@ -3186,7 +3186,7 @@ function reportingWaterfall() {
     if (!f || !sp || !f.isConnected) return;
     // Phones: the block is a third of the screen — never pin it there.
     const _narrow = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
-    if (state._retenMethodOpen === true || _narrow) { f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = ''; return; }
+    if (state._retenMethodOpen === true || _narrow) { f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.boxShadow = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = ''; return; }
     const pinned = f.style.position === 'fixed';
     const anchor = pinned ? sp : f;
     const natTop = anchor.getBoundingClientRect().top;
@@ -3194,12 +3194,12 @@ function reportingWaterfall() {
     if (natTop <= top) {
       if (!pinned) { sp.style.height = f.offsetHeight + 'px'; sp.style.display = 'block'; }
       const r = sp.getBoundingClientRect();
-      f.style.position = 'fixed'; f.style.top = top + 'px'; f.style.left = r.left + 'px'; f.style.width = r.width + 'px'; f.style.zIndex = 25;
+      f.style.position = 'fixed'; f.style.top = top + 'px'; f.style.left = r.left + 'px'; f.style.width = r.width + 'px'; f.style.zIndex = 25; f.style.boxShadow = '-48px 0 0 var(--bg), 48px 0 0 var(--bg)';
       f.style.paddingTop = '14px';   // breathing room under the header rule (the tabs were clipping)
       // spacer keeps the block's flow height (marginTop -14 included)
       sp.style.marginTop = '-4px'; sp.style.height = f.offsetHeight + 'px';
     } else if (pinned) {
-      f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = '';
+      f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.boxShadow = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = '';
     }
   };
   if (!window._retenPinBound) {
