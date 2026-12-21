@@ -1321,13 +1321,13 @@ function mktgPlanView() {
     svg.appendChild(mk('path', { d: d + ' L' + px(11).toFixed(1) + ' ' + H + ' L' + px(0).toFixed(1) + ' ' + H + ' Z', fill: 'rgba(95,108,91,.12)', stroke: 'none' }));
     svg.appendChild(mk('path', { d, fill: 'none', stroke: '#5F6C5B', 'stroke-width': '2', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
     const moRow = el('div', { style: { display: 'flex' } }, ...MON.map((m, k) => { const on = !wholeYear && k === i;
-      return el('button', { type: 'button', 'data-mkp-mo': String(k), title: m + ' ' + year + ' \u00b7 ' + pct(C.curveSum > 0 ? cv[k] / C.curveSum : 0, 1) + ' of the year \u00b7 budget ' + usd(budgetM[k] || 0), class: 'text-[10px]', style: { flex: '1 1 0', minWidth: '0', padding: '2px 0', background: 'transparent', border: '0', cursor: 'pointer', color: on ? '#DF643A' : 'var(--text-muted)', fontWeight: on ? '800' : '500' }, onclick: () => { state._mkpTopYear = false; state._mkpCalMonth = k; mountApp(); } }, m.slice(0, 3)); }),
-      el('button', { type: 'button', 'data-mkp-ytd': '1', disabled: started ? null : true, title: started ? 'Year to date: the plan to date and what has happened so far' : year + ' has not started',
-        class: 'text-[10px]', style: { flex: '0 0 auto', padding: '2px 10px', marginLeft: '6px', borderRadius: '4px', border: '1px solid ' + (wholeYear ? '#DF643A' : 'var(--border-2)'), background: wholeYear ? '#DF643A' : 'transparent', color: wholeYear ? '#fff' : 'var(--text-muted)', fontWeight: '800', cursor: started ? 'pointer' : 'default', opacity: started ? '1' : '.5' },
-        onclick: () => { state._mkpTopYear = !wholeYear; mountApp(); } }, 'YTD'));
+      return el('button', { type: 'button', 'data-mkp-mo': String(k), title: m + ' ' + year + ' \u00b7 ' + pct(C.curveSum > 0 ? cv[k] / C.curveSum : 0, 1) + ' of the year \u00b7 budget ' + usd(budgetM[k] || 0), class: 'text-[10px]', style: { flex: '1 1 0', minWidth: '0', padding: '2px 0', background: 'transparent', border: '0', cursor: 'pointer', color: on ? '#DF643A' : 'var(--text-muted)', fontWeight: on ? '800' : '500' }, onclick: () => { state._mkpTopYear = false; state._mkpCalMonth = k; mountApp(); } }, m.slice(0, 3)); }));
     const curveCard = el('div', { 'data-mkp-bell': '1', style: { flex: '1 1 100%', minWidth: '0' } },
       el('div', { class: 'flex items-center justify-between', style: { gap: '8px', marginBottom: '2px' } },
-        el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope)),
+        el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Seasonal curve \u00b7 ' + scope),
+        el('button', { type: 'button', 'data-mkp-ytd': '1', disabled: started ? null : true, title: started ? 'Year to date: the plan to date and what has happened so far' : year + ' has not started',
+        class: 'text-[10px]', style: { flex: '0 0 auto', padding: '2px 10px', borderRadius: '4px', border: '1px solid ' + (wholeYear ? '#DF643A' : 'var(--border-2)'), background: wholeYear ? '#DF643A' : 'transparent', color: wholeYear ? '#fff' : 'var(--text-muted)', fontWeight: '800', cursor: started ? 'pointer' : 'default', opacity: started ? '1' : '.5' },
+        onclick: () => { state._mkpTopYear = !wholeYear; mountApp(); } }, 'YTD')),
       svg, moRow);
     return el('div', { 'data-mkp-topcards': '1', class: 'flex flex-wrap', style: { gap: '10px', padding: '10px 16px 12px' } }, curveCard,
       // Fully projections OR fully actuals (per Isaac, Dec 21 2026: "I just want it to be FULLY projections or FULLY actuals"):
