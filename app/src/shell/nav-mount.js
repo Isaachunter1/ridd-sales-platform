@@ -1566,6 +1566,14 @@ function _mountAppRender() {
         style: { background: 'var(--accent)', color: 'var(--accent-text)' },
         onclick: () => setViewAsRole(''),
       }, 'Back to Admin'),
+      // Another random person with the same role (per Isaac, Dec 21 2026: the menu now picks a random real user per role).
+      (() => { const r = viewAsRole(), cur = typeof viewAsProfileId === 'function' ? viewAsProfileId() : '';
+        const pool = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && p.role === r && p.id !== cur);
+        return cur && pool.length && typeof setViewAsProfile === 'function' ? el('button', { 'data-viewas-shuffle': '1',
+          class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
+          title: 'View as another random ' + ((typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[r]) || r) + ' (' + pool.length + ' others)',
+          onclick: () => { let back = null; try { back = sessionStorage.getItem('ridd_view_as_return'); } catch (e) { /* none */ }
+            setViewAsProfile(pool[Math.floor(Math.random() * pool.length)]); try { if (back) sessionStorage.setItem('ridd_view_as_return', back); } catch (e) { /* none */ } } }, 'Another') : null; })(),
       (typeof isOwnerUser === 'function' && isOwnerUser() && typeof arrEditStart === 'function' && !state._viewEdit) ? el('button', {
         class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
         title: 'Move, hide and show the cards this user type sees, and set the date range their dashboard opens on',
