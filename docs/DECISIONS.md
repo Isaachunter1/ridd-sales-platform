@@ -5220,3 +5220,8 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - Per Isaac: "get rid of those and just show industry news with those tabs." The Market bar no longer shows the takeaway cards (Leads, Speed and price up front, Door-to-door, Price increases, Insurance and fleet). Closed, it steps through the latest industry headlines (‹ ›, each a link); open, it is the Industry news list with the All / M&A / Earnings / SEC filings / Industry tabs, plus the next Rollins earnings date. "All · N new" counts headlines from the last 7 days.
 - Headlines that only match "Rollins" through sports (Ryan Rollins, NBA) are dropped from the list.
+
+## 2026-12-22 — One CAC % on Actuals
+
+- Per Isaac: the Actuals seasonal curve read CAC % 77.5% for 2026 while the CAC % card read 80.3%. The card uses each month's Marketing dashboard numbers (mklMonth: every QuickBooks marketing dollar, projected arrears bills and channels not in the plan included, ÷ Office Staff new revenue, renewals and upsells out); the table used the Media calendar's channel lines (QuickBooks spend of the plan's channels ÷ new revenue of every channel row).
+- The Actuals seasonal curve (every line) and the Media calendar's Marketing spend % and CAC % rows now use the card's basis, so all three agree. The Media calendar's channel rows and Total spend lines are unchanged (they stay QuickBooks by channel).

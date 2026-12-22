@@ -1158,14 +1158,15 @@ function mktgPlanView() {
       ...cgroup('New-revenue goal', null, null, [{ label: actMode ? 'goal' : '', vals: C.goal, both: true }, _rvA ? { label: 'Actual \u00b7 all channels', vals: _rvA, act: true, rev: true, cmp: C.goal } : null], { strong: true, band: true, blank: true, tip: 'Every Office Staff new sale, including channels with no spend, against the new-revenue goal' }),
       ...cgroup(actMode ? 'Marketing spend %' : 'Spend \u00f7 goal', null, null, [
         // (The Spend ÷ goal row on Projections is gone per Isaac, Dec 9. Actuals keeps Spend ÷ revenue.)
-        _spA && _rvA ? (() => { const S = _spA.reduce((a, v) => a + (v || 0), 0), Rv = _rvA.reduce((a, v) => a + (v || 0), 0);
-          return { label: '', vals: _spA.map((v, k) => v != null && _rvA[k] > 0 ? v / _rvA[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })() : null], { strong: true, band: true, blank: true, tip: 'Actual marketing spend (QuickBooks, media + fixed) \u00f7 actual new revenue, all channels' }),
+        _spA && _rvA ? (() => { const sp0 = Ds.map(D => D && D.hasSpend ? (D.spend || 0) : null), rv0 = Ds.map(D => D ? (D.cv || 0) : null);
+          const S = sp0.reduce((a, v) => a + (v || 0), 0), Rv = rv0.reduce((a, v) => a + (v || 0), 0);
+          return { label: '', vals: sp0.map((v, k) => v != null && rv0[k] > 0 ? v / rv0[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })() : null], { strong: true, band: true, blank: true, tip: 'Every QuickBooks marketing dollar \u00f7 Office Staff new revenue: the CAC % card\u2019s basis' }),
       // CAC % (per Isaac, Dec 21 2026: "CAC % row would be all in costs"): marketing spend plus wages and incentives (the
       // Spend tab, as the CAC % card counts them) \u00f7 the same actual new revenue.
-      ...(actMode && _spA && _rvA ? cgroup('CAC %', null, null, [(() => { const lab = Ds.map(D => D ? (D.labor || 0) : 0);
-          const S = _spA.reduce((a, v, k) => a + (v == null ? 0 : v + lab[k]), 0), Rv = _rvA.reduce((a, v) => a + (v || 0), 0);
-          return { label: '', vals: _spA.map((v, k) => v != null && _rvA[k] > 0 ? (v + lab[k]) / _rvA[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })()],
-        { strong: true, band: true, blank: true, tip: 'All-in: actual marketing spend + wages and incentives \u00f7 actual new revenue, all channels' }) : [])].flat();
+      ...(actMode && _spA && _rvA ? cgroup('CAC %', null, null, [(() => { const lab = Ds.map(D => D ? (D.labor || 0) : 0), sp0 = Ds.map(D => D && D.hasSpend ? (D.spend || 0) : null), rv0 = Ds.map(D => D ? (D.cv || 0) : null);
+          const S = sp0.reduce((a, v, k) => a + (v == null ? 0 : v + lab[k]), 0), Rv = rv0.reduce((a, v) => a + (v || 0), 0);
+          return { label: '', vals: sp0.map((v, k) => v != null && rv0[k] > 0 ? (v + lab[k]) / rv0[k] : null), act: true, f: (v) => pct(v, 1), total: Rv > 0 && S > 0 ? S / Rv : null }; })()],
+        { strong: true, band: true, blank: true, tip: 'All-in: every QuickBooks marketing dollar + wages and incentives \u00f7 Office Staff new revenue, the CAC % card\u2019s basis' }) : [])].flat();
   // The Media calendar has no Cost column (per Isaac, Dec 9: "get rid of the cost column. Move that to the what the
   // spend buys table so it cleans up the media plan table a bit but then we can still use it"). Its rows are built
   // four columns wide like the other tables, then the fourth is taken out; the three left share the same total width,
@@ -1375,15 +1376,18 @@ function mktgPlanView() {
   const crvShare = (vals) => { const t = vals.reduce((a, v) => a + (v || 0), 0); return vals.map(v => v != null && t > 0 ? v / t : null); };
   const curveActCard = actMode && !PHP ? (() => {
     if (!started) return el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', year + ' has not started, so there are no actuals yet', crvRight(), null));
-    const rv = _rvA || MON.map(() => null), sp = _spA || MON.map(() => null);
+    // One basis with the CAC % card above the Media calendar (per Isaac, Dec 22 2026: "shouldn't these CAC % ... and the CAC %
+    // card be the same?"): each month's mklMonth, the Marketing dashboard's numbers. Spend = every QuickBooks marketing dollar
+    // for the month (channels not in the plan and projected arrears bills included); revenue = Office Staff new revenue.
+    const rv = Ds.map(D => D ? (D.cv || 0) : null), sp = Ds.map(D => D && D.hasSpend ? (D.spend || 0) : null);
     const wg = Ds.map(D => D ? (D.wages || 0) : null), ic = Ds.map(D => D ? (D.incentives || 0) : null);
     const all = MON.map((_, k) => sp[k] == null && Ds[k] == null ? null : (sp[k] || 0) + (wg[k] || 0) + (ic[k] || 0));
     const yRv = rv.reduce((t, v) => t + (v || 0), 0), yAll = all.reduce((t, v) => t + (v || 0), 0);
     return el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', '', crvRight(),
       cTable([th('Line'), th(String(year), true)], dropCols([
         ...cgroup('Share of the year', null, null, [{ label: '', vals: crvShare(rv), f: (v) => pct(v, 1), total: yRv > 0 ? 1 : null, act: true }], { blank: true, tip: 'Each month\u2019s actual new revenue \u00f7 the year\u2019s so far' }),
-        ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(rv), f: (v) => pct(v, 1), total: yRv > 0 ? 1 : null, act: true } : { label: '', vals: rv, act: true, rev: true }], { blank: true, tip: 'FieldRoutes new revenue, every channel' }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-        ...cgroup('Marketing spend', null, null, [crvLine(sp, rv, { act: true })], { blank: true, tip: 'QuickBooks marketing spend, media + fixed' }),
+        ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(rv), f: (v) => pct(v, 1), total: yRv > 0 ? 1 : null, act: true } : { label: '', vals: rv, act: true, rev: true }], { blank: true, tip: 'FieldRoutes new revenue (Office Staff new sales, renewals and upsells out), the CAC % card\u2019s revenue' }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
+        ...cgroup('Marketing spend', null, null, [crvLine(sp, rv, { act: true })], { blank: true, tip: 'Every QuickBooks marketing dollar for the month, the CAC % card\u2019s spend' }),
         ...(canEdit ? [
           ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
           ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
