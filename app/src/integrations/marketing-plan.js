@@ -127,9 +127,9 @@ function mkpSavePlan(year, P) {
   try { if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); } catch (e) { /* syncs on the next save */ }
 }
 // The whole calendar from the levers. Every array is Jan–Dec.
-function mkpCalc(P, B, L, K) {
+function mkpCalc(P, B, L, K, LM) {
   if (!P) return null;
-  B = B || null; L = L || null; K = K || null; if (mkpCalc._m && mkpCalc._m.P === P && mkpCalc._m.B === B && mkpCalc._m.L === L && mkpCalc._m.K === K) return mkpCalc._m.v;
+  B = B || null; L = L || null; K = K || null; LM = LM || null; if (mkpCalc._m && mkpCalc._m.P === P && mkpCalc._m.B === B && mkpCalc._m.L === L && mkpCalc._m.K === K && mkpCalc._m.LM === LM) return mkpCalc._m.v;
   const n = (v) => Number(v) || 0, M = Array.from({ length: 12 }, (_, i) => i);
   // A curve within 0.2 points of 100% is read as 100% (per Isaac, Dec 14 2026: a $6M goal showed $5,997,180 because the
   // twelve shares, kept to a tenth of a point, added to 99.95%). Further off than that it is left as typed and the
@@ -213,7 +213,22 @@ function mkpCalc(P, B, L, K) {
   const multOf = (ch, yr) => B && ch && B[ch] > 0 && yr > 0 ? yr / B[ch] : null;
   const riseOf = (mult) => creep > 0 && mult > 1 ? Math.pow(1 + creep, Math.log2(mult)) : 1;
   rows.forEach(r => { r.mult = multOf(r.ch, chYear[r.ch]); r.cplEff = r.per === 'lead' ? r.cpl * riseOf(r.mult) : r.cpl; });
-  const lsaMult = multOf(MKP_LSA_CH, lsaYear), lsaCplEff = lsaCpl * riseOf(lsaMult);
+  const lsaMult = multOf(MKP_LSA_CH, lsaYear);
+  // Cost per lead MONTH BY MONTH (per Isaac, Dec 22 2026: "turn this into a month over month table ... i can input the cost per
+  // lead for these channels, default to using historical month over month data"). Each month of a channel reads, in order:
+  // the cost typed for that month (mix[].cplm[i], lsaCplm[i]); the cost typed for the whole year (mix[].cpl, lsaCpl); that
+  // calendar month's actual cost per lead in the history window (LM, QuickBooks spend ÷ Pest AI leads, per-lead channels);
+  // the history window's average (L). src says which. The cost rise applies on top, as before.
+  const _cm = (typed, yearTyped, ch, per, avg, mult) => M.map(i => { const t = typed && typed[i] > 0 ? typed[i] : 0, h = per === 'lead' && LM && ch && LM[ch] && LM[ch][i] > 0 ? Number(LM[ch][i]) : 0;
+    const c = t > 0 ? t : yearTyped > 0 ? yearTyped : h > 0 ? h : avg; return { c, src: t > 0 ? 'month' : yearTyped > 0 ? 'year' : h > 0 ? 'hist' : avg > 0 ? 'avg' : '', eff: per === 'lead' ? c * riseOf(mult) : c }; });
+  rows.forEach((r, j) => { const R = (P.mix || [])[j] || {}, yT = n(R.cpl); const cm = _cm(d12(R.cplm), yT, r.ch, r.per, yT > 0 || r.per !== 'lead' ? 0 : autoOf(r.ch), r.mult);
+    r.cplM = cm.map(x => x.c); r.cplSrc = cm.map(x => x.src); r.cplEffM = cm.map(x => x.eff); });
+  const _lsaCm = _cm(d12(P.lsaCplm), lsaTyped, MKP_LSA_CH, 'lead', lsaTyped > 0 ? 0 : autoOf(MKP_LSA_CH), lsaMult);
+  const lsaCplM = _lsaCm.map(x => x.c), lsaCplSrc = _lsaCm.map(x => x.src), lsaCplEffM = _lsaCm.map(x => x.eff);
+  // The year's cost per lead the rest of the page shows = the year's spend ÷ the year's leads at the monthly costs.
+  const _yEff = (m, eff, fallback) => { let sp = 0, ld = 0; M.forEach(i => { if (eff[i] > 0) { sp += m[i]; ld += m[i] / eff[i]; } }); return ld > 0 ? sp / ld : fallback; };
+  rows.forEach(r => { if (r.per === 'lead') r.cplEff = _yEff(r.m, r.cplEffM, r.cplEff); if (!(r.cpl > 0) && r.cplM.some(v => v > 0)) { r.cpl = r.cplEff; r.cplAuto = true; } });
+  const lsaCplEff = _yEff(lsa, lsaCplEffM, lsaCpl * riseOf(lsaMult));
   // Lead-to-service rate by channel (per Isaac, Dec 9): a channel reads at its own actual rate (K, by app channel:
   // new sales ÷ leads) where there is one, and at the plan's blended rate otherwise. A $30 lead that closes at 8% costs
   // more a sale than a $60 lead that closes at 20%, so the ROAS and the sales a channel buys follow its own rate.
@@ -221,18 +236,18 @@ function mkpCalc(P, B, L, K) {
   // A rate typed for a channel wins over both (per Isaac, Dec 10 2026, What the spend buys: mix[].cr, lsaCr, as fractions).
   rows.forEach((r, j) => { const t = n(((P.mix || [])[j] || {}).cr); r.closeTyped = t > 0; r.close = t > 0 ? t : closeOf(r.ch); r.closeAuto = !(t > 0) && !!(K && r.ch && K[r.ch] > 0); });
   const lsaCrT = n(P.lsaCr), lsaCloseTyped = lsaCrT > 0, lsaClose = lsaCloseTyped ? lsaCrT : closeOf(MKP_LSA_CH), lsaCloseAuto = !lsaCloseTyped && !!(K && K[MKP_LSA_CH] > 0);
-  const buys = M.map(i => (lsaCplEff > 0 ? lsa[i] / lsaCplEff : 0) + rows.reduce((a, r) => a + (r.cplEff > 0 && r.per === 'lead' ? r.m[i] / r.cplEff : 0), 0));
+  const buys = M.map(i => (lsaCplEffM[i] > 0 ? lsa[i] / lsaCplEffM[i] : 0) + rows.reduce((a, r) => a + (r.cplEffM[i] > 0 && r.per === 'lead' ? r.m[i] / r.cplEffM[i] : 0), 0));
   // Projected revenue from the cost typed (per Isaac, Dec 4 — one lever for diminishing returns, not two): a channel
   // with a cost buys leads (spend ÷ cost, after any cost rise) × the lead-to-service rate × the contract value, or for
   // a per-job channel jobs × the contract value. Its ROAS is then an output (revenue ÷ spend) and falls as the cost
   // rises. null = no cost typed: the page falls back to spend × the ROAS benchmark for that channel.
-  const revFrom = (m, cost, per, cl) => cost > 0 ? m.map(v => v / cost * (per === 'job' ? 1 : cl) * n(P.acv)) : null;
+  const revFrom = (m, cost, per, cl) => cost.some(c => c > 0) ? m.map((v, i) => cost[i] > 0 ? v / cost[i] * (per === 'job' ? 1 : cl) * n(P.acv) : 0) : null;
   const roasFrom = (rev, m) => { if (!rev) return null; const sp = m.reduce((a, b) => a + b, 0); return sp > 0 ? rev.reduce((a, b) => a + b, 0) / sp : null; };
-  rows.forEach(r => { r.rev = revFrom(r.m, r.cplEff, r.per, r.close); r.roasOut = roasFrom(r.rev, r.m); });
-  const lsaRev = revFrom(lsa, lsaCplEff, 'lead', lsaClose), lsaRoas = roasFrom(lsaRev, lsa);
-  const jobs = M.map(i => rows.reduce((a, r) => a + (r.cpl > 0 && r.per === 'job' ? r.m[i] / r.cpl : 0), 0));
-  const buysSales = M.map(i => (lsaCplEff > 0 ? lsa[i] / lsaCplEff * lsaClose : 0) + rows.reduce((a, r) => a + (r.cplEff > 0 && r.per === 'lead' ? r.m[i] / r.cplEff * r.close : 0), 0) + jobs[i]);
-  const noCpl = [...(lsaCpl > 0 ? [] : ['Google Local Services']), ...rows.filter(r => !(r.cpl > 0) && r.s > 0).map(r => r.n)];
+  rows.forEach(r => { r.rev = revFrom(r.m, r.cplEffM, r.per, r.close); r.roasOut = roasFrom(r.rev, r.m); r.leadsM = M.map(i => r.per === 'lead' && r.cplEffM[i] > 0 ? r.m[i] / r.cplEffM[i] : 0); });
+  const lsaRev = revFrom(lsa, lsaCplEffM, 'lead', lsaClose), lsaRoas = roasFrom(lsaRev, lsa), lsaLeadsM = M.map(i => lsaCplEffM[i] > 0 ? lsa[i] / lsaCplEffM[i] : 0);
+  const jobs = M.map(i => rows.reduce((a, r) => a + (r.cplM[i] > 0 && r.per === 'job' ? r.m[i] / r.cplM[i] : 0), 0));
+  const buysSales = M.map(i => (lsaCplEffM[i] > 0 ? lsa[i] / lsaCplEffM[i] * lsaClose : 0) + rows.reduce((a, r) => a + (r.cplEffM[i] > 0 && r.per === 'lead' ? r.m[i] / r.cplEffM[i] * r.close : 0), 0) + jobs[i]);
+  const noCpl = [...(lsaCplM.some(v => v > 0) ? [] : ['Google Local Services']), ...rows.filter(r => !r.cplM.some(v => v > 0) && r.s > 0).map(r => r.n)];
   // Wages and incentives (per Isaac, Dec 1 — projected beside the media, as their own table, outside the marketing
   // ratio). Everything is typed: reps by month × pay per rep a month, plus an optional percent of the month's new-revenue
   // goal, and incentives by month. Nothing here is a pay rule; it is a projection to set the actuals against.
@@ -243,9 +258,9 @@ function mkpCalc(P, B, L, K) {
   const incTyped = M.map(i => { const x = (LB.inc || [])[i]; return x == null || x === '' ? null : n(x); });
   const incP = M.map(i => incTyped[i] != null ? incTyped[i] : goal[i] * incPct / 100);
   const wagesP = M.map(i => reps[i] * n(LB.wage) + goal[i] * comm / 100), laborP = M.map(i => wagesP[i] + incP[i]);
-  const v = { lsaClose, lsaCloseAuto, lsaCloseTyped, lsaCplAuto, lsaRev, lsaRoas, creep, lsaCplEff, lsaMult, offices, offLeft, offRestM, phW, dem, lsaPct, lsaBm, lsaS, lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media, mediaM, curve, curveSum, lsa, lsaYear, nb, lsaP, lsaD, wM, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+  const v = { lsaCplM, lsaCplSrc, lsaCplEffM, lsaLeadsM, lsaClose, lsaCloseAuto, lsaCloseTyped, lsaCplAuto, lsaRev, lsaRoas, creep, lsaCplEff, lsaMult, offices, offLeft, offRestM, phW, dem, lsaPct, lsaBm, lsaS, lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media, mediaM, curve, curveSum, lsa, lsaYear, nb, lsaP, lsaD, wM, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
-  mkpCalc._m = { P, B, L, K, v }; return v;
+  mkpCalc._m = { P, B, L, K, LM, v }; return v;
 }
 // Restate a plan on the one base: every line becomes a percent of the whole marketing budget, with EXACTLY the dollars
 // it has today in every month. A line whose months already sit on the media curve keeps no typed months; one that does
@@ -362,19 +377,21 @@ function mkpHist(year, now) {
   now = now || new Date(); const pad = (x) => String(x).padStart(2, '0');
   const cur = now.getFullYear() + '-' + pad(now.getMonth() + 1), jan = Number(year) + '-01', end = cur < jan ? cur : jan;
   const yms = []; { let y = Number(end.slice(0, 4)), m = Number(end.slice(5, 7)); for (let k = 0; k < 12; k++) { m--; if (m < 1) { m = 12; y--; } yms.unshift(y + '-' + pad(m)); } }
-  const sp = {}, ld = {}, sl = {}, cv = {}, spB = {}, ldB = {}; let nSpend = 0, nAny = 0;
+  const sp = {}, ld = {}, sl = {}, cv = {}, spB = {}, ldB = {}, cplM = {}; let nSpend = 0, nAny = 0;
   for (const ym of yms) { let D = null; try { D = mklMonth(ym); } catch (e) { D = null; } if (!D || !D.ch) continue; nAny++; if (D.hasSpend) nSpend++;
     for (const k in D.ch) { const c = D.ch[k]; sl[k] = (sl[k] || 0) + (c.s || 0); cv[k] = (cv[k] || 0) + (c.cv || 0);
       if (D.hasSpend) sp[k] = (sp[k] || 0) + (c.spend || 0); if (D.hasLeads) ld[k] = (ld[k] || 0) + (c.leads || 0);
-      if (D.hasSpend && D.hasLeads) { spB[k] = (spB[k] || 0) + (c.spend || 0); ldB[k] = (ldB[k] || 0) + (c.leads || 0); } } }
+      if (D.hasSpend && D.hasLeads) { spB[k] = (spB[k] || 0) + (c.spend || 0); ldB[k] = (ldB[k] || 0) + (c.leads || 0);
+        // that calendar month's own cost per lead (the Cost per lead table's default for the month, per Isaac, Dec 22 2026)
+        if ((c.spend || 0) >= 1 && c.leads > 0) (cplM[k] || (cplM[k] = Array(12).fill(null)))[Number(ym.slice(5, 7)) - 1] = c.spend / c.leads; } } }
   if (!nAny) return null;
   const cpl = {}, close = {}; let rev = 0, sales = 0; const names = [];
   for (const k in spB) if (spB[k] > 0 && ldB[k] > 0) cpl[k] = spB[k] / ldB[k];
   for (const k in ld) if (ld[k] >= MKP_HIST_MIN_LEADS && sl[k] > 0 && sl[k] / ld[k] <= MKP_HIST_MAX_CLOSE) close[k] = sl[k] / ld[k];
   if (nSpend) for (const k in cv) if (!((sp[k] || 0) >= 1) && cv[k] > 0) { rev += cv[k]; sales += sl[k] || 0; names.push(k); }
-  const key = [year, yms[0], yms[11], Object.keys(cpl).sort().map(k => k + ':' + cpl[k].toFixed(2)).join(','), Object.keys(close).sort().map(k => k + ':' + close[k].toFixed(4)).join(','), Math.round(rev), sales, nSpend].join('|');
+  const key = [year, yms[0], yms[11], JSON.stringify(cplM), Object.keys(cpl).sort().map(k => k + ':' + cpl[k].toFixed(2)).join(','), Object.keys(close).sort().map(k => k + ':' + close[k].toFixed(4)).join(','), Math.round(rev), sales, nSpend].join('|');
   if (mkpHist._m && mkpHist._m.key === key) return mkpHist._m.v;
-  const v = { from: yms[0], to: yms[11], cpl: Object.keys(cpl).length ? cpl : null, close: Object.keys(close).length ? close : null, org: nSpend ? { rev, sales, names: names.sort() } : null };
+  const v = { from: yms[0], to: yms[11], cplM: Object.keys(cplM).length ? cplM : null, cpl: Object.keys(cpl).length ? cpl : null, close: Object.keys(close).length ? close : null, org: nSpend ? { rev, sales, names: names.sort() } : null };
   mkpHist._m = { key, v }; return v;
 }
 // Actual cost per lead by channel over a chosen window (per Isaac, Dec 18 2026: spend ÷ leads from the Pest AI integration,
@@ -671,7 +688,7 @@ function mktgPlanView() {
   const _base = mkpSpendBase(year);   // last year's spend by channel: what "scaling" is measured against
   const _hist = mkpHist(year);   // the last 12 closed months: cost per lead and close rate by channel, and unpaid revenue
   const _histLbl = _hist ? (typeof reportingMonthLbl === 'function' ? reportingMonthLbl(_hist.from) + ' \u2013 ' + reportingMonthLbl(_hist.to) : _hist.from + ' to ' + _hist.to) : '';
-  const C = mkpCalc(P, _base, _hist && _hist.cpl, _hist && _hist.close);
+  const C = mkpCalc(P, _base, _hist && _hist.cpl, _hist && _hist.close, _hist && _hist.cplM);
   // How much more a lead costs across the plan at this goal than at last year's spend: each per-lead channel's rise,
   // weighted by its planned dollars. Null when no channel has a cost typed.
   const _scale = (() => { let sp = 0, ex = 0; const add = (m, cost, eff) => { const y = (m || []).reduce((a, b) => a + (b || 0), 0); if (!(cost > 0) || !(eff > 0) || !(y > 0)) return; sp += y; ex += y * (eff / cost); };
@@ -1466,9 +1483,9 @@ function mktgPlanView() {
           fmt.usd0(per === 'lead' && eff > 0 ? eff : cpl), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '4px' }, muted) }, per === 'job' ? '/ job' : auto ? '\u00b7 actual' : '/ lead'));
     const roasTxt = (r, cl, clAuto, per) => r == null || !isFinite(r) ? null : el('td', { class: 'px-2 py-1.5 text-left tabular-nums font-semibold', title: 'Revenue this channel should produce \u00f7 its spend, from its cost, the contract value and ' + (per === 'job' ? 'a sale per job' : 'a Lead → Serviced rate of ' + pct(cl, 1) + (clAuto ? ' (this channel\u2019s own, ' + _histLbl + ')' : ' (the plan\u2019s blended rate)')), style: Object.assign({ color: r >= roas ? '#5F6C5B' : '#A9441F' }, RULE) }, r.toFixed(2).replace(/0$/, '') + 'x');
     // One entry per plan line: leads (per-lead channels) or jobs (per-job channels) by month.
-    const ents = [{ n: 'Google Local Services', ch: MKP_LSA_CH, clT: C.lsaCloseTyped, crId: 'lsaCr', setCl: (x) => edit(n2 => { if (x > 0) n2.lsaCr = x / 100; else delete n2.lsaCr; }), box: () => cplBox('lsaCpl', C.lsaCplAuto ? 0 : C.lsaCpl, MKP_LSA_CH, (x) => edit(n => { n.lsaCpl = x; }), 'lead', null, C.lsaCplAuto ? C.lsaCpl : 0), cpl: C.lsaCpl, eff: C.lsaCplEff, auto: C.lsaCplAuto, per: 'lead', m: C.lsa, roas: C.lsaRoas, cl: C.lsaClose, clA: C.lsaCloseAuto }]
-      .concat(C.rows.map((r, j) => ({ n: r.n, ch: r.ch, clT: r.closeTyped, crId: 'cr' + j, setCl: (x) => edit(n2 => { if (x > 0) n2.mix[j].cr = x / 100; else delete n2.mix[j].cr; }), box: () => cplBox('cpl' + j, r.cplAuto ? 0 : r.cpl, r.ch, (x) => edit(n2 => { n2.mix[j].cpl = x; }), r.per, (v) => edit(n2 => { n2.mix[j].per = v; }), r.cplAuto ? r.cpl : 0), cpl: r.cpl, eff: r.cplEff, auto: r.cplAuto, per: r.per, m: r.m, roas: r.roasOut, cl: r.close, clA: r.closeAuto })))
-      .map(e => { const c = e.per === 'lead' ? e.eff : e.cpl; return Object.assign(e, { q: c > 0 ? e.m.map(v => v / c) : null }); })
+    const ents = [{ n: 'Google Local Services', ch: MKP_LSA_CH, clT: C.lsaCloseTyped, crId: 'lsaCr', setCl: (x) => edit(n2 => { if (x > 0) n2.lsaCr = x / 100; else delete n2.lsaCr; }), box: () => cplBox('lsaCpl', C.lsaCplAuto ? 0 : C.lsaCpl, MKP_LSA_CH, (x) => edit(n => { n.lsaCpl = x; }), 'lead', null, C.lsaCplAuto ? C.lsaCpl : 0), cpl: C.lsaCpl, eff: C.lsaCplEff, auto: C.lsaCplAuto, per: 'lead', m: C.lsa, cm: C.lsaCplM, cs: C.lsaCplSrc, lm: C.lsaLeadsM, setM: (i, x) => edit(n2 => { const a = Array.isArray(n2.lsaCplm) && n2.lsaCplm.length === 12 ? n2.lsaCplm.slice() : Array(12).fill(null); a[i] = x > 0 ? x : null; n2.lsaCplm = a.some(v => v > 0) ? a : undefined; if (!n2.lsaCplm) delete n2.lsaCplm; }), roas: C.lsaRoas, cl: C.lsaClose, clA: C.lsaCloseAuto }]
+      .concat(C.rows.map((r, j) => ({ n: r.n, ch: r.ch, clT: r.closeTyped, crId: 'cr' + j, setCl: (x) => edit(n2 => { if (x > 0) n2.mix[j].cr = x / 100; else delete n2.mix[j].cr; }), box: () => cplBox('cpl' + j, r.cplAuto ? 0 : r.cpl, r.ch, (x) => edit(n2 => { n2.mix[j].cpl = x; }), r.per, (v) => edit(n2 => { n2.mix[j].per = v; }), r.cplAuto ? r.cpl : 0), cpl: r.cpl, eff: r.cplEff, auto: r.cplAuto, per: r.per, m: r.m, cm: r.cplM, cs: r.cplSrc, lm: r.leadsM, setM: (i, x) => edit(n2 => { const R2 = n2.mix[j], a = Array.isArray(R2.cplm) && R2.cplm.length === 12 ? R2.cplm.slice() : Array(12).fill(null); a[i] = x > 0 ? x : null; if (a.some(v => v > 0)) R2.cplm = a; else delete R2.cplm; }), roas: r.roasOut, cl: r.close, clA: r.closeAuto })))
+      .map(e => { const cm = e.cm || [], ok = cm.some(c => c > 0); return Object.assign(e, { q: ok ? e.m.map((v, i) => e.per === 'lead' ? (e.lm ? e.lm[i] : 0) : cm[i] > 0 ? v / cm[i] : 0) : null }); })
       .filter(e => sum(e.m) > 0 || canEdit).sort((a, b) => (b.q ? sum(b.q) : -1) - (a.q ? sum(a.q) : -1));
     // By month, a channel's row counts leads, jobs or new revenue (per Isaac, Dec 10 2026, from the mockup's switch).
     const bMetric = ['leads', 'jobs', 'rev'].includes(state._mkpBuysMetric) ? state._mkpBuysMetric : 'leads';
@@ -1555,23 +1572,38 @@ function mktgPlanView() {
       const _pa = new Map(L2.map(x => [x, actOf(x)]));
       return block('Cost per lead \u00b7 ' + year, '', null, el('div', { 'data-mkp-phbuys': '1', style: { padding: '4px 16px 12px' } }, el('div', { style: { padding: '6px 0 2px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' } }, perSel, el('span', { class: 'text-[10px]', style: muted }, covNote)), ...L2.map(x => el('div', { 'data-mkp-pbrow': x.n, style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 0', borderTop: '1px solid var(--border)' } },
         el('span', { style: { minWidth: '0' } }, el('span', { class: 'font-bold', style: { fontSize: '13px' } }, x.n), (() => { const a = _pa.get(x); return a && !a.shared && x.per !== 'job' && a.cpl != null ? el('div', { class: 'text-[10px] tabular-nums', style: muted }, 'Actual ' + usd(a.cpl) + ' / lead \u00b7 ' + int(a.leads) + ' leads') : null; })()), canEdit ? x.box() : costTxt(x.cpl, x.eff, x.auto, x.per))))); }
-    const _acts = new Map(list.map(x => [x, actOf(x)]));   // in the plan's order, so a channel shared by two plan lines carries the actuals on its first
-    const _badTxt = (a) => { if (!a || !a.bad || !a.bad.length) return ''; const nl = a.bad.filter(t => /nolead$/.test(t)).map(t => _ymL(t.slice(0, 7))), ns = a.bad.filter(t => /nospend$/.test(t)).map(t => _ymL(t.slice(0, 7))); return (nl.length ? 'Spend but no leads: ' + nl.join(', ') + '. ' : '') + (ns.length ? 'Leads but no spend: ' + ns.join(', ') + '.' : ''); };
-    const cplRows = list.map(x => { const a = _acts.get(x), per = x.per; const amb = a && a.bad && a.bad.length;
-      return el('tr', { class: 'border-t', 'data-mkp-brow': x.n, style: { borderColor: 'var(--border)' } },
-      el('td', { class: 'px-3 py-2 font-semibold whitespace-nowrap' }, x.n, amb ? el('span', { title: _badTxt(a), 'data-mkp-cplgap': '1', style: { marginLeft: '6px', color: '#A9441F', fontWeight: '700', cursor: 'help' } }, '!') : null),
-      btd(canEdit ? x.box() : costTxt(x.cpl, x.eff, x.auto, x.per)), btd(x.leads != null ? int(x.leads) : '\u2014'),
-      btd(!a ? '\u2014' : a.shared ? el('span', { title: 'Shared with the line above: the channel\u2019s actuals are shown there', style: muted }, 'with line above') : a.spend > 0 ? usd(a.spend) : '\u2014'),
-      btd(!a || a.shared || per === 'job' ? '\u2014' : a.leads > 0 ? int(a.leads) : '\u2014'),
-      btd(!a || a.shared || per === 'job' ? '\u2014' : a.cpl != null ? el('span', { title: _badTxt(a) || 'Spend \u00f7 leads in the months that have both', style: { fontWeight: '700', color: x.eff > 0 ? (a.cpl <= x.eff * 1.005 ? '#5F6C5B' : a.cpl <= x.eff * 1.25 ? '#A9441F' : '#DC2626') : 'inherit' } }, usd(a.cpl)) : '\u2014')); });
-    const cplFoot = el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } }, el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'All channels'), btd(leadsT > 0 ? usd(leadSpend / leadsT) : '\u2014', { fontWeight: '800' }), btd(int(leadsT), { fontWeight: '800' }),
-      ...(() => { let sp = 0, spB = 0, ld = 0; for (const x of list) { const a = _acts.get(x); if (!a || a.shared) continue; sp += a.spend || 0; if (x.per === 'lead') { spB += a.spB || 0; ld += a.ldB || 0; } }
-        return [btd(sp > 0 ? usd(sp) : '\u2014', { fontWeight: '800' }), btd(ld > 0 ? int(ld) : '\u2014', { fontWeight: '800' }), btd(spB > 0 && ld > 0 ? usd(spB / ld) : '\u2014', { fontWeight: '800' })]; })());
+    // Month by month (per Isaac, Dec 22 2026: "turn this into a month over month table just like we have up above and i can
+    // input the cost per lead for these channels. Default to using historical month over month data ... include all the same
+    // channels i have selected from the media calendar table"). One row per Media calendar line, in its order. A month's box is
+    // empty until a cost is typed for that month; its grey figure is what the month uses: the year's typed cost, else that
+    // calendar month's actual cost per lead from the history window (shaded), else the window's average.
+    const _ord = (e) => e.crId === 'lsaCr' ? -1 : Number(String(e.crId).slice(2));
+    const grid = ents.slice().sort((a, b) => _ord(a) - _ord(b));
+    const SRC = { month: 'typed for this month', year: 'the cost typed for the year', hist: 'this month\u2019s actual cost per lead, ' + _histLbl, avg: 'the average actual cost per lead, ' + _histLbl, '': 'no cost' };
+    const mIn = (e, k) => { const src = (e.cs || [])[k] || '', v = (e.cm || [])[k] || 0, typed = src === 'month', job = e.per === 'job';
+      const tip = MON[k] + ' \u00b7 ' + (v > 0 ? fmt.usd0(v) + (job ? ' a job' : ' a lead') + ' (' + SRC[src] + ')' : 'no cost') + (typed ? '. Clear it to go back to the default.' : '. Type a cost to use yours for this month.');
+      if (!canEdit) return el('span', { class: 'tabular-nums', title: tip, style: typed ? { fontWeight: '700' } : muted }, v > 0 ? fmt.usd0(v) : '\u2014');
+      const box = el('input', { type: 'text', inputmode: 'decimal', value: typed ? fmt.usd0(v) : '', placeholder: v > 0 ? fmt.usd0(v) : '\u2014', 'data-mp': 'cplm_' + e.crId + '_' + k, 'data-mkp-cplsrc': src, title: tip,
+        class: 'rounded-md border px-1.5 py-1 text-[11px] tabular-nums text-left', style: { width: '58px', borderColor: typed ? 'var(--text)' : 'var(--border)', background: src === 'hist' ? 'var(--card-2)' : 'var(--card)', color: 'var(--text)', fontWeight: typed ? '700' : '400' },
+        onchange: (ev) => e.setM(k, num(ev.target.value)), onkeydown: (ev) => { if (ev.key === 'Enter') ev.target.blur(); } });
+      return box; };
+    const gth = (t, tip, left) => el('th', { class: 'px-2 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: tip || '', style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)' }, left ? { position: 'sticky', left: 0, zIndex: 2 } : {}) }, t);
+    const gtd = (kids, st) => el('td', { class: 'px-1.5 py-1 tabular-nums whitespace-nowrap text-left', style: Object.assign({}, RULE, st || {}) }, ...[].concat(kids));
+    const yLeads = (e) => e.q ? sum(e.q) : null;
+    const gRows = grid.map(e => el('tr', { class: 'border-t', 'data-mkp-brow': e.n, style: { borderColor: 'var(--border)' } },
+      el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)' } }, e.n, e.per === 'job' ? el('span', { class: 'text-[10px] font-normal', style: Object.assign({ marginLeft: '6px' }, muted) }, 'per job') : null),
+      gtd(canEdit ? e.box() : costTxt(e.cpl, e.eff, e.auto, e.per)),
+      ...MON.map((_, k) => gtd(mIn(e, k))),
+      gtd(yLeads(e) != null ? int(yLeads(e)) + (e.per === 'job' ? ' jobs' : '') : '\u2014', { fontWeight: '700' })));
+    const leadM = MON.map((_, k) => grid.reduce((t, e) => t + (e.per === 'lead' && e.q ? e.q[k] || 0 : 0), 0));
+    const spM = MON.map((_, k) => grid.reduce((t, e) => t + (e.per === 'lead' && e.q && e.q[k] > 0 ? e.m[k] || 0 : 0), 0));
+    const foot = (label, vals, f, total) => el('tr', { style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } }, el('td', { class: 'px-3 py-2 font-black whitespace-nowrap', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card-2)' } }, label), gtd(''), ...vals.map(v => gtd(f(v), { fontWeight: '800' })), gtd(f(total), { fontWeight: '800' }));
     const noCost = C.noCpl.length ? el('div', { class: 'px-4 py-2 text-[10px]', style: { color: '#A9441F', borderTop: '1px solid var(--border)' } }, 'Not counted, no cost: ' + C.noCpl.join(', ')) : null;
-    return block('Cost per lead · ' + year, '', right, el('div', { 'data-mkp-buyschain': '1' },
-      el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-        el('thead', {}, el('tr', {}, bth('Channel'), bth('Cost / lead', 'The plan\u2019s cost per lead (or per job, for channels paid per job). Blank uses the last 12 closed months of actual spend ÷ Pest AI leads; type a cost to override'), bth('Leads', 'Plan: budget ÷ cost per lead'), bth('Actual spend', 'QuickBooks spend on the channel in the window picked above'), bth('Actual leads', 'Pest AI leads for the channel in the window (months with leads loaded)'), bth('Actual cost / lead', 'Spend ÷ leads, using only the months that have both. Green = at or under the cost / lead above, amber = up to 25% over, red = more. ! next to a channel = a month with spend but no leads, or leads but no spend (hover for the months)'))),
-        el('tbody', {}, ...cplRows, cplFoot))), noCost)); })();
+    const note = el('span', { class: 'text-[11px] font-normal', style: { color: 'var(--text-muted)' } }, 'Empty month = the year\u2019s cost, else that month\u2019s actual (shaded, ' + (_histLbl || 'no history loaded') + '), else the average. Type a month to use yours.');
+    return block('Cost per lead \u00b7 ' + year, '', note, el('div', { 'data-mkp-buyschain': '1', 'data-mkp-cplgrid': '1' },
+      el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '1100px' } },
+        el('thead', {}, el('tr', {}, gth('Channel', '', true), gth('Year', 'A cost typed here is used for every month with no cost of its own. Empty = each month\u2019s actual cost per lead'), ...MON.map(m => gth(m)), gth('Leads', 'Plan leads for the year: each month\u2019s spend \u00f7 that month\u2019s cost'))),
+        el('tbody', {}, ...gRows, foot('Leads bought', leadM, int, sum(leadM)), foot('Blended cost / lead', MON.map((_, k) => leadM[k] > 0 ? spM[k] / leadM[k] : null), (v) => v == null ? '\u2014' : usd(v), sum(leadM) > 0 ? sum(spM) / sum(leadM) : null)))), noCost)); })();
   // 4 · Wages & incentives (per Isaac, Dec 1). Admins only: it carries pay.
   let _mkpRepsCard = null, _mkpWagesCard = null;   // set by laborCard on Projections: Wages and Reps needed are cards of their own
   const laborCard = canEdit ? (() => {
