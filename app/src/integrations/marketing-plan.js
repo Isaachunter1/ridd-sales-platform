@@ -1948,7 +1948,7 @@ function mktgPlanView() {
     if (h3) { h3.style.cursor = 'pointer'; h3.title = open ? 'Hide this table' : 'Show this table'; h3.onclick = tog; }
     if (!open) while (card.children.length > 1) card.removeChild(card.lastChild);
     return card; };
-  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), fold(offSplitCard, 'osplit', true), (C.offices.length ? fold(officeCard, 'off', false) : null) /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
+  const calendar = el('div', { class: 'flex flex-col gap-4', 'data-arrange-id': 'mkp-cal' }, ...[fold(spendCard, 'cal', true), /* Media by office removed for now (per Isaac, Dec 22 2026: "I don't need the visual"); offSplitCard is kept to put back */ (C.offices.length ? fold(officeCard, 'off', false) : null) /* the empty Offices prompt is hidden for now (per Isaac, Dec 9: "I'll come back to this in a bit"); a plan that has offices still shows its table */, fold(revenueCard, 'rev', true), fold(buysCard, 'buys', true), fold(_mkpWagesCard, 'wages', true), fold(laborCard, 'labor', true)].filter(Boolean));
   // ── Pulse (per Isaac, Dec 4): the ten-second read. Year to date: new revenue against the goal, marketing spend
   // against the plan, cost per job and acquisition cost against a guardrail typed here, then only what is off, worst
   // first. Cost per job = (marketing spend + wages + incentives) ÷ new sales; acquisition cost = the same dollars ÷ new

@@ -5238,3 +5238,7 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - Per Isaac: "marketing spend per sale rename to marketing CAC then also add wages per sale and then ... add that into the seasonal curve table instead." On Actuals the What the spend bought card is gone; the seasonal curve table gains New sales, Leads, Lead → Serviced, Marketing CAC (marketing spend ÷ new sales) and Wages per sale (wages ÷ new sales, admins only), on the same basis as the CAC % card (each month's Marketing dashboard numbers). They read the same in $ and %.
 - Per Isaac: "get rid of the acquisition cost / revenue row at the bottom of wages & incentives." Removed (CAC % is on the seasonal curve).
+
+## 2026-12-22 — Media by office card removed (for now)
+
+- Per Isaac: "just remove it for now, I don't need the visual." The Media by office card under the Media calendar is no longer shown. Office planning is unchanged: office dollars inside each channel's rows, and shares, demand index and flight weights on the Offices card. The card's code (offSplitCard) stays so it can be put back.
