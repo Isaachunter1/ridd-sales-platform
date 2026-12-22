@@ -986,6 +986,11 @@ function mktgPlanView() {
   const lsaTyped = !!(C.lsaD && C.lsaD.some(v => v != null)), lsaYrPct = C.budget > 0 ? C.lsaYear / C.budget * 100 : 0;
   const lsaLines = four(C.lsa, [MKP_LSA_CH], null, monthEd('lsad', C.lsaD, (n2, i, x) => { const d = Array.isArray(n2.lsaD) && n2.lsaD.length === 12 ? n2.lsaD.slice() : Array(12).fill(null); d[i] = x; n2.lsaD = d; })), lsaN = lsaLines.filter(Boolean).length;
   const lsaShareNode = perMonthBox('lsaP', C.lsa, (n2, d) => { n2.lsaD = d; });
+  // The year box types like every other channel's (per Isaac, Dec 22 2026: "google local services yearly amount is fixed and
+  // it shouldnt be it should be just like everything else"): the annual figure is spread over the months in the line's
+  // current shape (the goal's shape when empty), last month taking the rounding, saved as typed months.
+  if (lsaLines[0] && canEdit && !actMode) lsaLines[0].yearEdit = { id: 'lsay', fn: (x) => edit(n2 => { const X = Math.max(0, Number(x) || 0), base = sum(C.lsa) > 0 ? C.lsa : (C.goal || []).map(v => v || 0), S0 = sum(base);
+    const d = S0 > 0 ? base.map(v => Math.round(X * v / S0)) : Array(12).fill(Math.round(X / 12)); d[11] += X - sum(d); n2.lsaD = d; }) };
   const otherTip = otherKeys.length ? 'Channels with spend that the plan does not name: ' + otherKeys.join(', ') : '';
   const leftF = (v) => el('span', { style: { color: v < -0.5 ? '#DC2626' : v > 0.5 ? '#5F6C5B' : 'var(--text-muted)', fontWeight: '700' } }, usd(v));
   // P&L layout (per Isaac, Dec 1): FIXED COSTS on top (one line per agency fee, flat by month), VARIABLE COSTS · MEDIA

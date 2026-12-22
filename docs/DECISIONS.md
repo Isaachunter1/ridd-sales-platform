@@ -5300,3 +5300,6 @@ Per Isaac ("what is the difference between marketing spend at the top with seaso
 - Media calendar's top row (was "Projected marketing spend") is the BUDGET: new-revenue goal × the spend ÷ new revenue lever, fixed costs plus the media pool. Renamed "Marketing budget".
 - Seasonal-curve table's "Marketing spend" row (and its phone row) is what the Media calendar actually places on channels (fixed + every line). Renamed "Allocated marketing spend".
 - Over budget / Left to spend is still Marketing budget − Allocated. The "Projected marketing spend" tile (allocated vs the budget) and Actuals' QuickBooks "Marketing spend" keep their names. Labels only; no numbers change.
+
+## 2026-12-22 — Media calendar: Google Local Services year box is typeable
+Per Isaac: "google local services yearly amount is fixed and it shouldnt be it should be just like everything else". The LSA row's year cell was display-only while every channel's year box could be typed. It now takes a year amount the same way: spread over the months in LSA's current shape (the goal's shape when empty), last month takes the rounding, saved as typed months (lsaD).
