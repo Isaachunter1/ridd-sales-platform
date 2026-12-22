@@ -5246,3 +5246,8 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 ## 2026-12-22 — Media calendar totals: "Actual revenue · paid channels" removed
 
 - Per Isaac. The Totals block keeps Total spend (plan, actual, difference), the New-revenue goal with its actual (all channels), Marketing spend % and CAC %.
+
+## 2026-12-22 — Actuals seasonal curve reordered; ACV and CAC per sale; "Projected marketing spend"
+
+- Per Isaac ("re order these to make this table cleaner ... add ACV as well"): four labelled sections. What came in (Leads, New sales, Lead → Serviced); What it was worth (New revenue, ACV = new revenue ÷ new sales, Share of the year); What it cost (Marketing spend, Wages, Incentives, Total acquisition costs); How efficient (Marketing CAC, Wages per sale, CAC per sale = total acquisition costs ÷ new sales, the card's cost per job, CAC %). Same basis as the CAC % card.
+- Media calendar: the pinned "Month's budget" row is renamed "Projected marketing spend" (per Isaac). Same numbers.
