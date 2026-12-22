@@ -312,8 +312,9 @@ function reportingMarketWatch() {
 // "All" to open the list, and the Rollins (ROL) share price from /api/market-quote (the function Market Watch already used;
 // if the feed is down the chip is a link to the quote, never a made-up number). Nothing is computed here.
 function mkwNewsBar() {
-  const M = MARKET_WATCH, items = (M.plays || []).slice(0, 8);
-  if (!items.length) return null;
+  // Industry news only (per Isaac, Dec 21 2026: "get rid of those and just show industry news with those tabs"): the takeaway
+  // cards (Leads, Speed and price up front, ...) are gone from the bar; it now steps through the news headlines.
+  const M = MARKET_WATCH;
   const muted = { color: 'var(--text-muted)' };
   const host = el('div', { class: 'card overflow-hidden', 'data-mkw-bar': '1' });
   const q = () => state._mwQuote;
@@ -337,9 +338,12 @@ function mkwNewsBar() {
   // Industry news, refreshed daily (per Isaac, Dec 21 2026: "ANYTHING related to pest control space that is relevant. M&A deals,
   // quarterly earnings"): /api/market-news, headlines only, each linking to the article or filing. Filter by kind.
   const KIND = [['all', 'All'], ['m&a', 'M&A'], ['earnings', 'Earnings'], ['filing', 'SEC filings'], ['industry', 'Industry']];
+  // A "Rollins" headline that is not about the company (an NBA player shares the name) is left out.
+  const OFFTOPIC = /\b(nba|nfl|mlb|nhl|basketball|football|bucks|lakers|warriors|stephen curry|ryan rollins|jimmy rollins)\b/i;
+  const newsAll = () => { const N = state._mwNews; return N && Array.isArray(N.items) ? N.items.filter(x => x && x.t && !OFFTOPIC.test(x.t)) : []; };
   const newsBlock = () => { const N = state._mwNews; if (!N) return el('div', { style: Object.assign({ fontSize: '11px', padding: '10px 0' }, muted) }, 'Loading industry news\u2026');
     if (N.unavailable || !(N.items || []).length) return el('div', { style: Object.assign({ fontSize: '11px', padding: '10px 0' }, muted) }, 'Industry news is not available right now.');
-    const f = KIND.some(k => k[0] === state._mwNewsK) ? state._mwNewsK : 'all', list = N.items.filter(x => f === 'all' || x.k === f).slice(0, 25);
+    const f = KIND.some(k => k[0] === state._mwNewsK) ? state._mwNewsK : 'all', list = newsAll().filter(x => f === 'all' || x.k === f).slice(0, 25);
     const kc = { 'm&a': '#A9441F', earnings: '#1D5FB8', filing: '#566579', industry: 'var(--text-muted)' };
     return el('div', { 'data-mkw-news': '1', style: { paddingTop: '10px' } },
       el('div', { class: 'flex items-center flex-wrap', style: { gap: '6px 10px', marginBottom: '4px' } }, el('span', { class: 'font-bold', style: { fontSize: '12.5px' } }, 'Industry news'),
@@ -352,23 +356,22 @@ function mkwNewsBar() {
         x.src ? el('span', { class: 'text-[10px] shrink-0', style: muted }, x.src) : null)),
       list.length ? null : el('div', { style: Object.assign({ fontSize: '11px', padding: '8px 0' }, muted) }, 'Nothing in this group in the last 45 days.')); };
   const draw = () => {
-    const i = ((Number(state._mwBarIdx) || 0) % items.length + items.length) % items.length, it = items[i], open = !!state._mwBarOpen;
+    const news = newsAll(), open = !!state._mwBarOpen, n = news.length;
+    const n7 = news.filter(x => x.d && Date.now() - Date.parse(x.d + 'T00:00') <= 7 * 864e5).length;
+    const i = n ? ((Number(state._mwBarIdx) || 0) % n + n) % n : 0, it = n ? news[i] : null;
     const step = (d) => { state._mwBarIdx = i + d; draw(); };
     const btn = (t, f, tip) => el('button', { type: 'button', title: tip, class: 'shrink-0 rounded-lg font-bold', style: { background: 'var(--card-2)', color: 'var(--text)', height: '24px', minWidth: '24px', padding: '0 7px', fontSize: '11px' }, onclick: f }, t);
+    const head = open ? 'Pest-control M&A, earnings, SEC filings and industry headlines' : it ? [el('span', { class: 'font-normal', style: Object.assign({ marginRight: '8px' }, muted) }, dFmt(it.d)), el('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--text)' } }, it.t)]
+      : (state._mwNews ? 'Industry news is not available right now' : 'Loading industry news\u2026');
     const bar = el('div', { class: 'flex items-center gap-2.5', style: { height: '38px', padding: '0 12px' } },
       el('span', { class: 'shrink-0 font-black uppercase', style: { color: 'var(--accent)', fontSize: '10px', letterSpacing: '.12em' } }, 'Market'),
-      el('span', { class: 'min-w-0 flex-1 font-semibold', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '12.5px' }, title: it[1] }, open ? 'Public pest-control news \u00b7 paraphrased from filings and call transcripts' : [itemDate(it) ? el('span', { class: 'font-normal', style: { color: 'var(--text-muted)', marginRight: '8px' } }, new Date(itemDate(it) + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : null, it[0]]),
+      el('span', { class: 'min-w-0 flex-1 font-semibold', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '12.5px' }, title: it && !open ? it.t : '' }, ...[].concat(head)),
       chip(),
-      open ? null : btn('\u2039', () => step(-1), 'Previous'), open ? null : btn('\u203A', () => step(1), 'Next'),
-      el('button', { type: 'button', 'data-mkw-all': '1', class: 'shrink-0 font-bold underline', style: { color: 'var(--accent)', fontSize: '11px', textUnderlineOffset: '2px' }, onclick: () => { state._mwBarOpen = !open; draw(); }, title: 'Takeaways and industry news (headlines from the last 7 days counted)' }, open ? 'Hide' : 'All' + ((() => { const N = state._mwNews, wk = N && Array.isArray(N.items) ? N.items.filter(x => Date.now() - Date.parse(x.d + 'T00:00:00Z') <= 7 * 86400000).length : 0; return wk ? ' \u00b7 ' + wk + ' new' : ''; })())));
-    const panel = !open ? null : el('div', { style: { borderTop: '1px solid var(--border)', padding: '4px 12px 12px' } },
-      ...items.map(x => el('div', { style: { padding: '9px 0', borderBottom: '1px solid var(--border)' } }, el('div', { class: 'font-bold', style: { fontSize: '12.5px' } }, x[0]),
-        el('div', { style: Object.assign({ fontSize: '12px' }, muted) }, x[1]),
-        x[2] ? el('div', { style: { fontSize: '12px', marginTop: '2px' } }, el('b', {}, 'For RIDD: '), x[2]) : null, srcs(x))),
+      open || n < 2 ? null : btn('\u2039', () => step(-1), 'Previous'), open || n < 2 ? null : btn('\u203A', () => step(1), 'Next'),
+      el('button', { type: 'button', 'data-mkw-all': '1', class: 'shrink-0 font-bold underline', style: { color: 'var(--accent)', fontSize: '11px', textUnderlineOffset: '2px' }, onclick: () => { state._mwBarOpen = !open; draw(); }, title: 'Industry news, refreshed daily (new = the last 7 days)' }, open ? 'Hide' : 'All' + (n7 ? ' \u00b7 ' + n7 + ' new' : '')));
+    const panel = !open ? null : el('div', { style: { borderTop: '1px solid var(--border)', padding: '0 12px 12px' } },
       newsBlock(),
-      el('div', { class: 'flex justify-between gap-3 flex-wrap', style: Object.assign({ fontSize: '11px', paddingTop: '8px' }, muted) },
-        el('span', {}, 'Takeaways last updated ' + dFmt(M.asOf) + ' \u00b7 refreshed each quarter'),
-        M.nextEarnings ? el('span', {}, 'Next: Rollins ' + M.nextEarnings.label + ', ' + (M.nextEarnings.date || M.nextEarnings.expected.toLowerCase())) : null));
+      M.nextEarnings ? el('div', { style: Object.assign({ fontSize: '11px', paddingTop: '8px' }, muted) }, 'Next: Rollins ' + M.nextEarnings.label + ', ' + (M.nextEarnings.date || M.nextEarnings.expected.toLowerCase())) : null);
     host.replaceChildren(bar, ...(panel ? [panel] : []));
   };
   draw();
