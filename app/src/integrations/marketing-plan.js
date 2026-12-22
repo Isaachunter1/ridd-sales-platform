@@ -1102,7 +1102,7 @@ function mktgPlanView() {
   const _leftRows = _pin(cgroup(over ? 'Over budget' : 'Left to spend', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, band: true, tip: 'What the channels have not taken, month by month' }), false, true);
   const calRows = [
       // The month's whole marketing budget on top (per Isaac, Dec 10 2026): what there is to place before any line takes it.
-      ..._pin1(cgroup('Month\u2019s budget', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' })),
+      ..._pin1(cgroup('Projected marketing spend', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' })),
       ..._leftRows,
       sect('Fixed costs', ''),
       ...fixedRows, addFixed,
@@ -1384,28 +1384,34 @@ function mktgPlanView() {
     const all = MON.map((_, k) => sp[k] == null && Ds[k] == null ? null : (sp[k] || 0) + (wg[k] || 0) + (ic[k] || 0));
     const yRv = rv.reduce((t, v) => t + (v || 0), 0), yAll = all.reduce((t, v) => t + (v || 0), 0);
     return el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', '', crvRight(),
-      cTable([th('Line'), th(String(year), true)], dropCols([
-        ...cgroup('Share of the year', null, null, [{ label: '', vals: crvShare(rv), f: (v) => pct(v, 1), total: yRv > 0 ? 1 : null, act: true }], { blank: true, tip: 'Each month\u2019s actual new revenue \u00f7 the year\u2019s so far' }),
-        ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(rv), f: (v) => pct(v, 1), total: yRv > 0 ? 1 : null, act: true } : { label: '', vals: rv, act: true, rev: true }], { blank: true, tip: 'FieldRoutes new revenue (Office Staff new sales, renewals and upsells out), the CAC % card\u2019s revenue' }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-        ...cgroup('Marketing spend', null, null, [crvLine(sp, rv, { act: true })], { blank: true, tip: 'Every QuickBooks marketing dollar for the month, the CAC % card\u2019s spend' }),
-        ...(canEdit ? [
-          ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
-          ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
-          ...cgroup('Total acquisition costs', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
-          ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), f: (v) => pct(v, 1), total: yRv > 0 ? yAll / yRv : null, act: true }], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 actual new revenue' })] : []),
-        // What the spend bought, folded in here (per Isaac, Dec 22 2026: "bring that what the spend bought and just add that into
-        // the seasonal curve table instead"; "marketing spend per sale rename to marketing CAC then also add wages per sale").
-        // Counts and dollars per sale read the same in $ and %.
-        ...(() => { const sl = Ds.map(D => D ? (D.s || 0) : null), ld = Ds.map(D => D ? (D.leads || 0) : null);
-          const tS = sl.reduce((t, v) => t + (v || 0), 0), tL = ld.reduce((t, v) => t + (v || 0), 0), tSp = sp.reduce((t, v) => t + (v || 0), 0), tW = wg.reduce((t, v) => t + (v || 0), 0);
-          const per = (vals) => vals.map((v, k) => v != null && sl[k] > 0 ? v / sl[k] : null);
-          const r = cgroup('New sales', null, null, [{ label: '', vals: sl, f: int, total: tS, act: true }], { blank: true, tip: 'FieldRoutes new Office Staff sales with the initial pending or serviced' });
-          if (r[0]) r[0].style.borderTop = '2px solid var(--text)';
-          return [...r,
-            ...cgroup('Leads', null, null, [{ label: '', vals: ld, f: int, total: tL, act: true }], { blank: true, tip: 'Pest AI leads, every channel' }),
-            ...cgroup('Lead \u2192 Serviced', null, null, [{ label: '', vals: sl.map((v, k) => v != null && ld[k] > 0 ? v / ld[k] : null), f: (v) => pct(v, 1), total: tL > 0 ? tS / tL : null, act: true }], { blank: true, tip: 'New sales \u00f7 leads' }),
-            ...cgroup('Marketing CAC', null, null, [{ label: '', vals: per(sp), f: usd, total: tS > 0 && tSp > 0 ? tSp / tS : null, act: true }], { blank: true, tip: 'Marketing spend \u00f7 new sales' }),
-            ...(canEdit ? cgroup('Wages per sale', null, null, [{ label: '', vals: per(wg), f: usd, total: tS > 0 ? tW / tS : null, act: true }], { blank: true, tip: 'Wages \u00f7 new sales' }) : [])]; })()].filter(Boolean), [3, 1]), [260, 104], 1)));
+      // Ordered as four questions (per Isaac, Dec 22 2026: "re order these to make this table cleaner ... add ACV as well"):
+      // what came in, what it was worth, what it cost, how efficient. Counts, ACV and dollars per sale read the same in $ and %.
+      cTable([th('Line'), th(String(year), true)], dropCols((() => {
+        const sl = Ds.map(D => D ? (D.s || 0) : null), ld = Ds.map(D => D ? (D.leads || 0) : null);
+        const tS = sl.reduce((t, v) => t + (v || 0), 0), tL = ld.reduce((t, v) => t + (v || 0), 0), tSp = sp.reduce((t, v) => t + (v || 0), 0), tW = wg.reduce((t, v) => t + (v || 0), 0);
+        const per = (vals) => vals.map((v, k) => v != null && sl[k] > 0 ? v / sl[k] : null);
+        const A = (vals, f, total) => ({ label: '', vals, f, total, act: true });
+        return [
+          sect('What came in', ''),
+          ...cgroup('Leads', null, null, [A(ld, int, tL)], { blank: true, tip: 'Pest AI leads, every channel' }),
+          ...cgroup('New sales', null, null, [A(sl, int, tS)], { blank: true, tip: 'FieldRoutes new Office Staff sales with the initial pending or serviced' }),
+          ...cgroup('Lead \u2192 Serviced', null, null, [A(sl.map((v, k) => v != null && ld[k] > 0 ? v / ld[k] : null), (v) => pct(v, 1), tL > 0 ? tS / tL : null)], { blank: true, tip: 'New sales \u00f7 leads' }),
+          sect('What it was worth', ''),
+          ...cgroup('New revenue', null, null, [crvPct ? A(crvShare(rv), (v) => pct(v, 1), yRv > 0 ? 1 : null) : { label: '', vals: rv, act: true, rev: true }], { blank: true, tip: 'FieldRoutes new revenue (Office Staff new sales, renewals and upsells out), the CAC % card\u2019s revenue' }),
+          ...cgroup('ACV', null, null, [A(per(rv), usd, tS > 0 ? yRv / tS : null)], { blank: true, tip: 'New revenue \u00f7 new sales' }),
+          ...cgroup('Share of the year', null, null, [A(crvShare(rv), (v) => pct(v, 1), yRv > 0 ? 1 : null)], { blank: true, tip: 'Each month\u2019s new revenue \u00f7 the year\u2019s so far' }),
+          sect('What it cost', ''),
+          ...cgroup('Marketing spend', null, null, [crvLine(sp, rv, { act: true })], { blank: true, tip: 'Every QuickBooks marketing dollar for the month, the CAC % card\u2019s spend' }),
+          ...(canEdit ? [
+            ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
+            ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
+            ...cgroup('Total acquisition costs', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' })] : []),
+          sect('How efficient', ''),
+          ...cgroup('Marketing CAC', null, null, [A(per(sp), usd, tS > 0 && tSp > 0 ? tSp / tS : null)], { blank: true, tip: 'Marketing spend \u00f7 new sales' }),
+          ...(canEdit ? [
+            ...cgroup('Wages per sale', null, null, [A(per(wg), usd, tS > 0 ? tW / tS : null)], { blank: true, tip: 'Wages \u00f7 new sales' }),
+            ...cgroup('CAC per sale', null, null, [A(per(all), usd, tS > 0 && yAll > 0 ? yAll / tS : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new sales (the card\u2019s cost per job)' }),
+            ...cgroup('CAC %', null, null, [A(all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), (v) => pct(v, 1), yRv > 0 ? yAll / yRv : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new revenue' })] : [])].filter(Boolean); })(), [3, 1]), [260, 104], 1)));
   })() : null;
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
