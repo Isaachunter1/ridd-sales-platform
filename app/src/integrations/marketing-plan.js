@@ -1440,7 +1440,7 @@ function mktgPlanView() {
     tableOf(false, [th('Line')], [
       line('New sales (FieldRoutes)', _aS, int, { strong: true, total: _tS }),
       line('Leads (Pest AI)', _aL, int, { total: _tL }),
-      line('Close rate (sales \u00f7 leads)', _aS.map((v, i) => v != null && _aL[i] > 0 ? v / _aL[i] : null), (v) => pct(v, 1), { soft: true, total: _tL > 0 ? _tS / _tL : null }),
+      line('Lead \u2192 Serviced', _aS.map((v, i) => v != null && _aL[i] > 0 ? v / _aL[i] : null), (v) => pct(v, 1), { soft: true, total: _tL > 0 ? _tS / _tL : null }),
       line('Marketing spend per sale', _aSp.map((v, i) => v != null && _aS[i] > 0 ? v / _aS[i] : null), usd, { soft: true, total: _tS > 0 && _tSp > 0 ? _tSp / _tS : null })]))
   : (() => {
     // In the Media calendar's shape (per Isaac, Dec 9): one row per channel with the cost it is read at, the year's

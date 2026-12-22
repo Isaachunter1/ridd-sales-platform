@@ -5229,3 +5229,7 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 ## 2026-12-22 — Seasonal curve: "Total acquisition costs"
 
 - Per Isaac: "Change Total Spend back to Total Acquisition Costs." The seasonal curve's sum of marketing spend + wages + incentives is named Total acquisition costs again (Projections, Actuals and the phone card). The Media calendar's Total spend (fixed + variable marketing) keeps its name.
+
+## 2026-12-22 — What the spend bought (Actuals): "Lead → Serviced"
+
+- Per Isaac: the "Close rate (sales ÷ leads)" line is Lead → Serviced. Renamed; same math (new sales with the initial pending or serviced ÷ Pest AI leads), the app's Lead → Serviced everywhere else.
