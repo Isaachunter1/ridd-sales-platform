@@ -1149,7 +1149,7 @@ function mktgPlanView() {
   const _leftRows = _pin(cgroup(over ? 'Over budget' : 'Left to spend', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, band: true, tip: 'What the channels have not taken, month by month' }), false, true);
   const calRows = [
       // The month's whole marketing budget on top (per Isaac, Dec 10 2026): what there is to place before any line takes it.
-      ..._pin1(cgroup('Projected marketing spend', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' })),
+      ..._pin1(cgroup('Marketing budget', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, blank: true, tip: 'What there is to spend: the new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month (fixed costs plus the media pool). The channels below are what is allocated against it' })),
       ..._leftRows,
       sect('Fixed costs', ''),
       ...fixedRows, addFixed,
@@ -1464,7 +1464,7 @@ function mktgPlanView() {
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
-    phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
+    phRow('New revenue', usd(phPk(C.goal))), phRow('Allocated marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
     canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
     canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
@@ -1478,7 +1478,7 @@ function mktgPlanView() {
       // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
       // Not bold, and a heavy rule above it (per Isaac, Dec 14 2026): the curve dictates every line under it.
       ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(C.goal), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? 1 : null } : { label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-      ...cgroup('Marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
+      ...cgroup('Allocated marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'What the Media calendar places on channels: fixed costs plus every channel line. Compare with the Marketing budget row in the Media calendar' }),
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.

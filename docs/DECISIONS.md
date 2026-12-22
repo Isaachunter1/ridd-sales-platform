@@ -5294,3 +5294,9 @@ Per Isaac: "I have fixed amounts for each market im wanting to put in so i under
 - When any market is fixed, a line under the channel shows "Markets $X of the channel's $Y", over/under by how much and %, and two buttons: "Rebalance markets to $Y" (keeps each market's share of what was typed, turns the split into shares, clears the fixed dollars) and "Set channel to $X" (budget-based plans only; scales the channel's months to the markets' total, the difference comes out of Left over).
 - Old saved splits (`ox` shares) read the same as before.
 - "Office -6" (and any "Office -N") is no longer offered as a market. It's a phantom FieldRoutes office with a negative ID (2 subs, both Charleston-area customers), the same kind as Office -1 / -7 already stripped elsewhere.
+
+## 2026-12-22 — Media Plan: "Marketing budget" vs "Allocated marketing spend"
+Per Isaac ("what is the difference between marketing spend at the top with seasonal curve table, and then projected marketing spend? Should that be allocated marketing spend?"). The two rows were two different numbers under near-identical names:
+- Media calendar's top row (was "Projected marketing spend") is the BUDGET: new-revenue goal × the spend ÷ new revenue lever, fixed costs plus the media pool. Renamed "Marketing budget".
+- Seasonal-curve table's "Marketing spend" row (and its phone row) is what the Media calendar actually places on channels (fixed + every line). Renamed "Allocated marketing spend".
+- Over budget / Left to spend is still Marketing budget − Allocated. The "Projected marketing spend" tile (allocated vs the budget) and Actuals' QuickBooks "Marketing spend" keep their names. Labels only; no numbers change.
