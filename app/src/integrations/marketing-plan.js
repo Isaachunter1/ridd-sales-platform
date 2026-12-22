@@ -1392,7 +1392,20 @@ function mktgPlanView() {
           ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
           ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
           ...cgroup('Total acquisition costs', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
-          ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), f: (v) => pct(v, 1), total: yRv > 0 ? yAll / yRv : null, act: true }], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 actual new revenue' })] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
+          ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), f: (v) => pct(v, 1), total: yRv > 0 ? yAll / yRv : null, act: true }], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 actual new revenue' })] : []),
+        // What the spend bought, folded in here (per Isaac, Dec 22 2026: "bring that what the spend bought and just add that into
+        // the seasonal curve table instead"; "marketing spend per sale rename to marketing CAC then also add wages per sale").
+        // Counts and dollars per sale read the same in $ and %.
+        ...(() => { const sl = Ds.map(D => D ? (D.s || 0) : null), ld = Ds.map(D => D ? (D.leads || 0) : null);
+          const tS = sl.reduce((t, v) => t + (v || 0), 0), tL = ld.reduce((t, v) => t + (v || 0), 0), tSp = sp.reduce((t, v) => t + (v || 0), 0), tW = wg.reduce((t, v) => t + (v || 0), 0);
+          const per = (vals) => vals.map((v, k) => v != null && sl[k] > 0 ? v / sl[k] : null);
+          const r = cgroup('New sales', null, null, [{ label: '', vals: sl, f: int, total: tS, act: true }], { blank: true, tip: 'FieldRoutes new Office Staff sales with the initial pending or serviced' });
+          if (r[0]) r[0].style.borderTop = '2px solid var(--text)';
+          return [...r,
+            ...cgroup('Leads', null, null, [{ label: '', vals: ld, f: int, total: tL, act: true }], { blank: true, tip: 'Pest AI leads, every channel' }),
+            ...cgroup('Lead \u2192 Serviced', null, null, [{ label: '', vals: sl.map((v, k) => v != null && ld[k] > 0 ? v / ld[k] : null), f: (v) => pct(v, 1), total: tL > 0 ? tS / tL : null, act: true }], { blank: true, tip: 'New sales \u00f7 leads' }),
+            ...cgroup('Marketing CAC', null, null, [{ label: '', vals: per(sp), f: usd, total: tS > 0 && tSp > 0 ? tSp / tS : null, act: true }], { blank: true, tip: 'Marketing spend \u00f7 new sales' }),
+            ...(canEdit ? cgroup('Wages per sale', null, null, [{ label: '', vals: per(wg), f: usd, total: tS > 0 ? tW / tS : null, act: true }], { blank: true, tip: 'Wages \u00f7 new sales' }) : [])]; })()].filter(Boolean), [3, 1]), [260, 104], 1)));
   })() : null;
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
@@ -1436,12 +1449,7 @@ function mktgPlanView() {
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
   const _tS = sum(_aS.map(v => v || 0)), _tL = sum(_aL.map(v => v || 0)), _tSp = sum(_aSp.map(v => v || 0));
-  const buysCard = actMode ? block('What the spend bought · ' + year + ' · actuals', 'New sales and leads on every channel, paid or not', started ? int(_tS) + ' new sales' : null,
-    tableOf(false, [th('Line')], [
-      line('New sales (FieldRoutes)', _aS, int, { strong: true, total: _tS }),
-      line('Leads (Pest AI)', _aL, int, { total: _tL }),
-      line('Lead \u2192 Serviced', _aS.map((v, i) => v != null && _aL[i] > 0 ? v / _aL[i] : null), (v) => pct(v, 1), { soft: true, total: _tL > 0 ? _tS / _tL : null }),
-      line('Marketing spend per sale', _aSp.map((v, i) => v != null && _aS[i] > 0 ? v / _aS[i] : null), usd, { soft: true, total: _tS > 0 && _tSp > 0 ? _tSp / _tS : null })]))
+  const buysCard = actMode ? null   // Actuals: folded into the seasonal curve table (per Isaac, Dec 22 2026)
   : (() => {
     // In the Media calendar's shape (per Isaac, Dec 9): one row per channel with the cost it is read at, the year's
     // leads beside it, and the ROAS that cost works out to; then what all of it adds up to against what the goal needs.
@@ -1673,12 +1681,9 @@ function mktgPlanView() {
       // incentives total. Actuals has no curve card, so its totals stay here.
       ...(!actMode ? [] : [
       ...cgroup('Total wages & incentives', null, null, pad(laborP, actLab), { strong: true, band: true, blank: true }),
-      ...cgroup('Total CAC $', null, null, pad(allP, actAll), { strong: true, band: true, blank: true, tip: 'Marketing spend (fixed + variable) plus wages and incentives \u2014 the same basis as CAC $ and CAC % on the Dashboard tiles' }),
-      ...cgroup(actMode ? 'Acquisition cost \u00f7 revenue' : 'Acquisition cost \u00f7 goal', null, null, [
-        { label: '', vals: allP.map((t, i) => C.goal[i] > 0 ? t / C.goal[i] : null), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? sum(allP) / sum(C.goal) : null },
-        started ? (() => { const rv = actOf(allKeys, true), S = actAll.reduce((a, v) => a + (v || 0), 0), R = rv.reduce((a, v) => a + (v || 0), 0);
-          return { label: '', vals: actAll.map((v, i) => v != null && rv[i] > 0 ? v / rv[i] : null), act: true, f: (v) => pct(v, 1), total: R > 0 && S > 0 ? S / R : null }; })() : null],
-        { strong: true, band: true, blank: true })])].flat();
+      ...cgroup('Total CAC $', null, null, pad(allP, actAll), { strong: true, band: true, blank: true, tip: 'Marketing spend (fixed + variable) plus wages and incentives \u2014 the same basis as CAC $ and CAC % on the Dashboard tiles' })
+      // (Acquisition cost \u00f7 revenue removed per Isaac, Dec 22 2026: CAC % lives on the seasonal curve.)
+      ])].flat();
     // ── Competition budgets (per Isaac, Dec 9: "this is where we will know how much we have available to spend when we
     // can see the numbers behind it too"). A window over the plan: each competition's prize, what it is multiplied by,
     // its hit rate and its cost, against the incentives budget (the Incentives percent of the goal). Rebuilt with the

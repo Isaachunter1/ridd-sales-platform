@@ -5233,3 +5233,8 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 ## 2026-12-22 — What the spend bought (Actuals): "Lead → Serviced"
 
 - Per Isaac: the "Close rate (sales ÷ leads)" line is Lead → Serviced. Renamed; same math (new sales with the initial pending or serviced ÷ Pest AI leads), the app's Lead → Serviced everywhere else.
+
+## 2026-12-22 — Actuals: What the spend bought folded into the seasonal curve; Acquisition cost ÷ revenue row removed
+
+- Per Isaac: "marketing spend per sale rename to marketing CAC then also add wages per sale and then ... add that into the seasonal curve table instead." On Actuals the What the spend bought card is gone; the seasonal curve table gains New sales, Leads, Lead → Serviced, Marketing CAC (marketing spend ÷ new sales) and Wages per sale (wages ÷ new sales, admins only), on the same basis as the CAC % card (each month's Marketing dashboard numbers). They read the same in $ and %.
+- Per Isaac: "get rid of the acquisition cost / revenue row at the bottom of wages & incentives." Removed (CAC % is on the seasonal curve).
