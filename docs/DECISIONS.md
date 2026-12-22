@@ -5242,3 +5242,7 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 ## 2026-12-22 — Media by office card removed (for now)
 
 - Per Isaac: "just remove it for now, I don't need the visual." The Media by office card under the Media calendar is no longer shown. Office planning is unchanged: office dollars inside each channel's rows, and shares, demand index and flight weights on the Offices card. The card's code (offSplitCard) stays so it can be put back.
+
+## 2026-12-22 — Media calendar totals: "Actual revenue · paid channels" removed
+
+- Per Isaac. The Totals block keeps Total spend (plan, actual, difference), the New-revenue goal with its actual (all channels), Marketing spend % and CAC %.

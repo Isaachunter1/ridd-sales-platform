@@ -1153,7 +1153,7 @@ function mktgPlanView() {
       ...cgroup('Total spend', null, null, [{ label: actMode ? 'plan' : '', vals: C.total, both: true },
         _spA ? { label: 'Actual', vals: _spA, act: true } : null,
         _spA ? { label: 'Difference', vals: _spA.map((v, k) => v == null ? null : v - (C.total[k] || 0) * part[k]), act: true, diff: C.total } : null,
-        started ? { label: 'Actual revenue \u00b7 paid channels', vals: actOf(paidKeys, true), act: true, rev: true } : null], { strong: true, band: true, blank: true, tip: 'Spend, fixed + variable. Actual revenue here is new revenue from the paid channels only.' }),
+        /* Actual revenue · paid channels removed (per Isaac, Dec 22 2026) */], { strong: true, band: true, blank: true, tip: 'Spend, fixed + variable' }),
       // The whole goal, paid or not: every Office Staff new sale, including channels with no spend (Organic, referrals).
       ...cgroup('New-revenue goal', null, null, [{ label: actMode ? 'goal' : '', vals: C.goal, both: true }, _rvA ? { label: 'Actual \u00b7 all channels', vals: _rvA, act: true, rev: true, cmp: C.goal } : null], { strong: true, band: true, blank: true, tip: 'Every Office Staff new sale, including channels with no spend, against the new-revenue goal' }),
       ...cgroup(actMode ? 'Marketing spend %' : 'Spend \u00f7 goal', null, null, [
