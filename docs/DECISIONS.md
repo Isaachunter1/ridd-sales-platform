@@ -5225,3 +5225,7 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - Per Isaac: the Actuals seasonal curve read CAC % 77.5% for 2026 while the CAC % card read 80.3%. The card uses each month's Marketing dashboard numbers (mklMonth: every QuickBooks marketing dollar, projected arrears bills and channels not in the plan included, ÷ Office Staff new revenue, renewals and upsells out); the table used the Media calendar's channel lines (QuickBooks spend of the plan's channels ÷ new revenue of every channel row).
 - The Actuals seasonal curve (every line) and the Media calendar's Marketing spend % and CAC % rows now use the card's basis, so all three agree. The Media calendar's channel rows and Total spend lines are unchanged (they stay QuickBooks by channel).
+
+## 2026-12-22 — Seasonal curve: "Total acquisition costs"
+
+- Per Isaac: "Change Total Spend back to Total Acquisition Costs." The seasonal curve's sum of marketing spend + wages + incentives is named Total acquisition costs again (Projections, Actuals and the phone card). The Media calendar's Total spend (fixed + variable marketing) keeps its name.
