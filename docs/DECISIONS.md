@@ -5303,3 +5303,6 @@ Per Isaac ("what is the difference between marketing spend at the top with seaso
 
 ## 2026-12-22 — Media calendar: Google Local Services year box is typeable
 Per Isaac: "google local services yearly amount is fixed and it shouldnt be it should be just like everything else". The LSA row's year cell was display-only while every channel's year box could be typed. It now takes a year amount the same way: spread over the months in LSA's current shape (the goal's shape when empty), last month takes the rounding, saved as typed months (lsaD).
+
+## 2026-12-22 — Cost per lead: 2026 month-by-month history outranks the year box
+Per Isaac: "for the cost per lead table, lets use 2026 data for the channels where we can where we can use the month over month cost per lead information instead of the yearly column". A month's cost per lead now reads: typed month > that calendar month's actual (QuickBooks spend ÷ Pest AI leads; for 2027 the window is Jan–Nov 2026 plus Dec 2025, the last closed December) > the year box > the window average. Before, a typed year box overrode the history months. Year boxes already typed stay saved and now fill only the months without history.

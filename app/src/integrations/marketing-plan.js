@@ -216,11 +216,14 @@ function mkpCalc(P, B, L, K, LM) {
   const lsaMult = multOf(MKP_LSA_CH, lsaYear);
   // Cost per lead MONTH BY MONTH (per Isaac, Dec 22 2026: "turn this into a month over month table ... i can input the cost per
   // lead for these channels, default to using historical month over month data"). Each month of a channel reads, in order:
-  // the cost typed for that month (mix[].cplm[i], lsaCplm[i]); the cost typed for the whole year (mix[].cpl, lsaCpl); that
-  // calendar month's actual cost per lead in the history window (LM, QuickBooks spend ÷ Pest AI leads, per-lead channels);
-  // the history window's average (L). src says which. The cost rise applies on top, as before.
+  // the cost typed for that month (mix[].cplm[i], lsaCplm[i]); that calendar month's actual cost per lead in the history
+  // window (LM, QuickBooks spend ÷ Pest AI leads, per-lead channels; for a 2027 plan that is Jan–Nov 2026 and Dec 2025);
+  // the cost typed for the whole year (mix[].cpl, lsaCpl); the history window's average (L). src says which. Per Isaac,
+  // Dec 22 2026: "lets use 2026 data for the channels where we can ... month over month cost per lead information instead
+  // of the yearly column", so a month with history outranks the year box, which now fills only the months history lacks.
+  // The cost rise applies on top, as before.
   const _cm = (typed, yearTyped, ch, per, avg, mult) => M.map(i => { const t = typed && typed[i] > 0 ? typed[i] : 0, h = per === 'lead' && LM && ch && LM[ch] && LM[ch][i] > 0 ? Number(LM[ch][i]) : 0;
-    const c = t > 0 ? t : yearTyped > 0 ? yearTyped : h > 0 ? h : avg; return { c, src: t > 0 ? 'month' : yearTyped > 0 ? 'year' : h > 0 ? 'hist' : avg > 0 ? 'avg' : '', eff: per === 'lead' ? c * riseOf(mult) : c }; });
+    const c = t > 0 ? t : h > 0 ? h : yearTyped > 0 ? yearTyped : avg; return { c, src: t > 0 ? 'month' : h > 0 ? 'hist' : yearTyped > 0 ? 'year' : avg > 0 ? 'avg' : '', eff: per === 'lead' ? c * riseOf(mult) : c }; });
   rows.forEach((r, j) => { const R = (P.mix || [])[j] || {}, yT = n(R.cpl); const cm = _cm(d12(R.cplm), yT, r.ch, r.per, yT > 0 || r.per !== 'lead' ? 0 : autoOf(r.ch), r.mult);
     r.cplM = cm.map(x => x.c); r.cplSrc = cm.map(x => x.src); r.cplEffM = cm.map(x => x.eff); });
   const _lsaCm = _cm(d12(P.lsaCplm), lsaTyped, MKP_LSA_CH, 'lead', lsaTyped > 0 ? 0 : autoOf(MKP_LSA_CH), lsaMult);
