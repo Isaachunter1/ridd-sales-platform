@@ -1056,9 +1056,14 @@ function mktgPlanView() {
   // split is typed) and leaves the media pool alone. A location can be left out of one channel (saved as `oxOff`,
   // { channel: [office names] }): its dollars go to the channel's other locations, so the channel still adds up.
   const OA = (() => {
-    const realOff = C.offices.length > 0, names = realOff ? [] : [...new Set((state.offices || []).filter(o => o && String(o.name || '').trim() && o.is_active !== false).map(o => String(o.name).trim()))];
+    const realOff = C.offices.length > 0, names = realOff ? [] : [...new Set((state.offices || []).filter(o => o && String(o.name || '').trim() && o.is_active !== false && !/^office\s*-\s*\d/i.test(String(o.name).trim())).map(o => String(o.name).trim()))];   // "Office -6" and the like are phantom FieldRoutes offices (negative IDs), not markets
     if (!realOff && !names.length) return null;
     const OX = P.ox || {}, HID = P.oxOff || {}, OXM = P.oxM || {};   // oxM: { channel: { location: [12 dollars or null] } }, a month typed on its own
+    // oxD: { channel: { location: dollars for the year } } — a market's FIXED budget for the year (per Isaac, Dec 22 2026: "I have fixed amounts for
+    // each market im wanting to put in so i understand this may be above or below 100%"). A fixed market keeps its dollars, spread over the months
+    // like the channel; it never moves when another market is typed. The markets can then add up to more or less than the channel: the channel row
+    // says by how much, and Rebalance either scales the markets to the channel or sets the channel to the markets' total.
+    const OXD = P.oxD || {};
     const parts = realOff ? [...C.offices.map(o => ({ n: o.n, m: o.m, off: true })), ...(C.offLeft > 0.05 ? [{ n: 'No office yet', m: C.offRestM, off: false }] : [])]
       : names.map(n => ({ n, m: C.mediaM.map(v => (v || 0) / names.length), off: true }));
     const hid = (ck, q) => (HID[ck] || []).includes(q.n);
@@ -1068,23 +1073,45 @@ function mktgPlanView() {
     // A month typed for a location keeps those dollars; what is left of the channel's month goes to its other (untyped,
     // not hidden) locations in proportion, so the channel still adds up.
     const typedK = (q, ck, k) => { if (hid(ck, q)) return null; const a = (OXM[ck] || {})[q.n]; return Array.isArray(a) && a[k] != null ? Number(a[k]) : null; };
-    const monthV = (q, ck, m, k) => { if (hid(ck, q)) return 0; const T = m[k] || 0, t = typedK(q, ck, k); if (t != null) return Math.min(t, T);
-      const vis = parts.filter(x => !hid(ck, x)), tSum = vis.reduce((a, x) => a + Math.min(typedK(x, ck, k) || 0, T), 0), un = vis.filter(x => typedK(x, ck, k) == null);
-      if (tSum <= 0) return T * shareK(q, ck, k); const den = un.reduce((a, x) => a + base(x, ck, k), 0), rest = Math.max(0, T - tSum);
+    const fixedY = (q, ck) => { if (hid(ck, q)) return null; const v = (OXD[ck] || {})[q.n]; return v == null || v === '' || !isFinite(Number(v)) ? null : Math.max(0, Number(v)); };
+    const chY = (m) => m.reduce((t, x) => t + (x || 0), 0);
+    // A location's month when it is pinned: a month typed on its own, else its fixed year spread like the channel's months.
+    const pinK = (q, ck, m, k) => { const t = typedK(q, ck, k); if (t != null) return t; const F = fixedY(q, ck); if (F == null) return null; const Y = chY(m); return Y > 0 ? F * (m[k] || 0) / Y : F / 12; };
+    const monthV = (q, ck, m, k) => { if (hid(ck, q)) return 0; const T = m[k] || 0, own = pinK(q, ck, m, k); if (own != null) return own;
+      const vis = parts.filter(x => !hid(ck, x)), pins = vis.map(x => pinK(x, ck, m, k)), tSum = pins.reduce((a, v) => a + (v || 0), 0), un = vis.filter((x, i) => pins[i] == null);
+      if (!pins.some(v => v != null)) return T * shareK(q, ck, k); const den = un.reduce((a, x) => a + base(x, ck, k), 0), rest = Math.max(0, T - tSum);
       return den > 0 ? rest * base(q, ck, k) / den : (un.length ? rest / un.length : 0); };
     const yearV = (q, ck, m) => MON.reduce((t, _, k) => t + monthV(q, ck, m, k), 0);
-    const setYear = (q, ck, m, v) => { if (hid(ck, q)) return; const T = m.reduce((t, x) => t + (x || 0), 0); if (T <= 0) return; const want = Math.min(1, Math.max(0, v / T)), cur = parts.map(x => ({ n: x.n, s: yearV(x, ck, m) / T })), others = cur.filter(x => x.n !== q.n && !hid(ck, x)), os = others.reduce((t, x) => t + x.s, 0), vec = {};
-      parts.forEach(x => { vec[x.n] = 0; }); vec[q.n] = want; others.forEach(x => { vec[x.n] = os > 0 ? x.s / os * (1 - want) : (1 - want) / others.length; });
-      edit(n2 => { n2.ox = n2.ox || {}; n2.ox[ck] = vec; if (n2.oxM) { delete n2.oxM[ck]; if (!Object.keys(n2.oxM).length) delete n2.oxM; } }); };
+    // Typing a market's year fixes it at those dollars (no other market moves). An empty box un-fixes it.
+    const setYear = (q, ck, m, v, raw) => { if (hid(ck, q)) return; const clear = raw != null && String(raw).trim() === '';
+      edit(n2 => { const D = Object.assign({}, (n2.oxD || {})[ck] || {}); if (clear) delete D[q.n]; else D[q.n] = Math.max(0, Number(v) || 0);
+        n2.oxD = Object.assign({}, n2.oxD || {}); if (Object.keys(D).length) n2.oxD[ck] = D; else delete n2.oxD[ck]; if (!Object.keys(n2.oxD).length) delete n2.oxD;
+        if (n2.oxM && n2.oxM[ck]) { const M1 = Object.assign({}, n2.oxM[ck]); delete M1[q.n]; if (Object.keys(M1).length) n2.oxM[ck] = M1; else delete n2.oxM[ck]; if (!Object.keys(n2.oxM).length) delete n2.oxM; } }); };
+    const fixedN = (ck) => parts.filter(x => fixedY(x, ck) != null || MON.some((_, k) => typedK(x, ck, k) != null)).length;
+    const mktY = (ck, m) => parts.reduce((t, x) => t + (hid(ck, x) ? 0 : yearV(x, ck, m)), 0);
+    // Rebalance A: keep each market's share of what was typed and scale the markets to the channel (fixed dollars and typed months become shares).
+    const fitToChannel = (ck, m) => { const tot = mktY(ck, m); if (!(tot > 0)) return; const vec = {}; parts.forEach(x => { vec[x.n] = hid(ck, x) ? 0 : yearV(x, ck, m) / tot; });
+      edit(n2 => { n2.ox = Object.assign({}, n2.ox || {}); n2.ox[ck] = vec; ['oxD', 'oxM'].forEach(f => { if (n2[f]) { delete n2[f][ck]; if (!Object.keys(n2[f]).length) delete n2[f]; } }); }); };
     const setMonth = (q, ck, k, v) => edit(n2 => { n2.oxM = n2.oxM || {}; const C1 = Object.assign({}, n2.oxM[ck] || {}), a = Array.isArray(C1[q.n]) ? C1[q.n].slice() : Array(12).fill(null); a[k] = v == null ? null : Number(v); C1[q.n] = a; n2.oxM[ck] = C1; });
     const toggleHide = (ck, q) => edit(n2 => { const H = Object.assign({}, n2.oxOff || {}); let l = (H[ck] || []).slice();
       if (l.includes(q.n)) l = l.filter(x => x !== q.n); else if (parts.length - l.length > 1) l.push(q.n); else return;
       if (l.length) H[ck] = l; else delete H[ck]; if (Object.keys(H).length) n2.oxOff = H; else delete n2.oxOff; });
-    return { parts, realOff, hid, monthV, yearV, setYear, setMonth, typedK, toggleHide, typed: Object.keys(OX).length > 0 || Object.keys(HID).length > 0 || Object.keys(OXM).length > 0 }; })();
+    return { parts, realOff, hid, monthV, yearV, setYear, setMonth, typedK, fixedY, fixedN, mktY, fitToChannel, toggleHide, typed: Object.keys(OX).length > 0 || Object.keys(HID).length > 0 || Object.keys(OXM).length > 0 || Object.keys(OXD).length > 0 }; })();
   const OPENC = state._mkpChOpen = state._mkpChOpen || {};
   const offRowsFor = (ck, name, m) => { if (!OA || actMode) return [];
     const T = m.reduce((t, x) => t + (x || 0), 0), editable = canEdit && !PH;
-    return OA.parts.map((q, qi) => { const yv = OA.yearV(q, ck, m), off = OA.hid(ck, q), BG = { background: 'var(--card-2)' };
+    // The channel against its markets (per Isaac, Dec 22 2026): once a market is fixed, the markets can add up to more or less than the
+    // channel. Rebalance: scale the markets to the channel, or set the channel to the markets' total.
+    const sumRow = (() => { const nFix = OA.fixedN(ck); if (!nFix) return null; const tot = OA.mktY(ck, m), diff = tot - T, off0 = Math.abs(diff) < 1;
+      const j = C.rows.findIndex(r => 'c:' + r.n === ck), canSet = P.base === 'budget' && (ck === 'lsa' || j >= 0);
+      const setCh = () => edit(n2 => { const scl = (a) => { const o = a.map(v => T > 0 ? Math.round((v || 0) * tot / T) : Math.round(tot / 12)), d = Math.round(tot) - o.reduce((t, v) => t + v, 0), k = o.indexOf(Math.max(...o)); if (k >= 0) o[k] += d; return o; }; if (ck === 'lsa') n2.lsaD = scl(C.lsa); else n2.mix[j].d = scl(C.rows[j].m); });
+      const B = (label, tip, fn, attr) => el('button', { type: 'button', [attr]: ck, class: 'rounded-md border px-2 py-0.5 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--accent)', marginLeft: '8px' }, title: tip, onclick: fn }, label);
+      return el('tr', { 'data-mkp-oxsum': ck, style: { background: 'var(--card-2)', borderTop: '1px dotted var(--border)' } }, el('td', { colspan: 16, class: 'px-3 py-1.5 text-[11px]', style: { paddingLeft: '44px' } },
+        el('b', {}, 'Markets ' + usd(tot)), ' of the channel\u2019s ' + usd(T) + ' \u00b7 ', off0 ? el('span', { style: { color: '#5F6C5B', fontWeight: '700' } }, 'balanced') : el('span', { style: { color: diff > 0 ? '#DC2626' : '#A9441F', fontWeight: '700' } }, usd(Math.abs(diff)) + (diff > 0 ? ' over' : ' under') + ' (' + (T > 0 ? Math.round(tot / T * 1000) / 10 : 0) + '%)'),
+        el('span', { style: muted }, ' \u00b7 ' + nFix + ' fixed'),
+        editable && !off0 ? B('Rebalance markets to ' + usd(T), 'Keep each market\u2019s share of what you typed and scale every market so they add up to the channel', () => OA.fitToChannel(ck, m), 'data-mkp-oxfit') : null,
+        editable && !off0 && canSet ? B('Set channel to ' + usd(tot), 'Change ' + name + '\u2019s dollars to the markets\u2019 total, month by month in the same shape (it comes out of Left over)', setCh, 'data-mkp-oxsetch') : null)); })();
+    return [sumRow].filter(Boolean).concat(OA.parts.map((q, qi) => { const yv = OA.yearV(q, ck, m), off = OA.hid(ck, q), BG = { background: 'var(--card-2)' };
       const _tr = el('tr', { 'data-mkp-offrow': q.n, 'data-mkp-offhid': off ? '1' : '', style: { borderTop: '1px dotted var(--border)', background: 'var(--card-2)', opacity: off ? '.55' : '1' } },
         el('td', { class: 'px-3 py-1 text-[11px] whitespace-nowrap', style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card-2)', paddingLeft: '44px', fontWeight: '500', color: q.off ? 'var(--text)' : 'var(--text-muted)' }, title: name + ' \u00b7 ' + q.n },
           el('span', { style: off ? { textDecoration: 'line-through' } : {} }, q.n), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px' }, muted) }, off ? 'left out' : T > 0 ? (Math.round(yv / T * 1000) / 10) + '%' : ''),
@@ -1092,14 +1119,17 @@ function mktgPlanView() {
             onclick: () => OA.toggleHide(ck, q) }, off ? 'Show' : 'Hide') : null),
         el('td', { class: 'px-2 py-1', style: Object.assign({}, RULE, BG) }),
         el('td', { class: 'px-1 py-1 text-left tabular-nums whitespace-nowrap', style: Object.assign({ fontWeight: '700' }, BG, RULE) },
-          editable && !off ? inp('oy_' + ck + '_' + qi, fmt.usd0(yv), (x) => OA.setYear(q, ck, m, x), 84, name + ' \u00b7 ' + q.n + '. Type this location\u2019s dollars for the year; the channel\u2019s other locations adjust so it still adds up to ' + usd(T)) : usd(yv)),
+          editable && !off ? (() => { const fx = OA.fixedY(q, ck) != null, b = el('input', { type: 'text', inputmode: 'decimal', value: fmt.usd0(yv), 'data-mp': 'oy_' + ck + '_' + qi, 'data-mkp-oxfixed': fx ? '1' : '',
+              title: name + ' \u00b7 ' + q.n + (fx ? '. Fixed at these dollars for the year. Clear the box to let it share the channel again.' : '. Type this market\u2019s dollars for the year to fix it; no other market moves.'),
+              class: 'rounded-md border px-1.5 py-1 text-[11px] tabular-nums text-left', style: { width: '84px', borderColor: fx ? 'var(--text)' : 'var(--border)', background: 'var(--card)', color: 'var(--text)', fontWeight: fx ? '800' : '400' },
+              onchange: (e) => OA.setYear(q, ck, m, num(e.target.value), e.target.value), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }); return b; })() : usd(yv)),
         el('td', { class: 'px-2 py-1', style: Object.assign({}, RULE, BG) }),
         ...MON.map((_, k) => { const v = OA.monthV(q, ck, m, k);
           if (!editable || off) return cell(usd(v), { fontSize: '11px', color: 'var(--text-muted)', background: 'var(--card-2)' });
           const typed = OA.typedK(q, ck, k) != null;
           return el('td', { class: 'px-1 py-1 text-left', style: Object.assign({ background: 'var(--card-2)' }, RULE, typed ? { boxShadow: 'inset 0 -2px 0 var(--accent)' } : {}) },
             inp('om_' + ck + '_' + qi + '_' + k, fmt.usd0(v), (x) => OA.setMonth(q, ck, k, x), 72, MON[k] + ' \u00b7 ' + q.n + '. Type this location\u2019s dollars for the month; the channel\u2019s other locations share what is left of ' + usd(m[k] || 0))); }));
-      return DAILY_CH.test(name) && !off ? addDaily(_tr, 2, 4, MON.map((_, k) => OA.monthV(q, ck, m, k))) : _tr; }); };
+      return DAILY_CH.test(name) && !off ? addDaily(_tr, 2, 4, MON.map((_, k) => OA.monthV(q, ck, m, k))) : _tr; })); };
   const offToggle = (ck, name) => { if (!OA || actMode) return null; const on = OPENC[ck] === true;
     return el('button', { type: 'button', 'data-mkp-offtog': ck, title: (on ? 'Hide' : 'Show') + ' ' + name + ' by office', 'aria-expanded': String(on), style: { fontSize: '10px', lineHeight: '1', marginRight: '6px', padding: '2px 3px', color: 'var(--text)', background: 'transparent', border: '0', cursor: 'pointer' },
       onclick: () => { OPENC[ck] = !on; mountApp(); } }, on ? '\u25BE' : '\u25B8'); };

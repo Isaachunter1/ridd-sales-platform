@@ -5286,3 +5286,11 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 - The Cost per lead card is now Channel | Year | Jan–Dec | Leads, one row per Media calendar line in its order, with Leads bought and Blended cost / lead under it.
 - Each month reads, in order: the cost typed for that month (mix[].cplm[i], lsaCplm[i]); the cost typed in the Year box; that calendar month's actual cost per lead in the history window (QuickBooks spend ÷ Pest AI leads, shaded); the window's average. Per-job channels (ElectGen) read the same way per job. The cost rise on scaling applies on top as before.
 - mkpCalc buys leads month by month (each month's spend ÷ that month's cost), so Leads bought, jobs, projected revenue and ROAS follow the monthly costs. The actual spend / leads / actual CPL columns and the period picker are gone from this card (the month figures replace them); the phone layout is unchanged.
+
+## 2026-12-22 — Media calendar: fixed market budgets per channel, with Rebalance
+Per Isaac: "I have fixed amounts for each market im wanting to put in so i understand this may be above or below 100%. what would be the best way to be okay with that and then have like a rebalance option".
+- Typing a market's yearly dollars under a channel now fixes that market at those dollars (saved as `oxD[channel][market]`), spread over the months in the channel's own shape. No other market moves. Clearing the box un-fixes it. A month typed on its own still wins for that month.
+- Markets not fixed share whatever is left of the channel (never below $0).
+- When any market is fixed, a line under the channel shows "Markets $X of the channel's $Y", over/under by how much and %, and two buttons: "Rebalance markets to $Y" (keeps each market's share of what was typed, turns the split into shares, clears the fixed dollars) and "Set channel to $X" (budget-based plans only; scales the channel's months to the markets' total, the difference comes out of Left over).
+- Old saved splits (`ox` shares) read the same as before.
+- "Office -6" (and any "Office -N") is no longer offered as a market. It's a phantom FieldRoutes office with a negative ID (2 subs, both Charleston-area customers), the same kind as Office -1 / -7 already stripped elsewhere.
