@@ -10,6 +10,9 @@
 // │      for the one picked: service, what is included, prices, reason, goal, the offer line that writes itself,
 // │      three hooks, the primary text, headline, and the lines the calendar wrote before.
 // │ A year with nothing saved shows the built-in calendar; nothing is stored until something is changed.
+// │ New / Current (per Isaac, Dec 22 2026): a toggle swaps between the new-customer calendar (everything above) and a
+// │   current-customer one for the yearly upsell campaign. Current starts empty and is saved on its own, under
+// │   "current-<year>" in the same admin rule. It is separate from the GHL drip campaigns.
 // └────────────────────────────────────────────────────────────────────────────
 // One column per month (per Isaac, Dec 22 2026: "get rid of the Feb 1-14 and Feb 15-28 breakout and just do Feb to be
 // consistent"). A month that starts its focus mid-month carries a start day instead (see _mccNorm `d`).
@@ -46,6 +49,17 @@ const MCC_DEFAULT = {
 // running"): code, name on the calendar, what is free on the first service. The lead is always pest control.
 const MCC_BUNDLES = [['rodent', 'Rodent', 'rodent treatment'], ['mosquito', 'Mosquito', 'mosquito treatment'], ['termite', 'Termite', 'termite inspection'], ['pest', 'Pest only', '']];
 const MCC_LEAD = 'pest control';
+// Which calendar the page shows (per Isaac, Dec 22 2026): 'new' customers (the original) or 'current' customers.
+const MCC_AUDS = [['new', 'New'], ['current', 'Current']];
+function mccAud() { let a = state._mccAud; if (!a) { try { a = localStorage.getItem('mccAud'); } catch (e) { /* private mode */ } }
+  return a === 'current' ? 'current' : 'new'; }
+function mccSetAud(a) { state._mccAud = a === 'current' ? 'current' : 'new'; try { localStorage.setItem('mccAud', state._mccAud); } catch (e) { /* private mode */ } }
+// Where a calendar is stored: the year for new customers (as before), "current-<year>" for current customers.
+const mccKey = (year, aud) => (aud || mccAud()) === 'current' ? 'current-' + year : String(year);
+// The current-customer calendar starts cleared out: same markets, no focus and no promotion in any period.
+function mccBlank() { const D = JSON.parse(JSON.stringify(MCC_DEFAULT)), N = MCC_PERIODS.length;
+  D.markets.forEach(m => { m.f = Array(N).fill(''); }); D.promo = { std: Array(N).fill(''), warm: Array(N).fill('') }; return D; }
+const mccStart = (aud) => (aud || mccAud()) === 'current' ? mccBlank() : MCC_DEFAULT;
 function mccBundle(code) { const b = MCC_BUNDLES.find(x => x[0] === code); return b ? { code: b[0], name: b[1], lead: MCC_LEAD, free: b[2] } : null; }
 // ── promotions by service (per Isaac, Dec 9) ─────────────────────────────────
 // "Have promotions by service type: Pest, Rodent, Mole, Mosquito, Termite. And then we offer the bundled rate
@@ -144,14 +158,14 @@ function _mccNorm(C) {
       return out; })(),
   };
 }
-function mccCal(year) {
+function mccCal(year, aud) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
-  const C = R.contentCalendar && R.contentCalendar[String(year)];
+  const C = R.contentCalendar && R.contentCalendar[mccKey(year, aud)];
   return C && typeof C === 'object' ? _mccNorm(C) : null;
 }
-function mccSave(year, C) {
+function mccSave(year, C, aud) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
-  const all = Object.assign({}, R.contentCalendar || {}); all[String(year)] = C;
+  const all = Object.assign({}, R.contentCalendar || {}); all[mccKey(year, aud)] = C;
   _setAdminRule('contentCalendar', all);
   try { if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); } catch (e) { /* syncs on the next save */ }
 }
@@ -497,7 +511,14 @@ function openMccDrill(o) {
 function mktgCalendarView() {
   const year = Number(typeof _mktgYearSel === 'function' ? _mktgYearSel() : new Date().getFullYear());
   const canEdit = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
-  const saved = mccCal(year), C = saved || _mccNorm(MCC_DEFAULT);
+  const aud = mccAud(), cur = aud === 'current';
+  const saved = mccCal(year, aud), C = saved || _mccNorm(mccStart(aud));
+  // New | Current (per Isaac, Dec 22 2026): which customers this calendar is for. Each side keeps its own markets,
+  // promotions and library; Current starts empty for the yearly current-customer upsell campaign.
+  const audSw = () => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mcc-aud': aud, role: 'group', 'aria-label': 'Which customers this calendar is for', style: { borderColor: 'var(--border-2)' } },
+    ...MCC_AUDS.map(([k, l]) => el('button', { type: 'button', 'aria-pressed': aud === k ? 'true' : 'false', 'data-mcc-audbtn': k, class: 'px-2.5 py-1 text-[11px] font-semibold', title: k === 'current' ? 'Current-customer upsell calendar' : 'New-customer calendar',
+      style: aud === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
+      onclick: () => { if (aud === k) return; mccSetAud(k); state._mccDeal = null; state._mccRename = null; mountApp(); } }, l)));
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
   const PH = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();   // phone layout: see phParts
   const N = MCC_PERIODS.length, PER = Array.from({ length: N }, (_, i) => mccPeriod(i, year));
@@ -505,7 +526,7 @@ function mktgCalendarView() {
   // Promotions card opens on the deal that is live (per Isaac, Dec 9).
   const _nowD = new Date(), nowP = year === _nowD.getFullYear() ? mccPeriodNow(_nowD) : -1;
   // A change saves the whole year and redraws; focus goes back to the field Tab or the click landed on.
-  const edit = (fn) => { const next = JSON.parse(JSON.stringify(C)); fn(next); mccSave(year, next);
+  const edit = (fn) => { const next = JSON.parse(JSON.stringify(C)); fn(next); mccSave(year, next, aud);
     setTimeout(() => { const a = document.activeElement, id = a && a.dataset ? a.dataset.mcc : ''; mountApp(); if (id) { const t = document.querySelector('[data-mcc="' + id + '"]'); if (t) { t.focus(); try { t.select(); } catch (e) { /* not a text field */ } } } }, 0); };
   const BOX = { borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' };
   const txt = (id, val, onSet, w, ph, tip) => canEdit
@@ -550,7 +571,7 @@ function mktgCalendarView() {
           el('span', { class: 'text-[10px] font-bold whitespace-nowrap', 'data-mcc-disc': x[0], style: { color: off ? 'var(--accent)' : 'transparent' } }, off ? _mccUsd(off) + ' off \u00b7 ' + Math.round(off / reg * 100) + '%' : '\u00a0')); })); })();
   const priceBox = (label, node) => el('label', { class: 'inline-flex items-center gap-1.5' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, label), node);
   const head = el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Content Calendar · ' + year),
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Content Calendar · ' + year), audSw(),
       el('span', { class: 'flex-1' }),   // the focus colour key that sat here is gone too (per Isaac, Dec 8)
       priceMode === 'promo' ? promoStrip : null,
       // One regular price per service (per Isaac, Dec 9), starting from the pricing sheet's one-time prices.
@@ -562,7 +583,9 @@ function mktgCalendarView() {
       el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mcc-pricemode': priceMode, style: { borderColor: 'var(--border-2)' } },
         ...[['regular', 'Regular'], ['promo', 'Promotion']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': priceMode === k ? 'true' : 'false', 'data-mcc-pm': k, class: 'px-2.5 py-1 text-[11px] font-semibold',
           style: priceMode === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._mccPriceMode = k; mountApp(); } }, l)))),
-    saved ? null : el('div', { class: 'text-[11px]', style: subtle }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.' + (canEdit ? ' Change anything and ' + year + ' gets its own copy.' : '')));
+    saved ? null : el('div', { class: 'text-[11px]', style: subtle }, cur
+      ? 'The ' + year + ' current-customer calendar is empty.' + (canEdit ? ' Pick a focus or a promotion and it saves on its own, apart from the new-customer calendar.' : '')
+      : 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.' + (canEdit ? ' Change anything and ' + year + ' gets its own copy.' : '')));
 
   // ── 2. the calendar and the promotions on one grid ──
   // A start day (per Isaac, Dec 22 2026: "a good way to get specific on days we want to start campaigns within the
@@ -656,9 +679,9 @@ function mktgCalendarView() {
       );
     const open = state._mccPhPrices === true;
     const prices = open ? head : el('div', { class: 'card', 'data-mcc-phprices': '1', style: { padding: '12px 14px' } },
-      el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'card-h', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
+      el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'card-h', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), audSw(), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
       el('div', { class: 'text-[12px]', style: Object.assign({ marginTop: '6px' }, muted) }, 'Regular price', ...MCC_SERVICES.filter(x => C.reg[x[0]]).flatMap(x => [' · ' + String(x[1]).toLowerCase() + ' ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.reg[x[0]]))])),
-      saved ? null : el('div', { class: 'text-[11px]', style: Object.assign({ marginTop: '6px' }, subtle) }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.'));
+      saved ? null : el('div', { class: 'text-[11px]', style: Object.assign({ marginTop: '6px' }, subtle) }, cur ? 'The ' + year + ' current-customer calendar is empty.' : 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.'));
     if (open) head.appendChild(el('div', {}, lnk('Done', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = false; mountApp(); } })));
     return [show, markets, prices]; })();
   // ── 3. the promotion library (per Isaac, Dec 17: "get rid of the builder table. Keep the promotion library but just
