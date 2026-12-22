@@ -21,8 +21,27 @@
 // active accounts in the app"). Flip to true to bring back one row per FieldRoutes seller with no app account.
 const DASHP_OFFICE_SHOW_UNLINKED = false;
 const OFFICE_PAY_ROLES = new Set(['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead']);
+// An inactive rep stays on the list while any of their accounts can still pay (per Isaac, Dec 17 2026, on Dylan Kozian: "keep
+// inactive reps' accounts that become commissionable on here until they all fall off"). This tool only works out the amounts;
+// payroll runs elsewhere, and a rep who quits or is let go is paid everything owed on the next pay period as their last. An
+// account is still open when upfront isn't paid or skipped and it isn't parked or dead (cancelled / reschedule / not payable),
+// or when upfront is paid and the backend isn't yet (a charged-back account owes nothing). Once none are left the rep drops off.
+function dashpOfficeOwes(x) {
+  if ((x.queue_type || 'office') !== 'office' || String(x.sold_date || '') < SALES_FEED_START) return false;
+  if (typeof isNonCommSale === 'function' && isNonCommSale(x)) return false;
+  if (!x.payroll_processed_at) return !x.payroll_skipped_at && !['cancelled', 'reschedule', 'not_payable'].includes(x.audit_status);
+  return (x.lock_status || 'pending') !== 'chargeback' && !x.backend_payroll_processed_at;
+}
+let _dashpOweCache = null;
+function dashpOfficeOwedIds() {
+  const A = state.allSales || [];
+  if (_dashpOweCache && _dashpOweCache.a === A && _dashpOweCache.n === A.length) return _dashpOweCache.ids;   // the feed reloads as a new array
+  const ids = new Set(); for (const x of A) if (x.rep_id && !ids.has(x.rep_id) && dashpOfficeOwes(x)) ids.add(x.rep_id);
+  _dashpOweCache = { a: A, n: A.length, ids };
+  return ids;
+}
 function dashpOfficeIsRep(p) {
-  return !!p && OFFICE_PAY_ROLES.has(String(p.role || '')) && p.is_active !== false;
+  return !!p && OFFICE_PAY_ROLES.has(String(p.role || '')) && (p.is_active !== false || dashpOfficeOwedIds().has(p.id));
 }
 // The total-amount poster and tiles are for admins only (per Isaac, Dec 17 2026); auditors see the tables.
 function dashpOfficeShowTotals() { const r = state.profile && state.profile.role; return typeof isAdminRole === 'function' && isAdminRole(r); }
