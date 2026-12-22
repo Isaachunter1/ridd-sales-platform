@@ -58,7 +58,7 @@ function mccSetAud(a) { state._mccAud = a === 'current' ? 'current' : 'new'; try
 const mccKey = (year, aud) => (aud || mccAud()) === 'current' ? 'current-' + year : String(year);
 // The current-customer calendar starts cleared out: same markets, no focus and no promotion in any period.
 function mccBlank() { const D = JSON.parse(JSON.stringify(MCC_DEFAULT)), N = MCC_PERIODS.length;
-  D.markets.forEach(m => { m.f = Array(N).fill(''); }); D.promo = { std: Array(N).fill(''), warm: Array(N).fill('') }; return D; }
+  D.markets.forEach(m => { m.f = Array(N).fill(''); m.d = Array(N).fill(0); }); D.promo = { std: Array(N).fill(''), warm: Array(N).fill('') }; D.pd = { std: Array(N).fill(0), warm: Array(N).fill(0) }; return D; }
 const mccStart = (aud) => (aud || mccAud()) === 'current' ? mccBlank() : MCC_DEFAULT;
 function mccBundle(code) { const b = MCC_BUNDLES.find(x => x[0] === code); return b ? { code: b[0], name: b[1], lead: MCC_LEAD, free: b[2] } : null; }
 // ── promotions by service (per Isaac, Dec 9) ─────────────────────────────────
@@ -591,7 +591,7 @@ function mktgCalendarView() {
   // A start day (per Isaac, Dec 22 2026: "a good way to get specific on days we want to start campaigns within the
   // months"): a month's focus can start on any day; the month before carries on until the day before. The cell shows
   // the day in its corner and its colour splits where the change happens.
-  const cellLook = (m, i) => { const code = m.f[i], F = MCC_FOCUS.find(f => f[0] === code), d = _mccDay(m.d && m.d[i]);
+  const cellLook = (m, i) => { const code = m.f[i], F = MCC_FOCUS.find(f => f[0] === code), d = F ? _mccDay(m.d && m.d[i]) : 0;   // no focus, no start day to show
     const P = i > 0 ? MCC_FOCUS.find(f => f[0] === m.f[i - 1]) : null, cut = d > 1 && P && P[0] !== code;
     const pct = Math.round((d - 1) / _mccDim(i, year) * 100), bg = F ? (cut ? 'linear-gradient(90deg, ' + P[2] + ' 0 ' + pct + '%, ' + F[2] + ' ' + pct + '% 100%)' : F[2]) : '';
     const tip = m.n + ' \u00b7 ' + PER[i][0] + (F ? ' \u00b7 ' + F[1] : '') + (d > 1 ? ' from ' + PER[i][0] + ' ' + d + (cut ? ' (' + PER[i][0] + ' 1\u2013' + (d - 1) + ' stays ' + P[1] + ')' : '') : '');
