@@ -276,24 +276,24 @@ function mktgCallsView() {
     big('ans', 'Answer rate', p0(ansT), int(tot.answered) + ' of ' + int(tot.answered + tot.missed) + ' answered live \u00b7 goal ' + p0(CG.answered), tc(ansT, CG.answered), series.ans, CG.answered),
     big('reach', 'Leads reached', hasForms ? p0(reachT) : '\u2014', hasForms ? int(ftot.reached) + ' of ' + int(ftot.forms) + ' form and message leads \u00b7 goal ' + p0(CG.reached) : 'arrives with the next Plaibook pull', tc(reachT, CG.reached), series.reach, CG.reached),
     big('speed', 'Speed to lead', hasForms ? p0(speedT) : '\u2014', hasForms ? 'first response inside 5 min \u00b7 ' + int(ftot.w5) + ' of ' + int(ftot.timed) + ' timed \u00b7 goal ' + p0(CG.within5) : 'arrives with the next Plaibook pull', tc(speedT, CG.within5), series.speed, CG.within5),
-    big('close', 'Close rate', p0(closeT), D && D.leads > 0 ? int(sdOf(D.ch)) + ' serviced initials of ' + int(D.leads) + ' Pest AI leads (FieldRoutes)' + (CG.close ? ' \u00b7 goal ' + p0(CG.close) : '') : 'needs FieldRoutes and Pest AI loaded', tc(closeT, CG.close), series.close, CG.close)));
+    big('close', 'Lead \u2192 Serviced', p0(closeT), D && D.leads > 0 ? int(sdOf(D.ch)) + ' serviced initials of ' + int(D.leads) + ' Pest AI leads (FieldRoutes)' + (CG.close ? ' \u00b7 goal ' + p0(CG.close) : '') : 'needs FieldRoutes and Pest AI loaded', tc(closeT, CG.close), series.close, CG.close)));
   // Goals (admins): typed here, saved as the admin rule "callGoals".
   const gIn = (k, label) => el('label', { class: 'inline-flex items-center gap-1 text-[11px]', style: muted }, label,
     el('input', { type: 'number', min: '0', max: '100', step: '1', 'data-mkc-goal': k, value: CG[k] ? String(Math.round(CG[k] * 100)) : '', placeholder: '\u2014', class: 'rounded-md border px-1.5 tabular-nums', style: Object.assign({ width: '52px', height: '24px', fontSize: '12px', padding: '0 6px' }, selSt),
       onchange: (e) => { const v = Number(e.target.value); setMkcGoals(k, e.target.value === '' || !(v > 0) ? null : Math.min(100, v) / 100); mountApp(); } }), '%');
   const goalsRow = canGoal ? el('div', { class: 'px-1 flex items-center gap-3 flex-wrap', 'data-mkc-goals': '1' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Goals'),
-    gIn('answered', 'Answer rate'), gIn('reached', 'Reached'), gIn('within5', 'In 5 min'), gIn('close', 'Close rate')) : null;
+    gIn('answered', 'Answer rate'), gIn('reached', 'Reached'), gIn('within5', 'In 5 min'), gIn('close', 'Lead \u2192 Serviced')) : null;
   // ── Daily grid ──
   const dl = (k) => { const t = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10))); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getDay()] + ' ' + t.getDate(); };
   const hcell = (v, g, fmtv, tip) => { const c = v == null ? null : tc(v, g); return el('td', { class: 'px-2 py-1.5 text-right tabular-nums', title: tip || '', style: Object.assign({ borderLeft: '1px solid var(--border)' }, v == null ? subtle : c ? { background: c, color: '#fff', fontWeight: '700' } : {}) }, v == null ? '\u00b7' : fmtv(v)); };
   const gRow = (label, vals, g, fmtv, tips) => tr([td(label, false, { fontWeight: '700' }), ...vals.map((v, i) => hcell(v, g, fmtv, tips ? tips[i] : ''))]);
-  const grid = card(hdr('Daily pulse \u00b7 last 14 days', 'Green = at goal \u00b7 amber = within 20% \u00b7 red = below. Close rate is that day\u2019s serviced new sales \u00f7 that day\u2019s leads'),
+  const grid = card(hdr('Daily pulse \u00b7 last 14 days', 'Green = at goal \u00b7 amber = within 20% \u00b7 red = below. Lead \u2192 Serviced is that day\u2019s serviced new sales \u00f7 that day\u2019s leads'),
     tbl([th('Metric'), ...DAYS.map(k => th(dl(k), true))], [
       gRow('Calls in', series.calls, null, int),
       gRow('Answer rate', series.ans, CG.answered, p0, DAYS.map(k => callDay[k] ? callDay[k].answered + ' of ' + (callDay[k].answered + callDay[k].missed) + ' answered' : '')),
       gRow('Reached', series.reach, CG.reached, p0, DAYS.map(k => leadDay[k] ? leadDay[k].reached + ' of ' + leadDay[k].forms + ' form and message leads' : '')),
       gRow('Speed to lead (5 min)', series.speed, CG.within5, p0, DAYS.map(k => leadDay[k] ? leadDay[k].within5 + ' of ' + leadDay[k].timed + ' timed leads inside 5 min' : '')),
-      gRow('Close rate', series.close, CG.close, p0, DAYS.map(k => closeDay[k] ? closeDay[k].sd + ' serviced of ' + closeDay[k].leads + ' leads' : ''))]));
+      gRow('Lead \u2192 Serviced', series.close, CG.close, p0, DAYS.map(k => closeDay[k] ? closeDay[k].sd + ' serviced of ' + closeDay[k].leads + ' leads' : ''))]));
   grid.setAttribute('data-mkc-grid', '1');
   // ── By source (channels, as the Lead flow table names them) | By rep ──
   const chOf = (name) => { const m = srcOf(name); if (m.fr === MKC_NOT) return null; return m.fr ? _mklChannelOfSource(m.fr) : (name || 'No source'); };
@@ -310,7 +310,7 @@ function mktgCallsView() {
   const rpRows = [...RP.values()].filter(o => o.answered + o.leads > 0).sort((a, b) => b.leads - a.leads || b.answered - a.answered);
   const byRep = state._mkcTab === 'rep';
   const sv = (v, g) => v == null ? subtle : g ? { color: tc(v, g), fontWeight: '700' } : {};
-  const srcTbl = tbl([th('Source'), th('Leads', true, 'Pest AI leads this month, as the Lead flow table counts them'), th('Calls in', true), th('Answer rate', true), th('Reached', true, 'Form and message leads Plaibook marks contacted'), th('Speed to lead', true, 'First response inside 5 minutes, of the leads Plaibook could time'), th('Close rate', true, 'Serviced initials \u00f7 leads (FieldRoutes, last touch)'), th('Serviced', true)],
+  const srcTbl = tbl([th('Source'), th('Leads', true, 'Pest AI leads this month, as the Lead flow table counts them'), th('Calls in', true), th('Answer rate', true), th('Reached', true, 'Form and message leads Plaibook marks contacted'), th('Speed to lead', true, 'First response inside 5 minutes, of the leads Plaibook could time'), th('Lead \u2192 Serviced', true, 'Serviced initials \u00f7 leads (FieldRoutes, last touch)'), th('Serviced', true)],
     [...chRows.map(o => { const a = r0(o.answered, o.answered + o.missed), re = r0(o.reached, o.forms), sp0 = r0(o.w5, o.timed), cl = r0(o.sd, o.leads);
       return tr([td(o.un ? el('span', {}, o.name, el('span', { class: 'font-normal', style: subtle }, ' \u00b7 not mapped')) : o.name, false, { fontWeight: '600' }), td(int(o.leads), true, o.leads ? {} : subtle), td(int(o.calls), true, o.calls ? {} : subtle),
         el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-right tabular-nums', title: o.answered + ' of ' + (o.answered + o.missed), style: sv(a, CG.answered) }, p0(a)),
@@ -319,7 +319,7 @@ function mktgCallsView() {
         td(p0(cl), true, sv(cl, CG.close)), td(int(o.sd), true, o.sd ? {} : subtle)]); }),
       tr([td('Total'), td(int(D ? D.leads : 0), true), td(int(tot.calls), true), td(p0(ansT), true), td(p0(reachT), true), td(p0(speedT), true), td(p0(closeT), true), td(int(D ? sdOf(D.ch) : 0), true)], true)]);
   const rt = rpRows.reduce((t, o) => { t.a += o.answered; t.l += o.leads; t.t += o.timed; t.w += o.w5; t.s += o.sd; return t; }, { a: 0, l: 0, t: 0, w: 0, s: 0 });
-  const repTbl = tbl([th('Rep'), th('Calls answered', true, 'Inbound sales-queue calls this rep picked up'), th('Leads worked', true, 'Leads Plaibook says this rep worked on a call or text'), th('Speed to lead', true, 'Of the form and message leads they worked, first response inside 5 minutes'), th('Close rate', true, 'Their serviced initials (FieldRoutes, sold by) \u00f7 leads worked'), th('Serviced', true)],
+  const repTbl = tbl([th('Rep'), th('Calls answered', true, 'Inbound sales-queue calls this rep picked up'), th('Leads worked', true, 'Leads Plaibook says this rep worked on a call or text'), th('Speed to lead', true, 'Of the form and message leads they worked, first response inside 5 minutes'), th('Lead \u2192 Serviced', true, 'Their serviced initials (FieldRoutes, sold by) \u00f7 leads worked'), th('Serviced', true)],
     [...rpRows.map(o => { const sp0 = r0(o.w5, o.timed), cl = r0(o.sd, o.leads);
       return tr([td(o.name, false, { fontWeight: '600' }), td(int(o.answered), true, o.answered ? {} : subtle), td(int(o.leads), true, o.leads ? {} : subtle),
         el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-right tabular-nums', title: o.w5 + ' of ' + o.timed, style: sv(sp0, CG.within5) }, p0(sp0)), td(p0(cl), true, sv(cl, CG.close)), td(int(o.sd), true, o.sd ? {} : subtle)]); }),

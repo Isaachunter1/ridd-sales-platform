@@ -5251,3 +5251,10 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - Per Isaac ("re order these to make this table cleaner ... add ACV as well"): four labelled sections. What came in (Leads, New sales, Lead → Serviced); What it was worth (New revenue, ACV = new revenue ÷ new sales, Share of the year); What it cost (Marketing spend, Wages, Incentives, Total acquisition costs); How efficient (Marketing CAC, Wages per sale, CAC per sale = total acquisition costs ÷ new sales, the card's cost per job, CAC %). Same basis as the CAC % card.
 - Media calendar: the pinned "Month's budget" row is renamed "Projected marketing spend" (per Isaac). Same numbers.
+
+## 2026-12-22 — Content Calendar: one Feb column, start days per cell
+- Per Isaac: "get rid of the Feb 1-14 and Feb 15-28 breakout and just do Feb to be consistent" and a way to "get specific on days we want to start campaigns within the months". The grid is 12 months; any cell can carry a start day (dropdown → Starts: 1st / 8th / 15th / 22nd / Other day). The month before carries on until the day before; the cell shows the day in its corner and its colour splits at that day.
+- Saved years with the 13-slot Feb split fold automatically: Feb takes the second half's focus from the 15th when the halves differed (so Jan 1 – Feb 14 / Feb 15 on read exactly as before). Built-in calendar: mosquito from Feb 15. Promotion library: February is winter to the 14th, spring from the 15th.
+
+## 2026-12-22 — Calls tab: "Close rate" (serviced ÷ leads) renamed Lead → Serviced
+- Per Isaac ("close rate here should be lead to serviced"): the pulse tile, goal input, daily grid row and the source/rep table columns that divide serviced initials by leads now read "Lead → Serviced". Plaibook's own close rate columns (sold ÷ qualified) keep the name.
