@@ -2,7 +2,7 @@
 // │ Marketing → Content Calendar (per Isaac, Dec 8 2026).
 // │ What each market talks about through the year, with the promotion that runs on top of it.
 // │ Three parts, all saved with the shared config (admin rule "contentCalendar", one entry per year):
-// │   1. the calendar: a focus per market per period (Feb is split at the 15th);
+// │   1. the calendar: a focus per market per month; any month can start mid-month (a start day, Dec 22 2026);
 // │   2. the promotions: the bundle running each period, for Standard markets and for Warm markets. A bundle is
 // │      pest control at the offer price plus one thing free on the first service (rodent, mosquito, termite
 // │      inspection) or nothing;
@@ -10,15 +10,30 @@
 // │      for the one picked: service, what is included, prices, reason, goal, the offer line that writes itself,
 // │      three hooks, the primary text, headline, and the lines the calendar wrote before.
 // │ A year with nothing saved shows the built-in calendar; nothing is stored until something is changed.
+// │ New / Current (per Isaac, Dec 22 2026): a toggle swaps between the new-customer calendar (everything above) and a
+// │   current-customer one for the yearly upsell campaign. Current starts empty and is saved on its own, under
+// │   "current-<year>" in the same admin rule. It is separate from the GHL drip campaigns.
 // └────────────────────────────────────────────────────────────────────────────
-const MCC_PERIODS = [['Jan', 'Jan 1', 'Jan 31'], ['Feb 1-14', 'Feb 1', 'Feb 14'], ['Feb 15-28', 'Feb 15', 'Feb 28'], ['Mar', 'Mar 1', 'Mar 31'], ['Apr', 'Apr 1', 'Apr 30'], ['May', 'May 1', 'May 31'],
+// One column per month (per Isaac, Dec 22 2026: "get rid of the Feb 1-14 and Feb 15-28 breakout and just do Feb to be
+// consistent"). A month that starts its focus mid-month carries a start day instead (see _mccNorm `d`).
+const MCC_PERIODS = [['Jan', 'Jan 1', 'Jan 31'], ['Feb', 'Feb 1', 'Feb 28'], ['Mar', 'Mar 1', 'Mar 31'], ['Apr', 'Apr 1', 'Apr 30'], ['May', 'May 1', 'May 31'],
   ['Jun', 'Jun 1', 'Jun 30'], ['Jul', 'Jul 1', 'Jul 31'], ['Aug', 'Aug 1', 'Aug 31'], ['Sep', 'Sep 1', 'Sep 30'], ['Oct', 'Oct 1', 'Oct 31'], ['Nov', 'Nov 1', 'Nov 30'], ['Dec', 'Dec 1', 'Dec 31']];
 // code, label, tint
 const MCC_FOCUS = [['PR', 'Pest + Rodent', 'rgba(169,68,31,.18)'], ['PM', 'Pest + Mosquito', 'rgba(13,148,136,.18)'], ['P', 'Pest', 'rgba(95,108,91,.16)'], ['PT', 'Pest + Termite', 'rgba(124,58,237,.16)']];
-const MCC_STD = ['PR', 'PR', 'PM', 'PM', 'PM', 'P', 'P', 'P', 'P', 'P', 'P', 'PR', 'PR'];
-const MCC_WARM = ['PT', 'PT', 'PM', 'PM', 'PM', 'P', 'P', 'P', 'P', 'P', 'P', 'PT', 'PT'];
+const MCC_STD = ['PR', 'PM', 'PM', 'PM', 'P', 'P', 'P', 'P', 'P', 'P', 'PR', 'PR'];
+const MCC_WARM = ['PT', 'PM', 'PM', 'PM', 'P', 'P', 'P', 'P', 'P', 'P', 'PT', 'PT'];
+// Start day per month (0 = the 1st): mosquito starts Feb 15, so Jan's rodent focus runs through Feb 14.
+const MCC_DAYS = [0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const _mccDay = (v) => { const n = Math.round(Number(v)); return n >= 2 && n <= 31 ? n : 0; };
+// A row saved when February was two columns (13 slots): Feb takes the second half's value from the 15th when the
+// halves differ, so Jan 1 - Feb 14 and Feb 15 on read exactly as before. { v: 12 values, d: 12 start days } or null.
+function _mccFold(a) {
+  if (!Array.isArray(a) || a.length !== 13) return null;
+  const s = (x) => x == null ? '' : String(x), h1 = s(a[1]), h2 = s(a[2]), split = !!h2 && h2 !== h1;
+  return { v: [s(a[0]), split ? h2 : h1].concat(a.slice(3).map(s)), d: MCC_DAYS.map((_, i) => i === 1 && split && h1 ? 15 : 0) };
+}
 // A market can have several satellites (per Isaac, Dec 8): nearby areas that follow it.
-const _mccMk = (n, sat, warm) => ({ n, sats: sat ? [sat] : [], warm: !!warm, f: (warm ? MCC_WARM : MCC_STD).slice() });
+const _mccMk = (n, sat, warm) => ({ n, sats: sat ? [sat] : [], warm: !!warm, f: (warm ? MCC_WARM : MCC_STD).slice(), d: MCC_DAYS.slice() });
 // The starting calendar: Isaac's windows (Dec 8) — rodent Jan to mid-Feb and Nov–Dec, mosquito mid-Feb to April,
 // general pest May–October; Destin and Fort Myers run termite where the others run rodent.
 const MCC_DEFAULT = {
@@ -26,13 +41,25 @@ const MCC_DEFAULT = {
   markets: [_mccMk('Salt Lake'), _mccMk('Charleston', 'Savannah'), _mccMk('Myrtle Beach', 'Wilmington'), _mccMk('Virginia Beach', 'Richmond'), _mccMk('Raleigh'), _mccMk('Atlanta'), _mccMk('Detroit'),
     _mccMk('Little Rock'), _mccMk('Joplin', 'Springfield & Joplin'), _mccMk('Destin', 'Panama City', true), _mccMk('Fort Myers', '', true)],
   promo: {
-    std: ['rodent', 'rodent', 'mosquito', 'mosquito', 'mosquito', 'pest', 'pest', 'pest', 'pest', 'pest', 'pest', 'rodent', 'rodent'],
-    warm: ['termite', 'termite', 'mosquito', 'mosquito', 'mosquito', 'pest', 'pest', 'pest', 'pest', 'pest', 'pest', 'termite', 'termite'] },
+    std: ['rodent', 'mosquito', 'mosquito', 'mosquito', 'pest', 'pest', 'pest', 'pest', 'pest', 'pest', 'rodent', 'rodent'],
+    warm: ['termite', 'mosquito', 'mosquito', 'mosquito', 'pest', 'pest', 'pest', 'pest', 'pest', 'pest', 'termite', 'termite'] },
+  pd: { std: MCC_DAYS.slice(), warm: MCC_DAYS.slice() },
 };
 // The bundles a promotion can run (per Isaac, Dec 8: "promotional ad copy ... based on the bundled offer we are
 // running"): code, name on the calendar, what is free on the first service. The lead is always pest control.
 const MCC_BUNDLES = [['rodent', 'Rodent', 'rodent treatment'], ['mosquito', 'Mosquito', 'mosquito treatment'], ['termite', 'Termite', 'termite inspection'], ['pest', 'Pest only', '']];
 const MCC_LEAD = 'pest control';
+// Which calendar the page shows (per Isaac, Dec 22 2026): 'new' customers (the original) or 'current' customers.
+const MCC_AUDS = [['new', 'New'], ['current', 'Current']];
+function mccAud() { let a = state._mccAud; if (!a) { try { a = localStorage.getItem('mccAud'); } catch (e) { /* private mode */ } }
+  return a === 'current' ? 'current' : 'new'; }
+function mccSetAud(a) { state._mccAud = a === 'current' ? 'current' : 'new'; try { localStorage.setItem('mccAud', state._mccAud); } catch (e) { /* private mode */ } }
+// Where a calendar is stored: the year for new customers (as before), "current-<year>" for current customers.
+const mccKey = (year, aud) => (aud || mccAud()) === 'current' ? 'current-' + year : String(year);
+// The current-customer calendar starts cleared out: same markets, no focus and no promotion in any period.
+function mccBlank() { const D = JSON.parse(JSON.stringify(MCC_DEFAULT)), N = MCC_PERIODS.length;
+  D.markets.forEach(m => { m.f = Array(N).fill(''); m.d = Array(N).fill(0); }); D.promo = { std: Array(N).fill(''), warm: Array(N).fill('') }; D.pd = { std: Array(N).fill(0), warm: Array(N).fill(0) }; return D; }
+const mccStart = (aud) => (aud || mccAud()) === 'current' ? mccBlank() : MCC_DEFAULT;
 function mccBundle(code) { const b = MCC_BUNDLES.find(x => x[0] === code); return b ? { code: b[0], name: b[1], lead: MCC_LEAD, free: b[2] } : null; }
 // ── promotions by service (per Isaac, Dec 9) ─────────────────────────────────
 // "Have promotions by service type: Pest, Rodent, Mole, Mosquito, Termite. And then we offer the bundled rate
@@ -79,7 +106,10 @@ function mccPromoName(code) { const sp = mccSpec(code); if (!sp) return 'Pest De
   return sp.type === 'price' ? L.name + ' Deal' : sp.type === 'bundle' ? L.name + ' + ' + S.name + ' Bundle' : (sp.lead === 'pest' ? S.name : L.name + ' + ' + S.name) + ' Deal'; }
 function _mccNorm(C) {
   const D = MCC_DEFAULT, N = MCC_PERIODS.length, codes = MCC_FOCUS.map(f => f[0]), bcodes = MCC_BUNDLES.map(b => b[0]);
-  const row = (a, dflt) => Array.from({ length: N }, (_, i) => { const v = Array.isArray(a) ? a[i] : undefined; return v == null ? dflt[i] : String(v); });
+  const row = (a, dflt) => { const F = _mccFold(a); if (F) a = F.v; return Array.from({ length: N }, (_, i) => { const v = Array.isArray(a) ? a[i] : undefined; return v == null ? dflt[i] : String(v); }); };
+  // Start days: from the saved days, else from a 13-slot row being folded, else the built-in days when the row itself
+  // is the built-in one, else none.
+  const days = (dSaved, a, dflt) => { const F = _mccFold(a); if (F) return F.d; if (Array.isArray(dSaved)) return Array.from({ length: N }, (_, i) => _mccDay(dSaved[i])); return Array.isArray(a) ? Array(N).fill(0) : dflt.slice(); };
   // A year saved while promotions pointed at an offers list (the first build, Dec 8): each slot becomes the bundle
   // its offer gave away, read from that offer's "free on the first service" text.
   const old = {}; (Array.isArray(C.offers) ? C.offers : []).forEach(o => { if (!o || !o.id) return; const f = String(o.free || '');
@@ -105,8 +135,9 @@ function _mccNorm(C) {
     markets: (Array.isArray(C.markets) ? C.markets : D.markets).filter(m => m).map(m => ({ n: String(m.n || ''),
       // a year saved when a market had one satellite field keeps it (commas split it into several)
       sats: (Array.isArray(m.sats) ? m.sats : String(m.sat || '').split(',')).map(x => String(x || '').trim()).filter(Boolean), warm: !!m.warm,
-      f: row(m.f, m.warm ? MCC_WARM : MCC_STD).map(v => v === '' || codes.includes(v) ? v : '') })),
+      f: row(m.f, m.warm ? MCC_WARM : MCC_STD).map(v => v === '' || codes.includes(v) ? v : ''), d: days(m.d, m.f, MCC_DAYS) })),
     promo: { std: pr(C.promo && C.promo.std), warm: pr(C.promo && C.promo.warm) },
+    pd: { std: days(C.pd && C.pd.std, C.promo && C.promo.std, MCC_DAYS), warm: days(C.pd && C.pd.warm, C.promo && C.promo.warm, MCC_DAYS) },
     // Ad copy lines typed over by hand (per Isaac, Dec 8): { '<deal id>': { '<line>': 'text' } }. A deal id is its
     // bundle and the periods it runs, so an edit belongs to that promotion and no other.
     custom,
@@ -127,20 +158,25 @@ function _mccNorm(C) {
       return out; })(),
   };
 }
-function mccCal(year) {
+function mccCal(year, aud) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
-  const C = R.contentCalendar && R.contentCalendar[String(year)];
+  const C = R.contentCalendar && R.contentCalendar[mccKey(year, aud)];
   return C && typeof C === 'object' ? _mccNorm(C) : null;
 }
-function mccSave(year, C) {
+function mccSave(year, C, aud) {
   const R = (typeof _adminRules === 'function' && _adminRules()) || {};
-  const all = Object.assign({}, R.contentCalendar || {}); all[String(year)] = C;
+  const all = Object.assign({}, R.contentCalendar || {}); all[mccKey(year, aud)] = C;
   _setAdminRule('contentCalendar', all);
   try { if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); } catch (e) { /* syncs on the next save */ }
 }
 const _mccLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-// Period label / first day / last day for a year (the second half of February ends on the 29th in a leap year).
-function mccPeriod(i, year) { const p = MCC_PERIODS[i]; return i === 2 && _mccLeap(Number(year)) ? ['Feb 15-29', p[1], 'Feb 29'] : p; }
+// Month label / first day / last day for a year (February ends on the 29th in a leap year).
+function mccPeriod(i, year) { const p = MCC_PERIODS[i]; return i === 1 && _mccLeap(Number(year)) ? ['Feb', p[1], 'Feb 29'] : p; }
+const _mccDim = (i, year) => new Date(Number(year) || 2001, i + 1, 0).getDate();
+// The first and last day of a run (from mccRuns) in words: "Jan 1" - "Feb 14".
+function mccRunDates(r, year) { const M = (i) => MCC_PERIODS[i][0];
+  return [M(r.from) + ' ' + (r.d0 || 1), r.end ? M(r.to + 1) + ' ' + r.end : mccPeriod(r.to, year)[2]]; }
+const _mccOrd = (d) => d + (d % 100 >= 11 && d % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] || 'th');
 const _mccUsd = (v) => '$' + (Math.round(Number(v) * 100) / 100).toLocaleString('en-US');
 const _mccA = (w) => (/^[aeiou]/i.test(String(w).trim()) ? 'an ' : 'a ') + String(w).trim();
 // The offer as it is advertised (Isaac's wording, Dec 8): "Get pest control for $1 (regularly $199) and get a rodent
@@ -159,16 +195,19 @@ function mccOfferFlip(C, o, ends) {
   const price = Number(C.price) || 0;
   return 'Get ' + free.replace(/ treatment$/i, ' control') + ' for ' + _mccUsd(price) + ' and get ' + _mccA(lead.replace(/ control$/i, ' treatment')) + ' added to your first service free.' + (ends ? ' Offer ends ' + ends + '.' : '');
 }
-// A promotions row as runs: consecutive periods on the same offer are one promotion, and it ends on the last day of
-// its last period. [{ id, from, to }] with period indexes; periods with no offer are left out.
-function mccRuns(row) {
-  const out = []; let cur = null;
-  (row || []).forEach((id, i) => { if (id && cur && cur.id === id) cur.to = i; else { cur = id ? { id, from: i, to: i } : null; if (cur) out.push(cur); } });
+// A row as runs: consecutive months on the same value are one run, ending on the last day of its last month, or the day
+// before the next month's start day when that month starts mid-month on something else. [{ id, from, to, d0, end }]
+// with month indexes; d0 = the day the run starts (1 unless its first month has a start day), end = the day it stops
+// inside the month after `to` (0 = it stops at the end of `to`). Months with nothing are left out.
+function mccRuns(row, days) {
+  const out = [], D = (i) => _mccDay(Array.isArray(days) ? days[i] : 0), r = row || []; let cur = null;
+  r.forEach((id, i) => { if (id && cur && cur.id === id && !cur.cut) cur.to = i; else { cur = id ? { id, from: i, to: i, d0: D(i) || 1, end: 0 } : null; if (cur) out.push(cur); } });
+  out.forEach(x => { const n = x.to + 1; if (n < r.length && D(n) > 1 && r[n] !== x.id) x.end = D(n) - 1; });
   return out;
 }
 // A promotion's name writes itself from when it runs and what it bundles: "Winter Rodent Deal", "Spring Mosquito
 // Deal", "Summer Pest Deal", "Holiday Termite Deal". The season is the month in the middle of the run.
-const _MCC_PERIOD_MONTH = [1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const _MCC_PERIOD_MONTH = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 function mccDealName(code, from, to) {
   const m = _MCC_PERIOD_MONTH[Math.floor((from + to) / 2)];
   const season = m >= 11 ? 'Holiday' : m <= 2 ? 'Winter' : m <= 5 ? 'Spring' : m <= 8 ? 'Summer' : 'Fall';
@@ -391,8 +430,8 @@ function mccSuggest(tplCode, w, trend, noun) {
   else if (r != null && r <= -MCC_LEAD_MOVE) parts.push(noun + ' here are ' + pc(trend.pctPrev) + ' while the company is ' + pc(trend.pctAll) + ': this market is lagging, so lead with the deadline and the free add-on.');
   return parts.join(' ');
 }
-// Which calendar period today falls in (February splits at the 15th).
-function mccPeriodNow(d) { const m = d.getMonth(), day = d.getDate(); return m === 0 ? 0 : m === 1 ? (day < 15 ? 1 : 2) : m + 1; }
+// Which calendar month today falls in.
+function mccPeriodNow(d) { return d.getMonth(); }
 const MCC_WX_TTL = 3 * 3600 * 1000, MCC_WX_LS = 'ridd_mcc_wx';
 function _mccWxStore() {
   if (!state._mccWx) { let c = {}; try { c = JSON.parse(localStorage.getItem(MCC_WX_LS) || '{}') || {}; } catch (e) { c = {}; } state._mccWx = { by: c, busy: {} }; }
@@ -472,7 +511,14 @@ function openMccDrill(o) {
 function mktgCalendarView() {
   const year = Number(typeof _mktgYearSel === 'function' ? _mktgYearSel() : new Date().getFullYear());
   const canEdit = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role);
-  const saved = mccCal(year), C = saved || _mccNorm(MCC_DEFAULT);
+  const aud = mccAud(), cur = aud === 'current';
+  const saved = mccCal(year, aud), C = saved || _mccNorm(mccStart(aud));
+  // New | Current (per Isaac, Dec 22 2026): which customers this calendar is for. Each side keeps its own markets,
+  // promotions and library; Current starts empty for the yearly current-customer upsell campaign.
+  const audSw = () => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mcc-aud': aud, role: 'group', 'aria-label': 'Which customers this calendar is for', style: { borderColor: 'var(--border-2)' } },
+    ...MCC_AUDS.map(([k, l]) => el('button', { type: 'button', 'aria-pressed': aud === k ? 'true' : 'false', 'data-mcc-audbtn': k, class: 'px-2.5 py-1 text-[11px] font-semibold', title: k === 'current' ? 'Current-customer upsell calendar' : 'New-customer calendar',
+      style: aud === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
+      onclick: () => { if (aud === k) return; mccSetAud(k); state._mccDeal = null; state._mccRename = null; mountApp(); } }, l)));
   const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
   const PH = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();   // phone layout: see phParts
   const N = MCC_PERIODS.length, PER = Array.from({ length: N }, (_, i) => mccPeriod(i, year));
@@ -480,7 +526,7 @@ function mktgCalendarView() {
   // Promotions card opens on the deal that is live (per Isaac, Dec 9).
   const _nowD = new Date(), nowP = year === _nowD.getFullYear() ? mccPeriodNow(_nowD) : -1;
   // A change saves the whole year and redraws; focus goes back to the field Tab or the click landed on.
-  const edit = (fn) => { const next = JSON.parse(JSON.stringify(C)); fn(next); mccSave(year, next);
+  const edit = (fn) => { const next = JSON.parse(JSON.stringify(C)); fn(next); mccSave(year, next, aud);
     setTimeout(() => { const a = document.activeElement, id = a && a.dataset ? a.dataset.mcc : ''; mountApp(); if (id) { const t = document.querySelector('[data-mcc="' + id + '"]'); if (t) { t.focus(); try { t.select(); } catch (e) { /* not a text field */ } } } }, 0); };
   const BOX = { borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text)' };
   const txt = (id, val, onSet, w, ph, tip) => canEdit
@@ -525,7 +571,7 @@ function mktgCalendarView() {
           el('span', { class: 'text-[10px] font-bold whitespace-nowrap', 'data-mcc-disc': x[0], style: { color: off ? 'var(--accent)' : 'transparent' } }, off ? _mccUsd(off) + ' off \u00b7 ' + Math.round(off / reg * 100) + '%' : '\u00a0')); })); })();
   const priceBox = (label, node) => el('label', { class: 'inline-flex items-center gap-1.5' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: muted }, label), node);
   const head = el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Content Calendar · ' + year),
+    el('div', { class: 'flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Content Calendar · ' + year), audSw(),
       el('span', { class: 'flex-1' }),   // the focus colour key that sat here is gone too (per Isaac, Dec 8)
       priceMode === 'promo' ? promoStrip : null,
       // One regular price per service (per Isaac, Dec 9), starting from the pricing sheet's one-time prices.
@@ -537,15 +583,32 @@ function mktgCalendarView() {
       el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mcc-pricemode': priceMode, style: { borderColor: 'var(--border-2)' } },
         ...[['regular', 'Regular'], ['promo', 'Promotion']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': priceMode === k ? 'true' : 'false', 'data-mcc-pm': k, class: 'px-2.5 py-1 text-[11px] font-semibold',
           style: priceMode === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { state._mccPriceMode = k; mountApp(); } }, l)))),
-    saved ? null : el('div', { class: 'text-[11px]', style: subtle }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.' + (canEdit ? ' Change anything and ' + year + ' gets its own copy.' : '')));
+    saved ? null : el('div', { class: 'text-[11px]', style: subtle }, cur
+      ? 'The ' + year + ' current-customer calendar is empty.' + (canEdit ? ' Pick a focus or a promotion and it saves on its own, apart from the new-customer calendar.' : '')
+      : 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.' + (canEdit ? ' Change anything and ' + year + ' gets its own copy.' : '')));
 
   // ── 2. the calendar and the promotions on one grid ──
-  const focusCell = (m, j, i) => { const code = m.f[i], F = MCC_FOCUS.find(f => f[0] === code);
-    if (!canEdit) return el('td', { class: GTD, style: padOf(i) }, el('div', { class: 'rounded-md py-1 font-semibold text-center whitespace-nowrap', style: { fontSize: '9.5px', background: F ? F[2] : 'transparent' } }, F ? F[1] : '—'));
-    return el('td', { class: GTD, style: padOf(i) }, tint(el('select', { 'data-mcc': 'f' + j + '_' + i, title: m.n + ' · ' + PER[i][0] + (F ? ' · ' + F[1] : ''), class: 'rounded-md border font-semibold cursor-pointer',
+  // A start day (per Isaac, Dec 22 2026: "a good way to get specific on days we want to start campaigns within the
+  // months"): a month's focus can start on any day; the month before carries on until the day before. The cell shows
+  // the day in its corner and its colour splits where the change happens.
+  const cellLook = (m, i) => { const code = m.f[i], F = MCC_FOCUS.find(f => f[0] === code), d = F ? _mccDay(m.d && m.d[i]) : 0;   // no focus, no start day to show
+    const P = i > 0 ? MCC_FOCUS.find(f => f[0] === m.f[i - 1]) : null, cut = d > 1 && P && P[0] !== code;
+    const pct = Math.round((d - 1) / _mccDim(i, year) * 100), bg = F ? (cut ? 'linear-gradient(90deg, ' + P[2] + ' 0 ' + pct + '%, ' + F[2] + ' ' + pct + '% 100%)' : F[2]) : '';
+    const tip = m.n + ' \u00b7 ' + PER[i][0] + (F ? ' \u00b7 ' + F[1] : '') + (d > 1 ? ' from ' + PER[i][0] + ' ' + d + (cut ? ' (' + PER[i][0] + ' 1\u2013' + (d - 1) + ' stays ' + P[1] + ')' : '') : '');
+    return { code, F, d, bg, tip }; };
+  const dayTag = (d) => d > 1 ? el('span', { 'data-mcc-day': String(d), style: { position: 'absolute', top: '-5px', right: '-2px', fontSize: '8px', fontWeight: '800', lineHeight: '1', padding: '2px 3px', borderRadius: '6px', background: 'var(--accent)', color: 'var(--accent-text)', pointerEvents: 'none' } }, _mccOrd(d)) : null;
+  // The cell's dropdown picks the focus, and under "Starts" the day it starts on ("Other day" asks for any day).
+  const dayOpts = (d) => [el('option', { disabled: true, value: '' }, '\u2014 starts \u2014'), ...[1, 8, 15, 22].map(k => el('option', { value: '@' + k }, (k === (d || 1) ? '\u2713 ' : '') + 'From the ' + _mccOrd(k))), el('option', { value: '@?' }, (d > 1 && ![8, 15, 22].includes(d) ? '\u2713 From the ' + _mccOrd(d) : 'Other day\u2026'))];
+  const pickCell = (j, i, v) => { if (String(v).charAt(0) !== '@') { edit(n => { n.markets[j].f[i] = v; }); return; }
+    let k = v.slice(1); if (k === '?') { const a = window.prompt('Day of ' + PER[i][0] + ' this focus starts (1\u2013' + _mccDim(i, year) + ')', String(_mccDay(C.markets[j].d && C.markets[j].d[i]) || 1)); if (a == null) { mountApp(); return; } k = a; }
+    const n0 = Math.round(Number(k)); if (!(n0 >= 1 && n0 <= _mccDim(i, year))) { toast('Pick a day from 1 to ' + _mccDim(i, year), 'error'); mountApp(); return; }
+    edit(n => { const M = n.markets[j]; M.d = Array.isArray(M.d) ? M.d.slice() : Array(N).fill(0); M.d[i] = n0 > 1 ? n0 : 0; }); };
+  const focusCell = (m, j, i) => { const L = cellLook(m, i), F = L.F, code = L.code;
+    if (!canEdit) return el('td', { class: GTD, style: padOf(i) }, el('div', { class: 'rounded-md py-1 font-semibold text-center whitespace-nowrap', title: L.tip, style: { position: 'relative', fontSize: '9.5px', background: L.bg || 'transparent' } }, F ? F[1] : '\u2014', dayTag(L.d)));
+    return el('td', { class: GTD, style: padOf(i) }, el('div', { style: { position: 'relative' } }, tint(el('select', { 'data-mcc': 'f' + j + '_' + i, title: L.tip, class: 'rounded-md border font-semibold cursor-pointer',
       style: Object.assign({}, GSEL),
-      onchange: (e) => edit(n => { n.markets[j].f[i] = e.target.value; }) },
-      ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '— none')), F ? F[2] : '')); };
+      onchange: (e) => pickCell(j, i, e.target.value) },
+      ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '\u2014 none'), ...dayOpts(L.d)), L.bg), dayTag(L.d))); };
   const marketRow = (m, j) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
     el('td', { class: TD, style: Object.assign({ fontSize: '11px', paddingLeft: '10px' }, PIN) }, wxOf(m)),   // 7 day forecast now sits left of Market (per Isaac, Dec 18 2026)
     el('td', { class: TD, style: Object.assign({}, PIN, { left: '116px' }) }, el('span', { class: 'text-xs font-bold' }, m.n)),
@@ -559,7 +622,7 @@ function mktgCalendarView() {
         !m.sats.length || state._mccAddSat === j ? gtxt('msn' + j, '', (v) => { state._mccAddSat = null; if (v) edit(n => { n.markets[j].sats.push(v); }); else mountApp(); }, 84, '+ satellite', 'Add a nearby area that follows this market') : null)
       : el('span', { class: 'text-[11px]' }, m.sats.join(', ') || '—')),
     el('td', { class: TD }, canEdit ? el('select', { 'data-mcc': 'mw' + j, class: 'rounded-md border cursor-pointer', style: Object.assign({ width: '100%', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }, GBOX), title: 'Warm markets get the Warm promotions row. Switching also sets this market to that climate’s usual focus.',
-      onchange: (e) => edit(n => { const w = e.target.value === 'warm'; n.markets[j].warm = w; n.markets[j].f = (w ? MCC_WARM : MCC_STD).slice(); }) },
+      onchange: (e) => edit(n => { const w = e.target.value === 'warm'; n.markets[j].warm = w; n.markets[j].f = (w ? MCC_WARM : MCC_STD).slice(); n.markets[j].d = MCC_DAYS.slice(); }) },
       el('option', { value: 'std', selected: !m.warm }, 'Standard'), el('option', { value: 'warm', selected: m.warm }, 'Warm')) : el('span', { class: 'text-[11px]' }, m.warm ? 'Warm' : 'Standard')),
     ...m.f.map((_, i) => focusCell(m, j, i)));
   // Next 7 days beside each market (per Isaac, Dec 17: "7 day high/low for those markets thats all i really need there").
@@ -593,10 +656,10 @@ function mktgCalendarView() {
       el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px', marginTop: '8px' } }, ...PER.map((p, k) => { const on = k === i, now = k === nowP;
         return el('button', { type: 'button', 'data-mcc-per': String(k), 'aria-pressed': on ? 'true' : 'false', title: now ? 'Running now' : '', style: { minHeight: '36px', minWidth: '0', padding: '0 2px', borderRadius: 'var(--r-ctl)', border: '1px solid ' + (on ? 'var(--text)' : now ? 'var(--accent)' : 'var(--border)'), background: on ? 'var(--text)' : 'var(--card)', color: on ? 'var(--bg, #fff)' : 'var(--text)', fontSize: '12px', fontWeight: '700', whiteSpace: 'nowrap' },
           onclick: () => { state._mccPhP = k; mountApp(); } }, p[0]); })));
-    const fsel = (m, j) => { const code = m.f[i], F = MCC_FOCUS.find(f => f[0] === code);
-      if (!canEdit) return el('span', { class: 'rounded-md font-semibold', style: { padding: '6px 10px', fontSize: '12px', whiteSpace: 'nowrap', flexShrink: '0', background: F ? F[2] : 'transparent' } }, F ? F[1] : '—');
-      return tint(el('select', { 'data-mcc': 'f' + j + '_' + i, title: m.n + ' · ' + PER[i][0], class: 'rounded-md border cursor-pointer', style: Object.assign({ flexShrink: '0' }, SEL), onchange: (e) => edit(n => { n.markets[j].f[i] = e.target.value; }) },
-        ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '— none')), F ? F[2] : ''); };
+    const fsel = (m, j) => { const L = cellLook(m, i), F = L.F, code = L.code;
+      if (!canEdit) return el('span', { class: 'rounded-md font-semibold', title: L.tip, style: { position: 'relative', padding: '6px 10px', fontSize: '12px', whiteSpace: 'nowrap', flexShrink: '0', background: L.bg || 'transparent' } }, F ? F[1] : '\u2014', dayTag(L.d));
+      return el('span', { style: { position: 'relative', flexShrink: '0' } }, tint(el('select', { 'data-mcc': 'f' + j + '_' + i, title: L.tip, class: 'rounded-md border cursor-pointer', style: Object.assign({ flexShrink: '0' }, SEL), onchange: (e) => pickCell(j, i, e.target.value) },
+        ...MCC_FOCUS.map(f => el('option', { value: f[0], selected: f[0] === code }, f[1])), el('option', { value: '', selected: !F }, '\u2014 none'), ...dayOpts(L.d)), L.bg), dayTag(L.d)); };
     const mrow = (m, j) => el('div', { 'data-mcc-mrow': String(j), style: { padding: '10px 14px', borderTop: '1px solid var(--border)' } },
       el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
         el('div', { style: { flex: '1 1 0', minWidth: '0' } },
@@ -606,7 +669,7 @@ function mktgCalendarView() {
       editM ? el('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' } },
         el('div', { style: { display: 'flex', gap: '6px' } },
           el('select', { 'data-mcc': 'mw' + j, class: 'rounded-md border cursor-pointer', style: Object.assign({ background: 'var(--card)' }, SEL), title: 'Warm markets get the Warm promotions. Switching also sets this market to that climate’s usual focus.',
-            onchange: (e) => edit(n => { const w = e.target.value === 'warm'; n.markets[j].warm = w; n.markets[j].f = (w ? MCC_WARM : MCC_STD).slice(); }) }, el('option', { value: 'std', selected: !m.warm }, 'Standard'), el('option', { value: 'warm', selected: m.warm }, 'Warm'))),
+            onchange: (e) => edit(n => { const w = e.target.value === 'warm'; n.markets[j].warm = w; n.markets[j].f = (w ? MCC_WARM : MCC_STD).slice(); n.markets[j].d = MCC_DAYS.slice(); }) }, el('option', { value: 'std', selected: !m.warm }, 'Standard'), el('option', { value: 'warm', selected: m.warm }, 'Warm'))),
         el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' } },
           ...m.sats.map((t, k) => txt('ms' + j + '_' + k, t, (v) => edit(n => { if (v) n.markets[j].sats[k] = v; else n.markets[j].sats.splice(k, 1); }), 130, 'Satellite', 'A nearby area that follows this market. Clear it to remove it.')),
           txt('msn' + j, '', (v) => { if (v) edit(n => { n.markets[j].sats.push(v); }); }, 130, '+ satellite', 'Add a nearby area that follows this market'),
@@ -616,9 +679,9 @@ function mktgCalendarView() {
       );
     const open = state._mccPhPrices === true;
     const prices = open ? head : el('div', { class: 'card', 'data-mcc-phprices': '1', style: { padding: '12px 14px' } },
-      el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'card-h', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
+      el('div', { class: 'flex items-baseline gap-3' }, el('h3', { class: 'card-h', style: { flex: '1 1 0' } }, 'Content Calendar · ' + year), audSw(), canEdit ? lnk('Edit ▸', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = true; mountApp(); } }) : null),
       el('div', { class: 'text-[12px]', style: Object.assign({ marginTop: '6px' }, muted) }, 'Regular price', ...MCC_SERVICES.filter(x => C.reg[x[0]]).flatMap(x => [' · ' + String(x[1]).toLowerCase() + ' ', el('b', { style: { color: 'var(--text)' } }, _mccUsd(C.reg[x[0]]))])),
-      saved ? null : el('div', { class: 'text-[11px]', style: Object.assign({ marginTop: '6px' }, subtle) }, 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.'));
+      saved ? null : el('div', { class: 'text-[11px]', style: Object.assign({ marginTop: '6px' }, subtle) }, cur ? 'The ' + year + ' current-customer calendar is empty.' : 'Nothing is saved for ' + year + ' yet: this is the built-in calendar.'));
     if (open) head.appendChild(el('div', {}, lnk('Done', { 'data-mcc-phpricesbtn': '1', onclick: () => { state._mccPhPrices = false; mountApp(); } })));
     return [show, markets, prices]; })();
   // ── 3. the promotion library (per Isaac, Dec 17: "get rid of the builder table. Keep the promotion library but just
@@ -627,22 +690,22 @@ function mktgCalendarView() {
   // Feb to April, general pest May to October). Prices come from the offer price and regular prices above; the words
   // are the ones the calendar already writes for a bundle.
   const LIBX = [
-    { id: 'winter', name: 'Winter', when: 'Nov \u2013 mid Feb', periods: [11, 12, 0, 1], line: 'Rodents move in when it turns cold', promos: [
+    { id: 'winter', name: 'Winter', when: 'Nov \u2013 mid Feb', periods: [10, 11, 0, 1], line: 'Rodents move in when it turns cold', promos: [
       ['rodent', 'Pest + free rodent treatment', 'The default winter offer in Standard markets'],
       ['price:rodent', 'Rodent only', 'For a home with a rodent problem now'],
       ['bundle:pest:rodent', 'Pest + rodent monthly bundle', 'A plan price instead of a start-up price'],
       ['termite', 'Pest + free termite inspection', 'Warm markets, where termites stay active all winter']] },
-    { id: 'spring', name: 'Spring', when: 'mid Feb \u2013 Apr', periods: [2, 3, 4], line: 'Get ahead of mosquito season', promos: [
+    { id: 'spring', name: 'Spring', when: 'mid Feb \u2013 Apr', periods: [1, 2, 3], line: 'Get ahead of mosquito season', promos: [
       ['mosquito', 'Pest + free mosquito treatment', 'The default spring offer'],
       ['price:mosquito', 'Mosquito only', 'For yards, before the first bites'],
       ['bundle:pest:mosquito', 'Pest + mosquito monthly bundle', 'One plan for the house and the yard'],
       ['pest', 'Pest only', 'For markets where mosquitoes have not started']] },
-    { id: 'summer', name: 'Summer', when: 'May \u2013 Aug', periods: [5, 6, 7, 8], line: 'Peak pest season', promos: [
+    { id: 'summer', name: 'Summer', when: 'May \u2013 Aug', periods: [4, 5, 6, 7], line: 'Peak pest season', promos: [
       ['pest', 'Pest only', 'The default summer offer: ants, spiders, wasps'],
       ['mosquito', 'Pest + free mosquito treatment', 'Peak mosquito months'],
       ['price:mosquito', 'Mosquito only', 'Backyard events and cookouts'],
       ['bundle:pest:mosquito', 'Pest + mosquito monthly bundle', 'Summer-long coverage at one rate']] },
-    { id: 'fall', name: 'Fall', when: 'Sep \u2013 Oct', periods: [9, 10], line: 'Before the cold sends pests indoors', promos: [
+    { id: 'fall', name: 'Fall', when: 'Sep \u2013 Oct', periods: [8, 9], line: 'Before the cold sends pests indoors', promos: [
       ['pest', 'Pest only', 'The default fall offer'],
       ['rodent', 'Pest + free rodent treatment', 'Rodent-proof the house before the first cold nights'],
       ['termite', 'Pest + free termite inspection', 'Warm markets, before the winter swarm'],
@@ -656,7 +719,7 @@ function mktgCalendarView() {
       ['rodent', 'Holiday guests', 'December: nobody wants a mouse at the family dinner']] },
   ];
   const promosOf = (b) => (C.lib && Array.isArray(C.lib[b.id])) ? C.lib[b.id] : b.promos;
-  const _boxNow = (LIBX.find(b => b.periods.includes(nowP)) || LIBX[0]).id;
+  const _boxNow = nowP === 1 ? (_nowD.getDate() < 15 ? 'winter' : 'spring') : (LIBX.find(b => b.periods.includes(nowP)) || LIBX[0]).id;   // February: winter to the 14th, spring from the 15th
   const boxId = LIBX.some(b => b.id === state._mccLibBox) ? state._mccLibBox : _boxNow, box = LIBX.find(b => b.id === boxId);
   const capw = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
   const clip = (text, what) => { try { navigator.clipboard.writeText(text).then(() => toast(what + ' copied', 'success'), () => toast('Copy failed', 'error')); } catch (e) { toast('Copy failed', 'error'); } };

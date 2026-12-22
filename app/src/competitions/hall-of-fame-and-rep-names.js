@@ -1781,7 +1781,7 @@ function lastManStandingBoard(windowed, winLabel, compOverride, ctlHost) {
                 el('thead', { class: 'text-[9px] uppercase tracking-wider', style: { background: 'var(--card-2)', color: 'var(--text-muted)' } },
                   el('tr', {},
                     el('th', { class: 'text-left pl-3 pr-2 py-1.5' }, 'Rep'),
-                    el('th', { class: 'text-left px-2 py-1.5' }, 'Cust ID'),
+                    el('th', { class: 'text-left px-2 py-1.5' }, 'Customer ID'),
                     el('th', { class: 'text-left px-2 py-1.5' }, 'Customer'),
                     el('th', { class: 'text-right px-2 py-1.5' }, 'Contract'),
                     el('th', { class: 'text-left pl-2 pr-3 py-1.5' }, 'Service Date'))),

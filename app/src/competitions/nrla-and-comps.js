@@ -952,7 +952,7 @@ function openNrlaAccountsModal(R, nameOf, opts) {
       el('table', { class: 'w-full text-xs' },
         el('thead', { class: 'text-[10px] uppercase tracking-wider sticky top-0', style: { background: '#0E1C30', color: '#fff' } },
           el('tr', {},
-            el('th', { class: 'text-left px-3 py-2 font-bold' }, 'Cust ID'),
+            el('th', { class: 'text-left px-3 py-2 font-bold' }, 'Customer ID'),
             el('th', { class: 'text-left px-2 py-2 font-bold' }, 'Customer'),
             el('th', { class: 'text-left px-2 py-2 font-bold' }, 'Rep'),
             el('th', { class: 'text-left px-2 py-2 font-bold' }, 'Team'),
@@ -1763,7 +1763,7 @@ function nrlaBoard(rawSales, opts) {
               : el('table', { class: 'w-full text-[11px]' },
                   el('thead', { class: 'text-[9px] uppercase tracking-wider', style: { background: 'var(--card-2)', color: 'var(--text-muted)' } },
                     el('tr', {},
-                      ...[['rep', 'Rep', 'text-left pl-3 pr-2'], ['custid', 'Cust ID', 'text-left px-2'], ['customer', 'Customer', 'text-left px-2'], ['contract', 'Contract', 'text-right px-2'], ['time', 'Time', 'text-left px-2'], ['audit', 'Audit', 'text-left pl-2 pr-3']].map(([k, lab, cls]) => el('th', {
+                      ...[['rep', 'Rep', 'text-left pl-3 pr-2'], ['custid', 'Customer ID', 'text-left px-2'], ['customer', 'Customer', 'text-left px-2'], ['contract', 'Contract', 'text-right px-2'], ['time', 'Time', 'text-left px-2'], ['audit', 'Audit', 'text-left pl-2 pr-3']].map(([k, lab, cls]) => el('th', {
                         class: cls + ' py-1.5 cursor-pointer select-none',
                         style: mSort.key === k ? { color: 'var(--accent)', fontWeight: '800' } : {},
                         title: 'Sort by ' + lab.toLowerCase(),

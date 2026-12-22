@@ -267,41 +267,130 @@ function mktgCallsView() {
     close: DAYS.map(k => closeDay[k] ? closeDay[k].v : null) };
   const spark = (vals, g) => { const mx = Math.max(0, ...vals.filter(v => v != null)); return el('div', { 'data-mkc-spark': '1', style: { display: 'flex', gap: '2px', alignItems: 'flex-end', height: '22px', marginTop: '6px' } },
     ...vals.map((v, i) => el('i', { title: DAYS[i] + ': ' + (v == null ? 'no data' : g === 'n' ? int(v) : p0(v)), style: { flex: '1', height: (v == null || !mx ? 4 : Math.max(8, v / mx * 100)) + '%', background: v == null ? 'var(--border)' : g !== 'n' && g && v < g * 0.8 ? RD : '#5F6C5B', opacity: v == null ? '1' : '.6' } }))); };
-  const big = (key, label, value, sub, color, vals, g) => el('div', { 'data-mkc-big': key, style: { flex: '1 1 180px', minWidth: '160px', padding: '12px 14px', borderLeft: '1px solid var(--border)' } },
-    el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label), el('div', { class: 'text-2xl font-black tabular-nums', style: { color: color || 'var(--text)', margin: '2px 0' } }, value),
-    el('div', { class: 'text-[11px]', style: muted }, sub), spark(vals, g));
+  // The five cards line up (per Isaac, Dec 22 2026: "make all these cards align"): same width, the line under the number
+  // takes the room it needs, and the trend sits on the bottom edge of every card. A card opens its gap (below the strip).
+  const drill = ['calls', 'ans', 'reach', 'speed', 'close'].includes(state._mkcDrill) ? state._mkcDrill : '';
+  const big = (key, label, value, sub, color, vals, g) => { const on = drill === key;
+    return el('button', { type: 'button', 'data-mkc-big': key, 'aria-pressed': on ? 'true' : 'false', title: on ? 'Close the detail' : 'See the gap and the leads behind it',
+      onclick: () => { state._mkcDrill = on ? '' : key; mountApp(); },
+      style: { flex: '1 1 0', minWidth: '170px', padding: '12px 14px', borderLeft: '1px solid var(--border)', display: 'flex', flexDirection: 'column', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer',
+        background: on ? 'var(--card-2)' : 'transparent', boxShadow: on ? 'inset 0 -3px 0 var(--accent)' : 'none' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: Object.assign({ display: 'flex', justifyContent: 'space-between', gap: '6px' }, muted) }, el('span', {}, label), el('span', { style: { color: on ? 'var(--accent)' : 'var(--text-subtle)' } }, on ? 'Close \u25B4' : 'Detail \u25BE')),
+      el('div', { class: 'text-2xl font-black tabular-nums', style: { color: color || 'var(--text)', margin: '2px 0' } }, value),
+      el('div', { class: 'text-[11px]', style: Object.assign({ flex: '1 1 auto', minHeight: '30px' }, muted) }, sub), spark(vals, g)); };
   const ansT = r0(tot.answered, tot.answered + tot.missed), reachT = r0(ftot.reached, ftot.forms), speedT = r0(ftot.w5, ftot.timed);
-  const strip = el('div', { class: 'card overflow-hidden', 'data-mkc-strip': '1' }, el('div', { style: { display: 'flex', flexWrap: 'wrap', marginLeft: '-1px' } },
+  const strip = el('div', { class: 'card overflow-hidden', 'data-mkc-strip': '1' }, el('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', marginLeft: '-1px' } },
     big('calls', M.lines === 'sales' ? 'Calls in' : 'Inbound calls', int(tot.calls), int(tot.answered) + ' answered \u00b7 ' + int(tot.missed) + ' missed', null, series.calls, 'n'),
     big('ans', 'Answer rate', p0(ansT), int(tot.answered) + ' of ' + int(tot.answered + tot.missed) + ' answered live \u00b7 goal ' + p0(CG.answered), tc(ansT, CG.answered), series.ans, CG.answered),
     big('reach', 'Leads reached', hasForms ? p0(reachT) : '\u2014', hasForms ? int(ftot.reached) + ' of ' + int(ftot.forms) + ' form and message leads \u00b7 goal ' + p0(CG.reached) : 'arrives with the next Plaibook pull', tc(reachT, CG.reached), series.reach, CG.reached),
     big('speed', 'Speed to lead', hasForms ? p0(speedT) : '\u2014', hasForms ? 'first response inside 5 min \u00b7 ' + int(ftot.w5) + ' of ' + int(ftot.timed) + ' timed \u00b7 goal ' + p0(CG.within5) : 'arrives with the next Plaibook pull', tc(speedT, CG.within5), series.speed, CG.within5),
-    big('close', 'Close rate', p0(closeT), D && D.leads > 0 ? int(sdOf(D.ch)) + ' serviced initials of ' + int(D.leads) + ' Pest AI leads (FieldRoutes)' + (CG.close ? ' \u00b7 goal ' + p0(CG.close) : '') : 'needs FieldRoutes and Pest AI loaded', tc(closeT, CG.close), series.close, CG.close)));
+    big('close', 'Lead \u2192 Serviced', p0(closeT), D && D.leads > 0 ? int(sdOf(D.ch)) + ' serviced initials of ' + int(D.leads) + ' Pest AI leads (FieldRoutes)' + (CG.close ? ' \u00b7 goal ' + p0(CG.close) : '') : 'needs FieldRoutes and Pest AI loaded', tc(closeT, CG.close), series.close, CG.close)));
   // Goals (admins): typed here, saved as the admin rule "callGoals".
   const gIn = (k, label) => el('label', { class: 'inline-flex items-center gap-1 text-[11px]', style: muted }, label,
     el('input', { type: 'number', min: '0', max: '100', step: '1', 'data-mkc-goal': k, value: CG[k] ? String(Math.round(CG[k] * 100)) : '', placeholder: '\u2014', class: 'rounded-md border px-1.5 tabular-nums', style: Object.assign({ width: '52px', height: '24px', fontSize: '12px', padding: '0 6px' }, selSt),
       onchange: (e) => { const v = Number(e.target.value); setMkcGoals(k, e.target.value === '' || !(v > 0) ? null : Math.min(100, v) / 100); mountApp(); } }), '%');
   const goalsRow = canGoal ? el('div', { class: 'px-1 flex items-center gap-3 flex-wrap', 'data-mkc-goals': '1' }, el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, 'Goals'),
-    gIn('answered', 'Answer rate'), gIn('reached', 'Reached'), gIn('within5', 'In 5 min'), gIn('close', 'Close rate')) : null;
+    gIn('answered', 'Answer rate'), gIn('reached', 'Reached'), gIn('within5', 'In 5 min'), gIn('close', 'Lead \u2192 Serviced')) : null;
+  // ── The gap behind a card (per Isaac, Dec 22 2026: "let me drill down into each of these and see more data. the main
+  // thing is i want to see the gaps for those specific metrics with the leads creating the gap"). Each panel says how
+  // far the month is from its goal (how many more it would have taken), where the shortfall comes from (by source and
+  // by rep) and lists the calls or leads that make it up. Lists come from Plaibook's pull (gaps[ym]); Lead -> Serviced
+  // is read here from the Pest AI leads and FieldRoutes. Phone numbers only.
+  const GP = (S.gaps && S.gaps[ym]) || null;
+  const fmtPh = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : (p || '\u2014'); };
+  const when = (iso) => { const t = new Date(iso); if (!isFinite(t)) return String(iso || '').slice(0, 16); return t.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const dur = (sec) => sec == null ? '\u2014' : sec < 3600 ? Math.round(sec / 60) + ' min' : sec < 86400 ? (Math.round(sec / 360) / 10) + ' hr' : (() => { const v = Math.round(sec / 8640) / 10; return v + (v === 1 ? ' day' : ' days'); })();
+  const chName = (n) => { const c = chOf(n); return c == null ? (n || 'No source') : c; };
+  const shortBy = (num, den, g) => g && den > 0 && num / den < g ? Math.ceil(g * den - num - 1e-9) : 0;
+  const LIM = state._mkcDrillAll === drill ? 5000 : 150;
+  const listMore = (n) => n > LIM ? el('div', { class: 'px-5 py-2 text-[11px]' }, el('button', { type: 'button', 'data-mkc-drillall': '1', style: { color: 'var(--accent)', fontWeight: '700' }, onclick: () => { state._mkcDrillAll = drill; mountApp(); } }, 'Show all ' + int(n))) : null;
+  const gapHead = (title, line, tiles) => el('div', { class: 'px-5 py-3 flex flex-col gap-2' }, el('div', { class: 'flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, title), el('span', { class: 'text-[11px]', style: muted }, line),
+      el('button', { type: 'button', class: 'ml-auto text-[11px] font-bold', style: { color: 'var(--accent)' }, onclick: () => { state._mkcDrill = ''; mountApp(); } }, 'Close')),
+    el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, ...tiles.map(([k, v, c]) => el('div', { class: 'rounded-lg border', style: { padding: '8px 12px', minWidth: '130px', borderColor: 'var(--border)' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, k), el('div', { class: 'text-lg font-black tabular-nums', style: { color: c || 'var(--text)' } }, v)))));
+  // Where the gap comes from: count the gap rows by a key, next to that key's total where one is known.
+  const byKey = (rows, keyOf, totals, label, totLabel) => { const m = new Map(); for (const r of rows) { const k = keyOf(r) || '\u2014'; m.set(k, (m.get(k) || 0) + 1); }
+    const all = rows.length, ks = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+    return tbl([th(label), th('In the gap', true), th('Share of gap', true), totals ? th(totLabel, true) : null, totals ? th('Gap rate', true) : null].filter(Boolean),
+      ks.map(([k, v]) => { const T = totals ? totals.get(k) || 0 : 0; return tr([td(k, false, { fontWeight: '600' }), td(int(v), true), td(p0(r0(v, all)), true), totals ? td(T ? int(T) : '\u2014', true, T ? {} : subtle) : null, totals ? td(T ? p0(r0(v, T)) : '\u2014', true, T ? {} : subtle) : null].filter(Boolean)); })); };
+  const two = (a, b) => el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '0', borderTop: '1px solid var(--border)' } }, el('div', { style: { borderRight: '1px solid var(--border)' } }, a), b);
+  const sub2 = (t) => el('div', { class: 'px-5 pt-3 pb-1 text-[10px] uppercase tracking-wider font-semibold', style: muted }, t);
+  const noList = (what) => el('div', { class: 'px-5 py-4 text-sm', style: muted }, what + ' arrive with the next Plaibook pull.');
+  // Built at the end (it reads chOf, defined with the By source table below).
+  const mkDrill = () => !drill ? null : (() => {
+    if (drill === 'calls' || drill === 'ans') {
+      const L = GP ? GP.missed.filter(r => keep({ name: r.src })) : null, mT = new Map();
+      for (const r of (M.sources || []).filter(keep)) { const k = chName(r.name); mT.set(k, (mT.get(k) || 0) + (r.answered || 0) + (r.missed || 0)); }
+      const gapN = shortBy(tot.answered, tot.answered + tot.missed, CG.answered), back = L ? L.filter(r => r.cb != null) : [], fast = back.filter(r => r.cb <= 900);
+      return card(gapHead('Missed calls \u00b7 ' + lbl(ym), 'Inbound sales-queue calls nobody picked up, and whether we called them back',
+          [['Missed', int(tot.missed), RD], ['Answer rate', p0(ansT), tc(ansT, CG.answered)], ['Short of goal by', CG.answered ? (gapN ? int(gapN) + ' calls' : 'At goal') : 'No goal', gapN ? RD : G],
+           ['Called back', L ? p0(r0(back.length, L.length)) : '\u2014'], ['Inside 15 min', L ? p0(r0(fast.length, L.length)) : '\u2014'], ['Never called back', L ? int(L.length - back.length) : '\u2014', L && L.length - back.length ? RD : undefined]]),
+        L ? two(el('div', {}, sub2('By source'), byKey(L, r => chName(r.src), mT, 'Source', 'Calls')), el('div', {}, sub2('By hour of day'), byKey(L, r => { const t = new Date(r.w); return isFinite(t) ? (t.getHours() % 12 || 12) + (t.getHours() < 12 ? ' am' : ' pm') : ''; }, null, 'Hour'))) : noList('Missed-call lists'),
+        L ? el('div', {}, sub2('The calls \u00b7 newest first'), tbl([th('When'), th('Caller'), th('Line called'), th('Source'), th('Called back')],
+          L.slice(0, LIM).map(r => tr([td(when(r.w)), td(fmtPh(r.p), false, { fontWeight: '600' }), td(fmtPh(r.line), false, subtle), td(chName(r.src)), td(r.cb == null ? 'Not yet' : 'after ' + dur(r.cb), true, r.cb == null ? { color: RD, fontWeight: '700' } : r.cb > 3600 ? { color: AM } : {})]))), listMore(L.length)) : null);
+    }
+    if (drill === 'reach' || drill === 'speed') {
+      const isR = drill === 'reach', L = GP ? (isR ? GP.unreached : GP.slow).filter(r => keep({ name: r.src })) : null;
+      const tS = new Map(), tR = new Map(); for (const r of fm) { const k = chName(r.name); tS.set(k, (tS.get(k) || 0) + (isR ? r.forms : r.timed)); }
+      for (const r of ((M.reps && M.reps.leads) || [])) tR.set(r.name || '\u2014', (isR ? r.forms : r.timed) || 0);
+      const gapN = isR ? shortBy(ftot.reached, ftot.forms, CG.reached) : shortBy(ftot.w5, ftot.timed, CG.within5);
+      const bucket = (x) => x <= 900 ? '5\u201315 min' : x <= 3600 ? '15\u201360 min' : x <= 4 * 3600 ? '1\u20134 hours' : x <= 86400 ? '4\u201324 hours' : 'Over a day';
+      return card(gapHead((isR ? 'Leads not reached' : 'Slow first response') + ' \u00b7 ' + lbl(ym), isR ? 'Form and message leads Plaibook does not mark contacted (no conversation, no reply)' : 'Form and message leads whose first response took over 5 minutes',
+          isR ? [['Not reached', int(ftot.forms - ftot.reached), RD], ['Reached', p0(reachT), tc(reachT, CG.reached)], ['Short of goal by', CG.reached ? (gapN ? int(gapN) + ' leads' : 'At goal') : 'No goal', gapN ? RD : G], ['Form & message leads', int(ftot.forms)]]
+            : [['Over 5 min', int(ftot.timed - ftot.w5), RD], ['Inside 5 min', p0(speedT), tc(speedT, CG.within5)], ['Short of goal by', CG.within5 ? (gapN ? int(gapN) + ' leads' : 'At goal') : 'No goal', gapN ? RD : G],
+               ['Median wait', L && L.length ? dur(L.map(r => r.s).sort((a, b) => a - b)[Math.floor(L.length / 2)]) : '\u2014'], ['Over an hour', L ? int(L.filter(r => r.s > 3600).length) : '\u2014']]),
+        L ? two(el('div', {}, sub2('By source'), byKey(L, r => chName(r.src), tS, 'Source', isR ? 'Form leads' : 'Timed leads')), el('div', {}, sub2(isR ? 'By rep' : 'By wait'), isR ? byKey(L, r => r.rep || 'Nobody worked it', tR, 'Rep', 'Form leads') : byKey(L, r => bucket(r.s), null, 'First response after'))) : noList(isR ? 'Unreached-lead lists' : 'Slow-lead lists'),
+        L && !isR ? el('div', {}, sub2('By rep'), byKey(L, r => r.rep || 'Nobody worked it', tR, 'Rep', 'Timed leads')) : null,
+        L ? el('div', {}, sub2('The leads \u00b7 newest first'), tbl([th('Arrived'), th('Phone'), th('Source'), th('Rep'), isR ? th('Plaibook status') : th('First response', true)],
+          L.slice(0, LIM).map(r => tr([td(when(r.a)), td(fmtPh(r.p), false, { fontWeight: '600' }), td(chName(r.src)), td(r.rep || 'Nobody', false, r.rep ? {} : { color: RD }), isR ? td(r.st || '\u2014', false, subtle) : td(dur(r.s), true, r.s > 3600 ? { color: RD, fontWeight: '700' } : { color: AM })]))), listMore(L.length)) : null);
+    }
+    // Lead -> Serviced: each Pest AI lead this month against the Office Staff sales on its phone (sold on or after it came in).
+    const AL = typeof mkpAllLeads === 'function' ? mkpAllLeads() : null, subs = state.reportingSubscriptions || [];
+    if (!AL || !subs.length) return card(gapHead('Leads not serviced \u00b7 ' + lbl(ym), 'Needs Pest AI leads and FieldRoutes loaded', []));
+    const p10 = (v) => String(v || '').replace(/\D/g, '').slice(-10), byP = new Map();
+    for (const r of subs) { if (String(r.sold_by_type || '').trim() !== 'Office Staff') continue; const p = p10(r.phone); if (p) (byP.get(p) || byP.set(p, []).get(p)).push(r); }
+    const stg = (t) => String(t || '').replace(/^.*\u00b7\s*/, '').replace(/^[^A-Za-z]+/, '').trim() || 'No stage';
+    const rows = []; for (const l of AL.leads) { if (String(l.d).slice(0, 7) !== ym) continue;
+      const ss = (byP.get(l.p) || []).filter(r => String(r.sold_date || '').slice(0, 10) >= l.d).sort((a, b) => String(a.sold_date) < String(b.sold_date) ? -1 : 1);
+      const sd = ss.find(r => !!r.initial_serviced_date || String(r.initial_status || '').toLowerCase() === 'completed'), pend = ss.find(r => String(r.initial_status || '').toLowerCase() === 'pending');
+      const why = sd ? 'Serviced' : pend ? 'Booked, initial not done yet' : ss.length ? 'Sold, initial ' + (String(ss[0].initial_status || 'none').toLowerCase()) : 'Not sold \u00b7 ' + stg(l.stage);
+      rows.push({ l, why, sold: (sd || pend || ss[0] || {}).sold_date || '', ch: l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov }); }
+    const gap = rows.filter(r => r.why !== 'Serviced'), nS = rows.length - gap.length, gapN = shortBy(nS, rows.length, CG.close);
+    const chT = new Map(); for (const r of rows) chT.set(r.ch, (chT.get(r.ch) || 0) + 1);
+    const ord = (w) => /^Booked/.test(w) ? 0 : /^Sold/.test(w) ? 1 : /Needs Follow/i.test(w) ? 2 : /No Contact/i.test(w) ? 3 : /New Lead|AI Calls/i.test(w) ? 4 : /Lost/i.test(w) ? 6 : 5;
+    const L = gap.slice().sort((a, b) => ord(a.why) - ord(b.why) || (a.l.d < b.l.d ? 1 : -1));
+    return card(gapHead('Leads not serviced \u00b7 ' + lbl(ym), 'Every Pest AI lead this month and where it stands: matched to Office Staff sales on the same phone (FieldRoutes)',
+        [['Leads', int(rows.length)], ['Serviced', int(nS) + ' \u00b7 ' + p0(r0(nS, rows.length)), tc(r0(nS, rows.length), CG.close)], ['Short of goal by', CG.close ? (gapN ? int(gapN) + ' leads' : 'At goal') : 'No goal', gapN ? RD : G],
+         ['Booked, waiting', int(gap.filter(r => /^Booked/.test(r.why)).length), AM], ['Not sold', int(gap.filter(r => /^Not sold/.test(r.why)).length), RD]]),
+      two(el('div', {}, sub2('Where each lead stands'), byKey(gap, r => r.why, null, 'Stage')), el('div', {}, sub2('By source'), byKey(gap, r => r.ch, chT, 'Source', 'Leads'))),
+      el('div', {}, sub2('The leads \u00b7 booked first, then by Pest AI stage'), tbl([th('Lead in'), th('Phone'), th('Source'), th('Market'), th('Where it stands')],
+        L.slice(0, LIM).map(r => tr([td(r.l.d), td(fmtPh(r.l.p), false, { fontWeight: '600' }), td(r.ch), td(r.l.market || '\u2014', false, subtle), td(r.why, false, /^Booked/.test(r.why) ? { color: AM, fontWeight: '700' } : /^Not sold/.test(r.why) ? { color: RD } : {})]))), listMore(L.length)));
+  })();
   // ── Daily grid ──
   const dl = (k) => { const t = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10))); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getDay()] + ' ' + t.getDate(); };
   const hcell = (v, g, fmtv, tip) => { const c = v == null ? null : tc(v, g); return el('td', { class: 'px-2 py-1.5 text-right tabular-nums', title: tip || '', style: Object.assign({ borderLeft: '1px solid var(--border)' }, v == null ? subtle : c ? { background: c, color: '#fff', fontWeight: '700' } : {}) }, v == null ? '\u00b7' : fmtv(v)); };
   const gRow = (label, vals, g, fmtv, tips) => tr([td(label, false, { fontWeight: '700' }), ...vals.map((v, i) => hcell(v, g, fmtv, tips ? tips[i] : ''))]);
-  const grid = card(hdr('Daily pulse \u00b7 last 14 days', 'Green = at goal \u00b7 amber = within 20% \u00b7 red = below. Close rate is that day\u2019s serviced new sales \u00f7 that day\u2019s leads'),
+  const grid = card(hdr('Daily pulse \u00b7 last 14 days', 'Green = at goal \u00b7 amber = within 20% \u00b7 red = below. Lead \u2192 Serviced is that day\u2019s serviced new sales \u00f7 that day\u2019s leads'),
     tbl([th('Metric'), ...DAYS.map(k => th(dl(k), true))], [
       gRow('Calls in', series.calls, null, int),
       gRow('Answer rate', series.ans, CG.answered, p0, DAYS.map(k => callDay[k] ? callDay[k].answered + ' of ' + (callDay[k].answered + callDay[k].missed) + ' answered' : '')),
       gRow('Reached', series.reach, CG.reached, p0, DAYS.map(k => leadDay[k] ? leadDay[k].reached + ' of ' + leadDay[k].forms + ' form and message leads' : '')),
       gRow('Speed to lead (5 min)', series.speed, CG.within5, p0, DAYS.map(k => leadDay[k] ? leadDay[k].within5 + ' of ' + leadDay[k].timed + ' timed leads inside 5 min' : '')),
-      gRow('Close rate', series.close, CG.close, p0, DAYS.map(k => closeDay[k] ? closeDay[k].sd + ' serviced of ' + closeDay[k].leads + ' leads' : ''))]));
+      gRow('Lead \u2192 Serviced', series.close, CG.close, p0, DAYS.map(k => closeDay[k] ? closeDay[k].sd + ' serviced of ' + closeDay[k].leads + ' leads' : ''))]));
   grid.setAttribute('data-mkc-grid', '1');
   // ── By source (channels, as the Lead flow table names them) | By rep ──
   const chOf = (name) => { const m = srcOf(name); if (m.fr === MKC_NOT) return null; return m.fr ? _mklChannelOfSource(m.fr) : (name || 'No source'); };
-  const CH = new Map(), cr = (n) => CH.get(n) || CH.set(n, { name: n, calls: 0, answered: 0, missed: 0, forms: 0, reached: 0, timed: 0, w5: 0, leads: 0, sd: 0, un: false }).get(n);
+  const CH = new Map(), cr = (n) => CH.get(n) || CH.set(n, { name: n, calls: 0, answered: 0, missed: 0, forms: 0, reached: 0, timed: 0, w5: 0, leads: 0, sd: 0, un: false, oc: 0, cl: 0, ib: 0, ibS: 0, ob: 0, obS: 0, bo: 0, boS: 0 }).get(n);
   for (const r of (M.sources || []).filter(keep)) { const c = chOf(r.name); if (c == null) continue; const o = cr(c); o.calls += r.calls || 0; o.answered += r.answered || 0; o.missed += r.missed || 0; if (!srcOf(r.name).fr) o.un = true; }
   for (const r of (M.forms || []).filter(keep)) { const c = chOf(r.name); if (c == null) continue; const o = cr(c); o.forms += r.forms || 0; o.reached += r.reached || 0; o.timed += r.timed || 0; o.w5 += r.within5 || 0; if (!srcOf(r.name).fr) o.un = true; }
   if (D) for (const k in D.ch) { const o = cr(k); o.leads += D.ch[k].leads || 0; o.sd += D.ch[k].sd || 0; }
-  const chRows = [...CH.values()].filter(o => o.calls + o.forms + o.leads + o.sd > 0).sort((a, b) => (b.leads + b.forms) - (a.leads + a.forms) || b.calls - a.calls);
+  // Calls out and conversion by who made the call (per Isaac, Dec 22 2026): outbound calls by the source on the call;
+  // of the form and message leads, the ones that had an inbound sales conversation (they called us) against the ones
+  // reached only on an outbound call (we called them), each with its sold rate (Plaibook's sold, Sales page leads).
+  for (const r of (M.outCalls || []).filter(keep)) { const c = chOf(r.name); if (c == null) continue; cr(c).oc += r.calls || 0; }
+  for (const r of (M.conv || []).filter(keep)) { const c = chOf(r.name); if (c == null) continue; const o = cr(c); o.cl += r.leads || 0; o.ib += r.inb || 0; o.ibS += r.inbSold || 0; o.ob += r.out || 0; o.obS += r.outSold || 0; o.bo += r.both || 0; o.boS += r.bothSold || 0; }
+  const hasConv = Array.isArray(M.conv), cvIn = (o) => r0(o.ibS, o.ib), cvOut = (o) => r0(o.obS - o.boS, o.ob - o.bo);
+  const chRows = [...CH.values()].filter(o => o.calls + o.forms + o.leads + o.sd + o.oc > 0).sort((a, b) => (b.leads + b.forms) - (a.leads + a.forms) || b.calls - a.calls);
   const nameKey = (n) => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
   const RP = new Map(), rr = (n) => { const k = nameKey(n); return RP.get(k) || RP.set(k, { name: n, answered: 0, leads: 0, timed: 0, w5: 0, sd: 0 }).get(k); };
   for (const r of ((M.reps && M.reps.calls) || [])) if (r.name) rr(r.name).answered += r.answered || 0;
@@ -310,7 +399,7 @@ function mktgCallsView() {
   const rpRows = [...RP.values()].filter(o => o.answered + o.leads > 0).sort((a, b) => b.leads - a.leads || b.answered - a.answered);
   const byRep = state._mkcTab === 'rep';
   const sv = (v, g) => v == null ? subtle : g ? { color: tc(v, g), fontWeight: '700' } : {};
-  const srcTbl = tbl([th('Source'), th('Leads', true, 'Pest AI leads this month, as the Lead flow table counts them'), th('Calls in', true), th('Answer rate', true), th('Reached', true, 'Form and message leads Plaibook marks contacted'), th('Speed to lead', true, 'First response inside 5 minutes, of the leads Plaibook could time'), th('Close rate', true, 'Serviced initials \u00f7 leads (FieldRoutes, last touch)'), th('Serviced', true)],
+  const srcTbl = tbl([th('Source'), th('Leads', true, 'Pest AI leads this month, as the Lead flow table counts them'), th('Calls in', true), th('Answer rate', true), th('Reached', true, 'Form and message leads Plaibook marks contacted'), th('Speed to lead', true, 'First response inside 5 minutes, of the leads Plaibook could time'), th('Lead \u2192 Serviced', true, 'Serviced initials \u00f7 leads (FieldRoutes, last touch)'), th('Serviced', true)],
     [...chRows.map(o => { const a = r0(o.answered, o.answered + o.missed), re = r0(o.reached, o.forms), sp0 = r0(o.w5, o.timed), cl = r0(o.sd, o.leads);
       return tr([td(o.un ? el('span', {}, o.name, el('span', { class: 'font-normal', style: subtle }, ' \u00b7 not mapped')) : o.name, false, { fontWeight: '600' }), td(int(o.leads), true, o.leads ? {} : subtle), td(int(o.calls), true, o.calls ? {} : subtle),
         el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-right tabular-nums', title: o.answered + ' of ' + (o.answered + o.missed), style: sv(a, CG.answered) }, p0(a)),
@@ -318,8 +407,25 @@ function mktgCallsView() {
         el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-right tabular-nums', title: o.w5 + ' of ' + o.timed, style: sv(sp0, CG.within5) }, p0(sp0)),
         td(p0(cl), true, sv(cl, CG.close)), td(int(o.sd), true, o.sd ? {} : subtle)]); }),
       tr([td('Total'), td(int(D ? D.leads : 0), true), td(int(tot.calls), true), td(p0(ansT), true), td(p0(reachT), true), td(p0(speedT), true), td(p0(closeT), true), td(int(D ? sdOf(D.ch) : 0), true)], true)]);
+  // Calls out, calls in and conversion by call direction, under the By source table (per Isaac, Dec 22 2026: "with these
+  // outbound call attempts ... we will have much higher conversion if we get THEM to call US back").
+  const cvT = chRows.reduce((t, o) => { for (const k of ['oc', 'calls', 'cl', 'ib', 'ibS', 'ob', 'obS', 'bo', 'boS']) t[k] += o[k]; return t; }, { oc: 0, calls: 0, cl: 0, ib: 0, ibS: 0, ob: 0, obS: 0, bo: 0, boS: 0 });
+  const lift = (o) => { const a = cvIn(o), b = cvOut(o); return a != null && b > 0 && o.ib >= 10 && o.ob - o.bo >= 10 ? a / b : null; };
+  const cvRow = (o, total) => tr([td(total ? 'Total' : o.un ? el('span', {}, o.name, el('span', { class: 'font-normal', style: subtle }, ' \u00b7 not mapped')) : o.name, false, { fontWeight: '600' }),
+    td(int(o.oc), true, o.oc ? {} : subtle), td(int(o.calls), true, o.calls ? {} : subtle), td(int(o.cl), true, o.cl ? {} : subtle),
+    td(int(o.ib), true, o.ib ? {} : subtle), el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-right tabular-nums', title: o.ibS + ' sold of ' + o.ib + ' who called in', style: { fontWeight: '700' } }, p0(cvIn(o))),
+    td(int(o.ob - o.bo), true, o.ob - o.bo ? {} : subtle), el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-right tabular-nums', title: (o.obS - o.boS) + ' sold of ' + (o.ob - o.bo) + ' reached only by an outbound call', style: { fontWeight: '700' } }, p0(cvOut(o))),
+    td(lift(o) != null ? (Math.round(lift(o) * 10) / 10) + '\u00d7' : '\u2014', true, lift(o) != null ? { color: lift(o) >= 1 ? G : RD, fontWeight: '800' } : subtle)], total);
+  const cvLine = (() => { const a = cvIn(cvT), b = cvOut(cvT); if (a == null || b == null) return '';
+    return 'Form and message leads who called us sold ' + p0(a) + ' of the time, against ' + p0(b) + ' for leads we only reached by calling out' + (b > 0 ? ' (' + (Math.round(a / b * 10) / 10) + '\u00d7)' : '') + '. Called in = an inbound sales conversation on the lead, whether or not we also called them.'; })();
+  const convCard = card(hdr('Inbound vs outbound \u00b7 ' + lbl(ym), cvLine || 'Plaibook sold rate of form and message leads, by whether they called us or we reached them'),
+    hasConv ? tbl([th('Source'), th('Calls out', true, 'Outbound calls, every line, by the source on the call'), th('Calls in', true, 'Inbound sales-queue calls'), th('Form leads', true, 'Form and message leads on the Sales page'),
+      th('Called us', true, 'Leads with an inbound sales conversation'), th('Sold \u00b7 called us', true, 'Sold \u00f7 leads who called us'), th('Reached by outbound only', true, 'Leads whose only sales conversation was a call we made'), th('Sold \u00b7 outbound only', true, 'Sold \u00f7 leads reached only by our outbound call'), th('Called-us lift', true, 'How many times the called-us sold rate is the outbound-only rate (10+ leads on each side)')],
+      [...chRows.filter(o => o.oc + o.calls + o.cl > 0).sort((a, b) => b.cl - a.cl || b.oc - a.oc).map(o => cvRow(o)), cvRow(Object.assign({ name: 'Total' }, cvT), true)])
+      : el('div', { class: 'px-5 py-4 text-sm', style: muted }, 'Calls out and conversion by call direction arrive with the next Plaibook pull.'));
+  convCard.setAttribute('data-mkc-conv', '1');
   const rt = rpRows.reduce((t, o) => { t.a += o.answered; t.l += o.leads; t.t += o.timed; t.w += o.w5; t.s += o.sd; return t; }, { a: 0, l: 0, t: 0, w: 0, s: 0 });
-  const repTbl = tbl([th('Rep'), th('Calls answered', true, 'Inbound sales-queue calls this rep picked up'), th('Leads worked', true, 'Leads Plaibook says this rep worked on a call or text'), th('Speed to lead', true, 'Of the form and message leads they worked, first response inside 5 minutes'), th('Close rate', true, 'Their serviced initials (FieldRoutes, sold by) \u00f7 leads worked'), th('Serviced', true)],
+  const repTbl = tbl([th('Rep'), th('Calls answered', true, 'Inbound sales-queue calls this rep picked up'), th('Leads worked', true, 'Leads Plaibook says this rep worked on a call or text'), th('Speed to lead', true, 'Of the form and message leads they worked, first response inside 5 minutes'), th('Lead \u2192 Serviced', true, 'Their serviced initials (FieldRoutes, sold by) \u00f7 leads worked'), th('Serviced', true)],
     [...rpRows.map(o => { const sp0 = r0(o.w5, o.timed), cl = r0(o.sd, o.leads);
       return tr([td(o.name, false, { fontWeight: '600' }), td(int(o.answered), true, o.answered ? {} : subtle), td(int(o.leads), true, o.leads ? {} : subtle),
         el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-right tabular-nums', title: o.w5 + ' of ' + o.timed, style: sv(sp0, CG.within5) }, p0(sp0)), td(p0(cl), true, sv(cl, CG.close)), td(int(o.sd), true, o.sd ? {} : subtle)]); }),
@@ -329,7 +435,7 @@ function mktgCallsView() {
   mainTbl.setAttribute('data-mkc-main', byRep ? 'rep' : 'source');
   const detail = el('details', { class: 'card overflow-hidden', 'data-mkc-detail': '1' }, el('summary', { class: 'px-5 py-3 text-sm font-bold cursor-pointer' }, 'Detail \u00b7 needs attention, calls by source or queue, missed calls by hour, Plaibook\u2019s lead-source table'),
     el('div', { class: 'flex flex-col gap-4', style: { padding: '0 0 12px' } }, ...[exCard, scoreCard, callsCard, heatCard, speedCard, funnelCard].filter(Boolean)));
-  return el('div', { class: 'flex flex-col gap-4' }, ...[head, strip, goalsRow, grid, mainTbl, detail, mapCard, errs].filter(Boolean));
+  return el('div', { class: 'flex flex-col gap-4' }, ...[head, strip, (() => { const d = mkDrill(); if (d) d.setAttribute('data-mkc-drill', drill); return d; })(), goalsRow, grid, mainTbl, convCard, detail, mapCard, errs].filter(Boolean));
 }
 // Goals the Calls tab reads against (placeholders until Isaac sets them). An admin types them on the tab; saved as the
 // admin rule "callGoals" (fractions). Close rate has no default: uncoloured until a goal is typed.

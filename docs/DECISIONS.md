@@ -5251,3 +5251,46 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 - Per Isaac ("re order these to make this table cleaner ... add ACV as well"): four labelled sections. What came in (Leads, New sales, Lead → Serviced); What it was worth (New revenue, ACV = new revenue ÷ new sales, Share of the year); What it cost (Marketing spend, Wages, Incentives, Total acquisition costs); How efficient (Marketing CAC, Wages per sale, CAC per sale = total acquisition costs ÷ new sales, the card's cost per job, CAC %). Same basis as the CAC % card.
 - Media calendar: the pinned "Month's budget" row is renamed "Projected marketing spend" (per Isaac). Same numbers.
+
+## 2026-12-22 — Content Calendar: one Feb column, start days per cell
+- Per Isaac: "get rid of the Feb 1-14 and Feb 15-28 breakout and just do Feb to be consistent" and a way to "get specific on days we want to start campaigns within the months". The grid is 12 months; any cell can carry a start day (dropdown → Starts: 1st / 8th / 15th / 22nd / Other day). The month before carries on until the day before; the cell shows the day in its corner and its colour splits at that day.
+- Saved years with the 13-slot Feb split fold automatically: Feb takes the second half's focus from the 15th when the halves differed (so Jan 1 – Feb 14 / Feb 15 on read exactly as before). Built-in calendar: mosquito from Feb 15. Promotion library: February is winter to the 14th, spring from the 15th.
+
+## 2026-12-22 — Calls tab: "Close rate" (serviced ÷ leads) renamed Lead → Serviced
+- Per Isaac ("close rate here should be lead to serviced"): the pulse tile, goal input, daily grid row and the source/rep table columns that divide serviced initials by leads now read "Lead → Serviced". Plaibook's own close rate columns (sold ÷ qualified) keep the name.
+
+## 2026-12-22 — Calls tab: cards line up and open their gap; Inbound vs outbound table
+- Per Isaac: "make all these cards align and let me drill down into each of these ... i want to see the gaps for those specific metrics with the leads creating the gap". The five cards are equal width with the trend on the bottom edge; clicking one opens a panel under the strip: how far the month is from its goal ("short of goal by N"), where the shortfall comes from (by source with each source's total and gap rate; by rep / hour / wait), and the calls or leads behind it (phone numbers only, no names).
+  - Calls in / Answer rate → missed sales-queue calls, with the time to our first call back (or "Not yet").
+  - Leads reached → form and message leads Plaibook does not mark contacted.
+  - Speed to lead → timed leads whose first response took over 5 minutes, with the wait.
+  - Lead → Serviced → every Pest AI lead this month matched to Office Staff sales on the same phone sold on/after it: serviced, booked waiting on the initial, sold without an appointment, or not sold by Pest AI stage.
+- Server (code-owner, plaibookCalls.js): new `gaps[ym]` lists for this month and last month (Plaibook `list`, split by date halves under the 200-row limit; call backs = first outbound call to the number after the miss, read up to a week past the month); `months[ym].outCalls` (outbound calls by source) and `months[ym].conv` (form/message leads on the Sales page by source: had an inbound sales conversation vs reached only by an outbound one, each with sold).
+- Per Isaac ("calls out, calls in, and conversion by outbound calls and conversion by inbound calls ... higher conversion if we get THEM to call US back"): an "Inbound vs outbound" table under By source. Sep 1 – Dec 15 2026 (Plaibook, Sales page form leads): leads with an inbound sales conversation and no outbound one sold 34.5% (243 of 705); reached only by our outbound call 14.9% (256 of 1,716); both 37.7% (49 of 130). Caveat recorded: a lead who calls back is likely more ready to buy, so this is association, not proof outbound-to-callback causes the lift; and only calls Plaibook links to a lead are counted.
+
+## 2026-12-22 — PR #170 (Content Calendar New | Current) merged into rep-game-plan with the one-Feb calendar
+- #170 was built on the old Feb 1-14 / Feb 15-28 grid; merged on top of the month grid with start days. The Current calendar starts with no start days either (mccBlank clears `d` and `pd`), and a cell with no focus never shows a start day. engine/latest.json kept at main's (the PR only changed its build time).
+
+## 2026-12-22 — Media Plan Actuals: seasonal curve table identical to Projections
+- Per Isaac: "when i switch to actuals, the seasonal curve table should look identical to this one but instead of editable seasonal curve boxes it shows the actual amounts". Actuals now has the same seven rows in the same order (Seasonal curve, New revenue, Marketing spend, Wages, Incentives, Total acquisition costs, CAC %); the curve row is each month's actual share of the year's new revenue, read-only. $ | % works the same.
+- The rows added on Dec 22 (Leads, New sales, Lead → Serviced, ACV, Marketing CAC, Wages per sale, CAC per sale) moved to a "What the spend bought · actuals" card in that card's usual spot, so nothing was lost.
+
+## 2026-12-22 — Open PRs #154, #155, #156, #170 merged into rep-game-plan (Isaac merges the PR)
+- #170 Content Calendar New | Current: merged; Current starts with no start days (see above).
+- #155 Office pay, inactive reps stay while accounts are open: merged as is.
+- #156 Office feed red flags / Chargebacks = settled only: merged onto main's newer one-line account rows (flags show as a red row with the reason across the row). Chargebacks shows only accounts taken back in a backend run; ones waiting still show in Pending backend (dashpOfficeBackend reads lock + chargeback). No flags on Chargebacks or Sales history.
+- #154 Accounts tables pinned header, "Customer ID": merged onto main's phone card layout (ph-stack); on phones the inner scroll box is turned off so the page scrolls as usual. Still "Cust ID" (not in the PR's scope): Auditing sale columns, the office pay column header, and the CSV export (on purpose).
+
+## 2026-12-22 — Media Plan: cost per lead month by month
+- Per Isaac: "turn this into a month over month table just like we have up above and i can input the cost per lead for these channels, Default to using historical month over month data for those channels and also include all the same channels i have selected from the media calendar table."
+- The Cost per lead card is now Channel | Year | Jan–Dec | Leads, one row per Media calendar line in its order, with Leads bought and Blended cost / lead under it.
+- Each month reads, in order: the cost typed for that month (mix[].cplm[i], lsaCplm[i]); the cost typed in the Year box; that calendar month's actual cost per lead in the history window (QuickBooks spend ÷ Pest AI leads, shaded); the window's average. Per-job channels (ElectGen) read the same way per job. The cost rise on scaling applies on top as before.
+- mkpCalc buys leads month by month (each month's spend ÷ that month's cost), so Leads bought, jobs, projected revenue and ROAS follow the monthly costs. The actual spend / leads / actual CPL columns and the period picker are gone from this card (the month figures replace them); the phone layout is unchanged.
+
+## 2026-12-22 — Media calendar: fixed market budgets per channel, with Rebalance
+Per Isaac: "I have fixed amounts for each market im wanting to put in so i understand this may be above or below 100%. what would be the best way to be okay with that and then have like a rebalance option".
+- Typing a market's yearly dollars under a channel now fixes that market at those dollars (saved as `oxD[channel][market]`), spread over the months in the channel's own shape. No other market moves. Clearing the box un-fixes it. A month typed on its own still wins for that month.
+- Markets not fixed share whatever is left of the channel (never below $0).
+- When any market is fixed, a line under the channel shows "Markets $X of the channel's $Y", over/under by how much and %, and two buttons: "Rebalance markets to $Y" (keeps each market's share of what was typed, turns the split into shares, clears the fixed dollars) and "Set channel to $X" (budget-based plans only; scales the channel's months to the markets' total, the difference comes out of Left over).
+- Old saved splits (`ox` shares) read the same as before.
+- "Office -6" (and any "Office -N") is no longer offered as a market. It's a phantom FieldRoutes office with a negative ID (2 subs, both Charleston-area customers), the same kind as Office -1 / -7 already stripped elsewhere.
