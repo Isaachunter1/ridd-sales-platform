@@ -5270,3 +5270,13 @@ Per Isaac: "having a pulse on calls, answer rate, connection rate (of forms ...)
 
 ## 2026-12-22 — PR #170 (Content Calendar New | Current) merged into rep-game-plan with the one-Feb calendar
 - #170 was built on the old Feb 1-14 / Feb 15-28 grid; merged on top of the month grid with start days. The Current calendar starts with no start days either (mccBlank clears `d` and `pd`), and a cell with no focus never shows a start day. engine/latest.json kept at main's (the PR only changed its build time).
+
+## 2026-12-22 — Media Plan Actuals: seasonal curve table identical to Projections
+- Per Isaac: "when i switch to actuals, the seasonal curve table should look identical to this one but instead of editable seasonal curve boxes it shows the actual amounts". Actuals now has the same seven rows in the same order (Seasonal curve, New revenue, Marketing spend, Wages, Incentives, Total acquisition costs, CAC %); the curve row is each month's actual share of the year's new revenue, read-only. $ | % works the same.
+- The rows added on Dec 22 (Leads, New sales, Lead → Serviced, ACV, Marketing CAC, Wages per sale, CAC per sale) moved to a "What the spend bought · actuals" card in that card's usual spot, so nothing was lost.
+
+## 2026-12-22 — Open PRs #154, #155, #156, #170 merged into rep-game-plan (Isaac merges the PR)
+- #170 Content Calendar New | Current: merged; Current starts with no start days (see above).
+- #155 Office pay, inactive reps stay while accounts are open: merged as is.
+- #156 Office feed red flags / Chargebacks = settled only: merged onto main's newer one-line account rows (flags show as a red row with the reason across the row). Chargebacks shows only accounts taken back in a backend run; ones waiting still show in Pending backend (dashpOfficeBackend reads lock + chargeback). No flags on Chargebacks or Sales history.
+- #154 Accounts tables pinned header, "Customer ID": merged onto main's phone card layout (ph-stack); on phones the inner scroll box is turned off so the page scrolls as usual. Still "Cust ID" (not in the PR's scope): Auditing sale columns, the office pay column header, and the CSV export (on purpose).

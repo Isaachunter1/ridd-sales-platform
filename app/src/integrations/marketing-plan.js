@@ -1374,6 +1374,7 @@ function mktgPlanView() {
     const sb = base.reduce((t, v) => t + (v || 0), 0), sv = vals.reduce((t, v) => t + (v || 0), 0);
     return Object.assign({}, o, { label: '', vals: vals.map((v, k) => v != null && base[k] > 0 ? v / base[k] : null), f: (v) => pct(v, 1), total: sb > 0 && vals.some(v => v != null) ? sv / sb : null }); };
   const crvShare = (vals) => { const t = vals.reduce((a, v) => a + (v || 0), 0); return vals.map(v => v != null && t > 0 ? v / t : null); };
+  let _boughtAct = null;   // Actuals: the leads, sales and per-sale rows, in the What the spend bought spot
   const curveActCard = actMode && !PHP ? (() => {
     if (!started) return el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', year + ' has not started, so there are no actuals yet', crvRight(), null));
     // One basis with the CAC % card above the Media calendar (per Isaac, Dec 22 2026: "shouldn't these CAC % ... and the CAC %
@@ -1383,35 +1384,35 @@ function mktgPlanView() {
     const wg = Ds.map(D => D ? (D.wages || 0) : null), ic = Ds.map(D => D ? (D.incentives || 0) : null);
     const all = MON.map((_, k) => sp[k] == null && Ds[k] == null ? null : (sp[k] || 0) + (wg[k] || 0) + (ic[k] || 0));
     const yRv = rv.reduce((t, v) => t + (v || 0), 0), yAll = all.reduce((t, v) => t + (v || 0), 0);
-    return el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', '', crvRight(),
-      // Ordered as four questions (per Isaac, Dec 22 2026: "re order these to make this table cleaner ... add ACV as well"):
-      // what came in, what it was worth, what it cost, how efficient. Counts, ACV and dollars per sale read the same in $ and %.
-      cTable([th('Line'), th(String(year), true)], dropCols((() => {
-        const sl = Ds.map(D => D ? (D.s || 0) : null), ld = Ds.map(D => D ? (D.leads || 0) : null);
-        const tS = sl.reduce((t, v) => t + (v || 0), 0), tL = ld.reduce((t, v) => t + (v || 0), 0), tSp = sp.reduce((t, v) => t + (v || 0), 0), tW = wg.reduce((t, v) => t + (v || 0), 0);
-        const per = (vals) => vals.map((v, k) => v != null && sl[k] > 0 ? v / sl[k] : null);
-        const A = (vals, f, total) => ({ label: '', vals, f, total, act: true });
-        return [
-          sect('What came in', ''),
-          ...cgroup('Leads', null, null, [A(ld, int, tL)], { blank: true, tip: 'Pest AI leads, every channel' }),
-          ...cgroup('New sales', null, null, [A(sl, int, tS)], { blank: true, tip: 'FieldRoutes new Office Staff sales with the initial pending or serviced' }),
-          ...cgroup('Lead \u2192 Serviced', null, null, [A(sl.map((v, k) => v != null && ld[k] > 0 ? v / ld[k] : null), (v) => pct(v, 1), tL > 0 ? tS / tL : null)], { blank: true, tip: 'New sales \u00f7 leads' }),
-          sect('What it was worth', ''),
-          ...cgroup('New revenue', null, null, [crvPct ? A(crvShare(rv), (v) => pct(v, 1), yRv > 0 ? 1 : null) : { label: '', vals: rv, act: true, rev: true }], { blank: true, tip: 'FieldRoutes new revenue (Office Staff new sales, renewals and upsells out), the CAC % card\u2019s revenue' }),
-          ...cgroup('ACV', null, null, [A(per(rv), usd, tS > 0 ? yRv / tS : null)], { blank: true, tip: 'New revenue \u00f7 new sales' }),
-          ...cgroup('Share of the year', null, null, [A(crvShare(rv), (v) => pct(v, 1), yRv > 0 ? 1 : null)], { blank: true, tip: 'Each month\u2019s new revenue \u00f7 the year\u2019s so far' }),
-          sect('What it cost', ''),
-          ...cgroup('Marketing spend', null, null, [crvLine(sp, rv, { act: true })], { blank: true, tip: 'Every QuickBooks marketing dollar for the month, the CAC % card\u2019s spend' }),
-          ...(canEdit ? [
-            ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
-            ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
-            ...cgroup('Total acquisition costs', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' })] : []),
-          sect('How efficient', ''),
-          ...cgroup('Marketing CAC', null, null, [A(per(sp), usd, tS > 0 && tSp > 0 ? tSp / tS : null)], { blank: true, tip: 'Marketing spend \u00f7 new sales' }),
-          ...(canEdit ? [
-            ...cgroup('Wages per sale', null, null, [A(per(wg), usd, tS > 0 ? tW / tS : null)], { blank: true, tip: 'Wages \u00f7 new sales' }),
-            ...cgroup('CAC per sale', null, null, [A(per(all), usd, tS > 0 && yAll > 0 ? yAll / tS : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new sales (the card\u2019s cost per job)' }),
-            ...cgroup('CAC %', null, null, [A(all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), (v) => pct(v, 1), yRv > 0 ? yAll / yRv : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new revenue' })] : [])].filter(Boolean); })(), [3, 1]), [260, 104], 1)));
+    // Identical to the Projections table (per Isaac, Dec 22 2026: "when i switch to actuals, the seasonal curve table should look
+    // identical to this one but instead of editable seasonal curve boxes it shows the actual amounts"): the same seven rows in the
+    // same order, the curve row read from each month's actual share of the year's new revenue. The leads, sales, ACV and per-sale
+    // rows that sat here moved to their own card under it (What the spend bought, actuals).
+    const sl = Ds.map(D => D ? (D.s || 0) : null), ld = Ds.map(D => D ? (D.leads || 0) : null);
+    const tS = sl.reduce((t, v) => t + (v || 0), 0), tL = ld.reduce((t, v) => t + (v || 0), 0), tSp = sp.reduce((t, v) => t + (v || 0), 0), tW = wg.reduce((t, v) => t + (v || 0), 0);
+    const per = (vals) => vals.map((v, k) => v != null && sl[k] > 0 ? v / sl[k] : null);
+    const A = (vals, f, total) => ({ label: '', vals, f, total, act: true });
+    const curve = el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year + ' \u00b7 actuals', '', crvRight(el('span', {}, yRv > 0 ? pct(1, 1) : '\u2014')),
+      cTable([th('Line'), th(String(year), true)], dropCols([
+        ...cgroup('Seasonal curve', null, null, [A(crvShare(rv), (v) => pct(v, 1), yRv > 0 ? 1 : null)], { blank: true, tip: 'Each month\u2019s actual share of the year\u2019s new revenue' }),
+        ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? A(crvShare(rv), (v) => pct(v, 1), yRv > 0 ? 1 : null) : { label: '', vals: rv, act: true, rev: true }], { blank: true, tip: 'FieldRoutes new revenue (Office Staff new sales, renewals and upsells out), the CAC % card\u2019s revenue' }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
+        ...cgroup('Marketing spend', null, null, [crvLine(sp, rv, { act: true })], { blank: true, tip: 'Every QuickBooks marketing dollar for the month, the CAC % card\u2019s spend' }),
+        ...(canEdit ? [
+          ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
+          ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
+          ...cgroup('Total acquisition costs', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
+          ...cgroup('CAC %', null, null, [A(all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), (v) => pct(v, 1), yRv > 0 ? yAll / yRv : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new revenue' })] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
+    _boughtAct = block('What the spend bought \u00b7 ' + year + ' \u00b7 actuals', '', null,
+      cTable([th('Line'), th(String(year), true)], dropCols([
+        ...cgroup('Leads', null, null, [A(ld, int, tL)], { blank: true, tip: 'Pest AI leads, every channel' }),
+        ...cgroup('New sales', null, null, [A(sl, int, tS)], { blank: true, tip: 'FieldRoutes new Office Staff sales with the initial pending or serviced' }),
+        ...cgroup('Lead \u2192 Serviced', null, null, [A(sl.map((v, k) => v != null && ld[k] > 0 ? v / ld[k] : null), (v) => pct(v, 1), tL > 0 ? tS / tL : null)], { blank: true, tip: 'New sales \u00f7 leads' }),
+        ...cgroup('ACV', null, null, [A(per(rv), usd, tS > 0 ? yRv / tS : null)], { blank: true, tip: 'New revenue \u00f7 new sales' }),
+        ...cgroup('Marketing CAC', null, null, [A(per(sp), usd, tS > 0 && tSp > 0 ? tSp / tS : null)], { blank: true, tip: 'Marketing spend \u00f7 new sales' }),
+        ...(canEdit ? [
+          ...cgroup('Wages per sale', null, null, [A(per(wg), usd, tS > 0 ? tW / tS : null)], { blank: true, tip: 'Wages \u00f7 new sales' }),
+          ...cgroup('CAC per sale', null, null, [A(per(all), usd, tS > 0 && yAll > 0 ? yAll / tS : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new sales (the card\u2019s cost per job)' })] : [])].filter(Boolean), [3, 1]), [260, 104], 1));
+    return curve;
   })() : null;
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
@@ -1455,7 +1456,7 @@ function mktgPlanView() {
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
   const _tS = sum(_aS.map(v => v || 0)), _tL = sum(_aL.map(v => v || 0)), _tSp = sum(_aSp.map(v => v || 0));
-  const buysCard = actMode ? null   // Actuals: folded into the seasonal curve table (per Isaac, Dec 22 2026)
+  const buysCard = actMode ? _boughtAct   // Actuals: built with the seasonal curve (same months and numbers)
   : (() => {
     // In the Media calendar's shape (per Isaac, Dec 9): one row per channel with the cost it is read at, the year's
     // leads beside it, and the ROAS that cost works out to; then what all of it adds up to against what the goal needs.
