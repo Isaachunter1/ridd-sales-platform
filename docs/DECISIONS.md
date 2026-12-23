@@ -5322,3 +5322,22 @@ Per Isaac:
 
 ## 2026-12-23 — Seasonal curve: Incentives per sale, CAC $, CAC % at the bottom
 Per Isaac: "under what the spend buys, include incentives per sale and the CAC per sale can just be CAC $ and you can bump CAC % down under that table too." On Projections and Actuals: an Incentives per sale row (incentives ÷ new sales) after Wages per sale; "CAC per sale" renamed "CAC $" (same figure); CAC % moved from under Total acquisition costs to the last row, under CAC $ (same figure). No numbers change.
+
+## 2026-12-23 — Seasonal curve: "Allocated marketing spend" back to "Marketing spend"
+Per Isaac: "under seasonal curve ... change allocated marketing spend to Marketing spend." Label only (desktop row, phone row, Marketing CAC tip); same figure (what the Media calendar places on channels).
+
+## 2026-12-23 — Best ZIP opportunities: 2yr+ column dropped, add-ons ranked 1–3
+Per Isaac: "drop the 2yr+ column and then the top add ons just ranke them from 1-3 in that column." Display only: the 2yr+ % column is gone (2yr+ share still weighs 10% in the score, unchanged); Top add-ons lists the ZIP's three most common add-ons as 1., 2., 3. on their own lines, with the count of active subs moved to the hover.
+
+## 2026-12-23 — P&L tab: open month by default, Metrics $ / % and By month / By office, Margins and bottom P&L Indicators folded in
+Per Isaac:
+- "for P&L you can default it to show the current month as open im fine with that": the Year / Month pickers offer the open month ("December · open") and default to it when QuickBooks has entries for it; the last closed month otherwise. YTD and Trailing 12 still count closed months only.
+- "under metrics ... have a toggle between $ and % and then you could get rid of the margins table": the Metrics card has a $ / % toggle ($ default). $ shows M&S, auto/fuel, tech wages, merchant fees, COGS, gross profit, OPEX (new row), G&A, selling, marketing, EBITDA, adjusted EBITDA and net income in dollars; % shows each ÷ revenue. The separate Gross Profit % and Marketing % rows fold into the toggle. The Margins card is removed (its figures are the % view; its ÷ job rows were already in Metrics).
+- "add a toggle at the top where we can look at MoM OR by office for the current month so we can consolidate that table down too": Metrics has By month / By office. By office is the P&L Indicators layout (office columns, full income statement, G&A lines) for the month or YTD picked at the top, with each office's % column on when % is chosen. The separate P&L Indicators card at the bottom is removed.
+Display only; no figure is computed differently.
+
+## 2026-12-23 — P&L Metrics: toggles right-justified
+Per Isaac: "right justify the by month and by office and the $ and % toggles to the right hand side." By month / By office and $ / % sit at the right end of the Metrics header (after the month-view filters), in both views.
+
+## 2026-12-23 — P&L Metrics: By office shows every office for the current month; All months dropdown dropped
+Per Isaac: "the by office view should show all the offices for the current month" and "you can drop the all months dropdown in the metrics table." The Year / Month pickers always offer and default to the current month ("December · open"), even before QuickBooks has entries booked to it. By office lists every office with QuickBooks entries in the year (the full office list if none yet), not only offices booked in the picked month; an office with nothing booked shows $0. The Metrics card's All months / single-month dropdown is gone: desktop shows the 12 months; a phone shows the month picked at the top.
