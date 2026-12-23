@@ -114,6 +114,17 @@ function mktgSpendLedgerView() {
   const csv = () => _reportingCsvDownload('quickbooks-marketing-lines-' + (S.month || S.year) + '.csv',
     ['Month', 'Day', 'Payee', 'Memo', 'QuickBooks account', 'Amount', 'Counted as', 'Why', 'Offices'],
     shown.map(r => [r.ym, r.L.day, r.L.payee, r.L.memo, r.L.acctLeaf, r.L.amt.toFixed(2), r.label, r.L.how || '', (r.offices || []).map(([b, f]) => tc(b) + ' ' + (f * 100).toFixed(1) + '%').join('; ')]));
+  // Controller list (per Isaac, Dec 23 2026: "i can pass this on at month end before the books close to our controller and just
+  // have him go and fix all those charges"): the charges in view booked to marketing that the app counts as something else —
+  // wages, incentives, not an acquisition cost — plus any charge given its own pick ("only this"), with what each should be.
+  const ctlRows = rows.filter(r => r.grp === 'wages' || r.grp === 'incent' || r.grp === 'out' || /this charge only/.test(String(r.L.how || '')));
+  const shouldBe = (r) => r.grp === 'wages' ? 'Wages / consulting (not Advertising & Marketing)' : r.grp === 'incent' ? 'Incentives (not Advertising & Marketing)'
+    : r.grp === 'out' ? 'Not a marketing expense: ' + String(r.label).replace(/^Left out \u00b7 /, '') : 'Marketing: ' + String(r.label) + ' (this charge only)';
+  const ctlCsv = () => _reportingCsvDownload('controller-reclass-' + (S.month || S.year) + '.csv',
+    ['Date', 'Payee', 'Memo', 'QuickBooks account now', 'Amount', 'Should be', 'Note'],
+    ctlRows.slice().sort((a, b) => (a.ym + String(a.L.day).padStart(2, '0')).localeCompare(b.ym + String(b.L.day).padStart(2, '0'))).map(r => [r.ym + '-' + String(r.L.day || '').padStart(2, '0'), r.L.payee, r.L.memo, r.L.acctLeaf, r.L.amt.toFixed(2), shouldBe(r), r.L.journal ? 'journal entry' : '']));
+  const ctlBtn = () => el('button', { type: 'button', 'data-spl-ctl': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', opacity: ctlRows.length ? '1' : '.5' }, disabled: ctlRows.length ? null : true,
+    title: ctlRows.length ? ctlRows.length + ' charge' + (ctlRows.length === 1 ? '' : 's') + ' (' + usd0(sumOf(ctlRows)) + ') to reclass before the books close' : 'Nothing to reclass in this view', onclick: ctlCsv }, '\u2193 Controller list' + (ctlRows.length ? ' \u00b7 ' + ctlRows.length : ''));
   const rowOf = r => { const L = r.L;
           return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: r.grp === 'none' || r.grp === 'wait' ? 'rgba(220,38,38,.05)' : undefined } },
             el('td', { class: 'px-3 py-1.5 whitespace-nowrap tabular-nums', style: muted }, mon(r.ym) + ' ' + (L.day || '')),
@@ -151,7 +162,7 @@ function mktgSpendLedgerView() {
       sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; }),
       sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; }),
       // (Bucket and sort pickers removed per Isaac, Dec 23 2026; the Assigned table groups by source and search still narrows.)
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV')));
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'), ctlBtn()));
   const phToolbar = !PH ? null : (() => { const full = (n) => { n.style.width = '100%'; n.style.minWidth = '0'; return n; };
     return el('div', { class: 'card', 'data-spl-phtool': '1', style: { padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' } },
       el('div', { class: 'flex items-baseline gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, 'QuickBooks · ' + (S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : S.year)),
@@ -162,7 +173,7 @@ function mktgSpendLedgerView() {
         full(sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; })),
         full(sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; })),
         ),
-      el('div', {}, el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'))); })();
+      el('div', { class: 'flex gap-2' }, el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'), ctlBtn())); })();
   const section = (title, note, list, bad) => el('div', { class: 'card overflow-hidden', style: bad ? { borderTop: '3px solid #DC2626' } : {} },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' },
       el('h3', { class: 'text-sm font-bold', style: bad ? { color: '#DC2626' } : {} }, title),
