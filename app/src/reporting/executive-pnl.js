@@ -1420,6 +1420,11 @@ function reportingDataGate() {
 // Compute the active filter scope — office + date + compare state — and
 // the row sets each panel needs. Shared across every data sub-tab so
 // they all filter the same way.
+// The Overview keeps its own date range, defaulting to Year to date (per Isaac, Dec 23 2026: "that all time dropdown should
+// default to Year to date"); every other Reporting tab keeps the shared one (All time by default), so Retention's Contract
+// Length / Rep tables and the other tabs are not narrowed by it.
+function reportingRangeKey() { return (state.view === 'reporting' && (state.reportingSubTab || 'overview') === 'overview') ? 'reportingDateRangeOv' : 'reportingDateRange'; }
+function reportingRangePreset() { const k = reportingRangeKey(); return state[k] || (k === 'reportingDateRangeOv' ? 'this_year' : 'all'); }
 function reportingScope(opts = {}) {
   // Office-compare is a Waterfall-only feature now — clear it anywhere else
   // so no tab is stranded in compare with no exit control.
@@ -1435,7 +1440,7 @@ function reportingScope(opts = {}) {
   const office  = opts.allOffices ? 'all' : (state.reportingOffice || 'all');
   const inCompare = !!state.reportingCompareMode;
   const compareOffice = state.reportingCompareOffice || 'all';
-  const datePreset = state.reportingDateRange || 'all';
+  const datePreset = reportingRangePreset();
   const { start: dateStart, end: dateEnd } = reportingDateBounds(
     datePreset, state.reportingDateStart, state.reportingDateEnd,
   );
@@ -1546,7 +1551,7 @@ function reportingFilterBar(scope, opts = {}) {
         class: 'rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer',
         style: { borderColor: 'var(--border-2)', background: 'var(--card)', minWidth: '170px' },
         onchange: (e) => {
-          state.reportingDateRange = e.target.value;
+          state[reportingRangeKey()] = e.target.value;
           // Default custom inputs to the previously-resolved bounds so
           // the user starts from a sensible position instead of blank.
           if (e.target.value === 'custom') {
@@ -1584,7 +1589,7 @@ function reportingFilterBar(scope, opts = {}) {
       class: 'underline ml-1 text-[11px]',
       style: { color: 'var(--accent)', background: 'transparent', border: 'none', cursor: 'pointer' },
       onclick: () => {
-        state.reportingDateRange = 'all';
+        state[reportingRangeKey()] = 'all';
         state.reportingDateStart = '';
         state.reportingDateEnd   = '';
         mountApp();

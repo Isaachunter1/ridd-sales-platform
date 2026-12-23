@@ -5381,3 +5381,19 @@ Per Isaac ("theres just a ton of info there and i want to make it look a bit cle
 - One view at a time: Book (Active ARR, Share, Customers, Active accounts, ACV) · Growth (New ARR, Attrition, Net ARR, Book growth) · Economics (New accounts, Renewals, Renewal ARR Δ, Churned ARR, then the QuickBooks rows for admins) · Sales (Office, Tech, D2D). The period is said once in the view's subtitle; row labels drop "· 12 mo" / "· YTD". The last view picked is remembered on the device.
 - Colour only on Attrition, Net ARR and Book growth; a thin ARR bar on each office's Active ARR. The total column reads RIDD. Sorting and the owner's row order work as before.
 No figure is computed differently.
+
+## 2026-12-23 — Overview: view toggle in the branch card's title row; headline cards over the charts removed
+Per Isaac: "where it shows the 38 m in the top right, put the book, growth, economics, and sales tabs there" — the Book / Growth / Economics / Sales toggle replaces the ARR total in the Active ARR by branch title row (the Active ARR tile carries the total); the view's period line stays above the table. And "im cool getting rid of those cards above the circle graphs like the active arr, subscriptions serviced, subscriptions active, customers active, and subscriptions cancelled": the five headline cards are gone; their charts stay in the same five columns. On a phone the picker that chooses which column's charts show stays (labels only).
+
+## 2026-12-23 — Overview branch table: Sales view folded into Book
+Per Isaac: "get rid of the sales tab and just put it under book". Book now ends with Office / Tech / D2D sales · YTD (the "· YTD" kept on those rows since the rest of Book is today's book). Views: Book · Growth · Economics. A device that last picked Sales opens on Book.
+
+## 2026-12-23 — Overview branch table: period line above the table removed
+Per Isaac ("get rid of the book today description here"). Each view's period (Book: today's serviced book, sales YTD; Growth: last 12 months; Economics: last 12 closed months) is now the hover text on its tab; the sales rows keep "· YTD".
+Also per Isaac ("under ARR get rid of the orange bars on the book tab ... we dont need that"): the thin bar under each office's Active ARR is gone.
+
+## 2026-12-23 — Overview: date range defaults to This Year; the branch table follows it
+Per Isaac: "that all time dropdown should default to Year to date. all metrics should follow that date range drop down", and (asked) book rows = "Whole book today".
+- The Overview has its own range (state.reportingDateRangeOv, default This Year = Jan 1 to today); other Reporting tabs keep the shared range, All time by default, so Retention's Contract Length / Rep tables and the rest are not narrowed. The Pulse alert's "last 7 days" link sets the Overview's range.
+- Active ARR by branch: Book rows (Active ARR, share, customers, accounts, ACV) are always the whole active book today (an unfiltered pass, cached). Everything over a period follows the range: New ARR (first serviced in it), Net ARR, Book growth (÷ the book the day before it began), sales by who sold (sold in it), and the Economics rows (the months it touches; QuickBooks months not booked add nothing). Attrition: Last 12 months keeps the Retention tab's Trailing 12; any other range = counted cancels in the range among the recurring subs on the books when it began ÷ those subs (50+ subs). All time = from the first sale (no book at the start, so attrition and growth read —). Tile and tooltip labels name the range.
+The charts below already follow the range.

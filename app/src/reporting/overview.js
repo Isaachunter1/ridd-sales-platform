@@ -432,19 +432,20 @@ function reportingOverview() {
     style: { border: '0', background: 'transparent', color: 'var(--text-muted)', padding: '0 18px 0 0', appearance: 'auto', maxWidth: '100%' },
     onclick: (e) => e.stopPropagation(),
     onchange: (e) => { state.reportingOverviewMetric = e.target.value; mountApp(); },
-  }, ...COLUMN_CARDS.map(c => el('option', { value: c.key, selected: c.key === pickKey }, c.label + ' · ' + c.value)));
+  }, ...COLUMN_CARDS.map(c => el('option', { value: c.key, selected: c.key === pickKey }, c.label)));
   // Phones only (per Isaac) — desktop keeps the five columns side by side.
   // Anything under 1024px (phones, tablets, a narrow window) — the five
   // columns need ~1230px, so below that the card-dropdown is the layout.
   const phone = (() => { try { return window.matchMedia('(max-width: 1023px)').matches; } catch { return false; } })();
   const columnsBlock = inCompare ? null : phone
+    // The five headline cards over the charts are gone (per Isaac, Dec 23 2026: "get rid of those cards above the circle
+    // graphs" — the branch table's tiles carry the totals). A phone keeps the picker that chooses which column's charts show.
     ? el('div', { class: 'flex flex-col gap-4' },
-        popTile(picked, metricPick),
+        el('div', { class: 'card px-4 py-2' }, metricPick),
         ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null))
     : el('div', { class: 'overflow-x-auto' },
         el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(5, minmax(235px, 1fr))', minWidth: '1230px', alignItems: 'start' } },
           ...COLUMN_CARDS.map(c => el('div', { class: 'flex flex-col gap-4' },
-            popTile(c),
             ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null)))));
 
   const chartGrid = inCompare
@@ -621,7 +622,7 @@ function reportingOverview() {
     // bucket by MONTH (a custom range under ~3 months stays daily).
     // Window follows the Time range at the top of Reporting (per Isaac,
     // Sep 30 — the Pulse's own dropdown is gone).
-    const _preset = state.reportingDateRange || 'all';
+    const _preset = (typeof reportingRangePreset === 'function' ? reportingRangePreset() : (state.reportingDateRange || 'all'));
     const spanRaw = ({ today: 'today', yesterday: 'yesterday', last_7: 7, last_30: 30, last_90: 90, ytd: 'thisyear', last_year: 'lastyear' })[_preset] || 'custom';
     const single = spanRaw === 'today' || spanRaw === 'yesterday';
     const rows = reportingFilterByOffice(scope.visible, office);
@@ -913,33 +914,41 @@ function reportingOverview() {
   // sales by who sold them — Office Staff, Technicians, Sales Reps (D2D). Always all branches — the
   // office filter doesn't narrow it. Best three in a column read green, worst three red. Click a header to sort.
   const branchScorecard = perfT('ov:branches', () => {
-    const sl = ((dataA.slices && dataA.slices.rarrOffice) || []);
+    // Follows the tab's date range (per Isaac, Dec 23 2026: "all metrics should follow that date range drop down"), with the
+    // book rows (Active ARR, share, customers, accounts, ACV) always the WHOLE active book today — his pick: "Whole book
+    // today". The date filter narrows rows to subs first serviced in the range, so the book reads an unfiltered pass.
+    const _dated = !!(scope.dateStart || scope.dateEnd);
+    const dataBook = !_dated ? dataA : refMemo('ov:brBook', [scope.visible, state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(scope.visible, state.reportingServiceConfig));
+    const sl = ((dataBook.slices && dataBook.slices.rarrOffice) || []);
     if (office !== 'all' || inCompare || sl.length < 2) return null;
     const { isRealCancel } = reportingFilters();
     const _recMapB = typeof reportingServiceRecurringMap === 'function' ? reportingServiceRecurringMap() : new Map();
     const isRec = (r) => reportingRecurringMode() === 'arv' ? (Number(r.annual_recurring_value) || 0) > 0 : !!_recMapB.get(r.subscription);
     const isRen = (r) => typeof reportingSourceClass === 'function' && reportingSourceClass(reportingSourceOf(r)) === 'renewal';
     const now = new Date(), isoD = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const end = isoD(now), st = (() => { const d = new Date(now); d.setDate(d.getDate() - 365); return isoD(d); })();
-    const B = new Map(); const get = (k) => B.get(k) || B.set(k, { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0 }).get(k);
-    const yr = String(now.getFullYear());
+    // The period: the range picked (All time = from the first sale). "Book at the start" is the day before it begins.
+    const end = scope.dateEnd && scope.dateEnd < isoD(now) ? scope.dateEnd : isoD(now);
+    const st = scope.dateStart ? (() => { const d = new Date(scope.dateStart + 'T12:00'); d.setDate(d.getDate() - 1); return isoD(d); })() : '0000-00-00';
+    const _p0 = scope.dateStart || '0000-00-00';
+    const B = new Map(); const get = (k) => B.get(k) || B.set(k, { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0, bookN: 0, cxlBookN: 0 }).get(k);
     for (const r of (scope.visible || [])) {
       const k = r.office_name || 'Unspecified', arr = Number(r.annual_recurring_value) || 0;
       const done = String(r.initial_status || '').toLowerCase() === 'completed' || !!r.initial_serviced_date;
       const sv = done ? String(r.initial_serviced_date || r.initial_service || r.sold_date || '').slice(0, 10) : '', cd = String(r.subscription_date_canceled || '').slice(0, 10);
       const inBook = arr > 0 && sv && sv <= st && (!cd || cd > st);
       const g = get(k);
-      if (inBook) g.book += arr;
+      if (inBook) { g.book += arr; if (isRec(r)) g.bookN++; }
       // New sales this year by who sold them (per Isaac, Nov 24 — the mix across rep types): sold this year, renewals
       // out, initial pending or serviced — the same "new sale" rule the Marketing tab and the leaderboard use.
-      if (String(r.sold_date || '').slice(0, 4) === yr && !isRen(r) && (done || String(r.initial_status || '').trim().toLowerCase() === 'pending')) {
+      const _sd = String(r.sold_date || '').slice(0, 10);
+      if (_sd >= _p0 && _sd <= end && !isRen(r) && (done || String(r.initial_status || '').trim().toLowerCase() === 'pending')) {
         const t = String(r.sold_by_type || '').trim();
         if (t === 'Office Staff') g.office++; else if (t === 'Technician') g.tech++; else if (t === 'Sales Rep') g.d2d++;
       }
       if (sv && sv > st && sv <= end && !isRen(r) && isRec(r)) g.add += arr;
-      if (cd && cd > st && cd <= end && isRealCancel(r)) { g.cxlAll += arr; if (inBook) g.cxlBook += arr; }
+      if (cd && cd > st && cd <= end && isRealCancel(r)) { g.cxlAll += arr; if (inBook) { g.cxlBook += arr; g.cxlBookN++; } }
     }
-    const custBy = new Map(((dataA.slices && dataA.slices.custOffice) || []).map(x => [x.label, x.value]));
+    const custBy = new Map(((dataBook.slices && dataBook.slices.custOffice) || []).map(x => [x.label, x.value]));
     // Churn is the Retention tab's own number for that office (per Isaac, Nov 24 — "do they line up?"): trailing-12-month
     // attrition = counted cancels in the last 365 days ÷ the subscriptions on the books a year ago, through the same
     // scope steps and retention book (retenScopeSteps → semRetentionBook → trailing12_attrition). Pick the office on the
@@ -951,8 +960,12 @@ function reportingOverview() {
       return refMemo('ov:brRet:' + label, [ground, typeof _retenMemoKey === 'function' ? _retenMemoKey() : '', window._riddMutRev || 0, new Date().toDateString()], 300000, () => { const t = retenTrailing12(semRetentionBook(retenScopeSteps(ground).out)); return t && t.boy >= 50 ? t.rate : null; });
     } catch (e) { return null; } };
     const tot = sl.reduce((a, x) => a + x.value, 0);
-    const rows = sl.filter(x => x.value > 0).map(x => { const g = B.get(x.label) || { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0 };
-      return { label: x.label, arr: x.value, share: tot ? x.value / tot : null, cust: custBy.get(x.label) || null, add: g.add, churn: retOf(x.label), net: g.add - g.cxlAll,
+    // Attrition for the range: Last 12 months keeps the Retention tab's own Trailing 12 number; any other range = counted
+    // cancels in the range among the recurring subs on the books when it began ÷ those subs (50+ subs, as Retention needs).
+    const _t12 = scope.datePreset === 'last_12_months';
+    const attrOf = (label, g) => _t12 ? retOf(label) : (g.bookN >= 50 ? g.cxlBookN / g.bookN : null);
+    const rows = sl.filter(x => x.value > 0).map(x => { const g = B.get(x.label) || { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0, bookN: 0, cxlBookN: 0 };
+      return { label: x.label, arr: x.value, share: tot ? x.value / tot : null, cust: custBy.get(x.label) || null, add: g.add, churn: attrOf(x.label, g), net: g.add - g.cxlAll,
         growth: g.book > 0 ? (g.add - g.cxlAll) / g.book : null, office: g.office, tech: g.tech, d2d: g.d2d, book: g.book }; });
     // The total line that closes the table (per Isaac, Dec 14 2026: "can you add a total column on this Active ARR table").
     // Dollars and counts are the branches added up; Book growth is the summed net ÷ the summed book of 12 months ago.
@@ -968,11 +981,14 @@ function reportingOverview() {
     const brView = 'unit';   // every metric in one table, offices across (per Isaac, Dec 23 2026: "swap the offices to the column headers instead ... so it all fits")
     const _canQb = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) || (typeof devSampleData === 'function' && devSampleData());
     if (brView === 'unit') {
-      const acctBy = new Map(); { const D = dataA.drill && dataA.drill.rarrOffice; for (const r of ((D && D.source) || [])) { const k = D.key(r); acctBy.set(k, (acctBy.get(k) || 0) + 1); } }
+      const acctBy = new Map(); { const D = dataBook.drill && dataBook.drill.rarrOffice; for (const r of ((D && D.source) || [])) { const k = D.key(r); acctBy.set(k, (acctBy.get(k) || 0) + 1); } }
       if (_canQb && typeof putisMonthly === 'function' && !putisMonthly() && typeof reportingLoadLedger === 'function' && !state._ledgerLoading) { try { reportingLoadLedger(); } catch (e) { /* P&L feed not reachable */ } }
       const M = _canQb && typeof putisMonthly === 'function' ? putisMonthly() : null;
       const U = typeof putisUnitMonthly === 'function' ? putisUnitMonthly() : null;
-      const ks = (() => { const out = []; const d = new Date(now.getFullYear(), now.getMonth(), 1); for (let i = 0; i < 12; i++) { d.setMonth(d.getMonth() - 1); out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); } return out; })();
+      // Months the range touches (All time = every month with FieldRoutes data). Open month included for FieldRoutes counts;
+      // QuickBooks months not booked yet add nothing.
+      const ks = (() => { const m0 = scope.dateStart ? scope.dateStart.slice(0, 7) : (Object.keys((U && U.months) || {}).sort()[0] || end.slice(0, 7)), m1 = end.slice(0, 7), out = [];
+        let [y, m] = m0.split('-').map(Number); for (let i = 0; i < 600; i++) { const k = y + '-' + String(m).padStart(2, '0'); if (k > m1) break; out.push(k); if (++m > 12) { m = 1; y++; } } return out; })();
       const ksM = M ? ks.filter(k => M[k]) : [];
       const met = (brs) => U ? putisMetrics(M || {}, U, ks, brs) : null;   // FieldRoutes counts over all 12 months; QuickBooks months not booked add nothing
       const brOf = (label) => typeof putisBranchOf === 'function' ? putisBranchOf(String(label || '').toLowerCase()) : label;
@@ -989,7 +1005,7 @@ function reportingOverview() {
         cac: M ? mT && mT.cac : null, mktgPerNew: M ? mT && mT.mktgPerNew : null, ltv: M ? mT && mT.ltv : null, ltvCac: M ? mT && mT.ltvCac : null, paybackMo: M ? mT && mT.paybackMo : null });
     }
     const sgn = (v) => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), int0 = (v) => v == null ? '—' : fmt.int(v);
-    const ttmTip = ' Trailing 12 closed months.';
+    const RL = scope.dateLabel || 'All time', ttmTip = ' ' + RL + ' (the months it touches).';
     const COLS_U = [
       { k: 'accts', t: 'Active accounts', f: int0, up: true, tip: 'Serviced, active recurring subscriptions today: the rows behind Active ARR' },
       { k: 'acv', t: 'ACV', f: usd, up: true, tip: 'Active ARR \u00f7 active accounts' },
@@ -1007,9 +1023,9 @@ function reportingOverview() {
         { k: 'paybackMo', t: 'CAC payback', f: (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1) + ' mo', up: false, tip: 'Months of gross profit to earn back CAC.' + ttmTip }] : [])];
     const COLS = [
       { k: 'arr', t: 'Active ARR', f: usd, up: true }, { k: 'share', t: 'Share', f: pc, up: null }, { k: 'cust', t: 'Customers', f: (v) => v == null ? '—' : fmt.int(v), up: true },
-      { k: 'add', t: 'New ARR · 12 mo', f: usd, up: true, tip: 'Recurring ARR first serviced in the last 12 months (renewals out)' },
-      { k: 'churn', t: 'Attrition \u00b7 12 mo', f: pc, up: false, tip: 'The Retention tab\u2019s Trailing 12 months for that office: counted cancels in the last 365 days \u00f7 subscriptions on the books a year ago' },
-      { k: 'net', t: 'Net · 12 mo', f: (v) => v == null ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), up: true, tip: 'New ARR minus every counted cancel in the last 12 months' },
+      { k: 'add', t: 'New ARR · 12 mo', f: usd, up: true, tip: 'Recurring ARR first serviced in the range (renewals out) \u00b7 ' + RL },
+      { k: 'churn', t: 'Attrition \u00b7 12 mo', f: pc, up: false, tip: (scope.datePreset === 'last_12_months' ? 'The Retention tab\u2019s Trailing 12 months for that office: counted cancels in the last 365 days \u00f7 subscriptions on the books a year ago' : 'Counted cancels in the range among the recurring subscriptions on the books when it began \u00f7 those subscriptions (offices with 50+)') + ' \u00b7 ' + RL },
+      { k: 'net', t: 'Net · 12 mo', f: (v) => v == null ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), up: true, tip: 'New ARR minus every counted cancel in the range \u00b7 ' + RL },
       { k: 'growth', t: 'Book growth', f: pc, up: true, tip: 'Net ÷ the book 12 months ago' },
       { k: 'office', t: 'Office sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Office Staff (initial pending or serviced, renewals out)' },
       { k: 'tech', t: 'Tech sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Technicians' },
@@ -1047,20 +1063,21 @@ function reportingOverview() {
     // Book · Growth · Economics · Sales — with the period said once in the view's subtitle, not on every row. The last view
     // picked is remembered on this device. Colour stays on Attrition, Net ARR and Book growth; Active ARR gets a thin bar.
     const VIEWS = [
-      ['book', 'Book', ['arr', 'share', 'cust', 'accts', 'acv'], 'today \u00b7 serviced, active subscriptions'],
-      ['growth', 'Growth', ['add', 'churn', 'net', 'growth'], 'last 12 months'],
-      ['econ', 'Economics', ['newSubs', 'renewals', 'expArr', 'lostArr', 'revPA', 'ebitdaPA', 'cac', 'mktgPerNew', 'ltv', 'ltvCac', 'paybackMo'], 'last 12 closed months' + (_canQb ? '' : ' \u00b7 cost rows are admin-only')],
-      ['sales', 'Sales', ['office', 'tech', 'd2d'], 'year to date \u00b7 by who sold it']];
+      // Sales folded into Book (per Isaac, Dec 23 2026: "get rid of the sales tab and just put it under book").
+      ['book', 'Book', ['arr', 'share', 'cust', 'accts', 'acv', 'office', 'tech', 'd2d'], 'today \u00b7 serviced, active subscriptions \u00b7 sales: ' + RL],
+      ['growth', 'Growth', ['add', 'churn', 'net', 'growth'], RL],
+      ['econ', 'Economics', ['newSubs', 'renewals', 'expArr', 'lostArr', 'revPA', 'ebitdaPA', 'cac', 'mktgPerNew', 'ltv', 'ltvCac', 'paybackMo'], RL + (_canQb ? '' : ' \u00b7 cost rows are admin-only')],
+    ];
     const _vKey = 'ridd_br_view_v1';
     let vSel = state._brView2 || (() => { try { return localStorage.getItem(_vKey) || ''; } catch (e) { return ''; } })();
     if (!VIEWS.some(v => v[0] === vSel)) vSel = 'book';
     const V = VIEWS.find(v => v[0] === vSel);
-    const LBL = { arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'ACV', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
-      newSubs: 'New accounts', renewals: 'Renewals', expArr: 'Renewal ARR \u0394', lostArr: 'Churned ARR', office: 'Office sales', tech: 'Tech sales', d2d: 'D2D sales' };
+    const LBL = { office: 'Office sales', tech: 'Tech sales', d2d: 'D2D sales', arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'ACV', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
+      newSubs: 'New accounts', renewals: 'Renewals', expArr: 'Renewal ARR \u0394', lostArr: 'Churned ARR' };
     const VC = COLS.filter(c => V[2].includes(c.k)).map(c => Object.assign({}, c, { t: LBL[c.k] || c.t }));
     const _arrMax = Math.max(1, ...rows.map(r => Number(r.arr) || 0));
     const vSeg = el('div', { class: 'inline-flex border overflow-hidden', 'data-br-view': '1', style: { borderColor: 'var(--border-2)' } },
-      ...VIEWS.map(([k, l]) => el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: k === vSel ? { background: 'var(--text)', color: 'var(--card)' } : { color: 'var(--text-muted)' },
+      ...VIEWS.map(([k, l, , d]) => el('button', { type: 'button', title: l + ' \u00b7 ' + d, class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: k === vSel ? { background: 'var(--text)', color: 'var(--card)' } : { color: 'var(--text-muted)' },
         onclick: () => { state._brView2 = k; try { localStorage.setItem(_vKey, k); } catch (e) { /* this session only */ } mountApp(); } }, l)));
     const tile = (label, big, sub2, color) => el('div', { class: 'border px-3 py-2', style: { borderColor: 'var(--border)', minWidth: '0' } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
@@ -1071,20 +1088,25 @@ function reportingOverview() {
     const tiles = el('div', { 'data-br-tiles': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '12px' } },
       tile('Active ARR', _m(TOT.arr), TOT.cust != null ? fmt.int(TOT.cust) + ' customers' : ''),
       tile('ACV', usd(TOT.acv), 'active book'),
-      tile('New ARR \u00b7 12 mo', _m(TOT.add), 'first serviced'),
-      tile('Net ARR \u00b7 12 mo', TOT.net == null ? '\u2014' : (TOT.net < 0 ? '\u2212' : '+') + _m(Math.abs(TOT.net)).replace('\u2212', ''), 'book growth ' + pc(TOT.growth), TOT.net == null ? undefined : TOT.net < 0 ? '#DC2626' : '#5F6C5B'),
-      _canQb ? tile('CAC \u00b7 LTV \u00f7 CAC', usd(TOT.cac), TOT.ltvCac != null && isFinite(TOT.ltvCac) ? TOT.ltvCac.toFixed(2) + 'x \u00b7 12 closed mo' : '12 closed months')
-        : tile('New accounts \u00b7 12 mo', TOT.newSubs == null ? '\u2014' : fmt.int(TOT.newSubs), 'renewals out'),
-      tile('Sales \u00b7 YTD', fmt.int(_salesT), 'office ' + fmt.int(TOT.office || 0) + ' \u00b7 tech ' + fmt.int(TOT.tech || 0) + ' \u00b7 D2D ' + fmt.int(TOT.d2d || 0)));
-    const viewBar = el('div', { class: 'flex items-center justify-between gap-3 flex-wrap', style: { marginTop: '14px' } }, vSeg, el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, V[1] + ' \u00b7 ' + V[3]));
-    const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (c.k !== 'arr' || v == null) return txt;
+      tile('New ARR \u00b7 ' + RL, _m(TOT.add), 'first serviced'),
+      tile('Net ARR \u00b7 ' + RL, TOT.net == null ? '\u2014' : (TOT.net < 0 ? '\u2212' : '+') + _m(Math.abs(TOT.net)).replace('\u2212', ''), 'book growth ' + pc(TOT.growth), TOT.net == null ? undefined : TOT.net < 0 ? '#DC2626' : '#5F6C5B'),
+      _canQb ? tile('CAC \u00b7 LTV \u00f7 CAC', usd(TOT.cac), TOT.ltvCac != null && isFinite(TOT.ltvCac) ? TOT.ltvCac.toFixed(2) + 'x \u00b7 ' + RL : RL)
+        : tile('New accounts \u00b7 ' + RL, TOT.newSubs == null ? '\u2014' : fmt.int(TOT.newSubs), 'renewals out'),
+      tile('Sales \u00b7 ' + RL, fmt.int(_salesT), 'office ' + fmt.int(TOT.office || 0) + ' \u00b7 tech ' + fmt.int(TOT.tech || 0) + ' \u00b7 D2D ' + fmt.int(TOT.d2d || 0)));
+    // The view toggle rides in the card's title row, where the ARR total was (per Isaac, Dec 23 2026); the view's period stays here.
+    // (The view's period line above the table was dropped per Isaac, Dec 23 2026; it is the tab's hover text instead.)
+    const viewBar = el('div', { style: { height: '12px' } });
+    // (The thin ARR bar under each office was dropped per Isaac, Dec 23 2026: "we dont need that".)
+    const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (true || c.k !== 'arr' || v == null) return txt;
       return el('div', {}, el('div', { style: { height: '3px', background: 'var(--card-2)', marginBottom: '3px' } }, el('div', { style: { height: '100%', width: Math.round(v / _arrMax * 100) + '%', background: 'var(--accent)' } })), txt); };
-    return el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+    const _out = el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', left: 0, zIndex: 2 } }, ''), ...rows.map(thO),
         el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-black text-left', style: { color: 'var(--text)', background: 'var(--card-2)', borderLeft: '2px solid var(--text)' } }, 'RIDD'))),
       el('tbody', {}, ...VC.map(c => el('tr', { class: 'border-t', 'data-br-row': c.k, style: { borderColor: 'var(--border)' } }, lab(c),
         ...rows.map(r => el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, cellOf(c, r))),
         el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap font-black', style: { borderLeft: '2px solid var(--text)', background: 'var(--card-2)' } }, c.f(TOT[c.k]))))))));
+    _out._viewSeg = vSeg;
+    return _out;
   });
 
   // ARR by branch (per Isaac, Nov 24): one bar, each branch a segment sized by its share of Active ARR; click a segment
@@ -1098,9 +1120,9 @@ function reportingOverview() {
     const drill = typeof openReportingDrillModal === 'function' && dataA.drill && dataA.drill.rarrOffice
       ? (label) => () => { const D = dataA.drill.rarrOffice; const rows = (D.source || []).filter(r => D.key(r) === label); openReportingDrillModal({ chartTitle: 'Active ARR · ' + nm(label), sliceLabel: fmt.int(rows.length) + ' subscriptions', rows, formatValue: fmt.usd0 }); } : () => null;
     return el('div', { class: 'card p-4' },
-      el('div', { class: 'flex items-baseline justify-between gap-3 flex-wrap mb-2' },
+      el('div', { class: 'flex items-center justify-between gap-3 flex-wrap mb-2' },
         el('div', { class: 'text-sm font-bold' }, 'Active ARR by branch'),
-        el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
+        (branchScorecard && branchScorecard._viewSeg) || el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
       el('div', { style: { display: 'flex', height: '28px', borderRadius: '0', overflow: 'hidden', background: 'var(--card-2)' } },
         ...sl.map((x, i) => el('div', { title: nm(x.label) + ' · ' + fmt.usd0(x.value) + ' · ' + pc(x.value) + ' of Active ARR', onclick: drill(x.label),
           style: { width: (x.value / tot * 100) + '%', background: (typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length], color: '#fff',   /* white on every office colour (per Isaac, Dec 21 2026) */ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
