@@ -960,6 +960,51 @@ function reportingOverview() {
     const _sumK = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0), _bookT = _sumK('book');
     const TOT = { arr: _sumK('arr'), share: tot ? _sumK('arr') / tot : null, cust: rows.some(r => r.cust != null) ? _sumK('cust') : null, add: _sumK('add'), churn: null, net: _sumK('net'), growth: _bookT > 0 ? _sumK('net') / _bookT : null, office: _sumK('office'), tech: _sumK('tech'), d2d: _sumK('d2d') };
     const usd = (v) => v == null ? '—' : fmt.usd0(v), pc = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
+    // Unit economics view (per Isaac, Dec 23 2026: "i like the unit economics table a lot ... add whatever metrics we dont have
+    // there on the overview tab and then you can get rid of it on the P&L tab", and the same for the Recurring Book). The P&L
+    // cards' own math (putisMetrics), over the trailing twelve CLOSED months; accounts and ACV are today's serviced book, the
+    // same rows as Active ARR. QuickBooks columns (revenue, EBITDA, CAC, marketing, LTV, payback) only for roles that see the
+    // P&L tab (admins).
+    const brView = 'unit';   // every metric in one table, offices across (per Isaac, Dec 23 2026: "swap the offices to the column headers instead ... so it all fits")
+    const _canQb = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) || (typeof devSampleData === 'function' && devSampleData());
+    if (brView === 'unit') {
+      const acctBy = new Map(); { const D = dataA.drill && dataA.drill.rarrOffice; for (const r of ((D && D.source) || [])) { const k = D.key(r); acctBy.set(k, (acctBy.get(k) || 0) + 1); } }
+      if (_canQb && typeof putisMonthly === 'function' && !putisMonthly() && typeof reportingLoadLedger === 'function' && !state._ledgerLoading) { try { reportingLoadLedger(); } catch (e) { /* P&L feed not reachable */ } }
+      const M = _canQb && typeof putisMonthly === 'function' ? putisMonthly() : null;
+      const U = typeof putisUnitMonthly === 'function' ? putisUnitMonthly() : null;
+      const ks = (() => { const out = []; const d = new Date(now.getFullYear(), now.getMonth(), 1); for (let i = 0; i < 12; i++) { d.setMonth(d.getMonth() - 1); out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); } return out; })();
+      const ksM = M ? ks.filter(k => M[k]) : [];
+      const met = (brs) => U ? putisMetrics(M || {}, U, ks, brs) : null;   // FieldRoutes counts over all 12 months; QuickBooks months not booked add nothing
+      const brOf = (label) => typeof putisBranchOf === 'function' ? putisBranchOf(String(label || '').toLowerCase()) : label;
+      for (const r of rows) {
+        const m = met([brOf(r.label)]), acc = acctBy.get(r.label) || 0, n = ksM.length || 1;
+        Object.assign(r, { accts: acc, acv: acc ? r.arr / acc : null, newSubs: m ? m.newSubs : null, renewals: m ? m.renewals : null, expArr: m ? m.expArr : null, lostArr: m ? m.lostArr : null,
+          revPA: M && acc && m ? m.revenue / n / acc : null, ebitdaPA: M && acc && m ? m.ebitda / n / acc : null,
+          cac: M ? m && m.cac : null, mktgPerNew: M ? m && m.mktgPerNew : null, ltv: M ? m && m.ltv : null, ltvCac: M ? m && m.ltvCac : null, paybackMo: M ? m && m.paybackMo : null });
+      }
+      // Total = the company, as the P&L's RIDD column: every office plus Corporate costs.
+      const all = typeof PUTIS_BRANCHES !== 'undefined' ? [...PUTIS_BRANCHES, 'Corporate'] : [], mT = met(all), aT = rows.reduce((a, r) => a + (r.accts || 0), 0), nT = ksM.length || 1;
+      Object.assign(TOT, { accts: aT, acv: aT ? TOT.arr / aT : null, newSubs: mT ? mT.newSubs : null, renewals: mT ? mT.renewals : null, expArr: mT ? mT.expArr : null, lostArr: mT ? mT.lostArr : null,
+        revPA: M && aT && mT ? mT.revenue / nT / aT : null, ebitdaPA: M && aT && mT ? mT.ebitda / nT / aT : null,
+        cac: M ? mT && mT.cac : null, mktgPerNew: M ? mT && mT.mktgPerNew : null, ltv: M ? mT && mT.ltv : null, ltvCac: M ? mT && mT.ltvCac : null, paybackMo: M ? mT && mT.paybackMo : null });
+    }
+    const sgn = (v) => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), int0 = (v) => v == null ? '—' : fmt.int(v);
+    const ttmTip = ' Trailing 12 closed months.';
+    const COLS_U = [
+      { k: 'accts', t: 'Active accounts', f: int0, up: true, tip: 'Serviced, active recurring subscriptions today: the rows behind Active ARR' },
+      { k: 'acv', t: 'ACV', f: usd, up: true, tip: 'Active ARR \u00f7 active accounts' },
+      { k: 'newSubs', t: 'New accounts \u00b7 12 mo', f: int0, up: true, tip: 'Recurring subscriptions sold (renewals of existing customers not included).' + ttmTip },
+      { k: 'renewals', t: 'Renewals \u00b7 12 mo', f: int0, up: true, tip: 'Existing customers re-signed onto a new plan: not new accounts.' + ttmTip },
+      { k: 'expArr', t: 'Renewal ARR \u0394 \u00b7 12 mo', f: sgn, up: true, tip: 'New plan ARR minus the ARR of the plan it replaced.' + ttmTip },
+      { k: 'lostArr', t: 'Churned ARR \u00b7 12 mo', f: usd, up: false, tip: 'ARR lost to counted cancels (excluded reasons and 3-day ROR out).' + ttmTip },
+      ...(_canQb ? [
+        { k: 'revPA', t: 'Revenue \u00f7 account', f: usd, up: true, tip: 'QuickBooks revenue per month \u00f7 active accounts.' + ttmTip },
+        { k: 'ebitdaPA', t: 'EBITDA \u00f7 account', f: sgn, up: true, tip: 'QuickBooks EBITDA per month \u00f7 active accounts. Total includes Corporate costs.' + ttmTip },
+        { k: 'cac', t: 'CAC', f: usd, up: false, tip: 'Selling cost (commissions + marketing + incentives) \u00f7 new accounts.' + ttmTip },
+        { k: 'mktgPerNew', t: 'Marketing \u00f7 new', f: usd, up: false, tip: 'Advertising & marketing \u00f7 new accounts.' + ttmTip },
+        { k: 'ltv', t: 'LTV', f: usd, up: true, tip: 'ACV \u00d7 gross margin \u00f7 annualised churn: lifetime gross profit of one account (the P&L\u2019s churn: average monthly cancels \u00f7 active).' + ttmTip },
+        { k: 'ltvCac', t: 'LTV \u00f7 CAC', f: (v) => v == null || !isFinite(v) ? '—' : v.toFixed(2) + 'x', up: true, tip: 'LTV \u00f7 CAC.' + ttmTip },
+        { k: 'paybackMo', t: 'CAC payback', f: (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1) + ' mo', up: false, tip: 'Months of gross profit to earn back CAC.' + ttmTip }] : [])];
     const COLS = [
       { k: 'arr', t: 'Active ARR', f: usd, up: true }, { k: 'share', t: 'Share', f: pc, up: null }, { k: 'cust', t: 'Customers', f: (v) => v == null ? '—' : fmt.int(v), up: true },
       { k: 'add', t: 'New ARR · 12 mo', f: usd, up: true, tip: 'Recurring ARR first serviced in the last 12 months (renewals out)' },
@@ -969,38 +1014,40 @@ function reportingOverview() {
       { k: 'office', t: 'Office sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Office Staff (initial pending or serviced, renewals out)' },
       { k: 'tech', t: 'Tech sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Technicians' },
       { k: 'd2d', t: 'D2D sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Sales Reps (door to door)' }];
+    { const iC = COLS.findIndex(c => c.k === 'cust'); COLS.splice(iC + 1, 0, ...COLS_U.slice(0, 2)); const iG = COLS.findIndex(c => c.k === 'growth'); COLS.splice(iG + 1, 0, ...COLS_U.slice(2)); }
     // Column order (per Isaac, Nov 24): the owner admin drags a header onto another to move it; the order is saved for
     // everyone (admin rule brScoreCols). New columns added later fall in at the end.
-    const _ord = ((typeof _adminRules === 'function' && _adminRules()) || {}).brScoreCols;
+    const _ordKey = 'brScoreCols', _ord = ((typeof _adminRules === 'function' && _adminRules()) || {})[_ordKey];
     if (Array.isArray(_ord) && _ord.length) COLS.sort((a, b) => { const i = _ord.indexOf(a.k), j = _ord.indexOf(b.k); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
     const canOrder = typeof isOwnerUser === 'function' && isOwnerUser() && typeof _setAdminRule === 'function';
-    const moveCol = (from, to) => { if (!from || from === to) return; const ks = COLS.map(c => c.k); const i = ks.indexOf(from), j = ks.indexOf(to); if (i < 0 || j < 0) return; ks.splice(j, 0, ks.splice(i, 1)[0]); _setAdminRule('brScoreCols', ks); mountApp(); };
+    const moveCol = (from, to) => { if (!from || from === to) return; const ks = COLS.map(c => c.k); const i = ks.indexOf(from), j = ks.indexOf(to); if (i < 0 || j < 0) return; ks.splice(j, 0, ks.splice(i, 1)[0]); _setAdminRule(_ordKey, ks); mountApp(); };
     const S = state._brSort || { k: 'arr', dir: -1 };
     rows.sort((a, b) => ((a[S.k] == null ? -Infinity : a[S.k]) - (b[S.k] == null ? -Infinity : b[S.k])) * S.dir);
     const tone = {}; for (const c of COLS) { if (c.up == null) continue; const v = rows.map(r => r[c.k]).filter(x => x != null && isFinite(x)).sort((a, b) => a - b); if (v.length < 6) continue; tone[c.k] = { lo: v[2], hi: v[v.length - 3] }; }
-    const TONED = new Set(['churn', 'net', 'growth']);   // only Attrition, Net and Book growth are coloured (per Isaac, Dec 21 2026); the rest read black
+    const TONED = new Set(['churn', 'net', 'growth', 'lostArr', 'ebitdaPA', 'ltvCac']);   // only Attrition, Net and Book growth are coloured (per Isaac, Dec 21 2026); the rest read black
     const colorOf = (c, v) => { if (!TONED.has(c.k)) return undefined; const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#5F6C5B' : bad ? '#DC2626' : undefined; };
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     // Each branch's bar colour, as a swatch beside its name (per Isaac, Nov 24 — it replaces the legend under the bar).
     const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
     const _brColor = new Map(sl.filter(x => x.value > 0).map((x, i) => [x.label, (typeof officeColorOf === 'function' && officeColorOf(x.label)) || _brPal[i % _brPal.length]]));   // the office's CRM colour, as on Indicators (per Isaac, Dec 15 2026)
-    const th = (c) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left cursor-pointer', title: (c.tip ? c.tip + ' · ' : '') + 'click to sort' + (canOrder ? ' \u00b7 drag onto another column to move it' : ''), style: { color: S.k === c.k ? 'var(--accent)' : 'var(--text-muted)', background: 'var(--card-2)' },
+    // Offices across, metrics down (per Isaac, Dec 23 2026), so every metric fits. Click a metric to sort the offices by it
+    // (again to flip); the owner admin drags a metric onto another to move it (saved for everyone, admin rule brScoreCols).
+    const thO = (r) => el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', borderLeft: '1px solid var(--border)', whiteSpace: 'normal', lineHeight: '1.2' } },
+      el('span', { class: 'inline-flex items-center gap-1.5' }, el('span', { style: { width: '8px', height: '8px', borderRadius: '2px', background: _brColor.get(r.label) || 'var(--border-2)', display: 'inline-block', flexShrink: '0' } }), nm(r.label)));
+    const lab = (c) => el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap cursor-pointer', title: (c.tip ? c.tip + ' · ' : '') + 'click to sort the offices' + (canOrder ? ' \u00b7 drag onto another row to move it' : ''), style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)', boxShadow: '1px 0 0 var(--border)', color: S.k === c.k ? 'var(--accent)' : 'var(--text)' },
       ...(canOrder ? { draggable: 'true',
         ondragstart: (e) => { state._brDrag = c.k; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.k); } catch (err) { /* older browsers */ } },
-        ondragover: (e) => { if (state._brDrag && state._brDrag !== c.k) { e.preventDefault(); e.currentTarget.style.boxShadow = 'inset 3px 0 0 var(--accent)'; } },
-        ondragleave: (e) => { e.currentTarget.style.boxShadow = ''; },
+        ondragover: (e) => { if (state._brDrag && state._brDrag !== c.k) { e.preventDefault(); e.currentTarget.style.boxShadow = 'inset 0 3px 0 var(--accent)'; } },
+        ondragleave: (e) => { e.currentTarget.style.boxShadow = '1px 0 0 var(--border)'; },
         ondrop: (e) => { e.preventDefault(); const from = state._brDrag; state._brDrag = null; moveCol(from, c.k); },
         ondragend: () => { state._brDrag = null; } } : {}),
-      onclick: () => { state._brSort = { k: c.k, dir: S.k === c.k ? -S.dir : (c.up === false ? 1 : -1) }; mountApp(); } }, c.t + (S.k === c.k ? (S.dir < 0 ? ' ↓' : ' ↑') : ''));
-    return el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', marginTop: '12px' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Branch'), ...COLS.map(th))),
-      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap' }, el('span', { class: 'inline-flex items-center gap-2' },
-          el('span', { style: { width: '10px', height: '10px', borderRadius: '2px', background: _brColor.get(r.label) || 'var(--border-2)', display: 'inline-block', flexShrink: '0' } }), nm(r.label))),
-        ...COLS.map(c => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap', style: { color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))))),
-        el('tr', { 'data-br-total': '1', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } },
-          el('td', { class: 'px-3 py-2 font-black whitespace-nowrap' }, 'Total'),
-          ...COLS.map(c => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap font-black' }, c.f(TOT[c.k])))))));
+      onclick: () => { state._brSort = { k: c.k, dir: S.k === c.k ? -S.dir : (c.up === false ? 1 : -1) }; mountApp(); } }, c.t + (S.k === c.k ? (S.dir < 0 ? ' \u2193' : ' \u2191') : ''));
+    return el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '12px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', left: 0, zIndex: 2 } }, ''), ...rows.map(thO),
+        el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-black text-left', style: { color: 'var(--text)', background: 'var(--card-2)', borderLeft: '2px solid var(--text)' } }, 'Total'))),
+      el('tbody', {}, ...COLS.map(c => el('tr', { class: 'border-t', 'data-br-row': c.k, style: { borderColor: 'var(--border)' } }, lab(c),
+        ...rows.map(r => el('td', { class: 'px-2 py-1.5 tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))),
+        el('td', { class: 'px-2 py-1.5 tabular-nums whitespace-nowrap font-black', style: { borderLeft: '2px solid var(--text)', background: 'var(--card-2)' } }, c.f(TOT[c.k])))))));
   });
 
   // ARR by branch (per Isaac, Nov 24): one bar, each branch a segment sized by its share of Active ARR; click a segment

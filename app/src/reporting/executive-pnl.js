@@ -1292,7 +1292,9 @@ function reportingPutis() {
   const _frBr = (() => { const U0 = putisUnitMonthly(), set = new Set(scBranches); for (const b in (U0.active || {})) set.add(b); return [...PUTIS_BRANCHES, 'Corporate'].filter(b => set.has(b)); })();
   // Each card keeps one layout name whatever the toggles or the month picked (per Isaac, Dec 23 2026: saved positions must hold
   // "no matter what happens with the toggles"). The names drop the month, which used to be part of the title and so of the name.
-  for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, _frBr, Object.assign(cardOpts(part), { arrangeId: part === 'book' ? 'h:recurring book' : 'h:unit economics' })), anchor);
+  // Recurring Book and Unit Economics moved to the Overview's Active ARR by branch table, Unit economics view (per Isaac,
+  // Dec 23 2026: "add whatever metrics we dont have there to that overview table and get rid of it on the P&L"). Kept here, off.
+  for (const part of []) wrap.insertBefore(putisIndicatorsCard(M, scKey, _frBr, Object.assign(cardOpts(part), { arrangeId: part === 'book' ? 'h:recurring book' : 'h:unit economics' })), anchor);
   // By office lists every office (any with QuickBooks entries this year; the full office list if none yet), not only those
   // booked in the month picked — an office with nothing booked yet shows $0.
   const _offBr = (() => { const b = putisBranchesWithData(M, scYear); return b.length ? b : PUTIS_BRANCHES.slice(); })();
