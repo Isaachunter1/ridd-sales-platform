@@ -1048,16 +1048,17 @@ function reportingOverview() {
     // Book · Growth · Economics · Sales — with the period said once in the view's subtitle, not on every row. The last view
     // picked is remembered on this device. Colour stays on Attrition, Net ARR and Book growth; Active ARR gets a thin bar.
     const VIEWS = [
-      ['book', 'Book', ['arr', 'share', 'cust', 'accts', 'acv'], 'today \u00b7 serviced, active subscriptions'],
+      // Sales folded into Book (per Isaac, Dec 23 2026: "get rid of the sales tab and just put it under book").
+      ['book', 'Book', ['arr', 'share', 'cust', 'accts', 'acv', 'office', 'tech', 'd2d'], 'today \u00b7 serviced, active subscriptions \u00b7 sales year to date'],
       ['growth', 'Growth', ['add', 'churn', 'net', 'growth'], 'last 12 months'],
       ['econ', 'Economics', ['newSubs', 'renewals', 'expArr', 'lostArr', 'revPA', 'ebitdaPA', 'cac', 'mktgPerNew', 'ltv', 'ltvCac', 'paybackMo'], 'last 12 closed months' + (_canQb ? '' : ' \u00b7 cost rows are admin-only')],
-      ['sales', 'Sales', ['office', 'tech', 'd2d'], 'year to date \u00b7 by who sold it']];
+    ];
     const _vKey = 'ridd_br_view_v1';
     let vSel = state._brView2 || (() => { try { return localStorage.getItem(_vKey) || ''; } catch (e) { return ''; } })();
     if (!VIEWS.some(v => v[0] === vSel)) vSel = 'book';
     const V = VIEWS.find(v => v[0] === vSel);
-    const LBL = { arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'ACV', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
-      newSubs: 'New accounts', renewals: 'Renewals', expArr: 'Renewal ARR \u0394', lostArr: 'Churned ARR', office: 'Office sales', tech: 'Tech sales', d2d: 'D2D sales' };
+    const LBL = { office: 'Office sales \u00b7 YTD', tech: 'Tech sales \u00b7 YTD', d2d: 'D2D sales \u00b7 YTD', arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'ACV', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
+      newSubs: 'New accounts', renewals: 'Renewals', expArr: 'Renewal ARR \u0394', lostArr: 'Churned ARR' };
     const VC = COLS.filter(c => V[2].includes(c.k)).map(c => Object.assign({}, c, { t: LBL[c.k] || c.t }));
     const _arrMax = Math.max(1, ...rows.map(r => Number(r.arr) || 0));
     const vSeg = el('div', { class: 'inline-flex border overflow-hidden', 'data-br-view': '1', style: { borderColor: 'var(--border-2)' } },

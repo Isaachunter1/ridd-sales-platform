@@ -5384,3 +5384,6 @@ No figure is computed differently.
 
 ## 2026-12-23 — Overview: view toggle in the branch card's title row; headline cards over the charts removed
 Per Isaac: "where it shows the 38 m in the top right, put the book, growth, economics, and sales tabs there" — the Book / Growth / Economics / Sales toggle replaces the ARR total in the Active ARR by branch title row (the Active ARR tile carries the total); the view's period line stays above the table. And "im cool getting rid of those cards above the circle graphs like the active arr, subscriptions serviced, subscriptions active, customers active, and subscriptions cancelled": the five headline cards are gone; their charts stay in the same five columns. On a phone the picker that chooses which column's charts show stays (labels only).
+
+## 2026-12-23 — Overview branch table: Sales view folded into Book
+Per Isaac: "get rid of the sales tab and just put it under book". Book now ends with Office / Tech / D2D sales · YTD (the "· YTD" kept on those rows since the rest of Book is today's book). Views: Book · Growth · Economics. A device that last picked Sales opens on Book.
