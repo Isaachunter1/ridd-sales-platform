@@ -833,7 +833,8 @@ function mktgPlanView() {
   // Daily budgets (per Isaac, Dec 18 2026, option B): Facebook runs on a per-day budget in Ads Manager, so each monthly box
   // carries its daily figure beneath it (month \u00f7 days in that month; the year shows the average per day). Monthly stays
   // what is typed. Add a channel name here to give it the same view.
-  const DAILY_CH = /^facebook$/i, DIM = MON.map((_, k) => new Date(year, k + 1, 0).getDate()), DAYS_Y = DIM.reduce((t, d) => t + d, 0);
+  // Gravitate and ROR too (per Isaac, Dec 23 2026: Facebook is being split into the two Meta agencies' own sources).
+  const DAILY_CH = /^(facebook|gravitate|ror)\b/i, DIM = MON.map((_, k) => new Date(year, k + 1, 0).getDate()), DAYS_Y = DIM.reduce((t, d) => t + d, 0);
   const dayDiv = (v, d, avg) => el('div', { 'data-mkp-daily': '1', class: 'text-[10px] tabular-nums', style: { color: 'var(--accent)', fontWeight: '400', lineHeight: '1.1', marginTop: '2px', whiteSpace: 'nowrap' }, title: usd(v) + ' \u00f7 ' + d + ' days' }, usd(v / d) + (avg ? '/day avg' : '/day'));
   // tr cells: yI = the year td, m0 = the first month td; vals = the 12 monthly dollars.
   const addDaily = (tr, yI, m0, vals) => { if (!tr || !tr.cells) return tr;
