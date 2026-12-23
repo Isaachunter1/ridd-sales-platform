@@ -667,3 +667,91 @@ function mkxSummaryCard(ym, cur, RNG) {
           ...cols.map(c => td(val(c, total || {}), true))))))
       : el('div', { class: 'px-5 py-4 text-sm text-center', style: { color: 'var(--text-muted)', borderTop: '1px solid var(--border)' } }, 'Nothing to show for ' + lbl + ' yet.'));
 }
+
+// ── Gravitate vs ROR: the Meta test (per Isaac, Dec 23 2026: "i want to run a fair test between now and march and
+// honestly best performance wins"). Jan 1 – Mar 31 2027, both agencies on Facebook, judged on cost per booked sale.
+// Per agency, per month:
+//   ad spend  Meta's own spend by ad account (the same feed and account map as MKL_FB_AGENCY_ACCOUNTS: ROR's account, and
+//             the RIDD account Gravitate runs), any campaign named for recruiting or hiring left out. Platform spend, not
+//             QuickBooks, so both agencies are measured the same way and the month reads before the books close.
+//   fee       the agency's line in the Media Plan's fixed costs for that month (Gravitate's retainer). ROR's fee is not
+//             counted: ROR/Incline is paid the same whether or not it runs Facebook ("ROR is willing to take over all
+//             facebook at no extra cost"), so none of it is a cost of this test.
+//   leads, bookings, new revenue  the agency's own source ("Gravitate | Office", "ROR | Office") plus, while the old
+//             Facebook source is still in use, Facebook leads and sales carrying the agency's Pest AI tag (mklMonth).
+//             Bookings = new sales (scheduled or done), the same count as every other channel row.
+// The leader is marked only once both agencies have 5 bookings in the period; fewer is too little to call.
+const MKX_META_TEST = { from: '2027-01', to: '2027-03', base: '2026-12', min: 5, agencies: [
+  { g: 'Gravitate', ch: /^gravitate\b/i, fee: /gravitate/i },
+  { g: 'ROR', ch: /^ror\b/i, fee: null }] };
+function _mkxMetaAgencyMonth(ym, A) {
+  const t = { spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0 };
+  let D = null; try { D = typeof mklMonth === 'function' ? mklMonth(ym) : null; } catch (e) { D = null; }
+  if (D && D.ch) for (const k in D.ch) { const c = D.ch[k];
+    if (A.ch.test(k)) { t.leads += c.leads || 0; t.s += c.s || 0; t.cv += c.cv || 0; }
+    else if (k === 'Facebook' && c.ag) for (const tg in c.ag) if (A.ch.test(tg)) { t.leads += c.ag[tg].leads || 0; t.s += c.ag[tg].s || 0; t.cv += c.ag[tg].cv || 0; } }
+  const y = Number(ym.slice(0, 4)), mi = Number(ym.slice(5, 7)) - 1;
+  if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
+  const S = (state._adSpend || {})[y], accts = (typeof MKL_FB_AGENCY_ACCOUNTS !== 'undefined' && MKL_FB_AGENCY_ACCOUNTS[A.g]) || [];
+  t.hasAds = !!(S && Array.isArray(S.rows));
+  for (const r of ((S && S.rows) || [])) { if (r.platform !== 'facebook' || String(r.ym) !== ym || !accts.includes(String(r.acct))) continue;
+    const camp = String(r.campaign || ''); if (/recruit|hiring|career|\bjobs?\b/i.test(camp)) continue;
+    const v = Number(r.spend) || 0; t.spend += v; if (/instant.?form|lead.?form/i.test(camp)) t.ig += v; }
+  if (A.fee && typeof mkpPlan === 'function' && typeof _mkpFixed === 'function') { const P = mkpPlan(y);
+    if (P) for (const f of _mkpFixed(P)) if (A.fee.test(f.n)) { t.fee += Number(f.mm[mi]) || 0; t.feeName = f.n; } }
+  return t;
+}
+function mkxMetaTestCard() {
+  const T = MKX_META_TEST, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const now = new Date(), openYm = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  const testYms = []; for (let ym = T.from; ym <= T.to; ) { testYms.push(ym); const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)); ym = (m === 12 ? y + 1 : y) + '-' + String(m === 12 ? 1 : m + 1).padStart(2, '0'); }
+  const started = testYms.filter(ym => ym <= openYm), lblOf = (ym) => MON[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
+  const opts = []; if (started.length) opts.push(['test', 'Test to date (' + lblOf(started[0]).slice(0, 3) + '\u2013' + lblOf(started[started.length - 1]) + ')']);
+  for (const ym of started.slice().reverse()) opts.push([ym, lblOf(ym)]);
+  opts.push([T.base, lblOf(T.base) + ' (before the test)']);
+  const per = opts.some(o => o[0] === state._mkxMetaPer) ? state._mkxMetaPer : opts[0][0];
+  const yms = per === 'test' ? started : [per];
+  const cells = T.agencies.map(A => { const t = { g: A.g, spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0, hasAds: true };
+    for (const ym of yms) { const m = _mkxMetaAgencyMonth(ym, A); for (const k of ['spend', 'ig', 'fee', 'leads', 's', 'cv']) t[k] += m[k]; if (m.feeName) t.feeName = m.feeName; t.hasAds = t.hasAds && m.hasAds; }
+    t.all = t.spend + t.fee; return t; });
+  const usd = (v) => v == null || !isFinite(v) ? '\u2014' : fmt.usd0(v), div = (a, b) => b > 0 && a > 0 ? a / b : null;
+  const enough = cells.every(c => c.s >= T.min);
+  // [label, value fn, format, better ('lo' | 'hi' | null), tip]
+  const ROWS = [
+    ['Ad spend', c => c.spend, usd, null, 'Meta\u2019s own spend in the agency\u2019s ad account (recruiting and hiring campaigns left out)'],
+    ['Agency fee', c => c.fee, usd, null, 'Gravitate: its line in the Media Plan\u2019s fixed costs. ROR: none counted, since ROR/Incline is paid the same whether or not it runs Facebook'],
+    ['Leads', c => c.leads, v => fmt.int(v || 0), null, 'Pest AI leads on the agency\u2019s source, plus Facebook leads tagged with the agency'],
+    ['Cost per lead', c => div(c.spend, c.leads), usd, 'lo', 'Ad spend \u00f7 leads'],
+    ['Bookings', c => c.s, v => fmt.int(v || 0), 'hi', 'New sales (scheduled or done) linked to the agency\u2019s leads'],
+    ['Lead \u2192 booked', c => c.leads > 0 ? c.s / c.leads : null, v => v == null ? '\u2014' : (v * 100).toFixed(1) + '%', 'hi', 'Bookings \u00f7 leads'],
+    ['New revenue', c => c.cv, usd, 'hi', 'Contract value of the bookings'],
+    ['Cost per booking (ads)', c => div(c.spend, c.s), usd, 'lo', 'Ad spend \u00f7 bookings: who buys a customer more cheaply'],
+    ['Cost per booking (with fee)', c => div(c.all, c.s), usd, 'lo', '(Ad spend + agency fee) \u00f7 bookings: what a customer really costs through the agency. The deciding number'],
+    ['ROAS (ads)', c => div(c.cv, c.spend), v => v == null ? '\u2014' : v.toFixed(2) + 'x', 'hi', 'New revenue \u00f7 ad spend'],
+    ['ROAS (with fee)', c => div(c.cv, c.all), v => v == null ? '\u2014' : v.toFixed(2) + 'x', 'hi', 'New revenue \u00f7 (ad spend + fee)'],
+    ['Instant-form spend', c => c.ig, usd, null, 'Spend on instant-form campaigns. The test runs web conversions only, so this should be $0']];
+  const th = (t, right) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const body = ROWS.map(([n, f, fm, better, tip]) => { const v = cells.map(f);
+    let win = -1; if (better && enough && v.every(x => x != null && isFinite(x)) && v[0] !== v[1]) win = better === 'lo' ? (v[0] < v[1] ? 0 : 1) : (v[0] > v[1] ? 0 : 1);
+    const key = n.startsWith('Cost per booking');
+    const flag = n === 'Instant-form spend';
+    return el('tr', { 'data-meta-row': n, style: { borderTop: '1px solid var(--border)', background: key ? 'var(--card-2)' : '' } },
+      el('td', { class: 'px-3 py-1.5 text-[12px] ' + (key ? 'font-black' : 'font-semibold'), title: tip }, n),
+      ...v.map((x, i) => el('td', { class: 'px-3 py-1.5 text-right tabular-nums text-[12px] ' + (key ? 'font-black' : 'font-semibold'), style: win === i ? { color: '#5F6C5B' } : flag && x > 0.5 ? { color: '#DC2626' } : {} }, fm(x), win === i ? ' \u2713' : ''))); });
+  // The call is on ads only (per Isaac, Dec 23 2026: "as we scale into the summer months, that retainer becomes more
+  // obsolete"): cost per booking on ad spend is what carries to a bigger budget; the fee-in figure is shown beside it.
+  const kv = cells.map(c => div(c.spend, c.s)), kf = cells.map(c => div(c.all, c.s));
+  const verdict = !cells.some(c => c.s) ? 'No bookings for either agency yet in ' + (per === 'test' ? 'the test' : lblOf(per)) + '.'
+    : !enough ? 'Too early to call: each agency needs ' + T.min + ' bookings (Gravitate ' + cells[0].s + ', ROR ' + cells[1].s + ').'
+    : kv[0] == null || kv[1] == null ? 'Not enough spend to compare.'
+    : (kv[0] < kv[1] ? 'Gravitate' : 'ROR') + ' leads on ads: ' + usd(Math.min(kv[0], kv[1])) + ' a booking vs ' + usd(Math.max(kv[0], kv[1])) + ' (' + Math.round((Math.max(kv[0], kv[1]) / Math.min(kv[0], kv[1]) - 1) * 100) + '% more). With the fee: Gravitate ' + usd(kf[0]) + ', ROR ' + usd(kf[1]) + '.';
+  const sel = mkxPick(opts, per, (k) => { state._mkxMetaPer = k; }, 'Period');
+  const note = !started.length ? 'The test runs Jan 1 \u2013 Mar 31 2027. Until then this shows December as a baseline. First read end of January; the call at the end of February.' : 'Test: Jan 1 \u2013 Mar 31 2027. First read end of January; the call at the end of February.';
+  return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-metatest' },
+    el('div', { class: 'px-4 pt-3 pb-2 flex items-center gap-3 flex-wrap' }, el('div', { class: 'font-bold' }, 'Gravitate vs ROR \u00b7 Meta test'), el('span', { class: 'ml-auto' }), sel),
+    el('div', { class: 'px-4 pb-2 text-[12px] font-semibold', 'data-meta-verdict': '1' }, verdict),
+    el('table', { class: 'w-full', style: { tableLayout: 'fixed' } },
+      el('colgroup', {}, el('col', { style: { width: '46%' } }), el('col', { style: { width: '27%' } }), el('col', { style: { width: '27%' } })),
+      el('thead', {}, el('tr', {}, th(''), th('Gravitate', true), th('ROR', true))), el('tbody', {}, ...body)),
+    el('div', { class: 'px-4 py-2 text-[11px]', style: { color: 'var(--text-muted)' } }, note + ' \u2713 marks the better number once both have ' + T.min + '+ bookings. Hover a row for how it is counted.'));
+}
