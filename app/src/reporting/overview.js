@@ -432,19 +432,20 @@ function reportingOverview() {
     style: { border: '0', background: 'transparent', color: 'var(--text-muted)', padding: '0 18px 0 0', appearance: 'auto', maxWidth: '100%' },
     onclick: (e) => e.stopPropagation(),
     onchange: (e) => { state.reportingOverviewMetric = e.target.value; mountApp(); },
-  }, ...COLUMN_CARDS.map(c => el('option', { value: c.key, selected: c.key === pickKey }, c.label + ' · ' + c.value)));
+  }, ...COLUMN_CARDS.map(c => el('option', { value: c.key, selected: c.key === pickKey }, c.label)));
   // Phones only (per Isaac) — desktop keeps the five columns side by side.
   // Anything under 1024px (phones, tablets, a narrow window) — the five
   // columns need ~1230px, so below that the card-dropdown is the layout.
   const phone = (() => { try { return window.matchMedia('(max-width: 1023px)').matches; } catch { return false; } })();
   const columnsBlock = inCompare ? null : phone
+    // The five headline cards over the charts are gone (per Isaac, Dec 23 2026: "get rid of those cards above the circle
+    // graphs" — the branch table's tiles carry the totals). A phone keeps the picker that chooses which column's charts show.
     ? el('div', { class: 'flex flex-col gap-4' },
-        popTile(picked, metricPick),
+        el('div', { class: 'card px-4 py-2' }, metricPick),
         ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null))
     : el('div', { class: 'overflow-x-auto' },
         el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(5, minmax(235px, 1fr))', minWidth: '1230px', alignItems: 'start' } },
           ...COLUMN_CARDS.map(c => el('div', { class: 'flex flex-col gap-4' },
-            popTile(c),
             ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null)))));
 
   const chartGrid = inCompare
@@ -1076,15 +1077,18 @@ function reportingOverview() {
       _canQb ? tile('CAC \u00b7 LTV \u00f7 CAC', usd(TOT.cac), TOT.ltvCac != null && isFinite(TOT.ltvCac) ? TOT.ltvCac.toFixed(2) + 'x \u00b7 12 closed mo' : '12 closed months')
         : tile('New accounts \u00b7 12 mo', TOT.newSubs == null ? '\u2014' : fmt.int(TOT.newSubs), 'renewals out'),
       tile('Sales \u00b7 YTD', fmt.int(_salesT), 'office ' + fmt.int(TOT.office || 0) + ' \u00b7 tech ' + fmt.int(TOT.tech || 0) + ' \u00b7 D2D ' + fmt.int(TOT.d2d || 0)));
-    const viewBar = el('div', { class: 'flex items-center justify-between gap-3 flex-wrap', style: { marginTop: '14px' } }, vSeg, el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, V[1] + ' \u00b7 ' + V[3]));
+    // The view toggle rides in the card's title row, where the ARR total was (per Isaac, Dec 23 2026); the view's period stays here.
+    const viewBar = el('div', { class: 'flex items-center justify-end gap-3 flex-wrap', style: { marginTop: '14px' } }, el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, V[1] + ' \u00b7 ' + V[3]));
     const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (c.k !== 'arr' || v == null) return txt;
       return el('div', {}, el('div', { style: { height: '3px', background: 'var(--card-2)', marginBottom: '3px' } }, el('div', { style: { height: '100%', width: Math.round(v / _arrMax * 100) + '%', background: 'var(--accent)' } })), txt); };
-    return el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+    const _out = el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', left: 0, zIndex: 2 } }, ''), ...rows.map(thO),
         el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-black text-left', style: { color: 'var(--text)', background: 'var(--card-2)', borderLeft: '2px solid var(--text)' } }, 'RIDD'))),
       el('tbody', {}, ...VC.map(c => el('tr', { class: 'border-t', 'data-br-row': c.k, style: { borderColor: 'var(--border)' } }, lab(c),
         ...rows.map(r => el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, cellOf(c, r))),
         el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap font-black', style: { borderLeft: '2px solid var(--text)', background: 'var(--card-2)' } }, c.f(TOT[c.k]))))))));
+    _out._viewSeg = vSeg;
+    return _out;
   });
 
   // ARR by branch (per Isaac, Nov 24): one bar, each branch a segment sized by its share of Active ARR; click a segment
@@ -1098,9 +1102,9 @@ function reportingOverview() {
     const drill = typeof openReportingDrillModal === 'function' && dataA.drill && dataA.drill.rarrOffice
       ? (label) => () => { const D = dataA.drill.rarrOffice; const rows = (D.source || []).filter(r => D.key(r) === label); openReportingDrillModal({ chartTitle: 'Active ARR · ' + nm(label), sliceLabel: fmt.int(rows.length) + ' subscriptions', rows, formatValue: fmt.usd0 }); } : () => null;
     return el('div', { class: 'card p-4' },
-      el('div', { class: 'flex items-baseline justify-between gap-3 flex-wrap mb-2' },
+      el('div', { class: 'flex items-center justify-between gap-3 flex-wrap mb-2' },
         el('div', { class: 'text-sm font-bold' }, 'Active ARR by branch'),
-        el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
+        (branchScorecard && branchScorecard._viewSeg) || el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
       el('div', { style: { display: 'flex', height: '28px', borderRadius: '0', overflow: 'hidden', background: 'var(--card-2)' } },
         ...sl.map((x, i) => el('div', { title: nm(x.label) + ' · ' + fmt.usd0(x.value) + ' · ' + pc(x.value) + ' of Active ARR', onclick: drill(x.label),
           style: { width: (x.value / tot * 100) + '%', background: (typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length], color: '#fff',   /* white on every office colour (per Isaac, Dec 21 2026) */ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
