@@ -647,7 +647,13 @@ function mkpCompCost(isN, loyN, hits, stipends, amts) {
 // however far its table has gone under the bar pinned at the top of the page, and let go at the table's last row.
 // One listener for the page, set up once.
 function _mkpHeadFollow() {
-  if (typeof window === 'undefined' || window._mkpHeadFollowOn) return; window._mkpHeadFollowOn = true;
+  if (typeof window === 'undefined') return;
+  // Every re-render (a typed box, a toggle, a save) builds fresh rows with no offset, so the month header and the pinned
+  // Marketing budget / Left to spend rows snapped back to the top of their table until the next scroll — they "disappeared"
+  // or jumped on a click (per Isaac, Dec 23 2026: "really glitchy and when i click sometimes it disappears"). Each render
+  // now puts them back in place on the next frame, and again once the page has settled.
+  if (window._mkpHeadFollowOn) { if (window._mkpHeadRun) { cancelAnimationFrame(window._mkpHeadRaf || 0); window._mkpHeadRaf = requestAnimationFrame(() => { window._mkpHeadRun(); setTimeout(window._mkpHeadRun, 120); }); } return; }
+  window._mkpHeadFollowOn = true;
   let off = 0, at = 0;
   const pinned = () => { const now = Date.now(); if (now - at < 1500) return off; at = now; let b = 0;
     // Walk down from the top of the screen: whatever sits there and is pinned (sticky or fixed) and starts where the last
@@ -666,8 +672,10 @@ function _mkpHeadFollow() {
   const run = () => { const top = pinned();
     document.querySelectorAll('[data-mkp-cal] table').forEach(t => { const h = t.tHead; if (!h) return; const pr = t.querySelectorAll('tbody > tr[data-mkp-pin]'), ph = Array.from(pr).reduce((a, x) => a + x.offsetHeight, 0), r = t.getBoundingClientRect(), d = top - r.top, room = r.height - h.offsetHeight - ph - 30;
       const tf = d > 0 && room > 0 ? 'translateY(' + Math.round(Math.min(d, room)) + 'px)' : '';
-      h.style.transform = tf; pr.forEach(x => { x.style.transform = tf; }); }); };
+      if (h.style.transform !== tf) h.style.transform = tf; pr.forEach(x => { if (x.style.transform !== tf) x.style.transform = tf; }); }); };
+  window._mkpHeadRun = run;
   window.addEventListener('scroll', run, { passive: true }); window.addEventListener('resize', () => { at = 0; run(); });
+  requestAnimationFrame(run);
 }
 function mktgPlanView() {
   if (typeof mklMonth !== 'function') return el('div', { class: 'card p-6 text-sm' }, 'The Media Plan needs the Marketing metrics.');
