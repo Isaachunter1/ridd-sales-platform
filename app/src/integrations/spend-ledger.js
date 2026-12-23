@@ -20,7 +20,7 @@ function mktgSpendLedgerView() {
   const P = state.reportingIsSpendPayee;
   const allYms = P && P.lines ? Object.keys(P.lines).filter(k => /^\d{4}-\d{2}$/.test(k)).sort() : [];
   if (!allYms.length) return el('div', { class: 'card p-6 text-sm', style: muted }, 'No QuickBooks marketing charges are loaded. They load on the live site from the QuickBooks connection; this page fills as soon as they are in.');
-  const S = state._spl || (state._spl = {});
+  const S = state._spl || (state._spl = {}); S.label = ''; S.sort = 'date';   // bucket and sort pickers are gone (Dec 23 2026): nothing hidden keeps narrowing or re-sorting the view
   const years = [...new Set(allYms.map(k => k.slice(0, 4)))].sort().reverse();
   if (!years.includes(S.year)) S.year = years[0];
   const yms = allYms.filter(k => k.slice(0, 4) === S.year);
@@ -140,8 +140,7 @@ function mktgSpendLedgerView() {
         oninput: (e) => { S.q = e.target.value; clearTimeout(mktgSpendLedgerView._t); mktgSpendLedgerView._t = setTimeout(() => { mountApp(); const b = document.querySelector('[data-spl="q"]'); if (b) { b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (err) { /* fine */ } } }, 250); } }),
       sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; }),
       sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; }),
-      sel(S.label, [['', 'Every bucket'], ...labels.map(l => [l, l])], (v) => { S.label = v; }, 'Show one channel or bucket'),
-      sel(S.sort || 'date', [['date', 'Newest first'], ['amt', 'Largest first']], (v) => { S.sort = v; }),
+      // (Bucket and sort pickers removed per Isaac, Dec 23 2026; the Assigned table groups by source and search still narrows.)
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV')));
   const phToolbar = !PH ? null : (() => { const full = (n) => { n.style.width = '100%'; n.style.minWidth = '0'; return n; };
     return el('div', { class: 'card', 'data-spl-phtool': '1', style: { padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' } },
@@ -152,8 +151,7 @@ function mktgSpendLedgerView() {
       el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' } },
         full(sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; })),
         full(sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; })),
-        full(sel(S.label, [['', 'Every bucket'], ...labels.map(l => [l, l])], (v) => { S.label = v; }, 'Show one channel or bucket')),
-        full(sel(S.sort || 'date', [['date', 'Newest first'], ['amt', 'Largest first']], (v) => { S.sort = v; }))),
+        ),
       el('div', {}, el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'))); })();
   const section = (title, note, list, bad) => el('div', { class: 'card overflow-hidden', style: bad ? { borderTop: '3px solid #DC2626' } : {} },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' },

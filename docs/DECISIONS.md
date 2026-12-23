@@ -5414,3 +5414,6 @@ Open (not changed): platform ad spend still maps every Meta row to "Facebook" (a
 
 ## 2026-12-23 — Marketing › QuickBooks: New revenue and ROAS on the Assigned table
 Per Isaac ("add a new revenue column and ROAS columns here for the same time periods selected"). Each channel row: FieldRoutes new revenue attributed to that channel for the months in view (the Marketing dashboard's rule, mklMonth → ch[channel].cv, summed over the selected month or the whole year), and ROAS = that revenue ÷ the row's QuickBooks charges. Google's pooled row reads Google Local Services + Google Ads. Agency, wages, incentives and left-out rows show —. Total: channel revenue ÷ every assigned charge in view. Phones show both in the row's subline.
+
+## 2026-12-23 — Marketing › QuickBooks: bucket and sort dropdowns removed
+Per Isaac ("you can get rid of the bucket and largest dropdowns"). Desktop and phone toolbars keep search, year, month and CSV. The view is no longer narrowed to one bucket or sorted largest-first by an earlier pick (newest first inside each source's charges).
