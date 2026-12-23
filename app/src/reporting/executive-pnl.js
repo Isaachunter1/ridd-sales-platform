@@ -504,6 +504,11 @@ function putisYear(M, year, branches) {
   return d;
 }
 
+// Segmented buttons for the Metrics card's header: $ / % (per Isaac, Dec 23 2026) and By month / By office.
+function putisSegBtns(attr, cur, opts, on) {
+  return el('div', { class: 'inline-flex rounded-lg border overflow-hidden', [attr]: '1', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([v, l]) => el('button', { type: 'button', class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap', style: cur === v ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => on(v) }, l)));
+}
+function putisUnitSeg() { return putisSegBtns('data-putis-unit', state._putisUnit === 'pct' ? 'pct' : 'usd', [['usd', '$'], ['pct', '%']], (v) => { state._putisUnit = v; mountApp(); }); }
 function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = {}) {
   const company = !!opts.company;
   subtitle = null;   // descriptions retired (per Isaac) — hover tips on the rows carry the detail
@@ -536,7 +541,17 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
     for (let i = upto; i >= 0; i--) { const ym = _mktgYm(yr, i); if (ym >= openYm) continue; const d = yr === year ? months[i] : putisAugment(putisDerive(M, ym, branches), M, ym, branches, company); if (d[id] != null) return d[id]; }
     return null;
   };
-  const rowsShown = PUTIS_ROWS.filter(r => !r.company || company);
+  // $ / % toggle (per Isaac, Dec 23 2026: "under metrics, we default to showing $ amounts, I think you could just have a toggle
+  // between $ and % and then you could get rid of the margins table"). $ (default) shows every cost and profit line in dollars;
+  // % shows the same lines ÷ revenue (the Margins card's figures, now by month). Revenue, jobs and the ÷ job rows stay as they are.
+  const unitPct = state._putisUnit === 'pct';
+  const DUAL = { msPct: ['ms', 'msPct'], autoPct: ['auto', 'autoPct'], techPct: ['techWages', 'techPct'], merchantPct: ['merchant', 'merchantPct'], cogs: ['cogs', 'cogsPct'], gp: ['gp', 'gpPct'],
+    gaPct: ['ga', 'gaPct'], sellingPct: ['selling', 'sellingPct'], marketing: ['marketing', 'marketingPct'], ebitda: ['ebitda', 'ebitdaPct'], adjEbitda: ['adjEbitda', 'adjEbitdaPct'], netIncome: ['netIncome', 'netPct'] };
+  const rowsShown = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct').flatMap(r => {
+    const out = [];
+    if (r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
+    const d = DUAL[r.id]; out.push(d ? Object.assign({}, r, { id: d[unitPct ? 1 : 0], kind: unitPct ? 'pct' : 'usd', tip: r.tip + (unitPct ? ' Shown ÷ revenue.' : ' Shown in dollars.') }) : r);
+    return out; });
   const fmtRow = (row, v) => v == null || !isFinite(v) ? '—' : row.kind === 'pct' ? _putisPct1(v) : row.kind === 'x' ? v.toFixed(2) + 'x' : row.kind === 'mo' ? v.toFixed(1) + ' mo' : row.kind === 'int' ? Math.round(v).toLocaleString() : row.kind === 'usd2' ? (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2) : _putisUsd(v);
   // Period rollups for the unit-economics rows (ratios recomputed over the period, not averaged).
   const _U = putisUnitMonthly();
@@ -594,6 +609,7 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-center gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, title), subtitle ? el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, subtitle) : null),
+      opts.viewSeg || null, putisUnitSeg(),
       headerExtra || null),
     el('div', { class: 'scroll-x' }, table));
 }
@@ -662,7 +678,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
   const part = opts.section || 'all';   // 'book' | 'margins' | 'unit' | 'pnl' | 'all'
   const pctSet = state._putisPctCols instanceof Set ? state._putisPctCols : (state._putisPctCols = new Set());
   const withPct = !['book', 'margins', 'unit'].includes(opts.section || 'all');
-  const pctOn = (key) => withPct && (opts.onlyCol ? true : pctSet.has(key));
+  const pctOn = (key) => withPct && (opts.onlyCol || opts.allPct ? true : pctSet.has(key));
   const nCols = cols.reduce((a, c) => a + (pctOn(c.key) ? 2 : 1), 0);
   // Rows are collected as descriptors first so a clicked row label can
   // re-order the branch columns (asc/desc by that metric; RIDD stays last).
@@ -804,7 +820,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
       el('div', { class: 'min-w-0' },
         el('h3', { class: 'card-h' + (opts.compact ? ' truncate' : '') }, (opts.title || ({ book: 'Recurring Book', margins: 'Margins', unit: 'Unit Economics' })[part] || 'P&L Indicators') + (opts.compact ? '' : ' · ' + periodLabel) + (part === 'book' && !opts.compact ? ' · as of ' + endLabel + ' month end' : '')),
         null),
-      opts.headerExtra || null),
+      opts.viewSeg || null, opts.viewSeg ? putisUnitSeg() : null, opts.headerExtra || null),
     // Fixed column grid (per Isaac, Sep 30): the same label width and equal
     // branch columns on every branch card, so Atlanta … RIDD line up from
     // Recurring Book to Margins to Unit Economics.
@@ -1111,14 +1127,18 @@ function reportingPutis() {
   // ── One set of filters for the whole tab (per Isaac): Year + Range ──
   const closedYm = (() => { const c = putisLastClosedMonth(); if (M[c]) return c; const all = Object.keys(M).filter(k => /^\d{4}-\d{2}$/.test(k) && k < putisOpenMonth()).sort(); return all[all.length - 1] || c; })();
   const closedYr = closedYm.slice(0, 4);
-  const ledgerYears = [...new Set(Object.keys(M).filter(k => /^\d{4}-\d{2}$/.test(k) && k < putisOpenMonth()).map(k => k.slice(0, 4)))].sort().reverse();
+  // The open (current) month is pickable and the default when QuickBooks has it (per Isaac, Dec 23 2026: "for P&L you can default it
+  // to show the current month as open im fine with that"). YTD and Trailing 12 still stop at closed months.
+  const _openYm = putisOpenMonth(), _openHas = !!(M && M[_openYm]);
+  const ledgerYears = [...new Set(Object.keys(M).filter(k => /^\d{4}-\d{2}$/.test(k) && (k < _openYm || (k === _openYm && _openHas))).map(k => k.slice(0, 4)))].sort().reverse();
   if (!ledgerYears.length) ledgerYears.push(closedYr);
-  const scYear = ledgerYears.includes(String(state._putisScoreYear)) ? String(state._putisScoreYear) : closedYr;
+  const _defYr = _openHas ? _openYm.slice(0, 4) : closedYr, _defYm = _openHas ? _openYm : closedYm;
+  const scYear = ledgerYears.includes(String(state._putisScoreYear)) ? String(state._putisScoreYear) : _defYr;
   const year = Number(scYear);
-  const scMonthsAvail = Object.keys(M).filter(k => k.startsWith(scYear + '-') && k < putisOpenMonth()).sort();
-  const lastAvail = scMonthsAvail[scMonthsAvail.length - 1] || (scYear === closedYr ? closedYm : scYear + '-12');
+  const scMonthsAvail = Object.keys(M).filter(k => k.startsWith(scYear + '-') && k <= _openYm).sort();
+  const lastAvail = scMonthsAvail[scMonthsAvail.length - 1] || (scYear === _defYr ? _defYm : scYear + '-12');
   let scRange = state._putisScoreRange;   // 'ytd' | 'YYYY-MM'
-  if (!scRange || (scRange !== 'ytd' && !scMonthsAvail.includes(scRange))) scRange = scYear === closedYr ? closedYm : (scRange === 'ytd' ? 'ytd' : lastAvail);
+  if (!scRange || (scRange !== 'ytd' && !scMonthsAvail.includes(scRange))) scRange = scYear === _defYr ? _defYm : (scRange === 'ytd' ? 'ytd' : lastAvail);
   const monthName = (ym, o) => new Date(ym + '-15T12:00').toLocaleDateString('en-US', o);
   const branches = putisBranchesWithData(M, year);
   const opBranches = branches.filter(b => b !== 'Corporate');
@@ -1139,8 +1159,8 @@ function reportingPutis() {
 
   // ── 0. Toolbar ──
   const pickers = () => el('div', { class: 'inline-flex items-center gap-1.5' },
-    sel(scYear, ledgerYears.map(y => [y, y]), (v) => { state._putisScoreYear = v; const avail = Object.keys(M).filter(k => k.startsWith(v + '-') && k < putisOpenMonth()).sort(); if (state._putisScoreRange !== 'ytd') state._putisScoreRange = v === closedYr ? closedYm : avail[avail.length - 1]; mountApp(); }),
-    sel(scRange, [['ytd', scYear + ' YTD'], ...scMonthsAvail.slice().reverse().map(ym => [ym, monthName(ym, { month: 'long' })])], (v) => { state._putisScoreRange = v; mountApp(); }));
+    sel(scYear, ledgerYears.map(y => [y, y]), (v) => { state._putisScoreYear = v; const avail = Object.keys(M).filter(k => k.startsWith(v + '-') && k <= _openYm).sort(); if (state._putisScoreRange !== 'ytd') state._putisScoreRange = v === _defYr ? _defYm : avail[avail.length - 1]; mountApp(); }),
+    sel(scRange, [['ytd', scYear + ' YTD'], ...scMonthsAvail.slice().reverse().map(ym => [ym, monthName(ym, { month: 'long' }) + (ym === _openYm ? ' \u00b7 open' : '')])], (v) => { state._putisScoreRange = v; mountApp(); }));
   const momToggle = () => sel(state._putisDelta === 'mom' || state._putisDelta === 'yoy' ? state._putisDelta : 'none', phone ? [['none', 'Δ off'], ['mom', 'MoM'], ['yoy', 'YoY']] : [['none', 'No change'], ['mom', 'MoM change'], ['yoy', 'YoY change']], (v) => { state._putisDelta = v; mountApp(); });
   // The toolbar pins under the app header once you scroll past it (per
   // Isaac): a spacer holds its place in the flow, the bar itself flips to
@@ -1236,8 +1256,15 @@ function reportingPutis() {
   const trendHeader = () => { const h = el('div', { class: 'ml-auto inline-flex items-center gap-1.5 flex-wrap' }, momToggle(), rangePick(), branchPicker()); h.lastChild && h.lastChild.classList.remove('ml-auto'); return h; };
   const scopeSet = picked;
   const scopeOpts = allOn ? { company: true } : {};
+  // By month / By office (per Isaac, Dec 23 2026: "add a toggle at the top where we can look at MoM OR by office for the current
+  // month so we can consolidate that table down too"). By office = the P&L Indicators layout (office columns) for the month or YTD
+  // picked at the top of the tab, in this card's place; the separate P&L Indicators card at the bottom is gone.
+  const mView = state._putisMetricsView === 'office' ? 'office' : 'month';
+  const viewSegM = () => putisSegBtns('data-putis-mview', mView, [['month', 'By month'], ['office', 'By office']], (v) => { state._putisMetricsView = v; mountApp(); });
+  const _metricsSlot = el('div', {});
+  wrap.append(_metricsSlot);
   if (view === 'compare') wrap.append(putisComparativeCard(M, cmpYm, scopeSet, 'P&L Metrics', trendHeader(), scopeOpts));
-  else wrap.append(putisTrendCard(M, year, scopeSet, 'Metrics', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange }));
+  else if (mView === 'month') _metricsSlot.replaceWith(putisTrendCard(M, year, scopeSet, 'Metrics', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM() }));
 
   // ── 2. P&L Indicators (year dropdown + range dropdown: YTD or a single month) ──
   const scKey = scRange === 'ytd' ? scYear + '-YTD' : scRange;
@@ -1249,8 +1276,9 @@ function reportingPutis() {
   const cardHeader = () => phone ? colPicker() : null;   // filters live in the toolbar now
   const cardOpts = (section) => ({ section, headerExtra: cardHeader(), onlyCol: phone ? colSel : null, compact: phone });
   const anchor = wrap.children[1] || null;
-  for (const part of ['book', 'margins', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, scBranches, cardOpts(part)), anchor);
-  wrap.append(putisIndicatorsCard(M, scKey, scBranches, cardOpts('pnl')));
+  // (Margins card removed per Isaac, Dec 23 2026: the Metrics card's % view carries the same figures.)
+  for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, scBranches, cardOpts(part)), anchor);
+  if (view !== 'compare' && mView === 'office') _metricsSlot.replaceWith(putisIndicatorsCard(M, scKey, scBranches, Object.assign(cardOpts('pnl'), { title: 'Metrics', viewSeg: viewSegM(), allPct: state._putisUnit === 'pct' })));
   // Data-advantage cards (per Isaac): source unit economics + add-on performance.
   // (Source economics + Add-on performance cards removed from the P&L tab, per Isaac Sep 30.)
 

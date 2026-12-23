@@ -5328,3 +5328,10 @@ Per Isaac: "under seasonal curve ... change allocated marketing spend to Marketi
 
 ## 2026-12-23 — Best ZIP opportunities: 2yr+ column dropped, add-ons ranked 1–3
 Per Isaac: "drop the 2yr+ column and then the top add ons just ranke them from 1-3 in that column." Display only: the 2yr+ % column is gone (2yr+ share still weighs 10% in the score, unchanged); Top add-ons lists the ZIP's three most common add-ons as 1., 2., 3. on their own lines, with the count of active subs moved to the hover.
+
+## 2026-12-23 — P&L tab: open month by default, Metrics $ / % and By month / By office, Margins and bottom P&L Indicators folded in
+Per Isaac:
+- "for P&L you can default it to show the current month as open im fine with that": the Year / Month pickers offer the open month ("December · open") and default to it when QuickBooks has entries for it; the last closed month otherwise. YTD and Trailing 12 still count closed months only.
+- "under metrics ... have a toggle between $ and % and then you could get rid of the margins table": the Metrics card has a $ / % toggle ($ default). $ shows M&S, auto/fuel, tech wages, merchant fees, COGS, gross profit, OPEX (new row), G&A, selling, marketing, EBITDA, adjusted EBITDA and net income in dollars; % shows each ÷ revenue. The separate Gross Profit % and Marketing % rows fold into the toggle. The Margins card is removed (its figures are the % view; its ÷ job rows were already in Metrics).
+- "add a toggle at the top where we can look at MoM OR by office for the current month so we can consolidate that table down too": Metrics has By month / By office. By office is the P&L Indicators layout (office columns, full income statement, G&A lines) for the month or YTD picked at the top, with each office's % column on when % is chosen. The separate P&L Indicators card at the bottom is removed.
+Display only; no figure is computed differently.
