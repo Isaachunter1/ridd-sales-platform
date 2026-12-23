@@ -1129,13 +1129,15 @@ function reportingPutis() {
   const closedYr = closedYm.slice(0, 4);
   // The open (current) month is pickable and the default when QuickBooks has it (per Isaac, Dec 23 2026: "for P&L you can default it
   // to show the current month as open im fine with that"). YTD and Trailing 12 still stop at closed months.
-  const _openYm = putisOpenMonth(), _openHas = !!(M && M[_openYm]);
-  const ledgerYears = [...new Set(Object.keys(M).filter(k => /^\d{4}-\d{2}$/.test(k) && (k < _openYm || (k === _openYm && _openHas))).map(k => k.slice(0, 4)))].sort().reverse();
+  // Always the current month (per Isaac, Dec 23 2026: "the by office view should show all the offices for the current month"),
+  // even before QuickBooks has entries booked to it.
+  const _openYm = putisOpenMonth(), _openHas = true;
+  const ledgerYears = [...new Set(Object.keys(M).filter(k => /^\d{4}-\d{2}$/.test(k) && (k < _openYm || (k === _openYm && _openHas))).map(k => k.slice(0, 4)).concat([_openYm.slice(0, 4)]))].sort().reverse();
   if (!ledgerYears.length) ledgerYears.push(closedYr);
   const _defYr = _openHas ? _openYm.slice(0, 4) : closedYr, _defYm = _openHas ? _openYm : closedYm;
   const scYear = ledgerYears.includes(String(state._putisScoreYear)) ? String(state._putisScoreYear) : _defYr;
   const year = Number(scYear);
-  const scMonthsAvail = Object.keys(M).filter(k => k.startsWith(scYear + '-') && k <= _openYm).sort();
+  const scMonthsAvail = [...new Set(Object.keys(M).filter(k => k.startsWith(scYear + '-') && k <= _openYm).concat(scYear === _openYm.slice(0, 4) ? [_openYm] : []))].sort();
   const lastAvail = scMonthsAvail[scMonthsAvail.length - 1] || (scYear === _defYr ? _defYm : scYear + '-12');
   let scRange = state._putisScoreRange;   // 'ytd' | 'YYYY-MM'
   if (!scRange || (scRange !== 'ytd' && !scMonthsAvail.includes(scRange))) scRange = scYear === _defYr ? _defYm : (scRange === 'ytd' ? 'ytd' : lastAvail);
@@ -1253,7 +1255,9 @@ function reportingPutis() {
   let trendRange = state._putisRange;
   if (trendRange !== 'all' && !closedThisYear.includes(trendRange)) trendRange = phone ? (closedThisYear[closedThisYear.length - 1] || 'all') : 'all';
   const rangePick = () => sel(trendRange, [['all', 'All months'], ...closedThisYear.slice().reverse().map(k => [k, new Date(k + '-15T12:00').toLocaleDateString('en-US', { month: phone ? 'short' : 'long', year: 'numeric' })])], (v) => { state._putisRange = v; mountApp(); });
-  const trendHeader = () => { const h = el('div', { class: 'ml-auto inline-flex items-center gap-1.5 flex-wrap' }, momToggle(), rangePick(), branchPicker()); h.lastChild && h.lastChild.classList.remove('ml-auto'); return h; };
+  // (All months dropdown dropped per Isaac, Dec 23 2026: desktop shows the 12 months; a phone shows the month picked at the top.)
+  if (phone && /^\d{4}-\d{2}$/.test(scRange) && scRange.startsWith(String(year) + '-')) trendRange = scRange; else if (!phone) trendRange = 'all';
+  const trendHeader = () => { const h = el('div', { class: 'ml-auto inline-flex items-center gap-1.5 flex-wrap' }, momToggle(), branchPicker()); h.lastChild && h.lastChild.classList.remove('ml-auto'); return h; };
   const scopeSet = picked;
   const scopeOpts = allOn ? { company: true } : {};
   // By month / By office (per Isaac, Dec 23 2026: "add a toggle at the top where we can look at MoM OR by office for the current
@@ -1278,7 +1282,10 @@ function reportingPutis() {
   const anchor = wrap.children[1] || null;
   // (Margins card removed per Isaac, Dec 23 2026: the Metrics card's % view carries the same figures.)
   for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, scBranches, cardOpts(part)), anchor);
-  if (view !== 'compare' && mView === 'office') _metricsSlot.replaceWith(putisIndicatorsCard(M, scKey, scBranches, Object.assign(cardOpts('pnl'), { title: 'Metrics', viewSeg: viewSegM(), allPct: state._putisUnit === 'pct' })));
+  // By office lists every office (any with QuickBooks entries this year; the full office list if none yet), not only those
+  // booked in the month picked — an office with nothing booked yet shows $0.
+  const _offBr = (() => { const b = putisBranchesWithData(M, scYear); return b.length ? b : PUTIS_BRANCHES.slice(); })();
+  if (view !== 'compare' && mView === 'office') _metricsSlot.replaceWith(putisIndicatorsCard(M, scKey, _offBr, Object.assign(cardOpts('pnl'), { title: 'Metrics', viewSeg: viewSegM(), allPct: state._putisUnit === 'pct' })));
   // Data-advantage cards (per Isaac): source unit economics + add-on performance.
   // (Source economics + Add-on performance cards removed from the P&L tab, per Isaac Sep 30.)
 

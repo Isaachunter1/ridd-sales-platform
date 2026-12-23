@@ -5338,3 +5338,6 @@ Display only; no figure is computed differently.
 
 ## 2026-12-23 — P&L Metrics: toggles right-justified
 Per Isaac: "right justify the by month and by office and the $ and % toggles to the right hand side." By month / By office and $ / % sit at the right end of the Metrics header (after the month-view filters), in both views.
+
+## 2026-12-23 — P&L Metrics: By office shows every office for the current month; All months dropdown dropped
+Per Isaac: "the by office view should show all the offices for the current month" and "you can drop the all months dropdown in the metrics table." The Year / Month pickers always offer and default to the current month ("December · open"), even before QuickBooks has entries booked to it. By office lists every office with QuickBooks entries in the year (the full office list if none yet), not only offices booked in the picked month; an office with nothing booked shows $0. The Metrics card's All months / single-month dropdown is gone: desktop shows the 12 months; a phone shows the month picked at the top.
