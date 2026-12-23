@@ -2180,16 +2180,23 @@ function mkpPacingCard() {
     return { ch, plan, kind, mtd, pace, lands, over: lands - plan, daily: paced && plan > 0 ? Math.max(0, plan - mtd) / Math.max(1, left) : null, extra };
   }).filter(x => x.plan > 0 || x.mtd > 0).sort((a, b) => b.over - a.over);
   if (!list.length) return null;
-  const T = list.reduce((t, x) => { t.plan += x.plan; t.mtd += x.mtd; t.lands += x.lands; t.pace += x.pace || 0; return t; }, { plan: 0, mtd: 0, lands: 0, pace: 0 });
-  const tPacedPlan = list.filter(x => x.pace != null).reduce((t, x) => t + Math.max(0, x.plan - x.mtd), 0);
+  // New revenue this month by last-touch channel (per Isaac, Dec 23 2026: "add new revenue and then do a ROAS column"): the
+  // Marketing dashboard's month (mklMonth: Office Staff, initial pending or serviced, renewals and upsells out).
+  let MD = null; try { MD = typeof mklMonth === 'function' ? mklMonth(ym) : null; } catch (e) { MD = null; }
+  list.forEach(x => { const c = MD && MD.ch && MD.ch[x.ch]; x.rev = c ? c.cv || 0 : null; x.roas = x.rev != null && x.mtd > 0 ? x.rev / x.mtd : null; });
+  const T = list.reduce((t, x) => { t.plan += x.plan; t.mtd += x.mtd; t.lands += x.lands; t.rev += x.rev || 0; return t; }, { plan: 0, mtd: 0, lands: 0, rev: 0 });
+  // Platform spend not in yet (still loading or the pull failed): Google Ads and Local Services are then one QuickBooks
+  // Google charge the app cannot split, and Facebook reads its QuickBooks charges. Said on the card, not hidden.
+  const platWait = !rows.length ? (AS.loading ? 'Loading platform spend\u2026 until it arrives, Google Ads and Local Services are one QuickBooks Google charge.' : AS.error ? 'Platform spend did not load (' + AS.error + '). Google Ads and Local Services are one QuickBooks Google charge until it does.' : '') : '';
   const usd = (v) => fmt.usd0(v || 0), muted = { color: 'var(--text-muted)' }, RD = '#DC2626', AM = '#A9441F', GR = '#5F6C5B';
   const st = (x) => x.plan > 0 && x.lands > x.plan * 1.1 ? ['Cut now', RD] : x.plan > 0 && x.lands > x.plan ? ['Watch', AM] : x.plan > 0 && x.lands < x.plan * 0.9 ? ['Under', GR] : x.plan > 0 ? ['On plan', GR] : ['No plan', 'var(--text-muted)'];
   const chip = (t, c) => el('span', { style: { display: 'inline-block', fontSize: '10px', fontWeight: '800', letterSpacing: '.06em', textTransform: 'uppercase', padding: '3px 7px', color: '#fff', background: c } }, t);
-  const bar = (x) => { const mx = Math.max(x.plan, x.lands, x.mtd, 1), w = (v) => Math.min(100, v / mx * 100) + '%', bad = x.plan > 0 && x.lands > x.plan;
-    return el('div', { title: 'Spent ' + usd(x.mtd) + (x.pace != null ? ' \u00b7 pacing for ' + usd(x.lands) : '') + (x.plan ? ' \u00b7 plan ' + usd(x.plan) : ''), style: { position: 'relative', height: '14px', width: '200px', background: 'var(--card-2)' } },
-      el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: w(x.mtd), background: 'var(--text)' } }),
-      x.pace != null && x.lands > x.mtd ? el('div', { style: { position: 'absolute', top: 0, bottom: 0, left: w(x.mtd), width: 'calc(' + w(x.lands) + ' - ' + w(x.mtd) + ')', background: bad ? 'repeating-linear-gradient(45deg, rgba(220,38,38,.55) 0 4px, rgba(220,38,38,.25) 4px 8px)' : 'repeating-linear-gradient(45deg, rgba(95,108,91,.5) 0 4px, rgba(95,108,91,.2) 4px 8px)' } }) : null,
-      x.plan > 0 ? el('div', { style: { position: 'absolute', top: '-4px', bottom: '-4px', width: '2px', left: w(x.plan), background: 'var(--accent)' } }) : null); };
+  // % used (per Isaac, Dec 23 2026: "instead of the pace vs plan just do % used"): spent so far \u00f7 the month's plan, the bar filled to 100%.
+  const used = (mtd, plan) => { if (!(plan > 0)) return el('span', { style: muted }, '\u2014'); const p = mtd / plan, c = p > 1 ? RD : p > 0.9 ? AM : 'var(--text)';
+    return el('span', { class: 'inline-flex items-center', style: { gap: '8px' }, title: usd(mtd) + ' of ' + usd(plan) },
+      el('span', { style: { position: 'relative', display: 'inline-block', height: '8px', width: '90px', background: 'var(--card-2)', border: '1px solid var(--border)' } }, el('span', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.min(100, p * 100) + '%', background: c } })),
+      el('span', { class: 'tabular-nums', style: { fontWeight: '800', color: c, minWidth: '44px', textAlign: 'right' } }, Math.round(p * 100) + '%')); };
+  const roasF = (v) => v == null ? el('span', { style: muted }, '\u2014') : el('span', { style: { fontWeight: '800', color: v >= 1 ? GR : RD } }, v.toFixed(2) + 'x');
   const th = (t, r, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (t, r, s) => el('td', { class: 'px-3 py-2 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: Object.assign({ borderTop: '1px solid var(--border)' }, s || {}) }, t);
   const SRC = { platform: 'platform spend', leads: 'leads \u00d7 cost per lead', charged: 'QuickBooks, as charged' };
@@ -2203,20 +2210,19 @@ function mkpPacingCard() {
   const trs = list.map(x => { const [s, c] = st(x);
     return el('tr', { 'data-mkp-pace': x.ch },
       td(el('span', {}, el('span', { class: 'font-semibold' }, x.ch), el('span', { class: 'text-[10px]', style: Object.assign({ marginLeft: '6px' }, muted) }, SRC[x.kind])), false),
-      td(x.plan ? usd(x.plan) : '\u2014', true), td(usd(x.mtd), true, { fontWeight: '700' }), td(bar(x), false),
+      td(x.plan ? usd(x.plan) : '\u2014', true), td(usd(x.mtd), true, { fontWeight: '700' }), td(used(x.mtd, x.plan), false),
       td(x.pace != null ? usd(x.lands) : usd(x.mtd), true, { color: x.plan && x.lands > x.plan ? RD : x.plan ? GR : undefined, fontWeight: '700' }),
-      td(x.plan ? (x.over >= 0 ? '+' : '\u2212') + usd(Math.abs(x.over)) : '\u2014', true, { color: x.plan && x.over > 0 ? RD : GR, fontWeight: '700' }),
-      td(x.pace != null ? usd(x.pace) + '/day' + (x.extra ? ' \u00b7 ' + x.extra : '') : '\u2014', true, muted),
-      td(x.daily == null ? el('span', { style: muted }, x.kind === 'charged' ? 'billed as charged' : 'no plan') : x.plan - x.mtd <= 0 ? el('span', { style: { color: RD, fontWeight: '700' } }, 'plan spent') : el('span', { style: { fontWeight: '800' } }, usd(x.daily) + '/day'), true),
+      td(x.rev == null ? el('span', { style: muted }, '\u2014') : usd(x.rev), true, { fontWeight: '700' }), td(roasF(x.roas), true),
       td(chip(s, c), false)); });
-  const totTr = el('tr', { style: { background: 'var(--card-2)' } }, ...[td('All channels', false, { fontWeight: '900', borderTop: '2px solid var(--text)' }), td(usd(T.plan), true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td(usd(T.mtd), true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td('', false, { borderTop: '2px solid var(--text)' }),
-    td(usd(T.lands), true, { fontWeight: '800', borderTop: '2px solid var(--text)', color: T.plan && T.lands > T.plan ? RD : undefined }), td(T.plan ? (T.lands >= T.plan ? '+' : '\u2212') + usd(Math.abs(T.lands - T.plan)) : '\u2014', true, { fontWeight: '800', borderTop: '2px solid var(--text)', color: T.lands > T.plan ? RD : GR }),
-    td(usd(T.pace) + '/day', true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td(T.pace > 0 ? usd(tPacedPlan / Math.max(1, left)) + '/day' : '\u2014', true, { fontWeight: '800', borderTop: '2px solid var(--text)' }), td('', false, { borderTop: '2px solid var(--text)' })]);
+  const TB = { fontWeight: '800', borderTop: '2px solid var(--text)' };
+  const totTr = el('tr', { style: { background: 'var(--card-2)' } }, ...[td('All channels', false, Object.assign({}, TB, { fontWeight: '900' })), td(usd(T.plan), true, TB), td(usd(T.mtd), true, TB), td(used(T.mtd, T.plan), false, TB),
+    td(usd(T.lands), true, Object.assign({}, TB, { color: T.plan && T.lands > T.plan ? RD : undefined })), td(MD && list.some(x => x.rev != null) ? usd(T.rev) : '\u2014', true, TB), td(roasF(MD && list.some(x => x.rev != null) && T.mtd > 0 ? T.rev / T.mtd : null), true, TB), td('', false, TB)]);
   const pulled = AS.pulledAt ? new Date(AS.pulledAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   return el('div', { class: 'card overflow-hidden', 'data-mkp-pacing': '1' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap', title: 'Pacing for = spent so far + today\u2019s daily pace \u00d7 the days left. Daily to land on plan = what is left of the plan \u00f7 the days left' + (pulled ? ' \u00b7 platforms as of ' + pulled : '') }, el('h3', { class: 'card-h' }, 'Spend pacing \u00b7 ' + mon + ' ' + y)),
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap', title: 'Pacing for = spent so far + today\u2019s daily pace \u00d7 the days left' + (pulled ? ' \u00b7 platforms as of ' + pulled : '') }, el('h3', { class: 'card-h' }, 'Spend pacing \u00b7 ' + mon + ' ' + y)),
     head,
+    platWait ? el('div', { 'data-mkp-pacewait': '1', class: 'px-5 py-2 text-[11px]', style: { color: AM, borderTop: '1px solid var(--border)' } }, platWait) : null,
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, th('Channel'), th('Plan', true), th('Spent so far', true), th('Pace vs plan', false, 'Solid = spent so far; striped = where today\u2019s pace takes it (red past plan); orange tick = the month\u2019s plan'), th('Pacing for', true), th('vs plan', true), th('Pace now', true), th('Daily to land on plan', true, 'What is left of the plan \u00f7 the days left: the daily budget to set'), th('Status'))),
+      el('thead', {}, el('tr', {}, th('Channel'), th('Plan', true), th('Spent so far', true), th('% used', false, 'Spent so far \u00f7 the month\u2019s plan'), th('Pacing for', true, 'Spent so far + today\u2019s daily pace \u00d7 the days left (platform and lead-billed channels; QuickBooks-charged channels show what is charged)'), th('New revenue', true, 'FieldRoutes new revenue this month by last-touch source: Office Staff sales with the initial pending or serviced, renewals and upsells out'), th('ROAS', true, 'New revenue \u00f7 spent so far'), th('Status'))),
       el('tbody', {}, ...trs, totTr))));
 }
