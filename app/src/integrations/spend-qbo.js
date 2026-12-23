@@ -54,6 +54,14 @@ function spqSetRule(ym, L, prov, onlyThis) {
   // channel to another left them stale, because the month total did not change.
   state._spqMemo = {}; state._mkpMemo = null; state._mklMemo = {}; _mktgSave(); mountApp();
 }
+// Undo a "this charge only" pick (per Isaac, Dec 23 2026): the charge goes back to its payee's rule. Clears the charge's own
+// channel, agency and left-out reason.
+function spqClearLine(ym, L) {
+  if (L && L.srcYm) ym = L.srcYm;
+  const m = _spqStore(), lk = _spqLineKey(ym, L.day, L.payee, L.memo, L.amt, L.txn);
+  delete m.qbLineRules[lk]; if (m.qbAgency) delete m.qbAgency['l:' + lk]; if (m.qbSkipWhy) delete m.qbSkipWhy['l:' + lk];
+  state._spqMemo = {}; state._mkpMemo = null; state._mklMemo = {}; _mktgSave(); mountApp();
+}
 // Bulk pick (per Isaac, Oct 17): many charges → one vendor in one save. items = [{ ym, L }].
 function spqSetRules(items, prov, onlyThis) {
   const m = _spqStore();
