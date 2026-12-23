@@ -237,6 +237,16 @@ exports.handler = async (event) => {
       const hit = all.map(id => profByEmp.get(id)).find(Boolean);
       all.forEach(id => { if (hit && !profByEmp.has(id)) profByEmp.set(id, hit); typeOfEmp.set(id, e.type_label || e.type || null); });
     });
+    // A credited login with no app account and no roster name (system logins such as PestBooker, the customer portal, are
+    // left off the roster): its name from FieldRoutes itself, so the upsell row names the seller (per Isaac, Dec 23 2026:
+    // "as long as theres an account in field routes you can label it whatever field routes has as a backup").
+    try {
+      const need = [...new Set(addOns.map(a => String(a.credited_employee_id || '')).filter(id => id && !profByEmp.has(id) && !nameOfEmpA.has(id)))];
+      for (const part of chunk(need, ID_BATCH)) {
+        const got = await fr('employee/get', { employeeIDs: part.map(Number) });
+        listOf(got, 'employees').forEach(e => { const nm = [String(e.lname || '').trim(), String(e.fname || '').trim()].filter(Boolean).join(', '); if (nm && e.employeeID != null) nameOfEmpA.set(String(e.employeeID), nm); });
+      }
+    } catch (e) { console.warn('[fr-addons] seller names from FieldRoutes skipped:', e.message); }
     // FieldRoutes officeID → app office id, by name (same as the live pull).
     const officeByFr = new Map(); const officeByName = new Map((offQ.data || []).map(o => [String(o.name || '').trim().toLowerCase(), o.id]));
     try { OFF.offices.forEach(o => { const id = officeByName.get(String(o.officeName || '').trim().toLowerCase()); if (id) officeByFr.set(String(o.officeID), id); }); } catch (e) { console.warn('[fr-addons] office lookup skipped:', e.message); }
@@ -407,6 +417,10 @@ exports.handler = async (event) => {
         if (error) console.warn('[fr-addons] update failed', ex.id, error.message); else log.updated++;
         // Assigned AFTER it was first seen (it sat on N/A): it has no sale row yet and did not fold into an unpaid
         // base sale above → give the credited rep their upsell row now, so it becomes payable.
+        // An unlinked upsell row with no seller name: the FieldRoutes name (read above), unpaid rows only.
+        if (!error && ex.sale_id && !prof && a.credited_employee_id && nameOfEmpA.get(String(a.credited_employee_id))) {
+          await supabase.from('sales').update({ crm_seller_id: String(a.credited_employee_id), crm_seller_name: nameOfEmpA.get(String(a.credited_employee_id)) }).eq('id', ex.sale_id).eq('add_on_id', ex.id).is('rep_id', null).is('crm_seller_name', null).is('payroll_processed_at', null);
+        }
         // Its upsell row has no office (logged before the plan's office was read): fill it in — Office Staff rows, unpaid only.
         if (!error && ex.sale_id && officeByFr.get(String(a.office_fr_id))) {
           const { error: oe } = await supabase.from('sales').update({ office_id: officeByFr.get(String(a.office_fr_id)) }).eq('id', ex.sale_id).eq('add_on_id', ex.id).eq('queue_type', 'office').is('office_id', null).is('payroll_processed_at', null);
