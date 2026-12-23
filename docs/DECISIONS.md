@@ -5371,3 +5371,6 @@ Also seen: add-on #187242 (German Roach Control, $240) is credited to a FieldRou
 Per Isaac: #187242's add-on is credited to PestBooker, RIDD's customer portal where customers add on to their plan ("this one is correct"), and "you can label it as pestbooker on the tv. If there isnt an active account in the app, as long as theres an account in field routes you can label it whatever field routes has as a backup too".
 - fieldroutes-addons-sync: a credited login with no app account and no roster name (system logins are kept off the roster) gets its name from FieldRoutes (employee/get) for the upsell row's seller name; existing unpaid unlinked upsell rows with no name are filled on the next run.
 - TV board: an app sale with no app account shows its FieldRoutes seller ("Last, First" flipped) instead of "Rep"; PestBooker reads "PestBooker". As a named PestBooker sale it now also stays out of the rate tiles like every other PestBooker sale.
+
+## 2026-12-23 — P&L tab: "Metrics" card renamed "Profit & Loss"
+Per Isaac. Both views (By month / By office). Its layout name stays "h:metrics", so the saved position holds.

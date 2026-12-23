@@ -1274,7 +1274,7 @@ function reportingPutis() {
   const _metricsSlot = el('div', {});
   wrap.append(_metricsSlot);
   if (view === 'compare') wrap.append(putisComparativeCard(M, cmpYm, scopeSet, 'P&L Metrics', trendHeader(), scopeOpts));
-  else if (mView === 'month') _metricsSlot.replaceWith(putisTrendCard(M, year, scopeSet, 'Metrics', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM(), arrangeId: 'h:metrics' }));
+  else if (mView === 'month') _metricsSlot.replaceWith(putisTrendCard(M, year, scopeSet, 'Profit & Loss', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM(), arrangeId: 'h:metrics' }));
 
   // ── 2. P&L Indicators (year dropdown + range dropdown: YTD or a single month) ──
   const scKey = scRange === 'ytd' ? scYear + '-YTD' : scRange;
@@ -1298,7 +1298,7 @@ function reportingPutis() {
   // By office lists every office (any with QuickBooks entries this year; the full office list if none yet), not only those
   // booked in the month picked — an office with nothing booked yet shows $0.
   const _offBr = (() => { const b = putisBranchesWithData(M, scYear); return b.length ? b : PUTIS_BRANCHES.slice(); })();
-  if (view !== 'compare' && mView === 'office') _metricsSlot.replaceWith(putisIndicatorsCard(M, scKey, _offBr, Object.assign(cardOpts('pnl'), { title: 'Metrics', arrangeId: 'h:metrics', viewSeg: viewSegM(), allPct: state._putisUnit === 'pct' })));
+  if (view !== 'compare' && mView === 'office') _metricsSlot.replaceWith(putisIndicatorsCard(M, scKey, _offBr, Object.assign(cardOpts('pnl'), { title: 'Profit & Loss', arrangeId: 'h:metrics', viewSeg: viewSegM(), allPct: state._putisUnit === 'pct' })));
   // Data-advantage cards (per Isaac): source unit economics + add-on performance.
   // (Source economics + Add-on performance cards removed from the P&L tab, per Isaac Sep 30.)
 
