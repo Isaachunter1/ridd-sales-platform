@@ -5325,3 +5325,6 @@ Per Isaac: "under what the spend buys, include incentives per sale and the CAC p
 
 ## 2026-12-23 — Seasonal curve: "Allocated marketing spend" back to "Marketing spend"
 Per Isaac: "under seasonal curve ... change allocated marketing spend to Marketing spend." Label only (desktop row, phone row, Marketing CAC tip); same figure (what the Media calendar places on channels).
+
+## 2026-12-23 — Best ZIP opportunities: 2yr+ column dropped, add-ons ranked 1–3
+Per Isaac: "drop the 2yr+ column and then the top add ons just ranke them from 1-3 in that column." Display only: the 2yr+ % column is gone (2yr+ share still weighs 10% in the score, unchanged); Top add-ons lists the ZIP's three most common add-ons as 1., 2., 3. on their own lines, with the count of active subs moved to the hover.
