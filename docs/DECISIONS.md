@@ -5430,3 +5430,10 @@ Per Isaac ("the channel, marketing budget, and left to spend rows are really gli
 
 ## 2026-12-23 — Media calendar: "left after" line under each channel removed
 Per Isaac ("we can get rid of the left after description with the channel column"). The move arrows stay.
+
+## 2026-12-23 — Gravitate vs ROR Meta test scorecard (Marketing dashboard)
+Per Isaac: "i want to run a fair test between now and march and honestly best performance wins." New card under spend pacing (`mkxMetaTestCard`, marketing-extras.js; layout id `mkt-metatest`). Test window Jan–Mar 2027; December 2026 shown as a baseline until it starts.
+- Ad spend: Meta platform spend by ad account (MKL_FB_AGENCY_ACCOUNTS), recruiting/hiring campaigns excluded. Instant-form spend shown as its own row (test is web conversions only).
+- Fee: Gravitate's Media Plan fixed-cost line for the month. ROR: none — ROR/Incline is paid the same whether or not it runs Meta (Isaac: "want our meta for no additional costs").
+- Leads/bookings/revenue: the agency's own source ("Gravitate | Office", "ROR | Office") plus Facebook leads/sales tagged with the agency in Pest AI. Bookings = new sales, same as other channel rows.
+- The call is on cost per booking from ad spend (carries to summer budgets, per Isaac "that retainer becomes more obsolete"); with-fee figure shown beside it. No leader marked until both have 5 bookings.
