@@ -5335,3 +5335,6 @@ Per Isaac:
 - "under metrics ... have a toggle between $ and % and then you could get rid of the margins table": the Metrics card has a $ / % toggle ($ default). $ shows M&S, auto/fuel, tech wages, merchant fees, COGS, gross profit, OPEX (new row), G&A, selling, marketing, EBITDA, adjusted EBITDA and net income in dollars; % shows each ÷ revenue. The separate Gross Profit % and Marketing % rows fold into the toggle. The Margins card is removed (its figures are the % view; its ÷ job rows were already in Metrics).
 - "add a toggle at the top where we can look at MoM OR by office for the current month so we can consolidate that table down too": Metrics has By month / By office. By office is the P&L Indicators layout (office columns, full income statement, G&A lines) for the month or YTD picked at the top, with each office's % column on when % is chosen. The separate P&L Indicators card at the bottom is removed.
 Display only; no figure is computed differently.
+
+## 2026-12-23 — P&L Metrics: toggles right-justified
+Per Isaac: "right justify the by month and by office and the $ and % toggles to the right hand side." By month / By office and $ / % sit at the right end of the Metrics header (after the month-view filters), in both views.

@@ -609,8 +609,8 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-center gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, title), subtitle ? el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, subtitle) : null),
-      opts.viewSeg || null, putisUnitSeg(),
-      headerExtra || null),
+      // Toggles right-justified, after the other filters (per Isaac, Dec 23 2026).
+      el('div', { class: 'ml-auto inline-flex items-center gap-1.5 flex-wrap', style: { justifyContent: 'flex-end' } }, headerExtra || null, opts.viewSeg || null, putisUnitSeg())),
     el('div', { class: 'scroll-x' }, table));
 }
 
@@ -820,7 +820,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
       el('div', { class: 'min-w-0' },
         el('h3', { class: 'card-h' + (opts.compact ? ' truncate' : '') }, (opts.title || ({ book: 'Recurring Book', margins: 'Margins', unit: 'Unit Economics' })[part] || 'P&L Indicators') + (opts.compact ? '' : ' · ' + periodLabel) + (part === 'book' && !opts.compact ? ' · as of ' + endLabel + ' month end' : '')),
         null),
-      opts.viewSeg || null, opts.viewSeg ? putisUnitSeg() : null, opts.headerExtra || null),
+      opts.viewSeg ? el('div', { class: 'ml-auto inline-flex items-center gap-1.5 flex-wrap', style: { justifyContent: 'flex-end' } }, opts.headerExtra || null, opts.viewSeg, putisUnitSeg()) : (opts.headerExtra || null)),
     // Fixed column grid (per Isaac, Sep 30): the same label width and equal
     // branch columns on every branch card, so Atlanta … RIDD line up from
     // Recurring Book to Margins to Unit Economics.
