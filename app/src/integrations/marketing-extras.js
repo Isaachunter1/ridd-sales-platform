@@ -685,7 +685,7 @@ const MKX_META_TEST = { from: '2027-01', to: '2027-03', base: '2026-12', min: 5,
   { g: 'Gravitate', ch: /^gravitate\b/i, fee: /gravitate/i },
   { g: 'ROR', ch: /^ror\b/i, fee: null }] };
 function _mkxMetaAgencyMonth(ym, A) {
-  const t = { spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0 };
+  const t = { spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0, metaLeads: 0, unk: 0, unkCamps: [], mis: [] };
   let D = null; try { D = typeof mklMonth === 'function' ? mklMonth(ym) : null; } catch (e) { D = null; }
   if (D && D.ch) for (const k in D.ch) { const c = D.ch[k];
     if (A.ch.test(k)) { t.leads += c.leads || 0; t.s += c.s || 0; t.cv += c.cv || 0; }
@@ -694,9 +694,36 @@ function _mkxMetaAgencyMonth(ym, A) {
   if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
   const S = (state._adSpend || {})[y], accts = (typeof MKL_FB_AGENCY_ACCOUNTS !== 'undefined' && MKL_FB_AGENCY_ACCOUNTS[A.g]) || [];
   t.hasAds = !!(S && Array.isArray(S.rows));
-  for (const r of ((S && S.rows) || [])) { if (r.platform !== 'facebook' || String(r.ym) !== ym || !accts.includes(String(r.acct))) continue;
+  // Who a Meta campaign belongs to (per Isaac, Dec 23 2026, so a ROR campaign launched in the RIDD account is never
+  // counted as Gravitate's): a campaign named "GRAVITATE ..." is Gravitate's in any account; otherwise ROR's own account
+  // is ROR. Any other campaign in an agency account is no one's: it shows as unassigned spend, by name, not guessed.
+  const allAcc = typeof MKL_FB_AGENCY_ACCOUNTS !== 'undefined' ? [].concat(...Object.values(MKL_FB_AGENCY_ACCOUNTS)).map(String) : [];
+  const rorAcc = ((typeof MKL_FB_AGENCY_ACCOUNTS !== 'undefined' && MKL_FB_AGENCY_ACCOUNTS.ROR) || []).map(String);
+  const ownerOf = (r) => { const camp = String(r.campaign || ''); if (/^\s*gravitate\b/i.test(camp)) return 'Gravitate'; if (rorAcc.includes(String(r.acct))) return 'ROR'; return allAcc.includes(String(r.acct)) ? '' : null; };
+  void accts;
+  for (const r of ((S && S.rows) || [])) { if (r.platform !== 'facebook' || String(r.ym) !== ym) continue;
     const camp = String(r.campaign || ''); if (/recruit|hiring|career|\bjobs?\b/i.test(camp)) continue;
-    const v = Number(r.spend) || 0; t.spend += v; if (/instant.?form|lead.?form/i.test(camp)) t.ig += v; }
+    const own = ownerOf(r), v = Number(r.spend) || 0;
+    if (own === '') { if (A.g === 'Gravitate' && v > 0) { t.unk += v; t.unkCamps.push(camp + ' (' + fmt.usd0(v) + ')'); } continue; }   // listed once, under the first agency
+    if (own !== A.g) continue;
+    t.spend += v; t.metaLeads += Number(r.leads) || 0; if (/instant.?form|lead.?form/i.test(camp)) t.ig += v; }
+  // Source check (per Isaac, Dec 23 2026: "misattributed accounts from one source when it should be another will effect
+  // this"). Every booking in the month whose FieldRoutes source and matching Pest AI lead (mklMonth's link: same phone or
+  // email, latest lead in the 180 days before the sale) disagree about this agency. Listed under the agency the Pest AI
+  // lead names, or, when there is no such lead, the agency the FieldRoutes source names.
+  if (D && Array.isArray(D.sales)) for (const r of D.sales) {
+    const fr = typeof _mklSaleChannel === 'function' ? _mklSaleChannel(r) : '', L = r._mklLead || null;
+    const frAg = A.ch.test(fr) ? A.g : null, leadAg = L ? (A.ch.test(String(L.prov || '')) || A.ch.test(String(L.tag || '')) ? A.g : null) : null;
+    const leadOther = L && !leadAg && MKX_META_TEST.agencies.some(o => o.g !== A.g && (o.ch.test(String(L.prov || '')) || o.ch.test(String(L.tag || ''))));
+    let why = '';
+    if (frAg && !L) why = 'Booked under ' + A.g + ' in FieldRoutes, no Pest AI lead found';
+    else if (frAg && !leadAg) why = 'Booked under ' + A.g + ' in FieldRoutes, Pest AI lead is ' + (leadOther ? 'the other agency' : (L.prov || L.label || 'another source'));
+    else if (leadAg && !frAg && fr === 'Facebook') { if (!L.tag) why = 'Booked under Facebook, Pest AI lead is ' + A.g; }
+    else if (leadAg && !frAg && !MKX_META_TEST.agencies.some(o => o.g !== A.g && o.ch.test(fr))) why = 'Pest AI lead is ' + A.g + ', booked under ' + (fr || 'no source') + ' in FieldRoutes';   // booked under the other agency: listed once, under that agency
+    // Old Facebook source with no agency on the lead: counted for neither agency. Listed once, as "Neither".
+    if (!why && A.g === 'Gravitate' && fr === 'Facebook' && !MKX_META_TEST.agencies.some(o => L && (o.ch.test(String(L.prov || '')) || o.ch.test(String(L.tag || ''))))) { t.mis.push({ r, L, fr, why: 'Booked under Facebook, no agency on the Pest AI lead: counted for neither', ag: 'Neither' }); continue; }
+    if (why) t.mis.push({ r, L, fr, why });
+  }
   if (A.fee && typeof mkpPlan === 'function' && typeof _mkpFixed === 'function') { const P = mkpPlan(y);
     if (P) for (const f of _mkpFixed(P)) if (A.fee.test(f.n)) { t.fee += Number(f.mm[mi]) || 0; t.feeName = f.n; } }
   return t;
@@ -711,8 +738,8 @@ function mkxMetaTestCard() {
   opts.push([T.base, lblOf(T.base) + ' (before the test)']);
   const per = opts.some(o => o[0] === state._mkxMetaPer) ? state._mkxMetaPer : opts[0][0];
   const yms = per === 'test' ? started : [per];
-  const cells = T.agencies.map(A => { const t = { g: A.g, spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0, hasAds: true };
-    for (const ym of yms) { const m = _mkxMetaAgencyMonth(ym, A); for (const k of ['spend', 'ig', 'fee', 'leads', 's', 'cv']) t[k] += m[k]; if (m.feeName) t.feeName = m.feeName; t.hasAds = t.hasAds && m.hasAds; }
+  const cells = T.agencies.map(A => { const t = { g: A.g, spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0, metaLeads: 0, unk: 0, unkCamps: [], mis: [], hasAds: true };
+    for (const ym of yms) { const m = _mkxMetaAgencyMonth(ym, A); for (const k of ['spend', 'ig', 'fee', 'leads', 's', 'cv', 'metaLeads', 'unk']) t[k] += m[k]; t.unkCamps = t.unkCamps.concat(m.unkCamps); t.mis = t.mis.concat(m.mis); if (m.feeName) t.feeName = m.feeName; t.hasAds = t.hasAds && m.hasAds; }
     t.all = t.spend + t.fee; return t; });
   const usd = (v) => v == null || !isFinite(v) ? '\u2014' : fmt.usd0(v), div = (a, b) => b > 0 && a > 0 ? a / b : null;
   const enough = cells.every(c => c.s >= T.min);
@@ -721,6 +748,8 @@ function mkxMetaTestCard() {
     ['Ad spend', c => c.spend, usd, null, 'Meta\u2019s own spend in the agency\u2019s ad account (recruiting and hiring campaigns left out)'],
     ['Agency fee', c => c.fee, usd, null, 'Gravitate: its line in the Media Plan\u2019s fixed costs. ROR: none counted, since ROR/Incline is paid the same whether or not it runs Facebook'],
     ['Leads', c => c.leads, v => fmt.int(v || 0), null, 'Pest AI leads on the agency\u2019s source, plus Facebook leads tagged with the agency'],
+    ['Leads Meta reported', c => c.metaLeads, v => fmt.int(v || 0), null, 'Leads as Meta counts them for the agency\u2019s campaigns. Far more than Pest AI shows means leads are not reaching Pest AI, or are landing on another source'],
+    ['Pest AI \u00f7 Meta leads', c => c.metaLeads > 0 ? c.leads / c.metaLeads : null, v => v == null ? '\u2014' : (v * 100).toFixed(0) + '%', null, 'Pest AI leads as a share of the leads Meta reported. Under about 80% is worth a look'],
     ['Cost per lead', c => div(c.spend, c.leads), usd, 'lo', 'Ad spend \u00f7 leads'],
     ['Bookings', c => c.s, v => fmt.int(v || 0), 'hi', 'New sales (scheduled or done) linked to the agency\u2019s leads'],
     ['Lead \u2192 booked', c => c.leads > 0 ? c.s / c.leads : null, v => v == null ? '\u2014' : (v * 100).toFixed(1) + '%', 'hi', 'Bookings \u00f7 leads'],
@@ -746,6 +775,19 @@ function mkxMetaTestCard() {
     : kv[0] == null || kv[1] == null ? 'Not enough spend to compare.'
     : (kv[0] < kv[1] ? 'Gravitate' : 'ROR') + ' leads on ads: ' + usd(Math.min(kv[0], kv[1])) + ' a booking vs ' + usd(Math.max(kv[0], kv[1])) + ' (' + Math.round((Math.max(kv[0], kv[1]) / Math.min(kv[0], kv[1]) - 1) * 100) + '% more). With the fee: Gravitate ' + usd(kf[0]) + ', ROR ' + usd(kf[1]) + '.';
   const sel = mkxPick(opts, per, (k) => { state._mkxMetaPer = k; }, 'Period');
+  const unk = cells[0].unk, unkLine = unk > 0.5 ? el('div', { 'data-meta-unk': '1', class: 'px-4 py-2 text-[12px] font-semibold', title: cells[0].unkCamps.join('\n'), style: { color: '#DC2626', borderTop: '1px solid var(--border)' } },
+    fmt.usd0(unk) + ' of Meta spend in an agency account is on a campaign not named for either agency, so it is in neither column: ' + cells[0].unkCamps.slice(0, 4).join(', ') + (cells[0].unkCamps.length > 4 ? ' \u2026' : '') + '. Name Gravitate\u2019s campaigns "GRAVITATE | \u2026".') : null;
+  const mis = cells.flatMap(c => c.mis.map(m => Object.assign({ ag: c.g }, m)));
+  const misN = (g) => mis.filter(m => m.ag === g).length;
+  const misCsv = () => { const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const out = [['Agency', 'Issue', 'Customer ID', 'Subscription ID', 'Office', 'Sold', 'Contract value', 'FieldRoutes source', 'Pest AI lead source', 'Pest AI tag', 'Lead date'].join(',')];
+    for (const m of mis) out.push([m.ag, m.why, m.r.customer_id, m.r.subscription_id, m.r.office_name, String(m.r.sold_date || '').slice(0, 10), Number(m.r.subscription_contract_value) || 0, typeof reportingSourceOf === 'function' ? reportingSourceOf(m.r) : m.fr, m.L ? (m.L.label || m.L.prov || '') : '', m.L ? (m.L.tag || '') : '', m.L ? m.L.d : ''].map(esc).join(','));
+    const url = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' })), a = el('a', { href: url, download: 'ridd-meta-test-source-check-' + String(per) + '.csv' });
+    document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
+  const byAg = ['Gravitate', 'ROR', 'Neither'].filter(g => misN(g)).map(g => g + ' ' + misN(g)).join(' \u00b7 ');
+  const misLine = el('div', { 'data-meta-mis': String(mis.length), class: 'px-4 py-2 text-[12px] flex items-center gap-3 flex-wrap', style: { borderTop: '1px solid var(--border)' } },
+    el('span', { class: 'font-semibold', style: mis.length ? { color: '#DC2626' } : { color: 'var(--text-muted)' } }, mis.length ? mis.length + ' booking' + (mis.length === 1 ? '' : 's') + ' where FieldRoutes and Pest AI disagree on the source (' + byAg + ')' : 'Source check: every booking\u2019s FieldRoutes source agrees with its Pest AI lead'),
+    mis.length ? el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)' }, title: 'One row per booking, by customer ID: fix the source in FieldRoutes or Pest AI before each read', onclick: misCsv }, '\u2193 Source check (CSV)') : null);
   const note = !started.length ? 'The test runs Jan 1 \u2013 Mar 31 2027. Until then this shows December as a baseline. First read end of January; the call at the end of February.' : 'Test: Jan 1 \u2013 Mar 31 2027. First read end of January; the call at the end of February.';
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-metatest' },
     el('div', { class: 'px-4 pt-3 pb-2 flex items-center gap-3 flex-wrap' }, el('div', { class: 'font-bold' }, 'Gravitate vs ROR \u00b7 Meta test'), el('span', { class: 'ml-auto' }), sel),
@@ -753,5 +795,6 @@ function mkxMetaTestCard() {
     el('table', { class: 'w-full', style: { tableLayout: 'fixed' } },
       el('colgroup', {}, el('col', { style: { width: '46%' } }), el('col', { style: { width: '27%' } }), el('col', { style: { width: '27%' } })),
       el('thead', {}, el('tr', {}, th(''), th('Gravitate', true), th('ROR', true))), el('tbody', {}, ...body)),
+    unkLine, misLine,
     el('div', { class: 'px-4 py-2 text-[11px]', style: { color: 'var(--text-muted)' } }, note + ' \u2713 marks the better number once both have ' + T.min + '+ bookings. Hover a row for how it is counted.'));
 }
