@@ -5322,3 +5322,6 @@ Per Isaac:
 
 ## 2026-12-23 — Seasonal curve: Incentives per sale, CAC $, CAC % at the bottom
 Per Isaac: "under what the spend buys, include incentives per sale and the CAC per sale can just be CAC $ and you can bump CAC % down under that table too." On Projections and Actuals: an Incentives per sale row (incentives ÷ new sales) after Wages per sale; "CAC per sale" renamed "CAC $" (same figure); CAC % moved from under Total acquisition costs to the last row, under CAC $ (same figure). No numbers change.
+
+## 2026-12-23 — Seasonal curve: "Allocated marketing spend" back to "Marketing spend"
+Per Isaac: "under seasonal curve ... change allocated marketing spend to Marketing spend." Label only (desktop row, phone row, Marketing CAC tip); same figure (what the Media calendar places on channels).

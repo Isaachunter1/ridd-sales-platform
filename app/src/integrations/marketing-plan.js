@@ -1496,7 +1496,7 @@ function mktgPlanView() {
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
-    phRow('New revenue', usd(phPk(C.goal))), phRow('Allocated marketing spend', usd(phPk(C.total))),
+    phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
     canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
     canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
@@ -1510,7 +1510,7 @@ function mktgPlanView() {
       // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
       // Not bold, and a heavy rule above it (per Isaac, Dec 14 2026): the curve dictates every line under it.
       ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(C.goal), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? 1 : null } : { label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-      ...cgroup('Allocated marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'What the Media calendar places on channels: fixed costs plus every channel line. Compare with the Marketing budget row in the Media calendar' }),
+      ...cgroup('Marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'What the Media calendar places on channels: fixed costs plus every channel line. Compare with the Marketing budget row in the Media calendar' }),
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.
@@ -1543,7 +1543,7 @@ function mktgPlanView() {
           ...one('New sales', slP, int, tSp2, { tip: 'Leads \u00d7 each line\u2019s Lead \u2192 Serviced rate, plus Organic' + (og > 0 ? ' (' + usd(og) + ' over the last 12 closed months' + (oG ? ', ' + (oG > 0 ? '+' : '') + oG + '%' : '') + ', at the plan\u2019s contract value)' : '') }),
           ...one('Lead \u2192 Serviced', MON.map((_, k) => ldP[k] > 0 ? (C.buysSales[k] || 0) / ldP[k] : null), (v) => pct(v, 1), tLp > 0 ? sum(C.buysSales) / tLp : null, { tip: 'Paid sales \u00f7 paid leads (Organic left out)' }),
           ...one('ACV', MON.map(() => acvP || null), usd, acvP || null, { tip: 'The plan\u2019s contract value' }),
-          ...one('Marketing CAC', perP(C.total), usd, tSp2 > 0 ? sum(C.total) / tSp2 : null, { tip: 'Allocated marketing spend \u00f7 new sales' }),
+          ...one('Marketing CAC', perP(C.total), usd, tSp2 > 0 ? sum(C.total) / tSp2 : null, { tip: 'Marketing spend \u00f7 new sales' }),
           ...(canEdit ? [...one('Wages per sale', perP(C.lab.wagesP), usd, tSp2 > 0 ? sum(C.lab.wagesP) / tSp2 : null, { tip: 'Wages \u00f7 new sales' }),
             ...one('Incentives per sale', perP(C.lab.incP), usd, tSp2 > 0 ? sum(C.lab.incP) / tSp2 : null, { tip: 'Incentives \u00f7 new sales' }),
             ...one('CAC $', perP(allP), usd, tSp2 > 0 ? sum(allP) / tSp2 : null, { strong: true, tip: 'Total acquisition costs \u00f7 new sales' }),
