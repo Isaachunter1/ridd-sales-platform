@@ -5417,3 +5417,7 @@ Per Isaac ("add a new revenue column and ROAS columns here for the same time per
 
 ## 2026-12-23 — Marketing › QuickBooks: bucket and sort dropdowns removed
 Per Isaac ("you can get rid of the bucket and largest dropdowns"). Desktop and phone toolbars keep search, year, month and CSV. The view is no longer narrowed to one bucket or sorted largest-first by an earlier pick (newest first inside each source's charges).
+
+## 2026-12-23 — QuickBooks charges: "only this" picks per charge; Google pool split shown
+- Per Isaac ("i need a way to reassign individual charges too ... cameron prymak using one of our ad accounts for recruiting which isnt a marketing expense"): each charge's "Counted as" pick has an "only this" tick. Ticked, the pick is saved for that one charge (qbLineRules / the charge's own agency or left-out reason); unticked it applies to every charge from the payee as before. A charge with its own pick shows an orange border and offers "↩ Same as this payee's other charges" (spqClearLine), which drops its own pick.
+- Per Isaac ("is there no way for you to distinguish the costs between the two"): QuickBooks' Google card lines don't say Local Services or PPC unless the memo carries the Ads account's last four. Pooled lines are split the same way the channel totals already are — Local Services takes its platform spend first (capped at what QuickBooks paid Google), Google Ads is the rest. The Assigned table now shows that split under the Google row: each half's dollars, new revenue and ROAS.

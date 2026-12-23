@@ -81,20 +81,30 @@ function mktgSpendLedgerView() {
     const cur = !L.prov ? '' : L.prov === SPQ_SKIP ? SPQ_SKIP + ':' + why : L.prov === SPQ_TOOLS ? (ag && ag !== SPQ_AG_NONE ? SPQ_AG + ag : SPQ_TOOLS) : L.prov;
     // The whole pick lives here now (per Isaac, Nov 30 — Spend setup only shows assigned spend): channels and a new
     // channel, the named agencies and a new one, wages, incentives, or not an acquisition cost. Same saved rules.
-    return el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[11px]', style: Object.assign({ maxWidth: '190px' }, selSt, L.prov ? {} : { borderColor: '#DC2626' }), title: 'Applies to every charge from this payee with this memo, in every month — saved for everyone',
+    // Just this charge (per Isaac, Dec 23 2026: "i need a way to reassign individual charges too" — a recruiting charge on a
+    // Facebook ad account). A pick normally applies to every charge from the payee; ticking "only this" saves it for this one
+    // charge, and a charge with its own pick offers the way back to the payee's.
+    const lk = [r.ym, L.day, L.payee, L.memo, L.amt, L.txn].join('|'), own = /this charge only/.test(String(L.how || '')), OO = state._splOnly || (state._splOnly = {});
+    const only = OO[lk] != null ? OO[lk] : own;
+    const selEl = el('select', { class: 'rounded-md border px-1.5 py-0.5 text-[11px]', style: Object.assign({ maxWidth: '190px' }, selSt, L.prov ? {} : { borderColor: '#DC2626' }, own ? { borderColor: 'var(--accent)' } : {}), title: only ? 'Applies to this one charge only' : 'Applies to every charge from this payee, in every month — saved for everyone. Tick “only this” to change just this charge.',
       onchange: (e) => { let v = e.target.value; if (!v) return;
-        if (v === SPQ_AG_NEW) { const n = window.prompt('Agency name (e.g. ROR, Incline Marketing):'); if (!n || !n.trim()) { mountApp(); return; } spqSetAgency(ym, L, n, false); return; }
-        if (v.indexOf(SPQ_AG) === 0) { spqSetAgency(ym, L, v.slice(SPQ_AG.length), false); return; }
-        if (v.indexOf(SPQ_SKIP + ':') === 0) { spqSetSkip(ym, L, v.slice(SPQ_SKIP.length + 1), false); return; }
-        spqSetRule(ym, L, v, false); } },
+        if (v === '__clear') { delete OO[lk]; spqClearLine(ym, L); return; }
+        if (v === SPQ_AG_NEW) { const n = window.prompt('Agency name (e.g. ROR, Incline Marketing):'); if (!n || !n.trim()) { mountApp(); return; } spqSetAgency(ym, L, n, only); return; }
+        if (v.indexOf(SPQ_AG) === 0) { spqSetAgency(ym, L, v.slice(SPQ_AG.length), only); return; }
+        if (v.indexOf(SPQ_SKIP + ':') === 0) { spqSetSkip(ym, L, v.slice(SPQ_SKIP.length + 1), only); return; }
+        spqSetRule(ym, L, v, only); } },
       el('option', { value: '', selected: !cur, disabled: true }, 'What is this charge?'),
+      own ? el('option', { value: '__clear' }, '\u21A9 Same as this payee\u2019s other charges') : null,
       el('optgroup', { label: 'Marketing — which channel' }, ...[...new Set(chanOpts.concat(L.prov && L.prov !== SPQ_SKIP && L.prov !== SPQ_TOOLS ? [L.prov] : []))].sort().map(c => el('option', { value: c, selected: cur === c }, c))),   // no "+ New channel" (per Isaac, Nov 30): channels come from FieldRoutes on their own
       el('optgroup', { label: 'Marketing — agency (spread with the media)' },
         ...(typeof spqAgencies === 'function' ? spqAgencies() : []).map(a => el('option', { value: SPQ_AG + a, selected: cur === SPQ_AG + a }, a)),
         cur === SPQ_TOOLS ? el('option', { value: SPQ_TOOLS, selected: true }, 'Agency — not named yet') : null,
         el('option', { value: SPQ_AG_NEW }, '+ New agency…')),
       el('optgroup', { label: 'Wages or incentives (still in CAC)' }, el('option', { value: SPQ_SKIP + ':Wages & consulting', selected: cur === SPQ_SKIP + ':Wages & consulting' }, 'Wages'), el('option', { value: SPQ_SKIP + ':Incentives', selected: cur === SPQ_SKIP + ':Incentives' }, 'Incentives')),
-      el('optgroup', { label: 'Not an acquisition cost (left out)' }, el('option', { value: SPQ_SKIP + ':Technology', selected: cur === SPQ_SKIP + ':Technology' }, 'Technology'), el('option', { value: SPQ_SKIP + ':Other', selected: cur === SPQ_SKIP + ':Other' }, 'Other'))); };
+      el('optgroup', { label: 'Not an acquisition cost (left out)' }, el('option', { value: SPQ_SKIP + ':Technology', selected: cur === SPQ_SKIP + ':Technology' }, 'Technology'), el('option', { value: SPQ_SKIP + ':Other', selected: cur === SPQ_SKIP + ':Other' }, 'Other')));
+    return el('span', { class: 'inline-flex items-center', 'data-spl-pick': '1', style: { gap: '6px' } }, selEl,
+      el('label', { class: 'inline-flex items-center text-[10px] whitespace-nowrap', title: 'Change only this charge, not every charge from ' + (L.payee || 'this payee'), style: { gap: '3px', color: only ? 'var(--accent)' : 'var(--text-muted)', cursor: 'pointer' } },
+        el('input', { type: 'checkbox', 'data-spl-only': '1', checked: only, onchange: (e) => { OO[lk] = e.target.checked; } }), 'only this')); };
 
   const th = (t, right, w) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0, width: w || '' } }, t);
   const tone = { ch: 'var(--text)', agency: 'var(--text)', wages: '#A9441F', incent: '#A9441F', wait: '#DC2626', none: '#DC2626', out: 'var(--text-muted)' };
@@ -189,6 +199,14 @@ function mktgSpendLedgerView() {
     const revOf = (g) => g.grp !== 'ch' && g.grp !== 'wait' ? null : g.label === 'Google (Local Services, then Ads)' ? (_rev['Google Local Services'] || 0) + (_rev['Google Ads'] || 0) : (_rev[g.label] != null ? _rev[g.label] : 0);
     const roasTxt = (rv, amt) => rv == null || !(amt > 0) ? '\u2014' : (rv / amt).toFixed(2) + 'x';
     const _revT = gs.reduce((t, g) => t + (revOf(g) || 0), 0);
+    // Google's pooled charges, split the way the channel totals are (per Isaac, Dec 23 2026: "is there no way for you to
+    // distinguish the costs between the two"): QuickBooks' card lines don't say which, so Local Services takes its platform
+    // spend first (capped at what QuickBooks paid Google) and Google Ads is the rest — the same split the Dashboard uses.
+    const _gSplit = (() => { let lsa = 0, pool = 0; for (const ym of scope) { let A = null; try { A = spqAllocMonth(ym); } catch (e) { A = null; } if (!A) continue;
+      const pl = A.lines.filter(L => L.gpool), pa = pl.reduce((t, L) => t + L.amt, 0); if (!(pa > 0)) continue;
+      const own = A.lines.filter(L => !L.gpool && L.prov === 'Google Local Services').reduce((t, L) => t + L.amt, 0);
+      pool += pa; lsa += Math.max(0, Math.min(pa, ((A.byProv['Google Local Services'] || {}).amt || 0) - own)); }
+      return pool > 0 ? { lsa, ppc: pool - lsa } : null; })();
     const offTxt = (g) => { const e = Object.entries(g.offs).filter(([, v]) => v > 0.5).sort((x, y) => y[1] - x[1]), t = e.reduce((a, [, v]) => a + v, 0); return t > 0 ? e.slice(0, 3).map(([b, v]) => tc(b) + ' ' + Math.round(v / t * 100) + '%').join(' \u00b7 ') + (e.length > 3 ? ' \u00b7 +' + (e.length - 3) : '') : ''; };
     const lastTxt = (g) => g.last ? mon(g.last.slice(0, 7)) + ' ' + Number(g.last.slice(8, 10) || 0) : '';
     const tog = (g) => { OPEN[g.label] = !OPEN[g.label]; mountApp(); };
@@ -215,12 +233,18 @@ function mktgSpendLedgerView() {
         (() => { const rv = revOf(g), x = rv != null && g.amt > 0 ? rv / g.amt : null; return el('td', { class: 'px-3 py-2 text-right tabular-nums font-bold', style: { color: x == null ? 'var(--text-muted)' : x >= 1 ? '#5F6C5B' : '#DC2626' } }, roasTxt(rv, g.amt)); })(),
         el('td', { class: 'px-3 py-2 text-[11px] whitespace-nowrap', style: muted }, offTxt(g) || '\u2014'),
         el('td', { class: 'px-3 py-2 text-[11px] whitespace-nowrap tabular-nums', style: muted }, lastTxt(g)));
-      if (!op) return [row];
+      const _gsub = g.label === 'Google (Local Services, then Ads)' && _gSplit ? [['Google Local Services', _gSplit.lsa, 'its platform spend, matched first'], ['Google Ads', _gSplit.ppc, 'the rest of what QuickBooks paid Google']].map(([nm, amt, how]) => { const rv = _rev[nm] || 0, x = amt > 0 ? rv / amt : null;
+        return el('tr', { 'data-spl-gsplit': nm, style: { borderTop: '1px dotted var(--border)' } },
+          el('td', { class: 'px-3 py-1.5 whitespace-nowrap text-[11px]', style: { paddingLeft: '30px' }, title: how }, nm, el('span', { class: 'ml-2 text-[10px]', style: muted }, how)),
+          el('td', {}), el('td', { class: 'px-3 py-1.5 text-right tabular-nums text-[11px] font-semibold' }, usd(amt)), el('td', { class: 'px-3 py-1.5 text-right tabular-nums text-[11px]', style: muted }, Math.round(amt / T * 100) + '%'),
+          el('td', { class: 'px-3 py-1.5 text-right tabular-nums text-[11px]' }, usd0(rv)),
+          el('td', { class: 'px-3 py-1.5 text-right tabular-nums text-[11px] font-bold', style: { color: x == null ? 'var(--text-muted)' : x >= 1 ? '#5F6C5B' : '#DC2626' } }, x == null ? '\u2014' : x.toFixed(2) + 'x'), el('td', { colspan: 2 })); }) : [];
+      if (!op) return [row, ..._gsub];
       const inner = el('tr', { 'data-spl-charges': g.label }, el('td', { colspan: 8, style: { padding: '0 0 8px 24px', background: 'var(--card-2)' } },
         el('div', { class: 'scroll-x', style: { maxHeight: '50vh', overflowY: 'auto', background: 'var(--card)', border: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
           el('thead', {}, el('tr', {}, th('Date'), th('Payee'), th('Memo'), th('QuickBooks account'), th('Amount', true), th('Counted as'), th('Why it landed there'), th('Offices'))),
           el('tbody', {}, ...g.rows.slice(0, MAX).map(rowOf))))));
-      return [row, inner]; });
+      return [row, ..._gsub, inner]; });
     return el('div', { class: 'card overflow-hidden', 'data-spl-groups': '1' }, head,
       el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
         el('thead', {}, el('tr', {}, gth('Source'), gth('Charges', true), gth('Amount', true), gth('Share', true), gth('New revenue', true), gth('ROAS', true), gth('Offices'), gth('Latest charge'))),
