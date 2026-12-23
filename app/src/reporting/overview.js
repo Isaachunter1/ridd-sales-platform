@@ -1024,7 +1024,7 @@ function reportingOverview() {
     const S = state._brSort || { k: 'arr', dir: -1 };
     rows.sort((a, b) => ((a[S.k] == null ? -Infinity : a[S.k]) - (b[S.k] == null ? -Infinity : b[S.k])) * S.dir);
     const tone = {}; for (const c of COLS) { if (c.up == null) continue; const v = rows.map(r => r[c.k]).filter(x => x != null && isFinite(x)).sort((a, b) => a - b); if (v.length < 6) continue; tone[c.k] = { lo: v[2], hi: v[v.length - 3] }; }
-    const TONED = new Set(['churn', 'net', 'growth', 'lostArr', 'ebitdaPA', 'ltvCac']);   // only Attrition, Net and Book growth are coloured (per Isaac, Dec 21 2026); the rest read black
+    const TONED = new Set(['churn', 'net', 'growth']);   // only Attrition, Net and Book growth are coloured (per Isaac, Dec 21 2026); the rest read black
     const colorOf = (c, v) => { if (!TONED.has(c.k)) return undefined; const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#5F6C5B' : bad ? '#DC2626' : undefined; };
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     // Each branch's bar colour, as a swatch beside its name (per Isaac, Nov 24 — it replaces the legend under the bar).
@@ -1042,12 +1042,49 @@ function reportingOverview() {
         ondrop: (e) => { e.preventDefault(); const from = state._brDrag; state._brDrag = null; moveCol(from, c.k); },
         ondragend: () => { state._brDrag = null; } } : {}),
       onclick: () => { state._brSort = { k: c.k, dir: S.k === c.k ? -S.dir : (c.up === false ? 1 : -1) }; mountApp(); } }, c.t + (S.k === c.k ? (S.dir < 0 ? ' \u2193' : ' \u2191') : ''));
-    return el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '12px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+    // Cleaner layout (per Isaac, Dec 23 2026: "theres just a ton of info there and i want to make it look a bit cleaner" →
+    // the mock-up he OK'd: "go ahead and build it"). Company totals become six tiles; the table shows one view at a time —
+    // Book · Growth · Economics · Sales — with the period said once in the view's subtitle, not on every row. The last view
+    // picked is remembered on this device. Colour stays on Attrition, Net ARR and Book growth; Active ARR gets a thin bar.
+    const VIEWS = [
+      ['book', 'Book', ['arr', 'share', 'cust', 'accts', 'acv'], 'today \u00b7 serviced, active subscriptions'],
+      ['growth', 'Growth', ['add', 'churn', 'net', 'growth'], 'last 12 months'],
+      ['econ', 'Economics', ['newSubs', 'renewals', 'expArr', 'lostArr', 'revPA', 'ebitdaPA', 'cac', 'mktgPerNew', 'ltv', 'ltvCac', 'paybackMo'], 'last 12 closed months' + (_canQb ? '' : ' \u00b7 cost rows are admin-only')],
+      ['sales', 'Sales', ['office', 'tech', 'd2d'], 'year to date \u00b7 by who sold it']];
+    const _vKey = 'ridd_br_view_v1';
+    let vSel = state._brView2 || (() => { try { return localStorage.getItem(_vKey) || ''; } catch (e) { return ''; } })();
+    if (!VIEWS.some(v => v[0] === vSel)) vSel = 'book';
+    const V = VIEWS.find(v => v[0] === vSel);
+    const LBL = { arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'ACV', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
+      newSubs: 'New accounts', renewals: 'Renewals', expArr: 'Renewal ARR \u0394', lostArr: 'Churned ARR', office: 'Office sales', tech: 'Tech sales', d2d: 'D2D sales' };
+    const VC = COLS.filter(c => V[2].includes(c.k)).map(c => Object.assign({}, c, { t: LBL[c.k] || c.t }));
+    const _arrMax = Math.max(1, ...rows.map(r => Number(r.arr) || 0));
+    const vSeg = el('div', { class: 'inline-flex border overflow-hidden', 'data-br-view': '1', style: { borderColor: 'var(--border-2)' } },
+      ...VIEWS.map(([k, l]) => el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: k === vSel ? { background: 'var(--text)', color: 'var(--card)' } : { color: 'var(--text-muted)' },
+        onclick: () => { state._brView2 = k; try { localStorage.setItem(_vKey, k); } catch (e) { /* this session only */ } mountApp(); } }, l)));
+    const tile = (label, big, sub2, color) => el('div', { class: 'border px-3 py-2', style: { borderColor: 'var(--border)', minWidth: '0' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
+      el('div', { class: 'text-lg font-black tabular-nums', style: { color: color || 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, big),
+      el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, sub2));
+    const _m = (v) => v == null || !isFinite(v) ? '\u2014' : Math.abs(v) >= 1e6 ? (v < 0 ? '\u2212' : '') + '$' + (Math.abs(v) / 1e6).toFixed(1) + 'M' : (v < 0 ? '\u2212' : '') + '$' + Math.round(Math.abs(v) / 1e3) + 'K';
+    const _salesT = (TOT.office || 0) + (TOT.tech || 0) + (TOT.d2d || 0);
+    const tiles = el('div', { 'data-br-tiles': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '12px' } },
+      tile('Active ARR', _m(TOT.arr), TOT.cust != null ? fmt.int(TOT.cust) + ' customers' : ''),
+      tile('ACV', usd(TOT.acv), 'active book'),
+      tile('New ARR \u00b7 12 mo', _m(TOT.add), 'first serviced'),
+      tile('Net ARR \u00b7 12 mo', TOT.net == null ? '\u2014' : (TOT.net < 0 ? '\u2212' : '+') + _m(Math.abs(TOT.net)).replace('\u2212', ''), 'book growth ' + pc(TOT.growth), TOT.net == null ? undefined : TOT.net < 0 ? '#DC2626' : '#5F6C5B'),
+      _canQb ? tile('CAC \u00b7 LTV \u00f7 CAC', usd(TOT.cac), TOT.ltvCac != null && isFinite(TOT.ltvCac) ? TOT.ltvCac.toFixed(2) + 'x \u00b7 12 closed mo' : '12 closed months')
+        : tile('New accounts \u00b7 12 mo', TOT.newSubs == null ? '\u2014' : fmt.int(TOT.newSubs), 'renewals out'),
+      tile('Sales \u00b7 YTD', fmt.int(_salesT), 'office ' + fmt.int(TOT.office || 0) + ' \u00b7 tech ' + fmt.int(TOT.tech || 0) + ' \u00b7 D2D ' + fmt.int(TOT.d2d || 0)));
+    const viewBar = el('div', { class: 'flex items-center justify-between gap-3 flex-wrap', style: { marginTop: '14px' } }, vSeg, el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, V[1] + ' \u00b7 ' + V[3]));
+    const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (c.k !== 'arr' || v == null) return txt;
+      return el('div', {}, el('div', { style: { height: '3px', background: 'var(--card-2)', marginBottom: '3px' } }, el('div', { style: { height: '100%', width: Math.round(v / _arrMax * 100) + '%', background: 'var(--accent)' } })), txt); };
+    return el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', left: 0, zIndex: 2 } }, ''), ...rows.map(thO),
-        el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-black text-left', style: { color: 'var(--text)', background: 'var(--card-2)', borderLeft: '2px solid var(--text)' } }, 'Total'))),
-      el('tbody', {}, ...COLS.map(c => el('tr', { class: 'border-t', 'data-br-row': c.k, style: { borderColor: 'var(--border)' } }, lab(c),
-        ...rows.map(r => el('td', { class: 'px-2 py-1.5 tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))),
-        el('td', { class: 'px-2 py-1.5 tabular-nums whitespace-nowrap font-black', style: { borderLeft: '2px solid var(--text)', background: 'var(--card-2)' } }, c.f(TOT[c.k])))))));
+        el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-black text-left', style: { color: 'var(--text)', background: 'var(--card-2)', borderLeft: '2px solid var(--text)' } }, 'RIDD'))),
+      el('tbody', {}, ...VC.map(c => el('tr', { class: 'border-t', 'data-br-row': c.k, style: { borderColor: 'var(--border)' } }, lab(c),
+        ...rows.map(r => el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, cellOf(c, r))),
+        el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap font-black', style: { borderLeft: '2px solid var(--text)', background: 'var(--card-2)' } }, c.f(TOT[c.k]))))))));
   });
 
   // ARR by branch (per Isaac, Nov 24): one bar, each branch a segment sized by its share of Active ARR; click a segment

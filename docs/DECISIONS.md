@@ -5374,3 +5374,10 @@ Per Isaac: #187242's add-on is credited to PestBooker, RIDD's customer portal wh
 
 ## 2026-12-23 — P&L tab: "Metrics" card renamed "Profit & Loss"
 Per Isaac. Both views (By month / By office). Its layout name stays "h:metrics", so the saved position holds.
+
+## 2026-12-23 — Overview Active ARR by branch: cleaner layout (built from the approved mock-up)
+Per Isaac ("theres just a ton of info there and i want to make it look a bit cleaner"; on the mock-up: "go ahead and build it for now"):
+- Six total tiles under the ARR strip: Active ARR (customers), ACV, New ARR · 12 mo, Net ARR · 12 mo (book growth), CAC · LTV ÷ CAC (admins; others see New accounts · 12 mo), Sales · YTD (office / tech / D2D).
+- One view at a time: Book (Active ARR, Share, Customers, Active accounts, ACV) · Growth (New ARR, Attrition, Net ARR, Book growth) · Economics (New accounts, Renewals, Renewal ARR Δ, Churned ARR, then the QuickBooks rows for admins) · Sales (Office, Tech, D2D). The period is said once in the view's subtitle; row labels drop "· 12 mo" / "· YTD". The last view picked is remembered on the device.
+- Colour only on Attrition, Net ARR and Book growth; a thin ARR bar on each office's Active ARR. The total column reads RIDD. Sorting and the owner's row order work as before.
+No figure is computed differently.
