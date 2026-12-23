@@ -5294,3 +5294,18 @@ Per Isaac: "I have fixed amounts for each market im wanting to put in so i under
 - When any market is fixed, a line under the channel shows "Markets $X of the channel's $Y", over/under by how much and %, and two buttons: "Rebalance markets to $Y" (keeps each market's share of what was typed, turns the split into shares, clears the fixed dollars) and "Set channel to $X" (budget-based plans only; scales the channel's months to the markets' total, the difference comes out of Left over).
 - Old saved splits (`ox` shares) read the same as before.
 - "Office -6" (and any "Office -N") is no longer offered as a market. It's a phantom FieldRoutes office with a negative ID (2 subs, both Charleston-area customers), the same kind as Office -1 / -7 already stripped elsewhere.
+
+## 2026-12-22 — Media Plan: "Marketing budget" vs "Allocated marketing spend"
+Per Isaac ("what is the difference between marketing spend at the top with seasonal curve table, and then projected marketing spend? Should that be allocated marketing spend?"). The two rows were two different numbers under near-identical names:
+- Media calendar's top row (was "Projected marketing spend") is the BUDGET: new-revenue goal × the spend ÷ new revenue lever, fixed costs plus the media pool. Renamed "Marketing budget".
+- Seasonal-curve table's "Marketing spend" row (and its phone row) is what the Media calendar actually places on channels (fixed + every line). Renamed "Allocated marketing spend".
+- Over budget / Left to spend is still Marketing budget − Allocated. The "Projected marketing spend" tile (allocated vs the budget) and Actuals' QuickBooks "Marketing spend" keep their names. Labels only; no numbers change.
+
+## 2026-12-22 — Media calendar: Google Local Services year box is typeable
+Per Isaac: "google local services yearly amount is fixed and it shouldnt be it should be just like everything else". The LSA row's year cell was display-only while every channel's year box could be typed. It now takes a year amount the same way: spread over the months in LSA's current shape (the goal's shape when empty), last month takes the rounding, saved as typed months (lsaD).
+
+## 2026-12-22 — Cost per lead: 2026 month-by-month history outranks the year box
+Per Isaac: "for the cost per lead table, lets use 2026 data for the channels where we can where we can use the month over month cost per lead information instead of the yearly column". A month's cost per lead now reads: typed month > that calendar month's actual (QuickBooks spend ÷ Pest AI leads; for 2027 the window is Jan–Nov 2026 plus Dec 2025, the last closed December) > the year box > the window average. Before, a typed year box overrode the history months. Year boxes already typed stay saved and now fill only the months without history.
+
+## 2026-12-22 — Fort Myers (FieldRoutes office 21) in the office baseline
+Per Isaac: he added Fort Myers to the RevHawk integration and wants to allocate Media Plan budget to it. RevHawk has no Fort Myers rows yet (it replicates nightly), and the app's `offices` list only grows when a sync sees an office. Office 21 = Fort Myers is now in the sync's OFFICE_NAMES baseline (and the two server copies), so the next RevHawk sync after deploy (every 5 minutes) inserts it into `offices`, and the Media calendar offers it as a market right away. Its customers and revenue follow once RevHawk replicates the office.

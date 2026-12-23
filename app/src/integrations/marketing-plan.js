@@ -216,11 +216,14 @@ function mkpCalc(P, B, L, K, LM) {
   const lsaMult = multOf(MKP_LSA_CH, lsaYear);
   // Cost per lead MONTH BY MONTH (per Isaac, Dec 22 2026: "turn this into a month over month table ... i can input the cost per
   // lead for these channels, default to using historical month over month data"). Each month of a channel reads, in order:
-  // the cost typed for that month (mix[].cplm[i], lsaCplm[i]); the cost typed for the whole year (mix[].cpl, lsaCpl); that
-  // calendar month's actual cost per lead in the history window (LM, QuickBooks spend ÷ Pest AI leads, per-lead channels);
-  // the history window's average (L). src says which. The cost rise applies on top, as before.
+  // the cost typed for that month (mix[].cplm[i], lsaCplm[i]); that calendar month's actual cost per lead in the history
+  // window (LM, QuickBooks spend ÷ Pest AI leads, per-lead channels; for a 2027 plan that is Jan–Nov 2026 and Dec 2025);
+  // the cost typed for the whole year (mix[].cpl, lsaCpl); the history window's average (L). src says which. Per Isaac,
+  // Dec 22 2026: "lets use 2026 data for the channels where we can ... month over month cost per lead information instead
+  // of the yearly column", so a month with history outranks the year box, which now fills only the months history lacks.
+  // The cost rise applies on top, as before.
   const _cm = (typed, yearTyped, ch, per, avg, mult) => M.map(i => { const t = typed && typed[i] > 0 ? typed[i] : 0, h = per === 'lead' && LM && ch && LM[ch] && LM[ch][i] > 0 ? Number(LM[ch][i]) : 0;
-    const c = t > 0 ? t : yearTyped > 0 ? yearTyped : h > 0 ? h : avg; return { c, src: t > 0 ? 'month' : yearTyped > 0 ? 'year' : h > 0 ? 'hist' : avg > 0 ? 'avg' : '', eff: per === 'lead' ? c * riseOf(mult) : c }; });
+    const c = t > 0 ? t : h > 0 ? h : yearTyped > 0 ? yearTyped : avg; return { c, src: t > 0 ? 'month' : h > 0 ? 'hist' : yearTyped > 0 ? 'year' : avg > 0 ? 'avg' : '', eff: per === 'lead' ? c * riseOf(mult) : c }; });
   rows.forEach((r, j) => { const R = (P.mix || [])[j] || {}, yT = n(R.cpl); const cm = _cm(d12(R.cplm), yT, r.ch, r.per, yT > 0 || r.per !== 'lead' ? 0 : autoOf(r.ch), r.mult);
     r.cplM = cm.map(x => x.c); r.cplSrc = cm.map(x => x.src); r.cplEffM = cm.map(x => x.eff); });
   const _lsaCm = _cm(d12(P.lsaCplm), lsaTyped, MKP_LSA_CH, 'lead', lsaTyped > 0 ? 0 : autoOf(MKP_LSA_CH), lsaMult);
@@ -986,6 +989,11 @@ function mktgPlanView() {
   const lsaTyped = !!(C.lsaD && C.lsaD.some(v => v != null)), lsaYrPct = C.budget > 0 ? C.lsaYear / C.budget * 100 : 0;
   const lsaLines = four(C.lsa, [MKP_LSA_CH], null, monthEd('lsad', C.lsaD, (n2, i, x) => { const d = Array.isArray(n2.lsaD) && n2.lsaD.length === 12 ? n2.lsaD.slice() : Array(12).fill(null); d[i] = x; n2.lsaD = d; })), lsaN = lsaLines.filter(Boolean).length;
   const lsaShareNode = perMonthBox('lsaP', C.lsa, (n2, d) => { n2.lsaD = d; });
+  // The year box types like every other channel's (per Isaac, Dec 22 2026: "google local services yearly amount is fixed and
+  // it shouldnt be it should be just like everything else"): the annual figure is spread over the months in the line's
+  // current shape (the goal's shape when empty), last month taking the rounding, saved as typed months.
+  if (lsaLines[0] && canEdit && !actMode) lsaLines[0].yearEdit = { id: 'lsay', fn: (x) => edit(n2 => { const X = Math.max(0, Number(x) || 0), base = sum(C.lsa) > 0 ? C.lsa : (C.goal || []).map(v => v || 0), S0 = sum(base);
+    const d = S0 > 0 ? base.map(v => Math.round(X * v / S0)) : Array(12).fill(Math.round(X / 12)); d[11] += X - sum(d); n2.lsaD = d; }) };
   const otherTip = otherKeys.length ? 'Channels with spend that the plan does not name: ' + otherKeys.join(', ') : '';
   const leftF = (v) => el('span', { style: { color: v < -0.5 ? '#DC2626' : v > 0.5 ? '#5F6C5B' : 'var(--text-muted)', fontWeight: '700' } }, usd(v));
   // P&L layout (per Isaac, Dec 1): FIXED COSTS on top (one line per agency fee, flat by month), VARIABLE COSTS · MEDIA
@@ -1149,7 +1157,7 @@ function mktgPlanView() {
   const _leftRows = _pin(cgroup(over ? 'Over budget' : 'Left to spend', el('td', { class: 'px-2 py-1.5 text-left tabular-nums', title: 'Of the whole marketing budget', style: { fontWeight: '800', color: over ? '#DC2626' : '#5F6C5B' } }, (C.budget > 0 ? Math.abs(C.leftYear / C.budget * 100) : Math.abs(leftShare)).toFixed(1) + '%'), null, [{ label: '', vals: C.left, total: C.leftYear, f: leftF }], { indent: true, band: true, tip: 'What the channels have not taken, month by month' }), false, true);
   const calRows = [
       // The month's whole marketing budget on top (per Isaac, Dec 10 2026): what there is to place before any line takes it.
-      ..._pin1(cgroup('Projected marketing spend', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, blank: true, tip: 'The new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month: fixed costs plus the media pool' })),
+      ..._pin1(cgroup('Marketing budget', null, null, [{ label: actMode ? 'plan' : '', vals: budgetM, both: true }], { strong: true, blank: true, tip: 'What there is to spend: the new-revenue goal \u00d7 the Marketing spend \u00f7 new revenue lever, month by month (fixed costs plus the media pool). The channels below are what is allocated against it' })),
       ..._leftRows,
       sect('Fixed costs', ''),
       ...fixedRows, addFixed,
@@ -1464,7 +1472,7 @@ function mktgPlanView() {
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
-    phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
+    phRow('New revenue', usd(phPk(C.goal))), phRow('Allocated marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
     canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
     canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
@@ -1478,7 +1486,7 @@ function mktgPlanView() {
       // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
       // Not bold, and a heavy rule above it (per Isaac, Dec 14 2026): the curve dictates every line under it.
       ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(C.goal), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? 1 : null } : { label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-      ...cgroup('Marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'Fixed + variable, as planned in the Media calendar' }),
+      ...cgroup('Allocated marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'What the Media calendar places on channels: fixed costs plus every channel line. Compare with the Marketing budget row in the Media calendar' }),
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.

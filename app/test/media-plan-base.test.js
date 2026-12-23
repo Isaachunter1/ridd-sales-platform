@@ -116,7 +116,7 @@ test('even numbers: channels to the nearest $500, Google Local Services up to th
   assert.equal(PE.mkpSnap(12749), 12500); assert.equal(PE.mkpSnap(''), null);
 });
 
-// Cost per lead month by month (per Isaac, Dec 22 2026): a month typed > the year typed > that month's actual > the average.
+// Cost per lead month by month (per Isaac, Dec 22 2026): a month typed > that month's actual (2026) > the year typed > the average.
 test('mkpCalc: cost per lead reads month by month', () => {
   const base = JSON.parse(JSON.stringify(P.mkpToBudgetBase(plan())));
   const j = base.mix.findIndex(r => r.ch && !(Number(r.cpl) > 0) && r.per !== 'job'); assert.ok(j >= 0);
@@ -126,7 +126,7 @@ test('mkpCalc: cost per lead reads month by month', () => {
   assert.ok(Math.abs(r.leadsM[2] - r.m[2] / 40) < 1e-9);
   const T = JSON.parse(JSON.stringify(base)); T.mix[j].cplm = Array(12).fill(null); T.mix[j].cplm[3] = 25; T.mix[j].cpl = 60;
   C = P.mkpCalc(T, null, L, null, LM); r = C.rows[j];
-  assert.deepEqual([r.cplM[2], r.cplSrc[2], r.cplM[3], r.cplSrc[3]], [60, 'year', 25, 'month']);
+  assert.deepEqual([r.cplM[2], r.cplSrc[2], r.cplM[3], r.cplSrc[3], r.cplM[4], r.cplSrc[4]], [40, 'hist', 25, 'month', 60, 'year']);   // history beats the year box; the year fills months with no history
   const lead = C.rows.reduce((t, x) => t + (x.per === 'lead' ? x.leadsM[3] : 0), 0) + C.lsaLeadsM[3];
   assert.ok(Math.abs(C.buys[3] - lead) < 1e-6);
 });
