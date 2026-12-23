@@ -1515,8 +1515,8 @@ function mktgPlanView() {
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
     phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
-    canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
-    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
+    canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + Math.max(0, phPk(C.left) || 0) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
+    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + Math.max(0, phPk(C.left) || 0) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
     // ones are taken out and their width goes to the names.
     cTable([th('Line'), th(String(year), true)], dropCols([
@@ -1537,14 +1537,17 @@ function mktgPlanView() {
         // The two totals that sat at the foot of Wages & incentives (per Isaac, Dec 9: "if these are relevant under the
         // seasonal curve, move them there"). Here they add the rows above: marketing spend + wages + incentives, the
         // same basis as the plan CAC on the Pulse tile.
-        ...(() => { const all = MON.map((_, k) => C.total[k] + C.left[k] + C.lab.wagesP[k] + C.lab.incP[k]);   // marketing budget (placed + left to place) + wages + incentives
+        // Placed spend + any budget still left to place + wages + incentives. A month whose lines add up to MORE than its
+        // budget counts the lines (per Isaac, Dec 23 2026 — the plan was $754K over its 44% budget and this row showed the
+        // budget instead, so Total acquisition costs and CAC % read 60% while the lines cost more).
+        ...(() => { const all = MON.map((_, k) => C.total[k] + Math.max(0, C.left[k] || 0) + C.lab.wagesP[k] + C.lab.incP[k]);
           // (The Acquisition cost ÷ goal row is off for now, per Isaac, Dec 9: "get rid of that row ... I'll add it back
           // later". It read 52% where the three percents in the box add to 56%, because marketing spend here is what
           // the channels are given, not the whole budget; the difference is the calendar's Left over.)
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
           // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
-          const _tot = cgroup('Total acquisition costs', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
+          const _tot = cgroup('Total acquisition costs', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with any budget still left to spend counted in (a month over its budget counts what its lines cost)' });
           // (No heavy rule above Total spend: removed again per Isaac, Dec 21 2026.)
           return [..._tot]; })()] : []),
       // What the spend buys, in the same table and the same rows as Actuals (per Isaac, Dec 23 2026: "I like that table just
@@ -1553,7 +1556,7 @@ function mktgPlanView() {
       ...(() => { const acvP = Number(P.acv) || 0, og = _hist && _hist.org && _hist.org.rev > 0 ? _hist.org.rev : 0, oG = isFinite(Number(P.orgGrow)) ? Number(P.orgGrow) || 0 : 0;
         const orgS = MON.map((_, k) => og > 0 && acvP > 0 && C.curveSum > 0 ? og * (1 + oG / 100) * C.curve[k] / C.curveSum / acvP : 0);
         const ldP = C.buys.map(v => v || 0), slP = MON.map((_, k) => (C.buysSales[k] || 0) + orgS[k]), tLp = sum(ldP), tSp2 = sum(slP);
-        const allP = MON.map((_, k) => C.total[k] + C.left[k] + C.lab.wagesP[k] + C.lab.incP[k]);
+        const allP = MON.map((_, k) => C.total[k] + Math.max(0, C.left[k] || 0) + C.lab.wagesP[k] + C.lab.incP[k]);
         const perP = (vals) => vals.map((v, k) => slP[k] > 0 ? v / slP[k] : null), one = (name, vals, f, total, o) => cgroup(name, null, null, [{ label: '', vals, f, total }], Object.assign({ blank: true }, o || {}));
         return [sect('What the spend buys', ''),
           ...one('Leads', ldP, int, tLp, { tip: 'Spend \u00f7 cost per lead, every per-lead line (the Cost per lead table)' }),
