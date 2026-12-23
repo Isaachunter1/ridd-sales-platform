@@ -5390,3 +5390,4 @@ Per Isaac: "get rid of the sales tab and just put it under book". Book now ends 
 
 ## 2026-12-23 — Overview branch table: period line above the table removed
 Per Isaac ("get rid of the book today description here"). Each view's period (Book: today's serviced book, sales YTD; Growth: last 12 months; Economics: last 12 closed months) is now the hover text on its tab; the sales rows keep "· YTD".
+Also per Isaac ("under ARR get rid of the orange bars on the book tab ... we dont need that"): the thin bar under each office's Active ARR is gone.

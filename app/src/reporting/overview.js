@@ -1081,7 +1081,8 @@ function reportingOverview() {
     // The view toggle rides in the card's title row, where the ARR total was (per Isaac, Dec 23 2026); the view's period stays here.
     // (The view's period line above the table was dropped per Isaac, Dec 23 2026; it is the tab's hover text instead.)
     const viewBar = el('div', { style: { height: '12px' } });
-    const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (c.k !== 'arr' || v == null) return txt;
+    // (The thin ARR bar under each office was dropped per Isaac, Dec 23 2026: "we dont need that".)
+    const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (true || c.k !== 'arr' || v == null) return txt;
       return el('div', {}, el('div', { style: { height: '3px', background: 'var(--card-2)', marginBottom: '3px' } }, el('div', { style: { height: '100%', width: Math.round(v / _arrMax * 100) + '%', background: 'var(--accent)' } })), txt); };
     const _out = el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', left: 0, zIndex: 2 } }, ''), ...rows.map(thO),
