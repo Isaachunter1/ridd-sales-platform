@@ -222,7 +222,12 @@ function mkpCalc(P, B, L, K, LM) {
   // Dec 22 2026: "lets use 2026 data for the channels where we can ... month over month cost per lead information instead
   // of the yearly column", so a month with history outranks the year box, which now fills only the months history lacks.
   // The cost rise applies on top, as before.
-  const _cm = (typed, yearTyped, ch, per, avg, mult) => M.map(i => { const t = typed && typed[i] > 0 ? typed[i] : 0, h = per === 'lead' && LM && ch && LM[ch] && LM[ch][i] > 0 ? Number(LM[ch][i]) : 0;
+  // A 2026 month's actual cost per lead is used only when it is within half to twice the channel's reference (the year typed,
+  // else the window's average): a month far off is a data quirk, not a cost to plan on (per Isaac, Dec 23 2026: "fix any
+  // math related things" — Angi's July read $1 a lead and bought ~11,500 leads on $11,500; LSA's April $1,776). Such a month
+  // falls back to the year / average like a month with no history.
+  const _histOk = (h, ref) => !(ref > 0) || (h >= ref / 2 && h <= ref * 2);
+  const _cm = (typed, yearTyped, ch, per, avg, mult) => M.map(i => { const t = typed && typed[i] > 0 ? typed[i] : 0, h0 = per === 'lead' && LM && ch && LM[ch] && LM[ch][i] > 0 ? Number(LM[ch][i]) : 0, h = h0 > 0 && _histOk(h0, yearTyped > 0 ? yearTyped : (avg > 0 ? avg : (L && ch && L[ch] > 0 ? Number(L[ch]) : 0))) ? h0 : 0;
     const c = t > 0 ? t : h > 0 ? h : yearTyped > 0 ? yearTyped : avg; return { c, src: t > 0 ? 'month' : h > 0 ? 'hist' : yearTyped > 0 ? 'year' : avg > 0 ? 'avg' : '', eff: per === 'lead' ? c * riseOf(mult) : c }; });
   rows.forEach((r, j) => { const R = (P.mix || [])[j] || {}, yT = n(R.cpl); const cm = _cm(d12(R.cplm), yT, r.ch, r.per, yT > 0 || r.per !== 'lead' ? 0 : autoOf(r.ch), r.mult);
     r.cplM = cm.map(x => x.c); r.cplSrc = cm.map(x => x.src); r.cplEffM = cm.map(x => x.eff); });
