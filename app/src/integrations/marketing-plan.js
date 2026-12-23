@@ -936,7 +936,7 @@ function mktgPlanView() {
       onchange: (e) => { if (String(e.target.value || '').trim() === '') return; const x = Math.max(0, num(e.target.value)); edit(n2 => setAll(n2, Array(12).fill(x))); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }); };
   // A line's name with its remove button after it, at the far side of the cell from the move arrows (per Isaac,
   // Dec 14 2026: "i dont love having this next to the arrow").
-  const nameX = (label, onRemove) => el('span', { class: 'inline-flex items-center', style: { width: 'calc(100% - 26px)', verticalAlign: 'middle', gap: '6px' } },
+  const nameX = (label, onRemove) => el('span', { class: 'inline-flex items-center', style: { width: canEdit && !actMode ? 'calc(100% - 46px)' : 'calc(100% - 26px)', verticalAlign: 'middle', gap: '6px' } },   // room for the move arrows and the office toggle
     el('span', { style: { flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: '0' } }, label),
     el('button', { 'data-mkp-remove': label, class: 'text-[13px] leading-none', style: Object.assign({ flex: '0 0 auto', padding: '0 2px' }, subtle), title: 'Remove ' + label + ' from the plan', 'aria-label': 'Remove ' + label, onclick: onRemove }, '\u00d7'));
   const chanRows = C.rows.map((r, j) => { const lead = r.ch && firstOf.get(r.ch) === j, shared = r.ch && C.rows.filter(x => x.ch === r.ch).length > 1;
@@ -1064,10 +1064,22 @@ function mktgPlanView() {
   // however id like"). Until an arrow is used the lines are listed lowest cost per job first, numbered by that rank. The
   // first arrow keeps the order on screen and moves the one line; from then on the order is the plan's own (mix order,
   // with Google Local Services at lsaPos) and the rank numbers are gone.
-  const _manual = false;   // always lowest cost per job first (the arrows that set a manual order are gone, Dec 17 2026)
+  // Arrows are back (per Isaac, Dec 23 2026: "allow me to rearrange those ... in order of importance like google lsa will get
+  // its full budget, then from there ill arrange in order of priority and by the amount they can spend ... so by the time i
+  // get down the list i wont have anything left"). Until an arrow is used the lines list lowest cost per job first; the
+  // first arrow keeps the order on screen and moves the one line, and from then on the plan's own order holds (mix order,
+  // with Google Local Services at lsaPos). Each line shows what is left of the media pool after it and the lines above it.
+  const _manual = P.manual === true;
   const _entries = [{ key: 'lsa', w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: P.lsaOff === true ? [] : cgroup(canEdit && !actMode ? nameX('Google Local Services', () => edit(n2 => { n2.lsaOff = true; })) : 'Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true, plain: 'Google Local Services', tip: 'Google Local Services' }) }, ...chanRows].filter(x => x.rows.length);
   const _ordered = _manual ? (() => { const ch = _entries.filter(x => x.key !== 'lsa'), l = _entries.find(x => x.key === 'lsa'); if (!l) return ch; const at = Math.max(0, Math.min(ch.length, Number(P.lsaPos) >= 0 ? Number(P.lsaPos) : 0)); return [...ch.slice(0, at), l, ...ch.slice(at)]; })()
     : _entries.slice().sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
+  const _move = (i, dir) => { const keys = _ordered.map(x => x.key), k = i + dir; if (k < 0 || k >= keys.length) return; const t = keys[i]; keys[i] = keys[k]; keys[k] = t;
+    edit(n2 => { const old = n2.mix || [], seen = new Set(keys.filter(x => x !== 'lsa')); n2.lsaPos = keys.includes('lsa') ? keys.filter((x, q) => x !== 'lsa' && q < keys.indexOf('lsa')).length : (n2.lsaPos || 0);
+      n2.mix = [...keys.filter(x => x !== 'lsa').map(x => old[x]), ...old.filter((_, q) => !seen.has(q))].filter(Boolean); n2.manual = true; }); };
+  const _arrow = (i, dir, off) => el('button', { type: 'button', 'data-mkp-move': (dir < 0 ? 'up' : 'down') + i, disabled: off ? true : null, title: dir < 0 ? 'Move up (higher priority)' : 'Move down (lower priority)', 'aria-label': dir < 0 ? 'Move up' : 'Move down',
+    style: { fontSize: '9px', lineHeight: '1', padding: '1px 2px', color: off ? 'var(--text-subtle)' : 'var(--text)', opacity: off ? '.35' : '1', background: 'transparent', border: '0', cursor: off ? 'default' : 'pointer' }, onclick: off ? null : () => _move(i, dir) }, dir < 0 ? '\u25B2' : '\u25BC');
+  // Running remainder of the media pool down the list, for the year.
+  const _leftAfter = (() => { let run = C.media || 0; return _ordered.map(x => { run -= x.key === 'lsa' ? (C.lsaYear || 0) : sum(C.rows[x.key].m); return run; }); })();
   // (The Rank column came off again, Dec 16 2026. The lines still list lowest cost per job first until an arrow is used.)
   // ── Office split (per Isaac, Dec 17 2026: "channel listed with a dropdown that shows the office locations and the
   // allocation of the channel spend by office"; "a on top of b"). A: each channel opens to its offices by month, here in the
@@ -1170,6 +1182,11 @@ function mktgPlanView() {
     const _ck = x.key === 'lsa' ? 'lsa' : 'c:' + C.rows[x.key].n, _nm = x.key === 'lsa' ? 'Google Local Services' : C.rows[x.key].n, _mm = x.key === 'lsa' ? C.lsa : C.rows[x.key].m, _tg = offToggle(_ck, _nm);
     const _keys = x.key === 'lsa' ? [MKP_LSA_CH] : (C.rows[x.key].ch && firstOf.get(C.rows[x.key].ch) === x.key ? [C.rows[x.key].ch] : null);
     if (_tg) c0.prepend(_tg);
+    if (canEdit && !actMode) {
+      c0.prepend(el('span', { class: 'inline-flex flex-col', 'data-mkp-arrows': '1', style: { marginRight: '6px', verticalAlign: 'middle' } }, _arrow(i, -1, i === 0), _arrow(i, 1, i === _ordered.length - 1)));
+      const lft = _leftAfter[i]; c0.append(el('div', { 'data-mkp-leftafter': '1', class: 'text-[10px] tabular-nums', title: 'What is left of the media pool for the year after this line and every line above it',
+        style: { marginLeft: '30px', marginTop: '1px', color: lft < -0.5 ? '#DC2626' : 'var(--text-muted)', fontWeight: lft < -0.5 ? '700' : '400' } }, lft < -0.5 ? usd(-lft) + ' over the pool' : usd(lft) + ' left after'));
+    }
     return _tg && OPENC[_ck] === true ? [...x.rows, ...offRowsFor(_ck, _nm, _mm, _keys)] : x.rows; });
   const budgetM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
   // Month's budget and Left to spend stay pinned under the month header while the page scrolls (per Isaac, Dec 18 2026:
