@@ -222,7 +222,12 @@ function mkpCalc(P, B, L, K, LM) {
   // Dec 22 2026: "lets use 2026 data for the channels where we can ... month over month cost per lead information instead
   // of the yearly column", so a month with history outranks the year box, which now fills only the months history lacks.
   // The cost rise applies on top, as before.
-  const _cm = (typed, yearTyped, ch, per, avg, mult) => M.map(i => { const t = typed && typed[i] > 0 ? typed[i] : 0, h = per === 'lead' && LM && ch && LM[ch] && LM[ch][i] > 0 ? Number(LM[ch][i]) : 0;
+  // A 2026 month's actual cost per lead is used only when it is within half to twice the channel's reference (the year typed,
+  // else the window's average): a month far off is a data quirk, not a cost to plan on (per Isaac, Dec 23 2026: "fix any
+  // math related things" — Angi's July read $1 a lead and bought ~11,500 leads on $11,500; LSA's April $1,776). Such a month
+  // falls back to the year / average like a month with no history.
+  const _histOk = (h, ref) => !(ref > 0) || (h >= ref / 2 && h <= ref * 2);
+  const _cm = (typed, yearTyped, ch, per, avg, mult) => M.map(i => { const t = typed && typed[i] > 0 ? typed[i] : 0, h0 = per === 'lead' && LM && ch && LM[ch] && LM[ch][i] > 0 ? Number(LM[ch][i]) : 0, h = h0 > 0 && _histOk(h0, yearTyped > 0 ? yearTyped : (avg > 0 ? avg : (L && ch && L[ch] > 0 ? Number(L[ch]) : 0))) ? h0 : 0;
     const c = t > 0 ? t : h > 0 ? h : yearTyped > 0 ? yearTyped : avg; return { c, src: t > 0 ? 'month' : h > 0 ? 'hist' : yearTyped > 0 ? 'year' : avg > 0 ? 'avg' : '', eff: per === 'lead' ? c * riseOf(mult) : c }; });
   rows.forEach((r, j) => { const R = (P.mix || [])[j] || {}, yT = n(R.cpl); const cm = _cm(d12(R.cplm), yT, r.ch, r.per, yT > 0 || r.per !== 'lead' ? 0 : autoOf(r.ch), r.mult);
     r.cplM = cm.map(x => x.c); r.cplSrc = cm.map(x => x.src); r.cplEffM = cm.map(x => x.eff); });
@@ -936,7 +941,7 @@ function mktgPlanView() {
       onchange: (e) => { if (String(e.target.value || '').trim() === '') return; const x = Math.max(0, num(e.target.value)); edit(n2 => setAll(n2, Array(12).fill(x))); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }); };
   // A line's name with its remove button after it, at the far side of the cell from the move arrows (per Isaac,
   // Dec 14 2026: "i dont love having this next to the arrow").
-  const nameX = (label, onRemove) => el('span', { class: 'inline-flex items-center', style: { width: 'calc(100% - 26px)', verticalAlign: 'middle', gap: '6px' } },
+  const nameX = (label, onRemove) => el('span', { class: 'inline-flex items-center', style: { width: canEdit && !actMode ? 'calc(100% - 46px)' : 'calc(100% - 26px)', verticalAlign: 'middle', gap: '6px' } },   // room for the move arrows and the office toggle
     el('span', { style: { flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: '0' } }, label),
     el('button', { 'data-mkp-remove': label, class: 'text-[13px] leading-none', style: Object.assign({ flex: '0 0 auto', padding: '0 2px' }, subtle), title: 'Remove ' + label + ' from the plan', 'aria-label': 'Remove ' + label, onclick: onRemove }, '\u00d7'));
   const chanRows = C.rows.map((r, j) => { const lead = r.ch && firstOf.get(r.ch) === j, shared = r.ch && C.rows.filter(x => x.ch === r.ch).length > 1;
@@ -1064,10 +1069,22 @@ function mktgPlanView() {
   // however id like"). Until an arrow is used the lines are listed lowest cost per job first, numbered by that rank. The
   // first arrow keeps the order on screen and moves the one line; from then on the order is the plan's own (mix order,
   // with Google Local Services at lsaPos) and the rank numbers are gone.
-  const _manual = false;   // always lowest cost per job first (the arrows that set a manual order are gone, Dec 17 2026)
+  // Arrows are back (per Isaac, Dec 23 2026: "allow me to rearrange those ... in order of importance like google lsa will get
+  // its full budget, then from there ill arrange in order of priority and by the amount they can spend ... so by the time i
+  // get down the list i wont have anything left"). Until an arrow is used the lines list lowest cost per job first; the
+  // first arrow keeps the order on screen and moves the one line, and from then on the plan's own order holds (mix order,
+  // with Google Local Services at lsaPos). Each line shows what is left of the media pool after it and the lines above it.
+  const _manual = P.manual === true;
   const _entries = [{ key: 'lsa', w: C.lsaYear, cpj: cpjOf(MKP_LSA_CH), rows: P.lsaOff === true ? [] : cgroup(canEdit && !actMode ? nameX('Google Local Services', () => edit(n2 => { n2.lsaOff = true; })) : 'Google Local Services', cCell(lsaShareNode, lsaN), costCell(MKP_LSA_CH, C.lsaYear), lsaLines, { indent: true, heat: true, plain: 'Google Local Services', tip: 'Google Local Services' }) }, ...chanRows].filter(x => x.rows.length);
   const _ordered = _manual ? (() => { const ch = _entries.filter(x => x.key !== 'lsa'), l = _entries.find(x => x.key === 'lsa'); if (!l) return ch; const at = Math.max(0, Math.min(ch.length, Number(P.lsaPos) >= 0 ? Number(P.lsaPos) : 0)); return [...ch.slice(0, at), l, ...ch.slice(at)]; })()
     : _entries.slice().sort((a, b) => (a.cpj == null) - (b.cpj == null) || (a.cpj || 0) - (b.cpj || 0) || b.w - a.w);
+  const _move = (i, dir) => { const keys = _ordered.map(x => x.key), k = i + dir; if (k < 0 || k >= keys.length) return; const t = keys[i]; keys[i] = keys[k]; keys[k] = t;
+    edit(n2 => { const old = n2.mix || [], seen = new Set(keys.filter(x => x !== 'lsa')); n2.lsaPos = keys.includes('lsa') ? keys.filter((x, q) => x !== 'lsa' && q < keys.indexOf('lsa')).length : (n2.lsaPos || 0);
+      n2.mix = [...keys.filter(x => x !== 'lsa').map(x => old[x]), ...old.filter((_, q) => !seen.has(q))].filter(Boolean); n2.manual = true; }); };
+  const _arrow = (i, dir, off) => el('button', { type: 'button', 'data-mkp-move': (dir < 0 ? 'up' : 'down') + i, disabled: off ? true : null, title: dir < 0 ? 'Move up (higher priority)' : 'Move down (lower priority)', 'aria-label': dir < 0 ? 'Move up' : 'Move down',
+    style: { fontSize: '9px', lineHeight: '1', padding: '1px 2px', color: off ? 'var(--text-subtle)' : 'var(--text)', opacity: off ? '.35' : '1', background: 'transparent', border: '0', cursor: off ? 'default' : 'pointer' }, onclick: off ? null : () => _move(i, dir) }, dir < 0 ? '\u25B2' : '\u25BC');
+  // Running remainder of the media pool down the list, for the year.
+  const _leftAfter = (() => { let run = C.media || 0; return _ordered.map(x => { run -= x.key === 'lsa' ? (C.lsaYear || 0) : sum(C.rows[x.key].m); return run; }); })();
   // (The Rank column came off again, Dec 16 2026. The lines still list lowest cost per job first until an arrow is used.)
   // ── Office split (per Isaac, Dec 17 2026: "channel listed with a dropdown that shows the office locations and the
   // allocation of the channel spend by office"; "a on top of b"). A: each channel opens to its offices by month, here in the
@@ -1170,6 +1187,11 @@ function mktgPlanView() {
     const _ck = x.key === 'lsa' ? 'lsa' : 'c:' + C.rows[x.key].n, _nm = x.key === 'lsa' ? 'Google Local Services' : C.rows[x.key].n, _mm = x.key === 'lsa' ? C.lsa : C.rows[x.key].m, _tg = offToggle(_ck, _nm);
     const _keys = x.key === 'lsa' ? [MKP_LSA_CH] : (C.rows[x.key].ch && firstOf.get(C.rows[x.key].ch) === x.key ? [C.rows[x.key].ch] : null);
     if (_tg) c0.prepend(_tg);
+    if (canEdit && !actMode) {
+      c0.prepend(el('span', { class: 'inline-flex flex-col', 'data-mkp-arrows': '1', style: { marginRight: '6px', verticalAlign: 'middle' } }, _arrow(i, -1, i === 0), _arrow(i, 1, i === _ordered.length - 1)));
+      const lft = _leftAfter[i]; c0.append(el('div', { 'data-mkp-leftafter': '1', class: 'text-[10px] tabular-nums', title: 'What is left of the media pool for the year after this line and every line above it',
+        style: { marginLeft: '30px', marginTop: '1px', color: lft < -0.5 ? '#DC2626' : 'var(--text-muted)', fontWeight: lft < -0.5 ? '700' : '400' } }, lft < -0.5 ? usd(-lft) + ' over the pool' : usd(lft) + ' left after'));
+    }
     return _tg && OPENC[_ck] === true ? [...x.rows, ...offRowsFor(_ck, _nm, _mm, _keys)] : x.rows; });
   const budgetM = MON.map((_, i) => (C.fee[i] || 0) + (C.mediaM[i] || 0));
   // Month's budget and Left to spend stay pinned under the month header while the page scrolls (per Isaac, Dec 18 2026:
@@ -1498,8 +1520,8 @@ function mktgPlanView() {
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
     phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
-    canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
-    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + phPk(C.left) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
+    canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + Math.max(0, phPk(C.left) || 0) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
+    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + Math.max(0, phPk(C.left) || 0) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
     // ones are taken out and their width goes to the names.
     cTable([th('Line'), th(String(year), true)], dropCols([
@@ -1520,14 +1542,17 @@ function mktgPlanView() {
         // The two totals that sat at the foot of Wages & incentives (per Isaac, Dec 9: "if these are relevant under the
         // seasonal curve, move them there"). Here they add the rows above: marketing spend + wages + incentives, the
         // same basis as the plan CAC on the Pulse tile.
-        ...(() => { const all = MON.map((_, k) => C.total[k] + C.left[k] + C.lab.wagesP[k] + C.lab.incP[k]);   // marketing budget (placed + left to place) + wages + incentives
+        // Placed spend + any budget still left to place + wages + incentives. A month whose lines add up to MORE than its
+        // budget counts the lines (per Isaac, Dec 23 2026 — the plan was $754K over its 44% budget and this row showed the
+        // budget instead, so Total acquisition costs and CAC % read 60% while the lines cost more).
+        ...(() => { const all = MON.map((_, k) => C.total[k] + Math.max(0, C.left[k] || 0) + C.lab.wagesP[k] + C.lab.incP[k]);
           // (The Acquisition cost ÷ goal row is off for now, per Isaac, Dec 9: "get rid of that row ... I'll add it back
           // later". It read 52% where the three percents in the box add to 56%, because marketing spend here is what
           // the channels are given, not the whole budget; the difference is the calendar's Left over.)
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
           // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
-          const _tot = cgroup('Total acquisition costs', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
+          const _tot = cgroup('Total acquisition costs', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with any budget still left to spend counted in (a month over its budget counts what its lines cost)' });
           // (No heavy rule above Total spend: removed again per Isaac, Dec 21 2026.)
           return [..._tot]; })()] : []),
       // What the spend buys, in the same table and the same rows as Actuals (per Isaac, Dec 23 2026: "I like that table just
@@ -1536,7 +1561,7 @@ function mktgPlanView() {
       ...(() => { const acvP = Number(P.acv) || 0, og = _hist && _hist.org && _hist.org.rev > 0 ? _hist.org.rev : 0, oG = isFinite(Number(P.orgGrow)) ? Number(P.orgGrow) || 0 : 0;
         const orgS = MON.map((_, k) => og > 0 && acvP > 0 && C.curveSum > 0 ? og * (1 + oG / 100) * C.curve[k] / C.curveSum / acvP : 0);
         const ldP = C.buys.map(v => v || 0), slP = MON.map((_, k) => (C.buysSales[k] || 0) + orgS[k]), tLp = sum(ldP), tSp2 = sum(slP);
-        const allP = MON.map((_, k) => C.total[k] + C.left[k] + C.lab.wagesP[k] + C.lab.incP[k]);
+        const allP = MON.map((_, k) => C.total[k] + Math.max(0, C.left[k] || 0) + C.lab.wagesP[k] + C.lab.incP[k]);
         const perP = (vals) => vals.map((v, k) => slP[k] > 0 ? v / slP[k] : null), one = (name, vals, f, total, o) => cgroup(name, null, null, [{ label: '', vals, f, total }], Object.assign({ blank: true }, o || {}));
         return [sect('What the spend buys', ''),
           ...one('Leads', ldP, int, tLp, { tip: 'Spend \u00f7 cost per lead, every per-lead line (the Cost per lead table)' }),

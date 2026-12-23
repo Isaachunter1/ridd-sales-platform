@@ -127,6 +127,10 @@ test('mkpCalc: cost per lead reads month by month', () => {
   const T = JSON.parse(JSON.stringify(base)); T.mix[j].cplm = Array(12).fill(null); T.mix[j].cplm[3] = 25; T.mix[j].cpl = 60;
   C = P.mkpCalc(T, null, L, null, LM); r = C.rows[j];
   assert.deepEqual([r.cplM[2], r.cplSrc[2], r.cplM[3], r.cplSrc[3], r.cplM[4], r.cplSrc[4]], [40, 'hist', 25, 'month', 60, 'year']);   // history beats the year box; the year fills months with no history
+  // A history month far from the year (under half / over twice) is ignored: the year fills it (Dec 23 2026).
+  { const LM2 = { [ch]: Array.from({ length: 12 }, (_, i) => i === 5 ? 1 : i === 6 ? 500 : i === 7 ? 31 : null) };
+    const C2 = P.mkpCalc(T, null, L, null, LM2), r2 = C2.rows[j];
+    assert.deepEqual([r2.cplM[5], r2.cplSrc[5], r2.cplM[6], r2.cplSrc[6], r2.cplM[7], r2.cplSrc[7]], [60, 'year', 60, 'year', 31, 'hist']); }
   const lead = C.rows.reduce((t, x) => t + (x.per === 'lead' ? x.leadsM[3] : 0), 0) + C.lsaLeadsM[3];
   assert.ok(Math.abs(C.buys[3] - lead) < 1e-6);
 });
