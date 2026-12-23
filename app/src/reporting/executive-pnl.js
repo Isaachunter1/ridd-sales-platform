@@ -20,7 +20,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 const PUTIS_LEASE_RE = /\blease\b|\blease liabilit|right[- ]of[- ]use|\brou\b/i;   // lease liabilities ≠ debt
 const PUTIS_MINOR_COLS = ['Tampa', 'Corporate'];   // collapsed on the P&L branch cards until opened
-const PUTIS_BRANCHES = ['Atlanta', 'Charleston', 'Destin', 'Detroit', 'Joplin', 'Little Rock', 'Myrtle Beach', 'Raleigh', 'Salt Lake', 'Virginia Beach', 'Tampa'];
+const PUTIS_BRANCHES = ['Atlanta', 'Charleston', 'Destin', 'Detroit', 'Fort Myers', 'Joplin', 'Little Rock', 'Myrtle Beach', 'Raleigh', 'Salt Lake', 'Virginia Beach', 'Tampa'];
 const PUTIS_GROUP = {
   'sales': 'revenue',
   'chemicals and job supplies': 'ms',
@@ -757,7 +757,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
     // Book at the END of the period (per Isaac, Nov 16 — asked why this and the Overview's Active ARR differ): this is
     // the book as of the last day of the month shown — sold by then, not cancelled by then — rebuilt from sold and
     // cancel dates; the Overview is the book TODAY, status Active and serviced only. Same rules, different day.
-    lineT('Recurring revenue (ARR)', (d, k) => fr(k).arr, { bold: true, tip: 'Annual recurring value of every recurring subscription on the books on the last day of ' + endLabel + ' — sold by then and not cancelled by then (any cancel reason removes it). The Overview’s Active ARR is the same book as of today, status Active and serviced only, so the two move apart by what was sold, serviced or cancelled since.' }),
+    lineT('Recurring revenue (ARR)', (d, k) => fr(k).arr, { bold: true, tip: 'Annual recurring value of every recurring subscription on the books on the last day of ' + endLabel + ' — initial service done by then and not cancelled by then, the Overview\u2019s Active ARR rule (any cancel reason removes it). The Overview\u2019s Active ARR is the same book as of today, so at the current month end the two should match within a few late-dated changes.' }),
     lineT('Active accounts', (d, k) => fr(k).active, { num: true, tip: 'Recurring subscriptions on the books on the last day of ' + endLabel + '. The Overview counts today’s.' }),
     lineT('ACV (ARR ÷ active accounts)', (d, k) => { const f = fr(k); return f.active ? f.arr / f.active : null; }),
     lineT('Revenue ÷ active account', (d, k) => { const f = fr(k); return f.active ? d.revenue / f.active : null; }, { tip: 'Booked revenue for the period ÷ accounts on the books at period end.' }),
@@ -825,7 +825,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
     // branch columns on every branch card, so Atlanta … RIDD line up from
     // Recurring Book to Margins to Unit Economics.
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '80vh' } }, el('table', { class: 'w-full text-xs frozen-table pnl-fit', style: { borderCollapse: 'collapse', tableLayout: 'fixed' } },   // fits the card (per Isaac, Nov 16): no min width, tight cells — see .pnl-fit
-      el('colgroup', {}, el('col', { style: { width: '200px' } }), ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
+      el('colgroup', {}, el('col', { style: { width: '250px' } })   /* 250px: the longest labels fit (per Isaac, Dec 23 2026: left column cut off) */, ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
       el('thead', {}, el('tr', {}, (() => { const h = th(_minor.length ? (state._putisShowMinor ? '▾ Hide ' : '▸ Show ') + _minor.join(' · ') : '', '', true);
           if (_minor.length) { h.classList.add('cursor-pointer', 'select-none'); h.style.color = 'var(--accent)'; h.title = (state._putisShowMinor ? 'Collapse ' : 'Expand ') + _minor.join(' and ') + ' (always included in RIDD)'; h.onclick = () => { state._putisShowMinor = !state._putisShowMinor; mountApp(); }; }
           return h; })(), ...cols.flatMap(c => {
@@ -866,12 +866,18 @@ function putisUnitMonthly() {
         if (/^\d{4}-\d{2}$/.test(cd)) { const x = ((out[cd] = out[cd] || {})[b] = (out[cd] || {})[b] || seed()); x.cancels++; x.lostArr += arv; x.cxlRows.push(r); }
       }
       if (F.isActive(r)) { const a = (active[b] = active[b] || { active: 0, arr: 0 }); a.active++; a.arr += arv; }
-      // Month-end book: +ARV from the sold month, -ARV from the month it was
-      // cancelled (any reason — the ARR is gone either way).
-      if (/^\d{4}-\d{2}$/.test(sd)) {
-        const dd = ((delta[sd] = delta[sd] || {})[b] = (delta[sd] || {})[b] || { arr: 0, n: 0 }); dd.arr += arv; dd.n++;
-        const cd = String(r.subscription_date_canceled || '').slice(0, 7);
-        if (/^\d{4}-\d{2}$/.test(cd) && cd >= sd) { const dc = ((delta[cd] = delta[cd] || {})[b] = (delta[cd] || {})[b] || { arr: 0, n: 0 }); dc.arr -= arv; dc.n--; }
+      // Month-end book, serviced only (per Isaac, Dec 23 2026: the Recurring Book's ARR follows the Overview's Active ARR rule):
+      // +ARV from the month the initial service was done, -ARV from the month it was cancelled (any reason — the ARR is gone
+      // either way). Sold but not yet serviced is not in the book. A sub that is no longer Active but carries no cancel date
+      // (frozen or lapsed with no date) is left out too, as the Overview leaves it out — there is no month to take it out in.
+      // Serviced = FieldRoutes' initial_service date is filled (it only fills once the initial is done) — the same test the
+      // Overview's Active ARR uses, so the current month end ties to it.
+      const sv = String(r.initial_service || '').slice(0, 7);
+      const cdB = String(r.subscription_date_canceled || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(sv) && (cdB || F.isActive(r))) {
+        const dd = ((delta[sv] = delta[sv] || {})[b] = (delta[sv] || {})[b] || { arr: 0, n: 0 }); dd.arr += arv; dd.n++;
+        if (/^\d{4}-\d{2}$/.test(cdB) && cdB >= sv) { const dc = ((delta[cdB] = delta[cdB] || {})[b] = (delta[cdB] || {})[b] || { arr: 0, n: 0 }); dc.arr -= arv; dc.n--; }
+        else if (/^\d{4}-\d{2}$/.test(cdB)) { dd.arr -= arv; dd.n--; }   // cancelled before the recorded service month: never in the book
       }
     }
     // Prefix-sum the deltas month by month → {ym: {branch: {arr, active}}}.
@@ -1281,7 +1287,10 @@ function reportingPutis() {
   const cardOpts = (section) => ({ section, headerExtra: cardHeader(), onlyCol: phone ? colSel : null, compact: phone });
   const anchor = wrap.children[1] || null;
   // (Margins card removed per Isaac, Dec 23 2026: the Metrics card's % view carries the same figures.)
-  for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, scBranches, cardOpts(part)), anchor);
+  // Book and unit-economics columns: offices with QuickBooks entries OR a FieldRoutes book (per Isaac, Dec 23 2026 — Fort Myers
+  // has customers before it has its own QuickBooks accounts; without this its ARR fell out of the RIDD column).
+  const _frBr = (() => { const U0 = putisUnitMonthly(), set = new Set(scBranches); for (const b in (U0.active || {})) set.add(b); return [...PUTIS_BRANCHES, 'Corporate'].filter(b => set.has(b)); })();
+  for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, _frBr, cardOpts(part)), anchor);
   // By office lists every office (any with QuickBooks entries this year; the full office list if none yet), not only those
   // booked in the month picked — an office with nothing booked yet shows $0.
   const _offBr = (() => { const b = putisBranchesWithData(M, scYear); return b.length ? b : PUTIS_BRANCHES.slice(); })();
