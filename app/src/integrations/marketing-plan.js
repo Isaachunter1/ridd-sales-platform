@@ -1477,8 +1477,7 @@ function mktgPlanView() {
         ...(canEdit ? [
           ...cgroup('Wages', null, null, [crvLine(wg, rv, { act: true })], { blank: true, tip: 'Spend tab wages' }),
           ...cgroup('Incentives', null, null, [crvLine(ic, rv, { act: true })], { blank: true, tip: 'Spend tab incentives' }),
-          ...cgroup('Total acquisition costs', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' }),
-          ...cgroup('CAC %', null, null, [A(all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), (v) => pct(v, 1), yRv > 0 ? yAll / yRv : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new revenue' })] : []),
+          ...cgroup('Total acquisition costs', null, null, [crvLine(all, rv, { act: true })], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' })] : []),
         // What the spend bought, in the same table (per Isaac, Dec 23 2026: "I like that table just consolidated down to one table").
         sect('What the spend bought', ''),
         ...cgroup('Leads', null, null, [A(ld, int, tL)], { blank: true, tip: 'Pest AI leads, every channel' }),
@@ -1488,7 +1487,10 @@ function mktgPlanView() {
         ...cgroup('Marketing CAC', null, null, [A(per(sp), usd, tS > 0 && tSp > 0 ? tSp / tS : null)], { blank: true, tip: 'Marketing spend \u00f7 new sales' }),
         ...(canEdit ? [
           ...cgroup('Wages per sale', null, null, [A(per(wg), usd, tS > 0 ? tW / tS : null)], { blank: true, tip: 'Wages \u00f7 new sales' }),
-          ...cgroup('CAC per sale', null, null, [A(per(all), usd, tS > 0 && yAll > 0 ? yAll / tS : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new sales (the card\u2019s cost per job)' })] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
+          ...cgroup('Incentives per sale', null, null, [A(per(ic), usd, tS > 0 ? ic.reduce((t, v) => t + (v || 0), 0) / tS : null)], { blank: true, tip: 'Incentives \u00f7 new sales' }),
+          ...cgroup('CAC $', null, null, [A(per(all), usd, tS > 0 && yAll > 0 ? yAll / tS : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new sales (the card\u2019s cost per job)' }),
+          // CAC % moved under the per-sale rows (per Isaac, Dec 23 2026).
+          ...cgroup('CAC %', null, null, [A(all.map((v, k) => v != null && rv[k] > 0 ? v / rv[k] : null), (v) => pct(v, 1), yRv > 0 ? yAll / yRv : null)], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 new revenue' })] : [])].filter(Boolean), [3, 1]), [260, 104], 1)));
     return curve;
   })() : null;
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
@@ -1527,8 +1529,7 @@ function mktgPlanView() {
           // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
           const _tot = cgroup('Total acquisition costs', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with the budget left to spend (shown under the variable costs table) counted in' });
           // (No heavy rule above Total spend: removed again per Isaac, Dec 21 2026.)
-          return [..._tot,
-            ...cgroup('CAC %', null, null, [{ label: '', vals: all.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), f: (v) => pct(v, 1), total: gy > 0 ? sum(all) / gy : null }], { strong: true, blank: true, tip: 'Total acquisition costs \u00f7 the new-revenue goal' })]; })()] : []),
+          return [..._tot]; })()] : []),
       // What the spend buys, in the same table and the same rows as Actuals (per Isaac, Dec 23 2026: "I like that table just
       // consolidated down to one table"). Leads = what the calendar's spend buys at each line's cost per lead; new sales =
       // those leads at each line's Lead → Serviced rate plus Organic (last 12 closed months, the growth typed, the curve).
@@ -1544,7 +1545,10 @@ function mktgPlanView() {
           ...one('ACV', MON.map(() => acvP || null), usd, acvP || null, { tip: 'The plan\u2019s contract value' }),
           ...one('Marketing CAC', perP(C.total), usd, tSp2 > 0 ? sum(C.total) / tSp2 : null, { tip: 'Allocated marketing spend \u00f7 new sales' }),
           ...(canEdit ? [...one('Wages per sale', perP(C.lab.wagesP), usd, tSp2 > 0 ? sum(C.lab.wagesP) / tSp2 : null, { tip: 'Wages \u00f7 new sales' }),
-            ...one('CAC per sale', perP(allP), usd, tSp2 > 0 ? sum(allP) / tSp2 : null, { strong: true, tip: 'Total acquisition costs \u00f7 new sales' })] : [])]; })()].filter(Boolean), [3, 1]), [260, 104], 1)));
+            ...one('Incentives per sale', perP(C.lab.incP), usd, tSp2 > 0 ? sum(C.lab.incP) / tSp2 : null, { tip: 'Incentives \u00f7 new sales' }),
+            ...one('CAC $', perP(allP), usd, tSp2 > 0 ? sum(allP) / tSp2 : null, { strong: true, tip: 'Total acquisition costs \u00f7 new sales' }),
+            // CAC % moved under the per-sale rows (per Isaac, Dec 23 2026).
+            ...one('CAC %', allP.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), (v) => pct(v, 1), sum(C.goal) > 0 ? sum(allP) / sum(C.goal) : null, { strong: true, tip: 'Total acquisition costs \u00f7 the new-revenue goal' })] : [])]; })()].filter(Boolean), [3, 1]), [260, 104], 1)));
 
   // 3 · What the spend buys
   const _aS = Ds.map(D => D ? (D.s || 0) : null), _aL = Ds.map(D => D ? (D.leads || 0) : null), _aSp = actOf([agencyCh, ...paidKeys], false);
