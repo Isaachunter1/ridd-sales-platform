@@ -20,7 +20,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 const PUTIS_LEASE_RE = /\blease\b|\blease liabilit|right[- ]of[- ]use|\brou\b/i;   // lease liabilities ≠ debt
 const PUTIS_MINOR_COLS = ['Tampa', 'Corporate'];   // collapsed on the P&L branch cards until opened
-const PUTIS_BRANCHES = ['Atlanta', 'Charleston', 'Destin', 'Detroit', 'Joplin', 'Little Rock', 'Myrtle Beach', 'Raleigh', 'Salt Lake', 'Virginia Beach', 'Tampa'];
+const PUTIS_BRANCHES = ['Atlanta', 'Charleston', 'Destin', 'Detroit', 'Fort Myers', 'Joplin', 'Little Rock', 'Myrtle Beach', 'Raleigh', 'Salt Lake', 'Virginia Beach', 'Tampa'];
 const PUTIS_GROUP = {
   'sales': 'revenue',
   'chemicals and job supplies': 'ms',
@@ -825,7 +825,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
     // branch columns on every branch card, so Atlanta … RIDD line up from
     // Recurring Book to Margins to Unit Economics.
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '80vh' } }, el('table', { class: 'w-full text-xs frozen-table pnl-fit', style: { borderCollapse: 'collapse', tableLayout: 'fixed' } },   // fits the card (per Isaac, Nov 16): no min width, tight cells — see .pnl-fit
-      el('colgroup', {}, el('col', { style: { width: '200px' } }), ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
+      el('colgroup', {}, el('col', { style: { width: '250px' } })   /* 250px: the longest labels fit (per Isaac, Dec 23 2026: left column cut off) */, ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
       el('thead', {}, el('tr', {}, (() => { const h = th(_minor.length ? (state._putisShowMinor ? '▾ Hide ' : '▸ Show ') + _minor.join(' · ') : '', '', true);
           if (_minor.length) { h.classList.add('cursor-pointer', 'select-none'); h.style.color = 'var(--accent)'; h.title = (state._putisShowMinor ? 'Collapse ' : 'Expand ') + _minor.join(' and ') + ' (always included in RIDD)'; h.onclick = () => { state._putisShowMinor = !state._putisShowMinor; mountApp(); }; }
           return h; })(), ...cols.flatMap(c => {
@@ -1281,7 +1281,10 @@ function reportingPutis() {
   const cardOpts = (section) => ({ section, headerExtra: cardHeader(), onlyCol: phone ? colSel : null, compact: phone });
   const anchor = wrap.children[1] || null;
   // (Margins card removed per Isaac, Dec 23 2026: the Metrics card's % view carries the same figures.)
-  for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, scBranches, cardOpts(part)), anchor);
+  // Book and unit-economics columns: offices with QuickBooks entries OR a FieldRoutes book (per Isaac, Dec 23 2026 — Fort Myers
+  // has customers before it has its own QuickBooks accounts; without this its ARR fell out of the RIDD column).
+  const _frBr = (() => { const U0 = putisUnitMonthly(), set = new Set(scBranches); for (const b in (U0.active || {})) set.add(b); return [...PUTIS_BRANCHES, 'Corporate'].filter(b => set.has(b)); })();
+  for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, _frBr, cardOpts(part)), anchor);
   // By office lists every office (any with QuickBooks entries this year; the full office list if none yet), not only those
   // booked in the month picked — an office with nothing booked yet shows $0.
   const _offBr = (() => { const b = putisBranchesWithData(M, scYear); return b.length ? b : PUTIS_BRANCHES.slice(); })();

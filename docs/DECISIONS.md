@@ -5341,3 +5341,8 @@ Per Isaac: "right justify the by month and by office and the $ and % toggles to 
 
 ## 2026-12-23 — P&L Metrics: By office shows every office for the current month; All months dropdown dropped
 Per Isaac: "the by office view should show all the offices for the current month" and "you can drop the all months dropdown in the metrics table." The Year / Month pickers always offer and default to the current month ("December · open"), even before QuickBooks has entries booked to it. By office lists every office with QuickBooks entries in the year (the full office list if none yet), not only offices booked in the picked month; an office with nothing booked shows $0. The Metrics card's All months / single-month dropdown is gone: desktop shows the 12 months; a phone shows the month picked at the top.
+
+## 2026-12-23 — P&L tab: label column widened; Fort Myers as its own office
+Per Isaac ("under unit economics youll see the left column is cut off, same on recurring book with ACV"): the label column of the office-column cards is 250px (was 200px) so "CAC (selling cost ÷ new account)" and "ACV (ARR ÷ active accounts)" fit.
+Fort Myers added to the P&L office list. Before, its FieldRoutes book and any QuickBooks lines fell into the hidden Corporate column. Recurring Book and Unit Economics now list every office with a FieldRoutes book even before it has QuickBooks accounts, so its ARR stays in the RIDD column.
+Open for Isaac (no change made): the Recurring Book counts every recurring sub sold and not cancelled by month end, serviced or not; Overview Active ARR counts status Active, no cancel date, initial serviced. That is the gap between the two ARR figures. See the Dec 23 audit notes in chat.
