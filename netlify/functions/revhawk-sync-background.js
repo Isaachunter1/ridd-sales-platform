@@ -1567,8 +1567,8 @@ exports.handler = async (event) => {
       let _apptCol = true; const _apptNow = new Map();
       // Add-on sales (sale_kind 'upsell') get their OWN initial from the add-ons sync — the plan's snapshot
       // dates (its original initial, serviced date) are not theirs (per Isaac, Oct 15 — #143268's Mole read ⚠ 4/7/26).
-      const _upsellIds = new Set();
-      try { const { data: uk } = await selectAll(() => supabase.from('sales').select('id').eq('sale_kind', 'upsell').gte('sold_date', since)); (uk || []).forEach(x => _upsellIds.add(x.id)); } catch (e) { /* none */ }
+      const _upsellIds = new Set(), _upsellOffice = new Map();
+      try { const { data: uk } = await selectAll(() => supabase.from('sales').select('id, queue_type, parent_subscription_id').eq('sale_kind', 'upsell').gte('sold_date', since)); (uk || []).forEach(x => { _upsellIds.add(x.id); if (x.queue_type === 'office' && x.parent_subscription_id) _upsellOffice.set(x.id, String(x.parent_subscription_id)); }); } catch (e) { /* none */ }
       try {
         const { data: ap, error: apErr } = await selectAll(() => supabase.from('sales').select('id, crm_initial_appt_at').gte('sold_date', since));
         if (apErr) { _apptCol = false; console.warn('[revhawk-sync] crm_initial_appt_at missing — run migrations/20260921_sales_initial_appt.sql for the Service date column'); }
@@ -1671,6 +1671,12 @@ exports.handler = async (event) => {
             // match = verified; within $1 = near_match (amber — auditor
             // eyeballs the cents); beyond that = revenue_mismatch.
             status = bestDiff === 0 ? 'verified' : bestDiff <= 1 ? 'near_match' : 'revenue_mismatch';
+            // An Office Staff add-on upsell (per Isaac, Dec 23 2026 — Sean's Interior Flea on #186047 read "revenue mismatch"
+            // against the whole plan's $1,785): its value is the add-on line, not the plan's contract value. When the plan
+            // it went on is on the customer, it stays verified at its own value; the plan is still read for the lifecycle
+            // fields below. Technician and Sales Rep add-on rows are left exactly as they were (their pay is not ours to change).
+            const _upPar = _upsellOffice.get(s.id);
+            if (_upPar) { const par = subs.find(r => String(r.subscription_id || '') === _upPar); if (par) { best = par; status = 'verified'; cv = rev; subName = par.subscription || subName; } }
             // Lifecycle from the warehouse: serviced yet? paid / current?
             lc.serviced_at = best.initial_serviced_date ? String(best.initial_serviced_date).slice(0, 10) : null;
             // Renewal: serviced = a service completed on the plan on/after the save (per Isaac, Oct 15).

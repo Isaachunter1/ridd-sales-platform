@@ -78,6 +78,13 @@ function tvSaleOfficeFallback(s) {
   const t = (o) => { if (!o) return ''; const hit = (state.offices || []).find(x => String(x.name || '').trim().toUpperCase() === o.toUpperCase()); return hit ? hit.name : (typeof _mktgTC === 'function' ? _mktgTC(o) : o); };
   return t((s.crm_subscription_id != null && M.bySub.get(String(s.crm_subscription_id))) || (s.customer_number != null && M.byCust.get(String(s.customer_number).replace(/\D/g, ''))) || '');
 }
+// A FieldRoutes seller name for the board: "Last, First" flipped; PestBooker ("Booker, Pest") reads PestBooker (per Isaac,
+// Dec 23 2026: "you can label it as pestbooker on the tv").
+function tvSellerLabel(n) {
+  const t = String(n || '').trim(); if (!t) return 'Rep';
+  if (/\bpest\b/i.test(t) && /\bbooker\b/i.test(t)) return 'PestBooker';
+  return typeof flipLastFirst === 'function' ? flipLastFirst(t) : t;
+}
 function openTvBoard() {
   // Desktop only (per Isaac): the board is a wall display, never a phone view.
   try { if (window.matchMedia('(max-width: 900px)').matches) { if (typeof toast === 'function') toast('TV Display is desktop-only \u2014 open it on a computer.', 'info'); return; } } catch (e) { /* noop */ }
@@ -261,6 +268,9 @@ function openTvBoard() {
       if (merged !== keep) state._indicatorRawSales = merged;
       try { pool = (typeof dashboardSales === 'function' ? dashboardSales() : (state.allSales || [])) || []; }
       finally { if (merged !== keep && state._indicatorRawSales === merged) state._indicatorRawSales = keep; } }
+    // An app-logged sale with no app account on it (an add-on credited in FieldRoutes to a login nobody in the app holds,
+    // e.g. PestBooker, the customer portal): named by its FieldRoutes seller (per Isaac, Dec 23 2026), not "Rep".
+    pool = pool.map(s => (!s.rep_id && !s._crmRep && s.crm_seller_name) ? Object.assign({}, s, { _crmRep: String(s.crm_seller_name) }) : s);
     // Only subscriptions with an initial appointment ON THE BOOKS (per Isaac,
     // Sep 22): crm_initial_status Pending or Completed, as the sync stamps it.
     // 'None' / cancelled initials stay off the board until FieldRoutes has an
@@ -380,7 +390,7 @@ function openTvBoard() {
     const profOf = (a) => (state.allProfiles || []).find(p => p.id === a.id) || (state.profile && state.profile.id === a.id ? state.profile : null);
     const reps = [...agg.values()].map(a => {
       const p = profOf(a);
-      const name = p ? (p.full_name || p.email || 'Rep') : (typeof flipLastFirst === 'function' ? flipLastFirst(a.crm) : a.crm);
+      const name = p ? (p.full_name || p.email || 'Rep') : tvSellerLabel(a.crm);
       const initials = p && p.initials ? p.initials : String(name).split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
       return { ...a, name, initials, avatar: p ? p.avatar_url : '' };
     }).sort((x, y) => y.revenue - x.revenue);
@@ -563,7 +573,7 @@ function openTvBoard() {
     const inFs = !!document.fullscreenElement;
     const leader = d.reps[0];
     const repNameOf = (s) => { const r = d.reps.find(x => x.key === (s.rep_id || ('crm:' + s._crmRep))); if (r) return r.name; const p = s.rep_id ? (state.allProfiles || []).find(x => x.id === s.rep_id) : null;   // the leaderboard list follows the revenue view, so a rep may not be on it
-      return (p && (p.full_name || p.email)) || (s._crmRep ? (typeof flipLastFirst === 'function' ? flipLastFirst(s._crmRep) : s._crmRep) : 'Rep'); };
+      return (p && (p.full_name || p.email)) || (s._crmRep ? tvSellerLabel(s._crmRep) : 'Rep'); };
     const maxRev = leader ? leader.revenue : 0;
     const goalPct = d.goal > 0 ? Math.min(1, d.revenue / d.goal) : null;
 
@@ -751,7 +761,7 @@ function openTvBoard() {
               // NAME | #id | service | term | source; second line: the time under the name, the add-ons under the service (per Isaac, Oct 14).
               const big = { fontFamily: VOICE, fontWeight: 600, fontSize: 'clamp(12px, .95cqw, 15px)', color: T.ink };
               return el('div', { style: { display: 'grid', gridTemplateColumns: 'auto auto auto auto max-content auto max-content auto minmax(0, 1fr)', alignItems: 'baseline', minWidth: '0', overflow: 'hidden' } },
-                cell('1', 1, el('span', { style: { fontFamily: HEAD, fontSize: 'clamp(17px, 1.35cqw, 22px)', letterSpacing: '.02em', textTransform: 'uppercase' } }, (r ? r.name : (s._crmRep || 'Rep'))), { minWidth: 'max-content' }),
+                cell('1', 1, el('span', { style: { fontFamily: HEAD, fontSize: 'clamp(17px, 1.35cqw, 22px)', letterSpacing: '.02em', textTransform: 'uppercase' } }, (r ? r.name : (s._crmRep ? tvSellerLabel(s._crmRep) : 'Rep'))), { minWidth: 'max-content' }),
                 cell('2', 1, s.customer_number ? sep() : null),
                 cell('3', 1, s.customer_number ? el('span', { style: { fontFamily: MONO, fontSize: 'clamp(11px, .85cqw, 13px)', color: T.dim, letterSpacing: '.06em' }, title: 'Customer ID' }, '#' + s.customer_number) : null, { minWidth: 'max-content' }),
                 cell('4', 1, sep()),

@@ -606,7 +606,7 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
         return c;
       }),
       (() => { const v = sumTtm ? (row.point ? ytdVal(row) : (ttm.months ? ttm[row.id] : null)) : ytdVal(row); return td(fmtRow(row, v), { bold: true, title: row.point ? 'Latest closed month with a value' : '', style: Object.assign({ background: 'var(--card-2)' }, row.signed && v != null ? { color: v < 0 ? '#DC2626' : '#5F6C5B' } : {}) }); })()))));
-  return el('div', { class: 'card overflow-hidden' },
+  return el('div', Object.assign({ class: 'card overflow-hidden' }, opts.arrangeId ? { 'data-arrange-id': opts.arrangeId } : {}),
     el('div', { class: 'px-5 py-3 border-b flex items-center gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, title), subtitle ? el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, subtitle) : null),
       // Toggles right-justified, after the other filters (per Isaac, Dec 23 2026).
@@ -815,7 +815,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
   while (shownDefs.length && shownDefs[0] && shownDefs[0]._section != null) shownDefs.shift();
   const shown = shownDefs.map(r => r && r._section != null ? renderSection(r) : renderLine(r._label, r.f, r.o));
   const periodLabel = isYtd ? year + ' YTD (' + yms.length + ' month' + (yms.length === 1 ? '' : 's') + ' booked)' : new Date(ym + '-15T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  return el('div', { class: 'card overflow-hidden' },
+  return el('div', Object.assign({ class: 'card overflow-hidden' }, opts.arrangeId ? { 'data-arrange-id': opts.arrangeId } : {}),
     el('div', { class: 'px-5 py-3 border-b flex items-center justify-between gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' },
         el('h3', { class: 'card-h' + (opts.compact ? ' truncate' : '') }, (opts.title || ({ book: 'Recurring Book', margins: 'Margins', unit: 'Unit Economics' })[part] || 'P&L Indicators') + (opts.compact ? '' : ' · ' + periodLabel) + (part === 'book' && !opts.compact ? ' · as of ' + endLabel + ' month end' : '')),
@@ -1274,7 +1274,7 @@ function reportingPutis() {
   const _metricsSlot = el('div', {});
   wrap.append(_metricsSlot);
   if (view === 'compare') wrap.append(putisComparativeCard(M, cmpYm, scopeSet, 'P&L Metrics', trendHeader(), scopeOpts));
-  else if (mView === 'month') _metricsSlot.replaceWith(putisTrendCard(M, year, scopeSet, 'Metrics', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM() }));
+  else if (mView === 'month') _metricsSlot.replaceWith(putisTrendCard(M, year, scopeSet, 'Profit & Loss', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM(), arrangeId: 'h:metrics' }));
 
   // ── 2. P&L Indicators (year dropdown + range dropdown: YTD or a single month) ──
   const scKey = scRange === 'ytd' ? scYear + '-YTD' : scRange;
@@ -1290,11 +1290,15 @@ function reportingPutis() {
   // Book and unit-economics columns: offices with QuickBooks entries OR a FieldRoutes book (per Isaac, Dec 23 2026 — Fort Myers
   // has customers before it has its own QuickBooks accounts; without this its ARR fell out of the RIDD column).
   const _frBr = (() => { const U0 = putisUnitMonthly(), set = new Set(scBranches); for (const b in (U0.active || {})) set.add(b); return [...PUTIS_BRANCHES, 'Corporate'].filter(b => set.has(b)); })();
-  for (const part of ['book', 'unit']) wrap.insertBefore(putisIndicatorsCard(M, scKey, _frBr, cardOpts(part)), anchor);
+  // Each card keeps one layout name whatever the toggles or the month picked (per Isaac, Dec 23 2026: saved positions must hold
+  // "no matter what happens with the toggles"). The names drop the month, which used to be part of the title and so of the name.
+  // Recurring Book and Unit Economics moved to the Overview's Active ARR by branch table, Unit economics view (per Isaac,
+  // Dec 23 2026: "add whatever metrics we dont have there to that overview table and get rid of it on the P&L"). Kept here, off.
+  for (const part of []) wrap.insertBefore(putisIndicatorsCard(M, scKey, _frBr, Object.assign(cardOpts(part), { arrangeId: part === 'book' ? 'h:recurring book' : 'h:unit economics' })), anchor);
   // By office lists every office (any with QuickBooks entries this year; the full office list if none yet), not only those
   // booked in the month picked — an office with nothing booked yet shows $0.
   const _offBr = (() => { const b = putisBranchesWithData(M, scYear); return b.length ? b : PUTIS_BRANCHES.slice(); })();
-  if (view !== 'compare' && mView === 'office') _metricsSlot.replaceWith(putisIndicatorsCard(M, scKey, _offBr, Object.assign(cardOpts('pnl'), { title: 'Metrics', viewSeg: viewSegM(), allPct: state._putisUnit === 'pct' })));
+  if (view !== 'compare' && mView === 'office') _metricsSlot.replaceWith(putisIndicatorsCard(M, scKey, _offBr, Object.assign(cardOpts('pnl'), { title: 'Profit & Loss', arrangeId: 'h:metrics', viewSeg: viewSegM(), allPct: state._putisUnit === 'pct' })));
   // Data-advantage cards (per Isaac): source unit economics + add-on performance.
   // (Source economics + Add-on performance cards removed from the P&L tab, per Isaac Sep 30.)
 
