@@ -166,7 +166,9 @@ exports.handler = async (event) => {
     };
     for (const x of Object.values(subs)) {
       const rt = x.recurringTicket;
-      if (rt && typeof rt === 'object') take({ ...rt, subscriptionID: rt.subscriptionID || x.subscriptionID, customerID: rt.customerID || x.customerID });
+      // The embedded recurring ticket can come without its officeID; the plan always has one (per Isaac, Dec 23 2026 — Sean's
+      // Interior Flea upsell on #186047 was logged with no office, so it fell out of the By office views).
+      if (rt && typeof rt === 'object') take({ ...rt, subscriptionID: rt.subscriptionID || x.subscriptionID, customerID: rt.customerID || x.customerID, officeID: rt.officeID || x.officeID });
       else if (rt && String(rt) !== '0') needGet.push(String(rt));
     }
     for (const part of chunk(needGet, ID_BATCH)) { const got = await fr('ticket/get', { ticketIDs: part.map(Number) }); listOf(got, 'tickets').forEach(take); }
@@ -405,6 +407,11 @@ exports.handler = async (event) => {
         if (error) console.warn('[fr-addons] update failed', ex.id, error.message); else log.updated++;
         // Assigned AFTER it was first seen (it sat on N/A): it has no sale row yet and did not fold into an unpaid
         // base sale above → give the credited rep their upsell row now, so it becomes payable.
+        // Its upsell row has no office (logged before the plan's office was read): fill it in — Office Staff rows, unpaid only.
+        if (!error && ex.sale_id && officeByFr.get(String(a.office_fr_id))) {
+          const { error: oe } = await supabase.from('sales').update({ office_id: officeByFr.get(String(a.office_fr_id)) }).eq('id', ex.sale_id).eq('add_on_id', ex.id).eq('queue_type', 'office').is('office_id', null).is('payroll_processed_at', null);
+          if (oe) console.warn('[fr-addons] office fill failed', ex.id, oe.message);
+        }
         if (!error && prof && !ex.sale_id && row.sale_id == null && !isCarried(a)) { log.lateAssigned = (log.lateAssigned || 0) + 1; await makeUpsell(ex.id, a, row, prof); }
         // Its upsell row was logged with NO rep (the employee could not be matched then) and the employee matches now:
         // put the rep on that row. Only a row that still has no rep and has not been paid (Dec 10 2026).
