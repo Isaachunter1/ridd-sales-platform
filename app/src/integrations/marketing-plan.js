@@ -1198,7 +1198,8 @@ function mktgPlanView() {
     if (_tg) c0.prepend(_tg);
     if (canEdit && !actMode) {
       c0.prepend(el('span', { class: 'inline-flex flex-col', 'data-mkp-arrows': '1', style: { marginRight: '6px', verticalAlign: 'middle' } }, _arrow(i, -1, i === 0), _arrow(i, 1, i === _ordered.length - 1)));
-      const lft = _leftAfter[i]; c0.append(el('div', { 'data-mkp-leftafter': '1', class: 'text-[10px] tabular-nums', title: 'What is left of the media pool for the year after this line and every line above it',
+      // (The "left after" line under each channel was taken off again per Isaac, Dec 23 2026.)
+      const lft = _leftAfter[i]; if (false) c0.append(el('div', { 'data-mkp-leftafter': '1', class: 'text-[10px] tabular-nums', title: 'What is left of the media pool for the year after this line and every line above it',
         style: { marginLeft: '30px', marginTop: '1px', color: lft < -0.5 ? '#DC2626' : 'var(--text-muted)', fontWeight: lft < -0.5 ? '700' : '400' } }, lft < -0.5 ? usd(-lft) + ' over the pool' : usd(lft) + ' left after'));
     }
     return _tg && OPENC[_ck] === true ? [...x.rows, ...offRowsFor(_ck, _nm, _mm, _keys)] : x.rows; });
