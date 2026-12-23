@@ -50,6 +50,7 @@ const OFFICE_NAMES = {
   '13': 'Atlanta', '15': 'Virginia Beach', '16': 'Raleigh', '18': 'Detroit',
   '19': 'Joplin',   // opened Jul 2026 — appeared in the warehouse 2026-07-08
   '20': 'Little Rock', // added to RevHawk replication 2026-07-30 (per Isaac)
+  '21': 'Fort Myers',  // added to the RevHawk integration 2026-12-22 (per Isaac); in the baseline so it reaches the app's offices list on the next sync, before any of its data lands
 };
 async function discoverOffices(token) {
   try {

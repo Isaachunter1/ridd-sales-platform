@@ -5306,3 +5306,6 @@ Per Isaac: "google local services yearly amount is fixed and it shouldnt be it s
 
 ## 2026-12-22 — Cost per lead: 2026 month-by-month history outranks the year box
 Per Isaac: "for the cost per lead table, lets use 2026 data for the channels where we can where we can use the month over month cost per lead information instead of the yearly column". A month's cost per lead now reads: typed month > that calendar month's actual (QuickBooks spend ÷ Pest AI leads; for 2027 the window is Jan–Nov 2026 plus Dec 2025, the last closed December) > the year box > the window average. Before, a typed year box overrode the history months. Year boxes already typed stay saved and now fill only the months without history.
+
+## 2026-12-22 — Fort Myers (FieldRoutes office 21) in the office baseline
+Per Isaac: he added Fort Myers to the RevHawk integration and wants to allocate Media Plan budget to it. RevHawk has no Fort Myers rows yet (it replicates nightly), and the app's `offices` list only grows when a sync sees an office. Office 21 = Fort Myers is now in the sync's OFFICE_NAMES baseline (and the two server copies), so the next RevHawk sync after deploy (every 5 minutes) inserts it into `offices`, and the Media calendar offers it as a market right away. Its customers and revenue follow once RevHawk replicates the office.
