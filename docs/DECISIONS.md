@@ -5387,3 +5387,6 @@ Per Isaac: "where it shows the 38 m in the top right, put the book, growth, econ
 
 ## 2026-12-23 — Overview branch table: Sales view folded into Book
 Per Isaac: "get rid of the sales tab and just put it under book". Book now ends with Office / Tech / D2D sales · YTD (the "· YTD" kept on those rows since the rest of Book is today's book). Views: Book · Growth · Economics. A device that last picked Sales opens on Book.
+
+## 2026-12-23 — Overview branch table: period line above the table removed
+Per Isaac ("get rid of the book today description here"). Each view's period (Book: today's serviced book, sales YTD; Growth: last 12 months; Economics: last 12 closed months) is now the hover text on its tab; the sales rows keep "· YTD".

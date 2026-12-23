@@ -1062,7 +1062,7 @@ function reportingOverview() {
     const VC = COLS.filter(c => V[2].includes(c.k)).map(c => Object.assign({}, c, { t: LBL[c.k] || c.t }));
     const _arrMax = Math.max(1, ...rows.map(r => Number(r.arr) || 0));
     const vSeg = el('div', { class: 'inline-flex border overflow-hidden', 'data-br-view': '1', style: { borderColor: 'var(--border-2)' } },
-      ...VIEWS.map(([k, l]) => el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: k === vSel ? { background: 'var(--text)', color: 'var(--card)' } : { color: 'var(--text-muted)' },
+      ...VIEWS.map(([k, l, , d]) => el('button', { type: 'button', title: l + ' \u00b7 ' + d, class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: k === vSel ? { background: 'var(--text)', color: 'var(--card)' } : { color: 'var(--text-muted)' },
         onclick: () => { state._brView2 = k; try { localStorage.setItem(_vKey, k); } catch (e) { /* this session only */ } mountApp(); } }, l)));
     const tile = (label, big, sub2, color) => el('div', { class: 'border px-3 py-2', style: { borderColor: 'var(--border)', minWidth: '0' } },
       el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
@@ -1079,7 +1079,8 @@ function reportingOverview() {
         : tile('New accounts \u00b7 12 mo', TOT.newSubs == null ? '\u2014' : fmt.int(TOT.newSubs), 'renewals out'),
       tile('Sales \u00b7 YTD', fmt.int(_salesT), 'office ' + fmt.int(TOT.office || 0) + ' \u00b7 tech ' + fmt.int(TOT.tech || 0) + ' \u00b7 D2D ' + fmt.int(TOT.d2d || 0)));
     // The view toggle rides in the card's title row, where the ARR total was (per Isaac, Dec 23 2026); the view's period stays here.
-    const viewBar = el('div', { class: 'flex items-center justify-end gap-3 flex-wrap', style: { marginTop: '14px' } }, el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, V[1] + ' \u00b7 ' + V[3]));
+    // (The view's period line above the table was dropped per Isaac, Dec 23 2026; it is the tab's hover text instead.)
+    const viewBar = el('div', { style: { height: '12px' } });
     const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (c.k !== 'arr' || v == null) return txt;
       return el('div', {}, el('div', { style: { height: '3px', background: 'var(--card-2)', marginBottom: '3px' } }, el('div', { style: { height: '100%', width: Math.round(v / _arrMax * 100) + '%', background: 'var(--accent)' } })), txt); };
     const _out = el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
