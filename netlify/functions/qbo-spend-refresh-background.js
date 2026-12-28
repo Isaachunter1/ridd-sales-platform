@@ -199,12 +199,16 @@ exports.handler = async (event) => {
   const store = await blobStore();
   if (!store) { console.error('[qbo-refresh] cache store unavailable (SUPABASE_SERVICE_ROLE_KEY?)'); return { statusCode: 500, body: 'no blobs' }; }
   const startYear = new Date().getFullYear() - 1;
+  // The P&L ledger and the balance sheet go back to 2024 (per Isaac, Dec 28 2026: "can you not go further back into 2024? im
+  // fine if you go back further our controller has fixed the books") for the P&L's By year view. QBO_LEDGER_FROM (Netlify env)
+  // moves it; never later than last year. The marketing line detail (one Windsor call per month) stays at last year onward.
+  const ledgerYear = Math.min(startYear, Math.max(2015, parseInt(process.env.QBO_LEDGER_FROM || '2024', 10) || 2024));
   const started = Date.now();
   try {
     await store.set('spend_refreshing', { at: new Date().toISOString() });
-    const data = await pullWindsor(startYear);
+    const data = await pullWindsor(ledgerYear);
     const ledger = data.ledger; delete data.ledger;
-    try { ledger.balance = await pullBalanceSheet(startYear); console.log('[qbo-refresh] balance sheet months:', Object.keys(ledger.balance).length); }
+    try { ledger.balance = await pullBalanceSheet(ledgerYear); console.log('[qbo-refresh] balance sheet months:', Object.keys(ledger.balance).length); }
     catch (be) { console.warn('[qbo-refresh] balance sheet pull failed (non-fatal):', be && be.message); }
     try { ledger.debt = await pullDebtAccounts(); console.log('[qbo-refresh] long-term liability accounts:', Object.keys(ledger.debt.accounts).length); }
     catch (de) { console.warn('[qbo-refresh] debt accounts pull failed (non-fatal):', de && de.message); }
