@@ -114,6 +114,48 @@ function putisClassify(fullName) {
   const branch = parts.length > 1 ? putisBranchOf(leaf) : 'Corporate';
   return { cat, branch, top: parts[0], leaf };
 }
+// ── What a P&L line is made of (per Isaac, Dec 28 2026: "can you add the sub tabs that include whats inside of that? ... the
+// selling expenses, i want to see what we added inside of that to fact check if we are putting the right line items in
+// there"). A line opens into the QuickBooks accounts that roll into it, summed over the same months and offices as the
+// line. An office account ("…:Atlanta Commissions") is grouped with its other offices' copies ("…: Commissions · by office");
+// hover a sub-line for the exact accounts. Lines that are arithmetic on other lines (gross profit, EBITDA) do not open.
+const _PCOGS = ['ms', 'auto', 'techWages', 'merchant'], _PSELL = ['commissions', 'marketing', 'incentives'], _POPEX = ['commissions', 'marketing', 'incentives', 'housing', 'ga'];
+const PUTIS_LINE_CATS = { revenue: ['revenue'], ms: ['ms'], msPct: ['ms'], auto: ['auto'], autoPct: ['auto'], techWages: ['techWages'], techPct: ['techWages'], merchant: ['merchant'], merchantPct: ['merchant'],
+  cogs: _PCOGS, cogsPct: _PCOGS, marketing: ['marketing'], marketingPct: ['marketing'], selling: _PSELL, sellingPct: _PSELL, ga: ['ga'], gaPct: ['ga'], opex: _POPEX, opexPct: _POPEX, interest: ['interest'] };
+const PUTIS_LABEL_CATS = { 'Total income': ['revenue'], 'Chemicals & job supplies': ['ms'], 'Auto & fuel': ['auto'], 'Technician labor wages': ['techWages'], 'Merchant fees': ['merchant'], 'Cost of goods sold': _PCOGS,
+  'Advertising & marketing': ['marketing'], 'Sales commissions': ['commissions'], 'Incentive costs': ['incentives'], 'Housing': ['housing'], 'Total expenses': _POPEX, 'Interest paid': ['interest'], 'Other G&A': ['ga:other'] };
+function _putisAcctIdx() {
+  const L = state.reportingLedger && state.reportingLedger.months; if (!L) return null;
+  const at = state.reportingLedger.pulledAt, m = _putisAcctIdx._m; if (m && m.at === at && m.L === L) return m.idx;
+  const idx = {};
+  for (const ym in L) { const a = []; for (const acct in L[ym]) { const c = putisClassify(acct); const amt = Number(L[ym][acct]) || 0; if (c && amt) a.push([acct, c, amt]); } idx[ym] = a; }
+  _putisAcctIdx._m = { at, L, idx }; return idx;
+}
+function _putisAcctKey(full, c) {
+  const parts = String(full).split(':').map(x => x.trim()); if (c.branch === 'Corporate' || parts.length < 2) return parts.join(' : ');
+  const leaf = parts.pop(), esc = String(c.branch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const l = leaf.replace(new RegExp('\\b' + esc + '\\b', 'i'), '').replace(/\s{2,}/g, ' ').trim();
+  return l && l !== leaf ? parts.concat([l]).join(' : ') + ' \u00b7 by office' : parts.concat([leaf]).join(' : ');
+}
+// cats: the line's categories ('ga:<top>' = one G&A group, 'ga:other' = G&A groups outside PUTIS_GA_LINES).
+// → [{ key, accts: [full names], total, by: { ym: $ } }], biggest first.
+function putisAcctBreak(yms, branches, cats) {
+  const idx = _putisAcctIdx(); if (!idx || !cats) return [];
+  const B = new Set(branches), ok = (c) => cats.some(k => k === c.cat || (k === 'ga:other' && c.cat === 'ga' && !PUTIS_GA_LINES.includes(c.top)) || (k.indexOf('ga:') === 0 && k !== 'ga:other' && c.cat === 'ga' && c.top === k.slice(3)));
+  const G = new Map();
+  for (const ym of yms) for (const [full, c, amt] of (idx[ym] || [])) { if (!B.has(c.branch) || !ok(c)) continue;
+    const k = _putisAcctKey(full, c); const g = G.get(k) || G.set(k, { key: k, accts: new Set(), total: 0, by: {} }).get(k);
+    g.accts.add(full); g.total += amt; g.by[ym] = (g.by[ym] || 0) + amt; }
+  return [...G.values()].map(g => Object.assign(g, { accts: [...g.accts].sort() })).filter(g => Math.abs(g.total) >= 0.5).sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
+}
+function _putisOpenSet() { return state._putisOpenRows instanceof Set ? state._putisOpenRows : (state._putisOpenRows = new Set()); }
+function _putisCaret(key) { const on = _putisOpenSet().has(key); return el('span', { style: { display: 'inline-block', width: '10px', fontSize: '8px', color: 'var(--accent)', marginRight: '3px' } }, on ? '\u25BE' : '\u25B8'); }
+function _putisToggle(key) { const S = _putisOpenSet(); if (S.has(key)) S.delete(key); else S.add(key); mountApp(); }
+// One sub-line's cell: dollars, or ÷ that column's revenue when the line is shown as a %.
+function _putisSubCell(amt, rev, asPct, extraStyle) {
+  const txt = amt == null || !isFinite(amt) || Math.abs(amt) < 0.005 ? '\u2014' : asPct ? (rev > 0 ? _putisPct1(amt / rev) : '\u2014') : _putisUsd(amt);
+  return el('td', { class: 'px-2 py-0.5 tabular-nums whitespace-nowrap', style: Object.assign({ color: 'var(--text-muted)', fontSize: '11px' }, extraStyle || {}) }, txt);
+}
 // {ym: {branch: {revenue, ms, auto, techWages, merchant, marketing, incentives, commissions, housing, ga, interest, da, gaLines:{}}}}
 function putisMonthly() {
   const L = state.reportingLedger && state.reportingLedger.months;
@@ -211,6 +253,10 @@ function reportingLoadLedger(force) {
 
 const _putisUsd = (v) => v == null ? '—' : (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString();
 const _putisPct1 = (v) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(1) + '%';
+// Compact dollars for the dense by-office view with % columns (per Isaac, Dec 28 2026: "can you make these decimals so it
+// fits better"): $3.54M, $249K, $8.1K, $650. The exact dollars are on the cell's hover.
+const _putisUsdC = (v) => { if (v == null || !isFinite(v)) return '—'; const a = Math.abs(v), sg = v < 0 ? '-' : '';
+  return sg + (a >= 1e6 ? '$' + (a / 1e6).toFixed(2) + 'M' : a >= 1e5 ? '$' + Math.round(a / 1e3) + 'K' : a >= 1e3 ? '$' + (a / 1e3).toFixed(1) + 'K' : '$' + Math.round(a)); };
 const _putisSigned = (v, isPct) => v == null || !isFinite(v) ? '' : (v > 0 ? '+' : '') + (isPct ? (v * 100).toFixed(1) + ' pts' : _putisUsd(v));
 
 const PUTIS_KPI_TIPS = {
@@ -591,10 +637,10 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
         const ttmTip = ttm.months ? 'The last twelve closed months, ' + ttm.ks[ttm.ks.length - 1] + ' through ' + ttm.ks[0] + (ttm.months < 12 ? ' (' + ttm.months + ' available in the feed)' : '') + '. Percentage rows are recomputed from the summed dollars.' : 'No closed months yet.';
         const h = th(sumTtm ? 'Trailing 12 mo' : ytdLbl, 'cursor-pointer select-none', (sumTtm ? ttmTip : PUTIS_COL_TIPS.ytd + ' The open (current) month is excluded.') + ' · click to switch to ' + (sumTtm ? 'YTD' : 'Trailing 12'));
         h.style.color = 'var(--accent)'; h.append(el('span', { class: 'ml-1', style: { fontSize: '8px' } }, '⇄')); h.onclick = () => { state._putisSumCol = sumTtm ? 'ytd' : 'ttm'; mountApp(); }; return h; })())),
-    el('tbody', {}, ...rowsShown.map(row => row.head
+    el('tbody', {}, ...rowsShown.flatMap(row => [row.head
       ? el('tr', { class: 'border-t border-' }, el('td', { colspan: '16', class: 'px-2 pt-3 pb-1 text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', position: 'sticky', left: 0 } }, row.head))
       : el('tr', { class: 'border-t border-' + (row.bold ? ' font-semibold' : ''), style: row.bold ? { background: 'var(--card-2)' } : {} },
-      td(row.label, { bold: true, title: row.tip, style: { position: 'sticky', left: 0, background: row.bold ? 'var(--card-2)' : 'var(--card)', zIndex: 1, boxShadow: '1px 0 0 var(--border)', cursor: opts.compact ? 'pointer' : undefined }, onclick: opts.compact ? () => putisExplain(row.label, row.tip) : undefined }),
+      td(!opts.compact && PUTIS_LINE_CATS[row.id] ? el('span', {}, _putisCaret('m:' + row.id), row.label) : row.label, { bold: true, title: (row.tip || '') + (!opts.compact && PUTIS_LINE_CATS[row.id] ? ' \u00b7 click to see the QuickBooks accounts in this line' : ''), style: { position: 'sticky', left: 0, background: row.bold ? 'var(--card-2)' : 'var(--card)', zIndex: 1, boxShadow: '1px 0 0 var(--border)', cursor: opts.compact || PUTIS_LINE_CATS[row.id] ? 'pointer' : undefined }, onclick: !opts.compact && PUTIS_LINE_CATS[row.id] ? () => _putisToggle('m:' + row.id) : opts.compact ? () => putisExplain(row.label, row.tip) : undefined }),
       ...shownIdx.map(i => {
         const d = months[i];
         const ym = _mktgYm(year, i);
@@ -605,7 +651,16 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
         }
         return c;
       }),
-      (() => { const v = sumTtm ? (row.point ? ytdVal(row) : (ttm.months ? ttm[row.id] : null)) : ytdVal(row); return td(fmtRow(row, v), { bold: true, title: row.point ? 'Latest closed month with a value' : '', style: Object.assign({ background: 'var(--card-2)' }, row.signed && v != null ? { color: v < 0 ? '#DC2626' : '#5F6C5B' } : {}) }); })()))));
+      (() => { const v = sumTtm ? (row.point ? ytdVal(row) : (ttm.months ? ttm[row.id] : null)) : ytdVal(row); return td(fmtRow(row, v), { bold: true, title: row.point ? 'Latest closed month with a value' : '', style: Object.assign({ background: 'var(--card-2)' }, row.signed && v != null ? { color: v < 0 ? '#DC2626' : '#5F6C5B' } : {}) }); })()),
+      ...(() => { const cats = !row.head && PUTIS_LINE_CATS[row.id], k = 'm:' + row.id; if (!cats || !_putisOpenSet().has(k)) return [];
+        const ksM = shownIdx.map(i => _mktgYm(year, i)), sumKs = sumTtm ? (ttm.ks || []) : _closedOf(year);
+        const subs = putisAcctBreak([...new Set(ksM.concat(sumKs))], branches, cats), asPct = row.kind === 'pct';
+        const revSum = sumKs.reduce((a, ym) => a + ((putisDerive(M, ym, branches) || {}).revenue || 0), 0);
+        if (!subs.length) return [el('tr', {}, el('td', { colspan: '16', class: 'px-2 py-1 text-[11px]', style: { color: 'var(--text-muted)', paddingLeft: '22px' } }, 'No QuickBooks accounts booked to this line in these months.'))];
+        return subs.map(g => el('tr', { 'data-putis-sub': row.id },
+          el('td', { class: 'px-2 py-0.5 whitespace-nowrap', title: g.accts.join('\n'), style: { position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, boxShadow: '1px 0 0 var(--border)', paddingLeft: '22px', color: 'var(--text-muted)', fontSize: '11px', maxWidth: '250px', overflow: 'hidden', textOverflow: 'ellipsis' } }, g.key),
+          ...shownIdx.map(i => { const ym = _mktgYm(year, i); return _putisSubCell(g.by[ym] || 0, months[i].revenue, asPct, ym === putisOpenMonth() ? { opacity: '.45' } : null); }),
+          _putisSubCell(sumKs.reduce((a, ym) => a + (g.by[ym] || 0), 0), revSum, asPct, { background: 'var(--card-2)' }))); })()])));
   return el('div', Object.assign({ class: 'card overflow-hidden' }, opts.arrangeId ? { 'data-arrange-id': opts.arrangeId } : {}),
     el('div', { class: 'px-5 py-3 border-b flex items-center gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
       el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, title), subtitle ? el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, subtitle) : null),
@@ -689,12 +744,26 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
   // One column (phones): a tap on the label explains the metric instead of
   // sorting — there's nothing to sort.
   const single = !!opts.onlyCol;
+  // The accounts inside a line (Dec 28 2026): the caret opens them; a click on the name still sorts the offices.
+  const catsOf = (label, o) => (o && (o.pct || o.num || o.x || o.mo || o.usd2)) || !['pnl', 'all'].includes(part) ? null : PUTIS_LABEL_CATS[label] || (PUTIS_GA_LINES.includes(label) ? ['ga:' + label] : null);
+  const caretOf = (label, o) => { const cats = catsOf(label, o); if (!cats || single) return null; const c = _putisCaret('o:' + label); c.style.cursor = 'pointer'; c.title = 'Show the QuickBooks accounts in this line'; c.onclick = (e) => { e.stopPropagation(); _putisToggle('o:' + label); }; return c; };
+  const subLines = (label, o) => { const cats = catsOf(label, o); if (!cats || single || !_putisOpenSet().has('o:' + label)) return [];
+    const all = [...new Set(cols.flatMap(c => c.set))], subs = putisAcctBreak(yms, all, cats);
+    if (!subs.length) return [el('tr', {}, el('td', { colspan: String(nCols + 1), class: 'px-2 py-1 text-[11px]', style: { color: 'var(--text-muted)', paddingLeft: '22px' } }, 'No QuickBooks accounts booked to this line in this period.'))];
+    const byCol = Object.fromEntries(cols.map(c => [c.key, new Map(putisAcctBreak(yms, c.set, cats).map(x => [x.key, x.total]))]));
+    return subs.map(g => el('tr', { 'data-putis-sub': label },
+      el('td', { class: 'px-2 py-0.5 whitespace-nowrap', title: g.accts.join('\n'), style: { position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, boxShadow: '1px 0 0 var(--border)', paddingLeft: '22px', color: 'var(--text-muted)', fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis' } }, g.key),
+      ...cols.flatMap(c => { const amt = byCol[c.key].get(g.key) || 0;
+        const cell = _putisSubCell(amt, D[c.key].revenue, false, { borderLeft: '1px solid var(--border)' }); if (allPctCmp(c.key) && amt) cell.textContent = _putisUsdC(amt);
+        return pctOn(c.key) ? [cell, _putisSubCell(amt, D[c.key].revenue, true)] : [cell]; }))); };
+  const allPctCmp = (key) => !!opts.allPct && !opts.onlyCol;
   const renderLine = (label, f, o = {}) => el('tr', { class: 'border-t border-' + (o.bold ? ' font-semibold' : ''), style: o.bold ? { background: 'var(--card-2)' } : {} },
-    td(el('span', { class: 'inline-flex items-center gap-1' }, label, !single && sortSt && sortSt.label === label ? el('span', { style: { color: 'var(--accent)' } }, sortSt.dir === 'asc' ? '▲' : '▼') : null), { bold: true, title: single ? (o.tip || '') : (o.tip ? o.tip + ' · ' : '') + 'Click to sort offices by this row', style: { position: 'sticky', left: 0, background: o.bold ? 'var(--card-2)' : 'var(--card)', zIndex: 1, boxShadow: '1px 0 0 var(--border)', cursor: 'pointer', userSelect: 'none' },
+    td(el('span', { class: 'inline-flex items-center gap-1' }, caretOf(label, o), label, !single && sortSt && sortSt.label === label ? el('span', { style: { color: 'var(--accent)' } }, sortSt.dir === 'asc' ? '▲' : '▼') : null), { bold: true, title: single ? (o.tip || '') : (o.tip ? o.tip + ' · ' : '') + 'Click to sort offices by this row', style: { position: 'sticky', left: 0, background: o.bold ? 'var(--card-2)' : 'var(--card)', zIndex: 1, boxShadow: '1px 0 0 var(--border)', cursor: 'pointer', userSelect: 'none' },
       onclick: single ? () => putisExplain(label, o.tip) : () => { const cur = state._putisSort; state._putisSort = (cur && cur.part === part && cur.label === label) ? (cur.dir === 'desc' ? { part, label, dir: 'asc' } : null) : { part, label, dir: 'desc' }; mountApp(); } }),
     ...cols.flatMap(c => { const v = f(D[c.key], c.key); const s = o.red && typeof v === 'number' && v > 0 ? { color: '#DC2626' } : o.signed && typeof v === 'number' ? { color: v < 0 ? '#DC2626' : '#5F6C5B' } : {};
       const isUsd = !(o.pct || o.num || o.x || o.mo || o.usd2);
-      const cell = td(v == null || (typeof v === 'number' && !isFinite(v)) ? '—' : o.pct ? _putisPct1(v) : o.num ? Math.round(v).toLocaleString() : o.x ? v.toFixed(2) + 'x' : o.mo ? v.toFixed(1) + ' mo' : o.usd2 ? '$' + v.toFixed(2) : _putisUsd(v), { style: { ...s, borderLeft: '1px solid var(--border)' }, muted: o.muted });
+      const _cmp = !!opts.allPct && !opts.onlyCol;   // every office with its % column: compact dollars so it fits
+      const cell = td(v == null || (typeof v === 'number' && !isFinite(v)) ? '—' : o.pct ? _putisPct1(v) : o.num ? Math.round(v).toLocaleString() : o.x ? v.toFixed(2) + 'x' : o.mo ? v.toFixed(1) + ' mo' : o.usd2 ? '$' + v.toFixed(2) : _cmp ? _putisUsdC(v) : _putisUsd(v), { title: _cmp && isUsd && typeof v === 'number' && isFinite(v) ? _putisUsd(v) : '', style: { ...s, borderLeft: '1px solid var(--border)' }, muted: o.muted });
       if (!pctOn(c.key)) return [cell];
       const rev = D[c.key].revenue;
       const pv = isUsd && typeof v === 'number' && isFinite(v) && rev > 0 ? v / rev : null;
@@ -813,7 +882,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
   // A section label that opens the table is redundant (the card title says
   // it) and leaves a gap under the header — drop it.
   while (shownDefs.length && shownDefs[0] && shownDefs[0]._section != null) shownDefs.shift();
-  const shown = shownDefs.map(r => r && r._section != null ? renderSection(r) : renderLine(r._label, r.f, r.o));
+  const shown = shownDefs.flatMap(r => r && r._section != null ? [renderSection(r)] : [renderLine(r._label, r.f, r.o), ...subLines(r._label, r.o)]);
   const periodLabel = isYtd ? year + ' YTD (' + yms.length + ' month' + (yms.length === 1 ? '' : 's') + ' booked)' : new Date(ym + '-15T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   return el('div', Object.assign({ class: 'card overflow-hidden' }, opts.arrangeId ? { 'data-arrange-id': opts.arrangeId } : {}),
     el('div', { class: 'px-5 py-3 border-b flex items-center justify-between gap-3' + (opts.compact ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)' } },
@@ -825,7 +894,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
     // branch columns on every branch card, so Atlanta … RIDD line up from
     // Recurring Book to Margins to Unit Economics.
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '80vh' } }, el('table', { class: 'w-full text-xs frozen-table pnl-fit', style: { borderCollapse: 'collapse', tableLayout: 'fixed' } },   // fits the card (per Isaac, Nov 16): no min width, tight cells — see .pnl-fit
-      el('colgroup', {}, el('col', { style: { width: '250px' } })   /* 250px: the longest labels fit (per Isaac, Dec 23 2026: left column cut off) */, ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
+      el('colgroup', {}, el('col', { style: { width: opts.allPct && !opts.onlyCol ? '190px' : '250px' } })   /* 250px: the longest labels fit (per Isaac, Dec 23 2026: left column cut off); 190px when every office carries its % column */, ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
       el('thead', {}, el('tr', {}, (() => { const h = th(_minor.length ? (state._putisShowMinor ? '▾ Hide ' : '▸ Show ') + _minor.join(' · ') : '', '', true);
           if (_minor.length) { h.classList.add('cursor-pointer', 'select-none'); h.style.color = 'var(--accent)'; h.title = (state._putisShowMinor ? 'Collapse ' : 'Expand ') + _minor.join(' and ') + ' (always included in RIDD)'; h.onclick = () => { state._putisShowMinor = !state._putisShowMinor; mountApp(); }; }
           return h; })(), ...cols.flatMap(c => {
@@ -833,8 +902,74 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
         const h = th(c.label, withPct && !opts.onlyCol ? (on ? 'Click to hide the % of revenue column' : 'Click to show % of revenue for ' + c.label) : '');   // no ▸/▾ in the header (per Isaac, Nov 16 — Virginia Beach was getting cut off); the click still toggles % rev
         h.style.borderLeft = '1px solid var(--border)';
         if (withPct && !opts.onlyCol) { h.classList.add('cursor-pointer', 'select-none'); h.onclick = () => { if (pctSet.has(c.key)) pctSet.delete(c.key); else pctSet.add(c.key); mountApp(); }; }
+        if (on && opts.allPct && !opts.onlyCol) { h.colSpan = 2; h.title = c.label + ' \u00b7 $ and % of revenue'; h.style.overflow = 'hidden'; h.style.textOverflow = 'ellipsis'; return [h]; }   // one header over $ and % (the % column needs no title of its own)
         return on ? [h, th('% rev', '')] : [h]; }))),
       el('tbody', {}, ...shown))));
+}
+
+// ── By year (per Isaac, Dec 28 2026: "the CEO is wanting to see prior years too with the current year as like a fixed view";
+// then "can you not go further back into 2024? ... our controller has fixed the books"). The same P&L lines as By month, one
+// column per year: the current year pinned beside the labels and shaded, then each prior year with its change against the
+// current year. "Same months" (default) compares every year over the months the current year has closed (Jan through the
+// last closed month), so a part year is never set against a whole one; off = each prior year's full closed months.
+// Ratios (% rows, ÷ job, unit economics) are recomputed from the summed dollars of each year, never averaged.
+function putisYearsCard(M, year, branches, title, headerExtra, opts = {}) {
+  const company = !!opts.company, openYm = putisOpenMonth();
+  const same = state._putisYrSame !== false;
+  const closedOf = (yr, upto) => Array.from({ length: upto + 1 }, (_, i) => _mktgYm(yr, i)).filter(k => k < openYm && M && M[k]);
+  const curClosed = closedOf(year, 11), upto = curClosed.length ? Number(curClosed[curClosed.length - 1].slice(5, 7)) - 1 : 11;
+  const years = []; for (let y = year; y >= year - 6; y--) { const ks = closedOf(y, 11); if (ks.length || y === year) years.push(y); }
+  const ksOf = (yr) => closedOf(yr, yr === year || same ? upto : 11);
+  const _U = putisUnitMonthly();
+  const Y = Object.fromEntries(years.map(yr => { const ks = ksOf(yr); const d = ks.length ? putisDeriveMonths(M, ks, branches) : null; if (d) d.months = ks.length;
+    return [yr, { ks, d, u: ks.length ? putisMetrics(M, _U, ks, branches) : null }]; }));
+  const unitPct = state._putisUnit === 'pct';
+  const DUAL = { msPct: ['ms', 'msPct'], autoPct: ['auto', 'autoPct'], techPct: ['techWages', 'techPct'], merchantPct: ['merchant', 'merchantPct'], cogs: ['cogs', 'cogsPct'], gp: ['gp', 'gpPct'],
+    gaPct: ['ga', 'gaPct'], sellingPct: ['selling', 'sellingPct'], marketing: ['marketing', 'marketingPct'], ebitda: ['ebitda', 'ebitdaPct'], adjEbitda: ['adjEbitda', 'adjEbitdaPct'], netIncome: ['netIncome', 'netPct'] };
+  const rows = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct' && !r.point && !r.drill).flatMap(r => {
+    const out = [];
+    if (r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
+    const d = DUAL[r.id]; out.push(d ? Object.assign({}, r, { id: d[unitPct ? 1 : 0], kind: unitPct ? 'pct' : 'usd' }) : r);
+    return out; });
+  const fmtRow = (row, v) => v == null || !isFinite(v) ? '\u2014' : row.kind === 'pct' ? _putisPct1(v) : row.kind === 'x' ? v.toFixed(2) + 'x' : row.kind === 'mo' ? v.toFixed(1) + ' mo' : row.kind === 'int' ? Math.round(v).toLocaleString() : row.kind === 'usd2' ? (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2) : _putisUsd(v);
+  const signedRow = (row, v) => v == null || !isFinite(v) ? '' : row.kind === 'pct' ? _putisSigned(v, true) : row.kind === 'x' ? (v > 0 ? '+' : '') + v.toFixed(2) + 'x' : row.kind === 'mo' ? (v > 0 ? '+' : '') + v.toFixed(1) + ' mo' : row.kind === 'int' ? (v > 0 ? '+' : '') + Math.round(v).toLocaleString() : row.kind === 'usd2' ? (v > 0 ? '+' : v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2) : _putisSigned(v, false);
+  const valOf = (yr, row) => { const y = Y[yr]; if (!y || !y.ks.length) return null; return row.unit ? (y.u ? y.u[row.id] : null) : (y.d && y.d.any !== false ? y.d[row.id] : null); };
+  const mon = (i) => MKTG_MONTHS[i];
+  const LW = 210;
+  const th = (t, o = {}) => el('th', { class: 'px-2 py-1.5 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap text-left', title: o.tip || '', style: Object.assign({ color: 'var(--text-muted)', background: 'var(--card-2)' }, o.style || {}) }, t);
+  const td = (c, o = {}) => el('td', { class: 'px-2 py-1.5 tabular-nums whitespace-nowrap' + (o.bold ? ' font-bold' : ''), title: o.title || '', style: o.style || {}, onclick: o.onclick }, c);
+  const pin0 = { position: 'sticky', left: 0, zIndex: 2, width: LW + 'px', minWidth: LW + 'px', maxWidth: LW + 'px', overflow: 'hidden', textOverflow: 'ellipsis' };
+  const pin1 = { position: 'sticky', left: LW + 'px', zIndex: 2, boxShadow: '1px 0 0 var(--border-2)' };
+  const spanLbl = (yr) => { const ks = Y[yr].ks; return ks.length ? mon(Number(ks[0].slice(5, 7)) - 1) + '\u2013' + mon(Number(ks[ks.length - 1].slice(5, 7)) - 1) : 'no months booked'; };
+  const head = el('tr', {}, th('', { style: Object.assign({}, pin0, { zIndex: 3 }) }),
+    th(year + (year === Number(openYm.slice(0, 4)) ? ' YTD' : ''), { tip: year + ': ' + spanLbl(year) + ' (closed months; the open month is left out)', style: Object.assign({}, pin1, { zIndex: 3, color: 'var(--accent)' }) }),
+    ...years.slice(1).flatMap(yr => [th(String(yr), { tip: yr + ': ' + spanLbl(yr) + (same ? ' \u2014 the same months as ' + year : ''), style: { borderLeft: '1px solid var(--border)' } }), th(year + ' vs ' + yr, { tip: year + ' minus ' + yr + (unitPct ? ' (points for % rows)' : '') })]));
+  const body = rows.flatMap(row => [row.head
+    ? el('tr', { class: 'border-t border-' }, el('td', { colspan: String(2 + (years.length - 1) * 2), class: 'px-2 pt-3 pb-1 text-[9px] uppercase tracking-widest font-semibold', style: Object.assign({ color: 'var(--text-subtle)' }, { position: 'sticky', left: 0 }) }, row.head))
+    : el('tr', { class: 'border-t border-' + (row.bold ? ' font-semibold' : ''), style: row.bold ? { background: 'var(--card-2)' } : {} },
+      td(PUTIS_LINE_CATS[row.id] ? el('span', {}, _putisCaret('y:' + row.id), row.label) : row.label, { bold: true, title: (row.tip || '') + (PUTIS_LINE_CATS[row.id] ? ' \u00b7 click to see the QuickBooks accounts in this line' : ''), onclick: PUTIS_LINE_CATS[row.id] ? () => _putisToggle('y:' + row.id) : undefined, style: Object.assign({}, pin0, { background: row.bold ? 'var(--card-2)' : 'var(--card)', cursor: PUTIS_LINE_CATS[row.id] ? 'pointer' : undefined }) }),
+      (() => { const v = valOf(year, row); const s = row.signed && v != null ? { color: v < 0 ? '#DC2626' : '#5F6C5B' } : {}; return td(fmtRow(row, v), { bold: true, style: Object.assign({}, pin1, { background: 'var(--card-2)' }, s) }); })(),
+      ...years.slice(1).flatMap(yr => { const a = valOf(year, row), b = valOf(yr, row);
+        const dv = a != null && b != null && isFinite(a) && isFinite(b) ? a - b : null, good = dv == null ? null : row.lowGood ? dv <= 0 : dv >= 0;
+        return [td(fmtRow(row, b), { style: { borderLeft: '1px solid var(--border)' } }),
+          td(dv == null ? '\u2014' : signedRow(row, dv) || '\u2014', { style: { fontSize: '11px', color: dv == null || Math.abs(dv) < 1e-9 ? 'var(--text-subtle)' : good ? '#5F6C5B' : '#DC2626' } })]; })),
+    ...(() => { const cats = !row.head && PUTIS_LINE_CATS[row.id], k = 'y:' + row.id; if (!cats || !_putisOpenSet().has(k)) return [];
+      const asPct = row.kind === 'pct', allKs = years.flatMap(yr => Y[yr].ks), subs = putisAcctBreak(allKs, branches, cats);
+      const tot = (g, yr) => Y[yr].ks.reduce((a, ym) => a + (g.by[ym] || 0), 0), rev = (yr) => (Y[yr].d && Y[yr].d.revenue) || 0;
+      if (!subs.length) return [el('tr', {}, el('td', { colspan: String(2 + (years.length - 1) * 2), class: 'px-2 py-1 text-[11px]', style: { color: 'var(--text-muted)', paddingLeft: '22px' } }, 'No QuickBooks accounts booked to this line.'))];
+      return subs.map(g => el('tr', { 'data-putis-sub': row.id },
+        el('td', { class: 'px-2 py-0.5 whitespace-nowrap', title: g.accts.join('\n'), style: Object.assign({}, pin0, { background: 'var(--card)', paddingLeft: '22px', color: 'var(--text-muted)', fontSize: '11px' }) }, g.key),
+        _putisSubCell(tot(g, year), rev(year), asPct, Object.assign({}, pin1, { background: 'var(--card-2)' })),
+        ...years.slice(1).flatMap(yr => [_putisSubCell(tot(g, yr), rev(yr), asPct, { borderLeft: '1px solid var(--border)' }), (() => { const a = tot(g, year), b = tot(g, yr), r0 = rev(year), r1 = rev(yr);
+          const dv = asPct ? (r0 > 0 && r1 > 0 ? a / r0 - b / r1 : null) : a - b; return el('td', { class: 'px-2 py-0.5 tabular-nums whitespace-nowrap', style: { fontSize: '10px', color: 'var(--text-subtle)' } }, dv == null || Math.abs(dv) < 1e-9 ? '\u2014' : _putisSigned(dv, asPct)); })()]))); })()]);
+  const sameSeg = putisSegBtns('data-putis-yrsame', same ? 'same' : 'full', [['same', 'Same months'], ['full', 'Full years']], (v) => { state._putisYrSame = v === 'same'; mountApp(); });
+  const note = years.length < 2 ? el('div', { class: 'px-5 py-2 text-[11px]', style: { color: 'var(--text-muted)' } }, 'No earlier year is in the QuickBooks feed yet. Earlier years appear after the next QuickBooks refresh.') : null;
+  return el('div', Object.assign({ class: 'card overflow-hidden' }, opts.arrangeId ? { 'data-arrange-id': opts.arrangeId } : {}),
+    el('div', { class: 'px-5 py-3 border-b flex items-center gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
+      el('div', { class: 'min-w-0' }, el('h3', { class: 'card-h' }, title + ' \u00b7 by year' + (same && curClosed.length ? ' (' + spanLbl(year) + ' each year)' : ''))),
+      el('div', { class: 'ml-auto inline-flex items-center gap-1.5 flex-wrap', style: { justifyContent: 'flex-end' } }, headerExtra || null, sameSeg, opts.viewSeg || null, putisUnitSeg())),
+    note,
+    el('div', { class: 'scroll-x', style: { overflow: 'auto' } }, el('table', { class: 'text-xs frozen-table', style: { borderCollapse: 'collapse' } }, el('thead', {}, head), el('tbody', {}, ...body))));
 }
 
 // ── Unit economics from FieldRoutes (per branch, per month) ──────────────
@@ -1269,11 +1404,12 @@ function reportingPutis() {
   // By month / By office (per Isaac, Dec 23 2026: "add a toggle at the top where we can look at MoM OR by office for the current
   // month so we can consolidate that table down too"). By office = the P&L Indicators layout (office columns) for the month or YTD
   // picked at the top of the tab, in this card's place; the separate P&L Indicators card at the bottom is gone.
-  const mView = state._putisMetricsView === 'office' ? 'office' : 'month';
-  const viewSegM = () => putisSegBtns('data-putis-mview', mView, [['month', 'By month'], ['office', 'By office']], (v) => { state._putisMetricsView = v; mountApp(); });
+  const mView = state._putisMetricsView === 'office' ? 'office' : state._putisMetricsView === 'year' ? 'year' : 'month';
+  const viewSegM = () => putisSegBtns('data-putis-mview', mView, [['month', 'By month'], ['office', 'By office'], ['year', 'By year']], (v) => { state._putisMetricsView = v; mountApp(); });
   const _metricsSlot = el('div', {});
   wrap.append(_metricsSlot);
   if (view === 'compare') wrap.append(putisComparativeCard(M, cmpYm, scopeSet, 'P&L Metrics', trendHeader(), scopeOpts));
+  else if (mView === 'year') _metricsSlot.replaceWith(putisYearsCard(M, year, scopeSet, 'Profit & Loss', (() => { const h = el('div', { class: 'inline-flex items-center gap-1.5' }, branchPicker()); h.lastChild && h.lastChild.classList.remove('ml-auto'); return h; })(), { ...scopeOpts, viewSeg: viewSegM(), arrangeId: 'h:metrics' }));
   else if (mView === 'month') _metricsSlot.replaceWith(putisTrendCard(M, year, scopeSet, 'Profit & Loss', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM(), arrangeId: 'h:metrics' }));
 
   // ── 2. P&L Indicators (year dropdown + range dropdown: YTD or a single month) ──
