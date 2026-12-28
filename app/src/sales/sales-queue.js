@@ -574,7 +574,7 @@ function salesCardsMobile(rows, { isAdmin = false, queueFilter = 'upfront' } = {
           rptM
             ? el('span', {
                 class: 'inline-block px-2 py-0.5 rounded-full text-[10px] font-bold',
-                style: rptM.isActive ? { background: 'rgba(223,100,58,.15)', color: '#DF643A' } : { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+                style: rptM.isActive ? { background: 'rgba(223,100,58,.15)', color: '#DF643A' } : { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
               }, rptM.status)
             : el('span', { style: { color: 'var(--text-subtle)' } }, 'No CSV match'),
           rptM && el('span', { class: 'text-muted-', style: (rptM.daysPastDue > 0) ? { color: '#DC2626', fontWeight: '600' } : {} },
@@ -845,7 +845,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                 const svc = s.crm_serviced_at ? String(s.crm_serviced_at).slice(0, 10) : null;
                 const sched = s.crm_initial_appt_at ? String(s.crm_initial_appt_at).slice(0, 10) : null;
                 if (svc) return el('span', { class: 'tabular-nums whitespace-nowrap font-medium', title: 'Initial service completed ' + svc + ' \u00b7 ' + c.why, style: { color: 'var(--ok)' } }, '\u2713 ' + fmt.dateShortYear(svc));
-                if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: 'tabular-nums whitespace-nowrap font-medium', title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' \u00b7 ' + c.why, style: past ? { color: '#B45309' } : {} }, (past ? '\u26a0 ' : '') + fmt.dateShortYear(sched)); }
+                if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: 'tabular-nums whitespace-nowrap font-medium', title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' \u00b7 ' + c.why, style: past ? { color: '#A9441F' } : {} }, (past ? '\u26a0 ' : '') + fmt.dateShortYear(sched)); }
                 return el('span', { class: 'tabular-nums whitespace-nowrap text-muted-', title: 'No initial appointment on the subscription yet \u00b7 ' + c.why, style: { color: 'var(--text-subtle)' } }, 'not scheduled');
               })()),
               el('td', { class: 'px-2 py-2 text-center' }, saleFlagBox(s, 'paid_in_full', isAdmin, 'Paid in Full — the "Paid In Full" button on the FieldRoutes customer card')),
@@ -873,9 +873,9 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                 const lcChips = [];
                 // Seller risk (per Isaac): this rep's 90-day cancel rate is ≥ 2× their
                 // office's — flag the sale for a second-touch call before it churns.
-                (() => { try { if (!isAdmin || typeof intelSellerRisk !== 'function') return; const m = intelSellerRisk(); const rk = m && m.get(String(rep?.full_name || '').toLowerCase()); if (rk) lcChips.push(chip('⚠ 2× cancels', 'rgba(220,38,38,.12)', '#B91C1C', 'Sold by a rep whose 90-day cancel rate (' + Math.round(rk.cxl * 100) + '%) is ≥ 2× their office (' + Math.round(rk.base * 100) + '%) over the last 12 months · ' + rk.n + ' accounts judged · worth a second-touch call')); } catch (e) {} })();
+                (() => { try { if (!isAdmin || typeof intelSellerRisk !== 'function') return; const m = intelSellerRisk(); const rk = m && m.get(String(rep?.full_name || '').toLowerCase()); if (rk) lcChips.push(chip('⚠ 2× cancels', 'rgba(220,38,38,.12)', '#DC2626', 'Sold by a rep whose 90-day cancel rate (' + Math.round(rk.cxl * 100) + '%) is ≥ 2× their office (' + Math.round(rk.base * 100) + '%) over the last 12 months · ' + rk.n + ' accounts judged · worth a second-touch call')); } catch (e) {} })();
                 // Inside Sales backend lock (per Isaac, Oct 14): N paid invoices, initial included — counted daily by the sync.
-                if (s.crm_paid_invoices != null && (s.queue_type || 'office') === 'office') { const _N = Math.max(1, parseInt((((state._autolog || {}).backend || {}).office || {}).paid_invoices, 10) || 4); const _n = Number(s.crm_paid_invoices) || 0;
+                if (s.crm_paid_invoices != null && (s.queue_type || 'office') === 'office') { const _N = backendLockInvoicesFor(s); const _n = Number(s.crm_paid_invoices) || 0;
                   lcChips.push(_n >= _N ? chip('🧾 ' + _n + ' of ' + _N + ' paid', 'rgba(95,108,91,.16)', '#5F6C5B', 'Paid invoices on the plan since the sale (initial included) — backend lock reached' + (s.crm_paid_invoices_at ? ' · counted ' + String(s.crm_paid_invoices_at).slice(0, 10) : ''))
                     : chip('🧾 ' + _n + ' of ' + _N + ' paid', 'var(--card-2)', 'var(--text-muted)', 'Paid invoices on the plan since the sale (initial included) — the backend locks at ' + _N + (s.crm_paid_invoices_at ? ' · counted ' + String(s.crm_paid_invoices_at).slice(0, 10) : ''))); }
                 if (s.audit_flag) lcChips.push(chip('\u2691 ' + s.audit_flag, 'rgba(109,40,217,.12)', '#6D28D9', s.audit_flag));
@@ -886,7 +886,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                   const n = Number(a.invoices_paid) || 0, st = a.streak_status || 'accruing';
                   const tip = (a.service_name || 'Add-on') + ' · added ' + (a.added_at || '?') + ' · ' + n + ' of 5 invoices paid' + (st === 'locked' ? ' · locked ' + (a.locked_at || '') : st === 'broken' || st === 'clawback' ? ' · streak broke ' + (a.broke_at || '') + (a.break_reason ? ' (' + a.break_reason.replace(/_/g, ' ') + ')' : '') : '') + (a.last_reconciled_at ? ' · checked ' + String(a.last_reconciled_at).slice(0, 10) : ' · not reconciled yet');
                   if (st === 'locked') lcChips.push(chip('🔒 5 of 5 paid', 'rgba(95,108,91,.16)', '#5F6C5B', tip));
-                  else if (st === 'broken' || st === 'clawback') lcChips.push(chip('✗ Streak broke · ' + n + ' of 5', 'rgba(220,38,38,.12)', '#B91C1C', tip));
+                  else if (st === 'broken' || st === 'clawback') lcChips.push(chip('✗ Streak broke · ' + n + ' of 5', 'rgba(220,38,38,.12)', '#DC2626', tip));
                   else lcChips.push(chip(n + ' of 5 paid', 'rgba(156,63,30,.14)', '#9C3F1E', tip)); })();
                 // Eligibility (per Isaac): appointment + billing stamped by the
                 // sync (20260916_sales_eligibility.sql). Every subscription is
@@ -895,13 +895,13 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                   const st = String(s.crm_initial_status || '').toLowerCase();
                   const ok = st === 'pending' || st === 'completed';
                   lcChips.push(ok ? chip('✓ Appt', 'rgba(95,108,91,.16)', '#5F6C5B', 'Initial appointment ' + st)
-                                  : chip('✗ No appt', 'rgba(220,38,38,.12)', '#B91C1C', 'No initial appointment on the books (' + (s.crm_initial_status || 'none') + ')'));
+                                  : chip('✗ No appt', 'rgba(220,38,38,.12)', '#DC2626', 'No initial appointment on the books (' + (s.crm_initial_status || 'none') + ')'));
                 }
                 if (s.crm_autopay != null) {
                   const pf = salePayFlag(s);
                   lcChips.push(s.crm_autopay ? chip('\u2713 Autopay', 'rgba(95,108,91,.16)', '#5F6C5B', 'Autopay on file in FieldRoutes')
                     : pf ? chip(pf.label, pf.bg, pf.fg, pf.tip)
-                    : chip('\u2717 No autopay', 'rgba(220,38,38,.12)', '#B91C1C', 'No autopay on file'));
+                    : chip('\u2717 No autopay', 'rgba(220,38,38,.12)', '#DC2626', 'No autopay on file'));
                 }
                 if (s.crm_serviced_at) lcChips.push(chip('✓ Svc', 'rgba(95,108,91,.16)', '#5F6C5B',
                   'Initial service completed ' + s.crm_serviced_at + (s.crm_completed_services ? ' · ' + s.crm_completed_services + ' service(s) run' : '')));
@@ -912,16 +912,16 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                   'Agreement e-signed' + (s.crm_contract_signed_at ? ' ' + s.crm_contract_signed_at : '')));
                 else if (s.crm_contract_state === 'sent') lcChips.push(chip('✉ Sent', 'rgba(223,100,58,.14)', '#A9441F',
                   'Agreement sent for e-signature but not signed yet'));
-                else if (s.crm_contract_state === 'none' && s.crm_checked_at) lcChips.push(chip('✗ No agreement', 'rgba(220,38,38,.12)', '#B91C1C',
+                else if (s.crm_contract_state === 'none' && s.crm_checked_at) lcChips.push(chip('✗ No agreement', 'rgba(220,38,38,.12)', '#DC2626',
                   'No e-sign document on this subscription or customer in FieldRoutes'));
                 // Office audit (FieldRoutes customer flag, per Isaac Sep 17 2026):
                 // Passed feeds the Charge Upfront % tier; Failed holds
                 // auto-approval for manual review until the office re-flags.
                 if (saleAuditFlag(s) === 'passed') lcChips.push(chip('✓ Audit', 'rgba(95,108,91,.16)', '#5F6C5B', 'Passed Audit flag in FieldRoutes — counts toward the Passed Audit % pay tier'));
-                else if (saleAuditFlag(s) === 'failed') lcChips.push(chip('✗ Audit', 'rgba(220,38,38,.12)', '#B91C1C', 'Failed Audit flag in FieldRoutes — auto-approval is on hold. Review it here, or fix it in the CRM and the next sync resumes the flow.'));
+                else if (saleAuditFlag(s) === 'failed') lcChips.push(chip('✗ Audit', 'rgba(220,38,38,.12)', '#DC2626', 'Failed Audit flag in FieldRoutes — auto-approval is on hold. Review it here, or fix it in the CRM and the next sync resumes the flow.'));
                 if (s.crm_days_past_due != null) {
                   lcChips.push(Number(s.crm_days_past_due) > 0
-                    ? chip('⚠ ' + s.crm_days_past_due + 'd', 'rgba(220,38,38,.12)', '#B91C1C', 'Customer is ' + s.crm_days_past_due + ' day(s) past due' + (s.crm_balance != null ? ' · balance ' + fmt.usd(s.crm_balance) : ''))
+                    ? chip('⚠ ' + s.crm_days_past_due + 'd', 'rgba(220,38,38,.12)', '#DC2626', 'Customer is ' + s.crm_days_past_due + ' day(s) past due' + (s.crm_balance != null ? ' · balance ' + fmt.usd(s.crm_balance) : ''))
                     : chip('✓ Paid', 'rgba(95,108,91,.16)', '#5F6C5B', 'Account is current' + (s.crm_balance != null ? ' · balance ' + fmt.usd(s.crm_balance) : '')));
                 }
                 // $2k+ annualized value → auditor must confirm whether the
@@ -946,14 +946,14 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                 // ↩ CRM copy cancelled AFTER this sale cleared audit — the
                 // commission may need a clawback; don't let it hide.
                 if (v.crmCancelled && !['cancelled', 'nsf', 'not_payable', 'rejected'].includes(s.audit_status)) {
-                  lcChips.push(chip('↩ CRM cancelled', 'rgba(220,38,38,.14)', '#B91C1C',
+                  lcChips.push(chip('↩ CRM cancelled', 'rgba(220,38,38,.14)', '#DC2626',
                     'The CRM subscription behind this sale was cancelled ' + String(v.crmCancelled).slice(0, 10)
                     + (v.crmCancelReason ? ' (' + v.crmCancelReason + ')' : '') + ' — review the commission on this row.'));
                 }
                 // ⏱ Queue aging — how long this row has waited for an audit.
                 if (s.audit_status === 'pending') {
                   const _ageD = Math.floor((Date.now() - (Date.parse(s.created_at || s.sold_date) || Date.now())) / 86400000);
-                  if (_ageD >= 3) lcChips.push(chip('⏱ ' + _ageD + 'd', _ageD >= 10 ? 'rgba(220,38,38,.12)' : 'rgba(223,100,58,.14)', _ageD >= 10 ? '#B91C1C' : '#A9441F',
+                  if (_ageD >= 3) lcChips.push(chip('⏱ ' + _ageD + 'd', _ageD >= 10 ? 'rgba(220,38,38,.12)' : 'rgba(223,100,58,.14)', _ageD >= 10 ? '#DC2626' : '#A9441F',
                     'Waiting on audit for ' + _ageD + ' days'));
                 }
                 const withLc = (node) => lcChips.length ? el('span', { class: 'inline-flex items-center gap-1 flex-wrap' }, node, ...lcChips) : node;
@@ -968,7 +968,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                     'Off by ' + fmt.usd(d) + ' — logged ' + fmt.usd(s.revenue_amount) + ' vs ' + fmt.usd(v.cv) + ' in the CRM. Values must be exact so commissions never over/under-pay.'));
                 }
                 if (v.status === 'revenue_mismatch') {
-                  return withLc(chip('⚠ CRM ' + fmt.usd(v.cv), 'rgba(220,38,38,.12)', '#B91C1C',
+                  return withLc(chip('⚠ CRM ' + fmt.usd(v.cv), 'rgba(220,38,38,.12)', '#DC2626',
                     'Revenue differs: logged ' + fmt.usd(s.revenue_amount) + ' vs ' + fmt.usd(v.cv) + ' in the CRM'
                     + (v.sub ? ' (' + v.sub + ')' : '')
                     + ' — upsells can legitimately differ; worth a manual look.' + (v.live ? ' · live check' : '')));
@@ -994,7 +994,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
                       class: 'inline-block px-2 py-0.5 rounded-full text-[10px] font-bold',
                       style: rpt.isActive
                         ? { background: 'rgba(223,100,58,.15)', color: '#DF643A' }
-                        : { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+                        : { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
                       title: (rpt.subscription ? 'Live sub: ' + rpt.subscription : '')
                         + (rpt.cancelDate ? ' \u00b7 canceled ' + fmt.dateShortYear(rpt.cancelDate) + (rpt.cancelReason ? ' (' + rpt.cancelReason + ')' : '') : '')
                         + (rpt.matchedCount > 1 ? ' \u00b7 ' + rpt.matchedCount + ' subs on file' : ''),
@@ -1108,7 +1108,7 @@ function saleAuditChip(sale) {
   const v = sale.crm_audit;
   const mk = (txt, bg, colr, tip) => el('span', { title: tip, class: 'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap', style: { background: bg, color: colr } }, txt);
   if (v === 'passed') return mk('\u2713 Passed', 'rgba(95,108,91,.16)', '#5F6C5B', 'Passed Audit flag on the customer card in FieldRoutes');
-  if (v === 'failed') return mk('\u2717 Failed', 'rgba(220,38,38,.12)', '#B91C1C', 'Failed Audit flag on the customer card in FieldRoutes — fix it in the CRM and the next sync clears it');
+  if (v === 'failed') return mk('\u2717 Failed', 'rgba(220,38,38,.12)', '#DC2626', 'Failed Audit flag on the customer card in FieldRoutes — fix it in the CRM and the next sync clears it');
   return el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' }, title: 'No audit flag on the customer card yet' }, 'not yet');
 }
 // Sale statuses, in the order of RIDD's status list (per Isaac, Oct 15). 'serviced' stays
@@ -1137,7 +1137,7 @@ function salePayFlag(s) {
   if (onFile) return { tone: 'warn', short: '\u26a0 Autopay', label: 'On file \u00b7 no autopay', bg: 'rgba(184,134,43,.16)', fg: '#8A5F12',
     tip: (s.crm_card_on_file === true ? 'Payment method on file' : 'A payment has gone through since the sale') + ' but the account is NOT on autopay \u2014 turn autopay on in FieldRoutes' };
   const known = s.crm_card_on_file === false;
-  return { tone: 'bad', short: '\u2717 Payment', label: known ? 'No payment on file' : 'No autopay \u00b7 not paid', bg: 'rgba(220,38,38,.12)', fg: '#B91C1C',
+  return { tone: 'bad', short: '\u2717 Payment', label: known ? 'No payment on file' : 'No autopay \u00b7 not paid', bg: 'rgba(220,38,38,.12)', fg: '#DC2626',
     tip: known ? 'Initial on the books with no autopay and no payment method on file' : 'Initial on the books, no autopay, and no payment since the sale \u2014 check for a card on file in FieldRoutes' };
 }
 // ⚑ what an auditor should look at (sales.audit_flag — the pricing-floors job, or a rep's own status pick).
@@ -1308,7 +1308,7 @@ function assignAuditor2(saleId, auditorId) {
 const LOCK_STATUSES = [
   { id: 'pending',    label: 'Pending',    bg: 'rgba(95,108,91,.18)', fg: 'var(--text-muted)' },
   { id: 'lock',       label: 'Lock',       bg: 'rgba(223,100,58,.20)',  fg: '#4F8E1C' },
-  { id: 'chargeback', label: 'Chargeback', bg: 'rgba(220,38,38,.15)',   fg: '#B91C1C' },
+  { id: 'chargeback', label: 'Chargeback', bg: 'rgba(220,38,38,.15)',   fg: '#DC2626' },
 ];
 function lockStatusChip(status) {
   const s = LOCK_STATUSES.find(x => x.id === status) || LOCK_STATUSES[0];
@@ -2171,7 +2171,7 @@ function saleBasePlanName(s, ao) {
   return r ? (r.subscription || '') : '';
 }
 function saleServiceWithAddOns(s, svcName, ao, opts) {
-  const o = Object.assign({ size: '13px', weight: '600', ok: '#15803D', bad: '#DC2626', muted: 'var(--text-muted)' }, opts || {});
+  const o = Object.assign({ size: '13px', weight: '600', ok: '#5F6C5B', bad: '#DC2626', muted: 'var(--text-muted)' }, opts || {});
   const addOnOnly = s.sale_kind === 'upsell';
   const base = addOnOnly ? saleBasePlanName(s, ao) : svcName;
   const list = (ao || []).length ? ao : (addOnOnly && s.crm_subscription ? [{ service_name: s.crm_subscription, credited_profile_id: s.rep_id || null, credited_employee_id: s.crm_seller_id || (s.rep_id ? 'x' : null) }] : []);
@@ -2287,7 +2287,7 @@ function saleInitialDateNode(s, small) {
   if (svc) return el('span', { class: cls, title: 'Initial service completed ' + svc + ' · ' + c.why, style: { color: 'var(--ok)' } }, (small ? 'INITIAL ' : '') + '✓ ' + fmt.dateShortYear(svc));
   // Scheduled date + FieldRoutes says Completed (the completion date lags in RevHawk) → ✓ that date (per Isaac, Oct 15 — #183686).
   if (sched && s.sale_kind !== 'upsell' && String(s.crm_initial_status || '').toLowerCase() === 'completed') return el('span', { class: cls, title: 'Initial service completed (FieldRoutes) · ' + c.why, style: { color: 'var(--ok)' } }, (small ? 'INITIAL ' : '') + '\u2713 ' + fmt.dateShortYear(sched));
-  if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: cls, title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' · ' + c.why, style: past ? { color: '#B45309' } : {} }, (small ? 'INITIAL ' : '') + (past ? '⚠ ' : '') + fmt.dateShortYear(sched)); }
+  if (sched) { const past = sched < new Date().toISOString().slice(0, 10); return el('span', { class: cls, title: (past ? 'Initial appointment was scheduled for ' + sched + ' but is not marked completed in FieldRoutes' : 'Initial appointment scheduled for ' + sched) + ' · ' + c.why, style: past ? { color: '#A9441F' } : {} }, (small ? 'INITIAL ' : '') + (past ? '⚠ ' : '') + fmt.dateShortYear(sched)); }
   // No date stamped yet, but FieldRoutes' own initial status says it's done / booked (per Isaac, Oct 15 — #183711).
   const _ist = String(s.crm_initial_status || '').toLowerCase();
   if (s.sale_kind !== 'upsell' && _ist === 'completed') return el('span', { class: cls, title: 'FieldRoutes shows the initial appointment Completed · ' + c.why, style: { color: 'var(--ok)' } }, (small ? 'INITIAL ' : '') + '\u2713 done');
@@ -2307,8 +2307,8 @@ function saleSoldSortKey(s) {
   const day = String(s.sold_date || '').slice(0, 10);
   if (raw.slice(0, 10) === day) return day + ' ' + raw.slice(11, 19) + '|' + String(s.created_at || '');
   // No timestamp: the logged time stands in (UTC → company clock, -7h) so it sorts with the stamped ones.
-  const c = Date.parse(s.created_at || ''); const t = isNaN(c) ? '' : new Date(c - 7 * 3600000).toISOString().slice(11, 19);
-  return day + ' ' + (t && new Date(c - 7 * 3600000).toISOString().slice(0, 10) === day ? t : '00:00:00') + '|' + String(s.created_at || '');
+  const c = Date.parse(s.created_at || ''); const w = isNaN(c) ? null : frClockFromMs(c).toISOString(), t = w ? w.slice(11, 19) : '';   // FieldRoutes' clock, daylight saving included
+  return day + ' ' + (t && w.slice(0, 10) === day ? t : '00:00:00') + '|' + String(s.created_at || '');
 }
 // Snapshot row for a sale's own plan (by subscription id).
 let _snapRowIdx = { src: null, map: null };
@@ -2329,7 +2329,7 @@ function saleSoldWhen(s) {
 }
 // Pending Backend Lock key (per Isaac, Oct 15): upfront is already paid, so the colors reset to the SECOND audit —
 // waiting on 4 paid invoices → Lock (commissionable at the quarterly backend run) or Chargeback.
-const BACKEND_KEY = [['pending', 'Waiting on 4 paid invoices', '#8F9A8C'], ['lock', 'Lock \u2014 commissionable', '#3E5A3A'], ['chargeback', 'Chargeback', '#E5532E']];
+const BACKEND_KEY = [['pending', 'Waiting on paid invoices (2 renewal or per-service, 4 otherwise)', '#8F9A8C'], ['lock', 'Lock \u2014 commissionable', '#3E5A3A'], ['chargeback', 'Chargeback', '#E5532E']];
 function backendTint(lock) {
   const k = BACKEND_KEY.find(x => x[0] === (lock || 'pending')) || BACKEND_KEY[0];
   const n = parseInt(k[2].slice(1), 16), a = k[0] === 'pending' ? 0.08 : k[0] === 'lock' ? 0.16 : 0.10;
@@ -2348,7 +2348,7 @@ function backendKey() {
 function salesFeed(rows, { isAdmin = false, title = '', mode = 'upfront' } = {}) {
   const _bk = mode === 'backend';
   salesFeedAddOnsPull();
-  const ok = '#15803D', bad = '#DC2626';
+  const ok = '#5F6C5B', bad = '#DC2626';
   // Column table (per Isaac, Oct 15): headers + key frozen while scrolling; every header sorts (click again flips).
   const S = state._salesFeedSort || (state._salesFeedSort = { key: 'sold', dir: 'desc' });
   const repOf = (s) => (state.allProfiles || []).find(p => p.id === s.rep_id);
@@ -2460,7 +2460,7 @@ function salesFeed(rows, { isAdmin = false, title = '', mode = 'upfront' } = {})
       const tracked = s.crm_paid_invoices != null || s.payroll_processed_at;
       return el('div', {
         class: 'px-4 py-2.5 cursor-pointer transition hover:brightness-95',
-        style: gridRow({ borderTop: i ? '1px solid var(--border)' : '0', background: _bk ? backendTint(s.lock_status) : saleStatusTint(s.audit_status), ...(!_bk && saleAuditFlag(s) === 'passed' ? { boxShadow: 'inset 3px 0 0 #15803D' } : {}), }),
+        style: gridRow({ borderTop: i ? '1px solid var(--border)' : '0', background: _bk ? backendTint(s.lock_status) : saleStatusTint(s.audit_status), ...(!_bk && saleAuditFlag(s) === 'passed' ? { boxShadow: 'inset 3px 0 0 #5F6C5B' } : {}), }),
         title: saleAuditFlag(s) === 'passed' ? 'Passed Audit flag on the customer card in FieldRoutes' : undefined,   // never on renewals (Oct 28)
         onclick: (e) => { if (e.target.closest('select, button, input, textarea, a')) return; openSaleCommissionCard(s, { isAdmin, backend: _bk }); },   // small commission card, not the edit form (per Isaac, Oct 15)
       },
@@ -2486,11 +2486,11 @@ function salesFeed(rows, { isAdmin = false, title = '', mode = 'upfront' } = {})
           : s.crm_paid_since_sale === false ? el('div', { class: 'tabular-nums', style: { fontSize: '11px', color: bad, fontWeight: '700', ...clip }, title: 'Card declined since this sale and nothing has gone through' }, 'Declined' + (s.crm_declined_at ? ' ' + fmt.dateShort(s.crm_declined_at) : ''))
           : el('div', { style: { fontSize: '11px', color: 'var(--text-subtle)', ...clip }, title: 'No payment on the account since this sale yet' }, 'Not yet'),
         // Invoices paid toward the backend lock (initial counts) and days aging (per Isaac, Oct 15).
-        el('div', { class: 'tabular-nums', style: { fontSize: '11px', fontWeight: '600', color: tracked && (Number(s.crm_paid_invoices) || 0) >= 4 ? ok : tracked ? 'var(--text)' : 'var(--text-subtle)' }, title: 'Paid invoices on the plan (the initial counts) — locks at 4' }, tracked ? (Number(s.crm_paid_invoices) || 0) + ' / 4' : '—'),
+        el('div', { class: 'tabular-nums', style: { fontSize: '11px', fontWeight: '600', color: tracked && (Number(s.crm_paid_invoices) || 0) >= backendLockInvoicesFor(s) ? ok : tracked ? 'var(--text)' : 'var(--text-subtle)' }, title: 'Paid invoices on the plan (the initial counts) — locks at ' + backendLockInvoicesFor(s) + ' (2 for a renewal or a plan billed per service, 4 otherwise)' }, tracked ? (Number(s.crm_paid_invoices) || 0) + ' / ' + backendLockInvoicesFor(s) : '—'),
         _bk ? (() => { const L = lockDateOf(s), inv = Number(s.crm_paid_invoices) || 0, today = new Date().toISOString().slice(0, 10);
           if (!L) return el('div', { style: { fontSize: '11px', color: 'var(--text-subtle)' } }, '—');
-          const done = tracked && inv >= 4, late = !done && L.d < today;
-          return el('div', { class: 'tabular-nums', style: clip, title: done ? '4 paid invoices — lock reached' : L.est ? 'No initial yet — estimated from the sold date + 4 months' : 'Initial service + 3 monthly payments' + (late ? ' — date has passed without 4 paid invoices' : '') },
+          const _need = backendLockInvoicesFor(s), done = tracked && inv >= _need, late = !done && L.d < today;
+          return el('div', { class: 'tabular-nums', style: clip, title: done ? _need + ' paid invoices — lock reached' : L.est ? 'No initial yet — estimated from the sold date + 4 months' : 'Initial service + 3 monthly payments' + (late ? ' — date has passed without 4 paid invoices' : '') },
             el('div', { style: { fontSize: '11px', fontWeight: '600', color: done ? ok : late ? bad : L.est ? 'var(--text-muted)' : 'var(--text)' } }, fmt.dateShort(L.d)),
             el('div', { style: sub }, done ? 'reached' : L.est ? 'est.' : late ? 'past due' : (() => { const n = Math.ceil((Date.parse(L.d) - Date.parse(today)) / 864e5); return 'in ' + n + 'd'; })())); })() : null,
         el('div', { class: 'tabular-nums', style: { fontSize: '11px', color: Number(s.crm_days_past_due) > 0 ? bad : 'var(--text-muted)', fontWeight: Number(s.crm_days_past_due) > 0 ? '700' : '400' } }, (s.crm_days_past_due != null ? Number(s.crm_days_past_due) : 0) + 'd'),
@@ -2592,6 +2592,18 @@ function openSaleCommissionCard(s, { isAdmin = false, backend = false } = {}) {
 // Confirm stamps payroll_processed_at (+ the pay_runs snapshot, Slack DMs), then:
 // one-time services go straight to History; everything else waits in Pending
 // Backend Lock for 4 paid invoices.
+// Paid invoices an Office Staff sale needs before its backend locks (per Isaac, Dec 14 2026): 2 for a renewal or a
+// plan billed per service, 4 for everything else (new accounts and add-ons). The server decides the lock with the
+// same rule (officePaidNeeded in server/services/sync/functions/stageRules.js); this is only what the page shows.
+// Billed-per-service is read from the snapshot row, so a screen without the snapshot shows 4 for those accounts.
+function backendLockInvoicesFor(s) {
+  const o = (((typeof state !== 'undefined' && state && state._autolog) || {}).backend || {}).office || {}, n = (v, d) => Math.max(1, parseInt(v, 10) || d);
+  let snap = null; try { snap = typeof saleSnapRow === 'function' ? saleSnapRow(s) : null; } catch (e) { snap = null; }
+  const renewal = (typeof isRenewalSource === 'function' && isRenewalSource(s)) || /renew/i.test(String((snap && snap.subscription_source) || '') + ' ' + String((snap && snap.lead_source) || ''));
+  if (renewal) return n(o.paid_invoices_renewal, 2);
+  if (snap && ['-1', '0'].includes(String(snap.billing_frequency ?? '').trim())) return n(o.paid_invoices_per_service, 2);
+  return n(o.paid_invoices, 4);
+}
 function payrollRunCandidates(rows) {
   return (rows || []).filter(s => (s.audit_status === 'serviced' || s.audit_status === 'below_minimums') && !s.payroll_processed_at && s.rep_id);
 }
@@ -2634,7 +2646,7 @@ function payrollRunStub(repId, sales, period, backendSales) {
     } else amt = typeof getBackendAmount === 'function' ? getBackendAmount(b) : 0;
     amt = Math.round(amt * 100) / 100;
     return { sale_id: b.id, customer: b.customer_name || '', customer_number: b.customer_number || '', sold_date: b.sold_date || '', months: Number(b.contract_months) || 0,
-      kind: cb ? 'chargeback' : 'lock', est, invoices: Number(b.crm_paid_invoices) || 0, revenue: Number(b.revenue_amount) || 0,
+      kind: cb ? 'chargeback' : 'lock', est, invoices: Number(b.crm_paid_invoices) || 0, need: backendLockInvoicesFor(b), revenue: Number(b.revenue_amount) || 0,
       amount: cb ? -amt : amt }; });
   // Close-rate bonus (per Isaac, Oct 15) — rides the backend run (quarterly; monthly from Feb 2027 on the month's close
   // rate, per Isaac, Nov 23): the rep's own close rate (set per rep)
@@ -2646,7 +2658,7 @@ function payrollRunStub(repId, sales, period, backendSales) {
     const rate = typeof repCloseRateValue === 'function' ? repCloseRateValue(prof) : null;   // Plaibook's close rate; null = No Close Rate → $0 (per Isaac, Nov 7)
     const subRev = subscriptionRevenueOf(lockedB);
     const tierPct = typeof closeRateTierPct === 'function' ? closeRateTierPct(rate, effectivePaySettings(repId)) : null;
-    closeBonus = { rate, subRev: Math.round(subRev * 100) / 100, tierPct, amount: Math.round(closeRateBonusFor(rate, subRev, repId) * 100) / 100 };
+    closeBonus = { rate, isSave: typeof repBonusRateIsSave === 'function' && repBonusRateIsSave(prof), subRev: Math.round(subRev * 100) / 100, tierPct, amount: Math.round(closeRateBonusFor(rate, subRev, repId) * 100) / 100 };
   }
   const backendPay = backendLines.reduce((a, l) => a + l.amount, 0) + (closeBonus ? closeBonus.amount : 0);
   const total = salesPay + backendPay + extras.reduce((a, x) => a + x[1], 0);
@@ -2664,7 +2676,7 @@ function paystubPdfBytes(x, period, saleById) {
     .replace(/–/g, '\x96').replace(/—/g, '\x97').replace(/•/g, '\x95')
     .replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => v.toFixed(3)).join(' '); };
-  const INK = '#2A2A2A', MUTED = '#6B6B6B', LINE = '#E3DED5', BAND = '#F3EFE8', ACC = '#E0613A', GREEN = '#15803D', RED = '#DC2626';
+  const INK = '#2A2A2A', MUTED = '#6B6B6B', LINE = '#E3DED5', BAND = '#F3EFE8', ACC = '#E0613A', GREEN = '#5F6C5B', RED = '#DC2626';
   const pages = []; let ops = [];
   const rect = (x0, y0, w, h, fill) => ops.push(rgb(fill) + ' rg ' + x0 + ' ' + (H - y0 - h) + ' ' + w + ' ' + h + ' re f');
   const line = (x0, y0, x1, y1, col, wd) => ops.push(rgb(col) + ' RG ' + (wd || 0.6) + ' w ' + x0 + ' ' + (H - y0) + ' m ' + x1 + ' ' + (H - y1) + ' l S');
@@ -2706,7 +2718,7 @@ function paystubPdfBytes(x, period, saleById) {
     const addOnOnly = s.sale_kind === 'upsell' || (!s.service_type_id && ao.length > 0);
     const base = addOnOnly ? String((ao[0] && ao[0].base_service) || '') : svc;   // an add-on alone shows the plan it was added to
     const plan = base + (ao.length ? (base ? ' ' : '') + '+ ' + ao.map(a => a.service_name || 'Add-on').join(' + ') : '');
-    text(fit(plan + (l.status === 'below_minimums' ? '  (below min, half)' : ''), 42), C.plan, y + 12, 8.5, 'F3', l.status === 'below_minimums' ? '#B45309' : INK);
+    text(fit(plan + (l.status === 'below_minimums' ? '  (below min, half)' : ''), 42), C.plan, y + 12, 8.5, 'F3', l.status === 'below_minimums' ? '#A9441F' : INK);
     text(s.sale_kind === 'upsell' ? 'Add on' : l.months > 1 ? l.months + ' mo' : 'One-time', C.term, y + 12, 8.5, 'F3');
     text(fmt.dateShortYear(l.sold_date), C.sold, y + 12, 8.5, 'F3');
     text(money(l.revenue), C.rev, y + 12, 8.5, 'F3', INK, true);
@@ -2737,8 +2749,8 @@ function paystubPdfBytes(x, period, saleById) {
       y += ROW; line(M, y, W - M, y, LINE, 0.4);
     }
     if (x.closeBonus) {
-      text('Close rate bonus', C.cust, y + 12, 8.5, 'F4');
-      text((x.closeBonus.rate == null ? 'No Close Rate (not in Plaibook)' : Math.round(x.closeBonus.rate * 100) + '% close rate') + ' -> ' + (x.closeBonus.tierPct == null ? '-' : x.closeBonus.tierPct + '%') + ' of subscription revenue', C.plan, y + 12, 8.5, 'F3', MUTED);
+      text(x.closeBonus.isSave ? 'Save rate bonus' : 'Close rate bonus', C.cust, y + 12, 8.5, 'F4');
+      text((x.closeBonus.isSave ? (x.closeBonus.rate == null ? 'No save rate (nothing from RevHawk)' : Math.round(x.closeBonus.rate * 100) + '% save rate') : x.closeBonus.rate == null ? 'No Close Rate (not in Plaibook)' : Math.round(x.closeBonus.rate * 100) + '% close rate') + ' -> ' + (x.closeBonus.tierPct == null ? '-' : x.closeBonus.tierPct + '%') + ' of subscription revenue', C.plan, y + 12, 8.5, 'F3', MUTED);
       text(money(x.closeBonus.subRev), C.rev, y + 12, 8.5, 'F3', INK, true);
       text(money(x.closeBonus.amount), C.pay, y + 12, 8.5, 'F4', INK, true);
       y += ROW; line(M, y, W - M, y, LINE, 0.4);
@@ -2836,16 +2848,17 @@ function payStubCard(x, period, saleById, opts = {}) {
         el('div', { class: 'text-right' }, el('div', { class: 'text-[9px] uppercase tracking-widest', style: { opacity: '.7' } }, 'Total pay'),
           el('div', { class: 'text-xl font-black tabular-nums' }, money(x.total)))),
       // How it was earned, in one line.
-      el('div', { class: 'grid', style: { gap: '0', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', borderBottom: '1px solid var(--border)' } },
+      // Phone: two across, so "Tier pays" is not cut off at the card's edge (phone pass, Dec 11 2026). Same four figures.
+      el('div', { class: 'grid', style: { gap: '0', gridTemplateColumns: 'repeat(' + (_stubPhone() ? 2 : 4) + ', minmax(0, 1fr))', borderBottom: '1px solid var(--border)' } },
         ...[['Accounts', String(x.lines.length)], ['Revenue', money(x.revenue)], ['Passed Audit %', pct(x.pct)], ['Tier pays', Math.round((x.mult || 1) * 100) + '%']].map(([k, v], i) =>
-          el('div', { class: 'px-4 py-2', style: { borderLeft: i ? '1px solid var(--border)' : '0' } },
+          el('div', { class: 'px-4 py-2', style: _stubPhone() ? { borderLeft: i % 2 ? '1px solid var(--border)' : '0', borderTop: i > 1 ? '1px solid var(--border)' : '0' } : { borderLeft: i ? '1px solid var(--border)' : '0' } },
             el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold text-muted-' }, k), el('div', { class: 'text-sm font-bold tabular-nums' }, v)))),
-      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs' },
+      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs ph-stack' },
         el('thead', {}, el('tr', {}, th('Customer'), th('Plan'), th('Term'), th('Sold'), th('Revenue', 1), th('Commission', 1), th('× Tier', 1), th('Pay', 1), A ? th('Audit') : null)),
         el('tbody', {}, ...ownLines.map(({ l, s }) => el('tr', { class: 'border-t border-' },
           td(el('span', {}, el('span', { class: 'text-muted-' }, '#' + (l.customer_number || '')), ' ', l.customer || '')),
           td(el('span', { style: { fontSize: '12px' } }, saleServiceWithAddOns(s, (typeof nameFromId === 'function' ? nameFromId(state.serviceTypes, s.service_type_id) : '') || s.crm_subscription || '—', saleAddOnsFor(s), { size: '12px', weight: '600' })),
-            (l.status === 'below_minimums' ? el('span', { class: 'text-[9px] font-bold ml-1.5', style: { color: '#B45309' } }, 'BELOW MIN · HALF') : null)),
+            (l.status === 'below_minimums' ? el('span', { class: 'text-[9px] font-bold ml-1.5', style: { color: '#A9441F' } }, 'BELOW MIN · HALF') : null)),
           td(s.sale_kind === 'upsell' ? 'Add on' : l.months > 1 ? l.months + ' mo' : 'One-time'),
           td(fmt.dateShortYear(l.sold_date)),
           td(money(l.revenue), 1),
@@ -2864,14 +2877,14 @@ function payStubCard(x, period, saleById, opts = {}) {
               td(sb.sale_kind === 'upsell' ? 'Add on' : l.months > 1 ? l.months + ' mo' : 'One-time'),
               td(fmt.dateShortYear(l.sold_date)),
               td(money(l.revenue), 1),
-              td(l.kind === 'chargeback' ? 'Chargeback \u00b7 upfront back' + (l.est ? ' (est.)' : '') : 'Lock \u00b7 ' + l.invoices + '/4 paid', 0, { color: l.kind === 'chargeback' ? '#B91C1C' : '#3E5A3A', fontWeight: '700' }),
+              td(l.kind === 'chargeback' ? 'Chargeback \u00b7 upfront back' + (l.est ? ' (est.)' : '') : 'Lock \u00b7 ' + l.invoices + '/' + (l.need || 4) + ' paid', 0, { color: l.kind === 'chargeback' ? '#DC2626' : '#3E5A3A', fontWeight: '700' }),
               td(''),
-              td(money(l.amount), 1, { fontWeight: '700', color: l.amount < 0 ? '#B91C1C' : 'var(--text)' }), ...blank()); }),
+              td(money(l.amount), 1, { fontWeight: '700', color: l.amount < 0 ? '#DC2626' : 'var(--text)' }), ...blank()); }),
             x.closeBonus ? el('tr', { class: 'border-t border-' },
-              td(el('div', {}, el('div', { style: { fontWeight: '700' } }, 'Close rate bonus'),
-                el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', whiteSpace: 'normal' } }, (x.closeBonus.rate == null ? 'No Close Rate (no Plaibook seat)' : Math.round(x.closeBonus.rate * 100) + '% close rate \u00b7 Plaibook') + ' \u2192 ' + (x.closeBonus.tierPct == null ? '\u2014' : x.closeBonus.tierPct + '%') + ' of locked subscription revenue'))),
+              td(el('div', {}, el('div', { style: { fontWeight: '700' } }, x.closeBonus.isSave ? 'Save rate bonus' : 'Close rate bonus'),
+                el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)', whiteSpace: 'normal' } }, (x.closeBonus.isSave ? (x.closeBonus.rate == null ? 'No save rate (nothing from RevHawk)' : Math.round(x.closeBonus.rate * 100) + '% save rate \u00b7 RevHawk') : x.closeBonus.rate == null ? 'No Close Rate (no Plaibook seat)' : Math.round(x.closeBonus.rate * 100) + '% close rate \u00b7 Plaibook') + ' \u2192 ' + (x.closeBonus.tierPct == null ? '\u2014' : x.closeBonus.tierPct + '%') + ' of locked subscription revenue'))),
               td(''), td(''), td(''), td(money(x.closeBonus.subRev), 1), td(''), td(''), td(money(x.closeBonus.amount), 1, { fontWeight: '700' }), ...blank()) : null,
-            el('tr', { class: 'border-t', style: { borderColor: 'var(--text)' } }, td('Backend pay', 0, { fontWeight: '700' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.backendPay), 1, { fontWeight: '800', color: x.backendPay < 0 ? '#B91C1C' : 'var(--text)' }), ...blank()),
+            el('tr', { class: 'border-t', style: { borderColor: 'var(--text)' } }, td('Backend pay', 0, { fontWeight: '700' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.backendPay), 1, { fontWeight: '800', color: x.backendPay < 0 ? '#DC2626' : 'var(--text)' }), ...blank()),
           ] : []),
           ...x.extras.map(([k, v]) => el('tr', { class: 'border-t border-' }, td(k), td(''), td(''), td(''), td(''), td(''), td(''), td(money(v), 1), ...blank())),
           el('tr', { style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, td('Total pay', 0, { fontWeight: '800' }), td(''), td(''), td(''), td(''), td(''), td(''), td(money(x.total), 1, { fontWeight: '800' }), ...blank())))),
@@ -2883,8 +2896,20 @@ function payStubCard(x, period, saleById, opts = {}) {
 function openPayrollRun(rows, opts = {}) {
   const today = new Date();
   const period = getPayPeriods(today.getFullYear()).find(p => p.id === currentPayPeriodId(today.getFullYear())) || getPayPeriods(today.getFullYear())[0];
-  const sales = payrollRunCandidates(rows);
-  const held = (rows || []).filter(s => (s.audit_status === 'serviced' || s.audit_status === 'below_minimums') && !s.payroll_processed_at && !s.rep_id);
+  const sales0 = payrollRunCandidates(rows);
+  // Renewal gate (per Isaac, Dec 14 2026): a sale that looks like a renewal but is under another source would pay the
+  // full percentage where a renewal pays the flat amount. It is held out of the run until the source is fixed in
+  // FieldRoutes or an admin clears it. The check reads the FieldRoutes snapshot; until that is loaded the run is locked.
+  const _ren = typeof renewalPaidAsNew === 'function' ? renewalPaidAsNew() : { ready: true, ids: new Set(), why: new Map() };
+  const renHeld = sales0.filter(s => s.crm_subscription_id && _ren.ids.has(String(s.crm_subscription_id)) && (typeof isRenewalSource !== 'function' || !isRenewalSource(s)));
+  // Changed-after-sale hold (per Isaac, Dec 15 2026: "they should be held out of pay runs until they are audited"):
+  // an unpaid Office Staff sale whose plan was altered after its agreement was signed, with nothing signed since,
+  // stays out of the run until an admin or auditor puts their name on it. Locked until the change log has been read.
+  const _chg = typeof saleChgHeld === 'function' ? saleChgHeld() : { ready: true, state: 'ok', bySale: new Map() };
+  const chgHeld = sales0.filter(s => !renHeld.includes(s) && _chg.bySale.has(String(s.id)));
+  const sales = (renHeld.length || chgHeld.length) ? sales0.filter(s => !renHeld.includes(s) && !chgHeld.includes(s)) : sales0;
+  const noRepHeld = (rows || []).filter(s => (s.audit_status === 'serviced' || s.audit_status === 'below_minimums') && !s.payroll_processed_at && !s.rep_id);
+  const held = [...noRepHeld, ...renHeld, ...chgHeld];
   // Quarterly backend (per Isaac, Oct 15): tick to add the decided Pending Backend Lock accounts to this run.
   // Monthly from Feb 2027 (per Isaac, Nov 23): the box carries every account decided (Lock / Chargeback) BEFORE this
   // month began — last month's locks plus any straggler — and anything that locked this month waits for next month's.
@@ -2939,39 +2964,183 @@ function openPayrollRun(rows, opts = {}) {
         else if (r.skipped) toast('Pay stubs not Slacked — ' + r.skipped + ' rep' + (r.skipped === 1 ? '' : 's') + ' without a Slack member ID', 'warn');
       } catch (e) { busy = false; confirmBtn.textContent = 'Confirm payroll'; toast(e.message || 'Payroll failed', 'error'); }
     } }, 'Confirm payroll');
+  const renNote = !_ren.ready
+    ? el('div', { class: 'card px-4 py-2.5 text-xs font-bold', 'data-payrun-rengate': 'loading', style: { borderColor: '#DC2626', color: '#DC2626' } }, 'The renewal check is still loading, so payroll is locked. Close this and open it again in a moment.')
+    : renHeld.length ? el('div', { class: 'card px-4 py-2.5 text-xs flex flex-col gap-1.5', 'data-payrun-rengate': String(renHeld.length), style: { borderColor: '#DC2626' } },
+        el('div', { class: 'font-bold', style: { color: '#DC2626' } }, renHeld.length + ' sale' + (renHeld.length === 1 ? '' : 's') + ' held: looks like a renewal under a non-Renewal source'),
+        ...renHeld.map(s => el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('span', { class: 'flex-1 min-w-0', style: { overflowWrap: 'anywhere' } }, _ren.why.get(String(s.crm_subscription_id)) || ('Customer #' + (s.customer_number || ''))),
+          isAdminRole(state.profile?.role) ? el('button', { class: 'text-[11px] font-bold whitespace-nowrap', style: { color: 'var(--accent)' }, 'data-payrun-renok': String(s.crm_subscription_id),
+            onclick: () => { if (typeof renewalOkAdd === 'function') renewalOkAdd(s.crm_subscription_id); back.remove(); openPayrollRun(rows, opts); } }, 'It is a new sale \u2192') : null))) : null;
+  const _chgRed = { borderColor: '#DC2626', color: '#DC2626' };
+  const chgNote = _chg.state === 'loading' ? el('div', { class: 'card px-4 py-2.5 text-xs font-bold', 'data-payrun-chggate': 'loading', style: _chgRed }, 'The changed-after-sale check is still loading, so payroll is locked. Close this and open it again in a moment.')
+    : _chg.state === 'error' ? el('div', { class: 'card px-4 py-2.5 text-xs font-bold', 'data-payrun-chggate': 'error', style: _chgRed }, 'The FieldRoutes change log could not be read, so the changed-after-sale check did not run and payroll is locked. Reload the app and open this again.')
+    : _chg.state === 'missing' ? el('div', { class: 'card px-4 py-2.5 text-xs font-bold', 'data-payrun-chggate': 'missing', style: { borderColor: '#A9441F', color: '#A9441F' } }, 'The changed-after-sale check has no change log yet (the RevHawk sync builds it every 6 hours), so no sale is held for it in this run.')
+    : chgHeld.length ? el('div', { class: 'card px-4 py-2.5 text-xs flex flex-col gap-1.5', 'data-payrun-chggate': String(chgHeld.length), style: { borderColor: '#DC2626' } },
+        el('div', { class: 'font-bold', style: { color: '#DC2626' } }, chgHeld.length + ' sale' + (chgHeld.length === 1 ? '' : 's') + ' held: altered after the agreement was signed, not audited yet' + (_chg.at ? ' (change log as of ' + String(_chg.at).slice(0, 16).replace('T', ' ') + ' UTC)' : '')),
+        ...chgHeld.map(s => { const h = _chg.bySale.get(String(s.id));
+          return el('div', { class: 'flex items-center gap-2 flex-wrap' },
+            el('span', { class: 'flex-1 min-w-0', style: { overflowWrap: 'anywhere' } }, 'Customer #' + (h.x.cust || s.customer_number || '') + ' \u00b7 sub ' + h.x.sid + ' \u00b7 ' + h.x.changes.map(saleChgLine).join('; ') + ' \u00b7 agreement signed ' + h.x.signed),
+            saleChgPick(h.rvId, () => { back.remove(); openPayrollRun(rows, opts); })); })) : null;
+  const heldNote = noRepHeld.length ? el('div', { class: 'card px-4 py-2.5 text-xs', style: { borderColor: '#A9441F' } }, noRepHeld.length + ' commissionable sale' + (noRepHeld.length === 1 ? '' : 's') + ' held: the FieldRoutes seller has no app account yet. They pay on the next run once the account is linked. ' + (() => { const m = new Map(); for (const x of held) { const raw = String(x.crm_seller_name || '').trim(), n = raw.includes(',') ? raw.split(',').map(t => t.trim()).reverse().join(' ') : (raw || 'No seller in FieldRoutes'); m.set(n, (m.get(n) || 0) + 1); } return 'Sellers: ' + [...m].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' (' + c + ')').join(', ') + '.'; })()) : null;
+  // ── The run as one page (per Isaac, Dec 14 2026, from RevHawk's pay-run screen: "I want to incorporate a similar view
+  // for pay runs. You can essentially see all the sales commissionable by rep in a dropdown but it shows condensed
+  // initially ... The only thing missing here is a mass approve button that checks off all commissions are being paid
+  // and then in the top right there is also a run payroll button ... We need to also keep a history of the pay runs").
+  // Every rep is one line (lines, amount, an Approved box); a click opens that rep's stub, the same card as before.
+  // Approve all ticks every rep. Run payroll (top right) is the old Confirm payroll and does exactly what it did; it
+  // unlocks once every rep is approved. Under it, Payments lists every stored run (pay_runs), newest first. No amount
+  // is computed here: the stubs are payrollRunStub's, the confirm is confirmPayrollRun's.
+  const _apKey = period.start.getFullYear() + ':' + period.id;
+  if (!state._payrunApproved || state._payrunApproved.key !== _apKey) state._payrunApproved = { key: _apKey, ids: {} };
+  const AP = state._payrunApproved.ids;
+  const notPayable = (rows || []).filter(s => s.audit_status === 'not_payable' && !s.payroll_processed_at && !s.payroll_skipped_at);
+  const nLines = stubs.reduce((a, x) => a + x.lines.length + x.backendLines.length, 0);
+  const allOk = () => _ren.ready && _chg.ready && stubs.length > 0 && stubs.every(x => AP[x.prof.id]);
+  confirmBtn.textContent = 'Run payroll'; confirmBtn.setAttribute('data-payrun-run', '1');
+  const _confirmClick = confirmBtn.onclick;
+  confirmBtn.onclick = async (e) => { if (!allOk()) { toast('Approve every rep first', 'warn'); return; } await _confirmClick.call(confirmBtn, e); if (!busy) confirmBtn.textContent = 'Run payroll'; };
+  const body = el('div', { class: 'flex flex-col gap-4', 'data-payrun': '1' });
+  const saleList = (list, who) => el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+    el('thead', {}, el('tr', {}, th('Customer #'), th('Customer'), th(who), th('Sold'), th('Revenue', true))),
+    el('tbody', {}, ...list.map(s => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(String(s.customer_number || '—')), td(s.customer_name || '—'),
+      td(who === 'Seller in FieldRoutes' ? (String(s.crm_seller_name || '').trim() || 'No seller') : (((state.allProfiles || []).find(p => p.id === s.rep_id) || {}).full_name || '—')), td(s.sold_date || '—'), td(money(s.revenue_amount), true)))))));
+  const repRow = (x) => { const id = x.prof.id, open = state._payrunOpen === id, ok = !!AP[id];
+    const bits = [x.lines.length + ' commission' + (x.lines.length === 1 ? '' : 's')]; if (x.backendLines.length) bits.push(x.backendLines.length + ' backend'); if (x.extras.length) bits.push(x.extras.length + ' other pay');
+    return el('div', { 'data-payrun-rep': id, style: { borderTop: '1px solid var(--border)' } },
+      el('div', { class: 'flex items-center gap-3 px-4 py-3' },
+        el('button', { type: 'button', 'aria-expanded': open ? 'true' : 'false', class: 'flex items-center gap-2 flex-1 min-w-0 text-left', style: { background: 'transparent', border: '0', cursor: 'pointer', color: 'var(--text)' }, onclick: () => { state._payrunOpen = open ? null : id; draw(); } },
+          el('span', { 'aria-hidden': 'true', class: 'text-[11px] text-muted-', style: { width: '12px' } }, open ? '▾' : '▸'),
+          el('span', { class: 'text-sm font-bold truncate' }, x.prof.full_name || 'Rep'), el('span', { class: 'text-[11px] text-muted- truncate' }, bits.join(' · '))),
+        el('span', { class: 'text-sm font-black tabular-nums whitespace-nowrap' }, money(x.total)),
+        el('label', { class: 'flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer whitespace-nowrap', style: { color: ok ? 'var(--ok)' : 'var(--text-muted)' } },
+          el('input', { type: 'checkbox', 'data-payrun-ok': id, checked: ok, style: { width: '16px', height: '16px', accentColor: 'var(--ok)' }, onchange: (e) => { if (e.target.checked) AP[id] = true; else delete AP[id]; draw(); } }), 'Approved')),
+      open ? el('div', { class: 'px-4 pb-4 flex flex-col gap-2' },
+        el('div', {}, el('button', { type: 'button', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => downloadPaystubPdf(x, period, saleById) }, 'Download PDF')),
+        stubCard(x)) : null); };
+  function draw() {
+    const tab = ['ready', 'hold', 'np'].includes(state._payrunTab) ? state._payrunTab : 'all', done = stubs.filter(x => AP[x.prof.id]).length, ok = allOk();
+    confirmBtn.disabled = busy || (!sales.length && !backendSales.length) || !ok; confirmBtn.style.opacity = confirmBtn.disabled ? '.5' : '1';
+    confirmBtn.title = ok ? 'Stamps these accounts paid for ' + period.label + ' and saves the run' : 'Approve every rep first';
+    const chip = (k, label, n) => el('button', { type: 'button', 'data-payrun-tab': k, 'aria-pressed': tab === k ? 'true' : 'false', class: 'px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap rounded-lg',
+      style: tab === k ? { background: 'var(--text)', color: 'var(--bg, #fff)' } : { color: 'var(--text-muted)' }, onclick: () => { state._payrunTab = k; draw(); } }, label + ' ' + n);
+    body.replaceChildren(...[   /* a null child would print as the word null */
+      el('div', { class: 'card px-5 py-4 flex items-center gap-x-6 gap-y-3 flex-wrap', 'data-payrun-sum': '1' },
+        el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'To pay'), el('div', { class: 'font-display tabular-nums', style: { fontSize: '30px', lineHeight: '1.1' } }, money(grand))),
+        el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Reps approved'), el('div', { class: 'text-sm font-black tabular-nums', 'data-payrun-done': '1', style: { color: ok ? 'var(--ok)' : 'var(--text)' } }, done + ' of ' + stubs.length)),
+        el('div', { class: 'text-xs text-muted-' }, nLines + ' commission' + (nLines === 1 ? '' : 's') + (held.length ? ' · ' + held.length + ' on hold' : '') + (notPayable.length ? ' · ' + notPayable.length + ' not payable' : '')),
+        el('span', { class: 'flex-1' }),
+        stubs.length ? el('button', { type: 'button', 'data-payrun-all': '1', class: 'rounded-lg border px-3 py-2 text-sm font-bold', style: { borderColor: ok ? 'var(--border-2)' : 'var(--ok)', color: ok ? 'var(--text-muted)' : 'var(--ok)' },
+          onclick: () => { if (ok) stubs.forEach(x => { delete AP[x.prof.id]; }); else stubs.forEach(x => { AP[x.prof.id] = true; }); draw(); } }, ok ? 'Clear approvals' : 'Approve all') : null),
+      backendToggle,
+      el('div', { class: 'inline-flex items-center gap-1 flex-wrap self-start rounded-xl border p-1', style: { borderColor: 'var(--border-2)' } }, chip('all', 'All', nLines + held.length + notPayable.length), chip('ready', 'Ready to pay', nLines), chip('hold', 'On hold', held.length), chip('np', 'Not payable', notPayable.length)),
+      (tab === 'all' || tab === 'hold') && heldNote ? heldNote : null,
+      renNote, chgNote,
+      tab === 'hold' ? (held.length ? saleList(held, 'Seller in FieldRoutes / renewal or change check') : el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'Nothing on hold.')) : null,
+      tab === 'np' ? (notPayable.length ? saleList(notPayable, 'Rep') : el('div', { class: 'card p-6 text-center text-xs text-muted-' }, 'Nothing marked Not Payable.')) : null,
+      tab === 'all' || tab === 'ready' ? (stubs.length ? el('div', { class: 'card overflow-hidden' },
+        el('div', { class: 'flex items-center gap-3 px-4 py-2 text-[10px] uppercase tracking-widest font-semibold text-muted-', style: { background: 'var(--card-2)' } }, el('span', { class: 'flex-1' }, 'Rep'), el('span', {}, 'Amount'), el('span', { style: { width: '84px', textAlign: 'right' } }, 'Approved')),
+        ...stubs.map(repRow),
+        el('div', { class: 'flex items-center gap-3 px-4 py-3', style: { borderTop: '2px solid var(--text)', background: 'var(--card-2)' } }, el('span', { class: 'flex-1 text-sm font-black' }, 'Total · ' + stubs.length + ' rep' + (stubs.length === 1 ? '' : 's') + ' · ' + nLines + ' commission' + (nLines === 1 ? '' : 's')), el('span', { class: 'text-sm font-black tabular-nums' }, money(grand)), el('span', { style: { width: '84px' } })))
+        : el('div', { class: 'card p-10 text-center text-sm text-muted-' }, 'Nothing commissionable yet — approve sales (Commissionable) on Upfront Sales first.')) : null,
+      el('div', { class: 'text-[11px] text-muted-' }, 'Run payroll stamps these accounts paid for ' + period.label + ', saves a snapshot of every number above and Slacks each rep their stub as a PDF. One-time services then move to History; every other account moves to Pending Backend Lock and locks after 4 paid invoices.'),
+      payRunHistoryCard(draw)].filter(Boolean));
+  }
   back.append(el('div', { class: 'max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5' },
     el('div', { class: 'flex items-start justify-between gap-4 flex-wrap' },
-      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Office Staff · upfront payroll'),
-        el('h2', { class: 'text-2xl font-black' }, 'Run payroll — ' + period.label),
-        el('div', { class: 'text-xs text-muted-' }, stubs.length + ' rep' + (stubs.length === 1 ? '' : 's') + ' · ' + sales.length + ' commissionable account' + (sales.length === 1 ? '' : 's') + ' · ' + money(grand) + ' total')),
+      el('div', {}, el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Office Staff · pay run'),
+        el('h2', { class: 'text-2xl font-black' }, period.label)),
       el('div', { class: 'flex items-center gap-2' },
-        el('button', { class: 'rounded-lg border px-4 py-2 text-sm font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: close }, 'Cancel'), confirmBtn)),
-    backendToggle,
-    held.length ? el('div', { class: 'card px-4 py-2.5 text-xs', style: { borderColor: '#B45309' } }, held.length + ' commissionable sale' + (held.length === 1 ? '' : 's') + ' held: the FieldRoutes seller has no app account yet. They pay on the next run once the account is linked. ' + (() => { const m = new Map(); for (const x of held) { const raw = String(x.crm_seller_name || '').trim(), n = raw.includes(',') ? raw.split(',').map(t => t.trim()).reverse().join(' ') : (raw || 'No seller in FieldRoutes'); m.set(n, (m.get(n) || 0) + 1); } return 'Sellers: ' + [...m].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' (' + c + ')').join(', ') + '.'; })()) : null,   // named on every run (per Isaac, Nov 24)
-    !stubs.length ? el('div', { class: 'card p-10 text-center text-sm text-muted-' }, 'Nothing commissionable yet — approve sales (Commissionable) on Upfront Sales first.') : null,
-    // One stub at a time, picked from a rep dropdown (per Isaac, Oct 15) + its PDF (what Slack sends on Confirm).
-    stubs.length ? (() => {
-      const host = el('div', {});
-      const show = (i) => { host.replaceChildren(stubCard(stubs[i])); state._payrunRep = stubs[i].prof.id; };
-      const start = Math.max(0, stubs.findIndex(x => x.prof.id === state._payrunRep));
-      const pick = el('select', { class: 'rounded-lg border px-3 py-2 text-sm font-semibold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', minWidth: '260px' },
-        onchange: (e) => show(Number(e.target.value)) },
-        ...stubs.map((x, i) => el('option', { value: String(i), selected: i === start }, (x.prof.full_name || 'Rep') + ' \u2014 ' + money(x.total) + ' \u00b7 ' + x.lines.length + ' account' + (x.lines.length === 1 ? '' : 's'))));
-      const pdfBtn = el('button', { type: 'button', class: 'rounded-lg border px-3 py-2 text-sm font-semibold', style: { borderColor: 'var(--border-2)' },
-        onclick: () => downloadPaystubPdf(stubs[Number(pick.value)], period, saleById) }, 'Download PDF');
-      show(start);
-      return el('div', { class: 'flex flex-col gap-3' },
-        el('div', { class: 'flex items-center gap-2 flex-wrap' }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Rep'), pick, pdfBtn,
-          el('span', { class: 'text-[11px] text-muted-' }, 'Each rep is Slacked this stub as a PDF when you confirm.')),
-        host);
-    })() : null,
-    el('div', { class: 'text-[11px] text-muted-' }, 'Confirm stamps these accounts paid for ' + period.label + ' and saves a snapshot of every number above. One-time services then move to History; every other account moves to Pending Backend Lock and locks after 4 paid invoices.')));
+        el('button', { class: 'rounded-lg border px-4 py-2 text-sm font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: close }, 'Close'), confirmBtn)),
+    body));
+  draw();
   document.body.append(back);
+}
+// ── Payments: every stored pay run, newest first (per Isaac, Dec 14 2026: "We need to also keep a history of the pay
+// runs that happen as well"). Runs were already being saved one row per rep (pay_runs: recordPayRun); this reads them
+// back and shows one line per run: the day, the period, upfront or backend, how many reps and commissions, who ran it
+// and the amount, with the reps under it and a CSV of every line. Read only. Amount = what the run stored: an upfront
+// run's total (commissions + other pay), a backend run's backend pay (close-rate bonus included).
+function payRunHistoryCard(redraw) {
+  const demo = typeof DEMO !== 'undefined' && DEMO, H = state._payRunHist;
+  if (!H && !demo && typeof supabase !== 'undefined' && supabase) { state._payRunHist = { loading: true, rows: [] };
+    Promise.resolve(supabase.from('pay_runs').select('id, rep_id, pay_year, period_id, period_label, kind, totals, sale_ids, run_by, run_at').order('run_at', { ascending: false }).limit(1500))
+      .then(({ data, error }) => { state._payRunHist = { rows: data || [], error: error ? error.message : '' }; if (typeof redraw === 'function') redraw(); })
+      .catch((e) => { state._payRunHist = { rows: [], error: (e && e.message) || 'could not load' }; if (typeof redraw === 'function') redraw(); }); }
+  const S = state._payRunHist || { rows: [] }, money = (v) => fmt.usd(Math.round((Number(v) || 0) * 100) / 100);
+  const amt = (r) => { const t = r.totals || {}; return r.kind === 'backend' ? Number(t.backend_pay) || 0 : Number(t.total != null ? t.total : t.sales_pay) || 0; };
+  const nameOf = (id) => ((state.allProfiles || []).find(p => p.id === id) || {}).full_name || '—';
+  const runs = new Map();
+  for (const r of S.rows) { const day = String(r.run_at || '').slice(0, 10), k = [day, r.pay_year, r.period_id, r.kind, r.run_by || ''].join('|');
+    if (!runs.has(k)) runs.set(k, { k, day, label: r.period_label || ('Period ' + r.period_id), kind: r.kind, by: r.run_by, rows: [] }); runs.get(k).rows.push(r); }
+  const list = [...runs.values()];
+  const csv = async (R) => { try {
+    const { data, error } = await supabase.from('pay_runs').select('rep_id, kind, totals, inputs').in('id', R.rows.map(r => r.id)); if (error) throw error;
+    const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', out = [['Rep', 'Kind', 'Customer #', 'Sold', 'Contract', 'Revenue', 'Amount'].map(q).join(',')];
+    for (const r of (data || [])) { const I = r.inputs || {}, ls = r.kind === 'backend' ? (I.backend_lines || []) : (I.lines || []);
+      for (const l of ls) out.push([nameOf(r.rep_id), r.kind === 'backend' ? (l.kind || 'backend') : 'upfront', l.customer_number, l.sold_date, l.contract || (l.months ? l.months + ' mo' : ''), l.revenue, l.amount].map(q).join(','));
+      if (r.kind === 'backend' && I.close_rate_bonus && I.close_rate_bonus.amount) out.push([nameOf(r.rep_id), 'close-rate bonus', '', '', '', I.close_rate_bonus.subRev, I.close_rate_bonus.amount].map(q).join(','));
+      for (const x of ((r.totals && r.totals.extras) || [])) out.push([nameOf(r.rep_id), 'other pay: ' + x[0], '', '', '', '', x[1]].map(q).join(',')); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' })); a.download = 'pay-run-' + R.day + '-' + R.kind + '.csv'; document.body.append(a); a.click(); a.remove();
+  } catch (e) { if (typeof toast === 'function') toast('Could not download that run (' + ((e && e.message) || 'error') + ')', 'error'); } };
+  const th = (t, right) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const td = (t, right, bold) => el('td', { class: 'px-3 py-2 tabular-nums whitespace-nowrap ' + (right ? 'text-right' : 'text-left') + (bold ? ' font-bold' : '') }, t);
+  const row = (R) => { const open = state._payRunHistOpen === R.k, total = R.rows.reduce((a, r) => a + amt(r), 0), n = R.rows.reduce((a, r) => a + ((r.sale_ids || []).length), 0);
+    const out = [el('tr', { 'data-payrun-hist': R.k, class: 'border-t cursor-pointer', style: { borderColor: 'var(--border)' }, onclick: () => { state._payRunHistOpen = open ? null : R.k; if (typeof redraw === 'function') redraw(); } },
+      td((open ? '▾ ' : '▸ ') + new Date(R.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), false, true), td(R.label), td(R.kind === 'backend' ? 'Backend' : 'Upfront'),
+      td(String(R.rows.length), true), td(String(n), true), td(nameOf(R.by)), td(money(total), true, true),
+      el('td', { class: 'px-3 py-2 text-right' }, el('button', { type: 'button', title: 'Download every line in this run', class: 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: (e) => { e.stopPropagation(); csv(R); } }, 'CSV')))];
+    if (open) for (const r of R.rows.slice().sort((a, b) => amt(b) - amt(a))) out.push(el('tr', { style: { background: 'var(--card-2)' } }, td(''), el('td', { class: 'px-3 py-1.5 text-xs', colspan: '3' }, nameOf(r.rep_id)), td(String((r.sale_ids || []).length), true), td(''), td(money(amt(r)), true), td('')));
+    return out; };
+  return el('div', { class: 'flex flex-col gap-2', 'data-payrun-history': '1' },
+    el('div', { class: 'text-sm font-bold' }, 'Payments'),
+    S.loading ? el('div', { class: 'card p-5 text-center text-xs text-muted-' }, 'Loading pay runs…')
+      : S.error ? el('div', { class: 'card p-5 text-center text-xs', style: { color: 'var(--warn)' } }, 'Pay runs did not load (' + S.error + ').')
+      : !list.length ? el('div', { class: 'card p-5 text-center text-xs text-muted-' }, demo ? 'Pay runs are not stored in demo mode.' : 'No pay runs saved yet.')
+      : el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+          el('thead', {}, el('tr', {}, th('Paid on'), th('Period'), th('Kind'), th('Reps', true), th('Commissions', true), th('Run by'), th('Amount', true), th(''))),
+          el('tbody', {}, ...list.flatMap(row))))));
 }
 async function confirmPayrollRun(sales, period, backendSales, skipped) {
   if (typeof DEMO !== 'undefined' && DEMO) { toast('Demo mode — payroll not written', 'warn'); return; }
   const now = new Date().toISOString();
   backendSales = backendSales || [];
+  // Double-pay guard (outside audit, Dec 17 2026): the lists above come from this browser's copy of the sales. Re-read
+  // the live rows first and refuse the whole run if any account was already paid by another run since this screen
+  // loaded (two admins, a double click, a stale tab). Nothing is written until every account checks out.
+  {
+    const chk = async (list, col) => {
+      if (!list.length) return;
+      const { data, error } = await supabase.from('sales').select('id, ' + col).in('id', list.map(x => x.id));
+      if (error) throw new Error('Could not re-check the accounts before paying (' + error.message + ') — nothing was paid');
+      const paid = (data || []).filter(r => r[col]);
+      if (paid.length) throw new Error(paid.length + ' account' + (paid.length === 1 ? ' was' : 's were') + ' already paid by another run — nothing was paid. Refresh and open the run again.');
+    };
+    await chk(sales, 'payroll_processed_at');
+    await chk(backendSales, 'backend_payroll_processed_at');
+  }
+  // One-transaction path (db/migrations/20261217_confirm_payroll_run.sql): stamps + pay_runs snapshots all succeed or none do.
+  // Until that migration is applied the function is missing and the older step-by-step path below runs instead.
+  {
+    const mk = (map, fn) => [...map.entries()].map(([rid, list]) => fn(rid, list));
+    const grp = (rows) => { const m = new Map(); rows.forEach(x => { if (!m.has(x.rep_id)) m.set(x.rep_id, []); m.get(x.rep_id).push(x); }); return m; };
+    const upPayload = mk(grp(sales), (rid, list) => { const st = payrollRunStub(rid, list, period);
+      return { rep_id: rid, sale_ids: list.map(x => x.id), totals: { sales_pay: Math.round(st.salesPay * 100) / 100, total: Math.round(st.total * 100) / 100, accounts: list.length, revenue: Math.round(st.revenue * 100) / 100, extras: st.extras },
+        inputs: isPayInputsSnapshot(rid, st.prof, { lines: st.lines, upfront_pct: st.pct, upfront_mult: st.mult, source: 'sales_tab_run' }) }; });
+    const bkPayload = mk(grp(backendSales), (rid, list) => { const st = payrollRunStub(rid, [], period, list);
+      return { rep_id: rid, sale_ids: list.map(x => x.id), totals: { backend_pay: Math.round(st.backendPay * 100) / 100, close_rate_bonus: st.closeBonus ? st.closeBonus.amount : 0, locked: list.filter(x => x.lock_status === 'lock').length, chargebacks: list.filter(x => x.lock_status === 'chargeback').length, accounts: list.length },
+        inputs: isPayInputsSnapshot(rid, st.prof, { backend_lines: st.backendLines, close_rate_bonus: st.closeBonus, source: 'sales_tab_run' }) }; });
+    const oneTimeIds = sales.filter(x => x.sale_kind !== 'upsell' && (!!x.paid_in_full || !(Number(x.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(x.crm_subscription || '')))).map(x => x.id);
+    const { error: er } = await supabase.rpc('confirm_payroll_run', { p_period_id: Number(period.id), p_pay_year: Number(state.payYear) || (period.start ? period.start.getFullYear() : new Date().getFullYear()), p_period_label: period.label,
+      p_upfront: upPayload, p_backend: bkPayload, p_one_time: oneTimeIds, p_skipped: (skipped || []).map(x => x.id) });
+    if (!er) {
+      if (typeof logActivity === 'function') { if (backendSales.length) logActivity('backend_payroll_processed', { detail: period.label + ' · ' + backendSales.length + ' accounts (atomic run)' }); if (sales.length) logActivity('payroll_processed', { detail: period.label + ' · ' + sales.length + ' accounts (atomic run)' }); }
+      state._payRunHist = null; state._payRuns = {};
+      toast('Payroll confirmed — ' + (sales.length + backendSales.length) + ' accounts', 'success');
+      await refreshSalesData(); mountApp(); return;
+    }
+    if (!/confirm_payroll_run|PGRST202|42883|Could not find the function/i.test((er.code || '') + ' ' + (er.message || ''))) throw er;   // a real failure: nothing was written
+  }
   // Not Payable accounts this run went past (per Isaac, Nov 7): stamped, so they move from Upfront to Archived.
   // Nothing is paid on them; if one recovers the pricing-floors job clears the stamp and it comes back to Upfront.
   if (skipped && skipped.length) {
@@ -2983,29 +3152,38 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
     const bRep = new Map(); backendSales.forEach(s => { if (!bRep.has(s.rep_id)) bRep.set(s.rep_id, []); bRep.get(s.rep_id).push(s); });
     const bSnaps = [...bRep.entries()].map(([rid, list]) => { const st = payrollRunStub(rid, [], period, list); return [rid, list, { backend_pay: Math.round(st.backendPay * 100) / 100, close_rate_bonus: st.closeBonus ? st.closeBonus.amount : 0, locked: list.filter(x => x.lock_status === 'lock').length, chargebacks: list.filter(x => x.lock_status === 'chargeback').length, accounts: list.length },
       isPayInputsSnapshot(rid, st.prof, { backend_lines: st.backendLines, close_rate_bonus: st.closeBonus, source: 'sales_tab_run' })]; });
-    const { error: eb } = await supabase.from('sales').update({ backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', backendSales.map(s => s.id));
+    const { data: bDone, error: eb } = await supabase.from('sales').update({ backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', backendSales.map(s => s.id)).is('backend_payroll_processed_at', null).select('id');
     if (eb) throw eb;
+    if ((bDone || []).length !== backendSales.length) toast('Backend: ' + (backendSales.length - (bDone || []).length) + ' account(s) were already stamped by another run — check Payments for a duplicate', 'error');
     for (const [rid, list, totals, inputs] of bSnaps) await recordPayRun('backend', rid, period, list, totals, inputs);
     if (typeof logActivity === 'function') logActivity('backend_payroll_processed', { detail: period.label + ' · ' + backendSales.length + ' accounts (Sales tab run)' });
   }
-  if (!sales.length) { toast('Backend payroll confirmed — ' + backendSales.length + ' accounts', 'success'); await refreshSalesData(); mountApp(); return; }
+  if (!sales.length) { state._payRunHist = null; toast('Backend payroll confirmed — ' + backendSales.length + ' accounts', 'success'); await refreshSalesData(); mountApp(); return; }
   // Snapshot first (inputs read the rows before they flip).
   const byRep = new Map(); sales.forEach(s => { if (!byRep.has(s.rep_id)) byRep.set(s.rep_id, []); byRep.get(s.rep_id).push(s); });
   const snaps = [...byRep.entries()].map(([rid, list]) => { const st = payrollRunStub(rid, list, period); return [rid, list,
     { sales_pay: Math.round(st.salesPay * 100) / 100, total: Math.round(st.total * 100) / 100, accounts: list.length, revenue: Math.round(st.revenue * 100) / 100, extras: st.extras },
     isPayInputsSnapshot(rid, st.prof, { lines: st.lines, upfront_pct: st.pct, upfront_mult: st.mult, source: 'sales_tab_run' })]; });
   const ids = sales.map(s => s.id);
-  const { error } = await supabase.from('sales').update({ staged_for_payroll: false, payroll_processed_at: now, payroll_period_id: period.id }).in('id', ids);
+  const { data: upDone, error } = await supabase.from('sales').update({ staged_for_payroll: false, payroll_processed_at: now, payroll_period_id: period.id }).in('id', ids).is('payroll_processed_at', null).select('id');
   if (error) throw error;
+  if ((upDone || []).length !== ids.length) toast((ids.length - (upDone || []).length) + ' account(s) were already paid by another run while this one ran — check Payments for a duplicate', 'error');
   // One-time services have no backend: straight to History. Add-ons and plans wait for 4 paid invoices.
-  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && !(Number(s.contract_months) > 0)).map(s => s.id);
+  // The sync writes contract_months = agreement length || 12, so a one-time service with no agreement length arrives
+  // as 12 months and waited on a backend it does not have. Its service name says one-time, so go by that too (from
+  // the Dec 12 review; per Isaac, Dec 12 2026: "yeah one time services can just go straight to history").
+  // Paid in full has no backend either (per Isaac, Dec 14 2026), so it goes straight to History the same way.
+  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && (!!s.paid_in_full || !(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')))).map(s => s.id);
   if (oneTime.length) {
     const { error: e2 } = await supabase.from('sales').update({ lock_status: 'lock', audit_2_at: now, backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', oneTime);
-    if (e2) toast('Paid, but one-time services did not move to History (' + e2.message + ')', 'warn');
+    if (e2) toast('Paid, but one-time and paid-in-full accounts did not move to History (' + e2.message + ')', 'warn');
   }
   for (const [rid, list, totals, inputs] of snaps) await recordPayRun('upfront', rid, period, list, totals, inputs);
   // (Slack: the PDF pay stub goes out from openPayrollRun after this — no separate text DM.)
   if (typeof logActivity === 'function') logActivity('payroll_processed', { detail: period.label + ' · ' + sales.length + ' accounts (Sales tab run)' });
+  state._payRunHist = null;   // Payments re-reads the stored runs next time the pay run opens
   toast('Payroll confirmed — ' + sales.length + ' accounts', 'success');
   await refreshSalesData(); mountApp();
 }
+
+function _stubPhone() { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } }

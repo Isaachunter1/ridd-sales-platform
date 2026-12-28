@@ -12,7 +12,7 @@ function openInfoModal(title, body) {
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   const card = el('div', { class: 'card w-full max-w-md my-8 overflow-hidden flex flex-col' },
     el('div', { class: 'flex items-start justify-between gap-3 p-4 pb-2' },
-      el('h2', { class: 'text-base font-bold' }, title),
+      el('h2', { class: 'card-h' }, title),
       el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', style: { color: 'var(--text-muted)' }, onclick: close }, '×'),
     ),
     el('div', { class: 'px-4 pb-4 text-[13px] leading-relaxed', style: { color: 'var(--text-muted)' } }, body),
@@ -88,7 +88,7 @@ function reportingServiceConfigPanel() {
 
   return el('div', { class: 'card p-3', id: 'cfg-services' },
     el('div', { class: 'flex items-center gap-2 mb-3' },
-      el('h2', { class: 'text-base font-bold' }, 'Service Types'),
+      el('h2', { class: 'card-h' }, 'Service Types'),
       configInfoBtn('Service Type Configuration',
         'Set each service\'s Lifecycle: Recurring (ongoing — active is fine), One-time (flags active subs that have already been serviced), ' +
         'or Retired (flags any active sub — discontinued service). Auto infers from revenue (recurring if it carries Annual Recurring Value). ' +
@@ -263,7 +263,7 @@ function reportingCancelConfigPanel() {
 
   return el('div', { class: 'card p-3', id: 'cfg-cancel' },
     el('div', { class: 'flex items-center gap-2 mb-3' },
-      el('h2', { class: 'text-base font-bold' }, 'Cancellation Reasons'),
+      el('h2', { class: 'card-h' }, 'Cancellation Reasons'),
       configInfoBtn('Cancellation Reasons',
         'Choose which cancellation reasons count as real attrition. Excluded reasons (e.g. duplicates, moved/relocated, paperwork churn) ' +
         'drop out of churn everywhere — the Overview cancel count + rate AND the Geographic attrition map. ' +
@@ -421,18 +421,25 @@ function reportingSourceConfigPanel() {
 
   return el('div', { class: 'card p-3', id: 'cfg-sources' },
     el('div', { class: 'flex items-center gap-2 mb-2' },
-      el('h2', { class: 'text-base font-bold' }, 'Lead Sources'),
+      el('h2', { class: 'card-h' }, 'Lead Sources'),
       el('span', { class: 'text-[10px] ml-auto', style: { color: 'var(--text-subtle)' } }, (state.sources || []).filter(x => x.is_active !== false).length + ' on the Sales Log · ' + frLinked.length + ' from FieldRoutes' + (frStampRaw ? ' · CRM checked ' + new Date(frStampRaw).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET' : '')),
       configInfoBtn('Lead Sources',
         'Two controls per source. Revenue Type classifies it as New, Renewal, or Upsell — the single rule the Inside Sales pace and P&L read (renewals are excluded from new-business pace; upsells bucket separately). Defaults follow the source name. ' +
-        'In Reporting excludes a source from all snapshot reporting (Overview, Geographic, Rep Performance, Waterfall, Inside Sales) — e.g. Miscellaneous drops out everywhere at once. Counts are total subs per source in the current snapshot. ' +
+        'Counts in the app: a source that is Left out drops from the TV board, the Sales dashboard, Indicators and every Reporting tab at once, and is gated out of Sales Rep commission eligibility; the sale stays in the Sales Log. Subs is the number of subscriptions with that source in the current snapshot. ' +
         'FieldRoutes / Sales Log mirror the CRM source list (hourly): add or hide a source in FieldRoutes and it lands here; visible ones feed the Sales Log dropdown. Pay tab hides a source from the Pay tab’s By Source grid (its sales still pay).'),
     ),
-    // What each column group means, in one glance (cleanup, Oct 16).
-    el('div', { class: 'grid gap-x-4 gap-y-1 mb-2 text-[11px]', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', color: 'var(--text-muted)', lineHeight: '1.35' } },
-      el('div', {}, el('b', { style: { color: 'var(--text)' } }, 'What it is'), ' — new, renewal or upsell business, and whether it’s a paid channel.'),
-      el('div', {}, el('b', { style: { color: 'var(--text)' } }, 'How sales are credited'), ' — the attribution rule, and which provider row it rolls into on Marketing.'),
-      el('div', {}, el('b', { style: { color: 'var(--text)' } }, 'Where it shows'), ' — counted in Reporting, offered on the Sales Log, shown on the Pay tab.')),
+    // Cleanup (per Isaac, Dec 11 2026: "clean up the settings we have for the source logic … not sure why it doesnt
+    // display"). A sale by Drew sourced Yelp was missing from the TV board because Yelp had been set to Excluded here in
+    // June, and nothing on this panel said so without scrolling to its row. Now: the sources that are left out are
+    // named at the top, each one click to put back, and the column says what it really does (it is not only Reporting).
+    // The three-line legend is gone; the column groups are still labelled on the table.
+    (() => { const out = list.filter(src => (cfgBySource.get(src) || {}).included === false);
+      return el('div', { 'data-src-leftout': String(out.length), class: 'rounded-lg border px-3 py-2 mb-2 flex items-center gap-2 flex-wrap', style: { borderColor: out.length ? '#A9441F' : 'var(--border)', background: out.length ? 'rgba(169,68,31,.06)' : 'transparent' } },
+        el('span', { class: 'text-[11px] font-bold', style: { color: out.length ? '#A9441F' : 'var(--text-muted)' } }, out.length ? 'Left out of the app (' + out.length + '):' : 'No source is left out of the app.'),
+        ...out.map(src => el('button', { type: 'button', 'data-src-include': src, class: 'text-[11px] font-bold rounded-full px-2.5 py-1 border whitespace-nowrap cursor-pointer', title: 'Sales sourced ' + src + ' are hidden from the TV board, the Sales dashboard, Indicators and Reporting. Click to count them again.',
+          style: { background: 'var(--card)', color: 'var(--text)', borderColor: '#A9441F' }, onclick: async () => { await updateSourceConfig(src, { included: true }); mountApp(); } }, src + ' \u00b7 put back')),
+        el('input', { type: 'search', placeholder: 'Find a source\u2026', 'aria-label': 'Find a source', class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', width: '170px' },
+          oninput: (e) => { const q = String(e.target.value || '').trim().toLowerCase(); document.querySelectorAll('#cfg-sources tr[data-src]').forEach(tr => { tr.style.display = !q || tr.getAttribute('data-src').includes(q) ? '' : 'none'; }); } })); })(),
     list.length === 0
       ? el('div', { class: 'p-8 text-center text-sm text-muted-' }, 'Lead sources appear here after you upload a snapshot.')
       : el('div', { class: 'rounded-lg border', style: { borderColor: 'var(--border)', maxHeight: '460px', overflowY: 'scroll', scrollbarWidth: 'thin', scrollbarGutter: 'stable' } },
@@ -447,7 +454,7 @@ function reportingSourceConfigPanel() {
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Paid lead channels — the only channels that can earn a sale on Marketing → Attribution. Facebook, Google Ads and Google Local Services are always paid.' }, 'Paid?'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' }, title: 'How Marketing → Attribution treats a sale with this source. Last touch: the last lead before the sale wins, paid or not. Priority window: this channel wins when it sent a lead within N days before the sale, even if another touched after. Never overwrite: the sale keeps this source. Keep when booked online: keeps this source only when the sale sits on the RIDD Account - Office house account.' }, 'Attribution rule'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Which provider row this source rolls into on Marketing → Metrics (e.g. “#49 FB” → Facebook), or Hide to leave it off Metrics.' }, 'Rolls into'),
-                el('th', { class: 'text-left px-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' }, title: 'Excluded sources drop out of all snapshot reporting (Overview, Geographic, Rep Performance, Waterfall, Inside Sales).' }, 'Reporting'),
+                el('th', { class: 'text-left px-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' }, title: 'Left out: sales with this source do not show on the TV board, the Sales dashboard, Indicators or any Reporting tab, and are gated out of Sales Rep commission eligibility. The sale itself stays in the Sales Log.' }, 'Counts in the app'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Managed in FieldRoutes — visible sources feed the Sales Log dropdown.' }, 'Sales Log'),
                 el('th', { class: 'text-left px-2 py-2 font-semibold', title: 'Hidden sources drop off the Pay tab’s By Source grid (their sales still pay).' }, 'Pay tab'),
                 el('th', { class: 'text-left pr-3 pl-2 py-2 font-semibold', style: { borderLeft: '1px solid var(--border)' } }, 'FieldRoutes'),
@@ -458,6 +465,7 @@ function reportingSourceConfigPanel() {
                 const c = cfgBySource.get(source) || { source, included: true };
                 const excluded0 = c.included === false;
                 const row = el('tr', {
+                  'data-src': String(source).toLowerCase(),
                   class: 'border-t',
                   style: { borderColor: 'var(--border)', opacity: excluded0 ? '0.6' : '1' },
                 });
@@ -465,7 +473,7 @@ function reportingSourceConfigPanel() {
                   class: 'text-[11px] font-bold rounded-full px-2.5 py-1 border cursor-pointer transition whitespace-nowrap',
                 });
                 const paint = (excluded) => {
-                  pill.textContent = excluded ? '✕ Excluded' : '✓ Included';
+                  pill.textContent = excluded ? '✕ Left out' : '✓ Counts';
                   Object.assign(pill.style, excluded
                     ? { background: 'transparent', color: 'var(--text-muted)', borderColor: 'var(--border-2)' }
                     : { background: 'var(--accent)', color: '#3A1D12', borderColor: 'var(--accent)' });
@@ -948,7 +956,7 @@ function _mktgMatrixCard(title, note, rows, cell, fmtFn, opts = {}) {
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-4 gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
       // Description line under the title retired (per Isaac, Sep 2026) — the definition rides the title as a tooltip.
-      el('div', {}, el('h3', { class: 'text-base font-bold', title: note || '' }, title)),
+      el('div', {}, el('h3', { class: 'card-h', title: note || '' }, title)),
       opts.headerExtra || null, monthPick),
     // Fixed column grid on desktop (per Isaac, Sep 29): every matrix card
     // uses the same first-column width and equal month columns, so Jan..Dec
@@ -966,18 +974,29 @@ const _mktgDiv = (a, b) => (b > 0 ? a / b : null);
 function _mktgYearBar(sub) {
   const y = _mktgYearSel();
   // Attribution (lead reconciliation) is a tab of its own (per Isaac, Oct 2) — it lived behind a button on the right.
-  const SUBS = [['providers', 'Dashboard'], ['plan', 'Media Plan'], ['spend', 'Spend'], ['calls', 'Calls'], ['ledger', 'QuickBooks']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
+  const SUBS = [['providers', 'Dashboard'], ['plan', 'Media Plan'], ['calendar', 'Content Calendar'], ['calls', 'Calls'], ['ledger', 'QuickBooks']];   // QuickBooks lines (per Isaac, Nov 30): every charge and what it is counted as   // three tabs (per Isaac, Nov 25): read, plan, inputs — Budget folded into Media plan   // Media plan (per Isaac, Nov 24): the 2027 media calendar as a model   // Budget (per Isaac, Nov 25): provider budgets, plan vs actual   // Metrics renamed Dashboard, the channels × offices grid folded in (per Isaac, Nov 18)   // Just Metrics and Spend (per Isaac, Nov 16): P&L folded into the Metrics year grid, Channels = its By channel rows   // Attribution → Channels (per Isaac, Nov 10)   // Projections hidden (per Isaac, Oct 9); Disposition removed (Nov 5)
   const _recon = sub === 'providers' && state._mktProvView === 'recon';
-  return el('div', { class: 'card p-3 flex items-center gap-2 flex-wrap mktg-bar' },
-    el('div', { class: 'inline-flex rounded-lg border overflow-hidden mktg-bar-tabs', style: { borderColor: 'var(--border-2)' } },
+  // Phones (per Isaac, Dec 12 2026: "top tabs here on marketing need to be fitted a bit better"): six tabs do not fit
+  // across a phone, so "Media Plan" and "Content Calendar" wrapped onto two lines and were cut off. One full-width
+  // dropdown there, like the other tab bars on a phone.
+  let _mPhone = false; try { _mPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _mPhone = false; }
+  return el('div', { class: 'flex items-center gap-2 flex-wrap mktg-bar border-b pb-1', style: { borderColor: 'var(--border)' } },
+    _mPhone ? el('select', { 'data-mktg-tabs': 'phone', 'aria-label': 'Marketing section', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer',
+      style: { flex: '1 1 100%', width: '100%', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+      onchange: (e) => { state._mktSub = e.target.value; state._mktProvView = 'cac'; mountApp(); } },
+      ...SUBS.map(([v, l]) => el('option', { value: v, selected: sub === v && !_recon }, l))) :
+    el('div', { class: 'flex items-center gap-1 flex-wrap mktg-bar-tabs', 'data-comp-tabs': '1' },
       ...SUBS.map(([v, l]) => el('button', {
-        class: 'px-2.5 py-1 text-[11px] font-semibold transition',
-        style: (v === 'recon' ? _recon : (sub === v && !_recon)) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' },
+        class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
+        style: (v === 'recon' ? _recon : (sub === v && !_recon)) ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
         onclick: () => { if (v === 'recon') { state._mktSub = 'providers'; state._mktProvView = 'recon'; } else { state._mktSub = v; state._mktProvView = 'cac'; } mountApp(); },
       }, l))),
     // Metrics (per Isaac, Nov 16): its month picker, compare dropdown and the owner's drag hint ride here, right-aligned; the other tabs keep the year.
     sub === 'providers' && !_recon && typeof mklHeaderControls === 'function' ? el('div', { class: 'ml-auto flex items-center gap-2 flex-wrap mktg-bar-ctl' }, ...mklHeaderControls()) :
-    sub === 'providers' && !_recon && (typeof mktgLeanView === 'function' || typeof mktgPulseView === 'function') ? null : sub === 'providers' && !_recon && typeof mkmRangeControl === 'function' ? mkmRangeControl() : el('div', { class: 'inline-flex items-center gap-1 ' },
+    sub === 'providers' && !_recon && (typeof mktgLeanView === 'function' || typeof mktgPulseView === 'function') ? null : sub === 'providers' && !_recon && typeof mkmRangeControl === 'function' ? mkmRangeControl() : el('div', { class: 'inline-flex items-center gap-1 ml-auto' },
+      // Media Plan: Projections | Actuals beside the year (per Isaac, Dec 21 2026); the whole page swaps.
+      sub === 'plan' ? el('div', { class: 'inline-flex rounded-lg border overflow-hidden', 'data-mkp-modetog': '1', style: { borderColor: 'var(--border-2)', marginRight: '8px' } }, ...[['proj', 'Projections'], ['act', 'Actuals']].map(([k, l]) => { const on = (k === 'act') === (state._mkpMode === 'act');
+        return el('button', { type: 'button', class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: on ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { if (on) return; const keep = _mkpScrollAnchor(); state._mkpMode = k; mountApp(); _mkpScrollRestore(keep); } }, l); })) : null,
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y - 1; mountApp(); } }, '‹'),
       el('span', { class: 'text-sm font-black tabular-nums px-1' }, String(y)),
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktYear = y + 1; mountApp(); } }, '›')));
@@ -1303,14 +1322,14 @@ function _mktgProvidersViz(cur, o) {
   const hA = Math.max(160, 26 * ytd.length + 40);
   const rankCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-4 py-3 border-b flex items-center justify-between gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, cur.label + ' by ' + (o.noun || 'provider') + ' \u00b7 ' + y + (lastMonth >= 0 && lastMonth < 11 ? ' YTD' : '')),
+      el('div', {}, el('h3', { class: 'card-h' }, cur.label + ' by ' + (o.noun || 'provider') + ' \u00b7 ' + y + (lastMonth >= 0 && lastMonth < 11 ? ' YTD' : '')),
         el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, (lowerIsBetter ? 'lower is better' : 'higher is better') + (goal ? ' \u00b7 goal ' + fmtV(goal.v) + ' (line) \u00b7 green meets it, red misses' : '') + ' \u00b7 click a bar to spotlight it in the trend')),
       focus ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._mktProvFocus = null; mountApp(); } }, 'Clear spotlight \u00b7 ' + focus) : null),
     ytd.length ? el('div', { class: 'p-3', style: { height: hA + 'px' } }, el('canvas', { id: idA }))
       : el('div', { class: 'px-4 py-8 text-center text-[11px]', style: { color: 'var(--text-muted)' } }, 'Nothing to chart yet for ' + cur.label.toLowerCase() + ' \u2014 ' + (isRatio ? 'enter ad spend on the Spend entry tab.' : 'no data in ' + y + '.')));
   const trendCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-4 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('h3', { class: 'text-base font-bold' }, cur.label + ' by month \u00b7 ' + (focus ? focus + ' vs the top ' + (o.noun || 'provider') + 's' : 'top ' + lineChans.length + ' ' + (o.noun || 'provider') + 's')),
+      el('h3', { class: 'card-h' }, cur.label + ' by month \u00b7 ' + (focus ? focus + ' vs the top ' + (o.noun || 'provider') + 's' : 'top ' + lineChans.length + ' ' + (o.noun || 'provider') + 's')),
       el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'ranked by ' + ({ rev: 'revenue', spend: 'ad spend', leads: 'leads', book: 'jobs', wages: 'wages', inc: 'incentives', tot: 'total spend', cpl: 'ad spend', spj: 'ad spend', roas: 'ad spend', adcac: 'ad spend', cac: 'total spend', cpj: 'total spend', wgcac: 'wages', revW: 'revenue', spendW: 'ad spend' }[cur.key] || 'revenue') + ' in ' + y + (goal ? ' \u00b7 goal dashed' : '') + (isRatio ? ' \u00b7 a month with no spend or no result is left blank' : ''))),
     lineChans.length && monthsShown.length ? el('div', { class: 'p-3', style: { height: '280px' } }, el('canvas', { id: idB }))
       : el('div', { class: 'px-4 py-8 text-center text-[11px]', style: { color: 'var(--text-muted)' } }, 'No months to chart yet.'));
@@ -1445,7 +1464,7 @@ function _mktgControllerTable() {
     const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); const a2 = el('a', { href: url, download: 'RIDD-marketing-spend-by-office-' + ym + '.csv' }); document.body.append(a2); a2.click(); a2.remove(); URL.revokeObjectURL(url); };
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b flex items-center gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Controller allocation · ' + reportingMonthLbl(ym)),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Controller allocation · ' + reportingMonthLbl(ym)),
         el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, 'Every office with spend this month, by provider. Facebook and Google come straight from the ad platforms; everything else from the uploaded reports. ' + fmt.int(branches.length) + ' office' + (branches.length === 1 ? '' : 's') + ' · ' + usd2(grand) + (openAmt ? ' · ' + usd2(openAmt) + ' still needs an office (below)' : '') + '.')),
       el('div', { class: 'ml-auto flex items-center gap-2' },
         el('select', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._mktCtrlMonth = e.target.value; mountApp(); } },
@@ -1458,7 +1477,7 @@ function _mktgControllerTable() {
         el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } }, td(_mktgTC(x.b) + ' total', { b: true }), td(''), td(usd2(x.tot), { r: true, b: true }))]),
         el('tr', { style: { borderTop: '2px solid var(--text)' } }, td('Total', { b: true }), td(''), td(usd2(grand), { r: true, b: true }))))),
     AD.loading ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: AD.error ? '#DC2626' : 'var(--text-muted)' } }, AD.error ? 'Couldn’t pull Facebook / Google: ' + AD.error : 'Pulling Facebook and Google spend…') : null,
-    dupUploads.length ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#B45309' } }, 'Uploaded ' + dupUploads.join(', ') + ' spend for this month is left out — the platform numbers are used instead, so it isn’t counted twice.') : null,
+    dupUploads.length ? el('div', { class: 'px-5 py-2 text-[11px] border-t', style: { borderColor: 'var(--border)', color: '#A9441F' } }, 'Uploaded ' + dupUploads.join(', ') + ' spend for this month is left out — the platform numbers are used instead, so it isn’t counted twice.') : null,
     // Spend that points at no branch yet: pick one per campaign (remembered).
     AD.open.length ? el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } },
       el('div', { class: 'px-5 pt-3 pb-1 text-[11px] font-bold', style: { color: '#DC2626' } }, 'Needs an office · ' + usd2(openAmt) + ' across ' + AD.open.length + ' campaign' + (AD.open.length === 1 ? '' : 's')),
@@ -1510,7 +1529,7 @@ function _mktgProjections() {
     onchange: (e) => { const x = parseFloat(e.target.value); onSave(isNaN(x) ? 0 : x); _mktgSave(); mountApp(); } });
   const goalsCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('h3', { class: 'text-base font-bold' }, 'Office goals · ' + y),
+      el('h3', { class: 'card-h' }, 'Office goals · ' + y),
       el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, 'revenue goal per office · ad spend ' + Math.round(s.adSpendPct * 100) + '% · wages ' + Math.round(s.wagesPct * 100) + '% · incentives ' + Math.round(s.incentivesPct * 100) + '% (rates in Configurations)')),
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs frozen-table' },
       el('thead', {}, el('tr', {}, _mktgTh('Office', false), _mktgTh('Revenue goal'), _mktgTh('Ad spend'), _mktgTh('Wages'), _mktgTh('Incentives'), _mktgTh('Total spend'), _mktgTh('Attrition %', true, 'Projected annual attrition — sets replacement revenue'), _mktgTh('YTD actual'), _mktgTh('% of goal'))),
@@ -1531,7 +1550,7 @@ function _mktgProjections() {
   const chProj = (ch, i) => Number((s.channelProjections[ch] || [])[i]) || 0;
   const chCard = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('h3', { class: 'text-base font-bold' }, 'Lead-partner spend plan · ' + y),
+      el('h3', { class: 'card-h' }, 'Lead-partner spend plan · ' + y),
       el('div', { class: 'text-[9px] uppercase tracking-widest mt-1', style: { color: 'var(--text-subtle)' } }, 'planned ad spend per channel per month · compare to Providers → Ad spend')),
     el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs frozen-table' },
       el('thead', {}, el('tr', {}, _mktgTh('Channel', false), ...MKTG_MONTHS.map(mn => _mktgTh(mn)), _mktgTh('Total'))),
@@ -1575,7 +1594,7 @@ function reportingMarketingGoalsPanel() {
     el('div', { class: 'min-w-0' }, el('div', { class: 'text-xs font-semibold' }, label), hint ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, hint) : null), node);
   const pctIn = (get, set) => num(Math.round(get() * 100), (v) => set(v / 100));
   return el('div', { class: 'card p-5' },
-    el('h2', { class: 'text-base font-bold' }, '🎯 Marketing targets'),
+    el('h2', { class: 'card-h' }, '🎯 Marketing targets'),
     el('div', { class: 'text-[10px] mt-0.5 mb-2', style: { color: 'var(--text-muted)' } }, 'Drives the Marketing report’s Projections and CAC targets. Saved for every admin. Team and rep goals — and the monthly allocation projections follow — are set in Settings → Goals.'),
     row('Ad spend % of revenue', pctIn(() => s.adSpendPct, (v) => { s.adSpendPct = v; }), 'projection rate'),
     row('Wages % of revenue', pctIn(() => s.wagesPct, (v) => { s.wagesPct = v; }), 'projection rate'),
@@ -1595,8 +1614,9 @@ function reportingMarketingPnl() {
   if (state._mktSub === 'demand') state._mktSub = 'providers';   // Demand folded into Metrics (per Isaac, Oct 6)
   if (state._mktSub === 'pnl' || state._mktSub === 'recon') { state._mktSub = 'providers'; state._mktProvView = 'cac'; }   // P&L and Channels tabs retired (per Isaac, Nov 16) — the Metrics grid has By office / By channel
   if (state._mktSub === 'dash') state._mktSub = 'providers';   // the separate Dashboard tab folded into Metrics → Dashboard (per Isaac, Nov 18)
+  if (state._mktSub === 'spend') state._mktSub = 'ledger';   // the Spend tab is retired (per Isaac, Dec 18): QuickBooks tab + Media Plan cover it
   if (state._mktSub === 'budget') state._mktSub = 'plan';   // the Budget tab is part of Media plan now
-  const sub = ['providers', 'spend', 'disp', 'plan', 'ledger', 'calls'].includes(state._mktSub) ? state._mktSub : 'providers';   // Metrics opens first (per Isaac)
+  const sub = ['providers', 'spend', 'disp', 'plan', 'calendar', 'ledger', 'calls'].includes(state._mktSub) ? state._mktSub : 'providers';   // Metrics opens first (per Isaac)
   // Metrics (per Isaac, Sep 30): CAC on the page; Lead providers and Lead
   // reconciliation are buttons to the right of the Office dropdown.
   // Lead providers now sits directly under the CAC table (per Isaac, Sep 30).
@@ -1614,6 +1634,8 @@ function reportingMarketingPnl() {
       : (typeof mktgMetricsView === 'function' ? (() => { try { return mktgMetricsView(); } catch (e) { console.warn('[marketing] metrics skipped', e); return el('div', { class: 'card p-6 text-sm' }, 'Metrics hit an error: ' + (e.message || e)); } })()
         : el('div', { class: 'flex flex-col gap-4' }, (() => { try { return _mktgDemand(); } catch (e) { console.warn('[marketing] demand section skipped', e); return null; } })(), _mktgCac(), _mktgProviders())))
     : sub === 'plan' ? (() => { try { return mktgPlanView(); } catch (e) { console.warn('[marketing] media plan', e); return el('div', { class: 'card p-6 text-sm' }, 'Media plan hit an error: ' + (e.message || e)); } })()
+    // Content Calendar (per Isaac, Dec 8): focus by market by month, with the promotions on top — src/integrations/marketing-calendar.js.
+    : sub === 'calendar' ? (() => { try { return mktgCalendarView(); } catch (e) { console.warn('[marketing] content calendar', e); return el('div', { class: 'card p-6 text-sm' }, 'Content Calendar hit an error: ' + (e.message || e)); } })()
     : sub === 'budget' ? (() => { try { return mktgBudgetView(); } catch (e) { console.warn('[marketing] budget', e); return el('div', { class: 'card p-6 text-sm' }, 'Budget hit an error: ' + (e.message || e)); } })()
     : sub === 'calls' ? (() => { try { return mktgCallsView(); } catch (e) { console.warn('[marketing] calls', e); return el('div', { class: 'card p-6 text-sm' }, 'Calls hit an error: ' + (e.message || e)); } })()
     : sub === 'ledger' ? (() => { try { return mktgSpendLedgerView(); } catch (e) { console.warn('[marketing] QuickBooks lines', e); return el('div', { class: 'card p-6 text-sm' }, 'QuickBooks lines hit an error: ' + (e.message || e)); } })()
@@ -1758,7 +1780,7 @@ function reportingCrmVocabPanel() {
     onchange: (e) => { const d = Math.max(0, Math.round(Number(e.target.value) || 0)); const next = JSON.parse(JSON.stringify(stored)); if (d && d !== CRM_VOCAB_DEFAULTS.rorWindowDays) next.rorWindowDays = d; else delete next.rorWindowDays; save(Object.keys(next).length ? next : null); } });
   return el('div', { class: 'card p-4', id: 'cfg-vocab' },
     el('div', { class: 'flex items-center justify-between gap-2 mb-1' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'CRM vocabulary')),
+      el('div', {}, el('h3', { class: 'card-h' }, 'CRM vocabulary')),
       V.configured ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { if (confirm('Reset every vocabulary tag to the defaults?')) save(null); } }, 'Reset all') : null),
     el('div', { class: 'flex items-center justify-between gap-3 py-1.5 border-t', style: { borderColor: 'var(--border)' }, title: 'The right-of-rescission window: a door-to-door sale cancelled within this many days of the sale is a rescission, not a customer. State law; RIDD’s markets are 3.' },
       el('span', { class: 'text-[11px] font-semibold' }, 'Rescission window (days)'), el('div', { class: 'flex items-center gap-2' }, win, el('span', { class: 'text-[9px] font-semibold px-1.5 py-0.5 rounded-full', style: V.rorWindowDays === CRM_VOCAB_DEFAULTS.rorWindowDays ? { background: 'var(--card-2)', color: 'var(--text-muted)' } : { background: 'rgba(223,100,58,.12)', color: 'var(--accent)' } }, V.rorWindowDays === CRM_VOCAB_DEFAULTS.rorWindowDays ? 'default' : 'custom'))),
@@ -1812,7 +1834,7 @@ function reportingSetupCard() {
   const dot = (ok) => el('span', { class: 'inline-flex items-center justify-center rounded-full shrink-0 text-[10px] font-black', style: { width: '18px', height: '18px', background: ok ? 'rgba(47,125,50,.15)' : 'rgba(223,100,58,.15)', color: ok ? '#2F7D32' : 'var(--accent)' } }, ok ? '✓' : '•');
   return el('div', { class: 'card p-4', id: 'cfg-setup' },
     el('div', { class: 'flex items-center justify-between gap-2 mb-1' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Company setup · ' + done + ' of ' + all), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Do these in order the first time; each one is a card on this tab or a Settings page. Status is read from the data, so it updates as you go.')),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Company setup · ' + done + ' of ' + all), el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Do these in order the first time; each one is a card on this tab or a Settings page. Status is read from the data, so it updates as you go.')),
       complete ? el('button', { class: 'text-[11px] font-semibold', style: { color: 'var(--text-muted)' }, onclick: () => { state._setupOpen = false; mountApp(); } }, 'Hide') : null),
     el('div', { class: 'h-1.5 rounded-full mb-2', style: { background: 'var(--card-2)' } }, el('div', { class: 'h-full rounded-full', style: { width: (done / all * 100) + '%', background: '#2F7D32', transition: 'width .3s' } })),
     ...steps.map((s, i) => el('div', { class: 'flex items-start gap-2 py-1.5 border-t', style: { borderColor: 'var(--border)' } },
@@ -1855,7 +1877,7 @@ function reportingOpsBaselinePanel() {
   const msg = el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '');
   return el('div', { class: 'card p-4', id: 'cfg-ops-baseline' },
     el('div', { class: 'flex items-center justify-between gap-2 cursor-pointer', onclick: () => { state._opsBaseOpen = !open; mountApp(); } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, (open ? '▾ ' : '▸ ') + 'Operations baseline · ' + B.year)),
+      el('div', {}, el('h3', { class: 'card-h' }, (open ? '▾ ' : '▸ ') + 'Operations baseline · ' + B.year)),
       el('span', { class: 'text-[9px] font-semibold px-1.5 py-0.5 rounded-full', style: stored ? { background: 'rgba(223,100,58,.12)', color: 'var(--accent)' } : { background: 'var(--card-2)', color: 'var(--text-muted)' } }, stored ? 'custom' : 'default')),
     open ? el('div', { class: 'mt-2 flex flex-col gap-2' },
       el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'One row per metric and office: metric key, office name (ALL = company-wide), value. Counts are weekly averages; rates are the ratio (0.93, not 93). Keys: ' + OPS_BASELINE_METRIC_KEYS.join(', ') + '.'),
@@ -1864,4 +1886,18 @@ function reportingOpsBaselinePanel() {
       el('div', { class: 'flex items-center gap-2' },
         el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => { const { values, bad } = parse(ta.value); if (!Object.keys(values).length) { msg.textContent = 'Nothing parsed' + (bad ? ' — ' + bad + ' line' + (bad === 1 ? '' : 's') + ' not understood' : '') + '.'; return; } _setAdminRule('opsBaseline', { year: Number(yearIn.value) || B.year, values }); toast('Operations baseline saved' + (bad ? ' · ' + bad + ' line' + (bad === 1 ? '' : 's') + ' skipped' : ''), 'success'); mountApp(); } }, 'Save baseline'),
         stored ? el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => { _setAdminRule('opsBaseline', null); toast('Back to the default baseline', 'success'); mountApp(); } }, 'Use default') : null)) : null);
+}
+
+// Projections | Actuals keeps your place (per Isaac, Dec 21 2026: "the pages should load in the exact same spot where I was
+// from the other tab. This will help me compare numbers"). The card under the top of the screen (its title before the
+// first \u00b7, data-mkp-sec) is noted with how far into it you were, and the same card is put back at the same spot.
+function _mkpScrollAnchor() {
+  const y0 = 120, secs = [...document.querySelectorAll('[data-mkp-sec]')];
+  const hit = secs.find(n => { const r = n.getBoundingClientRect(); return r.top <= y0 && r.bottom > y0; }) || secs.find(n => n.getBoundingClientRect().top > y0);
+  return { y: window.scrollY, key: hit ? hit.getAttribute('data-mkp-sec') : '', top: hit ? hit.getBoundingClientRect().top : 0 };
+}
+function _mkpScrollRestore(a) {
+  const go = () => { const n = a.key ? [...document.querySelectorAll('[data-mkp-sec]')].find(x => x.getAttribute('data-mkp-sec') === a.key) : null;
+    if (n) window.scrollTo(0, window.scrollY + n.getBoundingClientRect().top - a.top); else window.scrollTo(0, a.y); };
+  go(); requestAnimationFrame(() => { go(); setTimeout(go, 60); });
 }

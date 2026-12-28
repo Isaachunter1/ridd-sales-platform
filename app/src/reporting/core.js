@@ -79,7 +79,19 @@ function _reportingExcludedCancelReasonsBuild() {
   if (w && w.reasons && state.reportingSubTab === 'waterfall') for (const k in w.reasons) { if (w.reasons[k]) set.add(k); else set.delete(k); }
   return set;
 }
+// A cancel reason belongs to a subscription that is cancelled (per Isaac, Dec 15 2026, on #108936: "cancellation
+// reasons need to be looked at at the subscription level"). The reason in the data is the subscription's latest
+// cancellation note, and a plan that was cancelled once and then reactivated keeps both that note and its old cancel
+// date: #108936's plan is Active with 25 services and still carried "Sold Not Started (No Initial)" from a note dated
+// Dec 4 2024. RevHawk, Dec 15 2026: 491 Active subscriptions carry an old cancel date and note, and 290 of the 328 rows
+// on "Sold, Not Started, but the initial was completed" were these. So an Active subscription has no reason in force,
+// whatever its history says. With no status on the row, a cancel date decides.
+function reportingSubHasCancel(r) {
+  if (!r) return false; const st = String(r.subscription_status || '').trim();
+  return st ? !/^active$/i.test(st) : !!String(r.subscription_date_canceled || '').trim();
+}
 function reportingCancelReasonOf(r) {
+  if (!reportingSubHasCancel(r)) return 'Unspecified';
   // Tidy for display/grouping too — otherwise "Unspecified." and
   // "Unspecified" chart as two different reasons.
   const raw = String(r.subscription_cancellation_reason || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
@@ -184,6 +196,15 @@ function reportingFilters() {
     if (reportingExcludeRorChurn() && _reporting3dayRor(r)) return false;
     return reportingCancelCountsByReason(r);   // renewals / combines strung together (src/66-scorecards.js)
   };
+  // all / visible / recurring are kept while the snapshot and the rules that shape them are unchanged (Dec 28 2026 speed
+  // sweep): every call re-filtered 110k rows, and the fresh arrays defeated every cache keyed on them downstream (the
+  // Overview branch table, the book cards). Keyed on the snapshot itself, the service and source configs, the branch
+  // exclusions and renames, and the app's save / resync counter. The closures above are rebuilt each call (cheap).
+  // The hidden service types and excluded sources are keyed by NAME, not only by array identity: Settings flips is_hidden in place.
+  const _fk = [state.reportingSubscriptions, (state.reportingServiceConfig || []).filter(c => c && c.is_hidden).map(c => c.service_name).join('|'), [...reportingExcludedSources()].sort().join('|'),
+    JSON.stringify([...reportingExcludedBranches()].sort()) + '|' + JSON.stringify(reportingBranchRenames()), window._riddMutRev || 0];
+  const _fm = reportingFilters._m;
+  if (_fm && _fm.k.length === _fk.length && _fm.k.every((v, i) => v === _fk[i])) return { all: _fm.all, visible: _fm.visible, recurring: _fm.recurring, cfgByName, isHidden, isRecurring, isActive, isRealCancel };
   const all = reportingApplyBranchRules(state.reportingSubscriptions || []);
   // `visible` is the master set every snapshot-based tab reads from. It drops
   // Hidden service types AND subs from excluded lead sources (Configurations),
@@ -194,6 +215,7 @@ function reportingFilters() {
   const excludedSources = reportingExcludedSources();
   const visible = all.filter(r => !isHidden(r) && !excludedSources.has(reportingSourceOf(r)) && !reportingNeverStarted(r));
   const recurring = visible.filter(isRecurring);
+  reportingFilters._m = { k: _fk, all, visible, recurring };
   return { all, visible, recurring, cfgByName, isHidden, isRecurring, isActive, isRealCancel };
 }
 
@@ -289,7 +311,7 @@ function reportingPieCard({ key, title, slices, formatValue, totalLabel, subline
   // averages, total is the weighted overall average across all subs).
   const sliceSum = sorted.reduce((s, x) => s + x.value, 0);
   const overall = overrideTotal != null ? overrideTotal : sliceSum;
-  const colorFor = (label, idx) => colorMap?.[label] || REPORTING_PALETTE[idx % REPORTING_PALETTE.length];
+  const colorFor = (label, idx) => colorMap?.[label] || (typeof officeColorOf === 'function' && officeColorOf(label)) || REPORTING_PALETTE[idx % REPORTING_PALETTE.length];   // an office slice wears its CRM colour (per Isaac, Dec 15 2026)
 
   const cvsWrap = el('div', { style: { position: 'relative', height: '220px', width: '100%' } });
   const cvs = el('canvas', { id });
@@ -520,7 +542,7 @@ function openReportingArrCombineModal(data, chartTitle) {
   const card = el('div', { class: 'card w-full max-w-lg my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } },
     el('div', { class: 'flex items-start justify-between gap-3 p-4 pb-2' },
       el('div', {},
-        el('h2', { class: 'text-base font-bold' }, (chartTitle || 'Recurring Annual Value') + ' — combine services'),
+        el('h2', { class: 'card-h' }, (chartTitle || 'Recurring Annual Value') + ' — combine services'),
         el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } },
           'Check off service types to see their combined active ARR. Search, then "Select shown" to grab a whole family at once.')),
       el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', style: { color: 'var(--text-muted)' }, onclick: () => overlay.remove() }, '×')),
@@ -599,7 +621,7 @@ function openReportingAreaStatsModal({ area, peers, kind }) {
   const card = el('div', { class: 'card w-full max-w-md my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } },
     el('div', { class: 'flex items-start justify-between gap-3 p-4 pb-2' },
       el('div', {},
-        el('h2', { class: 'text-base font-bold' }, title),
+        el('h2', { class: 'card-h' }, title),
         el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } },
           'vs ' + all.length.toLocaleString() + ' ' + peerNoun + ' in this view · bars = percentile (right = best)'),
         standing && el('div', { class: 'text-[11px] font-bold mt-1', style: { color: standing[1] } },
@@ -675,7 +697,7 @@ function openReportingSliceStatsModal({ chartTitle, sliceLabel, rows, siblings, 
   const card = el('div', { class: 'card w-full max-w-lg my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } },
     el('div', { class: 'flex items-start justify-between gap-3 p-4 pb-2' },
       el('div', {},
-        el('h2', { class: 'text-base font-bold' }, sliceLabel),
+        el('h2', { class: 'card-h' }, sliceLabel),
         el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } },
           chartTitle + (myIdx >= 0 ? ' · #' + (myIdx + 1) + ' of ' + sibs.length : '')
           + (myVal != null && sibTotal > 0 ? ' · ' + (myVal / sibTotal * 100).toFixed(1) + '% of the chart (' + fmtV(myVal) + ')' : ''))),
@@ -756,10 +778,10 @@ function reportingPinBar(key, bar) {
       b._pinned = true;
       const r = sp.getBoundingClientRect();
       // Same spacing as the Retention Attrition Steps header (per Isaac, Sep 23): 14px under the header rule, 8px below, page background.
-      Object.assign(b.style, { position: 'fixed', top: top + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', paddingTop: PAD_TOP + 'px', paddingBottom: PAD_BOT + 'px' });
+      Object.assign(b.style, { position: 'fixed', top: top + 'px', left: r.left + 'px', width: r.width + 'px', zIndex: '15', background: 'var(--bg)', boxShadow: '-48px 0 0 var(--bg), 48px 0 0 var(--bg)', paddingTop: PAD_TOP + 'px', paddingBottom: PAD_BOT + 'px' });   // the shadow carries the page colour into the side gutters so nothing shows beside the bar
     } else if (!pin && b._pinned) {
       b._pinned = false;
-      Object.assign(b.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', paddingTop: '', paddingBottom: '' });
+      Object.assign(b.style, { position: '', top: '', left: '', width: '', zIndex: '', background: '', boxShadow: '', paddingTop: '', paddingBottom: '' });
     } else if (pin) { const r = sp.getBoundingClientRect(); b.style.left = r.left + 'px'; b.style.width = r.width + 'px'; b.style.top = top + 'px'; }
   };
   window._rptPinSyncs = window._rptPinSyncs || {};
@@ -1578,7 +1600,7 @@ function reportingColorMap(slicesA, slicesB) {
   for (const s of slicesB) totals.set(s.label, (totals.get(s.label) || 0) + s.value);
   const ordered = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([label]) => label);
   const map = {};
-  ordered.forEach((label, i) => { map[label] = REPORTING_PALETTE[i % REPORTING_PALETTE.length]; });
+  ordered.forEach((label, i) => { map[label] = (typeof officeColorOf === 'function' && officeColorOf(label)) || REPORTING_PALETTE[i % REPORTING_PALETTE.length]; });
   return map;
 }
 

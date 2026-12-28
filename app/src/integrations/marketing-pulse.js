@@ -133,15 +133,16 @@ function mkpAllLeads() {
     const pbStamp = o[1] >= 0 && /^\s*pest\s*booker\b/i.test(String(lab[o[1]] || ''));
     if (again && (passThrough || pbStamp || first)) continue;   // a tracking-number or PestBooker stamp is not a new touch; first-touch view ignores later ones
     let prov = o[1] == null || o[1] < 0 || passThrough ? GHL_NOT_LEAD : provOf(o[1]);   // no source on the opportunity → not a lead either
-    if ((first || passThrough) && c) { const fp = provOf(c[1] >= 0 ? c[1] : c[2]); if (fp && fp !== 'Unmapped' && fp !== GHL_NOT_LEAD) prov = fp; }
-    if (pbStamp && !first && c && c[0] && c[0] <= o[0] && _mkpMs(o[0]) - _mkpMs(c[0]) <= 30 * 86400000) { const fp = provOf(c[1] >= 0 ? c[1] : c[2]); if (fp && fp !== 'Unmapped' && fp !== GHL_NOT_LEAD) prov = fp; }
-    if (prov === 'PestBooker') prov = 'Organic';
+    let provBy = '';   // why this channel (shown in the Lead flow contact list, per Isaac, Dec 17 2026)
+    if ((first || passThrough) && c) { const fp = provOf(c[1] >= 0 ? c[1] : c[2]); if (fp && fp !== 'Unmapped' && fp !== GHL_NOT_LEAD) { prov = fp; provBy = passThrough ? 'The opportunity carried a tracking-number label, so it took the contact\u2019s own source' : 'First-touch view: the contact\u2019s first source'; } }
+    if (pbStamp && !first && c && c[0] && c[0] <= o[0] && _mkpMs(o[0]) - _mkpMs(c[0]) <= 30 * 86400000) { const fp = provOf(c[1] >= 0 ? c[1] : c[2]); if (fp && fp !== 'Unmapped' && fp !== GHL_NOT_LEAD) { prov = fp; provBy = 'PestBooker stamp on a contact made within 30 days before it, so it keeps the contact\u2019s source'; } }
+    if (prov === 'PestBooker') { prov = 'Organic'; provBy = 'PestBooker booking with no earlier source: counted as Organic (someone who went straight to the website)'; }
     if (prov === GHL_NOT_LEAD) { notLead++; continue; }
     // Vendor rule (per Isaac, Oct 9 + Nov 19): DoLead and ElectGen run their own Meta ads, so their lead lands with a
     // Facebook tag on the opportunity ("FB - $39", "Paid Social"). When the person's contact was CREATED by the vendor
     // within a day of that opportunity, it's the vendor's lead — one touch, not a Facebook touch after it. (218
     // opportunities in 2026 were reading as Facebook.)
-    if (prov === 'Facebook' && c && c[1] >= 0) { const v = provOf(c[1]); if ((v === 'DoLead' || v === 'ElectGen') && Math.abs(_mkpMs(c[0]) - _mkpMs(o[0])) <= 86400000) prov = v; }
+    if (prov === 'Facebook' && c && c[1] >= 0) { const v = provOf(c[1]); if ((v === 'DoLead' || v === 'ElectGen') && Math.abs(_mkpMs(c[0]) - _mkpMs(o[0])) <= 86400000) { prov = v; provBy = 'Facebook tag on the opportunity, but ' + v + ' created the contact within a day: vendor rule'; } }
     // A current customer calling or writing in is not a lead (per Isaac, Nov 19 — brand-search calls are mostly them).
     if (o[2] && typeof ghlIsCurrentCustomer === 'function' && ghlIsCurrentCustomer(o[2], o[0])) { notLead++; curCust++; continue; }
     raw++;
@@ -183,8 +184,8 @@ function mkpAllLeads() {
     const mkt = labMkt || tagMkt || zipMkt;
     const mktBy = labMkt ? 'source label' + (zipMkt && zipMkt !== labMkt ? ' · ZIP ' + c[6] + ' is ' + zipMkt : '') : tagMkt ? 'office tag' : zipMkt ? 'ZIP ' + c[6] : '';
     const ld = oT ? _mkpLocalDay(oD, oT, mkt) : oD;
-    leads.push({ d: ld, dUtc: oD, t: oT, batch, p: o[2] || '', e: o[3] || '', prov, label: srcLabel, group: mkpGroupOf(prov), paid: paid.has(prov),
-      campaign: o[7] != null && o[7] >= 0 ? lab[o[7]] : '', status: String(o[5] || '').toLowerCase(), stage, firstStage,
+    leads.push({ d: ld, dUtc: oD, t: oT, batch, p: o[2] || '', e: o[3] || '', prov, provBy: provBy || (srcLabel ? 'Pest AI source \u201c' + srcLabel + '\u201d is mapped to ' + prov : 'Mapped to ' + prov), label: srcLabel, group: mkpGroupOf(prov), paid: paid.has(prov),
+      campaign: o[7] != null && o[7] >= 0 ? lab[o[7]] : '', status: String(o[5] || '').toLowerCase(), stage, firstStage, mv: !again && Array.isArray(o[10]) ? o[10] : null,   // mv = stage moves [date, HH:MM, stage index] (sync, Dec 21 2026)
       type: typeOf(firstStage) || bornWorked || typeOf(stage) || typeBySource, typeSure: !!typeOf(firstStage), market: mkt,
       tag: c && c[12] >= 0 && lab[c[12]] ? lab[c[12]] : '', mktBy, again });   // office tag from Pest AI first, ZIP second (per Isaac, Nov 18)
   }
@@ -501,7 +502,7 @@ function mkpOpenSources() {
     const t = rs.reduce((a, r) => ({ opps: a.opps + r.opps, leads: a.leads + r.leads, sales: a.sales + r.sales }), { opps: 0, leads: 0, sales: 0 });
     body.push(el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: g === 'Unmapped' ? 'rgba(220,38,38,.06)' : off ? 'var(--card-2)' : 'rgba(223,100,58,.06)' } },
       admin ? el('td', { class: 'px-2 py-1.5' }, groupBox(rs)) : null,
-      td(g + (off ? ' · not counted' : ''), { fontWeight: '800', color: g === 'Unmapped' ? '#B91C1C' : off ? 'var(--text-muted)' : 'var(--text)' }), td(rs.length + ' source' + (rs.length === 1 ? '' : 's'), _mkpMuted), td(''), td(fmt.int(t.opps), { fontWeight: '700' }, true), td(off ? '—' : fmt.int(t.leads), { fontWeight: '700' }, true), td(off ? '—' : fmt.int(t.sales), { fontWeight: '700' }, true), td(''), td('')));
+      td(g + (off ? ' · not counted' : ''), { fontWeight: '800', color: g === 'Unmapped' ? '#DC2626' : off ? 'var(--text-muted)' : 'var(--text)' }), td(rs.length + ' source' + (rs.length === 1 ? '' : 's'), _mkpMuted), td(''), td(fmt.int(t.opps), { fontWeight: '700' }, true), td(off ? '—' : fmt.int(t.leads), { fontWeight: '700' }, true), td(off ? '—' : fmt.int(t.sales), { fontWeight: '700' }, true), td(''), td('')));
     for (const r of rs) body.push(el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', opacity: off ? '.7' : '1' } },
       admin ? el('td', { class: 'px-2 py-1.5' }, (() => { const b = srcBox(r); if (b) b.setAttribute('data-src', r.label); return b; })()) : null,
       td(r.label || '(no source)', { paddingLeft: '22px', fontWeight: '600' }), td(fmt.int(r.people.size) + ' people', _mkpMuted), (() => { const ld = lastBy.get(r.label); const age = ld ? Math.round((Date.now() - _mkpMs(ld)) / 86400000) : null; return td(ld ? fmt.dateShortYear(ld) + (age > 0 ? ' · ' + age + 'd ago' : ' · today') : '', { color: age != null && age > 30 ? MKP_C.amber : 'var(--text-muted)', fontSize: '10px' }); })(), td(fmt.int(r.opps), null, true), td(off ? '—' : fmt.int(r.leads), null, true), td(off ? '—' : fmt.int(r.sales), null, true),

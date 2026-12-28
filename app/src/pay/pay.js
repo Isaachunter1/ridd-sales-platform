@@ -86,7 +86,7 @@ function viewPayClassic() {
   // Charge-upfront tier (sheet O29-O31): the share of this period's staged
   // accounts where payment was collected upfront sets a multiplier on the
   // WHOLE upfront commission (100 / 95 / 90 / 85%).
-  const upfrontPct  = upfrontCollectedPct(_pv ? [...servicedStaged, ...belowStaged] : periodSales.filter(s => s.audit_status !== 'cancelled'));   // Passed Audit %: every account sold this period (passed / failed / no flag)
+  const upfrontPct  = upfrontCollectedPct((_pv || servicedStaged.length + belowStaged.length) ? [...servicedStaged, ...belowStaged] : periodSales.filter(s => s.audit_status !== 'cancelled'));   // Passed Audit %: every account sold this period (passed / failed / no flag)
   const upfrontMult = upfrontTierPayPct(upfrontPct, repId);
   const salesPay   = sumUpfrontPay(repId, servicedStaged, upfrontMult);  // base commission × upfront tier + flat add-on pay
   const belowPay   = sumUpfrontPay(repId, belowStaged, upfrontMult);     // half commission × upfront tier + flat add-on pay
@@ -235,7 +235,7 @@ function viewPayClassic() {
     for (const t of tiers) if (upfrontPct * 100 >= Number(t.min)) return Number(t.min) > 0 ? Number(t.min) + '% +' : '< ' + (tiers[tiers.length - 2] ? Number(tiers[tiers.length - 2].min) : 35) + '%';
     return '—';
   })();
-  const hasSub = (x) => { const m = Number(x.contract_months); return !!x.paid_in_full || m === 12 || m === 18 || m === 24; };
+  const hasSub = (x) => { const m = Number(x.contract_months); return !!x.paid_in_full || m === 12 || m === 18 || m >= 24; };
   const eligibleBackendRevPeriod = servicedStaged.filter(x => hasBackend(x) || (!isRenewalSource(x) && hasSub(x))).reduce((a, x) => a + Number(x.revenue_amount || 0), 0);
   const otherPayTotal = upfrontTotal - upfrontSalesPay;
   // Cancels clawback: quarter sales cancelled after they'd been paid out —
@@ -347,7 +347,7 @@ function viewPayClassic() {
         row('Other Pay', $(otherPayTotal), { tone: 'green' }),
         ...periodAdjustments.map(a => row('   · ' + (a.label || 'Other'), isAdmin
           ? el('span', { class: 'inline-flex items-center gap-2 tabular-nums' }, $(Number(a.amount || 0)),
-              el('button', { class: 'text-[10px] font-bold', style: { color: '#B91C1C', background: 'none', border: 'none', cursor: 'pointer' }, title: 'Remove this line', onclick: async () => { if (await removePayAdjustment(a.id)) mountApp(); } }, '✕'))
+              el('button', { class: 'text-[10px] font-bold', style: { color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer' }, title: 'Remove this line', onclick: async () => { if (await removePayAdjustment(a.id)) mountApp(); } }, '✕'))
           : $(Number(a.amount || 0)))),
         isAdmin ? (() => {
           const lab = el('input', { type: 'text', placeholder: 'Bonus, comp winnings…', class: 'rounded-lg border px-2 py-1 text-[11px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', width: '150px' } });
@@ -413,7 +413,7 @@ function viewPayClassic() {
         row('Upfront Pay %', pctS(upfrontMult * 100, 2)),
         row('PIF Modifier', signedPct(Number(s.pif_modifier ?? 5))),
         row('Commercial Modifier', signedPct(commercialRate - BASE_PCT)),
-        row('OTS Modifier', otsRate == null ? '—' : signedPct(otsRate - BASE_PCT)),
+        row('OTS Modifier', signedPct(BASE_PCT * (Number(s.one_time_multiplier ?? 50) / 100) - BASE_PCT)),   // half the upfront %, like commercial (Dec 14 2026)
         row('Upsell Modifier', upsellRate == null ? '—' : signedPct(upsellRate - BASE_PCT)),
         row('Add-on Upfront %', pctS(Number(addonPayRules().office_rate), 2)),
         row('Below Min Pay Modifier', pctS(Number(s.below_min_multiplier ?? 50), 2)),
@@ -473,7 +473,7 @@ function paySourceBreakdown(repId, salesByStatus) {
     if (/upsell.*office/i.test(ctName)) return 'upsellOffice';
     const m = Number(s.contract_months);
     if (m === 18) return 'm18';
-    if (m === 24) return 'm24';
+    if (m >= 24) return 'm24';   // longer terms pay as 24 months (Dec 14 2026)
     if (!m)       return 'ots';
     return 'm12';
   };
@@ -879,7 +879,7 @@ async function recordPayRun(kind, repId, period, sales, totals, inputs) {
   try {
     const row = { rep_id: repId, pay_year: Number(state.payYear) || (period && period.start ? period.start.getFullYear() : new Date().getFullYear()), period_id: Number(period.id), period_label: period.label, kind, totals, inputs, sale_ids: sales.map(s => s.id), run_by: state.profile?.id };
     const { error } = await supabase.from('pay_runs').insert(row);
-    if (error) { console.warn('pay run snapshot failed:', error.message); toast('Paid, but the run snapshot was not saved (' + error.message + ')', 'warn'); return; }
+    if (error) { console.warn('pay run snapshot failed:', error.message); toast('Paid, but the run snapshot for one rep was NOT saved (' + error.message + ') — note it and tell Isaac before the next run', 'error'); if (typeof logActivity === 'function') logActivity('pay_run_snapshot_failed', { detail: repId + ' · ' + (period && period.label) + ' · ' + kind + ' · ' + error.message }); return; }
     state._payRuns = state._payRuns || {}; const k = repId + '|' + state.payYear; state._payRuns[k] = [Object.assign({ run_at: new Date().toISOString() }, row), ...(state._payRuns[k] || [])];
   } catch (e) { console.warn('pay run snapshot failed:', e && e.message); }
 }
@@ -894,7 +894,7 @@ function payExplainCard(title, lines, meta) {
     lines.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-[11px] frozen-table', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Account'), th('Sold'), th('Contract'), th('Revenue', true), th('Rate', true), th('Base', true), th('Tier', true), th('Pay', true), th('Backend', true))),
       el('tbody', {}, ...lines.map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        el('td', { class: 'px-2 py-1 whitespace-nowrap font-semibold' }, l.customer || ('#' + l.customer_number), l.status === 'below_minimums' ? el('span', { class: 'ml-1 text-[9px] font-bold', style: { color: '#B45309' } }, 'below min') : null),
+        el('td', { class: 'px-2 py-1 whitespace-nowrap font-semibold' }, l.customer || ('#' + l.customer_number), l.status === 'below_minimums' ? el('span', { class: 'ml-1 text-[9px] font-bold', style: { color: '#A9441F' } }, 'below min') : null),
         td(l.sold_date), td(l.contract + (l.pif ? ' · PIF' : '') + (l.commercial ? ' · COMM' : '') + (l.renewal ? ' · renewal' : '')),
         td(fmt.usd(l.revenue), true), td(l.rate == null ? 'flat' : (l.rate * 100).toFixed(2) + '%', true), td(fmt.usd(l.base), true),
         td(l.tier_mult === 1 ? '—' : Math.round(l.tier_mult * 100) + '%', true), td(fmt.usd(l.amount), true), td(l.backend ? fmt.usd(l.backend) : '—', true))),
@@ -987,7 +987,7 @@ function payAddOnsCard(repId) {
         td(fmtDate(a.added_at)),
         td(a.removed_at ? fmtDate(a.removed_at) + (a.removed_reason === 'subscription_cancelled' ? ' · cancelled' : a.removed_reason === 'item_removed' ? ' · removed' : '') : null, a.removed_at ? { color: '#A9441F' } : {}),
         td(daysOf(a)),
-        td(addOnLockLabel(a), addOnDropped(a) ? { color: '#B91C1C', fontWeight: '600' } : (a.streak_status === 'locked' ? { color: '#5F6C5B', fontWeight: '600' } : {}))))))) :
+        td(addOnLockLabel(a), addOnDropped(a) ? { color: '#DC2626', fontWeight: '600' } : (a.streak_status === 'locked' ? { color: '#5F6C5B', fontWeight: '600' } : {}))))))) :
       el('div', { class: 'px-4 py-6 text-[11px] text-center', style: { color: 'var(--text-muted)' } }, all == null ? '' : 'No add-ons credited ' + (scopeAll ? 'to anyone' : 'to this user') + ' yet.'),
     rows.length > 50 && !state._payAddOnsMore ? el('button', { class: 'w-full px-4 py-2 text-[11px] font-semibold border-t', style: { borderColor: 'var(--border)', color: 'var(--accent)' }, onclick: () => { state._payAddOnsMore = true; mountApp(); } }, 'Show all ' + rows.length) : null);
 }

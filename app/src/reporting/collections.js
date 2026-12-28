@@ -46,7 +46,7 @@ function reportingCollectionsView() {
   const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([k, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap', style: cur === k ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }, onclick: () => { set(k); mountApp(); } }, l)));
   const total = sumBal(list);
   // Bucket tiles: customers, dollars, share of the dollars past due.
-  const tone = ['#2F5D62', '#2F5D62', '#B45309', '#B45309', '#DC2626', '#DC2626', '#991B1B'];
+  const tone = ['#5F6C5B', '#5F6C5B', '#A9441F', '#A9441F', '#DC2626', '#DC2626', '#991B1B'];
   const tiles = el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' } },
     ...COLLECTION_BUCKETS.map((b, i) => { const a = inB(list, b.k), v = sumBal(a);
       return el('div', { class: 'card p-3 flex flex-col gap-0.5' + (a.length ? ' cursor-pointer' : ''), title: a.length ? 'Click for the customers' : '', style: { borderTop: '3px solid ' + tone[i] }, onclick: open(b.t + ' days past due', a) },
@@ -61,7 +61,7 @@ function reportingCollectionsView() {
   const td = (a, title, strong, band) => el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap' + (a.length ? ' cursor-pointer' : ''), style: { fontWeight: strong ? '800' : undefined, color: a.length ? undefined : 'var(--text-subtle)', background: band ? 'var(--card-2)' : undefined }, onclick: open(title, a) }, cellV(a));
   const table = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, 'Past due by office'),
+      el('h3', { class: 'card-h' }, 'Past due by office'),
       el('span', { class: 'ml-auto' }), seg([['cust', 'Customers'], ['usd', 'Balance']], S.show, (k) => { S.show = k; })),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Office'), ...COLLECTION_BUCKETS.map(b => th(b.t + ' days', true)), th('Total', true))),
@@ -74,7 +74,7 @@ function reportingCollectionsView() {
           el('td', { class: 'px-3 py-1.5 font-black' }, 'RIDD'),
           ...COLLECTION_BUCKETS.map(b => td(inB(list, b.k), 'RIDD · ' + b.t + ' days', true, true)), td(list, 'RIDD · all past due', true, true))))));
   const head = el('div', { class: 'card px-5 py-3 flex items-center gap-x-4 gap-y-2 flex-wrap' },
-    el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Collections'),
+    el('div', {}, el('h3', { class: 'card-h' }, 'Collections'),
       el('div', { class: 'text-[11px] mt-0.5', style: muted }, int(list.length) + ' customers past due · ' + usd(total) + ' owed · ' + int(all.filter(c => c.active).length) + ' of all ' + int(all.length) + ' still have an active plan')),
     el('span', { class: 'ml-auto' }),
     seg([['all', 'Everyone'], ['active', 'Active plan'], ['cancelled', 'No active plan']], S.who, (k) => { S.who = k; }));

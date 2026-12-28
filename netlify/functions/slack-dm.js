@@ -29,7 +29,7 @@ exports.handler = async (event) => {
   const admin = createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
   if (user_id !== callerId) {
     const { data: caller } = await admin.from('profiles').select('role').eq('id', callerId).maybeSingle();
-    if (!caller || !['admin', 'admin_rep', 'auditor'].includes(caller.role)) {
+    if (!caller || !['admin', 'admin_rep', 'admin_director', 'auditor'].includes(caller.role)) {
       return json(403, { error: 'not allowed to notify other users' });
     }
   }
@@ -37,15 +37,18 @@ exports.handler = async (event) => {
   const { data: target } = await admin.from('profiles')
     .select('slack_member_id, slack_notify, full_name, role').eq('id', user_id).maybeSingle();
   if (!target) return json(404, { error: 'user not found' });
-  if (!target.slack_notify || !target.slack_member_id) return json(200, { ok: false, skipped: 'user has Slack notifications off' });
+  // Slack is no longer a per-user opt-in (per Isaac, Dec 17 2026): a Slack Member ID on file is what counts, and admins set those
+  // (Settings → Rep Slack IDs) plus the per-rep-type switch below. profiles.slack_notify is ignored.
+  if (!target.slack_member_id) return json(200, { ok: false, skipped: 'no Slack member ID on file' });
   // Per-rep-type switch (Settings → Configurations → Slack notifications).
   // Defaults: office on, D2D + technicians off. Admins/auditors always pass.
   try {
     const { data: ps } = await admin.from('app_settings').select('value').eq('key', 'pay_settings').maybeSingle();
-    const cfg = Object.assign({ office: true, d2d: false, tech: false }, (ps && ps.value && ps.value.slack_types) || {});
+    const cfg = Object.assign({ office: true, loyalty: true, d2d: false, tech: false }, (ps && ps.value && ps.value.slack_types) || {});
     const r = String(target.role || '');
-    const type = /^tech_/.test(r) ? 'tech' : (r === 'rep_sales' || r === 'rep_partner' || r === 'rep_team_lead') ? 'd2d'
-      : (r === 'rep_office' || r === 'rep_office_lead' || r === 'rep_loyalty' || r === 'rep_loyalty_lead' || r === 'office_staff' || r === 'rep') ? 'office' : null;
+    const type = /^tech_/.test(r) ? 'tech' : (r === 'rep_app_only' || r === 'rep_sales' || r === 'rep_partner' || r === 'rep_team_lead') ? 'd2d'
+      : (r === 'rep_loyalty' || r === 'rep_loyalty_lead') ? 'loyalty'
+      : (r === 'rep_office' || r === 'rep_office_lead' || r === 'office_staff' || r === 'creative_director' || r === 'rep') ? 'office' : null;
     if (type && cfg[type] === false) return json(200, { ok: false, skipped: 'Slack is off for ' + type + ' reps (Configurations)' });
   } catch (e) { /* config unreadable — fall through and send */ }
 

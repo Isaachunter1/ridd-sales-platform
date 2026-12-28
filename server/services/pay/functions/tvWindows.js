@@ -37,3 +37,13 @@ export function tvWindow(id, now = new Date(), tz = BOARD_TZ) {
 }
 
 export const tvWindows = (now = new Date(), tz = BOARD_TZ) => TV_RANGE_IDS.map(id => tvWindow(id, now, tz));
+
+// RIDDTOPIA's two weeks for a year (per Isaac: every Office Staff competition starts the first Monday of its month;
+// RIDDTOPIA is the first two weeks of January). Same dates the app shows (officeCompDates in competitions.js).
+//   2026 → Jan 5 – Jan 18 · 2027 → Jan 4 – Jan 17
+export function riddtopiaWindow(year) {
+  const dow = new Date(Date.UTC(year, 0, 1)).getUTCDay();      // 0 Sun … 6 Sat
+  const first = 1 + ((8 - dow) % 7);                           // the first Monday of January
+  return { start: iso(year, 0, first), end: iso(year, 0, first + 13) };
+}
+export const addDaysIso = (isoDay, n) => { const [y, m, d] = String(isoDay).split('-').map(Number); return iso(y, m - 1, d + n); };

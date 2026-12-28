@@ -10,6 +10,10 @@ function manageTeamsPanel(opts) {
   const embedded = !!(opts && opts.embedded);
   // Every section starts CLOSED each time the panel opens (per Isaac, Sep 22) — teams and the unassigned group alike.
   state._mtOpenTeams = new Set(); state._mtNeedsOpen = false; state._mtSearchOpened = false;
+  // A rep you are editing stays where they are (per Isaac, Dec 10 2026: "when i update the tier, they drop off before i
+  // can update the team too when i want to do both at the same time"). The first touch of a rep's tier or team box notes
+  // the section the row is in; the row stays in that section, and passes the tier filter, until the panel is opened again.
+  state._mtPinned = new Map();
   const overlay = embedded ? null : el('div', { class: 'modal-overlay' });
   // Closing the modal also re-renders the app shell so any color / team
   // assignment / tier change the admin made in here is reflected in the
@@ -50,7 +54,7 @@ function manageTeamsPanel(opts) {
     const crmExtra = [];
     (state.reportingSubscriptions || []).forEach(r => {
       const sd = Date.parse(r.sold_date || String(r.sold_at || '').slice(0, 10));
-      if (isNaN(sd) || new Date(sd).getFullYear() !== teamYear) return;
+      if (isNaN(sd) || ymdYear(r.sold_date || String(r.sold_at || '').slice(0, 10)) !== teamYear) return;
       const src = (typeof reportingSourceOf === 'function') ? reportingSourceOf(r) : (r.source || '');
       if (!/door/i.test(String(src))) return;  // D2D sellers only
       const e = _empByIdRoster.get(String(r.sold_by_id || '').trim());
@@ -128,8 +132,8 @@ function manageTeamsPanel(opts) {
     const teamSelect = state._indicatorManageTeamFilter || ''; // '' = all, '(unassigned)' = no team
     // Tier filter is independent of the team filter — admin can cross them
     // (e.g. "show me Avanti's rookies") or use them separately. '' = all,
-    // 'untagged' = reps with no tier set.
-    const tierSelect = state._indicatorManageTierFilter || '';
+    // 'unassigned' = no confirmed tier (none, or only a guess).
+    const tierSelect = (v => (v === 'auto' || v === 'untagged') ? 'unassigned' : v)(state._indicatorManageTierFilter || '');
     const teamView = state._indicatorManageTeamView || '';   // '' = every team, a team name, or '(unassigned)'
     // Active/Inactive filter — '' = all, 'active' = only Active reps,
     // 'inactive' = only reps the admin flipped Inactive in this modal.
@@ -161,15 +165,16 @@ function manageTeamsPanel(opts) {
       counts[t] = (counts[t] || 0) + 1;
     });
     // Counts per tier for the second filter row — same exclusion.
-    const tierCounts = { rookie: 0, vet: 0, na: 0, untagged: 0, auto: 0 };
+    const tierCounts = { rookie: 0, vet: 0, na: 0, unassigned: 0 };
     reps.forEach(r => {
       if (isAlias(r)) return;
       const t = getRepTier(r);
-      if (repTierIsAuto(r)) tierCounts.auto++;   // a guessed tier nobody has confirmed
-      if (t === 'rookie') tierCounts.rookie++;
+      // Unassigned = no tier at all OR only a guessed one nobody has confirmed (per Isaac, Dec 17).
+      if (!t || repTierIsAuto(r)) tierCounts.unassigned++;
+      else if (t === 'rookie') tierCounts.rookie++;
       else if (t === 'vet') tierCounts.vet++;
       else if (t === 'na') tierCounts.na++;
-      else tierCounts.untagged++;
+      else tierCounts.unassigned++;
     });
     // Last active (per Isaac): each rep's most recent sold date in the
     // shared dataset — shown under the Active/Inactive badge.
@@ -245,13 +250,14 @@ function manageTeamsPanel(opts) {
 
     let filteredReps = reps;
     // Team view: only that team's reps (the list is still grouped by team, so just its section shows).
-    if (teamView) filteredReps = filteredReps.filter(r => (getRepTeam(r) || 'RIDD') === teamView || (teamView === '(unassigned)' && !getRepTeam(r)));
+    const _pin = state._mtPinned instanceof Map ? state._mtPinned : (state._mtPinned = new Map());
+    if (teamView) filteredReps = filteredReps.filter(r => (_pin.has(r) && _pin.get(r) === teamView) || (getRepTeam(r) || 'RIDD') === teamView || (teamView === '(unassigned)' && !getRepTeam(r)));
     if (tierSelect) {
       filteredReps = filteredReps.filter(r => {
+        if (_pin.has(r)) return true;
         const t = getRepTier(r);
-        if (tierSelect === 'auto') return repTierIsAuto(r);
-        if (tierSelect === 'untagged') return !t;
-        return t === tierSelect;
+        if (tierSelect === 'unassigned' || tierSelect === 'auto' || tierSelect === 'untagged') return !t || repTierIsAuto(r) || (t !== 'rookie' && t !== 'vet' && t !== 'na');
+        return t === tierSelect && !repTierIsAuto(r);
       });
     }
     if (activeSelect === 'active') {
@@ -299,7 +305,7 @@ function manageTeamsPanel(opts) {
     // fixed. Within each group the chosen sort still applies.
     {
       // No team isn't "unassigned" any more — those reps sit under RIDD (per Isaac, Oct 16). Only a missing tier floats up.
-      const _needs = (n) => !getRepTier(n);
+      const _needs = (n) => _pin.has(n) ? _pin.get(n) === '(needs)' : !getRepTier(n);
       const top = filteredReps.filter(_needs), rest = filteredReps.filter(n => !_needs(n));
       filteredReps = [...top, ...rest];
       state._mtUntaggedFirstCount = top.length;
@@ -470,9 +476,8 @@ function manageTeamsPanel(opts) {
       // N/A (non-D2D rep types) and Untagged (no tier at all) only appear when they have someone in
       // them (per Isaac, Nov 5) — on the Sales Reps tab both are normally 0 since every rep is
       // auto-tagged Rookie/Vet; Unconfirmed is the one that needs a look.
-      tierCounts.na       ? tierChip('na',       'N/A',      '#8A8A88', tierCounts.na)       : null,
-      tierCounts.untagged ? tierChip('untagged', 'Untagged', '#9B6B2C', tierCounts.untagged) : null,
-      tierChip('auto',     'Unconfirmed', '#B45309', tierCounts.auto),
+      tierCounts.na ? tierChip('na', 'N/A', '#8A8A88', tierCounts.na) : null,
+      tierChip('unassigned', 'Unassigned', '#A9441F', tierCounts.unassigned),
     );
 
     // ── Active / Inactive status chips ──
@@ -1028,6 +1033,11 @@ function manageTeamsPanel(opts) {
         );
 
         const tierSel = repTierSelect(repName, render);
+        // Note where this row is before either box changes anything, so it does not jump away mid-edit.
+        const _pinHere = () => { if (!_pin.has(repName)) _pin.set(repName, !getRepTier(repName) ? '(needs)' : ((currentTeam && _inTab(currentTeam)) ? currentTeam : 'RIDD')); };
+        ['mousedown', 'focus', 'keydown'].forEach(ev => { tierSel.addEventListener(ev, _pinHere); teamSel.addEventListener(ev, _pinHere); });
+        const _pinAt = _pin.get(repName), _nowAt = !getRepTier(repName) ? '(needs)' : ((currentTeam && _inTab(currentTeam)) ? currentTeam : 'RIDD');
+        const movedNote = (_pinAt && _pinAt !== _nowAt && _nowAt !== '(needs)') ? el('span', { class: 'text-[10px] font-semibold whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full', style: { color: 'var(--text-muted)', border: '1px dashed var(--border-2)' }, title: 'Saved. This row moves to its new place when you reopen this panel.' }, '\u2192 ' + _nowAt) : null;
 
         const office = primaryOffice(repName);
         const active = isRepActive(repName);
@@ -1081,6 +1091,7 @@ function manageTeamsPanel(opts) {
               title: isAlias ? undefined : 'Where did ' + repName + ' sell? Offices, amounts, and dates',
               onclick: isAlias ? undefined : () => openRepWhereSoldModal(repName),
             }, repName),
+            movedNote,
             // Merged-into badge — clear visual signal that this row is
             // a dupe rolled into the canonical, not a real second rep.
             isAlias && el('span', {
@@ -1133,8 +1144,21 @@ function manageTeamsPanel(opts) {
       const byTeam = new Map();
       // A team of another rep type (a traded rep's old team) reads as "no team" on this tab — his sales for it still count there.
       // No team (or a team of another rep type) = RIDD (per Isaac, Oct 16) — assign them out of it from there.
-      rest.forEach(r => { const t0 = getRepTeam(r); const t = (t0 && _inTab(t0)) ? t0 : 'RIDD'; if (!byTeam.has(t)) byTeam.set(t, []); byTeam.get(t).push(r); });
+      rest.forEach(r => { const t0 = getRepTeam(r); const t = _pin.has(r) ? _pin.get(r) : ((t0 && _inTab(t0)) ? t0 : 'RIDD'); if (!byTeam.has(t)) byTeam.set(t, []); byTeam.get(t).push(r); });
       if (!byTeam.has('RIDD') && !search && !teamView) byTeam.set('RIDD', []);
+      // Inside each team: partners first, then team leads, then everyone else (per Isaac, Dec 15 2026). Only on the
+      // default Name sort; clicking Tier or Team still sorts by that column. The order inside each group is kept.
+      if (_mtSortCol === 'name') {
+        const _rk = new Map();
+        const _rank = (r) => { if (!_rk.has(r)) { const pr = (typeof profileForRepName === 'function') ? profileForRepName(r) : null; _rk.set(r, pr && pr.role === 'rep_partner' ? 0 : pr && pr.role === 'rep_team_lead' ? 1 : 2); } return _rk.get(r); };
+        // Then, inside each of those groups, reps with an ACTIVE FieldRoutes login come before the rest (per Isaac,
+        // Dec 15 2026). Matched on name (word order ignored); a person with several logins counts as active if any is.
+        const _fsig = (n) => String(n || '').toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+        const _frOn = new Set(); (state.frRoster || []).forEach(e => { if (!e || !e.active) return; [e.nickname, e.fname].filter(Boolean).forEach(f => _frOn.add(_fsig(f + ' ' + (e.lname || '')))); });   // nickname and legal first name both count
+        const _fk = new Map();
+        const _frRank = (r) => { if (!_fk.has(r)) _fk.set(r, (_frOn.has(_fsig(r)) || _frOn.has(_fsig(typeof getCanonicalRepName === 'function' ? getCanonicalRepName(r) : r))) ? 0 : 1); return _fk.get(r); };
+        byTeam.forEach((list, t) => { const ix = new Map(list.map((r, i) => [r, i])); list.sort((x, y) => (_rank(x) - _rank(y)) || (_frRank(x) - _frRank(y)) || (ix.get(x) - ix.get(y))); });
+      }
       // Empty teams of this rep type still list (a team just made under this
       // tab has nobody on it yet) — unless a search / filter is narrowing.
       if (!search && !teamView && !tierSelect && !activeSelect) distinctTeamsForYear(teamYear).forEach(t => { if (t !== '(unassigned)' && !byTeam.has(t) && _inTab(t) && !isTeamExcluded(t)) byTeam.set(t, []); });
@@ -1253,13 +1277,12 @@ function manageTeamsPanel(opts) {
         title: 'Create a new ' + (tabType === 'office' ? 'Office Staff' : tabType === 'techs' ? 'Technician' : 'Sales Rep') + ' team',
       }, '+ New Team'),
       mkFilter('Tier', tierSelect, [
-        { value: '', label: 'All · ' + (tierCounts.rookie + tierCounts.vet + tierCounts.na + tierCounts.untagged) },
+        { value: '', label: 'All · ' + (tierCounts.rookie + tierCounts.vet + tierCounts.na + tierCounts.unassigned) },
         { value: 'rookie', label: 'Rookie · ' + tierCounts.rookie },
         { value: 'vet', label: 'Vet · ' + tierCounts.vet },
         // N/A / Untagged only when non-empty (per Isaac, Nov 5) — see the chips above.
         ...(tierCounts.na       || tierSelect === 'na'       ? [{ value: 'na',       label: 'N/A · ' + tierCounts.na }] : []),
-        ...(tierCounts.untagged || tierSelect === 'untagged' ? [{ value: 'untagged', label: 'Untagged · ' + tierCounts.untagged }] : []),
-        { value: 'auto', label: 'Unconfirmed · ' + tierCounts.auto },
+        { value: 'unassigned', label: 'Unassigned · ' + tierCounts.unassigned },
       ], (v) => { state._indicatorManageTierFilter = v; render(); }),
       mkFilter('Status', activeSelect, [
         { value: '', label: 'All' },

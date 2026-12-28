@@ -189,7 +189,8 @@ function openUserEditor(existing = null, prefill = null) {
       const payload = {
         full_name: data.full_name,
         email: data.email,
-        role: data.role,
+        // App Only is for a rep with no FieldRoutes account; with an ID linked the account is a Sales Rep - Rep (per Isaac, Dec 15 2026).
+        role: (data.role === 'rep_app_only' && modal.fr_id) ? 'rep_sales' : data.role,
         // Initials input retired (per Isaac) - they only feed the avatar
         // fallback, so keep what's stored or derive from the name, same as
         // the leaderboard does for CRM-only sellers.
@@ -262,7 +263,27 @@ function openUserEditor(existing = null, prefill = null) {
         // row only carries a subset, and the old best-effort patch silently
         // dropped pay-affecting fields (commission bump, close-rate target,
         // rep type). Keyed by id + verified, so failure is LOUD.
+        // A user manager cannot write the profiles table: the server stamps the identity fields for them (the
+        // `profile` part of the create call) and pay fields are left for an admin.
+        const _umgrSave = typeof userManagerOnly === 'function' && userManagerOnly();
+        // A Creative Director edits a profile through the server (per Isaac, Dec 15 2026: "the creative director can have
+        // permission to edit profiles too"). Identity fields only: name, photo, phone, user type, rep type, office and
+        // the FieldRoutes link. Pay, goals, login email and password stay with an admin; the server holds the same rule.
+        if (_umgrSave && existing) {
+          if (isAdminRole(existing.role) || existing.id === (state.profile && state.profile.id)) throw new Error('Only an admin can change this account.');   // "just not admins but they can edit anyone else" (Isaac)
+          const prof = { full_name: payload.full_name, initials: payload.initials, avatar_url: payload.avatar_url, phone: payload.phone, role: payload.role, rep_type: payload.rep_type, office_id: payload.office_id ?? null, fieldroutes_employee_id: payload.fieldroutes_employee_id };
+          await callAdminSetPassword({ mode: 'profile', user_id: existing.id, profile: prof });
+          Object.assign(existing, prof);
+          const _mi = (state.allProfiles || []).findIndex(p => p.id === existing.id);
+          if (_mi >= 0) state.allProfiles[_mi] = Object.assign({}, state.allProfiles[_mi], prof);
+          const _triedLogin = !!newPassword || (payload.email && existing.email && payload.email.trim().toLowerCase() !== String(existing.email).trim().toLowerCase());
+          logActivity('user_edited', { detail: (existing.full_name || 'user') + ' profile updated' });
+          toast(_triedLogin ? 'Saved · a login email or password change needs an admin' : 'Saved', _triedLogin ? 'info' : 'success');
+          overlay.remove(); mountApp();
+          return;
+        }
         const _stampNewProfile = async (created) => {
+          if (_umgrSave) { if (created && created.warning) toast('Created, but some details did not save (' + created.warning + ')', 'error'); return; }
           const uid = created && created.user_id;
           if (!uid) throw new Error('Create returned no user id — open the user and re-save their details.');
           const patch = { ...payload };
@@ -319,6 +340,7 @@ function openUserEditor(existing = null, prefill = null) {
             initials:            payload.initials ?? null,
             avatar_url:          payload.avatar_url ?? null,
             annual_revenue_goal: payload.annual_revenue_goal ?? null,
+            ...(_umgrSave ? { profile: { rep_type: payload.rep_type, phone: payload.phone, fieldroutes_employee_id: payload.fieldroutes_employee_id } } : {}),
           });
           await _stampNewProfile(_created);
           logActivity('user_edited', { detail: 'Created user ' + (payload.full_name || payload.email || '') });
@@ -342,6 +364,7 @@ function openUserEditor(existing = null, prefill = null) {
             initials:            payload.initials ?? null,
             avatar_url:          payload.avatar_url ?? null,
             annual_revenue_goal: payload.annual_revenue_goal ?? null,
+            ...(_umgrSave ? { profile: { rep_type: payload.rep_type, phone: payload.phone, fieldroutes_employee_id: payload.fieldroutes_employee_id } } : {}),
           });
           await _stampNewProfile(_created);
           await sendPasswordResetLink(payload.email);
@@ -510,17 +533,21 @@ function openUserEditor(existing = null, prefill = null) {
       // it), every admin keeps the old powers — nobody gets locked out.
       const _ownerExists = (state.allProfiles || []).some(p => p && p.is_owner);
       const _owner = isOwnerUser() || !_ownerExists;
-      const _targetAdmin = !!existing && (existing.role === 'admin' || existing.role === 'admin_rep');
+      const _targetAdmin = !!existing && (existing.role === 'admin' || existing.role === 'admin_rep' || existing.role === 'admin_director');   // a director's role is the owner's to change too
       const _lockRole = !_owner && _targetAdmin;
       const roleSelect = el('select', { name: 'role', class: 'w-full rounded-lg border px-3 py-2 text-sm', disabled: _lockRole,   // same box as the text inputs (per Isaac, Sep 22)
         title: _lockRole ? 'Only the Admin - Owner can change an admin\u2019s access' : '' },
-        ...['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'developer'].map(v => el('option', { value: v, selected: seedRole === v }, ROLE_LABEL[v])),
+        ...['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'developer'].map(v => el('option', { value: v, selected: seedRole === v }, ROLE_LABEL[v])),
         // ONE Admin option (per Isaac): an account already on admin_rep keeps
         // that value (it still sells / shows on boards); new picks are 'admin'.
         el('option', { value: seedRole === 'admin_rep' ? 'admin_rep' : 'admin', selected: seedRole === 'admin' || seedRole === 'admin_rep', disabled: !_owner && seedRole !== 'admin' && seedRole !== 'admin_rep' }, 'Admin'),
         el('option', { value: 'admin_owner', selected: seedRole === 'admin_owner', disabled: !_owner }, 'Admin - Owner'),
+        el('option', { value: 'admin_director', selected: seedRole === 'admin_director', disabled: !_owner || !isOwnerUser() }, 'Office Staff - Director of Inside Sales'),
         el('option', { value: 'auditor',    selected: seedRole === 'auditor' },    'Auditor'),
       );
+      // A user manager (Office Staff - Office, per Isaac, Dec 14 2026) cannot hand out admin, developer or auditor access.
+      const _umgr = typeof userManagerOnly === 'function' && userManagerOnly();
+      if (_umgr) [...roleSelect.options].forEach(o => { if (USER_MANAGER_BLOCKED_ROLES.includes(o.value) || o.value === 'admin_owner') o.disabled = true; });
       // A disabled select drops out of FormData — carry the locked role along.
       const roleHidden = _lockRole ? el('input', { type: 'hidden', name: 'role', value: seedRole }) : null;
       // (Commission Bump, Revenue Goal, Close Rate, Other Pay and Loyalty Pay
@@ -579,7 +606,7 @@ function openUserEditor(existing = null, prefill = null) {
         // Teams are a Sales Rep thing (per Isaac, Oct 15) — office staff / technicians never get one. Someone who
         // moved inside from the doors (Javier) keeps showing the team he sold on, so it can be seen or cleared;
         // his door sales still count toward it and it stays off the Office Staff boards (_indTeamDepts).
-        const _showTeam = () => { const on = allTeamNames().length > 0 && (['rep_sales', 'rep_partner', 'rep_team_lead'].includes(roleSelect.value) || !!(_nm() && getRepTeam(_keyFor(_nm())))); teamSection.style.display = on ? '' : 'none'; if (on) drawTeamSel(); };
+        const _showTeam = () => { const on = allTeamNames().length > 0 && (['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead'].includes(roleSelect.value) || !!(_nm() && getRepTeam(_keyFor(_nm())))); teamSection.style.display = on ? '' : 'none'; if (on) drawTeamSel(); };
         roleSelect.addEventListener('change', _showTeam);
         setTimeout(_showTeam, 0);   // after the form (and its name field) is in the page
         wrapper.append(teamSection);
@@ -607,24 +634,40 @@ function openUserEditor(existing = null, prefill = null) {
       // Lead) is picked. Drives leaderboard + player-card reach.
       if (existing && existing.id) {
         const teamsBox = el('div', { class: 'flex flex-wrap gap-1.5' });
+        const inviteBox = teamInviteLinksBox(existing.id);   // manager invite links, one per team led (per Isaac, Dec 15 2026)
+        // A dropdown of the teams not yet led, with the ones led shown as chips that take a click to remove (per Isaac,
+        // Dec 16: "we have enough teams now, lets turn this into a dropdown instead of buttons").
         const drawTeams = () => {
           teamsBox.innerHTML = '';
           const chosen = new Set(partnerTeamsOf(existing.id));
           const names = allTeamNames();
           if (!names.length) { teamsBox.append(el('span', { class: 'text-[11px] text-muted-' }, 'No teams set up yet (Indicators \u2192 Manage Teams).')); return; }
-          names.forEach(t => teamsBox.append(el('button', {
-            type: 'button',
+          const save = (c) => { setPartnerTeams(existing.id, [...c]); drawTeams(); if (inviteBox._redraw) inviteBox._redraw(); };
+          const rest = names.filter(t => !chosen.has(t));
+          if (rest.length) {
+            const sel = el('select', { 'aria-label': 'Add a team this partner leads', class: 'rounded-lg border px-2.5 py-1.5 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)', maxWidth: '260px' },
+              onchange: (e) => { const v = e.target.value; if (!v) return; const c = new Set(partnerTeamsOf(existing.id)); c.add(v); save(c); } },
+              el('option', { value: '' }, chosen.size ? 'Add another team\u2026' : 'Choose a team\u2026'), ...rest.map(t => el('option', { value: t }, t)));
+            teamsBox.append(sel);
+          }
+          [...chosen].forEach(t => teamsBox.append(el('button', {
+            type: 'button', title: 'Remove ' + t,
             class: 'rounded-full px-2.5 py-1 text-[11px] font-semibold border transition',
-            style: chosen.has(t) ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : { borderColor: 'var(--border-2)', color: 'var(--text-muted)' },
-            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); if (c.has(t)) c.delete(t); else c.add(t); setPartnerTeams(existing.id, [...c]); drawTeams(); },
-          }, t)));
+            style: { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' },
+            onclick: () => { const c = new Set(partnerTeamsOf(existing.id)); c.delete(t); save(c); },
+          }, t + ' \u00d7')));
         };
         drawTeams();
         const teamsSection = el('div', { class: 'flex flex-col gap-2' },
           el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold' }, 'Teams led'),
-          el('p', { class: 'text-[11px] text-muted-' }, 'This partner sees a team card, team trends and the drill-down for every rep on these teams. Saves as you click.'),
+          el('p', { class: 'text-[11px] text-muted-' }, 'This partner sees a team card, team trends and the drill-down for every rep on these teams. Saves as you pick.'),
           teamsBox);
-        const _showTeams = () => { teamsSection.style.display = (roleSelect.value === 'rep_partner' || roleSelect.value === 'rep_team_lead') ? '' : 'none'; };
+        // Invite links: partners only (per Isaac, Dec 15 2026).
+        const inviteSection = el('div', { class: 'flex flex-col gap-2' },
+          el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- block font-semibold mt-1' }, 'Invite links'),
+          inviteBox);
+        teamsSection.append(inviteSection);
+        const _showTeams = () => { teamsSection.style.display = (roleSelect.value === 'rep_partner' || roleSelect.value === 'rep_team_lead') ? '' : 'none'; inviteSection.style.display = roleSelect.value === 'rep_partner' ? '' : 'none'; };
         roleSelect.addEventListener('change', _showTeams);
         _showTeams();
         wrapper.append(teamsSection);

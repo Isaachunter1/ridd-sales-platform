@@ -50,6 +50,7 @@ const OFFICE_NAMES = {
   '13': 'Atlanta', '15': 'Virginia Beach', '16': 'Raleigh', '18': 'Detroit',
   '19': 'Joplin',   // opened Jul 2026 — appeared in the warehouse 2026-07-08
   '20': 'Little Rock', // added to RevHawk replication 2026-07-30 (per Isaac)
+  '21': 'Fort Myers',  // added to the RevHawk integration 2026-12-22 (per Isaac); in the baseline so it reaches the app's offices list on the next sync, before any of its data lands
 };
 async function discoverOffices(token) {
   try {
@@ -187,6 +188,18 @@ cxfCand AS (
   LEFT JOIN cxlLabel l ON l.rid = n.rid
   WHERE s.fieldRoutes_dateCancelled IS NOT NULL AND s.fieldRoutes_dateCancelled != '' AND s.fieldRoutes_dateCancelled NOT LIKE '0000%'
 ),
+-- The latest RevHawk save entry on the subscription (per Isaac, Dec 15 2026: "lets utilize revhawk to track mis keyed
+-- cancellation reasons"). A save entry is the Loyalty rep's own record of the cancel call and carries the reason the
+-- customer gave. Auditing compares it with the reason keyed in FieldRoutes when the plan was closed. RevHawkSave keys
+-- on FieldRoutes' own subscription ID. Same table netlify/lib/save-rates.js reads.
+sv AS (
+  SELECT * EXCEPT (rn) FROM (
+    SELECT subscriptionId AS sid, NULLIF(TRIM(cancellationReason), '') AS reason, CAST(DATE(callDate) AS STRING) AS called,
+      ROW_NUMBER() OVER (PARTITION BY subscriptionId ORDER BY callDate DESC) AS rn
+    FROM \`${PROJECT}.${DATASET}.RevHawkSave\`
+    WHERE subscriptionId IS NOT NULL AND subscriptionId != ''
+  ) WHERE rn = 1
+),
 cxf AS (
   -- The reason in force (per Isaac, Oct 14): a note DATED at the cancel (-1 /
   -- +3 days) wins, and among those the most recently WRITTEN — FieldRoutes'
@@ -308,7 +321,11 @@ SELECT
        THEN 0 ELSE ARRAY_LENGTH(SPLIT(s.fieldRoutes_completedAppointmentIDs, ',')) END AS subscription_completed_services,
   cust.county AS county,
   s.fieldRoutes_serviceType AS subscription,
-  COALESCE(cxl.reason, cxf.reason) AS subscription_cancellation_reason,
+  -- Only a cancelled subscription has a reason in force (per Isaac, Dec 15 2026). A plan cancelled once and then
+  -- reactivated keeps its old cancellation note (and often its old cancel date); an Active one reads as no reason (#108936).
+  IF(LOWER(COALESCE(s.fieldRoutes_activeText, '')) = 'active', NULL, COALESCE(cxl.reason, cxf.reason)) AS subscription_cancellation_reason,
+  sv.reason AS save_reason,
+  sv.called AS save_called,
   CASE WHEN s.fieldRoutes_dateCancelled IS NULL OR s.fieldRoutes_dateCancelled LIKE '0000%'
        THEN NULL ELSE LEFT(s.fieldRoutes_dateCancelled,10) END AS subscription_date_canceled,
   -- Full cancel timestamp (company clock, like sold_at) — Retention's churn-by-hour/day view.
@@ -384,6 +401,7 @@ LEFT JOIN emp   ON emp.eid   = s.fieldRoutes_soldBy
 LEFT JOIN flags ON flags.cid = s.fieldRoutes_customerID
 LEFT JOIN cxl   ON cxl.sid   = s.id
 LEFT JOIN cxf   ON cxf.sid   = s.id
+LEFT JOIN sv    ON sv.sid    = s.fieldRoutes_subscriptionID
 LEFT JOIN appt  ON appt.aid  = s.fieldRoutes_initialAppointmentID
 LEFT JOIN apptSched ON apptSched.aid = s.fieldRoutes_initialAppointmentID
 LEFT JOIN apptAfter ON apptAfter.sid = s.fieldRoutes_subscriptionID
@@ -1163,8 +1181,12 @@ exports.handler = async (event) => {
             }
             if (!svcId) continue;
             const months = Number(r.agreement_length) || 12;
-            const initial = Number(r.initial_price) || 0;
-            const monthly = Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);   // inverse of the app's revenue = initial + monthly×11
+            // No recurring charge (a one-time service): the whole contract value is the initial, recurring is 0. The old
+            // inverse (cv − initial) ÷ 11 spread the service fee over 11 months (sub 199115: $199 + $0.44, should be
+            // $203.87 + $0) (per Isaac, Dec 17 2026).
+            const _noRec = !(Number(r.recurring_charge) > 0) && cv > 0;
+            const initial = _noRec ? cv : (Number(r.initial_price) || 0);
+            const monthly = _noRec ? 0 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);   // inverse of the app's revenue = initial + monthly×11
             batch.push({
               rep_id: prof ? prof.id : null,
               ...(prof ? {} : { crm_seller_id: masterOf.get(soldById) || soldById, crm_seller_name: (String(r.sold_by || '').trim() || null) }),
@@ -1386,8 +1408,9 @@ exports.handler = async (event) => {
             const prof = profByEmp.get(soldById) || profByEmp.get(masterOf.get(soldById) || '') || null;
             if (!prof || !/^rep/.test(String(prof.role || 'rep'))) { skippedNoRep++; continue; }
             const months = Number(r.agreement_length) || 12;
-            const initial = Number(r.initial_price) || 0;
-            const monthly = Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
+            const _noRec = !(Number(r.recurring_charge) > 0) && cv > 0;   // one-time service: all initial, no recurring (Dec 17 2026)
+            const initial = _noRec ? cv : (Number(r.initial_price) || 0);
+            const monthly = _noRec ? 0 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
             const row = {
               rep_id: prof.id,
               customer_number: String(r.customer_id),
@@ -1536,7 +1559,7 @@ exports.handler = async (event) => {
       const _failV = String(((_alV.data && _alV.data.value) || {}).audit_fail_flag ?? 'Failed Audit').trim().toLowerCase();
       const _auditV = (r) => { if (!r) return null; const fl = String(r.customer_flags || '').split(',').map(f => f.trim().toLowerCase()); return fl.includes(_flagV) ? 'passed' : (_failV && fl.includes(_failV)) ? 'failed' : null; };
       let { data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at')
+        .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit, crm_first_paid_at, payroll_processed_at, contract_months')
         .gte('sold_date', since));
       // Scheduled initial appointment (20260921_sales_initial_appt.sql) — read
       // separately so the select chain above stays as it is; off if the column
@@ -1544,8 +1567,8 @@ exports.handler = async (event) => {
       let _apptCol = true; const _apptNow = new Map();
       // Add-on sales (sale_kind 'upsell') get their OWN initial from the add-ons sync — the plan's snapshot
       // dates (its original initial, serviced date) are not theirs (per Isaac, Oct 15 — #143268's Mole read ⚠ 4/7/26).
-      const _upsellIds = new Set();
-      try { const { data: uk } = await selectAll(() => supabase.from('sales').select('id').eq('sale_kind', 'upsell').gte('sold_date', since)); (uk || []).forEach(x => _upsellIds.add(x.id)); } catch (e) { /* none */ }
+      const _upsellIds = new Set(), _upsellOffice = new Map();
+      try { const { data: uk } = await selectAll(() => supabase.from('sales').select('id, queue_type, parent_subscription_id').eq('sale_kind', 'upsell').gte('sold_date', since)); (uk || []).forEach(x => { _upsellIds.add(x.id); if (x.queue_type === 'office' && x.parent_subscription_id) _upsellOffice.set(x.id, String(x.parent_subscription_id)); }); } catch (e) { /* none */ }
       try {
         const { data: ap, error: apErr } = await selectAll(() => supabase.from('sales').select('id, crm_initial_appt_at').gte('sold_date', since));
         if (apErr) { _apptCol = false; console.warn('[revhawk-sync] crm_initial_appt_at missing — run migrations/20260921_sales_initial_appt.sql for the Service date column'); }
@@ -1557,27 +1580,27 @@ exports.handler = async (event) => {
         _paidCol = false;
         console.warn('[revhawk-sync] crm_first_paid_at missing — run migrations/20260917_sales_first_paid.sql to enable the commissionable-date rule');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state, crm_initial_status, crm_autopay, crm_subscription_id, upfront_collected, crm_audit')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_initial_status|crm_autopay/i.test(asErr.message || '')) {
         _eligCols = false;
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance, crm_contract_signed_at, crm_contract_state')
           .gte('sold_date', since)));
       }
       if (asErr && /crm_contract_signed_at|crm_contract_state/i.test(asErr.message || '')) {
         _agreementCols = false;
         console.warn('[revhawk-sync] agreement columns missing - run sales_crm_agreement.sql to enable signed-agreement stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value, crm_serviced_at, crm_completed_services, crm_days_past_due, crm_balance')
           .gte('sold_date', since)));
       }
       if (asErr && /column|schema cache/i.test(asErr.message || '')) {
         _lifecycleCols = false;
         console.warn('[revhawk-sync] lifecycle columns missing - run sales_crm_lifecycle.sql to enable serviced/paid stamps');
         ({ data: appSales, error: asErr } = await selectAll(() => supabase.from('sales')
-          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, is_commercial, crm_status, crm_contract_value')
+          .select('id, customer_number, revenue_amount, sold_date, paid_in_full, source_id, rep_id, sale_kind, is_commercial, crm_status, crm_contract_value')
           .gte('sold_date', since)));
       }
       if (asErr) throw new Error(asErr.message);
@@ -1590,6 +1613,29 @@ exports.handler = async (event) => {
           byCust.get(id).push(r);
         }
         const stamp = new Date().toISOString();
+        // The source follows FieldRoutes until the sale is paid (Dec 14 2026). A sale's source was written once, when
+        // the row was made, so a renewal first saved as "Door to Door" kept paying 7% after the office corrected it to
+        // "Renewal - Outbound" in FieldRoutes (#115086, #118986, #139126). Only a row tied to that exact subscription,
+        // only a source the app knows by name, and never a row payroll has already paid.
+        let _srcIdByName = null, _srcFollowed = 0;
+        try { const { data: _sr } = await supabase.from('sources').select('id, name'); _srcIdByName = new Map((_sr || []).map(o => [String(o.name || '').trim().toLowerCase(), o.id])); }
+        catch (e) { console.warn('[revhawk-sync] source list not read; sources left as they are:', e.message); }
+        // The rep follows FieldRoutes' Sold By the same way (Dec 14 2026): #186263 was entered under the person who keyed
+        // it and corrected to the seller days later, and the app kept paying the first name. Only when the new Sold By
+        // is someone with an app account, on a row tied to that exact subscription, and never once it is paid.
+        let _profIdByEmp = null, _repFollowed = 0;
+        try {
+          const { data: _pf } = await supabase.from('profiles').select('id, fieldroutes_employee_id').not('fieldroutes_employee_id', 'is', null);
+          const m = new Map((_pf || []).map(o => [String(o.fieldroutes_employee_id).trim(), o.id]));
+          // One person can hold a FieldRoutes id per office: every id on their roster row points at the same account.
+          for (let from = 0; from < 50000; from += 1000) {
+            const { data: _ro, error: _re } = await supabase.from('fieldroutes_employees').select('employee_id, employee_ids').order('employee_id', { ascending: true }).range(from, from + 999);
+            if (_re) throw _re;
+            for (const e of (_ro || [])) { const all = String(e.employee_ids || e.employee_id || '').split(',').map(x => x.trim()).filter(Boolean); const hit = all.map(id => m.get(id)).find(Boolean); if (hit) all.forEach(id => { if (!m.has(id)) m.set(id, hit); }); }
+            if (!_ro || _ro.length < 1000) break;
+          }
+          _profIdByEmp = m;
+        } catch (e) { console.warn('[revhawk-sync] seller list not read; reps left as they are:', e.message || e); }
         for (const s of appSales) {
           const cust = s.customer_number != null ? String(s.customer_number).trim() : '';
           const rev = Number(s.revenue_amount) || 0;
@@ -1625,6 +1671,12 @@ exports.handler = async (event) => {
             // match = verified; within $1 = near_match (amber — auditor
             // eyeballs the cents); beyond that = revenue_mismatch.
             status = bestDiff === 0 ? 'verified' : bestDiff <= 1 ? 'near_match' : 'revenue_mismatch';
+            // An Office Staff add-on upsell (per Isaac, Dec 23 2026 — Sean's Interior Flea on #186047 read "revenue mismatch"
+            // against the whole plan's $1,785): its value is the add-on line, not the plan's contract value. When the plan
+            // it went on is on the customer, it stays verified at its own value; the plan is still read for the lifecycle
+            // fields below. Technician and Sales Rep add-on rows are left exactly as they were (their pay is not ours to change).
+            const _upPar = _upsellOffice.get(s.id);
+            if (_upPar) { const par = subs.find(r => String(r.subscription_id || '') === _upPar); if (par) { best = par; status = 'verified'; cv = rev; subName = par.subscription || subName; } }
             // Lifecycle from the warehouse: serviced yet? paid / current?
             lc.serviced_at = best.initial_serviced_date ? String(best.initial_serviced_date).slice(0, 10) : null;
             // Renewal: serviced = a service completed on the plan on/after the save (per Isaac, Oct 15).
@@ -1648,6 +1700,31 @@ exports.handler = async (event) => {
             lc.pif = String(best.customer_paid_in_full || '') === '1';
             lc.commercial = String(best.customer_commercial || '') === '1';
             lc.cardKnown = true;
+            if (_srcIdByName && s.payroll_processed_at === null && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
+              const want = _srcIdByName.get(String(best.subscription_source || '').trim().toLowerCase());
+              if (want != null && want !== s.source_id) {
+                const { error: _se } = await supabase.from('sales').update({ source_id: want }).eq('id', s.id).is('payroll_processed_at', null);
+                if (_se) console.warn('[revhawk-sync] source follow failed', s.id, _se.message); else { s.source_id = want; _srcFollowed++; }
+              }
+            }
+            // The term follows FieldRoutes' agreement length the same way (per Isaac, Dec 15 2026: #186738 was keyed as 18
+            // months on 12/12 and corrected to 12 months on 12/14; the contract signed and the sheet both say 12, and the
+            // app was still paying it as 18). Only between real terms (12 months or more on both sides, so a one-time
+            // service is never touched), on a row tied to that exact subscription, never an add-on row, never once paid.
+            if (s.payroll_processed_at === null && s.sale_kind !== 'upsell' && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
+              const wantM = Number(best.agreement_length) || 0, hasM = Number(s.contract_months) || 0;
+              if (wantM >= 12 && hasM >= 12 && wantM !== hasM) {
+                const { error: _te } = await supabase.from('sales').update({ contract_months: wantM }).eq('id', s.id).is('payroll_processed_at', null);
+                if (_te) console.warn('[revhawk-sync] term follow failed', s.id, _te.message); else { console.log('[revhawk-sync] term followed FieldRoutes on sale ' + s.id + ': ' + hasM + ' -> ' + wantM + ' months'); s.contract_months = wantM; }
+              }
+            }
+            if (_profIdByEmp && s.payroll_processed_at === null && s.rep_id && s.sale_kind !== 'upsell' && s.crm_subscription_id && String(best.subscription_id || '') === String(s.crm_subscription_id)) {
+              const wantRep = _profIdByEmp.get(String(best.sold_by_id || '').trim());
+              if (wantRep && wantRep !== s.rep_id) {
+                const { error: _rpe } = await supabase.from('sales').update({ rep_id: wantRep }).eq('id', s.id).is('payroll_processed_at', null);
+                if (_rpe) console.warn('[revhawk-sync] rep follow failed', s.id, _rpe.message); else { console.log('[revhawk-sync] rep followed FieldRoutes Sold By on sale ' + s.id); s.rep_id = wantRep; _repFollowed++; }
+              }
+            }
           }
           // Only write rows whose verdict OR lifecycle actually changed —
           // keeps the pass near-free once things settle.
@@ -1794,12 +1871,15 @@ exports.handler = async (event) => {
         try {
           const _from = (/^\d{4}-\d{2}-\d{2}$/.test(String(AL2.auto_approve_from || '')) ? String(AL2.auto_approve_from) : '2026-10-12');
           const { data: pc, error: pe } = await selectAll(() => supabase.from('sales')
-            .select('id, customer_number, sold_date, audit_status, notes, queue_type, sale_kind, rep_id, payroll_processed_at, crm_paid_since_sale, crm_payment_checked_at')
+            .select('id, customer_number, sold_date, audit_status, notes, queue_type, sale_kind, rep_id, payroll_processed_at, crm_paid_since_sale, crm_payment_checked_at, crm_days_past_due, crm_balance')
             .gte('sold_date', _from).is('payroll_processed_at', null).in('audit_status', ['pending', 'nsf', 'serviced', 'below_minimums']));
           if (pe) throw new Error(pe.message);
           const RECHECK = 20 * 60000;   // unpaid-yet sales re-checked every 20 min (was 3h — per Isaac, Oct 15: as fast as we can)
           // Declined / NSF rows are re-checked every run so they flip back as soon as the customer pays.
-          const due = (pc || []).filter(x => x.customer_number && x.crm_paid_since_sale !== true
+          // A paid Office Staff sale still waiting is read again, for HOW MUCH was paid: the $39 line needs the amount, and only
+          // "paid, yes or no" is stored on the row (Dec 14 2026).
+          const _needsPaidSum = (x) => x.audit_status === 'pending' && (x.queue_type || 'office') === 'office';
+          const due = (pc || []).filter(x => x.customer_number && (x.crm_paid_since_sale !== true || _needsPaidSum(x))
             && (x.audit_status === 'nsf' || x.crm_paid_since_sale === false || !x.crm_payment_checked_at || (today - Date.parse(x.crm_payment_checked_at)) > RECHECK));
           if (due.length) {
             const tokPay = await getAccessToken();
@@ -1823,18 +1903,27 @@ QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_paymentID ORDER BY updatedAt
               const day = String(x.sold_date || '').slice(0, 10);
               const mine = (byCust.get(String(x.customer_number).replace(/[^0-9]/g, '')) || []).filter(t => String(t.d || '') >= day);
               const ok = mine.filter(isOk).map(t => t.d).sort();
-              const dec = mine.filter(isDecl).map(t => t.d).sort();
-              const v = { paid: ok.length > 0, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
+              const paidSum = Math.round(mine.filter(isOk).reduce((a2, t) => a2 + (Number(t.amt) || 0), 0) * 100) / 100;
+              // A declined attempt that was reversed (same amount, opposite sign) is not a failed payment (per Isaac, Dec 17 2026: acct 186109).
+              const _cents = (t) => Math.round((Number(t.amt) || 0) * 100);
+              const dec = mine.filter(isDecl).filter(t => !(_cents(t) !== 0 && mine.some(u => u !== t && _cents(u) === -_cents(t)))).map(t => t.d).sort();
+              // NSF = an invoice is overdue (per Isaac, Dec 17 2026): the customer's days past due or open balance, stamped on the sale by the live pull.
+              const _overdue = (Number(x.crm_days_past_due) > 0) || (Number(x.crm_balance) > 0);
+              const _overdueKnown = x.crm_days_past_due != null || x.crm_balance != null;
+              const v = { paid: ok.length > 0, paidSum, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
               paidSince.set(x.id, v);
               const upd = { crm_paid_since_sale: v.paid ? true : (v.declinedAt ? false : null), crm_paid_at: v.paidAt, crm_declined_at: v.declinedAt, crm_payment_checked_at: stamp };
               const inScope = _autoApproveOn(x);
               const autoNsf = /Auto: NSF/.test(String(x.notes || ''));
-              if (inScope && x.audit_status === 'pending' && !v.paid && v.declinedAt) {
+              if (inScope && x.audit_status === 'pending' && !v.paid && v.declinedAt && _overdue) {
                 upd.audit_status = 'nsf'; upd.audited_at = stamp; nsfNow.add(x.id);
                 upd.notes = ((x.notes || '') + ' · Auto: NSF — card declined ' + v.declinedAt + ', no payment since the sale').trim();
               } else if (x.audit_status === 'nsf' && v.paid && (autoNsf || inScope)) {   // per Isaac: NSF flips back as soon as they pay
                 upd.audit_status = 'pending'; upd.audited_at = null;
                 upd.notes = ((x.notes || '') + ' · Auto: paid ' + v.paidAt + ' — back to Pending').trim();
+              } else if (x.audit_status === 'nsf' && autoNsf && !v.paid && _overdueKnown && !_overdue) {   // an auto-NSF with no overdue invoice was never an NSF
+                upd.audit_status = 'pending'; upd.audited_at = null;
+                upd.notes = ((x.notes || '') + ' · Auto: no overdue invoice — back to Pending').trim();
               }
               const { error: ue } = await supabase.from('sales').update(upd).eq('id', x.id);
               if (ue) throw new Error(ue.message);
@@ -1959,8 +2048,14 @@ WHERE a.fieldRoutes_statusText = 'Completed' AND a.fieldRoutes_dateCompleted NOT
           // their own rules (per Isaac, Nov 24: another developer owns those). No waiting on the service or a payment. Renewals keep
           // their own rule (next service or next paid bill — the flag on the account is from the original sale).
           if (s.audit_status === 'pending' && !s.payroll_processed_at) {
+            // Office Staff, new accounts (per Isaac, Dec 14 2026: "lets release the audit flag actually. just do the $39 initial
+            // for now" and "accounts can be paid out as long as they charge at least $39 upfront we dont have to wait until
+            // appointments are scheduled ... if they cancel, theyll just charge back"). Payable once at least $39 has been paid
+            // since the sale, before or after the service. The Passed Audit flag no longer decides it. The amount is
+            // AL2.office_min_paid (default 39). Renewals, Sales Reps and Technicians keep their own rules, untouched.
+            const _officeMinPaid = Math.max(0, Number(AL2.office_min_paid ?? 39) || 0);
             if (cancelled && (!serviced || upfront)) { upd.audit_status = 'cancelled'; upd.audited_at = stamp; upd.notes = ((s.notes || '') + (upfront && serviced ? ' · Auto: cancelled in CRM (charged upfront)' : ' · Auto: cancelled in CRM before service')).trim(); }
-            else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : _upfrontOf(r))) {
+            else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : (((paidSince.get(s.id) || {}).paidSum || 0) >= _officeMinPaid))) {
               // Below the pricing minimum → approved as Below Minimums (when that switch is on).
               const bm = belowMin.get(s.id);
               upd.audit_status = (PR.auto && bm) ? 'below_minimums' : 'serviced'; upd.audited_at = stamp;
@@ -2191,6 +2286,66 @@ ORDER BY j.ts DESC`, { compact: true });
         { contentType: 'application/json', upsert: true });
       console.log('[revhawk-sync] service changes: ' + rows.length + ' service-type change(s) on file');
     } catch (scErr) { if (String((scErr && scErr.message) || '') !== 'fresh') console.warn('[revhawk-sync] service changes skipped:', String((scErr && scErr.message) || scErr).slice(0, 200)); }
+
+    // Edits to a sold plan after its agreement was signed (per Isaac, Dec 15 2026: "flag for commissions for manual audit
+    // ... if accounts are changed for the better or worse for commissions", then "its just changes AFTER an agreement is
+    // signed and before commissions are paid. If there are alterations, flag for manual audit", and "a rep to rep change
+    // can be flagged"). From FieldRoutes' own subscription change log: every change to the recurring charge, the initial
+    // quote, the agreement length, the service type, the services per year or Sold By, on plans added in the last 120
+    // days, made AFTER a completed e-sign agreement on the plan (or on the customer, when the agreement names no plan),
+    // with who made it, the signature it follows and the next signature after it, if any. Published to
+    // auditing/sale-changes.json; the app decides what is listed. Every 6 hours.
+    // Not covered: add-on (ticket item) prices. FieldRoutes' change log for tickets is not in RevHawk's copy yet.
+    try {
+      let _sgFresh = false;
+      try { const { data: gf } = await supabase.storage.from('reporting').download('auditing/sale-changes.json'); if (gf) { const j = JSON.parse(await gf.text()); _sgFresh = !!j.at && j.v === 2 && (Date.now() - Date.parse(j.at)) < 6 * 3600000; } } catch (e) { /* first run */ }
+      if (_sgFresh) throw new Error('fresh');
+      const tokSg = await getAccessToken();
+      const TG = (n) => '`' + PROJECT + '.' + DATASET + '.' + n + '`';
+      const sinceSg = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10), sinceSig = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
+      const DT = (c) => "SAFE.PARSE_DATETIME('%Y-%m-%d %H:%M:%S', LEFT(" + c + ", 19))";
+      const rg = await runQuery(tokSg, `
+WITH sub AS (
+  SELECT fieldRoutes_subscriptionID AS sid, fieldRoutes_customerID AS cust, fieldRoutes_soldBy AS sold_by, LEFT(fieldRoutes_dateAdded, 19) AS added
+  FROM ${TG('FieldRoutesSubscription')} WHERE fieldRoutes_dateAdded >= '${sinceSg}'
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY fieldRoutes_subscriptionID ORDER BY updatedAt DESC) = 1
+),
+emp AS (
+  SELECT fieldRoutes_employeeID AS eid, ANY_VALUE(fieldRoutes_lname) AS lname, ANY_VALUE(fieldRoutes_fname) AS fname
+  FROM ${TG('FieldRoutesEmployee')} GROUP BY 1
+),
+sg AS (
+  SELECT DISTINCT fieldRoutes_subscriptionID AS sid, fieldRoutes_customerID AS cid, ${DT('fieldRoutes_dateSigned')} AS signed_at
+  FROM ${TG('FieldRoutesContract')} WHERE fieldRoutes_documentState = 'COMPLETED' AND fieldRoutes_dateSigned >= '${sinceSig}'
+),
+ch AS (
+  SELECT c.referenceID AS sid, c.changeID AS cid_, c.employeeID AS eid, LEFT(c.dateChanged, 19) AS at_, JSON_VALUE(x, '$.key') AS k, JSON_VALUE(x, '$.old') AS o, JSON_VALUE(x, '$.new') AS nw
+  FROM ${TG('FieldRoutesChangelog')} c, UNNEST(JSON_QUERY_ARRAY(COALESCE(c.notesJson, SAFE.PARSE_JSON(c.notes)))) x
+  WHERE c.classID = 7 AND c.dateChangedDate >= '${sinceSg}'
+    AND JSON_VALUE(x, '$.key') IN ('recurringCharge', 'initialQuote', 'agreementLength', 'serviceID', 'annualRecurringServices', 'soldBy')
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY c.referenceID, c.changeID, JSON_VALUE(x, '$.key') ORDER BY c.ingestedAt DESC) = 1
+),
+j AS (
+  SELECT ch.*, sub.cust, sub.sold_by, sub.added,
+    (SELECT MAX(s.signed_at) FROM sg s WHERE (s.sid = ch.sid OR ((s.sid IS NULL OR s.sid IN ('', '0')) AND s.cid = sub.cust))
+       AND s.signed_at <= ${DT('ch.at_')} AND s.signed_at >= DATETIME_SUB(${DT('sub.added')}, INTERVAL 1 DAY)) AS sb,
+    (SELECT MIN(s.signed_at) FROM sg s WHERE (s.sid = ch.sid OR ((s.sid IS NULL OR s.sid IN ('', '0')) AND s.cid = sub.cust))
+       AND s.signed_at > ${DT('ch.at_')}) AS sa
+  FROM ch JOIN sub USING (sid)
+  WHERE IFNULL(SAFE_CAST(ch.o AS FLOAT64), -1) != IFNULL(SAFE_CAST(ch.nw AS FLOAT64), -1)
+)
+SELECT j.sid, j.cust, j.sold_by, j.added, j.at_, j.eid, NULLIF(TRIM(CONCAT(COALESCE(emp.fname, ''), ' ', COALESCE(emp.lname, ''))), '') AS by_name, j.k, j.o, j.nw,
+  CAST(j.sb AS STRING) AS sb, CAST(j.sa AS STRING) AS sa
+FROM j LEFT JOIN emp ON emp.eid = j.eid
+WHERE j.sb IS NOT NULL
+ORDER BY j.sid, j.at_, j.cid_`, { compact: true });
+      const rowsSg = ((rg && rg.objects) || []).map(x => [String(x.sid), String(x.cust || ''), String(x.sold_by || ''), x.added, x.at_, String(x.eid || ''), x.by_name || '', x.k, x.o, x.nw, x.sb || null, x.sa || null]);
+      const sbSg = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+      await sbSg.storage.from('reporting').upload('auditing/sale-changes.json',
+        Buffer.from(JSON.stringify({ v: 2, at: new Date().toISOString(), since: sinceSg, cols: ['sid', 'cust', 'soldBy', 'added', 'at', 'by', 'byName', 'key', 'old', 'new', 'signedBefore', 'signedAfter'], rows: rowsSg })),
+        { contentType: 'application/json', upsert: true });
+      console.log('[revhawk-sync] sale changes: ' + rowsSg.length + ' change(s) after a signed agreement on plans added since ' + sinceSg);
+    } catch (sgErr) { if (String((sgErr && sgErr.message) || '') !== 'fresh') console.warn('[revhawk-sync] sale changes skipped:', String((sgErr && sgErr.message) || sgErr).slice(0, 200)); }
 
     await _hb({ stage: 'finished', ok: true, rows: objects.length, ms: Date.now() - started, dataAsOf: _dataAsOf || undefined, indicatorsError: indicatorsError || undefined, officeError: officeError || undefined, srcError: srcError || undefined, verifyError: verifyError || undefined });
     return {

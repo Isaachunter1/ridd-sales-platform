@@ -139,13 +139,13 @@ function adOpenCampaignsTodoCard() {
   const usd = (v) => '$' + Math.round(v || 0).toLocaleString('en-US');
   const open = state._adTodoOpen !== false, total = list.reduce((t, x) => t + x.spend, 0);
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._adTodoOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Ad campaigns with no office'),
     el('span', { class: 'text-[11px]', style: muted }, list.length + ' campaign' + (list.length === 1 ? '' : 's') + ' · ' + usd(total) + ' of platform spend over the last two months' + (loading ? ' · still loading' : '') + (open ? '' : ' · ' + list.slice(0, 2).map(x => x.r.campaign).join(', ') + (list.length > 2 ? '…' : ''))),
     el('span', { class: 'ml-auto text-[11px]', style: muted }, open ? '▴' : '▾'));
   const th = (t, r) => el('th', { class: 'px-3 py-1.5 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: Object.assign({ background: 'var(--card-2)' }, muted) }, t);
   const td = (v, st, r) => el('td', { class: 'px-3 py-1 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: st || {} }, v);
-  return el('div', { class: 'card overflow-hidden', style: { borderColor: 'rgba(217,119,6,.5)' } }, head,
+  return el('div', { class: 'card overflow-hidden', style: { borderColor: 'rgba(169,68,31,.5)' } }, head,
     open ? el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', maxHeight: '40vh', overflowY: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Vendor'), th('Account'), th('Campaign'), th('Months'), th('Platform spend', true), th('Office'))),
       el('tbody', {}, ...list.map(x => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(x.prov, { fontWeight: '700' }), td((x.r.acctName ? x.r.acctName + ' · ' : '') + x.r.acct, muted), td(x.r.campaign), td(x.months.join(', '), muted), td(usd(x.spend), null, true),
@@ -274,7 +274,7 @@ function adCampaignsCard(year, branches) {
   const muted = { color: 'var(--text-muted)' };
   const refresh = el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: () => reportingLoadAdSpend(year, true) }, S.loading ? 'Pulling…' : '↻ Refresh');
   const head = (extra) => el('div', { class: 'px-4 py-3 border-b flex items-center gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-    el('h3', { class: 'text-base font-bold' }, 'Ad platform campaigns · ' + year), extra || null, el('div', { class: 'ml-auto flex items-center gap-2' },
+    el('h3', { class: 'card-h' }, 'Ad platform campaigns · ' + year), extra || null, el('div', { class: 'ml-auto flex items-center gap-2' },
       S.pulledAt ? el('span', { class: 'text-[10px]', style: muted }, 'Facebook + Google via Windsor · pulled ' + new Date(S.pulledAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null, refresh));
   if (!S.rows) return el('div', { class: 'card overflow-hidden' }, head(),
     el('div', { class: 'px-4 py-6 text-center text-[11px]', style: S.error ? { color: '#DC2626' } : muted }, S.error ? 'Couldn’t pull Facebook / Google: ' + S.error : 'Pulling Facebook and Google Ads from Windsor…'));

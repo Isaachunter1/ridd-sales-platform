@@ -4,16 +4,18 @@
 //  after the fact … then the downgrades and tech upsells and office upsells aren't even relevant" — and "you need
 // to also add the service fees to peak revenue too".
 //
-//   peak = the contract as the rep sold it
-//        + every later change the selling rep made themselves (any of their FieldRoutes employee IDs)
+// Dec 17 2026 (Isaac): "Peak revenue should be the revenue immediately after contracts are signed with sales reps.
+// Things happen to accounts after the fact so we are trying to just take all the variables out. Then the only thing
+// is to also attribute service fee revenue too." So the rep's own later changes no longer count:
+//
+//   peak = the contract as it stood when it was signed
 //        + the +$4.87/mo service fee (SERVICE_FEE), whoever added it
-//   Every other change — office or tech upsells, saves, downgrades — is taken back out.
+//   Every other later change — office, tech or the rep's own upsells, saves, downgrades — is taken back out.
 //
 //   value = initial + recurring × 11                      when billed monthly (billingFrequency 30)
 //   value = initial + recurring × annualRecurringServices  when billed per service (billingFrequency 0 / -1)
 //
-// Changes are undone as DELTAS (new − old), not by restoring the old value, so a rep's own later change survives
-// an office change made before it. Billing frequency is a setting, not an amount: an office change to it restores
+// Changes are undone as DELTAS (new − old), not by restoring the old value. Billing frequency is a setting, not an amount: an office change to it restores
 // the old setting. A subscription whose peak equals today is not published; the app falls back to today's value.
 // Rows come from peakValues.sql: one row per (subscription, change, field) with the field `k`, its value before `o`
 // and after `n`, and who made it `emp`; each row also carries today's values and the seller `rep`.
@@ -44,7 +46,7 @@ export function computePeaks(rows, sameRep = (a, b) => String(a || '') === Strin
   const bySid = new Map();
   for (const x of rows || []) { const k = String(x.sid); (bySid.get(k) || bySid.set(k, []).get(k)).push(x); }
   const peaks = {};
-  let up = 0, down = 0, same = 0, skipped = 0, repKept = 0, feeKept = 0, undone = 0;
+  let up = 0, down = 0, same = 0, skipped = 0, feeKept = 0, undone = 0;
   for (const list of bySid.values()) {
     const h = list[0];
     const cv = num(h.cv);
@@ -54,7 +56,6 @@ export function computePeaks(rows, sameRep = (a, b) => String(a || '') === Strin
     const changes = list.filter(c => c.k).sort((a, b) => (a.at_ < b.at_ ? 1 : a.at_ > b.at_ ? -1 : String(b.cid_).localeCompare(String(a.cid_))));
     for (const c of changes) {
       const o = num(c.o), n = num(c.n);
-      if (sameRep(h.rep, c.emp)) { repKept++; continue; }
       if (c.k === 'billingFrequency') { if (o != null) { bf = o; undone++; } continue; }
       if (o == null || n == null) continue;
       const d = n - o;
@@ -74,7 +75,7 @@ export function computePeaks(rows, sameRep = (a, b) => String(a || '') === Strin
     // one customer can hold two plans with the same name: keep the larger peak, as the old build did
     if (!(key in peaks) || peak > peaks[key]) peaks[key] = peak;
   }
-  return { peaks, stats: { subscriptions: bySid.size, reduced: down, upsold: up, unchanged: same, skipped, repChangesKept: repKept, serviceFeesKept: feeKept, changesUndone: undone } };
+  return { peaks, stats: { subscriptions: bySid.size, reduced: down, upsold: up, unchanged: same, skipped, serviceFeesKept: feeKept, changesUndone: undone } };
 }
 
 /**

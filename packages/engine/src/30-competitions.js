@@ -286,7 +286,52 @@ const KOBE_TO   = '2026-08-08';
 // AUDIT (per Isaac, Oct 13 — same toggle as Records): 'passed' (default) =
 // Passed Audit / No Audit accounts only; 'all' = every Pending/Serviced sale,
 // failed or not-yet-audited included.
-function kobeWeekCompute(raw, KOBE_FROM, KOBE_TO, BASE_YEAR, AUDIT) {
+// ── Kobe Week, automated: the rep's LAST FULL WEEK OF KNOCKING (per Isaac, Dec 9 2026) ──
+// "the definition is it is their last FULL week of knocking ... we have the data to catch when a rep's last full,
+// sunday-saturday knocking week was. If a rep sells the following week on like a monday or tuesday or wednesday, etc,
+// you would just point to their last FULL week of knocking where they sold at least 4 of the 6 days."
+// So there is no fixed comp week: each rep's Kobe week is the latest Sunday–Saturday week of the year in which they
+// sold on at least KOBE_FULL_WEEK_DAYS of the six days Monday–Saturday. A later week with fewer selling days is not
+// it. The number to beat is their best week BEFORE that week (floored at $7K rookies / $10K vets, as before).
+// Claude's reading, flagged to Isaac: a "selling day" is a day with any Pending/Serviced D2D sale (audit result and
+// Last Resort do not matter for whether they were out knocking); revenue still follows the audit basis; a week counts
+// as soon as it has its four days, without waiting for Saturday.
+// Used from KOBE_LAST_FULL_FROM on. 2026 keeps the fixed Aug 3–8 week it was run and frozen under.
+const KOBE_LAST_FULL_FROM = 2027;
+const KOBE_FULL_WEEK_DAYS = 4;
+function kobeLastFullWeekCompute(raw, YEAR, AUDIT) {
+  const y = String(YEAR), pad = (n) => String(n).padStart(2, '0');
+  const weekKeyOf = (iso) => { const d = new Date(iso + 'T00:00'); if (isNaN(d)) return null; d.setDate(d.getDate() - d.getDay()); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const by = new Map();   // rep -> { rev: { wk: $ }, days: { wk: Set(iso) }, day: { wk: { iso: $ } } }
+  for (const s of (raw || [])) {
+    if (typeof _indicatorDeptOf === 'function' && _indicatorDeptOf(s) !== 'd2d') continue;
+    if (typeof frPendingServiced === 'function' && !frPendingServiced(s)) continue;
+    const iso = (typeof dateSoldToIso === 'function') ? dateSoldToIso(s.dateSold) : '';
+    if (!iso || iso.slice(0, 4) !== y) continue;
+    const nm = getCanonicalRepName(s.rep); if (!nm) continue;
+    const wk = weekKeyOf(iso); if (!wk) continue;
+    const R = by.get(nm) || { rev: {}, days: {}, day: {} }; by.set(nm, R);
+    if (new Date(iso + 'T00:00').getDay() !== 0) (R.days[wk] || (R.days[wk] = new Set())).add(iso);   // out knocking that day (Mon–Sat)
+    if (isLastResort(s)) continue;
+    if (AUDIT !== 'all' && (typeof scAuditPassed === 'function' ? !scAuditPassed(s.customerFlags || '') : (typeof SC_FAIL_RE !== 'undefined' && SC_FAIL_RE.test(s.customerFlags || '')))) continue;
+    const cv = Number(s.contractValue) || 0;
+    R.rev[wk] = (R.rev[wk] || 0) + cv; (R.day[wk] || (R.day[wk] = {}))[iso] = ((R.day[wk] || {})[iso] || 0) + cv;
+  }
+  const reps = [];
+  by.forEach((R, nm) => {
+    const kobeWk = Object.keys(R.days).filter(wk => R.days[wk].size >= KOBE_FULL_WEEK_DAYS).sort().pop() || null;
+    let bestWk = null, bestRev = 0;
+    Object.entries(R.rev).forEach(([wk, rev]) => { if ((!kobeWk || wk < kobeWk) && rev > bestRev) { bestRev = rev; bestWk = wk; } });
+    if (!kobeWk && bestRev <= 0) return;
+    const _min = (typeof getRepTier === 'function' && getRepTier(nm) === 'rookie') ? 7000 : 10000;
+    const target = Math.max(bestRev, _min), cur = kobeWk ? (R.rev[kobeWk] || 0) : 0, earned = !!kobeWk && cur > target;
+    reps.push({ name: nm, bestWk, bestRev, target, cur, byDay: kobeWk ? (R.day[kobeWk] || {}) : {}, kobeWk, kobeDays: kobeWk ? R.days[kobeWk].size : 0,
+      lastWk: null, lastRev: 0, earned, earnedVia: earned ? 'kobe' : null, v: 3, mode: 'last_full' });
+  });
+  return reps;
+}
+function kobeWeekCompute(raw, KOBE_FROM, KOBE_TO, BASE_YEAR, AUDIT, MODE) {
+  if (MODE === 'last_full') return kobeLastFullWeekCompute(raw, BASE_YEAR || String(KOBE_FROM || '').slice(0, 4), AUDIT);
   const weekKeyOf = (iso) => {
     const d = new Date(iso + 'T00:00');
     if (isNaN(d)) return null;

@@ -59,6 +59,21 @@ export function makePricing(AL2, priorDone = new Set()) {
   return { PR, belowMinReason, oneTimeMin };
 }
 
+// How many paid invoices an Inside Sales sale needs before its backend locks (per Isaac, Dec 14 2026: "For new
+// accounts, including upsells, lets do 4 paid invoices. For pay per service accounts, its 2 paid invoices. For
+// renewals, lets move the line to 2 paid invoices."). Renewals were 4 like everything else.
+//   renewal (the subscription or lead source says Renewal)        → 2   (backend.office.paid_invoices_renewal)
+//   billed per service (FieldRoutes billingFrequency 0 or -1)     → 2   (backend.office.paid_invoices_per_service)
+//   everything else: new accounts and add-ons / upsells           → 4   (backend.office.paid_invoices, as before)
+// The count itself is unchanged: paid invoices on the plan dated on/after the sale, the initial's included.
+export function officePaidNeeded(AL2, s, r) {
+  const o = ((AL2 && AL2.backend) || {}).office || {}, n = (v, d) => Math.max(1, parseInt(v, 10) || d);
+  const renewal = /renew/i.test(String((r && r.subscription_source) || '') + ' ' + String((r && r.lead_source) || ''));
+  if (renewal) return n(o.paid_invoices_renewal, 2);
+  if (['-1', '0'].includes(String((r && r.billing_frequency) ?? '').trim())) return n(o.paid_invoices_per_service, 2);
+  return n(o.paid_invoices, 4);
+}
+
 // The settings the decisions read, worked out once per run (verbatim).
 export function stageSettings(AL2) {
   const _aaQ = Array.isArray(AL2.auto_approve_queues) ? new Set(AL2.auto_approve_queues.map(String)) : null;
@@ -85,17 +100,26 @@ export function paidSinceDecision(x, byCust, { stamp, _autoApproveOn, nsfNow }) 
   const day = String(x.sold_date || '').slice(0, 10);
   const mine = (byCust.get(String(x.customer_number).replace(/[^0-9]/g, '')) || []).filter(t => String(t.d || '') >= day);
   const ok = mine.filter(isOk).map(t => t.d).sort();
-  const dec = mine.filter(isDecl).map(t => t.d).sort();
-  const v = { paid: ok.length > 0, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
+  const paidSum = Math.round(mine.filter(isOk).reduce((a, t) => a + (Number(t.amt) || 0), 0) * 100) / 100;   // what has been paid since the sale (the $39 line reads it)
+  // A declined attempt that was reversed (same amount, opposite sign) is not a failed payment (per Isaac, Dec 17 2026: acct 186109).
+  const _cents = (t) => Math.round((Number(t.amt) || 0) * 100);
+  const dec = mine.filter(isDecl).filter(t => !(_cents(t) !== 0 && mine.some(u => u !== t && _cents(u) === -_cents(t)))).map(t => t.d).sort();
+  // NSF = an invoice is overdue (per Isaac, Dec 17 2026): the customer's days past due or open balance, stamped on the sale by the live pull.
+  const _overdue = (Number(x.crm_days_past_due) > 0) || (Number(x.crm_balance) > 0);
+  const _overdueKnown = x.crm_days_past_due != null || x.crm_balance != null;
+  const v = { paid: ok.length > 0, paidSum, paidAt: ok[0] || null, declinedAt: ok.length ? null : (dec[dec.length - 1] || null) };
   const upd = { crm_paid_since_sale: v.paid ? true : (v.declinedAt ? false : null), crm_paid_at: v.paidAt, crm_declined_at: v.declinedAt, crm_payment_checked_at: stamp };
   const inScope = _autoApproveOn(x);
   const autoNsf = /Auto: NSF/.test(String(x.notes || ''));
-  if (inScope && x.audit_status === 'pending' && !v.paid && v.declinedAt) {
+  if (inScope && x.audit_status === 'pending' && !v.paid && v.declinedAt && _overdue) {
     upd.audit_status = 'nsf'; upd.audited_at = stamp; nsfNow.add(x.id);
     upd.notes = ((x.notes || '') + ' · Auto: NSF — card declined ' + v.declinedAt + ', no payment since the sale').trim();
   } else if (x.audit_status === 'nsf' && v.paid && (autoNsf || inScope)) {   // per Isaac: NSF flips back as soon as they pay
     upd.audit_status = 'pending'; upd.audited_at = null;
     upd.notes = ((x.notes || '') + ' · Auto: paid ' + v.paidAt + ' — back to Pending').trim();
+  } else if (x.audit_status === 'nsf' && autoNsf && !v.paid && _overdueKnown && !_overdue) {   // an auto-NSF with no overdue invoice was never an NSF
+    upd.audit_status = 'pending'; upd.audited_at = null;
+    upd.notes = ((x.notes || '') + ' · Auto: no overdue invoice — back to Pending').trim();
   }
   return { v, upd };
 }
@@ -146,10 +170,16 @@ export function decideStage(s, r, d) {
   // their own rules (per Isaac, Nov 24: another developer owns those). No waiting on the service or a payment. Renewals keep
   // their own rule (next service or next paid bill — the flag on the account is from the original sale).
   if (s.audit_status === 'pending' && !s.payroll_processed_at) {
+    // Office Staff, new accounts (per Isaac, Dec 14 2026: "lets release the audit flag actually. just do the $39 initial
+    // for now" and "accounts can be paid out as long as they charge at least $39 upfront we dont have to wait until
+    // appointments are scheduled ... if they cancel, theyll just charge back"). Payable once at least $39 has been paid
+    // since the sale, before or after the service. The Passed Audit flag no longer decides it. The amount is
+    // AL2.office_min_paid (default 39). Renewals, Sales Reps and Technicians keep their own rules, untouched.
+    const _officeMinPaid = Math.max(0, Number(AL2.office_min_paid ?? 39) || 0);
     if (cancelled && (!serviced || upfront)) { upd.audit_status = 'cancelled'; upd.audited_at = stamp; upd.notes = ((s.notes || '') + (upfront && serviced ? ' · Auto: cancelled in CRM (charged upfront)' : ' · Auto: cancelled in CRM before service')).trim(); }
     // Renewals are exempt from the audit flag (per Isaac, Oct 28): a Passed / Failed Audit flag on the account is
     // from the ORIGINAL sale, never the renewal — a renewal is approved on its next treatment or next paid bill.
-    else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : _upfrontOf(r))) {
+    else if (!nsfNow.has(s.id) && _autoApproveOn(s) && (s.rep_id || (s.queue_type || 'office') === 'office') && (_isRenewal || (s.queue_type || 'office') !== 'office' ? (eligible && (serviced || upfront) && dpd <= 0) : (((paidSince.get(s.id) || {}).paidSum || 0) >= _officeMinPaid))) {
       // Below the pricing minimum → approved as Below Minimums (when that switch is on).
       const bm = belowMin.get(s.id);
       upd.audit_status = (PR.auto && bm) ? 'below_minimums' : 'serviced'; upd.audited_at = stamp;
@@ -173,6 +203,24 @@ export function decideStage(s, r, d) {
     else if (s.audit_status === 'below_minimums' && !bm && /Auto: Below Minimums/.test(String(s.notes || ''))) { upd.audit_status = 'serviced'; upd.notes = ((s.notes || '') + ' · Auto: back at/above the pricing minimums').trim(); }
   }
   const lock = s.lock_status || 'pending';
+  // Backend term (per Isaac, Dec 17 2026): while an Office Staff account waits on its lock, the backend % follows the term FieldRoutes
+  // shows NOW (12 = 0%, 18 = 2%, 24 = 3%). A downgrade (24 or 18 months cut to a shorter real term) is written to backend_months so the
+  // backend is paid at the lower rate; contract_months stays what the upfront was paid on. A longer term than the one sold is never
+  // paid automatically: backend_months stays empty and a note asks for an audit. Frozen the moment the account locks or is charged
+  // back (this pass only sees lock = pending), so a change after the lock changes nothing. Only runs once the column exists
+  // ('backend_months' in s), so nothing is written before the migration.
+  if (lock === 'pending' && s.payroll_processed_at && !s.backend_payroll_processed_at && (s.queue_type || 'office') === 'office' && s.sale_kind !== 'upsell'
+      && !_isRenewal && !cancelled && 'backend_months' in s) {
+    const paidM = Number(s.contract_months) || 0, curM = Number(r.agreement_length) || 0;
+    if (paidM >= 12 && curM >= 12) {
+      const want = curM < paidM ? curM : null, has = s.backend_months == null ? null : Number(s.backend_months);
+      if (want !== has) upd.backend_months = want;
+      if (curM > paidM) {
+        const tag = ' · Auto: FieldRoutes term is now ' + curM + ' mo (sold as ' + paidM + ' mo) — backend stays at the ' + paidM + '-month rate until audited';
+        if (!String(s.notes || '').includes(tag.trim())) upd.notes = ((upd.notes != null ? upd.notes : (s.notes || '')) + tag).trim();
+      }
+    }
+  }
   if (lock === 'pending' && s.payroll_processed_at && ['approved', 'serviced', 'below_minimums'].includes(upd.audit_status || s.audit_status)) {   // Below Minimums locks the same way (it was stuck before)
     const ageDays = (today - (Date.parse(String(s.sold_date || '')) || today)) / 86400000;
     if (cancelled) { upd.lock_status = 'chargeback'; upd.audit_2_at = stamp; }
@@ -190,8 +238,9 @@ export function decideStage(s, r, d) {
     }
     else if ((s.queue_type || 'office') === 'office') {
       // Inside Sales (per Isaac, Oct 14): locks at N paid invoices (initial included), nothing else.
-      const n = paidBySale.get(s.id);
-      if (n != null && n >= OFFICE_PAID_N) { upd.lock_status = 'lock'; upd.audit_2_at = stamp; }
+      // N by the kind of sale (Dec 14 2026): 2 for a renewal or a plan billed per service, 4 otherwise (officePaidNeeded).
+      const n = paidBySale.get(s.id), need = officePaidNeeded(AL2, s, r);
+      if (n != null && n >= need) { upd.lock_status = 'lock'; upd.audit_2_at = stamp; }
     }
     else {
       // Technicians backend (per Isaac, Sep 23 — Inside Sales moved to paid invoices Oct 14): the

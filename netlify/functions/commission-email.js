@@ -52,7 +52,7 @@ exports.handler = async (event) => {
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: prof, error: profErr } = await admin.from('profiles').select('id, role').eq('id', userRes.user.id).maybeSingle();
   if (profErr) return json(500, { error: 'Profile lookup failed: ' + profErr.message });
-  if (!prof || !['admin', 'admin_rep'].includes(prof.role)) return json(403, { error: 'Admin role required' });
+  if (!prof || !['admin', 'admin_rep', 'admin_director'].includes(prof.role)) return json(403, { error: 'Admin role required' });
 
   // ── Payload ──
   let body;

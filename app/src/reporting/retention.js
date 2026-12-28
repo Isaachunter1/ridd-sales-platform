@@ -12,6 +12,18 @@ function _retenWhatIf(key, official) {
   if (!w || state.reportingSubTab !== 'waterfall' || typeof w[key] !== 'boolean') return official;
   return w[key];
 }
+// "Initial service only" (per Isaac, Dec 28 2026: "a toggle to basically turn off all the stipulations and the only thing
+// that really counts is initial serviced … this is really how we look at it from a commission perspective"). Switches
+// every optional step OFF for the session, the same as clicking each ON chip, so the book is every subscription with a
+// completed initial service (offices picked in 🏢 still apply) and every cancel counts. The official rules are untouched.
+function retenInitialOnlyOn() { return !!(state._retenWhatIf && state._retenWhatIf._initialOnly); }
+function retenToggleInitialOnly() {
+  if (retenInitialOnlyOn()) { const prev = state._retenWhatIf._prev; state._retenWhatIf = prev && typeof prev === 'object' ? prev : null; mountApp(); return; }
+  const cur = state._retenWhatIf || null, off = _retenOfficial(), nw = { _initialOnly: true, _prev: cur };
+  for (const k in off) if (typeof off[k] === 'boolean' && k !== 'initial' && k !== 'branches') nw[k] = false;
+  if (cur && cur.branches) nw.branches = cur.branches;
+  state._retenWhatIf = nw; mountApp();
+}
 function retenWhatIfActive() {
   const w = state._retenWhatIf; if (!w) return false;
   if (w.reasons && Object.keys(w.reasons).length) return true;
@@ -351,7 +363,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
     const step2 = stepZ.filter(r => !retenTakePayOut(r));                          // minus take-and-pay (customer < 2 services)   // (a per-visit charge counts as paying)
     const svcOf = (r) => Number(r.subscription_completed_services) || 0;
     const sentricon = (r) => retenOneSvcExemptTerms().some(t => String(r.subscription || '').toLowerCase().includes(t));
-    const soldThisYear = (r) => { const d = r.sold_date ? new Date(r.sold_date) : (r.initial_service ? new Date(r.initial_service) : null); return d && !isNaN(d) && d.getFullYear() >= year; };
+    const soldThisYear = (r) => { const y = ymdYear(r.sold_date || r.initial_service); return y != null && y >= year; };
     const oneSvcAll = step2.filter(r => svcOf(r) <= 1);
     const oneSvcKept = oneSvcAll.filter(r => _retenOneSvcExempt(r));
     // 7: never got a 2nd treatment — prior-year one-service subs (Sentricon exempt)
@@ -401,7 +413,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
     class: 'rounded-full px-2 py-0.5 text-[10px] font-bold transition hover:brightness-95 shrink-0',
     style: isOn(k) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)' },
     title: isOn(k) ? 'Applied — click to switch OFF for this session and see attrition without it' : 'Switched off for this session — click to apply again',
-    onclick: () => { const nw = { ...(state._retenWhatIf || {}) }; nw[k] = !isOn(k); state._retenWhatIf = nw; mountApp(); },
+    onclick: () => { const nw = { ...(state._retenWhatIf || {}) }; delete nw._initialOnly; delete nw._prev; nw[k] = !isOn(k); state._retenWhatIf = nw; mountApp(); },
   }, isOn(k) ? 'ON' : 'OFF');
   // Every count is a drill: the exact subscriptions removed at that step (or
   // included in that total), so the math can be followed down to accounts.
@@ -430,7 +442,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
     // the controls — wraps on narrow screens.
     el('div', { class: 'px-5 py-3 flex flex-col gap-2 cursor-pointer', onclick: () => { state._retenMethodOpen = !open; mountApp(); } },
       el('div', { class: 'flex items-center gap-2 flex-wrap' },
-        el('h3', { class: 'text-base font-bold flex-1 min-w-0' }, (open ? '▾ ' : '▸ ') + 'Attrition Steps'),
+        el('h3', { class: 'card-h flex-1 min-w-0' }, (open ? '▾ ' : '▸ ') + 'Attrition Steps'),
         // The four attrition numbers sit left of Insights on the same row (per Isaac, Oct 14).
       el('div', { class: 'flex items-center gap-4 tabular-nums reten-tiles mr-2' },
         // Last year's full-year attrition first (per Isaac) — same rules, whole year, drillable to the counted cancels.
@@ -442,30 +454,13 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
           title: 'Compare offices: who loses more, why, and when', onclick: (e) => { e.stopPropagation(); if (typeof openRetenInsights === 'function') openRetenInsights(); } }, 'Insights ›'),
         el('span', { class: 'inline-flex' }, retenBranchDropdown(retenGroundZero())),
-        whatIf ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (e) => { e.stopPropagation(); state._retenWhatIf = null; mountApp(); } }, 'Reset to official') : null,
-        (() => {
-          const inp = el('input', { type: 'file', accept: '.csv,text/csv,.xlsx,.xls', style: { display: 'none' } });
-          inp.addEventListener('change', async () => {
-            const f = inp.files && inp.files[0]; if (!f) return;
-            // Excel too (per Isaac, Oct 12 — his book is an .xlsx): first tab with Customer ID + Subscription columns.
-            if (/\.xlsx?$/i.test(f.name)) {
-              try { await loadXlsxLibOnce(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
-                let rows = null;
-                for (const sn of wb.SheetNames) { const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: '', raw: true }); if (!raw.length) continue;
-                  const norm = raw.map(o => { const x = {}; for (const k in o) { const v = o[k]; x[String(k).trim().toLowerCase()] = v instanceof Date ? v.toISOString().slice(0, 10) : String(v == null ? '' : v).trim(); } return x; })
-                    .filter(x => x['customer id'] && x['subscription']);
-                  if (norm.length) { rows = norm; break; } }
-                if (!rows) { toast('No tab with Customer ID and Subscription columns', 'error'); inp.value = ''; return; }
-                openRetenReconcileModal(retenReconcile(rows, pop, book, _retenEff, g0));
-              } catch (e) { toast('Could not read that file: ' + (e && e.message || e), 'error'); }
-              inp.value = ''; return;
-            }
-            const rd = new FileReader();
-            rd.onload = () => { try { const rows = retenParseCsv(rd.result); if (!rows.length || !('customer id' in rows[0]) || !('subscription' in rows[0])) { toast('CSV needs Customer ID and Subscription columns', 'error'); return; } openRetenReconcileModal(retenReconcile(rows, pop, book, _retenEff, g0)); } catch (e) { toast('Could not read that CSV: ' + (e && e.message || e), 'error'); } };
-            rd.readAsText(f);
-          });
-          return el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, title: 'Upload a FieldRoutes Customer Report (CSV) and diff it against the app', onclick: (e) => { e.stopPropagation(); inp.click(); } }, '\u21c4 Reconcile', inp);
-        })(),
+        // Step 0 lives in the steps list now (per Isaac, Dec 28 2026: "a step 0 option that's turned off and we can turn it on");
+        // while it is on, this tag says so even with the steps collapsed.
+        retenInitialOnlyOn() ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
+          title: 'Step 0 is ON: every subscription with a completed initial service is in the book and every cancel counts. Click to turn it off.',
+          onclick: (e) => { e.stopPropagation(); retenToggleInitialOnly(); } }, 'Step 0 · Initial service only ✕') : null,
+        whatIf && !retenInitialOnlyOn() ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (e) => { e.stopPropagation(); state._retenWhatIf = null; mountApp(); } }, 'Reset to official') : null,
+        // (Reconcile button removed from the Attrition Steps header — per Isaac, Dec 17 2026. openRetenReconcileModal / retenReconcile stay in the code.)
         infoBtn ? el('span', { class: 'inline-flex', onclick: (e) => e.stopPropagation() }, infoBtn) : null)));
 
   if (!open) return card;
@@ -482,6 +477,16 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
           + (retenBranchesOff().size ? ' Offices out (🏢 dropdown above): ' + [...retenBranchesOff()].join(', ') + '.' : '')
           + (loadDrops && (loadDrops.phantom || loadDrops.dupes) ? ' The loader itself set aside ' + n(loadDrops.phantom) + ' phantom-office row' + (loadDrops.phantom === 1 ? '' : 's') + ' and ' + n(loadDrops.dupes) + ' duplicate' + (loadDrops.dupes === 1 ? '' : 's') + ' of the same subscription id (' + n(loadDrops.raw) + ' raw rows).' : ''))),
       clickable(el('div', { class: 'text-lg font-black tabular-nums' }, n(g0.length)), drill('Everything in FieldRoutes', g0, 'the whole snapshot'))),
+    // Step 0 (per Isaac, Dec 28 2026): OFF by default; ON switches every step below except step 1 off for the session.
+    el('div', { class: 'flex items-start gap-3 py-2 border-t border-', style: retenInitialOnlyOn() ? { background: 'rgba(223,100,58,.06)' } : {} },
+      el('div', { class: 'h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0', style: { background: 'var(--card-2)', color: 'var(--text)', minWidth: '24px', padding: '0 4px' } }, '0'),
+      el('div', { class: 'flex-1 min-w-0' },
+        el('div', { class: 'text-sm font-semibold' }, 'Initial service only (the commission view)'),
+        el('div', { class: 'text-[11px] text-muted-' }, 'Turn on to switch off every rule below except step 1: every subscription with a completed initial service is in the book and every cancel counts. Turn off to go back to what was set before. Saved rules don’t change.')),
+      el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] font-bold transition hover:brightness-95 shrink-0',
+        style: retenInitialOnlyOn() ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)' },
+        title: retenInitialOnlyOn() ? 'On — click to turn it off' : 'Off — click to turn it on',
+        onclick: (e) => { e.stopPropagation(); retenToggleInitialOnly(); } }, retenInitialOnlyOn() ? 'ON' : 'OFF')),
     ...scopeSteps.map(st => {
       const node = step(next(), st.title, st.detail, st.removed.length, st.locked ? null : st.key, null, st.removed, st.left);
       return node;
@@ -583,7 +588,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
         : '⚑ Does not tie out: ' + n(g0.length) + ' in FieldRoutes − ' + n(removedN) + ' removed by the steps = ' + n(g0.length - removedN) + ', but the book has ' + n(book.length) + '.'
           + (unaccounted.length ? ' ' + n(unaccounted.length) + ' subscription' + (unaccounted.length === 1 ? '' : 's') + ' left the book without a step — click to see them.' : '')
           + (extra.length ? ' ' + n(extra.length) + ' in the book are not in FieldRoutes.' : '');
-      const node = el('div', { class: 'text-[11px] font-semibold py-1.5', style: { color: ok ? '#16A34A' : '#DC2626' } }, msg);
+      const node = el('div', { class: 'text-[11px] font-semibold py-1.5', style: { color: ok ? '#5F6C5B' : '#DC2626' } }, msg);
       if (unaccounted.length) clickable(node, drill('Left the book without a step', unaccounted, 'not removed by any step above'));
       return node;
     })(),
@@ -785,7 +790,7 @@ function reportingWaterfall() {
                   title: stepTitle,
                 }, fmtCell(v),
                   stepPct != null && v > 0
-                    ? el('span', { style: { fontSize: '9px', marginLeft: '4px', fontWeight: '700', color: stepPct > 0 ? '#B91C1C' : '#DF643A', opacity: '.85' } },
+                    ? el('span', { style: { fontSize: '9px', marginLeft: '4px', fontWeight: '700', color: stepPct > 0 ? '#DC2626' : '#DF643A', opacity: '.85' } },
                         (stepPct >= 0 ? '−' : '+') + Math.abs(stepPct).toFixed(1) + '%')
                     : (cohortBase > 0 && v > 0) ? el('span', { style: { fontSize: '9px', opacity: '.65', marginLeft: '4px' } }, Math.round(v / cohortBase * 100) + '%') : null);
               }),
@@ -949,7 +954,7 @@ function reportingWaterfall() {
     const card = el('div', { class: 'card w-full max-w-2xl my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } },
       el('div', { class: 'flex items-start justify-between gap-3 p-4 pb-2' },
         el('div', {},
-          el('h2', { class: 'text-base font-bold' }, periodLabel + ' Attrition — who left and why')),
+          el('h2', { class: 'card-h' }, periodLabel + ' Attrition — who left and why')),
         el('div', { class: 'flex items-center gap-2' },
           el('button', {
             class: 'rounded-lg border px-2.5 py-1.5 text-[10px] font-bold cursor-pointer transition hover:brightness-95 whitespace-nowrap',
@@ -1059,7 +1064,7 @@ function reportingWaterfall() {
     if (!series.length) return null;
     const W = 920, H = 300, L = 44, R = 64, T = 12, B = 30;
     const sx = (m) => L + (W - L - R) * m / MAXM, sy = (v) => T + (H - T - B) * (1 - v);
-    const PAL = ['#DF643A', '#2F5D62', '#5F6C5B', '#B45309', '#7C3AED', '#0E7490', '#9A988F', '#323230'];
+    const PAL = ['#DF643A', '#5F6C5B', '#8E9C8A', '#A9441F', '#7C3AED', '#0E7490', '#9A988F', '#323230'];
     const NS = 'http://www.w3.org/2000/svg';
     const svgEl = document.createElementNS(NS, 'svg'); svgEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svgEl.setAttribute('width', '100%'); svgEl.style.display = 'block'; svgEl.style.minWidth = '560px';
     const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svgEl.append(e); return e; };
@@ -1086,7 +1091,7 @@ function reportingWaterfall() {
     const at = (s, m) => { const p = s.pts.find(x => x[0] === m); return p ? (p[1] * 100).toFixed(0) + '%' : '—'; };
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 border-b flex items-baseline gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-        el('h3', { class: 'text-base font-bold' }, 'Retention Curves' + (office !== 'all' ? ' \u00b7 ' + (typeof officeLabel === 'function' ? officeLabel(office) : officeLabel) : '')),
+        el('h3', { class: 'card-h' }, 'Retention Curves' + (office !== 'all' ? ' \u00b7 ' + (typeof officeLabel === 'function' ? officeLabel(office) : officeLabel) : '')),
         el('span', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, 'Share of each start year still here, by months since first service')),
       el('div', { class: 'scroll-x px-2 pt-3' }, svgEl),
       el('div', { class: 'px-4 pb-3 flex flex-wrap gap-x-6 gap-y-1 text-[11px]', style: { color: 'var(--text-muted)' } },
@@ -1218,8 +1223,8 @@ function reportingWaterfall() {
           el('span', {}, num(val(all))),
           wfCohort != null
             ? (() => { const pv = prevCohortBy.get(g.label) || 0, gr = pv > 0 ? val(all) / pv - 1 : null; const ytd = wfCohort >= thisYear;
-                return el('span', { class: 'text-[10px] font-semibold', title: gr == null ? 'Nothing in the ' + (wfCohort - 1) + ' cohort to compare with' : num(val(all)) + ' vs ' + num(pv) + ' in the ' + (wfCohort - 1) + ' cohort', style: { color: gr == null ? 'var(--text-subtle)' : gr >= 0 ? '#15803D' : '#B91C1C' } }, gr == null ? '\u2014' : (gr >= 0 ? '+' : '\u2212') + Math.abs(gr * 100).toFixed(1) + '%' + (ytd ? ' YTD' : '')); })()
-            : el('span', { class: 'text-[10px] font-semibold', style: { color: A.value == null ? 'var(--text-subtle)' : A.value >= 0.15 ? '#B91C1C' : 'var(--text-subtle)' } }, A.value == null ? '\u2014' : '\u2212' + (A.value * 100).toFixed(1) + '%')),
+                return el('span', { class: 'text-[10px] font-semibold', title: gr == null ? 'Nothing in the ' + (wfCohort - 1) + ' cohort to compare with' : num(val(all)) + ' vs ' + num(pv) + ' in the ' + (wfCohort - 1) + ' cohort', style: { color: gr == null ? 'var(--text-subtle)' : gr >= 0 ? '#5F6C5B' : '#DC2626' } }, gr == null ? '\u2014' : (gr >= 0 ? '+' : '\u2212') + Math.abs(gr * 100).toFixed(1) + '%' + (ytd ? ' YTD' : '')); })()
+            : el('span', { class: 'text-[10px] font-semibold', style: { color: A.value == null ? 'var(--text-subtle)' : A.value >= 0.15 ? '#DC2626' : 'var(--text-subtle)' } }, A.value == null ? '\u2014' : '\u2212' + (A.value * 100).toFixed(1) + '%')),
           { bold: true, onclick: all.length ? () => openReportingDrillModal({ chartTitle: 'Cohort waterfall \u00b7 ' + SEM_DIMENSIONS[wfDim].label + ' \u00b7 ' + g.label, sliceLabel: cxl.length.toLocaleString() + ' counted cancels of ' + all.length.toLocaleString(), rows: cxl, formatValue: fmt.usd0, summary: summary() }) : undefined }),
         ...years.map(y => { const en = endOf(y);
           const alive = all.filter(r => r.initial_service <= en && (!r._effCancel || r._effCancel > en));
@@ -1230,13 +1235,13 @@ function reportingWaterfall() {
             const prevRs = y === wfCohort ? all : all.filter(r => r.initial_service <= pen && (!r._effCancel || r._effCancel > pen));
             const lost = prevRs.filter(r => r._effCancel && r._effCancel <= en && (y === wfCohort || r._effCancel > pen));
             const a = val(prevRs) > 0 ? 1 - val(alive) / val(prevRs) : null;
-            return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#B91C1C' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
+            return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
               { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(alive)) + ' still active', onclick: lost.length ? drillRows(g.label + ' \u00b7 ' + wfCohort + ' cohort \u00b7 cancelled in ' + y, lost) : undefined, bg: ageBg(y) });
           }
           const Y = semMetric('annual_attrition')(all, y);
           if (!alive.length && !Y.d) return td('', {});
           const a = val(Y.rows.boy) > 0 ? val(Y.rows.counted) / val(Y.rows.boy) : null;
-          return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#B91C1C' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
+          return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(alive))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')),
             { title: a == null ? num(val(alive)) + ' active at the end of ' + y + ' \u00b7 nothing in the book on Jan 1 to measure' : num(val(Y.rows.counted)) + ' of the ' + num(val(Y.rows.boy)) + ' in the book on Jan 1 left in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(alive)) + ' active at year-end',
               onclick: Y.rows.counted.length ? drillRows(g.label + ' \u00b7 lost in ' + y, Y.rows.counted) : undefined, bg: ageBg(y) }); }));
     });
@@ -1251,7 +1256,7 @@ function reportingWaterfall() {
     const drillRows = (title, rs, summary) => rs.length ? () => openReportingDrillModal({ chartTitle: 'Cohort waterfall · ' + title, sliceLabel: rs.length.toLocaleString() + ' subscription' + (rs.length === 1 ? '' : 's'), rows: rs, formatValue: fmt.usd0, summary: summary ? summary() : null }) : undefined;
     return el('div', { class: 'flex flex-col gap-4' }, el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 border-b flex items-center justify-between gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-        el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Cohort Waterfall' + (office !== 'all' ? ' · ' + office : '')),
+        el('div', {}, el('h3', { class: 'card-h' }, 'Cohort Waterfall' + (office !== 'all' ? ' · ' + office : '')),
           el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, wfDim === 'year' ? 'Click a cohort\u2019s size for its accounts and what was excluded from it; click the Total for every year.' : (wfCohort != null ? 'Each row is one ' + SEM_DIMENSIONS[wfDim].label.toLowerCase() + ' within the ' + wfCohort + ' cohort (first serviced in ' + wfCohort + '). Under the size: growth against the ' + (wfCohort - 1) + ' cohort. Each year: still active, and the share lost that year. Click any number for the accounts.' : 'Each row is one ' + SEM_DIMENSIONS[wfDim].label.toLowerCase() + '. Under the size: the share that has ever cancelled. Each year: active at year-end, and the share of that January\u2019s book that left. Click any number for the accounts.'))),
         el('div', { class: 'flex items-center gap-2 flex-wrap' }, rowsSel, cohortSel,
           // (Renewal cohort picker removed per Isaac, Oct 13: a renewal ALWAYS counts in the year we acquired the customer.)
@@ -1275,7 +1280,7 @@ function reportingWaterfall() {
               const ytd = c >= thisYear;
               return td(el('div', { class: 'flex flex-col items-end leading-tight', title: g == null ? 'No cohort the year before to compare with' : (num(cv) + ' vs ' + num(pv) + ' in ' + (c - 1) + (ytd ? ' \u2014 ' + c + ' is year to date against a full ' + (c - 1) : '')) },
                 el('span', {}, num(cv)),
-                el('span', { class: 'text-[10px] font-semibold', style: { color: g == null ? 'var(--text-subtle)' : g >= 0 ? '#15803D' : '#B91C1C' } },
+                el('span', { class: 'text-[10px] font-semibold', style: { color: g == null ? 'var(--text-subtle)' : g >= 0 ? '#5F6C5B' : '#DC2626' } },
                   g == null ? '\u2014' : (g >= 0 ? '+' : '\u2212') + Math.abs(g * 100).toFixed(1) + '%' + (ytd ? ' YTD' : ''))),
                 { bold: true, onclick: drillRows(c + ' cohort', all, () => exclTable(c)) });
             })(),
@@ -1288,7 +1293,7 @@ function reportingWaterfall() {
               const lost = prevRs.filter(r => r._effCancel && r._effCancel <= en && (y === c || r._effCancel > (y - 1) + '-12-31'));
               const a = val(prevRs) > 0 ? 1 - val(rs) / val(prevRs) : null;
               // Both reads in the cell (per Isaac): what's still active, and the % lost that year underneath.
-              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#B91C1C' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
+              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
           el('tr', { class: 'border-t-2 font-black', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)' } },
             td(wfCohort != null ? wfCohort + ' cohort' : 'Total', { left: true, sticky: true, bg: 'var(--card-2)' }), wfCohort != null ? td(num(val(wfBase)), { bold: true, onclick: drillRows(wfCohort + ' cohort', wfBase, () => exclTable(wfCohort)) }) : td(num(val(rows)), { bold: true, onclick: drillRows('all cohorts', rows, () => exclTable(null)) }),
             ...years.map(y => wfCohort != null ? td(y < wfCohort ? '' : num(val(cell(wfCohort, y))), { bold: true }) : td(num(colTotal(y)), { bold: true }))),
@@ -1836,7 +1841,7 @@ function reportingWaterfall() {
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 border-b border- flex items-center justify-between gap-2 flex-wrap' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold' }, 'Monthly Churn' + (label ? ' — ' + label : '') + (R ? ' · ' + R : ''))),
+          el('h3', { class: 'card-h' }, 'Monthly Churn' + (label ? ' — ' + label : '') + (R ? ' · ' + R : ''))),
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           view === 'table' ? reasonSel : null,
           view === 'timeline' ? seriesDrop : null,
@@ -1957,7 +1962,7 @@ function reportingWaterfall() {
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 border-b border- flex items-center justify-between gap-2 flex-wrap' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold' }, (smRows === 'channel' ? 'Retention by Channel' : 'Retention by Start Month') + (smYear ? ' · started ' + smYear : '') + (label ? ' — ' + label : '')),
+          el('h3', { class: 'card-h' }, (smRows === 'channel' ? 'Retention by Channel' : 'Retention by Start Month') + (smYear ? ' · started ' + smYear : '') + (label ? ' — ' + label : '')),
           el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Share of customers still active 3 to 24 months after their first service' + (smRows === 'channel' ? ' · by the channel that brought them in' : ''))),
         el('div', { class: 'flex items-center gap-2 flex-wrap' },
           seg([['month', 'Start month'], ['channel', 'Channel']], smRows, (k) => { state._rtStartRows = k; }),
@@ -2094,7 +2099,7 @@ function reportingWaterfall() {
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 border-b border- flex items-center justify-between gap-2 flex-wrap' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold' }, '💎 LTV' + (label ? ' — ' + label : ''))),
+          el('h3', { class: 'card-h' }, '💎 LTV' + (label ? ' — ' + label : ''))),
         configInfoBtn('Lifetime Value',
           'Same population and churn rules as everything on this tab (recurring + serviced subs; excluded reasons and 3-day ROR count as retained). Monthly churn = countable cancels ÷ book-months over the TRAILING 24 MONTHS, per segment — so LTV reflects how the segment retains TODAY, not its whole history. Implied lifetime = 1 ÷ monthly churn, capped at 120 months. Avg ARV averages subs with a recurring value; LTV = monthly ARPU × implied lifetime. Median lifetime (churned subs only) is shown as the observed sanity check. Segments under 50 subs or 300 book-months show "small sample" — don\u2019t price a deal off those.')),
       el('div', { class: 'scroll-x' },
@@ -2144,7 +2149,7 @@ function reportingWaterfall() {
     const bar = (p) => el('span', { class: 'inline-block align-middle mr-2 rounded-full overflow-hidden', style: { width: '70px', height: '6px', background: 'var(--card-2)' } }, el('span', { class: 'block h-full', style: { width: Math.max(2, p) + '%', background: 'var(--accent)' } }));
     const modal = el('div', { class: 'card w-full max-w-3xl p-5 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } },
       el('div', { class: 'flex items-start justify-between gap-3' },
-        el('div', {}, el('h3', { class: 'text-base font-bold' }, title)),
+        el('div', {}, el('h3', { class: 'card-h' }, title)),
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)' }, onclick: close }, 'Close')),
       el('div', { class: 'overflow-x-auto mt-3' }, el('table', { class: 'w-full' },
         el('thead', { style: { background: 'var(--card-2)' } }, el('tr', {}, th('Reason'), th('Share'), th('Subs', true), th('% subs', true), th('ARR', true), th('% ARR', true))),
@@ -2167,7 +2172,7 @@ function reportingWaterfall() {
   const churnTimingCard = (pop, label) => {
     const rows = _retenEff(pop).filter(r => r._effCancel);
     const stamped = rows.filter(r => r.canceled_at && /^\d{4}-\d{2}-\d{2} \d{2}/.test(String(r.canceled_at)));
-    const title = el('h3', { class: 'text-base font-bold' }, 'Churn Timing' + (label ? ' — ' + label : ''));
+    const title = el('h3', { class: 'card-h' }, 'Churn Timing' + (label ? ' — ' + label : ''));
     if (!stamped.length) {
       return el('div', { class: 'card overflow-hidden' },
         el('div', { class: 'px-4 py-3 border-b', style: { borderColor: 'var(--border)' } }, title),
@@ -2396,7 +2401,7 @@ function reportingWaterfall() {
     return el('div', { class: 'card p-4' },
       el('div', { class: 'flex items-center justify-between gap-2 flex-wrap mb-1' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold' }, 'Attrition Trends' + (label ? ' — ' + label : ''))),
+          el('h3', { class: 'card-h' }, 'Attrition Trends' + (label ? ' — ' + label : ''))),
         el('select', {
           class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
           style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
@@ -2409,7 +2414,7 @@ function reportingWaterfall() {
     // Reads the retention book and its COUNTED cancels (per Isaac) — the
     // steps card decides what is in; no card-level chips.
     const _yrL = state._rtAttrYear || 'all';
-    const _yOfL = (r) => { const d = r.sold_date ? new Date(r.sold_date) : null; return d && !isNaN(d) ? d.getFullYear() : null; };
+    const _yOfL = (r) => ymdYear(r.sold_date);
     const _isRenewL = (r) => reportingSourceClass(r.subscription_source) === 'renewal'
       || /^renewal\b/i.test(_normCancelReason(r.subscription_cancellation_reason));
     const _isOneL = (r) => /^\s*one[\s-]?time/i.test(String(r.subscription || ''))
@@ -2482,14 +2487,14 @@ function reportingWaterfall() {
       if (i >= 11 && i <= 13) say.push('Contract-end window: customers whose first agreement just ran out are free to leave.');
       if (!say.length) say.push('No reason or trait stands out much here \u2014 this month looks like the rest of the book.');
       const H = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-bold mt-3 mb-1', style: { color: 'var(--text-muted)' } }, t);
-      const bar = (d) => el('span', { style: { display: 'inline-block', height: '6px', width: Math.min(60, Math.abs(d) * 300) + 'px', background: d > 0 ? '#DC2626' : '#15803D', verticalAlign: 'middle', marginLeft: '6px' } });
+      const bar = (d) => el('span', { style: { display: 'inline-block', height: '6px', width: Math.min(60, Math.abs(d) * 300) + 'px', background: d > 0 ? '#DC2626' : '#5F6C5B', verticalAlign: 'middle', marginLeft: '6px' } });
       const rowT = (cells, bold) => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', fontWeight: bold ? '700' : '' } }, ...cells.map((c, j) => el('td', { class: 'px-2 py-1 tabular-nums' + (j ? ' text-right whitespace-nowrap' : ''), style: j === 3 ? { color: 'var(--text-muted)' } : {} }, c)));
       const tbl = (head, rows) => el('div', { class: 'overflow-x-auto' }, el('table', { class: 'w-full text-[11px]' },
         el('thead', {}, el('tr', { class: 'text-[9px] uppercase tracking-wider', style: { color: 'var(--text-muted)' } }, ...head.map((h, j) => el('th', { class: 'px-2 py-1 font-semibold ' + (j ? 'text-right' : 'text-left') }, h)))),
         el('tbody', {}, ...rows)));
       const reasonRows = rs.filter(x => Math.abs(x.d) >= 0.01).slice(0, 6).concat(rs.filter(x => x.d <= -0.02).slice(-2)).filter((x, k, a) => a.indexOf(x) === k)
-        .map(x => rowT([x.k, fmt.int(x.n), P(x.sa), P(x.so), el('span', { style: { color: x.d > 0 ? '#DC2626' : '#15803D', fontWeight: '700' } }, pts(x.d), bar(x.d))]));
-      const traitRows = traits.map(t => rowT([t.label, P(t.a), P(t.o), '', el('span', { style: { color: Math.abs(t.d) < 0.02 ? 'var(--text-muted)' : t.d > 0 ? '#B45309' : '#1D4ED8', fontWeight: '700' } }, pts(t.d))]))
+        .map(x => rowT([x.k, fmt.int(x.n), P(x.sa), P(x.so), el('span', { style: { color: x.d > 0 ? '#DC2626' : '#5F6C5B', fontWeight: '700' } }, pts(x.d), bar(x.d))]));
+      const traitRows = traits.map(t => rowT([t.label, P(t.a), P(t.o), '', el('span', { style: { color: Math.abs(t.d) < 0.02 ? 'var(--text-muted)' : t.d > 0 ? '#A9441F' : '#1D4ED8', fontWeight: '700' } }, pts(t.d))]))
         .concat([rowT(['Average ARR', fmt.usd0(arv(b)), fmt.usd0(arv(rest)), '', ''])]);
       // ── The story (per Isaac, Nov 24 — "what decisions do I need to make for the months where we have drop-off, and
       // are there trends"): what is driving this month, whether it is getting better or worse by start year, the plays
@@ -2501,7 +2506,7 @@ function reportingWaterfall() {
       // Trend: of the customers from each start year who REACHED this month of life, the share who cancelled in it.
       const byYear = new Map();
       for (const r of bookAll) {
-        if (!r.sold_date) continue; const y = new Date(r.sold_date).getFullYear(); if (!(y > 2000)) continue;
+        if (!r.sold_date) continue; const y = ymdYear(r.sold_date); if (!(y > 2000)) continue;
         const d = dayOf(r); if (d == null || d < 0) continue;
         const g = byYear.get(y) || byYear.set(y, { y, risk: 0, lost: 0 }).get(y);
         if (r._effCancel) { if (d >= i * 30) { g.risk++; if (d < (i + 1) * 30) g.lost++; } }
@@ -2510,7 +2515,7 @@ function reportingWaterfall() {
       const trend = [...byYear.values()].filter(g => g.risk >= 200).sort((a, b2) => a.y - b2.y).slice(-4).map(g => Object.assign(g, { rate: g.lost / g.risk }));
       const tFirst = trend[0], tLast = trend[trend.length - 1];
       const tDelta = trend.length >= 2 ? tLast.rate - trend[trend.length - 2].rate : null;
-      const verdict = tDelta == null ? null : Math.abs(tDelta) < 0.002 ? ['Holding steady', 'var(--text-muted)'] : tDelta > 0 ? ['Getting worse', '#DC2626'] : ['Getting better', '#15803D'];
+      const verdict = tDelta == null ? null : Math.abs(tDelta) < 0.002 ? ['Holding steady', 'var(--text-muted)'] : tDelta > 0 ? ['Getting worse', '#DC2626'] : ['Getting better', '#5F6C5B'];
       // Walking into this month now: active customers whose life is in the month before it or in it.
       const nowIn = bookAll.filter(r => !r._effCancel && r.sold_date && /active/i.test(String(r.subscription_status || '')) && (() => { const d = dayOf(r); return d >= (i - 1) * 30 && d < (i + 1) * 30; })());
       const owes = (r) => (Number(r.responsible_balance) || 0) > 0;
@@ -2773,7 +2778,7 @@ function reportingWaterfall() {
   const _bookEmpty = !popA.length;
   const _shell = (title, node) => node || (!_bookEmpty ? null : el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-4 py-3 border-b flex items-center justify-between gap-3', style: { borderColor: 'var(--border)' } },
-      el('h3', { class: 'text-base font-bold' }, title),
+      el('h3', { class: 'card-h' }, title),
       el('span', { class: 'text-[10px] tabular-nums', style: { color: 'var(--text-subtle)' } }, '0 subscriptions')),
     el('div', { class: 'px-4 py-6 text-center text-[11px]', style: { color: 'var(--text-subtle)' } }, 'No offices selected \u2014 tick an office on Attrition Steps.')));
   const renderSide = (data, pop, label, sideMark) => el('div', { class: 'flex flex-col gap-4' },
@@ -2832,7 +2837,7 @@ function reportingWaterfall() {
             opts.cxlOnly ? td(t.cancelled ? (g.cxl / t.cancelled * 100).toFixed(0) + '%' : '—') : td(fmt.int(g.cxl)),
             opts.cxlOnly ? td(fmt.usd0(g.arvCxl)) : td(a == null ? '—' : (a * 100).toFixed(1) + '%', { bold: true, style: a != null && a >= 0.35 ? { color: '#DC2626' } : a != null && a < 0.2 ? { color: 'var(--ok)' } : {} })); }))));
     };
-    const yearOf = (r) => { const d = r.sold_date ? new Date(r.sold_date) : null; return d && !isNaN(d) ? String(d.getFullYear()) : '—'; };
+    const yearOf = (r) => { const y = ymdYear(r.sold_date); return y != null ? String(y) : '—'; };
     const reasonOf = (r) => reportingCancelReasonOf(r) || 'Unspecified';
     const byReason = group(reasonOf).filter(([, g]) => g.cxl > 0).map(([k, g]) => [k, { ...g, subs: g.cxl }]);
     return el('div', { class: 'flex flex-col gap-3' },
@@ -2955,14 +2960,14 @@ function reportingWaterfall() {
     const sep = { borderLeft: '1px solid var(--border)' };
     const mix = typeof retenRenewalCohortCard === 'function' ? (() => { try { return retenRenewalCohortCard(popA, { dataOnly: true }); } catch (e) { return null; } })() : null;
     const mixOf = (y) => mix && !selType ? (y === 'All years' ? mix.tot : mix.years.find(g => String(g.yr) === String(y)) || null) : null;
-    const C_REN = '#15803D', C_M2M = '#DC2626', C_IC = '#4B5563', C_RM = '#B45309';   // same colours as the Today bar
+    const C_REN = '#5F6C5B', C_M2M = '#DC2626', C_IC = '#4B5563', C_RM = '#A9441F';   // same colours as the Today bar
     const bar = (v, color, label, n, d, onclick, dim) => el('div', { class: 'flex items-center gap-2', style: { cursor: onclick ? 'pointer' : 'default', opacity: dim ? '.45' : '1' }, onclick, title: label + (d ? ' · ' + fmt.int(n) + ' of ' + fmt.int(d) : '') + (onclick ? ' · click for them' : '') },
       el('span', { class: 'text-[9px] font-bold whitespace-nowrap', style: { color, width: '70px' } }, label === 'Month-to-month' ? 'M2M' : label.toUpperCase()),
       el('span', { style: { position: 'relative', display: 'inline-block', width: '110px', height: '8px', background: 'var(--card-2)', borderRadius: '4px', overflow: 'hidden' } },
         v == null ? null : el('span', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.max(1, Math.min(100, v * 100)) + '%', background: color, borderRadius: '4px' } })),
       el('span', { class: 'tabular-nums text-[11px] font-semibold', style: { minWidth: '44px' } }, v == null ? '—' : (v * 100).toFixed(1) + '%'));
     const gapChip = (d) => d == null ? el('span', { style: { color: 'var(--text-subtle)' } }, '—')
-      : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: d <= 0 ? 'rgba(21,128,61,.12)' : 'rgba(220,38,38,.12)', color: d <= 0 ? '#15803D' : '#DC2626' }, title: 'Renewed churn minus month-to-month churn — green = renewers churn less' }, (d <= 0 ? '−' : '+') + Math.abs(d * 100).toFixed(1) + ' pts');
+      : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: d <= 0 ? 'rgba(95,108,91,.12)' : 'rgba(220,38,38,.12)', color: d <= 0 ? '#5F6C5B' : '#DC2626' }, title: 'Renewed churn minus month-to-month churn — green = renewers churn less' }, (d <= 0 ? '−' : '+') + Math.abs(d * 100).toFixed(1) + ' pts');
     const todayBar = (g, label) => {
       if (!g || !g.n) return el('span', { style: { color: 'var(--text-subtle)' } }, '—');
       return el('div', { class: 'flex items-center gap-2' },
@@ -3065,7 +3070,7 @@ function reportingWaterfall() {
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 border-b flex items-start justify-between flex-wrap gap-3', style: { borderColor: 'var(--border)' } },
         el('div', { class: 'flex flex-col gap-1' },
-          el('h3', { class: 'text-base font-bold' }, 'Renewal Retention' + (office !== 'all' ? ' \u00b7 ' + (typeof officeLabel === 'function' ? officeLabel(office) : officeLabel) : '')),
+          el('h3', { class: 'card-h' }, 'Renewal Retention' + (office !== 'all' ? ' \u00b7 ' + (typeof officeLabel === 'function' ? officeLabel(office) : officeLabel) : '')),
           // (The one-line read under the title was removed per Isaac, Nov 30.)
           null),
         el('div', { class: 'flex items-center gap-2' },
@@ -3208,7 +3213,7 @@ function reportingWaterfall() {
     if (!f || !sp || !f.isConnected) return;
     // Phones: the block is a third of the screen — never pin it there.
     const _narrow = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
-    if (state._retenMethodOpen === true || _narrow) { f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = ''; return; }
+    if (state._retenMethodOpen === true || _narrow) { f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.boxShadow = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = ''; return; }
     const pinned = f.style.position === 'fixed';
     const anchor = pinned ? sp : f;
     const natTop = anchor.getBoundingClientRect().top;
@@ -3216,12 +3221,12 @@ function reportingWaterfall() {
     if (natTop <= top) {
       if (!pinned) { sp.style.height = f.offsetHeight + 'px'; sp.style.display = 'block'; }
       const r = sp.getBoundingClientRect();
-      f.style.position = 'fixed'; f.style.top = top + 'px'; f.style.left = r.left + 'px'; f.style.width = r.width + 'px'; f.style.zIndex = 25;
+      f.style.position = 'fixed'; f.style.top = top + 'px'; f.style.left = r.left + 'px'; f.style.width = r.width + 'px'; f.style.zIndex = 25; f.style.boxShadow = '-48px 0 0 var(--bg), 48px 0 0 var(--bg)';
       f.style.paddingTop = '14px';   // breathing room under the header rule (the tabs were clipping)
       // spacer keeps the block's flow height (marginTop -14 included)
       sp.style.marginTop = '-4px'; sp.style.height = f.offsetHeight + 'px';
     } else if (pinned) {
-      f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = '';
+      f.style.position = ''; f.style.top = ''; f.style.left = ''; f.style.width = ''; f.style.zIndex = ''; f.style.boxShadow = ''; f.style.paddingTop = '6px'; sp.style.display = 'none'; sp.style.marginTop = '';
     }
   };
   if (!window._retenPinBound) {

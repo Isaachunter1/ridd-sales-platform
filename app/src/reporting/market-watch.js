@@ -26,12 +26,12 @@
 const MARKET_WATCH = {
   asOf: '2026-11-24',
   sources: {
-    rolQ3: ['Rollins Q3 2026 results release (Oct 21 2026)', 'https://www.morningstar.com/news/pr-newswire/20261021cl77936/rollins-inc-reports-third-quarter-2026-financial-results'],
-    rolCall: ['Rollins Q3 2026 earnings call transcript (Oct 22 2026)', 'https://www.fool.com/earnings/call-transcripts/2026/10/22/rollins-rol-q3-2026-earnings-call-transcript/'],
+    rolQ3: ['Rollins Q3 2026 results release (Oct 21 2026)', 'https://www.morningstar.com/news/pr-newswire/20261021cl77936/rollins-inc-reports-third-quarter-2026-financial-results', '2026-10-21'],
+    rolCall: ['Rollins Q3 2026 earnings call transcript (Oct 22 2026)', 'https://www.fool.com/earnings/call-transcripts/2026/10/22/rollins-rol-q3-2026-earnings-call-transcript/', '2026-10-22'],
     rolFy: ['Rollins Q4 and full-year 2025 results release', 'https://www.rollins.com/investors/press-releases/detail/426/rollins-inc-reports-fourth-quarter-and-full-year-2025-financial-results'],
-    rol10k: ['Rollins 2025 Form 10-K (filed Feb 12 2026)', 'https://www.rollins.com/investors/financial-information/sec-filings/content/0000084839-26-000008/rol-20251231.htm'],
+    rol10k: ['Rollins 2025 Form 10-K (filed Feb 12 2026)', 'https://www.rollins.com/investors/financial-information/sec-filings/content/0000084839-26-000008/rol-20251231.htm', '2026-02-12'],
     rolEvents: ['Rollins investor events page', 'https://www.rollins.com/investors/events-presentations'],
-    rtoH1: ['Rentokil Initial 2026 interim results (Jul 30 2026)', 'https://www.rentokil-initial.com/~/media/Files/R/Rentokil/documents/2026-interim-result-statement.pdf'],
+    rtoH1: ['Rentokil Initial 2026 interim results (Jul 30 2026)', 'https://www.rentokil-initial.com/~/media/Files/R/Rentokil/documents/2026-interim-result-statement.pdf', '2026-07-30'],
   },
   // Rollins, Q3 2026 vs Q3 2025 and nine months — results release tables.
   rollinsQuarter: {
@@ -89,11 +89,11 @@ const MARKET_WATCH = {
     last: 'Q3 2026, released Oct 21 2026 (call Oct 22).', also: 'Before then: Rollins presents at the Bernstein industrials forum on Dec 9 2026.' },
   // Top-of-mind items: [title, what Rollins said (paraphrased), the question for RIDD (a suggestion, not a finding), source key]
   plays: [
-    ['Leads: AI search is changing how people find a provider', 'Rollins blamed its residential slowdown (2.3% organic) on discovery, not demand: digital leads weakened again and organic site traffic fell. It is now buying ads on ChatGPT and Gemini.', 'Check the Marketing tab for the same drift in organic and paid-search leads, and whether RIDD shows up when someone asks an AI assistant for pest control in each branch city.', 'rolCall'],
+    ['Leads: AI search is changing how people find a provider', 'Rollins blamed its residential slowdown (2.3% organic) on discovery, not demand: digital leads weakened again and organic site traffic fell. It is now buying ads on ChatGPT and Gemini.', 'Check the Marketing tab for the same drift in organic and paid-search leads, and whether RIDD shows up when someone asks an AI assistant for pest control in each branch city.', 'rolCall', ['rolQ3']],
     ['Speed and price up front', 'Their fix list: prices shown up front, same-day or next-day availability, more local content and listings.', 'Time to close and calls by hour show how fast a new lead gets a first service. Decide whether same-day or next-day start is a promise RIDD can make by branch.', 'rolCall'],
     ['Door-to-door is working for them too', 'Rollins said its door-to-door brands outperformed and grew double digits while inbound residential slowed.', 'RIDD already leans on this channel. The benchmark rows above show what it costs: growth far ahead, selling cost far ahead. The lever is keeping those accounts through the first winter.', 'rolCall'],
     ['Price increases of 3%\u20134%', 'Rollins reported price realization of about 3%\u20134% across the portfolio.', 'Compare with RIDD\u2019s last renewal and loyalty price changes on the Price Sheet, and decide the 2027 increase before renewals go out.', 'rolCall'],
-    ['Insurance and fleet are squeezing margins', 'Rollins\u2019 gross margin fell about 90 bps, mostly insurance and claims plus fleet costs.', 'Watch Auto/Fuel and Insurance as a % of revenue on the P&L tab; the cost-structure table in the detail below shows both companies line by line.', 'rolCall'],
+    ['Insurance and fleet are squeezing margins', 'Rollins\u2019 gross margin fell about 90 bps, mostly insurance and claims plus fleet costs.', 'Watch Auto/Fuel and Insurance as a % of revenue on the P&L tab; the cost-structure table in the detail below shows both companies line by line.', 'rolCall', ['rolQ3']],
   ],
   // What management said — paraphrased. [text, source key]
   saying: [
@@ -176,9 +176,9 @@ function reportingMarketWatch() {
   const th = (t, r) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const td = (t, o = {}) => el('td', { class: 'px-3 py-1.5 whitespace-nowrap ' + (o.r ? 'text-right tabular-nums ' : '') + (o.b ? 'font-bold' : ''), style: { color: o.color } }, t);
   const card = (title, sub, ...kids) => el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'text-base font-bold' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null), ...kids);
+    el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, title), sub ? el('span', { class: 'text-[11px]', style: muted }, sub) : null), ...kids);
   const pc = (v) => v == null || !isFinite(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%';
-  const deltaColor = (t) => /^[+]/.test(t) ? '#15803D' : /^[−-]/.test(t) ? '#B91C1C' : undefined;
+  const deltaColor = (t) => /^[+]/.test(t) ? '#5F6C5B' : /^[−-]/.test(t) ? '#DC2626' : undefined;
 
   // ── Rollins at a glance: share price + next earnings ──
   if (!state._mwQuote && !state._mwQuoteLoading) {
@@ -193,7 +193,7 @@ function reportingMarketWatch() {
     const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 ' + w + ' ' + h); s.setAttribute('width', '100%'); s.style.maxWidth = '260px'; s.style.display = 'block';
     const pth = document.createElementNS(NS, 'path');
     pth.setAttribute('d', c.map((v, i) => (i ? 'L' : 'M') + (i / (c.length - 1) * w).toFixed(1) + ' ' + (h - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (h - 6)).toFixed(1)).join(' '));
-    pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', up ? '#15803D' : '#B91C1C'); pth.setAttribute('stroke-width', '2'); pth.setAttribute('stroke-linejoin', 'round');
+    pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', up ? '#5F6C5B' : '#DC2626'); pth.setAttribute('stroke-width', '2'); pth.setAttribute('stroke-linejoin', 'round');
     s.append(pth); return s;
   })();
   const yr1 = qOk && Qt.closes && Qt.closes.length >= 8 ? Qt.price / Qt.closes[0] - 1 : null;
@@ -202,7 +202,7 @@ function reportingMarketWatch() {
   const stockCard = el('div', { class: 'card p-5 flex flex-col gap-1' },
     cap('Rollins share price · NYSE: ROL'),
     qOk ? el('div', { class: 'flex items-end gap-3 flex-wrap' }, big('$' + Qt.price.toFixed(2)),
-      Qt.changePct != null ? el('span', { class: 'text-sm font-bold tabular-nums pb-1', style: { color: Qt.change >= 0 ? '#15803D' : '#B91C1C' } }, (Qt.change >= 0 ? '+' : '−') + Math.abs(Qt.change).toFixed(2) + ' (' + pc(Qt.changePct) + ') today') : null)
+      Qt.changePct != null ? el('span', { class: 'text-sm font-bold tabular-nums pb-1', style: { color: Qt.change >= 0 ? '#5F6C5B' : '#DC2626' } }, (Qt.change >= 0 ? '+' : '−') + Math.abs(Qt.change).toFixed(2) + ' (' + pc(Qt.changePct) + ') today') : null)
       : big(Qt ? 'Price unavailable' : 'Loading…', 'var(--text-subtle)'),
     spark,
     qOk ? el('div', { class: 'text-[11px] tabular-nums', style: muted },
@@ -241,12 +241,12 @@ function reportingMarketWatch() {
         const ref = r.rol != null ? r.rol : r.alt, gap = (ref != null && r.ridd != null) ? r.ridd - ref : null, good = gap == null ? null : (r.hi ? gap >= 0 : gap <= 0);
         return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' }, title: r.how },
           el('td', { class: 'px-3 py-2 font-bold whitespace-nowrap' }, r.k, el('span', { class: 'ml-1 font-normal', style: { color: 'var(--text-subtle)', cursor: 'help' } }, 'ⓘ')),
-          el('td', { class: 'px-3 py-2', style: { width: '30%' } }, el('div', { class: 'flex items-center gap-2' }, el('div', { style: { flex: '1' } }, bBar(ref, '#2F5D62')), el('span', { class: 'tabular-nums font-semibold', style: { minWidth: '46px' } }, p1(ref))),
+          el('td', { class: 'px-3 py-2', style: { width: '30%' } }, el('div', { class: 'flex items-center gap-2' }, el('div', { style: { flex: '1' } }, bBar(ref, '#5F6C5B')), el('span', { class: 'tabular-nums font-semibold', style: { minWidth: '46px' } }, p1(ref))),
             (r.rolNote || r.altLbl) ? el('div', { class: 'text-[10px]', style: muted }, [r.rol == null && r.altLbl ? r.altLbl + ' shown' : null, r.rolNote].filter(Boolean).join(' · ')) : null),
           el('td', { class: 'px-3 py-2', style: { width: '30%' } }, el('div', { class: 'flex items-center gap-2' }, el('div', { style: { flex: '1' } }, bBar(r.ridd, 'var(--accent)')),
             el('span', { class: 'tabular-nums font-black', style: { minWidth: '46px', color: r.ridd == null ? 'var(--text-subtle)' : 'var(--accent)' } }, r.ridd == null ? (r.k === 'Customer retention' ? '—' : pPct('gp') === 'admin only' ? 'admin only' : !P ? '…' : '—') : p1(r.ridd)))),
           el('td', { class: 'px-3 py-2 whitespace-nowrap' }, gap == null ? el('span', { style: { color: 'var(--text-subtle)' } }, '—')
-            : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: good ? 'rgba(21,128,61,.12)' : 'rgba(220,38,38,.12)', color: good ? '#15803D' : '#DC2626' } }, (gap >= 0 ? '+' : '−') + Math.abs(gap * 100).toFixed(1) + ' pts')));
+            : el('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums', style: { background: good ? 'rgba(95,108,91,.12)' : 'rgba(220,38,38,.12)', color: good ? '#5F6C5B' : '#DC2626' } }, (gap >= 0 ? '+' : '−') + Math.abs(gap * 100).toFixed(1) + ' pts')));
       })))),
     el('div', { class: 'px-5 py-2 text-[10px] flex flex-wrap gap-x-4 gap-y-1', style: { color: 'var(--text-subtle)' } },
       el('span', {}, 'Green = RIDD ahead of Rollins on that line. Hover a measure for how each side is counted. Book growth (recurring ARR, last 12 months): ' + (R.growth == null ? '—' : pc(R.growth)) + '.'), src('rolQ3')));
@@ -281,7 +281,7 @@ function reportingMarketWatch() {
       el('thead', {}, el('tr', {}, th(''), th(''), th('Rollins', 1), th('RIDD' + (pOn ? ' · ' + pSpan : ''), 1))),
       el('tbody', {}, ...K.rows.map(([n, v, strong, rk, how]) => el('tr', { title: how || '', class: 'border-t', style: { borderColor: 'var(--border)', background: strong ? 'var(--card-2)' : undefined } },
         td(n, { b: !!strong }),
-        el('td', { class: 'px-3 py-1.5', style: { width: '45%' } }, el('div', { style: { height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', border: strong ? '1px solid var(--border)' : '0' } }, el('div', { style: { width: Math.min(100, parseFloat(v) || 0) + '%', height: '100%', background: strong ? '#2F5D62' : '#8F9A8C', borderRadius: '999px' } }))),
+        el('td', { class: 'px-3 py-1.5', style: { width: '45%' } }, el('div', { style: { height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden', border: strong ? '1px solid var(--border)' : '0' } }, el('div', { style: { width: Math.min(100, parseFloat(v) || 0) + '%', height: '100%', background: strong ? '#5F6C5B' : '#8F9A8C', borderRadius: '999px' } }))),
         td(v, { r: 1, b: !!strong }),
         el('td', { class: 'px-3 py-1.5 text-right tabular-nums whitespace-nowrap' + (strong ? ' font-bold' : ''), style: { color: rk && pOn && P[rk] != null ? 'var(--accent)' : 'var(--text-subtle)', cursor: how ? 'help' : undefined } }, rk ? pPct(rk) : '—')))))),
     el('div', { class: 'px-5 pt-2 text-[10px]', style: { color: 'var(--text-subtle)' } }, 'RIDD is % of QuickBooks revenue. Hover a row for the QuickBooks groups behind it. The companies sort costs differently (insurance, card fees, branch overhead), so compare the bold lines first.'),
@@ -303,4 +303,87 @@ function reportingMarketWatch() {
       el('summary', { class: 'text-[12px] font-bold cursor-pointer py-1', style: muted }, 'The full detail \u00b7 Rollins quarter, cost structure, what they said, Rentokil'),
       el('div', { class: 'flex flex-col gap-4 mt-3' }, sayCard,
         el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' } }, qCard, kCard), tCard)));
+}
+
+
+// ── Market news bar (per Isaac, Dec 17 2026) ─────────────────────────────────
+// Replaces the Market Watch tab: one line at the top of the Marketing dashboard with the latest headline from the public
+// Rollins / Rentokil reports (MARKET_WATCH.plays, paraphrased, each with its source link), arrows to flip through them,
+// "All" to open the list, and the Rollins (ROL) share price from /api/market-quote (the function Market Watch already used;
+// if the feed is down the chip is a link to the quote, never a made-up number). Nothing is computed here.
+function mkwNewsBar() {
+  // Industry news only (per Isaac, Dec 21 2026: "get rid of those and just show industry news with those tabs"): the takeaway
+  // cards (Leads, Speed and price up front, ...) are gone from the bar; it now steps through the news headlines.
+  const M = MARKET_WATCH;
+  const muted = { color: 'var(--text-muted)' };
+  const host = el('div', { class: 'card overflow-hidden', 'data-mkw-bar': '1' });
+  const q = () => state._mwQuote;
+  const chip = () => {
+    const Q = q();
+    if (Q && Q.price > 0) {
+      const up = (Q.change || 0) >= 0, col = Q.change == null ? 'var(--text-muted)' : up ? '#5F6C5B' : '#DC2626';
+      return el('a', { href: 'https://www.google.com/finance/quote/ROL:NYSE', target: '_blank', rel: 'noopener', 'data-mkw-price': '1', class: 'shrink-0 tabular-nums font-bold whitespace-nowrap', style: { color: 'var(--text)', fontSize: '12px', textDecoration: 'none' },
+        title: 'Rollins (NYSE: ROL)' + (Q.asOf ? ' \u00b7 as of ' + new Date(Q.asOf).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + (Q.source ? ' \u00b7 ' + Q.source : '') },
+        'ROL $' + Q.price.toFixed(2), Q.changePct != null ? el('span', { style: { color: col, marginLeft: '6px' } }, (up ? '\u25B2 ' : '\u25BC ') + Math.abs(Q.changePct * 100).toFixed(2) + '%') : null);
+    }
+    return el('a', { href: 'https://www.google.com/finance/quote/ROL:NYSE', target: '_blank', rel: 'noopener', 'data-mkw-price': '1', class: 'shrink-0 font-bold whitespace-nowrap underline', style: { color: 'var(--accent)', fontSize: '11px' },
+      title: Q && Q.unavailable ? 'The price feed is not answering; opens the live quote' : 'Loading the price\u2026' }, Q && Q.unavailable ? 'ROL \u2197' : 'ROL \u2026');
+  };
+  const dFmt = (iso) => iso ? new Date(iso + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const src = (k) => { const x = M.sources[k]; return x ? el('a', { href: x[1], target: '_blank', rel: 'noopener', class: 'text-[10px] underline', style: muted, title: x[0] + (x[2] ? ' \u00b7 ' + dFmt(x[2]) : '') }, x[0] + ' \u2197') : null; };
+  // Every item shows its date (the date of its main source) and a link to each document it rests on, so Isaac can read the original
+  // (per Isaac, Dec 17 2026: "include the date ... hyperlink everything you are referencing ... articles, 10-Ks").
+  const itemDate = (x) => { const s0 = M.sources[x[3]]; return s0 && s0[2] ? s0[2] : ''; };
+  const srcs = (x) => el('div', { class: 'flex flex-wrap gap-x-3 items-center', style: { marginTop: '2px' } }, itemDate(x) ? el('span', { class: 'text-[10px] font-bold', style: muted }, dFmt(itemDate(x))) : null, src(x[3]), ...((x[4] || []).map(src)));
+  // Industry news, refreshed daily (per Isaac, Dec 21 2026: "ANYTHING related to pest control space that is relevant. M&A deals,
+  // quarterly earnings"): /api/market-news, headlines only, each linking to the article or filing. Filter by kind.
+  const KIND = [['all', 'All'], ['m&a', 'M&A'], ['earnings', 'Earnings'], ['filing', 'SEC filings'], ['industry', 'Industry']];
+  // A "Rollins" headline that is not about the company (an NBA player shares the name) is left out.
+  const OFFTOPIC = /\b(nba|nfl|mlb|nhl|basketball|football|bucks|lakers|warriors|stephen curry|ryan rollins|jimmy rollins)\b/i;
+  const newsAll = () => { const N = state._mwNews; return N && Array.isArray(N.items) ? N.items.filter(x => x && x.t && !OFFTOPIC.test(x.t)) : []; };
+  const newsBlock = () => { const N = state._mwNews; if (!N) return el('div', { style: Object.assign({ fontSize: '11px', padding: '10px 0' }, muted) }, 'Loading industry news\u2026');
+    if (N.unavailable || !(N.items || []).length) return el('div', { style: Object.assign({ fontSize: '11px', padding: '10px 0' }, muted) }, 'Industry news is not available right now.');
+    const f = KIND.some(k => k[0] === state._mwNewsK) ? state._mwNewsK : 'all', list = newsAll().filter(x => f === 'all' || x.k === f).slice(0, 25);
+    const kc = { 'm&a': '#A9441F', earnings: '#1D5FB8', filing: '#566579', industry: 'var(--text-muted)' };
+    return el('div', { 'data-mkw-news': '1', style: { paddingTop: '10px' } },
+      el('div', { class: 'flex items-center flex-wrap', style: { gap: '6px 10px', marginBottom: '4px' } }, el('span', { class: 'font-bold', style: { fontSize: '12.5px' } }, 'Industry news'),
+        el('span', { style: Object.assign({ fontSize: '10px' }, muted) }, 'Updated daily \u00b7 ' + (N.fetchedAt ? new Date(N.fetchedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')),
+        el('span', { class: 'flex-1' }), ...KIND.map(([k, l]) => el('button', { type: 'button', 'data-mkw-newsk': k, class: 'font-bold', style: { fontSize: '10.5px', padding: '2px 8px', background: f === k ? 'var(--text)' : 'var(--card-2)', color: f === k ? 'var(--card)' : 'var(--text)' }, onclick: () => { state._mwNewsK = k; draw(); } }, l))),
+      ...list.map(x => el('div', { class: 'flex items-baseline', style: { gap: '10px', padding: '6px 0', borderBottom: '1px solid var(--border)' } },
+        el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: Object.assign({ width: '78px' }, muted) }, dFmt(x.d)),
+        el('span', { class: 'text-[9px] font-black uppercase shrink-0', style: { color: kc[x.k] || 'var(--text-muted)', width: '58px', letterSpacing: '.08em' } }, x.k === 'm&a' ? 'M&A' : x.k),
+        el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', class: 'min-w-0 flex-1 underline', style: { fontSize: '12px', color: 'var(--text)', textUnderlineOffset: '2px' } }, x.t),
+        x.src ? el('span', { class: 'text-[10px] shrink-0', style: muted }, x.src) : null)),
+      list.length ? null : el('div', { style: Object.assign({ fontSize: '11px', padding: '8px 0' }, muted) }, 'Nothing in this group in the last 45 days.')); };
+  const draw = () => {
+    const news = newsAll(), open = !!state._mwBarOpen, n = news.length;
+    const n7 = news.filter(x => x.d && Date.now() - Date.parse(x.d + 'T00:00') <= 7 * 864e5).length;
+    const i = n ? ((Number(state._mwBarIdx) || 0) % n + n) % n : 0, it = n ? news[i] : null;
+    const step = (d) => { state._mwBarIdx = i + d; draw(); };
+    const btn = (t, f, tip) => el('button', { type: 'button', title: tip, class: 'shrink-0 rounded-lg font-bold', style: { background: 'var(--card-2)', color: 'var(--text)', height: '24px', minWidth: '24px', padding: '0 7px', fontSize: '11px' }, onclick: f }, t);
+    const head = open ? 'Pest-control M&A, earnings, SEC filings and industry headlines' : it ? [el('span', { class: 'font-normal', style: Object.assign({ marginRight: '8px' }, muted) }, dFmt(it.d)), el('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--text)' } }, it.t)]
+      : (state._mwNews ? 'Industry news is not available right now' : 'Loading industry news\u2026');
+    const bar = el('div', { class: 'flex items-center gap-2.5', style: { height: '38px', padding: '0 12px' } },
+      el('span', { class: 'shrink-0 font-black uppercase', style: { color: 'var(--accent)', fontSize: '10px', letterSpacing: '.12em' } }, 'Market'),
+      el('span', { class: 'min-w-0 flex-1 font-semibold', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '12.5px' }, title: it && !open ? it.t : '' }, ...[].concat(head)),
+      chip(),
+      open || n < 2 ? null : btn('\u2039', () => step(-1), 'Previous'), open || n < 2 ? null : btn('\u203A', () => step(1), 'Next'),
+      el('button', { type: 'button', 'data-mkw-all': '1', class: 'shrink-0 font-bold underline', style: { color: 'var(--accent)', fontSize: '11px', textUnderlineOffset: '2px' }, onclick: () => { state._mwBarOpen = !open; draw(); }, title: 'Industry news, refreshed daily (new = the last 7 days)' }, open ? 'Hide' : 'All' + (n7 ? ' \u00b7 ' + n7 + ' new' : '')));
+    const panel = !open ? null : el('div', { style: { borderTop: '1px solid var(--border)', padding: '0 12px 12px' } },
+      newsBlock(),
+      M.nextEarnings ? el('div', { style: Object.assign({ fontSize: '11px', paddingTop: '8px' }, muted) }, 'Next: Rollins ' + M.nextEarnings.label + ', ' + (M.nextEarnings.date || M.nextEarnings.expected.toLowerCase())) : null);
+    host.replaceChildren(bar, ...(panel ? [panel] : []));
+  };
+  draw();
+  if (!state._mwNews && !state._mwNewsLoading) {
+    state._mwNewsLoading = true;
+    fetch('/api/market-news').then(r => r.ok ? r.json() : null).then(j => { state._mwNews = j && Array.isArray(j.items) ? j : { unavailable: true }; }).catch(() => { state._mwNews = { unavailable: true }; })
+      .finally(() => { state._mwNewsLoading = false; try { if (host.isConnected) draw(); } catch (e) { /* next draw picks it up */ } });
+  }
+  if (!state._mwQuote && !state._mwQuoteLoading) {
+    state._mwQuoteLoading = true;
+    fetch('/api/market-quote').then(r => r.ok ? r.json() : null).then(j => { state._mwQuote = (j && j.price > 0) ? j : { unavailable: true }; }).catch(() => { state._mwQuote = { unavailable: true }; })
+      .finally(() => { state._mwQuoteLoading = false; try { if (host.isConnected) draw(); } catch (e) { /* next draw picks it up */ } });
+  }
+  return host;
 }

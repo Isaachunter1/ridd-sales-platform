@@ -14,6 +14,10 @@
 // and a card nobody scrolls to (or has hidden) costs nothing. The placeholder
 // keeps the card's last height so the page doesn't jump.
 const _indLazyH = new Map();
+// What the page arranger (shell/arrange.js) calls each card, remembered per lazy key, so a placeholder is ranked under the
+// same name as the card it becomes and takes its saved place on the FIRST pass (Dec 17 2026: Trends drew above the
+// Indicators table, then jumped below the Leaderboard when the saved order landed 600ms later).
+const _indLazyId = new Map();
 // Compact tables (per Isaac, Nov 5 — a rep's foldable / iPad showed the 1,300px desktop leaderboard squeezed into
 // 740px): the leaderboard's stacked rep cards and the Sales Mix single-metric picker, built for phones, are also the
 // right read on anything narrower than a laptop. Phone-only tweaks (button padding, the lb-head rows) stay at 640.
@@ -21,7 +25,7 @@ function indCompactTables() { try { return window.matchMedia('(max-width: 1023px
 function indLazy(key, build, attrs, estHeight) {
   // Edit mode decorates real sections, and old browsers have no observer: build now.
   if (state._editMode || typeof IntersectionObserver !== 'function' || (window._indSyncLazy && window._indSyncLazy.has(key))) { try { const n0 = build(); if (n0 && n0.setAttribute) n0.setAttribute('data-lazykey', key); return n0; } catch (e) { console.warn('[ridd] section failed', key, e); return null; } }
-  const ph = el('div', Object.assign({ class: 'card', 'data-lazy': key, 'data-lazykey': key,
+  const ph = el('div', Object.assign({ class: 'card', 'data-lazy': key, 'data-lazykey': key, 'data-arrange-id': _indLazyId.get(key) || undefined,
     style: { minHeight: (_indLazyH.get(key) || estHeight || 240) + 'px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-subtle)', fontSize: '11px' } }, attrs || {}), 'Loading…');
   let done = false, io = null;
   const go = () => {
@@ -31,7 +35,9 @@ function indLazy(key, build, attrs, estHeight) {
     if (!node) { ph.remove(); return; }
     if (ph.style.order) node.style.order = ph.style.order;
     if (node.setAttribute) node.setAttribute('data-lazykey', key);
+    try { if (typeof _arrId === 'function' && !_indLazyId.has(key)) { const id = _arrId(node); if (id) _indLazyId.set(key, id); } } catch (e) { /* nicety */ }
     ph.replaceWith(node);
+    try { if (typeof arrangeSchedule === 'function') arrangeSchedule(); } catch (e) { /* the 600ms pass still runs */ }   // seat the new card in the saved order now, not 600ms later
     requestAnimationFrame(() => { try { if (node.isConnected) { _indLazyH.set(key, node.offsetHeight); if (typeof fitCardNumbers === 'function') fitCardNumbers(node); } } catch (e) { /* nicety */ } });
   };
   io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) go(); }, { rootMargin: '500px 0px' });
@@ -141,7 +147,8 @@ function dashLensOptions() {
     // Company: admins, partners / leads, and anyone on Office Staff (their department pacer was always shared).
     // Plain sales reps / techs never saw company trends, so they get Me · My Team only.
     // The Rep type picker beside it already names the department, so the button just says All (per Isaac, Oct 28).
-    ...(_dashLensCompanyOk() ? [['all', (typeof repWorldOptions === 'function' && repWorldOptions(state.profile?.role).length > 1) ? 'All' : dashLensCompanyLabel()]] : []),
+    // The button always says All (per Isaac, Dec 21 2026: "just change all sales reps to all"); titles keep the department name.
+    ...(_dashLensCompanyOk() ? [['all', 'All']] : []),
   ];
 }
 function _dashLensCompanyOk() {
@@ -228,13 +235,30 @@ function goalPlan(type, win, goal, actual) {
 // Me Revenue Pacer and add into the team's goal. Saves through set_my_goal / set_my_goal_window (own row only).
 function myGoalCard(compact) {
   if (typeof indShowMyCard !== 'function' || !indShowMyCard()) return null;
+  // Year picker (per Isaac, Dec 17 2026): look back at a past year's goal or set a future one. The current year is the same goal as ever;
+  // other years live in profiles.year_goals.by_year (set_my_year_goal, db/migrations/20261217b_my_year_goal.sql).
+  const cy = new Date().getFullYear(), host = el('div', { class: 'flex flex-col gap-2.5' });
+  const draw = () => {
+    const gy = Number(state._goalYear) || cy;
+    const sel = el('select', { 'aria-label': 'Goal year', class: 'rounded-lg border px-2.5 py-1 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: compact ? '34px' : '30px', boxSizing: 'border-box' },
+      onchange: (e) => { state._goalYear = Number(e.target.value) || cy; draw(); } },
+      ...[-3, -2, -1, 0, 1, 2, 3].map(d => el('option', { value: String(cy + d), selected: cy + d === gy }, String(cy + d) + (d === 0 ? ' (this year)' : ''))));
+    host.replaceChildren(el('div', { class: 'flex items-center ' + (compact ? 'justify-between' : 'gap-2') }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, compact ? 'Goals' : 'Year'), sel), _myGoalBuild(compact, gy));   // compact (My Settings): the year picker sits on the Goals title row
+  };
+  draw();
+  return compact ? host : el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), host);
+}
+function _myGoalBuild(compact, gy) {
   const p = state.profile || {};
-  const cur = Number(p.annual_revenue_goal) || 0;
-  const type = goalWorkType(p), win = goalWindow(p), y = new Date().getFullYear();
+  const cy = new Date().getFullYear(), isCur = gy === cy, yr = (p.year_goals && p.year_goals.by_year && p.year_goals.by_year[String(gy)]) || {};
+  const cur = isCur ? (Number(p.annual_revenue_goal) || 0) : (Number(yr.goal) || 0);
+  const okD = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && String(v).slice(0, 4) === String(gy);
+  const type = goalWorkType(p), y = gy;
+  const win = isCur ? goalWindow(p) : { start: okD(yr.start) ? new Date(yr.start + 'T00:00') : new Date(gy, 0, 1), end: okD(yr.end) ? new Date(yr.end + 'T00:00') : new Date(gy, 11, 31) };
   const isoOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const field = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const inp = el('input', { type: 'number', min: '0', step: '1000', value: cur > 0 ? String(Math.round(cur)) : '', placeholder: 'e.g. 250000',
-    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px' } });
+    class: 'rounded-lg border px-2.5 py-1 text-[12px] tabular-nums', style: { ...field, width: compact ? '100%' : '160px', flex: compact ? '1 1 0' : undefined, minWidth: '0', height: compact ? '34px' : undefined, boxSizing: 'border-box' } });
   const dS = el('input', { type: 'date', value: isoOf(win.start), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const dE = el('input', { type: 'date', value: isoOf(win.end), min: y + '-01-01', max: y + '-12-31', class: 'rounded-lg border px-2 py-1 text-[12px]', style: field });
   const preview = el('div', { class: 'text-[11px] tabular-nums', style: { color: 'var(--text-muted)' } });
@@ -246,7 +270,7 @@ function myGoalCard(compact) {
   };
   [inp, dS, dE].forEach(x => { x.oninput = paint; x.onchange = paint; });
   paint();
-  const btn = el('button', { type: 'button', class: 'rounded-lg px-3 py-1 text-[11px] font-bold self-start', style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, 'Save');
+  const btn = el('button', { type: 'button', class: 'rounded-lg text-[11px] font-bold ' + (compact ? 'shrink-0 px-5' : 'px-3 py-1 self-start'), style: Object.assign({ background: 'var(--accent)', color: 'var(--accent-text)' }, compact ? { height: '34px', boxSizing: 'border-box' } : {}) }, 'Save');
   btn.onclick = async () => {
     const n = Math.max(0, Math.round(Number(inp.value) || 0));
     const s0 = dS.value || null, e0 = dE.value || null;
@@ -255,6 +279,17 @@ function myGoalCard(compact) {
     const full = s0 === y + '-01-01' && e0 === y + '-12-31';
     btn.disabled = true;
     try {
+      if (!isCur) {   // another year: kept under year_goals.by_year, the current year's goal and pacer are untouched
+        const clear = !n && !s0 && !e0;
+        if (!(typeof DEMO !== 'undefined' && DEMO)) {
+          const r = await supabase.rpc('set_my_year_goal', { p_year: gy, p_goal: n || null, p_start: s0 && !(s0 === gy + '-01-01' && e0 === gy + '-12-31') ? s0 : null, p_end: e0 && !(s0 === gy + '-01-01' && e0 === gy + '-12-31') ? e0 : null });
+          if (r.error) { if (/set_my_year_goal|function|schema cache/i.test(String(r.error.message))) { toast('Needs db/migrations/20261217b_my_year_goal.sql run in Supabase first', 'warn'); return; } throw r.error; }
+        }
+        const yg = Object.assign({}, state.profile.year_goals || {}), by = Object.assign({}, yg.by_year || {});
+        if (clear) delete by[String(gy)]; else by[String(gy)] = { goal: n || null, start: s0, end: e0 };
+        yg.by_year = by; state.profile.year_goals = yg; const me2 = (state.allProfiles || []).find(x => x.id === state.profile.id); if (me2) me2.year_goals = yg;
+        toast(gy + ' goal saved', 'success'); return;
+      }
       if (!(typeof DEMO !== 'undefined' && DEMO)) {
         const r1 = await supabase.rpc('set_my_goal', { goal: n }); if (r1.error) throw r1.error;
         const r2 = await supabase.rpc('set_my_goal_window', { p_start: full ? null : s0, p_end: full ? null : e0 });
@@ -272,13 +307,20 @@ function myGoalCard(compact) {
   };
   const lab = (t) => el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, t);
   const body = el('div', { class: 'flex flex-col gap-2.5' },
-    el('div', { class: 'flex flex-col gap-1' }, lab('Annual revenue goal'), el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-[12px] font-semibold' }, '$'), inp)),
+    // In My Settings (compact) the section title already says Goals, so the goal sits on one row with its Save button
+    // and the "253 work days …" line is dropped (per Isaac, Dec 17 2026).
+    el('div', { class: 'flex flex-col gap-1' }, compact ? null : lab('Annual revenue goal'), el('div', { class: 'flex gap-2 ' + (compact ? 'items-stretch' : 'items-center') }, el('span', { class: 'text-[12px] font-semibold self-center' }, '$'), inp, compact ? btn : null)),   // compact: Save stretches to the field's height
     // Labels live inside the boxes (per Isaac, Nov 7): "Start date" / "End date" beside the picker, no caption under them.
+    // My Settings (compact): the dates are ordinary single-border fields like the goal and password boxes, label above
+    // (per Isaac, Dec 17 2026: the box-in-a-box read wrong next to the other fields).
+    compact ? el('div', { class: 'flex items-start gap-2' },
+      ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'rounded-lg border px-2.5 py-1 text-[12px] w-full'; d.style.cssText = 'border-color: var(--border-2); background: var(--card); color: var(--text); min-width: 0; width: 100%; height: 34px; box-sizing: border-box';
+        return el('label', { class: 'flex flex-col gap-1 flex-1', style: { minWidth: '0' }, title: t }, lab(t), d); })) :
     el('div', { class: 'flex items-center gap-2' },
       ...[['Start date', dS], ['End date', dE]].map(([t, d]) => { d.className = 'text-[12px] bg-transparent border-0 outline-none p-0 w-full'; d.style.cssText = 'color: var(--text); min-width: 0; width: 100%';
         return el('label', { class: 'flex flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 flex-1', style: Object.assign({}, field, { minWidth: '0' }), title: t }, el('span', { class: 'text-[9px] uppercase tracking-widest font-semibold whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, t), d); })),
-    preview,
-    btn);
+    compact ? null : preview,
+    compact ? null : btn);
   if (compact) return body;
   return el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), body);
 }
@@ -342,21 +384,50 @@ function _pacerWeekWin(R) {
 const _pacerDayKey = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
 // goalFn(day) → that day's goal (0 = not a goal day); byDay = { dayKey: revenue }. Days with no goal are left out of
 // the cells; anything sold on them is reported as `extra` so the week total still ties to the sales.
-function _pacerWeek(R, win, goalFn, byDay) {
+// allDays (per Isaac, Dec 15 2026: "extend the renewal revenue pacer bar to include saturday and sunday as well theres
+// nothing gatekeeping a rep from making a renewal on those days"): a day with no goal still gets a cell (state 'off',
+// goal 0) and what came in on it counts in the week's figure. The goal itself is not spread onto those days: the week's
+// goal and the pace are unchanged. Used for the renewal week (and a Loyalty rep's own week, which is mostly renewals).
+function _pacerWeek(R, win, goalFn, byDay, allDays, showNoGoal) {
   if (!win) return null;
   const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const days = []; let goal = 0, actual = 0, extra = 0, left = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date(win.start); d.setDate(d.getDate() + i);
     const g = goalFn(d), a = byDay[_pacerDayKey(d)] || 0;
-    if (!(g > 0)) { extra += a; continue; }
+    if (!(g > 0)) { if (!allDays) { extra += a; continue; }
+      actual += a; days.push({ label: DN[d.getDay()], date: (d.getMonth() + 1) + '/' + d.getDate(), goal: 0, actual: a, state: 'off', today: +d === +R.today }); continue; }
     const today = +d === +R.today;
     const st = today ? (a >= g ? 'hit' : 'open') : d < R.today ? (a >= g ? 'hit' : 'miss') : 'todo';
     if (d >= R.today) left++;
     goal += g; actual += a;
     days.push({ label: DN[d.getDay()], date: (d.getMonth() + 1) + '/' + d.getDate(), goal: g, actual: a, state: st, today });
   }
-  return days.length ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
+  return (showNoGoal || days.some(d => d.goal > 0)) ? { days, goal, actual, extra, left, full: !R.oneDay } : null;
+}
+// The same strip for a longer range (per Isaac, Dec 11 2026: "have that pacer be tied to the date range at the top ... if
+// someone selected this month, it could show the weeks theyve had in that month. If they select this year, the boxes
+// on the bottom could show the months for the year"). A range of up to about six weeks is cut into its Sunday-to-
+// Saturday weeks; anything longer into its months. goalBetween(a, b) = the goal dollars between two days; byDay as above.
+// Returns the shape _pacerWeek returns, so the card draws it the same way.
+function _pacerBuckets(R, win, goalBetween, byDay) {
+  if (!win) return null;
+  const span = Math.round((win.end - win.start) / 864e5) + 1; if (span < 8) return null;
+  const byMonth = span > 45, MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], out = [];
+  let goal = 0, actual = 0, left = 0, a = new Date(win.start);
+  while (a <= win.end && out.length < 60) {
+    let b; if (byMonth) b = new Date(a.getFullYear(), a.getMonth() + 1, 0); else { b = new Date(a); b.setDate(b.getDate() + (6 - b.getDay())); }
+    if (b > win.end) b = new Date(win.end);
+    const g = goalBetween(a, b); let v = 0; for (const x = new Date(a); x <= b; x.setDate(x.getDate() + 1)) v += byDay[_pacerDayKey(x)] || 0;
+    const now = R.today >= a && R.today <= b, past = b < R.today;
+    const st = !(g > 0) ? (past || now ? 'none' : 'todo') : now ? (v >= g ? 'hit' : 'open') : past ? (v >= g ? 'hit' : 'miss') : 'todo';
+    if (b >= R.today && g > 0) left++;
+    goal += g; actual += v;
+    out.push({ label: byMonth ? MN[a.getMonth()] : (a.getMonth() + 1) + '/' + a.getDate(), date: (a.getMonth() + 1) + '/' + a.getDate() + ' \u2013 ' + (b.getMonth() + 1) + '/' + b.getDate(), goal: g, actual: v, state: st, today: now,
+      nowLabel: byMonth ? 'This month' : 'This week', unit: byMonth ? 'month' : 'week' });
+    a = new Date(b); a.setDate(a.getDate() + 1);
+  }
+  return out.length > 1 ? { days: out, goal, actual, extra: 0, left, full: true, unit: byMonth ? 'month' : 'week', totalLabel: /month/.test(R.pre || '') ? 'Month' : /year/.test(R.pre || '') ? 'Year' : 'Total' } : null;
 }
 // ── Department pacer, tied to the date range (per Isaac, Oct 28) ────────────────────────────────────────────────
 // The All lens / admin dashboards: the bar is the picked range (Today, This Week, This Month…) against that
@@ -449,6 +520,28 @@ function deptRangePacer(dept) {
     if (d.getFullYear() === yr && d <= _endT) acc[k].ytd += v;
     if (WK && d >= WK.start && d <= WK.endT) { const dk = _pacerDayKey(d); wkA[k][dk] = (wkA[k][dk] || 0) + v; }
   }
+  // Add-on sales count too (per Isaac, Dec 15 2026: "the pacer should count add on revenue" — the TV Display's new
+  // revenue was $17,921 against the pacer's $15,561 on Dec 14, and the $2,360 between them was that day's 8 add-ons).
+  // An add-on is a ticket item the add-ons sync logs as a sale (sale_kind 'upsell'); FieldRoutes' subscription list,
+  // which indicatorSales() reads, never has it. Same rows and day as the TV board: its logged revenue, on the day it
+  // was logged, the audit statuses the board leaves out left out, renewal by its source. Office Staff pacer only.
+  if (isOffice) {
+    const _EX = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+    const _srcName = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return (o && o.name) || s.source || ''; };
+    for (const s of (state.allSales || [])) {
+      if (!s || s.sale_kind !== 'upsell' || _EX.has(s.audit_status)) continue;
+      if (typeof saleHasAppt === 'function' && !saleHasAppt(s)) continue;
+      let d = s.created_at ? new Date(s.created_at) : null;
+      if (!d || isNaN(d)) d = s.sold_date ? new Date(String(s.sold_date).slice(0, 10) + 'T00:00') : null;
+      if (!d || isNaN(d)) continue;
+      d = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const sn = _srcName(s), k = (typeof reportingSourceClass === 'function' ? reportingSourceClass(sn) : (/^renewal\s*-/i.test(sn) ? 'renewal' : 'new')) === 'renewal' ? 'renewal' : 'new';
+      const v = Number(s.revenue_amount) || 0;
+      if (d >= R.start && d <= _endR) acc[k].amt += v;
+      if (d.getFullYear() === yr && d <= _endT) acc[k].ytd += v;
+      if (WK && d >= WK.start && d <= WK.endT) { const dk = _pacerDayKey(d); wkA[k][dk] = (wkA[k][dk] || 0) + v; }
+    }
+  }
   // Offices (per Isaac, Nov 5 — the admin card's right panel): where the range's revenue is coming from. No per-office
   // goals exist, so these are shares of the department total, not paces.
   const byOffice = {};
@@ -460,8 +553,8 @@ function deptRangePacer(dept) {
   const _lastW = (k) => (k === 'new' || k === 'renewal') ? k : 'all';
   const streams = defs.map(def => {
     const goal = PW ? goalOf(def, PW.start, PW.end) : 0, actual = acc[def.key].amt;
-    const sub = isOffice ? (def.key === 'new' ? 'Inside Sales' : 'Loyalty') : '';
-    const S = { key: def.key, label: def.label + ' revenue', sub, actual, target: goal, sp: 0, over: false, elapsed: false, need: null, left: null, tip: '', hint: '' };
+    const sub = '';   // the small "Inside Sales" / "Loyalty" beside each title is gone (per Isaac, Dec 11 2026)
+    const S = { key: def.key, label: def.label + ' Revenue', sub, actual, target: goal, sp: 0, over: false, elapsed: false, need: null, left: null, tip: '', hint: '' };
     if (goal > 0 && PW) {
       const p = goalPlan(_wt, PW, goal, actual);
       const over = R.today > PW.end;
@@ -477,8 +570,11 @@ function deptRangePacer(dept) {
       S.tickLabel = todayIn && !over ? _pacerClock(new Date()) : '';
       S.tip = R.label + ': ' + fmt.usd0(goal) + ' goal — the ' + fmt.usd0(def.annual) + ' annual goal by its monthly allocation, ' + (_calUsed ? 'split across the month by the reps on the Calendar each day' : 'over the range’s work days (' + goalWorkRule(_wt) + ')');
       if (_weekOf) S.sub = (S.sub ? S.sub + ' · ' : '') + 'this week';
-      S.week = _pacerWeek(R, WK, (d) => d.getFullYear() === yr ? dayGoal(d, def) : 0, wkA[def.key]);
-    } else if (!(def.annual > 0)) S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
+      S.week = _pacerWeek(R, WK, (d) => d.getFullYear() === yr ? dayGoal(d, def) : 0, wkA[def.key], def.key === 'renewal');
+    } else if (!(def.annual > 0)) { S.hint = 'No goal set — add one in Settings → Goals' + (isOffice ? '' : ' → ' + (dept === 'techs' ? 'Technician' : 'Sales Rep'));
+      // Sales Reps with no goal yet still get the day strip, dollars only (per Isaac, Dec 17 2026: match Office Staff).
+      if (dept === 'd2d' && WK) S.week = _pacerWeek(R, WK, () => 0, wkA[def.key], true, true);
+    }
     else S.hint = R.oneDay ? (_calUsed ? 'Nobody is on the Calendar this day, so there is no goal for it' : 'Not a work day, so there is no goal for it') : 'No work days in this range';
     if (def.annual > 0) {
       const yEnd = new Date(R.today); yEnd.setDate(yEnd.getDate() - 1);
@@ -488,7 +584,9 @@ function deptRangePacer(dept) {
     return S;
   });
   const total = Object.values(byOffice).reduce((a, b) => a + b, 0);
-  const side = (!isOffice && total > 0) ? (() => {
+  // Sales Reps wear the Office Staff layout too (per Isaac, Dec 17 2026), so no "where it's coming from" list either.
+  const _officeLook = isOffice || dept === 'd2d';
+  const side = (!_officeLook && total > 0) ? (() => {
     const rows = Object.entries(byOffice).sort((x, y) => y[1] - x[1]);
     // Every office, in a list that scrolls past five rows (per Isaac, Nov 8) — no "more below the fold" note.
     const max = rows[0][1] || 1;
@@ -500,7 +598,7 @@ function deptRangePacer(dept) {
   try {
     return pacerCard({ title: 'Revenue Pacer', subtitle: (isOffice ? 'Office Staff' : dept === 'techs' ? 'Technicians' : 'Sales Reps') + ' · ' + R.label + ' · follows the date picker',
       note: _calUsed ? 'goal = the month’s goal × reps on the Calendar that day ÷ rep-days in the month · Settings → Goals' : 'goal = annual goal × the month’s share ÷ its work days · Settings → Goals', rangeLabel: R.label, streams, side,
-      projection: isAdminRole(state.profile?.role) });
+      projection: isAdminRole(state.profile?.role), office: _officeLook });   // office: the Office Staff layout of the card (Dec 10); Sales Reps match it (Dec 17); technicians are unchanged
   } finally { state.dashDateRange = _keep; }
 }
 function _mktgTCish(o) { return String(o || '').split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w).join(' '); }
@@ -576,6 +674,7 @@ function dashLensPacer(dept) {
   const cntEnd = new Date(cnt.end.getFullYear(), cnt.end.getMonth(), cnt.end.getDate(), 23, 59, 59);
   const acc = { new: { amt: 0, tod: 0, ytd: 0, ytdN: 0 }, renewal: { amt: 0, tod: 0, ytd: 0, ytdN: 0 } };
   const WK = _pacerWeekWin(R), wkA = { new: {}, renewal: {} };
+  const dayA = { new: {}, renewal: {} };   // Office Staff: every day of the range, for the week / month boxes of a longer range
   const _saleDays = new Set();   // days with a sale — the game plan's streak
   // Year-to-date toward the ANNUAL goal (inside the selling window for Me) — always shown as the reminder line.
   const yW = v === 'me' ? W : yearWin, yWEnd = new Date(yW.end.getFullYear(), yW.end.getMonth(), yW.end.getDate(), 23, 59, 59);
@@ -588,6 +687,7 @@ function dashLensPacer(dept) {
     if (d >= cnt.start && d <= cntEnd) bk.amt += val;
     if (d >= t0 && d <= t1) bk.tod += val;
     if (WK && d >= WK.start && d <= WK.endT) { const wb = wkA[isOffice && _indicatorIsRenewal(s) ? 'renewal' : 'new'], dk = _pacerDayKey(d); wb[dk] = (wb[dk] || 0) + val; }
+    if (isOffice && !WK && d >= cnt.start && d <= cntEnd) { const db = dayA[_indicatorIsRenewal(s) ? 'renewal' : 'new'], dk = _pacerDayKey(d); db[dk] = (db[dk] || 0) + val; }
     if (d >= yW.start && d <= yWEnd) { bk.ytd += val; bk.ytdN++; }
     _saleDays.add(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate());
   }
@@ -623,7 +723,7 @@ function dashLensPacer(dept) {
   // broken out underneath as renewal + new. Sales reps / technicians: everything they sold.
   const _loy = isOffice && (v === 'me' ? (typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(state.profile)) : (typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(state.profile)));
   const bucket = isOffice ? (_loy ? { amt: acc.new.amt + acc.renewal.amt, tod: acc.new.tod + acc.renewal.tod, ytd: acc.new.ytd + acc.renewal.ytd, ytdN: acc.new.ytdN + acc.renewal.ytdN } : acc.new) : acc.new;
-  const streamLabel = isOffice ? (_loy ? 'Total revenue' : 'New revenue') : (v === 'me' ? 'My revenue' : team + ' revenue');
+  const streamLabel = isOffice ? (_loy ? 'Total Revenue' : 'New Revenue') : (v === 'me' ? 'My revenue' : team + ' revenue');
   const PWm = v === 'me' ? RW : _pacerClip(R, yearWin);
   // Live pace: work days before today + today's share by the clock (pacer-card.js PACER_DAY_HOURS).
   // gb(a, b) = the goal dollars between two days for whoever is being paced (the lens, or one rep).
@@ -648,7 +748,11 @@ function dashLensPacer(dept) {
       const wkGoal = (d) => lensGoal(d, d);
       const byDay = Object.assign({}, wkA.new);
       if (_loy) for (const k of Object.keys(wkA.renewal)) byDay[k] = (byDay[k] || 0) + wkA.renewal[k];
-      S.week = _pacerWeek(R, WK, wkGoal, byDay);
+      S.week = _pacerWeek(R, WK, wkGoal, byDay, _loy);
+    } else if (isOffice) {
+      const byDay = Object.assign({}, dayA.new);
+      if (_loy) for (const k of Object.keys(dayA.renewal)) byDay[k] = (byDay[k] || 0) + dayA.renewal[k];
+      S.week = _pacerBuckets(R, PWm, lensGoal, byDay);
     }
   } else S.hint = !(annual > 0) ? 'No goal set \u2014 add one in Settings \u2192 Goals' : R.oneDay ? (_calUsed ? 'Not on the Calendar this day, so there is no goal for it' : 'Not a work day, so there is no goal for it') : 'No work days in this range';   // (was an undefined name: a range with no goal threw here)
   if (annual > 0 && R.pre !== 'this_year') {
@@ -684,12 +788,22 @@ function dashLensPacer(dept) {
         more: paced.length > 5 ? 'All ' + paced.length + ' in the leaderboard below' + (rows.length > paced.length ? ' · ' + (rows.length - paced.length) + ' with no goal yet' : '') : (rows.length > paced.length ? (rows.length - paced.length) + ' rep' + (rows.length - paced.length === 1 ? '' : 's') + ' with no goal yet · Settings → Goals' : '') };
     }
   }
+  // Office Staff, Me: New / Total / Renewal on the same dropdown as the department's pacer (per Isaac, Dec 12 2026).
+  // The rep's goal stays on the revenue it is set against (New for Inside Sales, Total for Loyalty: the Nov 6 rule
+  // above), so that view keeps the goal bar; the other two show the dollars for the range with no goal.
+  const _plain = (key, label, B) => ({ key, label, parts: null, sub: '', actual: B.amt, target: 0, sp: 0, over: false, elapsed: false, need: null, left: null, tip: label + ' in ' + R.label + '. Your goal is set on ' + (_loy ? 'Total' : 'New') + ' Revenue.', hint: '' });
+  const _mePick = v === 'me' && isOffice ? {
+    new: _loy ? _plain('new', 'New Revenue', acc.new) : S,
+    renewal: _plain('renewal', 'Renewal Revenue', acc.renewal),
+    total: _loy ? S : _plain('total', 'Total Revenue', { amt: acc.new.amt + acc.renewal.amt }) } : null;
   const _keep = state.dashDateRange; state.dashDateRange = 'today';
   try {
     const card = pacerCard({ title: v === 'me' ? 'My pace' : team + ' · pace', subtitle: (v === 'me' ? (state.profile && state.profile.full_name ? String(state.profile.full_name).split(' ')[0] : 'Me') : 'My Team') + ' · ' + R.label,
-      rangeLabel: R.label, streams: [S], side, rangeToggle: ['today', 'this_week', 'this_year'].includes(R.pre) && !_weekOf ? R.pre : (R.pre || null),
-      projection: true });
-    const plan = v === 'me' ? _dailyGamePlan() : null;
+      rangeLabel: R.label, streams: [S], side, pickStreams: _mePick, pickDefault: _loy ? 'total' : 'new',
+      // Office Staff: no Today / Week / Year buttons on the card; it follows the date range picked at the top of the page (per Isaac, Dec 11 2026).
+      rangeToggle: isOffice ? null : (['today', 'this_week', 'this_year'].includes(R.pre) && !_weekOf ? R.pre : (R.pre || null)),
+      projection: true, office: isOffice || dept === 'd2d' });   // Sales Reps (Dec 17 2026) wear the Office Staff day boxes too; Office Staff: the same layout as the team's Revenue Pacer (per Isaac, Dec 11 2026: "the Me pacer can match the team tab")
+    const plan = v === 'me' && !isOffice ? _dailyGamePlan() : null;   // so no "Today" line under it for Office Staff either
     if (card && plan) card.append(plan);
     return card;
   } finally { state.dashDateRange = _keep; }
@@ -778,10 +892,31 @@ function indRepAvatar(name, px) {
 // Leaderboard, the Indicators table, Power Ranking, company Records, Class Metrics (and, for admins, the
 // company Trends mini-grid; reps' own mini-grid is already personal). Pacer, player card, Trends and Sales Mix stay — they already scope to the lens.
 const IND_ME_HIDE = ['rep-leaderboard', 'ind-table', 'power-charts', 'agg-records', 'class-metrics'];
+// Power Ranking is folded away by default on the Office Staff dashboard, for every role that sees it (per Isaac,
+// Dec 12 2026: "for office staff, lets hide the power ranking as a default across all rep types"). One line with a
+// Show button stays in its place; the choice is remembered on the device. Other departments are unchanged.
+const IND_POWER_FOLDED = { office: true };
+function indPowerShown() {
+  if (!IND_POWER_FOLDED[state.indicatorDept]) return true;
+  if (state._indPowerShow == null) { try { state._indPowerShow = localStorage.getItem('ridd_power_show') === '1'; } catch (e) { state._indPowerShow = false; } }
+  return !!state._indPowerShow;
+}
+function _indPowerFold(page, keyOf) {
+  if (!IND_POWER_FOLDED[state.indicatorDept] || state._editMode) return;
+  const n = [...page.children].find(c => keyOf(c) === 'power-charts'); if (!n) return;
+  const shown = indPowerShown();
+  const set = (v) => { state._indPowerShow = v; try { localStorage.setItem('ridd_power_show', v ? '1' : '0'); } catch (e) { /* private mode */ } mountApp(); };
+  const btn = el('button', { type: 'button', 'data-power-toggle': shown ? 'hide' : 'show', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => set(!shown) }, shown ? 'Hide' : 'Show');
+  const row = el('div', { class: 'flex items-center justify-between gap-2' }, el('span', { class: 'uppercase font-bold', style: { fontSize: '10px', letterSpacing: '.1em', color: 'var(--text)' } }, 'Power Ranking'), btn);
+  if (!shown) { n.replaceWith(el('div', { class: 'card', 'data-section': 'power-charts', 'data-power-folded': '1', style: { padding: '10px 14px' } }, row)); return; }
+  const wrap = el('div', { 'data-section': 'power-charts', class: 'flex flex-col', style: { gap: '6px' } });
+  n.replaceWith(wrap); wrap.append(el('div', { class: 'flex justify-end' }, btn), n);
+}
 function indApplySectionOrder(page) {
   try {
     if (!page || !page.children) return page;
     const keyOf = (n) => (n.getAttribute && (n.getAttribute('data-section') || n.getAttribute('data-lazykey') || n.getAttribute('data-indsection'))) || '';
+    _indPowerFold(page, keyOf);
     if (typeof dashLensOn === 'function' && dashLensOn() && dashLens() === 'me' && dashLensOptions().length > 1) {
       const hide = new Set(IND_ME_HIDE);
       if (isAdminRole(state.profile?.role)) hide.add('repTrend');
@@ -889,6 +1024,12 @@ function viewWorldDashboard() {
       }
     } catch (e) { console.warn('[ridd] goal card skipped', e); }
   }
+  // Live Office Staff competitions sit at the very top of the dashboard, above the pacer (per Isaac, Dec 10).
+  if (dept === 'office' && typeof officeCompsLiveCard === 'function') {
+    try { const live = officeCompsLiveCard();
+      if (live) { live.setAttribute('data-section', 'live-comps'); const g = node.querySelector('[data-section="goal-pacer"]'), barHost = [...node.children].find(c => c.querySelector && c.querySelector('#indFixedBar'));
+        if (g) g.before(live); else if (barHost) barHost.after(live); else node.prepend(live); } } catch (e) { console.warn('[ridd] live competitions skipped', e); }
+  }
   return node;
 }
 function viewIndicators() {
@@ -901,6 +1042,14 @@ function viewIndicators() {
   if (!isAdminRole(state.profile && state.profile?.role) && !state._repDateDefaultApplied) {
     state._repDateDefaultApplied = true;
     try { const _pl = _repLayoutPrefs(); if (_pl.dateDefault) state.indicatorsRangePreset = _pl.dateDefault; } catch { /* fresh */ }
+  }
+  // The date range this user type's view opens on (owner's edit mode, Dec 10 2026). Once a session, once the shared
+  // settings are in. A rep who set their own default above keeps it. Not applied while the owner is editing a view.
+  if (!state._viewRangeApplied && typeof arrViewFor === 'function' && typeof _adminRules === 'function' && _adminRules() && !state._viewEdit) {
+    state._viewRangeApplied = true;
+    try { let own = ''; if (!isAdminRole(state.profile && state.profile?.role)) own = _repLayoutPrefs().dateDefault || '';
+      const rv = arrViewFor(typeof _arrPageKey === 'function' ? _arrPageKey() : state.view).range;
+      if (!own && rv && typeof indicatorPresetOptions === 'function' && indicatorPresetOptions().some(p => p.id === rv)) state.indicatorsRangePreset = rv; } catch (e) { /* keeps the usual range */ }
   }
   // Pull the newest shared upload (any admin's) — throttled to one check
   // every 2 minutes; re-renders automatically if something fresher exists.
@@ -1326,7 +1475,7 @@ function viewIndicators() {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
     overlay.append(el('div', { class: 'card p-5 w-full', style: { maxWidth: '440px' } },
       el('div', { class: 'flex items-center justify-between mb-1' },
-        el('h3', { class: 'text-base font-bold' }, b),
+        el('h3', { class: 'card-h' }, b),
         el('button', { class: 'text-2xl leading-none text-muted- cursor-pointer px-2', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×')),
       el('p', { class: 'text-xs text-muted- mb-3' },
         (winLabel ? winLabel + ' · ' : '') + entries.length + ' rep' + (entries.length === 1 ? '' : 's') + ' w/ a sale · ' + nQual + ' counted for PRA (> $20K company-wide, home column here)'),
@@ -1839,7 +1988,7 @@ function viewIndicators() {
             ..._tiers.filter(p => p.id === 'rookie' || p.id === 'vet').map(p => el('option', { value: p.id, selected: _staged.tier === p.id }, p.id === 'rookie' ? 'Rookies' : 'Vets'))) : null;
           const panel = el('div', {
             class: 'card',
-            style: { position: 'absolute', right: '0', top: 'calc(100% + 6px)', zIndex: '60', minWidth: 'min(290px, calc(100vw - 32px))', maxHeight: '78vh', overflowY: 'auto', padding: '12px', boxShadow: 'var(--shadow-lg)', display: state._indFiltersOpen ? 'block' : 'none' },
+            style: { position: 'absolute', background: 'var(--card)', right: '0', top: 'calc(100% + 6px)', zIndex: '60', minWidth: 'min(290px, calc(100vw - 32px))', maxHeight: '78vh', overflowY: 'auto', padding: '12px', boxShadow: 'var(--shadow-lg)', display: state._indFiltersOpen ? 'block' : 'none' },
           },
             el('div', { class: 'flex flex-col gap-3' },
               // Off-default filters get an orange outline so the badge count
@@ -1991,7 +2140,7 @@ function viewIndicators() {
             }, label);
             menu = el('div', {
               class: 'card',
-              style: { position: 'absolute', right: '0', top: 'calc(100% + 6px)', zIndex: '50', minWidth: '170px', padding: '6px', boxShadow: 'var(--shadow-lg)' },
+              style: { position: 'absolute', background: 'var(--card)', right: '0', top: 'calc(100% + 6px)', zIndex: '50', minWidth: '170px', padding: '6px', boxShadow: 'var(--shadow-lg)' },
             },
               opt('⬆ Import CSV…', () => hiddenImport.click()),
               opt(state.indicatorsComps ? '⬇ Export Competition (.xlsx)' : '⬇ Export CSV', async () => {
@@ -2476,14 +2625,21 @@ function viewIndicators() {
         })();
         const chosen = state._indMobileBranch === 'ridd' ? 'ridd'
           : sortedBranches.includes(state._indMobileBranch) ? state._indMobileBranch
-          : !_repLite ? 'ridd'
-          : (sortedBranches.includes(homeBranch) ? homeBranch : sortedBranches[0]);
+          // Everyone opens on a branch beside RIDD (per Isaac, Dec 14 2026: "Lets make this indicators table default to
+          // show another branch"). Admins opened on RIDD alone; they now open on the first branch in the table's order.
+          // Picking RIDD in the dropdown still shows RIDD alone.
+          : 'ridd';
+        // Per Isaac, Dec 17 2026: the phone table opens on ONE column, RIDD. Picking a branch still shows it beside RIDD.
         const _lblB = (b) => b.split(' ').map(w => (w[0] || '') + w.slice(1).toLowerCase()).join(' ');
         // The picker lives IN the first column's header now (per Isaac, Oct 18) — the column name + ▾, with an
         // invisible native <select> over it so a tap opens the phone's picker. No separate Office row on top.
         const _opts = [['ridd', 'RIDD'], ...sortedBranches.map(b => [b, _lblB(b) + (b === homeBranch ? ' \u00b7 mine' : '')])];
-        _branchSel = { chosen, pick: (label) => el('span', { class: 'inline-flex items-center gap-1', style: { position: 'relative' } },
-          label, el('span', { style: { fontSize: '9px', opacity: '.8' } }, '\u25BE'),
+        // It reads as a dropdown now: a bordered box, 14px bold, a full-size arrow (per Isaac, Dec 12 2026, on his phone:
+        // "can you do a different or just larger font on the dropdown? its kind of hard to tell"). It was the column's
+        // small heading text with a 9px arrow.
+        _branchSel = { chosen, pick: (label) => el('span', { class: 'inline-flex items-center', 'data-ind-branch-pick': '1',
+          style: { position: 'relative', gap: '6px', padding: '6px 10px', border: '1px solid currentColor', borderRadius: 'var(--r-ctl)', background: 'transparent', color: 'inherit' /* the heading's own colours (per Isaac, Dec 14 2026: "I dont like that the dropdown is another color like the box ... make that the same color as the branch color") */, fontSize: '14px', fontWeight: '700', lineHeight: '1.2', textTransform: 'none', letterSpacing: 'normal', whiteSpace: 'nowrap' } },
+          label, el('span', { 'aria-hidden': 'true', style: { fontSize: '12px' } }, '\u25BE'),
           el('select', {
             'aria-label': groupBy === 'teams' ? 'Team' : 'Office',
             style: { position: 'absolute', inset: '-8px -10px', opacity: '0', width: 'calc(100% + 20px)', height: 'calc(100% + 16px)', cursor: 'pointer', fontSize: '16px' },
@@ -2501,8 +2657,8 @@ function viewIndicators() {
           el('table', { class: 'w-full text-xs', style: { display: 'table', width: '100%' } },
             el('thead', {},
               el('tr', {},
-                el('th', { class: 'text-left px-3 py-2 sticky left-0', style: { background: 'var(--card)', zIndex: 2 } },
-                  el('h3', { class: 'text-base font-bold', style: { textTransform: 'none', letterSpacing: 'normal', color: 'var(--text)' } }, 'Indicators')),   // card-title font, like Leaderboard / Records (per Isaac, Oct 16)
+                el('th', { class: 'text-left px-3 py-2 sticky left-0', style: { background: 'var(--card)', zIndex: 2, borderRight: '1px solid var(--border)' } },
+                  el('h3', { class: 'card-h' }, 'Indicators')),   // card-title font, like Leaderboard / Records (per Isaac, Oct 16)
                 // Column headers click through to a pooled entity player card
                 // (branch or team, matching the grouping mode) ranked against
                 // its peer columns — same card as a rep, fed the group's sales.
@@ -2568,7 +2724,7 @@ function viewIndicators() {
                   (() => {
                     const cell = el('td', {
                       class: 'px-3 py-2 font-semibold text-xs sticky left-0 select-none',
-                      style: { background: 'var(--card)', zIndex: 1, cursor: 'pointer', color: isSorting ? 'var(--accent)' : '' },
+                      style: { background: 'var(--card)', zIndex: 1, cursor: 'pointer', color: isSorting ? 'var(--accent)' : '', borderRight: '1px solid var(--border)' },
                     },
                       indicatorMetricLabel(m),
                       // "hide" hides this row for the current Type (per
@@ -3224,90 +3380,38 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
   };
 
   // ── Card 1: Avg Pest Initial — ALL qualifying reps (6+ accounts), ranked. ──
-  const avgInitialCard = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex items-start justify-between gap-3 flex-wrap' },
-        el('div', {},
-          el('h3', { class: 'text-base font-black', style: { letterSpacing: '0.02em', textTransform: 'uppercase' } }, '🏆 Avg Pest Initial'),
-        ),
-        el('button', { class: 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition hover:brightness-95 shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, title: 'Export top-5 avg pest initial sales', onclick: exportAvgPestCsv }, '↓ Export'),
-      ),
-    ),
-    compPendingExcluded > 0 && el('div', {
-      class: 'px-5 py-1.5 text-[10px] italic',
-      style: { color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' },
-      title: 'Accounts must be serviced by the Friday after the window ends to qualify — re-upload the CSV after that Friday for the final standings.',
-    }, '⏳ ' + compPendingExcluded + ' pending account' + (compPendingExcluded === 1 ? '' : 's') + ' not yet serviced — excluded until serviced (deadline: Friday after window ends)'),
+  // Drawn with the competitions board kit (per Isaac, Dec 9: "avg pest needs to be fixed too"). Same rows, same
+  // exports, same spin; only the drawing changed.
+  const _apBtn = (t, title, onclick) => el('button', { type: 'button', title, onclick, class: 'px-2 py-1 text-[10px] font-bold uppercase cursor-pointer', style: Object.assign({ letterSpacing: '.08em', border: '1px solid var(--border-2)' }, CB_MONO) }, t);
+  const _apScroll = (n) => el('div', { style: { maxHeight: '460px', overflowY: 'auto' } }, n);
+  const _apEmpty = (t) => el('div', { class: 'text-center', style: Object.assign({ padding: '22px', fontSize: '12px', color: 'var(--text-muted)', border: '1px solid var(--border)', background: 'var(--card)' }, CB_MONO) }, t);
+  // Spin and the date range carry data-comp-title-ctl: on the Competitions page they are lifted onto the title row,
+  // right side (per Isaac, Dec 9: "get rid of the exports. Move the spin to the same row as avg pest & raffle on the
+  // right side justified and then we need a date range selector"). The range is for looking only: it is kept for the
+  // session and does not change the competition's saved dates.
+  const _apSpin = _apBtn('Spin', 'Spin a wheel to pick a winner (weighted by tickets)', () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel));
+  _apSpin.setAttribute('data-comp-title-ctl', '2');
+  const _apDate = (key) => cbCtl(el('input', { type: 'date', value: cf[key] || '', 'aria-label': key === 'start' ? 'From' : 'To', class: 'px-2 py-1 text-[11px]',
+    onchange: (e) => { cf[key] = e.target.value; state._apRange = { start: cf.start || '', end: cf.end || '' }; rerender(); } }));
+  const _apRangeCtl = el('div', { 'data-comp-title-ctl': '1', class: 'inline-flex items-center', style: { gap: '6px' } }, _apDate('start'), el('span', { style: Object.assign({ fontSize: '11px', color: 'var(--text-muted)' }, CB_MONO) }, '–'), _apDate('end'),
+    (cf.start || cf.end) ? _apBtn('All dates', 'Clear the range', () => { cf.start = ''; cf.end = ''; state._apRange = { start: '', end: '' }; rerender(); }) : null);
+  const avgInitialCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
+    cbEyebrow('02 / Avg pest initial · ' + rankedByPest.length + ' rep' + (rankedByPest.length === 1 ? '' : 's')),
     rankedByPest.length === 0
-      ? el('div', { class: 'p-6 text-center text-xs text-muted- italic' }, 'No reps with more than ' + AVG_PEST_MIN_ACCOUNTS + ' accounts in this window.')
-      : el('div', { class: 'scroll-x', style: { maxHeight: '320px', overflowY: 'auto' } },
-          el('table', { class: 'w-full text-xs' },
-            el('thead', {
-              class: 'text-[9px] uppercase tracking-wider text-muted-',
-              style: { position: 'sticky', top: '0', background: 'var(--card)', zIndex: 1 },
-            },
-              el('tr', {},
-                el('th', { class: 'text-left pl-5 pr-2 py-2 w-8' }, '#'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Rep'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Accounts'),
-                el('th', { class: 'text-left pl-2 pr-5 py-2 font-bold' }, 'Avg Initial'),
-              ),
-            ),
-            el('tbody', {},
-              ...rankedByPest.map((r, i) => el('tr', { class: 'border-t border-' },
-                el('td', { class: 'pl-5 pr-2 py-2 font-bold tabular-nums', style: i === 0 ? { color: '#DF643A' } : {} }, i + 1),
-                el('td', { class: 'px-2 py-2 font-semibold' }, r.name),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, fmt.int(r.count)),
-                el('td', { class: 'pl-2 pr-5 py-2 text-left tabular-nums font-black', style: i === 0 ? { color: '#DF643A' } : {} }, fmt.usd(r.avgPest)),
-              )),
-            ),
-          ),
-        ),
-  );
+      ? _apEmpty('No reps with more than ' + AVG_PEST_MIN_ACCOUNTS + ' accounts in this window.')
+      : _apScroll(cbTable('40px minmax(140px, 1fr) 80px 104px', ['#', 'Rep', { t: 'Accounts', align: 'r' }, { t: 'Avg initial', align: 'r' }],
+          rankedByPest.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.name), cbNum(fmt.int(r.count)), cbNum(fmt.usd(r.avgPest), { bold: true, big: i < 3 })] })), 380)),
+    compPendingExcluded > 0 ? el('div', { title: 'Accounts must be serviced by the Friday after the window ends to qualify.', style: Object.assign({ fontSize: '11px', color: CB_AUD.pending }, CB_MONO) },
+      compPendingExcluded + ' pending account' + (compPendingExcluded === 1 ? '' : 's') + ' not serviced yet · out until serviced') : null);
 
   // ── Card 2: Raffle Tickets — all reps with tickets, ranked by total. ──
-  const raffleCard = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3 border-b flex items-start justify-between gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex items-baseline gap-2 flex-wrap' },
-        el('h3', { class: 'text-base font-black', style: { letterSpacing: '0.02em', textTransform: 'uppercase' } }, '🎟️ Raffle Tickets'),
-        el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold text-muted-' }, 'Entries'),
-        el('span', { class: 'text-base font-black tabular-nums', style: { color: '#DF643A' } }, fmt.int(raffleTotalTickets)),
-      ),
-      el('div', { class: 'flex items-center gap-3' },
-        el('button', { class: 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition hover:brightness-95', style: { background: '#DF643A', color: '#323230' }, title: 'Spin a wheel to pick a winner (weighted by tickets)', onclick: () => openRaffleSpinModal(raffleSorted, raffleTotalTickets, compWindowLabel) }, '🎰 Spin'),
-        el('button', { class: 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition hover:brightness-95', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, title: 'Export raffle tickets', onclick: () => exportRaffleCsv() }, '↓ Export'),
-      ),
-    ),
+  const raffleCard = el('div', { class: 'flex flex-col', style: { gap: '10px', minWidth: '0' } },
+    cbEyebrow('03 / Raffle tickets · ' + fmt.int(raffleTotalTickets) + ' entries',
+      _apSpin),
     raffleSorted.length === 0
-      ? el('div', { class: 'p-6 text-center text-xs text-muted- italic' }, 'No qualifying sales (initial ≥ $149) in this window.')
-      : el('div', { class: 'scroll-x', style: { maxHeight: '320px', overflowY: 'auto' } },
-          el('table', { class: 'w-full text-xs' },
-            el('thead', {
-              class: 'text-[9px] uppercase tracking-wider text-muted-',
-              style: { position: 'sticky', top: '0', background: 'var(--card)', zIndex: 1 },
-            },
-              el('tr', {},
-                el('th', { class: 'text-left pl-5 pr-2 py-2 w-8' }, '#'),
-                el('th', { class: 'text-left px-2 py-2' }, 'Rep'),
-                el('th', { class: 'text-left px-2 py-2' }, '×1'),
-                el('th', { class: 'text-left px-2 py-2' }, '×2'),
-                el('th', { class: 'text-left px-2 py-2' }, '×3'),
-                el('th', { class: 'text-left pl-2 pr-5 py-2 font-bold' }, 'Tickets'),
-              ),
-            ),
-            el('tbody', {},
-              ...raffleSorted.map((r, i) => el('tr', { class: 'border-t border-' },
-                el('td', { class: 'pl-5 pr-2 py-2 font-bold tabular-nums', style: i === 0 ? { color: '#DF643A' } : {} }, i + 1),
-                el('td', { class: 'px-2 py-2 font-semibold' }, r.name),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier1 ? fmt.int(r.tier1) : '—'),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier2 ? fmt.int(r.tier2) : '—'),
-                el('td', { class: 'px-2 py-2 text-left tabular-nums text-muted-' }, r.tier3 ? fmt.int(r.tier3) : '—'),
-                el('td', { class: 'pl-2 pr-5 py-2 text-left tabular-nums font-black', style: { color: '#DF643A' } }, fmt.int(r.total)),
-              )),
-            ),
-          ),
-        ),
-  );
+      ? _apEmpty('No qualifying sales (initial ≥ $149) in this window.')
+      : _apScroll(cbTable('40px minmax(140px, 1fr) 56px 56px 56px 80px', ['#', 'Rep', { t: '×1', align: 'r' }, { t: '×2', align: 'r' }, { t: '×3', align: 'r' }, { t: 'Tickets', align: 'r' }],
+          raffleSorted.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.name), cbNum(r.tier1 ? fmt.int(r.tier1) : '—'), cbNum(r.tier2 ? fmt.int(r.tier2) : '—'), cbNum(r.tier3 ? fmt.int(r.tier3) : '—'), cbNum(fmt.int(r.total), { bold: true, big: i < 3 })] })), 420)));
 
   const exportRaffleCsv = () => {
     if (raffleSorted.length === 0) return toast('No raffle entries to export', 'warn');
@@ -3405,30 +3509,11 @@ function buildAvgPestCompCard({ cf, allRawSales, rawSales, windowLabel, applyExc
     // can find and swap just this chunk on date changes — no full re-render.
     // The shaded outer card visually unifies the filter + the two scoped
     // tables so it's clear the filter only applies to those two.
-    return el('div', {
-      'data-section': 'd2d-comp',
-      class: 'rounded-xl border overflow-hidden',
-      style: { borderColor: '#DF643A', background: 'var(--card-2)' },
-    },
-      // Spanning banner that unifies both scoped tables under one competition
-      // heading while keeping the two cards visually separate below it.
-      el('div', { style: { background: '#DF643A', padding: '12px 16px', borderBottom: '3px solid #A9441F' } },
-        el('div', { class: 'flex items-center justify-between gap-3' },
-          el('div', { class: 'flex items-center gap-3' },
-            el('div', { style: { fontSize: '26px', lineHeight: '1' } }, '🏆'),
-            el('div', {},
-              el('div', { style: { fontWeight: '900', fontSize: '20px', letterSpacing: '-0.01em', color: '#323230', textTransform: 'uppercase', lineHeight: '1' } }, 'Avg Pest Initial Competitions'),
-              el('div', { style: { fontWeight: '800', fontSize: '10px', letterSpacing: '0.08em', color: '#323230', opacity: '0.8', marginTop: '3px', textTransform: 'uppercase' } }, 'Door-to-Door · by RIDDMADE™'),
-              indicatorCompWindowStr() !== 'All dates' && el('div', { style: { display: 'inline-block', marginTop: '6px', padding: '3px 10px', borderRadius: '0', background: '#323230', color: '#DF643A', fontWeight: '900', fontSize: '11px', letterSpacing: '0.03em' } }, '📅 ' + indicatorCompWindowStr()),
-              indicatorLastUpdatedStr() && el('div', { style: { fontSize: '10px', color: '#323230', opacity: '0.7', marginTop: '3px', fontWeight: '700' } }, indicatorLastUpdatedStr()),
-            ),
-          ),
-          // (ⓘ rules button rides the shared Comp Window bar now — per Isaac)
-        ),
-      ),
-      // Date window now lives in the shared Comp Window bar at the top.
-      el('div', { class: 'grid grid-cols-1 md:grid-cols-2 gap-3 p-3' }, avgInitialCard, raffleCard),
-    );
+    const _apWin = indicatorCompWindowStr(), _apSync = indicatorLastUpdatedStr();
+    return el('div', { 'data-section': 'd2d-comp' }, cbWrap('#2B2F38',
+      cbEyebrow('01 / Top avg pest initial', _apRangeCtl, _apSync ? el('span', { style: Object.assign({ fontSize: '10px', color: 'var(--text-muted)' }, CB_MONO) }, _apSync) : null),
+      cbPodium(rankedByPest.slice(0, 3).map((r, i) => ({ rank: i + 1, name: r.name, sub: fmt.int(r.count) + ' accounts', big: fmt.usd(r.avgPest), label: 'Avg initial' }))),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: '16px', alignItems: 'start', minWidth: '0' } }, avgInitialCard, raffleCard)));
 }
 
 // ── Avg Pest / Raffle comp helpers — MODULE scope. The comp card was
@@ -3602,6 +3687,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     if (s.age > 0) r.aged++;
     // Serviced evidence — the same test the P/S gate uses (≥1 completed service or a serviced date).
     if ((Number(s.services) || 0) > 0 || !!s.servicedDate) r.servicedN = (r.servicedN || 0) + 1;
+    { const _ps = _indProdState(s); if (_ps !== null) { r.schedN = (r.schedN || 0) + 1; if (_ps) r.prodN = (r.prodN || 0) + 1; } }
   });
   // Serviced % = serviced ÷ sold (per Isaac, Sep 22), where "sold" is the same
   // Sales count the board and the player card's Sold tile show — so the column
@@ -3759,6 +3845,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       auditPct: count > 0 ? (count - (r.auditFail || 0)) / count : 0,
       servicedN: r.servicedN || 0, soldAll: count,
       servicedPct: count > 0 ? (r.servicedN || 0) / count : 0,
+      schedN: r.schedN || 0, prodN: r.prodN || 0, prodPct: (r.schedN || 0) > 0 ? (r.prodN || 0) / r.schedN : 0,
       bestDay:        bD.value,
       bestDayDate:    bD.key,
       bestDayTime:    Number.isFinite(bestDayTime)   ? bestDayTime   : 0,
@@ -4026,7 +4113,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     const isOpen = state._coachModeOpen;
 
     const headerCounts = el('div', { class: 'flex items-center gap-2 flex-wrap' },
-      el('h3', { class: 'text-base font-bold' }, '🚨 Coach Mode'),
+      el('h3', { class: 'card-h' }, '🚨 Coach Mode'),
       el('span', { class: 'text-[11px] text-muted-' },
         flagged.length === 0
           ? 'No reps flagged — everyone’s on track'
@@ -4034,7 +4121,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       ),
       highCount > 0 && el('span', {
         class: 'text-[10px] font-bold px-1.5 py-0.5 rounded',
-        style: { background: 'rgba(220,38,38,.12)', color: '#B91C1C' },
+        style: { background: 'rgba(220,38,38,.12)', color: '#DC2626' },
       }, highCount + ' high'),
       medCount > 0 && el('span', {
         class: 'text-[10px] font-bold px-1.5 py-0.5 rounded',
@@ -4055,7 +4142,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       return el('span', {
         class: 'text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 whitespace-nowrap',
         style: isHigh
-          ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' }
+          ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' }
           : { background: 'rgba(223,100,58,.15)', color: '#A9441F' },
       }, issue.label);
     }
@@ -4103,7 +4190,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
                 ...flagged.slice(0, 8).map(({ rep, worstSeverity }) => el('span', {
                   class: 'rounded-full px-2 py-0.5 font-semibold cursor-pointer hover:brightness-95 transition',
                   style: worstSeverity === 'high'
-                    ? { background: 'rgba(220,38,38,.12)', color: '#B91C1C' }
+                    ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' }
                     : { background: 'rgba(223,100,58,.15)', color: '#A9441F' },
                   onclick: () => openIndicatorRepCard(rep, allReps),
                 }, rep.name)),
@@ -4119,7 +4206,6 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
   // branch/team's own best day/week/month.
   function buildAggregateRecordsCard() {
     if (!state._aggRecordsExpanded) state._aggRecordsExpanded = null;   // 'company' | 'branch' | 'team' | null
-    if (!state._aggRecordsMetric)   state._aggRecordsMetric   = 'revenue'; // 'revenue' | 'count'
     // Per-scope sub-drill: which individual branch/team is opened inside
     // the parent drill. Keyed by scope so a user can have a branch open
     // and a team open simultaneously without one collapsing the other.
@@ -4133,7 +4219,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     const _REC_OPTS = _recOffice
       ? [['revenue', 'Total Revenue'], ['new', 'New Revenue'], ['renewal', 'Renewal Revenue'], ['count', 'Subscriptions']]
       : [['revenue', 'Total Revenue'], ['count', 'Subscriptions']];
-    const _recPick = _REC_OPTS.some(o => o[0] === state._aggRecordsMetric) ? state._aggRecordsMetric : 'revenue';
+    const _recPick = _REC_OPTS.some(o => o[0] === state._aggRecordsMetric) ? state._aggRecordsMetric : (_recOffice ? 'new' : 'revenue');   // Office Staff opens on New Revenue (per Isaac, Dec 17 2026)
     const byMetric = _recPick === 'count' ? 'count' : 'revenue';
     const _recIsRen = (s) => typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(s);
     const _recKindOk = (s) => _recPick === 'new' ? !_recIsRen(s) : _recPick === 'renewal' ? _recIsRen(s) : true;
@@ -4682,7 +4768,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     return el('div', { class: 'card overflow-hidden', 'data-section': 'agg-records' },
       el('div', { class: (_recPhone ? 'px-4' : 'px-5') + ' py-3 border-b flex items-center justify-between gap-3' + (_recPhone ? '' : ' flex-wrap'), style: { borderColor: 'var(--border)', ...(_recPhone ? { gap: '8px' } : {}) } },
         el('div', { class: 'flex items-center gap-3 flex-wrap', style: _recPhone ? { flex: 'none' } : {} },
-          el('h3', { class: 'text-base font-bold' }, 'Records'),
+          el('h3', { class: 'card-h' }, 'Records'),
           // (the "Click any row…" hint retired, per Isaac Oct 16)
         ),
         _recPhone
@@ -5049,7 +5135,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       // Header: title left, scope dropdown top-right (per Isaac). The
       // "N untagged" chip is gone — untagged reps surface in Manage Teams.
       el('div', { class: 'px-5 py-3 border-b flex items-center justify-between gap-2 flex-wrap', style: { borderColor: 'var(--border)' } },
-        el('h3', { class: 'text-base font-bold', title: 'Tiers auto-set from sales history \u2014 first season selling = Rookie, returning reps = Vet. Manage Teams tags override. PRA divides by the Reps > $20K row; PRA \u00b7 Serviced divides by Reps W/ Serviced.' }, _cmTech ? 'Technician Metrics' : 'Class Metrics'),
+        el('h3', { class: 'card-h', title: 'Tiers auto-set from sales history \u2014 first season selling = Rookie, returning reps = Vet. Manage Teams tags override. PRA divides by the Reps > $20K row; PRA \u00b7 Serviced divides by Reps W/ Serviced.' }, _cmTech ? 'Technician Metrics' : 'Class Metrics'),
         _cmTech ? el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-xs font-semibold', style: { color: 'var(--text-muted)' } }, alls.reps + ' tech' + (alls.reps === 1 ? '' : 's')), scopePicker) : scopePicker,
       ),
       // Two scopes: the scope name once over its three class columns, then Rookie · Vet · All under it (per Isaac, Nov 18).
@@ -5157,7 +5243,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     // Off by default on every board (per Isaac, Oct 15) — tick it on under Columns.
     { key: 'peakRevenue', label: 'Peak Rev', align: 'left', defaultDir: 'desc', defaultHidden: true, title: 'Peak revenue \u2014 every account as the rep sold it, plus anything the rep added later and the $4.87 service fee. Office and tech changes (saves, downgrades, upsells) don\u2019t count',
       cell: r => { const cut = (r.peakRevenue || 0) - (r.revenue || 0); return el('td', { class: 'px-2 py-2 text-left tabular-nums', title: cut > 0.5 ? fmt.usd0(cut) + ' lowered since the rep sold it' : 'No reductions' },
-        fmt.usd0(r.peakRevenue || r.revenue || 0), cut > 0.5 ? el('div', { class: 'text-[10px]', style: { color: '#B91C1C' } }, '\u2212' + fmt.usd0(cut)) : null); } },
+        fmt.usd0(r.peakRevenue || r.revenue || 0), cut > 0.5 ? el('div', { class: 'text-[10px]', style: { color: '#DC2626' } }, '\u2212' + fmt.usd0(cut)) : null); } },
     // 12-week revenue sparkline with WoW slope. Sort key = trendSlope so
     // clicking surfaces reps with the biggest week-over-week jump (or drop).
     { key: 'avgInitial', label: 'Avg Initial', title: 'Every new sale, one-time services included — renewals out',      align: 'left', defaultDir: 'desc', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, r.avgInitial > 0 ? fmt.usd(r.avgInitial) : '—') },
@@ -5176,6 +5262,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
         }, (r.auditPct * 100).toFixed(1) + '%')) },
     // Serviced % (per Isaac, Sep 22): serviced accounts ÷ every account sold, cancelled-before-service included.
     { key: 'servicedPct', label: 'Serviced %', align: 'left', defaultDir: 'desc', defaultHidden: true, cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap', title: fmt.int(r.servicedN) + ' serviced of ' + fmt.int(r.soldAll) + ' sold \u00b7 same as the player card\u2019s Sold/Serviced' }, r.soldAll > 0 ? (r.servicedPct * 100).toFixed(1) + '%' : '—') },
+    { key: 'prodPct', label: 'Production %', align: 'left', defaultDir: 'desc', defaultHidden: true, cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums whitespace-nowrap', title: fmt.int(r.prodN) + ' initials completed of ' + fmt.int(r.schedN) + ' scheduled \u00b7 FieldRoutes\u2019 Production %' }, r.schedN > 0 ? (r.prodPct * 100).toFixed(1) + '%' : '\u2014') },
     { key: 'myPct',      label: 'Multi-Year %',     align: 'left', defaultDir: 'desc', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, (r.myPct * 100).toFixed(1) + '%') },
     { key: 'autoPayPct', label: 'Auto Pay %', align: 'left', defaultDir: 'desc', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, (r.autoPayPct * 100).toFixed(1) + '%') },
     // (Cancels column retired from the leaderboard per Isaac, Sep 21 — fewer columns so the table fits without a scroll; Attrition % carries the read, and the player card keeps the count.)
@@ -5220,6 +5307,23 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
   // isn't meaningful for inside/office sales. D2D + Techs keep the single
   // Revenue column (renewals are ~zero there) and Audit %.
   // Audit % shows for EVERY Type now (per Isaac, Sep 30) — Office Staff used to drop it.
+  // Close rate on the Office Staff leaderboard (per Isaac, Dec 9: "for office staff, we should be able to include close
+  // rate as a metric there"). It is Plaibook's sold ÷ qualified, the same number the TV board and the scorecard show,
+  // matched to the rep by name the same way. Plaibook is pulled for fixed windows only (today, yesterday, this / last
+  // week, this / last month, this year), so the column has a number when the dashboard is on one of those and a dash on
+  // any other range: a rate for one window is never shown against another's sales.
+  const _lbCloseRange = new Set(['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year']).has(state.indicatorsRangePreset) ? state.indicatorsRangePreset : null;
+  const _lbCloseOf = (r) => { if (r._close !== undefined) return r._close; let x = null;
+    if (_lbCloseRange && typeof repCloseRate === 'function') { const nm = String(r.name || ''), full = nm.includes(',') ? nm.split(',').map(t => t.trim()).reverse().join(' ') : nm;
+      try { x = repCloseRate({ full_name: full }, _lbCloseRange); } catch (e) { x = null; }
+      if (x && (!x.window || x.window.id !== _lbCloseRange)) x = null; }   // the pay-window fallback is a different window: not shown here
+    r._close = x; r.closeRate = x && x.rate != null ? x.rate : 0; return x; };
+  if (state.indicatorDept === 'office') { const at = repCols.findIndex(c => c.key === 'autoPayPct');
+    repCols.splice(at >= 0 ? at + 1 : repCols.length, 0, { key: 'closeRate', label: 'Close %', align: 'left', defaultDir: 'desc',
+      title: 'Plaibook close rate: sold \u00f7 qualified opportunities' + (_lbCloseRange ? '' : '. Pick Today, Yesterday, This / Last week, This / Last month or This year to see it'),
+      cell: r => { const x = _lbCloseOf(r), has = x && x.rate != null && x.qualified > 0;
+        return el('td', { class: 'px-2 py-2 text-left tabular-nums', title: !_lbCloseRange ? 'Close rate is pulled for fixed windows only; this date range is not one of them' : !x ? 'Not in Plaibook' : has ? x.sold + ' sold of ' + x.qualified + ' qualified' : 'Nothing qualified in this window' },
+          has ? (Math.round(x.rate * 1000) / 10) + '%' : '\u2014'); } }); }
   // Revenue split (per Isaac, Sep 30) — same idea as the ACV split. Revenue
   // (labelled Total Revenue) stays the ranked column; these four are off by default in Columns:
   //   New Revenue       = everything but renewals (one-time included)
@@ -5320,6 +5424,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     acvRen: 'Average contract value of renewals only.',
     auditPct: 'Share of your sales that did NOT fail audit (passed, no audit yet, or pending).',
     servicedPct: 'Share of your sales that have had their first service.',
+    prodPct: 'Initial appointments completed ÷ initial appointments scheduled (FieldRoutes’ Production %). Sales with no appointment yet are left out.',
     myPct: 'Multi-year (18+ month) contracts ÷ 12-month + multi-year contracts.',
     autoPayPct: 'Share of your sales with autopay on file.',
     attrPct: 'Cancelled revenue ÷ serviced revenue — how much of what you sold has been lost.',
@@ -5500,7 +5605,8 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
   // Recurring (per Isaac, Oct 15): the average recurring charge per service across the rep's recurring sales.
   // The feed's `recurring` is FieldRoutes' annual recurring value, which is always charge × 12 (verified on the
   // live snapshot: ARV ÷ recurringCharge = 12 for monthly, bi-monthly and quarterly alike), so ÷ 12 = the charge.
-  boardReps = boardReps.map(r => { let n = 0, t = 0; for (const x of (r.sales || [])) { const v = Number(x.recurring) || 0; if (v > 0) { n++; t += v / 12; } }
+  const _arCustom = (typeof indMetricRule === 'function') && IND_METRIC_DEPTS.some(([dp]) => _indMetricCustomized('avgRecurring', dp));
+  boardReps = boardReps.map(r => { let n = 0, t = 0; for (const x of (r.sales || [])) { if (_arCustom && !_indKeep(x, 'avgRecurring', state.indicatorDept || 'all')) continue; const v = Number(x.recurring) || 0; if (v > 0) { n++; t += v / 12; } }
     // Peak Revenue (per Isaac, Oct 15; Nov 23): every account as the rep sold it + the rep's own later changes + the service fee,
     // before later saves or upsells (same map as the player card's Peak — indicators/peak-values-v2.json).
     let pk = 0; const _pi = typeof _cardPeakIdx === 'function' ? _cardPeakIdx() : null;
@@ -5521,6 +5627,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     bestWeekTime:  { time: 'bestWeekTime',  amount: 'bestWeek'  },
     bestMonthTime: { time: 'bestMonthTime', amount: 'bestMonth' },
   };
+  if (sortKey === 'closeRate') boardReps.forEach(r => _lbCloseOf(r));   // the rate is looked up per rep; make sure every row has it before sorting on it
   boardReps.sort((a, b) => {
     const recFields = RECORD_SORT_FIELDS[sortKey];
     if (recFields) {
@@ -5587,7 +5694,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       // box gets the whole bottom row, the rep count drops (lb-head CSS).
       el('div', { class: 'lb-head px-5 py-3 border-b flex items-center justify-between flex-wrap gap-3', style: _lbPhone ? { borderColor: 'var(--border)', paddingLeft: '12px', paddingRight: '12px', columnGap: '6px' } : { borderColor: 'var(--border)' } },
         el('div', { class: 'lb-title flex items-center gap-3 flex-wrap' },
-          el('h3', { class: 'text-base font-bold' }, 'Leaderboard'),
+          el('h3', { class: 'card-h' }, 'Leaderboard'),
           el('span', { class: 'lb-count text-xs text-muted-' },
             filteredReps.length === allReps.length
               ? filteredReps.length + ' reps'
@@ -5660,7 +5767,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
               title: 'Pick specific reps (a downline). Save the selection with the Presets ribbon on the left edge.',
               onclick: (e) => { e.stopPropagation(); state._indRepPickOpen = !state._indRepPickOpen; mountApp(); },
             }, repPick ? (repPick.size + (_lbPhone ? ' picked' : ' reps picked')) : (_lbPhone ? 'Pick' : 'Pick reps'));
-            if (!state._indRepPickOpen) return el('span', { style: { position: 'relative' } }, btn);
+            if (!state._indRepPickOpen) return el('span', { class: 'lb-pick', style: { position: 'relative' } }, btn);
             const setPick = (arr) => {
               state._indicatorRepPick = (arr && arr.length) ? arr : null;
               mountApp();
@@ -5668,7 +5775,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
             const cur = new Set(_pickArr || []);
             const panel = el('div', {
               class: 'card',
-              style: { width: '260px', padding: '8px', boxShadow: 'var(--shadow-lg)' },
+              style: { width: '260px', padding: '8px', boxShadow: 'var(--shadow-lg)', background: 'var(--card)' },
             },
               el('div', { class: 'flex items-center justify-between gap-2 px-1 pb-2' },
                 el('span', { class: 'text-[10px] uppercase tracking-widest text-muted- font-bold' }, 'Downline'),
@@ -5706,14 +5813,14 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
               el('div', { class: 'text-[10px] text-muted- px-1 pt-2' },
                 'Save this selection from the Presets ribbon on the left edge.'));
             _anchorPopover(panel, btn, 'left');
-            return el('span', { style: { position: 'relative' } }, btn, panel);
+            return el('span', { class: 'lb-pick', style: { position: 'relative' } }, btn, panel);
           })(),
           // Columns — per-user show / hide (see _lbPickable above).
           (() => {
             // Phone (per Isaac, Oct 15): the cards show ONE stat under each rep, so Columns is a plain
             // dropdown that picks which stat that is — not the desktop show/hide checklist.
             if (_lbPhone) return el('select', {
-              class: 'rounded-lg border ' + _lbBtnPad + ' py-1 text-[11px] font-semibold cursor-pointer', title: 'Which stat each rep card shows',
+              class: 'lb-stat rounded-lg border ' + _lbBtnPad + ' py-1 text-[11px] font-semibold cursor-pointer', title: 'Which stat each rep card shows',
               style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', maxWidth: '130px' },
               onchange: (e) => { state._lbPhoneColBy[_lbPhoneStore] = e.target.value; try { localStorage.setItem(_lbPhoneStore, e.target.value); } catch (er) { /* session only */ } mountApp(); },
             }, ..._lbPhoneCols.map(c => el('option', { value: c.key, selected: c.key === _lbPhoneColKey }, _lbColLabel(c))));
@@ -5907,7 +6014,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
                 T.attrServRev += Number(r.attrServRev) || 0;
                 T.attrCxlRev += Number(r.attrCxlRev) || 0;
                 wAudit += (Number(r.auditPct) || 0) * c;
-                T.servicedN += Number(r.servicedN) || 0; T.soldAll += Number(r.soldAll) || 0;
+                T.servicedN += Number(r.servicedN) || 0; T.soldAll += Number(r.soldAll) || 0; T.schedN = (T.schedN || 0) + (Number(r.schedN) || 0); T.prodN = (T.prodN || 0) + (Number(r.prodN) || 0);
                 if (r._acv) for (const f of ['allRev', 'allN', 'coreRev', 'coreN', 'otsRev', 'otsN', 'renRev', 'renN']) T[f] = (T[f] || 0) + (r._acv[f] || 0);
                 wMy    += (Number(r.myPct) || 0) * c;
                 wAuto  += (Number(r.autoPayPct) || 0) * c;
@@ -5935,6 +6042,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
                 recRevenue: fmt.usd0(T.recRevenue || 0),
                 auditPct: pct(wAudit),
                 servicedPct: T.soldAll > 0 ? ((T.servicedN / T.soldAll) * 100).toFixed(1) + '%' : '—',
+                prodPct: T.schedN > 0 ? ((T.prodN / T.schedN) * 100).toFixed(1) + '%' : '—',
                 acv: T.coreN > 0 ? fmt.usd(T.coreRev / T.coreN) : '—',
                 acvW: T.allN > 0 ? fmt.usd(T.allRev / T.allN) : '—',
                 acvOts: T.otsN > 0 ? fmt.usd(T.otsRev / T.otsN) : '—',
@@ -5961,6 +6069,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
               const tips = {
                 auditPct: 'Sales-weighted average across the reps shown',
                 servicedPct: fmt.int(T.servicedN) + ' serviced of ' + fmt.int(T.soldAll) + ' sold across the reps shown',
+                prodPct: fmt.int(T.prodN || 0) + ' completed of ' + fmt.int(T.schedN || 0) + ' scheduled across the reps shown',
                 myPct: 'Every sale shown pooled: 18+ month ÷ 12+ month new contracts (renewals out)',
                 autoPayPct: 'Sales-weighted average across the reps shown',
                 acv: 'Recurring new revenue ÷ recurring new sales (one-time + renewals out)',
@@ -6311,7 +6420,7 @@ function auditBucketOf(s) {
   return (typeof scAuditPassed === 'function' && scAuditPassed(f)) ? 'passed' : 'pending';
 }
 // Audit % font colour (per Isaac, Oct 9): above 80% green, 60–80% black, below 60% red.
-function auditPctColor(p) { return p == null ? 'var(--text-subtle)' : p > 0.8 ? '#15803D' : p >= 0.6 ? 'var(--text)' : '#DC2626'; }
+function auditPctColor(p) { return p == null ? 'var(--text-subtle)' : p > 0.8 ? '#5F6C5B' : p >= 0.6 ? 'var(--text)' : '#DC2626'; }
 function indicatorSubscriptionMixCard(subSales, opts = {}) {
   const keyOf = opts.keyOf || ((s) => s.subscription || 'Unknown');
   const subMix = {};
@@ -6428,7 +6537,7 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
               firstCol('truncate font-black', 'Total'),
               // Player cards (per Isaac, Oct 16): just the count, no bars.
               opts.noBars ? el('div', { class: (_nb2 ? '' : 'w-14 ') + 'text-left tabular-nums font-black shrink-0' }, fmt.int(T.n)) :
-              el('div', { class: 'flex-1 rounded-full', style: { background: 'var(--text)', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
+              el('div', { class: 'flex-1', style: { background: 'var(--text)', borderRadius: '0', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
                 el('span', { class: 'tabular-nums font-black', style: { color: 'var(--accent)', fontSize: '11.5px', lineHeight: '1' } }, fmt.int(T.n))),
               ...cols.map(c => { const n = c.total(); if (_nb2) { n.style.width = 'auto'; n.style.minWidth = '0'; } return n; })),
             ...topSubscriptions.map((s, i) => {
@@ -6449,8 +6558,8 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
               },
                 firstCol('truncate font-medium', s.name, s.name),
                 opts.noBars ? el('div', { class: (_nb2 ? '' : 'w-14 ') + 'text-left tabular-nums font-semibold shrink-0' }, fmt.int(s.count)) :
-                el('div', { class: 'flex-1 rounded-full relative', style: { background: 'var(--card-2)', height: '22px' } },
-                  el('div', { style: { width: _pct + '%', height: '100%', background: 'var(--accent)', borderRadius: '0', opacity: String(0.55 + 0.45 * (s.share / maxShare)), transition: 'width .3s', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
+                el('div', { class: 'flex-1 relative', style: { background: 'var(--card-2)', height: '22px', borderRadius: '0' } },
+                  el('div', { style: { width: _pct + '%', height: '100%', background: 'var(--accent)', borderRadius: '0' /* square (per Isaac, Dec 17 2026; was rounded Dec 11) */, opacity: String(0.55 + 0.45 * (s.share / maxShare)), transition: 'width .3s', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '9px' } },
                     _inBar ? el('span', { class: 'tabular-nums font-black', style: { color: '#fff', fontSize: '11.5px', lineHeight: '1', textShadow: '0 1px 1px rgba(0,0,0,.2)' } }, fmt.int(s.count)) : null),
                   _inBar ? null : el('span', { class: 'tabular-nums font-black', style: { position: 'absolute', left: 'calc(' + _pct + '% + 8px)', top: '50%', transform: 'translateY(-50%)', color: 'var(--text)', fontSize: '11.5px', lineHeight: '1' } }, fmt.int(s.count))),
                 ...cols.map(c => { const n = c.row(s); if (_nb2) { n.style.width = 'auto'; n.style.minWidth = '0'; } return n; }));
@@ -6472,13 +6581,13 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
   // Phone (per Isaac, Oct 16): title, the Subscriptions / Offices switch and the metric dropdown share ONE row —
   // the controls tighten up so they fit beside the title.
   if (narrow) {
-    if (opts.headerExtra && opts.headerExtra.querySelectorAll) opts.headerExtra.querySelectorAll('button').forEach(b => { b.style.fontSize = '10px'; b.style.padding = '4px 6px'; });
-    if (mobileSel) { mobileSel.style.fontSize = '10px'; mobileSel.style.padding = '3px 18px 3px 6px'; mobileSel.style.maxWidth = '92px'; }
+    if (opts.headerExtra && opts.headerExtra.querySelectorAll) opts.headerExtra.querySelectorAll('button').forEach(b => { b.style.fontSize = '10px'; b.style.padding = '4px 5px'; });   // a touch tighter so the metric box gets the room (per Isaac, Dec 17 2026)
+    if (mobileSel) { mobileSel.style.fontSize = '10px'; mobileSel.style.padding = '3px 20px 3px 6px'; mobileSel.style.width = 'auto'; mobileSel.style.minWidth = '112px'; mobileSel.style.flexShrink = '0'; }   // wide enough for "Total Revenue" (was capped at 92px and cut off)
   }
   return el('div', { class: 'card p-5' },
       el('div', { class: 'flex items-center justify-between mb-4 gap-2', style: narrow ? { flexWrap: 'nowrap' } : { flexWrap: 'wrap', gap: '12px' } },
         el('div', { class: 'min-w-0', style: narrow ? { overflow: 'hidden' } : {} },
-          el('h3', { class: 'text-base font-bold whitespace-nowrap', title: opts.title || '', style: narrow ? { overflow: 'hidden', textOverflow: 'ellipsis' } : {} }, narrow ? String(opts.title || 'Sales Mix').split(' \u00b7 ')[0] : (opts.title || 'Sales Mix')),   // phone: the scope lives in the lens / tooltip
+          el('h3', { class: 'card-h whitespace-nowrap', title: opts.title || '', style: narrow ? { overflow: 'hidden', textOverflow: 'ellipsis' } : {} }, narrow ? String(opts.title || 'Sales Mix').split(' \u00b7 ')[0] : (opts.title || 'Sales Mix')),   // phone: the scope lives in the lens / tooltip
         ),
         el('div', { class: 'flex items-center gap-1.5 shrink-0', style: narrow ? { flexWrap: 'nowrap' } : { flexWrap: 'wrap', gap: '8px' } }, opts.headerExtra || null, mobileSel),
       ),
@@ -7350,7 +7459,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
   // Header: title + mode pills + metric dropdown
   const header = el('div', { class: 'flex items-center justify-between gap-3 flex-wrap mb-3' },
     el('div', {},
-      el('h3', { class: 'text-base font-bold' }, '📈 Performance Trend'),
+      el('h3', { class: 'card-h' }, '📈 Performance Trend'),
       el('div', { class: 'text-[11px] text-muted- mt-0.5' }, subtitleText),
     ),
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
@@ -7840,7 +7949,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
     drillRep = drillRepName && repMap[drillRepName] ? repMap[drillRepName] : null;
   }
   const _perfTitle = '📈 Performance Trends';
-  const _trendTitleNode = () => el('h3', { class: 'text-base font-bold' }, _perfTitle);
+  const _trendTitleNode = () => el('h3', { class: 'card-h' }, _perfTitle);
   // Right-hand control cluster on the card's TITLE row — the Filters
   // dropdown is appended first (below), then buildTrendMiniGrid mounts the
   // metric picker + Compare toggle into it: Filters · Revenue · Compare.
@@ -7944,7 +8053,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
       clampDropdownPanel(panel);
       _trendControlsHost.prepend(wrap);   // Filters leads the right cluster
       return el('div', { class: 'flex items-center gap-2 flex-wrap mb-3' },
-        el('h3', { class: 'text-base font-bold mr-1' }, '📈 Metric Trends'),
+        el('h3', { class: 'card-h mr-1' }, '📈 Metric Trends'),
         _trendControlsHost);
     })();
 
@@ -7954,7 +8063,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
     // of silently falling back to company-wide charts.
     (_trendRepOnly && !state._indicatorRepDrillDown)
       ? el('div', {},
-          el('h3', { class: 'text-base font-bold mb-2' }, _perfTitle),
+          el('h3', { class: 'card-h mb-2' }, _perfTitle),
           el('div', { class: 'text-xs py-6 text-center', style: { color: 'var(--text-muted)' } },
             'No synced sales under your name yet — your trend charts appear as soon as your first accounts land in the sync.'))
       : drillPanel,
@@ -8957,7 +9066,7 @@ function buildRookieVetReportNode(allReps, opts = {}) {
             // to the best value in the table (lowest for Attrition %).
             ..._pdfCols.map(c => {
               let txt = '\u2014'; try { const n = c.cell(r); txt = String((n && n.textContent) || '').trim() || '\u2014'; } catch (e) { /* column without a value */ }
-              return td(txt, 'left', { leader: _pdfLead[c.key] === r.name, bold: c.key === 'revenue', color: c.key === 'attrPct' && (r.attrPct || 0) > 0.1 ? '#B91C1C' : undefined });
+              return td(txt, 'left', { leader: _pdfLead[c.key] === r.name, bold: c.key === 'revenue', color: c.key === 'attrPct' && (r.attrPct || 0) > 0.1 ? '#DC2626' : undefined });
             }),
             // Personal records — dollar amount with the date it happened
             // tucked underneath in small gray type.
@@ -9730,7 +9839,7 @@ function openTeamReportsModal(ctx) {
   const ctxFor = (m) => Object.assign({}, ctx, { groupMode: m });
 
   const status = el('div', { class: 'text-xs text-muted-', style: { minHeight: '16px' } });
-  const title   = el('h3', { class: 'text-base font-bold' });
+  const title   = el('h3', { class: 'card-h' });
   const subline = el('p', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } });
   const list    = el('div', { class: 'flex-1 overflow-y-auto' });
   const search  = el('input', {
@@ -10399,6 +10508,13 @@ function _landingTiles(tile, m) {
     tile('Auto Pay %', (m.apay * 100).toFixed(1) + '%', apayOn, apayOn.length + ' of ' + m.count + ' on autopay'),
     tile('Attrition', m.attrPct == null ? '\u2014' : (m.attrPct * 100).toFixed(1) + '%', attrRows.cancelled, 'cancelled \u00f7 serviced by contract value, incl. 3-day ROR + one-time \u00b7 ' + attrRows.cancelled.length + ' of ' + attrRows.serviced.length + ' serviced'),
     tile('Cancels', String(m.cancels), cxl, 'counted cancels (excluded reasons removed)'),
+    // Sales Reps only (per Isaac, Dec 17 2026): the frozen read beside the live YTD number above. Office Staff have YTD only.
+    ...(state.indicatorDept === 'd2d' && typeof _attrRevPartsFrozen === 'function' ? [(() => {
+      let sv = 0, cx = 0, n = 0; const lost = [];
+      for (const x of (m.all || m.ytd || [])) { const f = _attrRevPartsFrozen(x); if (!f.frozen) continue; sv += f.serv; cx += f.cxl; n++; if (f.cxl > 0) lost.push(x); }
+      return tile('Locked Attrition', sv > 0 ? (cx / sv * 100).toFixed(1) + '%' : '\u2014', lost,
+        'frozen at Aug 31 (sales Jan 1 \u2013 Aug 31) and Jan 31 (the whole year, the official lock) \u00b7 a cancel after a freeze no longer counts \u00b7 ' + lost.length + ' of ' + n + ' frozen accounts lost');
+    })()] : []),
   ];
 }
 function _landingAttritionRows(rows) {
@@ -10493,7 +10609,7 @@ function myRankCard() {
         : meIdx < 0 ? el('div', { class: 'text-[11px] mt-1.5', style: { color: 'var(--text-muted)' } }, 'No sales in this range yet — the top of the board:') : null;
     return el('div', { class: 'card p-4 sm:p-5', 'data-section': 'my-rank' },
       el('div', { class: 'flex items-center gap-2 mb-2' },
-        el('h3', { class: 'text-base font-bold' }, 'My Rank'),
+        el('h3', { class: 'card-h' }, 'My Rank'),
         meIdx >= 0 ? el('span', { class: 'text-[12px] font-bold tabular-nums', style: { color: 'var(--accent)' } }, '#' + (meIdx + 1) + ' of ' + rows.length) : el('span', { class: 'text-[12px] tabular-nums', style: { color: 'var(--text-muted)' } }, rows.length + ' reps'),
         el('span', { class: 'ml-auto text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
         goBoard),
@@ -10559,7 +10675,7 @@ function repLandingPlayerCard(opts) {
           // The window label (Today / the date range) sits under the link (per Isaac, Oct 18).
           el('span', { class: 'text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)' } }, W.label))),
       el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))' } },
-        ..._landingTiles(tile, { ytd, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels }),
+        ..._landingTiles(tile, { ytd, all, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels }),
       ),
     );
   } catch (e) { console.warn('[ridd] rep landing card failed', e); return null; }
@@ -10615,7 +10731,7 @@ function teamLandingPlayerCards(opts) {
             i === 0 ? _hdrExtra : null,
             el('span', { class: 'text-[11px] font-bold shrink-0', style: { color: 'var(--accent)' } }, 'Team card →'))),
         el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))' } },
-          ..._landingTiles(tile, { ytd, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels })));
+          ..._landingTiles(tile, { ytd, all, count, revenue, sellDays, avgPest, pest, myPct, apay, attrPct, cancels })));
     });
   } catch (e) { console.warn('[ridd] team landing card failed', e); return []; }
 }
@@ -11218,7 +11334,7 @@ function indicatorYoYTrendChart() {
         ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' }
         : { borderColor: 'var(--border-2)', color: 'var(--text)' },
     }, curLab);   // the button IS the current value (per Isaac): "Revenue", "ACV", …
-    return el('div', { class: 'relative inline-flex', title: 'Metric: ' + curLab + ' — tap to change' }, face, selEl);
+    return el('div', { class: 'relative inline-flex yoy-metric', title: 'Metric: ' + curLab + ' — tap to change' }, face, selEl);
   })();
 
   // Years picker — defaults to the CURRENT year only; check other years to
@@ -11996,32 +12112,39 @@ function indicatorYoYTrendChart() {
           title: 'Whose trend the lines show',
           onchange: (e) => { state._indTrendView = e.target.value; mountApp(); },
         }, ..._yoyViewOpts.map(([v, l]) => el('option', { value: v, selected: v === _yoyView }, v === 'all' && _yoyView === 'all' && _yoyShowingLab ? l + ' \u00b7 ' + _yoyShowingLab : l))))
+    : true ? null   // phones AND desktop drop the "Showing All Office Staff" line (per Isaac, Dec 17 2026) so Compare + metric fit beside the title
     : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, 'Showing ',
         el('strong', { style: { color: 'var(--text)' } }, _yoyLensOn
           ? (_yoyView === 'me' ? (typeof flipLastFirst === 'function' ? flipLastFirst(_yoyMeName) : _yoyMeName) : _yoyViewTeam ? _yoyViewTeam + ' team' : (_yoySelScopes.length === 1 ? _scopeLabelOf(_yoySelScopes[0]) : _yoySelScopes.length + ' lines'))
           : (_yoyViewOpts[0] ? _yoyViewOpts[0][1] : (_yoySelScopes.length === 1 ? _scopeLabelOf(_yoySelScopes[0]) : _yoySelScopes.length + ' lines'))));
 
+  // Phones (per Isaac, Dec 12 2026: "move the compare and new revenue up and then make the search rep bar span the
+  // whole row below. New revenue and compare are different size buttons too"): Compare and the metric share the first
+  // row, the same size, and the rep search has the row under them to itself (styles/app.css, .yoy-ctl-phone).
+  if (_yoyPhone && scopesWrap && scopesWrap.classList) scopesWrap.classList.add('yoy-search');
   return el('div', { class: 'card p-5' },
     // One row (per Isaac, Oct 16): title + whose lines on the left, the metric pinned top-right. With the page lens
     // on Me / My Team the rep search is redundant (the lens already says whose numbers), so it only shows on All.
     // Phones (per Isaac, Oct 28): the title keeps its own row and the search / Compare / metric controls drop to a
     // full-width row under it — on one row the title got cut to "Tr".
-    el('div', { class: 'flex items-center justify-between gap-2 mb-3', style: { flexWrap: _yoyPhone ? 'wrap' : 'nowrap', rowGap: '10px' } },
+    el('div', { class: 'flex items-center justify-between gap-2 mb-3' + (_yoyPhone ? ' yoy-head' : ''), style: { flexWrap: _yoyPhone ? 'wrap' : 'nowrap', rowGap: '10px' } },
       el('div', { class: 'flex items-center gap-2 min-w-0', style: { flexWrap: 'nowrap', overflow: 'hidden' } },
-        el('h3', { class: 'text-base font-bold whitespace-nowrap' }, 'Trends'),   // shortened (per Isaac, Oct 18)   // same title size as every other card (per Isaac, Oct 16)
-        el('div', { class: 'min-w-0', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, _yoyViewPick)),
+        el('h3', { class: 'card-h whitespace-nowrap' }, 'Trends'),   // shortened (per Isaac, Oct 18)   // same title size as every other card (per Isaac, Oct 16)
+        _yoyPhone ? null : el('div', { class: 'min-w-0', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, _yoyViewPick)),
       el('div', { class: 'flex items-center gap-2' + (_yoyPhone ? ' yoy-ctl-phone' : ' shrink-0'), style: _yoyPhone ? { flex: '1 1 100%', minWidth: '0' } : {} }, ...((_yoyLensOn && _yoyView !== 'all') ? [] : (comboWrap ? [comboWrap] : [
         scopesWrap,   // search box first, then the Compare switch (per Isaac, Oct 28)
         // Compare on/off switch (per Isaac, Oct 28): off → the rep search only; on → offices + teams join it.
         scopesWrap ? (() => { const on = _yoyCompareOn();
-          return el('button', { type: 'button', class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-95 whitespace-nowrap inline-flex items-center gap-2',
+          return el('button', { type: 'button', class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-95 whitespace-nowrap inline-flex items-center gap-2 yoy-compare',
             style: { borderColor: on ? 'var(--accent)' : 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
             title: on ? 'Compare is on — pick offices and teams as their own lines. Click to turn off.' : 'Turn on to compare offices and teams as separate lines',
             onclick: () => { state._yoyCompare = !on; state._yoyScopesOpen = !!state._yoyCompare; mountApp(); } },
             'Compare',
             el('span', { class: 'inline-flex items-center', style: { width: '26px', height: '14px', borderRadius: '999px', padding: '2px', boxSizing: 'border-box', background: on ? 'var(--accent)' : 'var(--border-2)', justifyContent: on ? 'flex-end' : 'flex-start', transition: 'background .15s' } },
               el('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: '#fff', display: 'block' } }))); })() : null,
-      ].filter(Boolean))), metricSel)),
+      ].filter(Boolean))), metricSel),
+      // Phones keep the whose-trend picker (when there is more than one choice), on a row of its own.
+      (_yoyPhone && _yoyViewOpts.length > 1 && !_yoyLensOn) ? el('div', { style: { order: '3', flex: '1 1 100%' } }, _yoyViewPick) : null),
     cvsWrap);
 }
 
@@ -12071,7 +12194,7 @@ function indicatorChart(title, data, branches, metricKey, weeks, invertForRankin
 
   const container = el('div', { class: 'card p-5' },
     el('div', { class: 'flex items-center justify-between mb-3 gap-2' },
-      el('h3', { class: 'text-base font-bold' }, title),
+      el('h3', { class: 'card-h' }, title),
       resetBtn || null,   // ("Click a line to compare…" hint retired, per Isaac Oct 16)
     ),
     canvasWrap,
@@ -12666,7 +12789,9 @@ function scorecardPeriodOptions() {
   Object.keys(state._scorecardData || {}).forEach(k => consider(k.split('|')[1]));
   (state._scorecardMeetings || []).forEach(m => consider(String(m.period || m.meeting_date || '').slice(0, 7)));
   const opts = [];
-  for (let d = new Date(today.getFullYear(), today.getMonth(), 1); ym(d) >= earliest; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {
+  // The month AFTER this one is on the list too (per Isaac, Dec 9 2026): next month's review scores this month, so a
+  // team lead can get ahead on it before the month turns. The page still opens on the current month.
+  for (let d = new Date(today.getFullYear(), today.getMonth() + 1, 1); ym(d) >= earliest; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {
     opts.push({ key: ym(d), label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) });
   }
   return opts;
@@ -12700,8 +12825,8 @@ const SCORECARD_AUDITS_PER_MONTH = 5;   // calls audited per rep per month (per 
 const SCORECARD_ZONES = [
   { min: 60, label: 'Platinum', color: '#475569', bg: 'rgba(71,85,105,.16)' },
   { min: 50, label: 'Green',    color: '#3E5A3A', bg: 'rgba(62,90,58,.14)' },
-  { min: 40, label: 'Yellow',   color: '#B45309', bg: 'rgba(180,83,9,.14)' },
-  { min: -Infinity, label: 'Red', color: '#B91C1C', bg: 'rgba(185,28,28,.12)' },
+  { min: 40, label: 'Yellow',   color: '#A9441F', bg: 'rgba(169,68,31,.14)' },
+  { min: -Infinity, label: 'Red', color: '#DC2626', bg: 'rgba(220,38,38,.12)' },
 ];
 function scorecardIsRateMetric(metricId, periodKey) { return SCORECARD_RATE_METRICS.has(metricId) && String(periodKey || '') >= SCORECARD_RATE_FROM; }
 function scorecardRateZone(ratePct) { const r = Number(ratePct); return Number.isFinite(r) ? SCORECARD_ZONES.find(z => r >= z.min) : null; }
@@ -12741,15 +12866,202 @@ function scorecardRateOverride(card, metricId) { const v = card && card.metrics 
 function scorecardAutoMetric(profileId, metricId, periodKey) {
   if (profileId && metricId === 'close_pct' && scorecardIsRateMetric(metricId, periodKey)) { const pb = scorecardPlaibookRate(profileId, periodKey); return pb ? pb.pct : null; }
   if (profileId && metricId === 'save_pct' && scorecardIsRateMetric(metricId, periodKey)) { const sv = scorecardRevhawkSaveRate(profileId, periodKey); return sv ? sv.pct : null; }
+  if (profileId && metricId === 'indicators') { const I = scorecardIndicators(profileId, periodKey); return I ? I.score : null; }
   if (!profileId || typeof callAuditRollup !== 'function') return null;
   if (metricId !== 'audit' && metricId !== 'accuracy') return null;
   const r = callAuditRollup(profileId, periodKey);
   if (!r || !r.n) return null;
-  const v = metricId === 'audit' ? r.call : r.accuracy;
+  // From the Indicators months on, Call Audits is the call audit and the accuracy check together (see scorecardAuditBlend).
+  const v = metricId === 'audit' ? (scorecardUsesIndicators(periodKey) ? r.blend : r.call) : r.accuracy;
   return Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
+}
+// ── Indicators on the scorecard (per Isaac, Dec 9 2026) ─────────────────────────────────────────────────────────
+// "We are going to move call audits and accuracy into the same thing. We are replacing accuracy with Indicators."
+// Weights he set: Close % 35, Call Audits 30, Indicators 25, Attendance 10. Benchmarks: the TV board's bands, "red
+// and green, everything in between would be yellow. Signed agreement and auto pay % is the only one where its just
+// red or green though cause its just 100%".
+// INSIDE SALES ONLY for now: Loyalty keeps its current scorecard until Isaac sends Loyalty's indicators.
+// ASSUMPTIONS (mine, flagged to Isaac, not his words — change the constants when he rules on them):
+//   · starts with JANUARY 2027, so no month already scored or in progress moves;
+//   · an indicator scores 100 at green, 75 at the red line, a straight line in between and below (red line value × 75);
+//     a 100%-only indicator therefore scores 100 at 100% and its percent × 0.75 short of it;
+//   · the Indicators score is the plain average of the indicators that have sales behind them;
+//   · inside Call Audits each audit is 80% call and 20% accuracy; an audit with no account to check (N/A) is scored on the call alone
+//     (per Isaac, Dec 17 2026 — it was a 60 / 40 split of the month's two averages, my assumption).
+// Starts with DECEMBER 2026's scorecard, the one reviewed in January 2027 (per Isaac, Dec 9 2026: "january 2027's review for
+// december works just so we can start the new year doing it the new way"). It was '2027-01' (Claude's assumption) until then.
+const SCORECARD_INDICATORS_FROM = '2026-12';
+const SCORECARD_INDICATOR_WEIGHTS = { close_pct: 0.35, audit: 0.30, indicators: 0.25, attendance: 0.10 };
+const SCORECARD_AUDIT_CALL_SHARE = 0.8;
+// Same lines as the TV board tiles (app/src/competitions/tv-board.js, band()): red under `red`, green at `green`
+// (strict: above it), yellow between.
+const SCORECARD_INDICATOR_BANDS = [
+  { key: 'avgInitial', label: 'Avg initial',      red: 80,  green: 100, unit: '$' },
+  { key: 'avgMonthly', label: 'Avg recurring',    red: 60,  green: 70,  unit: '$' },
+  { key: 'acv',        label: 'ACV',              red: 600, green: 700, unit: '$' },
+  { key: 'multiPct',   label: 'Multi-year %',     red: 50,  green: 60,  unit: '%' },
+  { key: 'recMix',     label: 'Rec mix',          red: 80,  green: 90,  unit: '%', strict: true },
+  { key: 'signedPct',  label: 'Signed agreement', red: 100, green: 100, unit: '%' },
+  { key: 'autoPayPct', label: 'Auto Pay %',       red: 100, green: 100, unit: '%' },
+];
+// Loyalty's Indicators (per Isaac, Dec 17 2026), all from RevHawk, scored by the same rule as Inside Sales (100 at green, 75 at the red line, a straight
+// line between). Green at the number he gave ("should be above"); yellow is the 10 points under it; under that is red. More indicators (renewal revenue
+// per month, saved ARR, repeat cancel rate) are still to come.
+const SCORECARD_LOYALTY_INDICATOR_BANDS = [
+  { key: 'inSave',   label: 'In-contract save %',     red: 60, green: 70, unit: '%' },
+  { key: 'outSave',  label: 'Out-of-contract save %', red: 30, green: 40, unit: '%' },
+  { key: 'savePct',  label: 'Save %',                 red: 50, green: 60, unit: '%' },
+  { key: 'ret90',    label: '90-day retention',       red: 70, green: 80, unit: '%' },
+];
+// 90-day retention of a month's scorecard = saves made three calendar months earlier (their 90 days have fully passed by the end of the month).
+const SCORECARD_RETENTION_LAG_MONTHS = 3;
+function scorecardLoyaltyStats(profileId, periodKey) {
+  const S = typeof _saveRatesStore === 'function' ? _saveRatesStore() : null;
+  if (!S || !/^\d{4}-\d{2}$/.test(String(periodKey || ''))) return null;
+  const prof = (state.allProfiles || []).find(p => p.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+  if (!prof) return null;
+  const out = { inSave: null, outSave: null, savePct: null, ret90: null, saves: 0, cancels: 0 };
+  const sv = scorecardRevhawkSaveRate(profileId, periodKey);
+  if (sv) { out.savePct = sv.pct; out.saves = sv.saves; out.cancels = sv.cancels; }
+  // In / out of contract: the month's days, added up (saves ÷ (saves + cancels), in and out of contract on their own).
+  const days = S.days || {}, names = {}, mine = [];
+  for (const d of Object.keys(days)) if (d.slice(0, 7) === periodKey) for (const k of Object.keys(days[d] || {})) names[k] = days[d][k];
+  const key = typeof _crMatchKey === 'function' ? _crMatchKey(names, {}, prof.full_name) : null;
+  if (key) { let si = 0, so = 0, ci = 0, co = 0; for (const d of Object.keys(days)) if (d.slice(0, 7) === periodKey && days[d][key]) { const r = days[d][key]; si += Number(r.si) || 0; so += Number(r.so) || 0; ci += Number(r.ci) || 0; co += Number(r.co) || 0; }
+    if (si + ci > 0) out.inSave = Math.round(si / (si + ci) * 1000) / 10; if (so + co > 0) out.outSave = Math.round(so / (so + co) * 1000) / 10; }
+  // 90-day retention: the cohort saved SCORECARD_RETENTION_LAG_MONTHS earlier.
+  const y = Number(periodKey.slice(0, 4)), m = Number(periodKey.slice(5, 7)) - 1 - SCORECARD_RETENTION_LAG_MONTHS, cy = y + Math.floor(m / 12), cm = ((m % 12) + 12) % 12;
+  const cohort = cy + '-' + String(cm + 1).padStart(2, '0'), R = (S.retention || {})[cohort];
+  if (R) { const rk = typeof _crMatchKey === 'function' ? _crMatchKey(R, {}, prof.full_name) : null, hit = rk ? R[rk] : null; if (hit && hit.saved > 0) { out.ret90 = Math.round(hit.kept / hit.saved * 1000) / 10; out.ret90Of = hit.saved; out.ret90Cohort = cohort; } }
+  return out;
+}
+function scorecardUsesIndicators(periodKey) { return /^\d{4}-\d{2}$/.test(String(periodKey || '')) && String(periodKey) >= SCORECARD_INDICATORS_FROM; }
+// The template a given month is scored with. Before SCORECARD_INDICATORS_FROM, and for Loyalty, it is the template
+// as it stands. From then on, for Inside Sales (the template with Close %): Accuracy becomes Indicators and the
+// weights are the ones Isaac set. A template with no Accuracy line, or that already has Indicators, is left alone.
+function scorecardTplFor(tpl, periodKey) {
+  if (!tpl || !Array.isArray(tpl.metrics) || !scorecardUsesIndicators(periodKey)) return tpl;
+  const has = (id) => tpl.metrics.some(m => m && m.id === id);
+  // Loyalty (per Isaac, Dec 17 2026: accuracy is folded into each call audit, and Indicators take its place, same as Inside Sales): the same
+  // 35 / 30 / 25 / 10 split. Loyalty's indicators and their benchmarks are not set yet (Isaac is still choosing them), so the section shows but is
+  // calculated from RevHawk (scorecardLoyaltyStats); a typed score still wins.
+  if (has('save_pct') && has('accuracy') && !has('indicators')) {
+    const W = SCORECARD_INDICATOR_WEIGHTS;
+    return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
+      : m.id === 'audit' ? { ...m, weight: W.audit } : m.id === 'attendance' ? { ...m, weight: W.attendance } : m) };
+  }
+  if (!has('close_pct') || !has('accuracy') || has('indicators')) return tpl;
+  const W = SCORECARD_INDICATOR_WEIGHTS;
+  return { ...tpl, metrics: tpl.metrics.map(m => !m ? m : m.id === 'accuracy' ? { id: 'indicators', label: 'Indicators', weight: W.indicators, source: 'indicators' }
+    : (W[m.id] != null ? { ...m, weight: W[m.id] } : m)) };
+}
+function scorecardAuditBlend(call, acc) {
+  const c = Number.isFinite(call) ? call : null, a = Number.isFinite(acc) ? acc : null;
+  if (c == null) return a; if (a == null) return c;
+  return c * SCORECARD_AUDIT_CALL_SHARE + a * (1 - SCORECARD_AUDIT_CALL_SHARE);
+}
+// One audit's score from its two grades (per Isaac, Dec 17 2026): 80% call + 20% accuracy; no account to check (accuracy N/A)
+// means the call score alone is the whole audit. An accuracy-only row has no call and is not an audit on its own.
+function scorecardAuditRowScore(a) {
+  const c = a && a.call_score != null && Number.isFinite(Number(a.call_score)) ? Number(a.call_score) : null;
+  const ac = a && a.accuracy_score != null && Number.isFinite(Number(a.accuracy_score)) ? Number(a.accuracy_score) : null;
+  if (c == null) return null;
+  return ac == null ? c : c * SCORECARD_AUDIT_CALL_SHARE + ac * (1 - SCORECARD_AUDIT_CALL_SHARE);
+}
+function scorecardIndicatorTone(b, v) {
+  if (v == null || !Number.isFinite(v)) return '';
+  if (b.strict ? v > b.green : v >= b.green) return 'green';
+  return v < b.red ? 'red' : 'yellow';
+}
+function scorecardIndicatorPoints(b, v) {
+  if (v == null || !Number.isFinite(v)) return null;
+  if (v >= b.green) return 100;
+  if (v >= b.red && b.green > b.red) return 75 + (v - b.red) / (b.green - b.red) * 25;
+  return b.red > 0 ? Math.max(0, v / b.red * 75) : 0;
+}
+// stats: { avgInitial, avgMonthly, acv, multiPct, recMix, signedPct, autoPayPct } (null = no sales behind it).
+function scorecardIndicatorScore(stats, bands) {
+  const items = (bands || SCORECARD_INDICATOR_BANDS).map(b => { const raw = stats ? stats[b.key] : null, v = raw == null ? null : Number(raw);
+    const pts = scorecardIndicatorPoints(b, v);
+    return { ...b, value: Number.isFinite(v) ? v : null, tone: scorecardIndicatorTone(b, v), score: pts == null ? null : Math.round(pts * 10) / 10 }; });
+  const have = items.filter(x => x.score != null);
+  return { items, score: have.length ? Math.round(have.reduce((t, x) => t + x.score, 0) / have.length * 10) / 10 : null };
+}
+// A rep's indicator numbers for one month, by the TV board's own rules (tv-board.js compute()), kept to that rep:
+// sales with the initial pending or serviced, by the day they were created; cancelled / NSF / not payable /
+// reschedule / rejected out; add-on sales and 6 Brothers out of every rate; one-time services out of the plan
+// averages; renewals out of every number here and listed on their own (`renewal`). Returns null while the FieldRoutes sales set has not
+// loaded, so a score is never worked out (or saved) from half the data.
+const _scIndCache = { pool: null, all: null, by: new Map() };
+function scorecardIndicatorStats(profileId, periodKey) {
+  if (!profileId || !/^\d{4}-\d{2}$/.test(String(periodKey || ''))) return null;
+  if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return null;
+  const pool = dashboardSales() || [];
+  if (!warRoomCrmSales().length) return null;
+  if (_scIndCache.pool !== pool || _scIndCache.all !== state.allSales) { _scIndCache.pool = pool; _scIndCache.all = state.allSales; _scIndCache.by = new Map(); }
+  const ck = profileId + '|' + periodKey;
+  if (_scIndCache.by.has(ck)) return _scIndCache.by.get(ck);
+  const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+  const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null;
+    return d && !isNaN(d) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : String(s.sold_date || ''); };
+  const srcName = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return String((o && o.name) || s.source || s._crmSource || ''); };
+  const isRen = (s) => s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
+  const isOts = (s) => s._crm ? (!/sentricon/i.test(String(s._crmService || '')) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
+  const rows = pool.filter(s => s && s.rep_id === profileId && !EXCL.has(s.audit_status) && (typeof saleHasAppt !== 'function' || saleHasAppt(s)) && dayOf(s).slice(0, 7) === periodKey);
+  const agent = rows.filter(s => s.sale_kind !== 'upsell' && !/\b6\s*brothers\b|\bsix\s*brothers\b/i.test(srcName(s)));
+  const subs = agent.filter(s => !isOts(s)), subsNR = subs.filter(s => !isRen(s)), agentNR = agent.filter(s => !isRen(s));
+  const mean = (xs, f) => xs.length ? xs.reduce((t, s) => t + (Number(f(s)) || 0), 0) / xs.length : null;
+  const buckets = subsNR.map(s => (typeof myBucketOf === 'function') ? myBucketOf(s) : null).filter(Boolean);
+  // Signed: the row's own contract state, else the app's sales row for the same subscription / customer, else the snapshot.
+  const twin = (() => { const bySub = new Map(), byCust = new Map(); for (const x of (state.allSales || [])) { if (!x.crm_contract_state) continue;
+    if (x.crm_subscription_id != null) bySub.set(String(x.crm_subscription_id), x); if (x.customer_number != null) byCust.set(String(x.customer_number), x); } return { bySub, byCust }; })();
+  const snap = (() => { const m = new Map(); for (const r of (state.reportingSubscriptions || [])) if (r.customer_id != null) m.set(String(r.customer_id) + '|' + String(r.subscription || '').trim().toLowerCase(), r); return m; })();
+  const signedOf = (s) => {
+    if (s.crm_contract_state) return String(s.crm_contract_state) === 'signed';
+    const tw = (s.crm_subscription_id != null && twin.bySub.get(String(s.crm_subscription_id))) || (s.customer_number != null && twin.byCust.get(String(s.customer_number)));
+    if (tw) return String(tw.crm_contract_state) === 'signed';
+    if (state._crmSignedRecent && s.customer_number != null && state._crmSignedRecent.has(String(s.customer_number))) return true;
+    const sn = s.customer_number != null ? snap.get(String(s.customer_number) + '|' + String(s._crmService || s.service_name || '').trim().toLowerCase()) : null;
+    return sn ? String(sn.contract_state || 'none') === 'signed' : null;
+  };
+  // Renewals are out of every new-sales number and get their own set (per Isaac, Dec 9: "we want to strip that out from
+  // all metrics related to new revenue. They should have their own metrics like acv, my %, etc"; and "All four" to
+  // sales count, Avg recurring, Signed and Auto Pay joining ACV, Multi-year, Rec mix and Avg initial).
+  const sg = agentNR.map(signedOf).filter(x => x != null), ap = agentNR.filter(s => s._crm);
+  const agentR = agent.filter(isRen), subsR = subs.filter(isRen), bucketsR = subsR.map(s => (typeof myBucketOfRenewal === 'function') ? myBucketOfRenewal(s) : null).filter(Boolean);
+  const sgR = agentR.map(signedOf).filter(x => x != null), apR = agentR.filter(s => s._crm);
+  const nInit = agent.filter(s => typeof avgInitialEligible === 'function' ? avgInitialEligible(s) : !isRen(s)).length;
+  const out = {
+    n: agentNR.length,
+    avgInitial: nInit ? (typeof meanInitial === 'function' ? meanInitial(agent) : mean(agentNR, s => s.initial_amount)) : null,
+    avgMonthly: mean(subsNR, s => s.monthly_amount),
+    acv: mean(subsNR, s => s.revenue_amount),
+    multiPct: buckets.length ? buckets.filter(b => b === 'multi').length / buckets.length * 100 : null,
+    recMix: agentNR.length ? subsNR.length / agentNR.length * 100 : null,
+    signedPct: sg.length ? sg.filter(Boolean).length / sg.length * 100 : null,
+    autoPayPct: ap.length ? ap.filter(s => s._crmAutoPay).length / ap.length * 100 : null,
+    counts: { sales: agentNR.length, subs: subsNR.length, newSubs: subsNR.length, signedKnown: sg.length, crm: ap.length },
+    // Shown beside the scored set; never scored.
+    renewal: { n: agentR.length, revenue: agentR.reduce((t, s) => t + (Number(s.revenue_amount) || 0), 0), acv: mean(subsR, s => s.revenue_amount), avgMonthly: mean(subsR, s => s.monthly_amount),
+      multiPct: bucketsR.length ? bucketsR.filter(b => b === 'multi').length / bucketsR.length * 100 : null,
+      signedPct: sgR.length ? sgR.filter(Boolean).length / sgR.length * 100 : null, autoPayPct: apR.length ? apR.filter(s => s._crmAutoPay).length / apR.length * 100 : null },
+  };
+  _scIndCache.by.set(ck, out);
+  return out;
+}
+// The month's indicators for a rep, scored: { items, score, n, loaded }. null score = nothing to score yet.
+function scorecardIndicators(profileId, periodKey) {
+  if (!scorecardUsesIndicators(periodKey)) return null;
+  // Loyalty: no indicators or benchmarks defined yet, so nothing is worked out (never the Inside Sales new-sale numbers).
+  try { const pr = (state.allProfiles || []).find(q => q.id === profileId) || (state.profile && state.profile.id === profileId ? state.profile : null);
+    if (pr && scorecardDeptOf(pr) === 'loyalty') { const L = scorecardLoyaltyStats(profileId, periodKey), sc = scorecardIndicatorScore(L, SCORECARD_LOYALTY_INDICATOR_BANDS); return { ...sc, n: L ? L.saves + L.cancels : 0, loaded: !!L, loyalty: true, loyaltyStats: L, counts: null, renewal: null }; } } catch (e) { /* inside sales path */ }
+  let st = null; try { st = scorecardIndicatorStats(profileId, periodKey); } catch (e) { st = null; }
+  const sc = scorecardIndicatorScore(st && st.n ? st : null);
+  return { ...sc, n: st ? st.n : 0, loaded: !!st, counts: st ? st.counts : null, renewal: st ? st.renewal : null };
 }
 function computeScorecardScore(card, tpl, periodKey, profileId) {
   if (!card) return null;
+  tpl = scorecardTplFor(tpl, periodKey);   // Jan 2027 on (Inside Sales): Indicators in place of Accuracy, at the new weights
   const attendanceScore = computeAttendanceScore(card.attendance || {}, tpl.attendance, periodKey, profileId);
   let composite = 0;
   let totalWeight = 0;
@@ -12848,9 +13160,14 @@ function computeAttendanceScore(att, tplAtt, periodKey, profileId) {
 // scorecard conventions: ≥90 strong, 75–89 watch, <75 intervene.
 function scorecardBand(score) {
   if (score == null || !Number.isFinite(score)) return { color: 'var(--text-muted)', bg: 'var(--card-2)', label: '—' };
-  if (score >= 90) return { color: '#DF643A', bg: 'rgba(223,100,58,.16)', label: 'Strong' };
-  if (score >= 75) return { color: '#A9441F', bg: 'rgba(223,100,58,.18)', label: 'Watch' };
-  return { color: '#B91C1C', bg: 'rgba(220,38,38,.14)', label: 'Intervene' };
+  // Score colours (per Isaac, Dec 11 2026: "Anything above a 90 is green. a 100 would be like a platinum. 80-90 is yellow.
+  // below 70 is red"). He gave no colour for 70 to 80; it is orange, between the yellow and the red, until he says.
+  // Before this, 90 and up was orange, 75 to 90 a darker orange, and under 75 red.
+  if (score >= 100) return { color: '#56606E', bg: 'rgba(148,163,184,.30)', label: 'Perfect' };
+  if (score >= 90) return { color: '#2F6B3C', bg: 'rgba(63,125,74,.18)', label: 'Strong' };
+  if (score >= 80) return { color: '#8A6100', bg: 'rgba(202,138,4,.20)', label: 'Watch' };
+  if (score >= 70) return { color: '#A9441F', bg: 'rgba(223,100,58,.18)', label: 'Watch' };
+  return { color: '#DC2626', bg: 'rgba(220,38,38,.14)', label: 'Intervene' };
 }
 
 
@@ -12985,6 +13302,36 @@ function callAuditScore(grades, dept, kind, callType) {
   return { score: wPossible > 0 ? wEarned / wPossible * 100 : null, flagged, graded };
 }
 
+// The call process as a rail (per Isaac, Dec 9: "a view on call audits kind of like the date rail that shows the steps
+// of the call process such as investigation, introduction, etc, and conditional color format red to yellow to green
+// the steps they did well and did poor on").
+// audits: [{ grades, call_type }]. Each step's % is what was earned over what was graded on that step, across every
+// audit given (a line marked N/A is left out, as in the call score). → [{ id, label, weight, pct|null, n, flag }]
+function callAuditStepScores(audits, dept) {
+  const by = new Map(), order = [];
+  for (const a of (audits || [])) { if (!a || !a.grades || typeof a.grades !== 'object') continue;
+    for (const sec of callAuditSections(dept, 'call', a.call_type)) {
+      if (!by.has(sec.id)) { by.set(sec.id, { id: sec.id, label: sec.label, weight: sec.weight, flag: !!sec.flag, e: 0, p: 0, n: 0 }); order.push(sec.id); }
+      const o = by.get(sec.id); let any = false;
+      for (const c of sec.criteria) { const g = a.grades[callAuditKey(sec, c)]; if (g == null) continue; o.p += 2; o.e += Number(g) || 0; any = true; }
+      if (any) o.n++; } }
+  if (!order.length) for (const sec of callAuditSections(dept, 'call')) { by.set(sec.id, { id: sec.id, label: sec.label, weight: sec.weight, flag: !!sec.flag, e: 0, p: 0, n: 0 }); order.push(sec.id); }
+  return order.map(id => { const o = by.get(id); return { id: o.id, label: o.label, weight: o.weight, flag: o.flag, n: o.n, pct: o.p > 0 ? o.e / o.p * 100 : null }; });
+}
+// Red at 0, yellow in the middle, green at 100.
+function callAuditStepColor(pct) { if (pct == null || !Number.isFinite(Number(pct))) return null; const t = Math.max(0, Math.min(100, Number(pct))) / 100; return 'hsl(' + Math.round(4 + t * 136) + ', ' + Math.round(72 - t * 18) + '%, ' + Math.round(42 - t * 12) + '%)'; }
+function callAuditRail(steps) {
+  const MONO = { fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" };
+  return el('div', { 'data-call-rail': '1', class: 'overflow-x-auto' }, el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(' + steps.length + ', minmax(84px, 1fr))', minWidth: (steps.length * 84) + 'px' } },
+    ...steps.map((st, i) => { const col = callAuditStepColor(st.pct);
+      return el('div', { 'data-step': st.id, title: st.label + (st.pct == null ? ' \u00b7 not graded' : ' \u00b7 ' + Math.round(st.pct) + '%' + (st.n > 1 ? ' across ' + st.n + ' calls' : '')) + ' \u00b7 ' + st.weight + '% of the call score', class: 'flex flex-col', style: { minWidth: '0', gap: '6px' } },
+        el('div', { class: 'uppercase', style: Object.assign({ fontSize: '9px', letterSpacing: '.1em', lineHeight: '1.25', color: 'var(--text-muted)', minHeight: '23px', paddingRight: '6px' }, MONO) }, st.label.replace(/\s*\(.*\)\s*$/, '') + (st.flag ? ' \u2691' : '')),
+        el('div', { style: { position: 'relative', height: '14px' } },
+          el('div', { style: { position: 'absolute', left: i === 0 ? '7px' : '0', right: '0', top: '6px', height: '2px', background: 'var(--border-2)' } }),
+          el('div', { style: { position: 'absolute', left: '0', top: '0', width: '14px', height: '14px', borderRadius: '50%', background: col || 'var(--card)', border: '2px solid ' + (col || 'var(--border-2)') } })),
+        el('div', { class: 'tabular-nums', style: Object.assign({ fontSize: '13px', fontWeight: '700', color: col || 'var(--text-muted)' }, MONO) }, st.pct == null ? '\u2014' : Math.round(st.pct) + '%')); })));
+}
+
 function callAuditRollup(profileId, period) {
   const list = ((state._scorecardAudits || {})[profileId + '|' + period]) || [];
   // Call audits and accuracy checks are separate sets now (per Isaac, Dec 3 — an account that was never created has
@@ -12992,7 +13339,9 @@ function callAuditRollup(profileId, period) {
   const calls = list.filter(a => a.call_score != null).map(a => Number(a.call_score)).filter(Number.isFinite);
   const accs  = list.filter(a => a.accuracy_score != null).map(a => Number(a.accuracy_score)).filter(Number.isFinite);
   const avg = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), flags: list.filter(a => a.flagged).length };
+  // From the Indicators months on each audit is scored on its own (80% call + 20% accuracy, or the call alone when there is no account) and the month is their average.
+  const blends = list.map(a => typeof scorecardAuditRowScore === 'function' ? scorecardAuditRowScore(a) : null).filter(v => v != null && Number.isFinite(v));
+  return { n: list.length, nCall: calls.length, nAcc: accs.length, call: avg(calls), accuracy: avg(accs), blend: avg(blends), flags: list.filter(a => a.flagged).length };
 }
 
 // ── Scorecards cloud persistence (per Isaac: make the swap permanent) ──
@@ -13079,6 +13428,7 @@ function saveScorecardCardCloud(profileId, period, dept, tpl) {
   const card = (state._scorecardData || {})[profileId + '|' + period];
   if (!card) return;
   let final = null, secBreakdown = null, secRates = null;
+  tpl = scorecardTplFor(tpl, period);   // the weights saved with the card are the ones that month is scored with
   try {
     const sc = computeScorecardScore(card, tpl, period, profileId);
     if (sc && sc.coverage > 0) { final = Number(sc.final.toFixed(2)); secBreakdown = sc.breakdown; secRates = sc.rates; }
@@ -13204,6 +13554,7 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
         el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', onclick: () => overlay.remove() }, '×'))));
     if (callSc.flagged && !onlyAcc) modal.append(el('div', { class: 'rounded-lg border px-3 py-2 text-[11px] mb-3', style: { borderColor: '#DC2626', background: 'rgba(220,38,38,.08)', color: '#DC2626' } },
       '⚑ Flagged — a line in the ⚑ section is graded No. The call still scores; the flag rides with it.'));
+    if (!onlyAcc) modal.append(el('div', { class: 'mb-4' }, callAuditRail(callAuditStepScores([{ grades, call_type: meta.call_type }], dept))));
     const inp = (key, ph, type) => el('input', {
       type: type || 'text', placeholder: ph, value: meta[key] || '', disabled: ro ? true : null,
       class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full',
@@ -13252,7 +13603,10 @@ function openCallAuditModal(profile, period, dept, onDone, existing, readOnly, k
     if (!onlyAcc) modal.append(el('div', { class: 'mb-1' }, ...callAuditSections(dept, 'call', meta.call_type).map(sec => secBlock(sec, 'call'))));
     if (onlyCall) modal.append(el('label', { class: 'flex items-start gap-2 rounded-lg border px-3 py-2 mb-3 text-xs' + (ro ? '' : ' cursor-pointer'), style: { borderColor: alsoAcc ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card-2)' } },
       el('input', { type: 'checkbox', checked: alsoAcc, disabled: ro ? true : null, style: { width: '15px', height: '15px', accentColor: 'var(--accent)', marginTop: '1px', flexShrink: '0' }, onchange: (e) => { alsoAcc = e.target.checked; render(); } }),
-      el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
+      (typeof scorecardUsesIndicators === 'function' && scorecardUsesIndicators(period))
+        ? el('div', {}, el('div', { class: 'font-bold' }, 'Grade the account too (accuracy, 20% of this audit)'),
+            el('div', { class: 'text-[10px] text-muted-' }, 'No account to check? Leave it unticked \u2014 accuracy is N/A and the call is scored on its own.'))
+        : el('div', {}, el('div', { class: 'font-bold' }, dept === 'loyalty' ? 'Also use this call for Accuracy' : 'This call closed \u2014 also use it for Accuracy'),
         el('div', { class: 'text-[10px] text-muted-' }, 'Grade the account below and this call counts as one of the five accuracy checks too.'))));
     if (!onlyCall || alsoAcc) modal.append(el('div', { class: 'mb-3' }, ...rub.accuracy.map(sec => secBlock(sec, 'accuracy'))));
     modal.append(el('textarea', {

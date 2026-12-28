@@ -14,10 +14,28 @@ function reportingOverview() {
   // change always rebuilds. (Nov 24 sweep.)
   const _fp = typeof _vcFp === 'function' ? (() => { try { return _vcFp('reporting'); } catch (e) { return null; } })() : null;
   const _cdM = reportingOverview._cd;
+  // Also kept by the rows themselves (Dec 28 2026 speed sweep): the fingerprint changes on every toggle on the tab (the
+  // branch table's view, a card's lens), so it rebuilt ~110 ms each click. reportingFilters / reportingScope now hand
+  // back the same rows while nothing changed, so the rows + configs + save counter are a sound key.
+  const _cdK = [scopeA, (state.reportingServiceConfig || []).map(c => c.service_name + ':' + (c.is_hidden ? 1 : 0) + ':' + (c.lifecycle || '') + ':' + (c.category || '')).join('|'), state.reportingCancelConfig, state.reportingSourceConfig, window._riddMutRev || 0, new Date().toDateString()];
   const dataA = (_fp && _cdM && _cdM.fp === _fp && _cdM.rows === scopeA.length && !inCompare) ? _cdM.data
-    : perfT('ov:chartData', () => reportingChartData(scopeA, state.reportingServiceConfig || []));
+    : inCompare ? perfT('ov:chartData', () => reportingChartData(scopeA, state.reportingServiceConfig || []))
+    : refMemo('ov:chartDataA', _cdK, 600000, () => perfT('ov:chartData', () => reportingChartData(scopeA, state.reportingServiceConfig || [])));
   reportingOverview._cd = (_fp && !inCompare) ? { fp: _fp, rows: scopeA.length, data: dataA } : null;
   const dataB = inCompare ? reportingChartData(scopeB, state.reportingServiceConfig || []) : null;
+  // Book cards read the whole active book today, like the branch table's Active ARR (per Isaac, Dec 28 2026: "why
+  // doesnt the active arr by service not add up to active arr shouldnt those be the same?"). The date range narrows
+  // rows to subs first serviced in it, so with a range on, Active ARR by Service read $24.2M (this year's sales) beside
+  // the table's $37.9M. Point-in-time cards (Active ARR by service / office, Subscriptions Active, Receivables,
+  // Sentricon Watch, Tenure · Active) take an undated pass over the same offices; flow cards (cancellations, sources,
+  // agreement mix, one-time, tenure lifetime) keep following the range. Shares the branch table's cache for All Offices.
+  const _ovDated = !!(scope.dateStart || scope.dateEnd);
+  const _ovBookRows = _ovDated ? reportingFilterByOffice(scope.visible, office) : null;
+  const dataBookA = !_ovDated || inCompare ? dataA
+    : _ovBookRows === scope.visible ? refMemo('ov:brBook', [scope.visible, state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(scope.visible, state.reportingServiceConfig))
+    : refMemo('ov:bookA', [scope.visible, office, String(state.reportingOffices || ''), state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(_ovBookRows, state.reportingServiceConfig || []));
+  const _ovBookCard = (id) => ['rarr', 'rarrOffice', 'activesubs', 'aging', 'custDepth'].includes(id) || (id === 'tenure' && state._rtTenureView === 'active');
+  const _ovData = (def) => _ovBookCard(def.id) ? dataBookA : dataA;
   const filterBar = reportingFilterBar(scope);
 
   // ── Stat tiles (single mode) or comparison table (compare mode) ─────
@@ -247,7 +265,7 @@ function reportingOverview() {
       const card = el('div', { class: 'card w-full max-w-md my-8 overflow-hidden flex flex-col', style: { maxHeight: 'calc(100vh - 64px)' } },
         el('div', { class: 'flex items-start justify-between gap-3 p-4 pb-2' },
           el('div', {},
-            el('h2', { class: 'text-base font-bold' }, chartTitle + ' — the other ' + otherLabels.length),
+            el('h2', { class: 'card-h' }, chartTitle + ' — the other ' + otherLabels.length),
             el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } },
               fmtV(otherTotal) + ' combined' + (overall > 0 ? ' · ' + (otherTotal / overall * 100).toFixed(1) + '% of total' : '') + ' · click a category for its accounts')),
           el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', style: { color: 'var(--text-muted)' }, onclick: () => overlay.remove() }, '×')),
@@ -432,27 +450,28 @@ function reportingOverview() {
     style: { border: '0', background: 'transparent', color: 'var(--text-muted)', padding: '0 18px 0 0', appearance: 'auto', maxWidth: '100%' },
     onclick: (e) => e.stopPropagation(),
     onchange: (e) => { state.reportingOverviewMetric = e.target.value; mountApp(); },
-  }, ...COLUMN_CARDS.map(c => el('option', { value: c.key, selected: c.key === pickKey }, c.label + ' · ' + c.value)));
+  }, ...COLUMN_CARDS.map(c => el('option', { value: c.key, selected: c.key === pickKey }, c.label)));
   // Phones only (per Isaac) — desktop keeps the five columns side by side.
   // Anything under 1024px (phones, tablets, a narrow window) — the five
   // columns need ~1230px, so below that the card-dropdown is the layout.
   const phone = (() => { try { return window.matchMedia('(max-width: 1023px)').matches; } catch { return false; } })();
   const columnsBlock = inCompare ? null : phone
+    // The five headline cards over the charts are gone (per Isaac, Dec 23 2026: "get rid of those cards above the circle
+    // graphs" — the branch table's tiles carry the totals). A phone keeps the picker that chooses which column's charts show.
     ? el('div', { class: 'flex flex-col gap-4' },
-        popTile(picked, metricPick),
-        ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null))
+        el('div', { class: 'card px-4 py-2' }, metricPick),
+        ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], _ovData(defById[id]), 'a') : null))
     : el('div', { class: 'overflow-x-auto' },
         el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(5, minmax(235px, 1fr))', minWidth: '1230px', alignItems: 'start' } },
           ...COLUMN_CARDS.map(c => el('div', { class: 'flex flex-col gap-4' },
-            popTile(c),
-            ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null)))));
+            ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], _ovData(defById[id]), 'a') : null)))));
 
   const chartGrid = inCompare
     ? el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } },
         ...chartDefs.flatMap(def => [makeCard(def, dataA, 'a'), makeCard(def, dataB, 'b')]),
       )
     : el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' } },
-        ...chartDefs.filter(def => !usedChartIds.has(def.id)).map(def => makeCard(def, dataA, 'a')),
+        ...chartDefs.filter(def => !usedChartIds.has(def.id)).map(def => makeCard(def, _ovData(def), 'a')),
       );
 
   // ── DAILY PULSE (per Isaac, Sep 2026): what the business did each day —
@@ -470,8 +489,8 @@ function reportingOverview() {
   // series that was clicked, switches without closing.
   const openPulseDayDrill = (dayLabel, longDate, sets, initialKind) => {
     const KINDS = {
-      sold: { label: 'Sold',     unit: 'contract value', col: 'Sold', color: '#16A34A', valOf: (r) => Number(r.subscription_contract_value) || 0, extra: 'Sold by \u00b7 D2D / Office / Tech' },
-      svc:  { label: 'Serviced', unit: 'ARR',            col: 'ARR',  color: '#2F5D62',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Sold by \u00b7 D2D / Office / Tech' },
+      sold: { label: 'Sold',     unit: 'contract value', col: 'Sold', color: '#5F6C5B', valOf: (r) => Number(r.subscription_contract_value) || 0, extra: 'Sold by \u00b7 D2D / Office / Tech' },
+      svc:  { label: 'Serviced', unit: 'ARR',            col: 'ARR',  color: '#5F6C5B',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Sold by \u00b7 D2D / Office / Tech' },
       cxl:  { label: 'Churned',  unit: 'ARR',            col: 'ARR',  color: '#DC2626',       valOf: (r) => Number(r.annual_recurring_value) || 0,      extra: 'Top reason' },
     };
     const totalOf = (k) => (sets[k] || []).reduce((a, r) => a + KINDS[k].valOf(r), 0);
@@ -489,7 +508,7 @@ function reportingOverview() {
     const top = (m) => { let k = null, n = 0; for (const [kk, v] of m) if (v > n) { k = kk; n = v; } return k ? k + ' (' + n + ')' : '—'; };
     // Who sold the accounts (per Isaac): share of accounts by seller type —
     // Sales Rep (D2D) / Office Staff / Technician — as a 3-segment bar + %.
-    const TYPE_COLORS = { 'Sales Rep': '#DF643A', 'Office Staff': '#5F6C5B', 'Technician': '#2F5D62' };
+    const TYPE_COLORS = { 'Sales Rep': '#DF643A', 'Office Staff': '#5F6C5B', 'Technician': '#8E9C8A' };
     const TYPE_SHORT = { 'Sales Rep': 'D2D', 'Office Staff': 'Office', 'Technician': 'Tech' };
     const typeMix = (rows) => {
       const n = rows.length; if (!n) return el('span', { style: { color: 'var(--text-subtle)' } }, '\u2014');
@@ -543,7 +562,7 @@ function reportingOverview() {
       const net = totalOf('svc') - totalOf('cxl');
       const netTile = el('div', { class: 'text-left rounded-lg px-3 py-2 flex-1', style: { minWidth: '140px', border: '1px dashed var(--border-2)' }, title: 'ARR that started service today minus ARR that cancelled today' },
         el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'Net ARR · serviced − churned'),
-        el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: { color: net >= 0 ? '#16A34A' : '#DC2626' } }, (net < 0 ? '−' : '+') + fmt.usd0(Math.abs(net))),
+        el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: { color: net >= 0 ? '#5F6C5B' : '#DC2626' } }, (net < 0 ? '−' : '+') + fmt.usd0(Math.abs(net))),
         el('div', { class: 'text-[10px] text-muted-' }, 'for the day'));
       // Churn view (per Isaac): WHERE the churn came from — reason, lead
       // source and service — plus the accounts themselves, right here.
@@ -621,7 +640,7 @@ function reportingOverview() {
     // bucket by MONTH (a custom range under ~3 months stays daily).
     // Window follows the Time range at the top of Reporting (per Isaac,
     // Sep 30 — the Pulse's own dropdown is gone).
-    const _preset = state.reportingDateRange || 'all';
+    const _preset = (typeof reportingRangePreset === 'function' ? reportingRangePreset() : (state.reportingDateRange || 'all'));
     const spanRaw = ({ today: 'today', yesterday: 'yesterday', last_7: 7, last_30: 30, last_90: 90, ytd: 'thisyear', last_year: 'lastyear' })[_preset] || 'custom';
     const single = spanRaw === 'today' || spanRaw === 'yesterday';
     const rows = reportingFilterByOffice(scope.visible, office);
@@ -690,7 +709,7 @@ function reportingOverview() {
     const cvsWrap = el('div', { style: { position: 'relative', height: '260px', width: '100%' } }, el('canvas', { id }));
     const isDark = state.theme === 'dark';
     // Sold is a positive number, so it reads green (per Isaac); serviced is the deep teal so the two don't blur.
-    const C = { sold: '#16A34A', svc: '#2F5D62', cxl: '#DC2626' };
+    const C = { sold: '#5F6C5B', svc: '#8E9C8A', cxl: '#DC2626' };
     setTimeout(() => {
       if (typeof Chart === 'undefined') return;
       const cvsEl = document.getElementById(id); if (!cvsEl) return;
@@ -724,7 +743,7 @@ function reportingOverview() {
           // the two lines is shaded green where Sold leads, red where it trails.
           // (Dataset order stays sold / serviced / churned for the click drill.)
           { type: 'line', label: 'Sold', data: sold, borderColor: C.sold, backgroundColor: C.sold, borderWidth: 2.5, tension: 0.3, pointRadius: 2, order: 1,
-            fill: { target: 2, above: 'rgba(22,163,74,.10)', below: 'rgba(220,38,38,.12)' } },
+            fill: { target: 2, above: 'rgba(95,108,91,.10)', below: 'rgba(220,38,38,.12)' } },
           { type: 'bar', label: unitSubs ? 'Serviced' : 'Serviced (new ARR)', data: serviced, backgroundColor: C.svc, borderWidth: 0, order: 3 },
           { type: 'line', label: unitSubs ? 'Churned' : 'Churned (ARR)', data: churned, borderColor: C.cxl, backgroundColor: C.cxl, borderWidth: 2.5, tension: 0.3, pointRadius: 2, order: 2, fill: false },
           // Net book change (per Isaac, Nov 24): serviced − churned for each bar — above zero the book grew that
@@ -857,6 +876,42 @@ function reportingOverview() {
           el('span', { class: 'tabular-nums', style: { color, fontSize: '11px', fontWeight: 700, marginLeft: '6px' } }, w.book > 0 ? sign + pct(Math.abs(net), w.book) : '\u2014'));
       };
       const lab = (t, color) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color, alignSelf: 'center' } }, t);
+      // Phones (per Isaac, Dec 12 2026: "on mobile daily pulse we need to fix those numbers above the graph"): the four
+      // columns did not fit, so the minus sign and the dollars broke onto two lines. Three equal boxes instead, each
+      // one window: its label, the net with its sign on one line (thousands as K), and the % of the book under it.
+      // Same numbers, same click for the accounts.
+      let _gPhone = false; try { _gPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _gPhone = false; }
+      if (_gPhone) {
+        // Phones (per Isaac, Dec 12 2026, from the "Daily Pulse on a phone" mockups: "do option b"): one number first,
+        // the book today, with what moved it over the window picked (7 days, 30 days, 12 months): the book at the
+        // start, plus new serviced, minus churned. Those are the same figures the three boxes showed. The book today is
+        // read the same way as the starting book (serviced, recurring, not cancelled, as of today); when it differs
+        // from start + new − churned the difference is shown as its own line, never folded into another, so the lines
+        // always add up to the headline. New serviced and Churned open their accounts.
+        const short = (v) => unitSubs ? fmt.int(v) : (Math.abs(v) >= 1e6 ? '$' + (Math.round(v / 1e4) / 100).toFixed(2) + 'M' : Math.abs(v) >= 1e4 ? '$' + Math.round(v / 1e3) + 'K' : fmt.usd0(v));
+        const wi = [0, 1, 2].includes(Number(state._pulseWin)) && state._pulseWin != null ? Number(state._pulseWin) : 1, w = wins[wi];
+        const bookNow = measure(end, end).book, net = w.addV - w.cxlV, other = bookNow - (w.book + net), color = net < 0 ? C.cxl : C.sold, sign = net < 0 ? '−' : '+';
+        const mx = Math.max(1, w.book, bookNow);
+        const open = (kind) => () => openPulseDayDrill('Last ' + w.label, 'Last ' + w.label + ' · ' + w.start + ' → ' + end, { sold: [], svc: w.add, cxl: w.cxl }, kind);
+        const line = (label, val, o) => { o = o || {}; return el(o.go ? 'button' : 'div', Object.assign({ 'data-pulse-line': o.id || label, title: o.tip || '', style: { display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 0', borderTop: (o.bold ? '2px solid var(--text)' : '1px solid var(--border)'), background: 'none', textAlign: 'left', cursor: o.go ? 'pointer' : 'default' } }, o.go ? { type: 'button', onclick: o.go } : {}),
+          el('span', { style: { width: '112px', flexShrink: '0', fontSize: '12px', fontWeight: o.bold ? '800' : '600', color: o.bold ? 'var(--text)' : 'var(--text-muted)', textDecoration: o.go ? 'underline' : 'none', textDecorationColor: 'var(--border-2)', textUnderlineOffset: '3px' } }, label),
+          el('div', { style: { flex: '1 1 0', minWidth: '0', height: '8px', borderRadius: '3px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, Math.round(Math.abs(o.v) / mx * 100))) + '%', height: '100%', background: o.color || 'var(--text-muted)' } })),
+          el('span', { class: 'tabular-nums', style: { width: '78px', flexShrink: '0', textAlign: 'right', fontSize: '13px', fontWeight: o.bold ? '800' : '700', color: o.color && !o.bold ? o.color : 'var(--text)' } }, val)); };
+        return el('div', { 'data-pulse-net': 'phone', 'data-pulse-win': String(wi), style: { width: '100%', flex: '1 1 100%', minWidth: '0' } },
+          // Just the figure and its unit (per Isaac, Dec 14 2026: "get rid of the descriptions next to the 38.41m ... Get rid
+          // of the book today description too and then just add an ARR to the right of the M"). The net change and the
+          // "net in the last …" line were here; the lines below still show the start, what came in, what left and today.
+          el('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' } },
+            el('span', { class: 'font-display tabular-nums', 'data-pulse-book': '1', style: { fontSize: '36px', lineHeight: '1.1' } }, short(bookNow)),
+            el('span', { class: 'font-display', 'data-pulse-unit': '1', style: { fontSize: '18px', lineHeight: '1.1', color: 'var(--text-muted)' } }, unitSubs ? 'SUBS' : 'ARR')),
+          el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px', marginBottom: '6px' } }, ...wins.map((x, k) => el('button', { type: 'button', 'data-pulse-pick': String(k), 'aria-pressed': k === wi ? 'true' : 'false',
+            style: { minHeight: '34px', borderRadius: 'var(--r-ctl)', fontSize: '12px', fontWeight: '700', border: '1px solid ' + (k === wi ? 'var(--text)' : 'var(--border)'), background: k === wi ? 'var(--text)' : 'var(--card)', color: k === wi ? 'var(--bg, #fff)' : 'var(--text)' }, onclick: () => { state._pulseWin = k; mountApp(); } }, x.label))),
+          line('Book on ' + w.start.slice(5).replace('-', '/'), short(w.book), { id: 'start', v: w.book }),
+          line('+ New serviced', '+' + short(w.addV), { id: 'new', v: w.addV, color: C.sold, go: open('svc') }),
+          line('− Churned', '−' + short(w.cxlV), { id: 'churn', v: w.cxlV, color: C.cxl, go: open('cxl') }),
+          Math.abs(other) >= (unitSubs ? 0.5 : 0.5) ? line('Other changes', (other < 0 ? '−' : '+') + short(Math.abs(other)), { id: 'other', v: other, tip: 'The book today less (starting book + new serviced − churned): accounts that moved for another reason, such as renewals, a changed annual value, or a cancel that is not counted as churn.' }) : null,
+          line(unitSubs ? 'Active today' : 'Book today', short(bookNow), { id: 'now', v: bookNow, bold: true, color: 'var(--text)' }));
+      }
       return el('div', { style: { display: 'grid', gridTemplateColumns: 'auto repeat(3, minmax(96px, auto))', columnGap: '14px', rowGap: '2px', alignItems: 'baseline' } },
         el('div', {}), ...wins.map(w => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)', textAlign: 'right' } }, w.label)),
         lab('Net growth', 'var(--text-subtle)'), ...wins.map(netCell));
@@ -864,7 +919,7 @@ function reportingOverview() {
     return el('div', { class: 'card p-4' },
       el('div', { class: 'flex items-center justify-between gap-3 flex-wrap mb-2' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold', title: (single ? 'By office: contract value SOLD (green) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar for the day.' : 'Each day: contract value SOLD (green bars) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar or point for the accounts.') }, 'Daily Pulse' + (monthly ? ' · by month' : '') + (office !== 'all' ? ' · ' + officeLabel(office) : ''), pulseInfo)),
+          el('div', { class: 'text-sm font-bold', title: (single ? 'By office: contract value SOLD (green) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar for the day.' : 'Each day: contract value SOLD (green bars) · ARR of accounts that received their first service (teal) · ARR that CHURNED (red). Click a bar or point for the accounts.') }, 'Daily Pulse' + (monthly ? ' · by month' : '') + (office !== 'all' ? ' · ' + officeLabel(office) : ''), pulseInfo)),
         el('div', { class: 'flex items-center gap-4 flex-wrap' },
           growthGrid,
           unitToggle)),
@@ -877,33 +932,49 @@ function reportingOverview() {
   // sales by who sold them — Office Staff, Technicians, Sales Reps (D2D). Always all branches — the
   // office filter doesn't narrow it. Best three in a column read green, worst three red. Click a header to sort.
   const branchScorecard = perfT('ov:branches', () => {
-    const sl = ((dataA.slices && dataA.slices.rarrOffice) || []);
+    // Follows the tab's date range (per Isaac, Dec 23 2026: "all metrics should follow that date range drop down"), with the
+    // book rows (Active ARR, share, customers, accounts, ACV) always the WHOLE active book today — his pick: "Whole book
+    // today". The date filter narrows rows to subs first serviced in the range, so the book reads an unfiltered pass.
+    const _dated = !!(scope.dateStart || scope.dateEnd);
+    const dataBook = !_dated ? dataA : refMemo('ov:brBook', [scope.visible, state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(scope.visible, state.reportingServiceConfig));
+    const sl = ((dataBook.slices && dataBook.slices.rarrOffice) || []);
     if (office !== 'all' || inCompare || sl.length < 2) return null;
     const { isRealCancel } = reportingFilters();
     const _recMapB = typeof reportingServiceRecurringMap === 'function' ? reportingServiceRecurringMap() : new Map();
     const isRec = (r) => reportingRecurringMode() === 'arv' ? (Number(r.annual_recurring_value) || 0) > 0 : !!_recMapB.get(r.subscription);
     const isRen = (r) => typeof reportingSourceClass === 'function' && reportingSourceClass(reportingSourceOf(r)) === 'renewal';
     const now = new Date(), isoD = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const end = isoD(now), st = (() => { const d = new Date(now); d.setDate(d.getDate() - 365); return isoD(d); })();
-    const B = new Map(); const get = (k) => B.get(k) || B.set(k, { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0 }).get(k);
-    const yr = String(now.getFullYear());
+    // The period: the range picked (All time = from the first sale). "Book at the start" is the day before it begins.
+    const end = scope.dateEnd && scope.dateEnd < isoD(now) ? scope.dateEnd : isoD(now);
+    const st = scope.dateStart ? (() => { const d = new Date(scope.dateStart + 'T12:00'); d.setDate(d.getDate() - 1); return isoD(d); })() : '0000-00-00';
+    const _p0 = scope.dateStart || '0000-00-00';
+    // The office numbers are kept between renders while the data, range and rules are unchanged (Dec 28 2026 speed
+    // sweep: the Book / Growth / Economics switch and every other click on the tab rebuilt them, ~400 ms each time).
+    // Each render gets its own copies, so sorting the table never touches the kept ones.
+    const _canQb = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) || (typeof devSampleData === 'function' && devSampleData());
+    if (_canQb && typeof putisMonthly === 'function' && !putisMonthly() && typeof reportingLoadLedger === 'function' && !state._ledgerLoading) { try { reportingLoadLedger(); } catch (e) { /* P&L feed not reachable */ } }
+    const _brDeps = [scope.visible, dataBook, st, end, _p0, scope.datePreset, _canQb, typeof putisMonthly === 'function' ? putisMonthly() : null, typeof putisUnitMonthly === 'function' ? putisUnitMonthly() : null,
+      state.reportingCancelConfig, state.reportingSourceConfig, state.reportingServiceConfig, typeof _retenMemoKey === 'function' ? _retenMemoKey() : '', window._riddMutRev || 0, new Date().toDateString()];
+    const _brK = refMemo('ov:brRows', _brDeps, 300000, () => {
+    const B = new Map(); const get = (k) => B.get(k) || B.set(k, { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0, bookN: 0, cxlBookN: 0 }).get(k);
     for (const r of (scope.visible || [])) {
       const k = r.office_name || 'Unspecified', arr = Number(r.annual_recurring_value) || 0;
       const done = String(r.initial_status || '').toLowerCase() === 'completed' || !!r.initial_serviced_date;
       const sv = done ? String(r.initial_serviced_date || r.initial_service || r.sold_date || '').slice(0, 10) : '', cd = String(r.subscription_date_canceled || '').slice(0, 10);
       const inBook = arr > 0 && sv && sv <= st && (!cd || cd > st);
       const g = get(k);
-      if (inBook) g.book += arr;
+      if (inBook) { g.book += arr; if (isRec(r)) g.bookN++; }
       // New sales this year by who sold them (per Isaac, Nov 24 — the mix across rep types): sold this year, renewals
       // out, initial pending or serviced — the same "new sale" rule the Marketing tab and the leaderboard use.
-      if (String(r.sold_date || '').slice(0, 4) === yr && !isRen(r) && (done || String(r.initial_status || '').trim().toLowerCase() === 'pending')) {
+      const _sd = String(r.sold_date || '').slice(0, 10);
+      if (_sd >= _p0 && _sd <= end && !isRen(r) && (done || String(r.initial_status || '').trim().toLowerCase() === 'pending')) {
         const t = String(r.sold_by_type || '').trim();
         if (t === 'Office Staff') g.office++; else if (t === 'Technician') g.tech++; else if (t === 'Sales Rep') g.d2d++;
       }
       if (sv && sv > st && sv <= end && !isRen(r) && isRec(r)) g.add += arr;
-      if (cd && cd > st && cd <= end && isRealCancel(r)) { g.cxlAll += arr; if (inBook) g.cxlBook += arr; }
+      if (cd && cd > st && cd <= end && isRealCancel(r)) { g.cxlAll += arr; if (inBook) { g.cxlBook += arr; g.cxlBookN++; } }
     }
-    const custBy = new Map(((dataA.slices && dataA.slices.custOffice) || []).map(x => [x.label, x.value]));
+    const custBy = new Map(((dataBook.slices && dataBook.slices.custOffice) || []).map(x => [x.label, x.value]));
     // Churn is the Retention tab's own number for that office (per Isaac, Nov 24 — "do they line up?"): trailing-12-month
     // attrition = counted cancels in the last 365 days ÷ the subscriptions on the books a year ago, through the same
     // scope steps and retention book (retenScopeSteps → semRetentionBook → trailing12_attrition). Pick the office on the
@@ -915,47 +986,155 @@ function reportingOverview() {
       return refMemo('ov:brRet:' + label, [ground, typeof _retenMemoKey === 'function' ? _retenMemoKey() : '', window._riddMutRev || 0, new Date().toDateString()], 300000, () => { const t = retenTrailing12(semRetentionBook(retenScopeSteps(ground).out)); return t && t.boy >= 50 ? t.rate : null; });
     } catch (e) { return null; } };
     const tot = sl.reduce((a, x) => a + x.value, 0);
-    const rows = sl.filter(x => x.value > 0).map(x => { const g = B.get(x.label) || { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0 };
-      return { label: x.label, arr: x.value, share: tot ? x.value / tot : null, cust: custBy.get(x.label) || null, add: g.add, churn: retOf(x.label), net: g.add - g.cxlAll,
-        growth: g.book > 0 ? (g.add - g.cxlAll) / g.book : null, office: g.office, tech: g.tech, d2d: g.d2d }; });
+    // Attrition for the range: Last 12 months keeps the Retention tab's own Trailing 12 number; any other range = counted
+    // cancels in the range among the recurring subs on the books when it began ÷ those subs (50+ subs, as Retention needs).
+    const _t12 = scope.datePreset === 'last_12_months';
+    const attrOf = (label, g) => _t12 ? retOf(label) : (g.bookN >= 50 ? g.cxlBookN / g.bookN : null);
+    const rows = sl.filter(x => x.value > 0).map(x => { const g = B.get(x.label) || { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0, bookN: 0, cxlBookN: 0 };
+      return { label: x.label, arr: x.value, share: tot ? x.value / tot : null, cust: custBy.get(x.label) || null, add: g.add, churn: attrOf(x.label, g), net: g.add - g.cxlAll,
+        growth: g.book > 0 ? (g.add - g.cxlAll) / g.book : null, office: g.office, tech: g.tech, d2d: g.d2d, book: g.book }; });
+    // The total line that closes the table (per Isaac, Dec 14 2026: "can you add a total column on this Active ARR table").
+    // Dollars and counts are the branches added up; Book growth is the summed net ÷ the summed book of 12 months ago.
+    // Attrition is left blank: a rate does not add up, and the company-wide one is on the Retention tab.
+    const _sumK = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0), _bookT = _sumK('book');
+    const TOT = { arr: _sumK('arr'), share: tot ? _sumK('arr') / tot : null, cust: rows.some(r => r.cust != null) ? _sumK('cust') : null, add: _sumK('add'), churn: null, net: _sumK('net'), growth: _bookT > 0 ? _sumK('net') / _bookT : null, office: _sumK('office'), tech: _sumK('tech'), d2d: _sumK('d2d') };
     const usd = (v) => v == null ? '—' : fmt.usd0(v), pc = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
+    // Unit economics view (per Isaac, Dec 23 2026: "i like the unit economics table a lot ... add whatever metrics we dont have
+    // there on the overview tab and then you can get rid of it on the P&L tab", and the same for the Recurring Book). The P&L
+    // cards' own math (putisMetrics), over the trailing twelve CLOSED months; accounts and ACV are today's serviced book, the
+    // same rows as Active ARR. QuickBooks columns (revenue, EBITDA, CAC, marketing, LTV, payback) only for roles that see the
+    // P&L tab (admins).
+    const brView = 'unit';   // every metric in one table, offices across (per Isaac, Dec 23 2026: "swap the offices to the column headers instead ... so it all fits")
+    if (brView === 'unit') {
+      const acctBy = new Map(); { const D = dataBook.drill && dataBook.drill.rarrOffice; for (const r of ((D && D.source) || [])) { const k = D.key(r); acctBy.set(k, (acctBy.get(k) || 0) + 1); } }
+      const M = _canQb && typeof putisMonthly === 'function' ? putisMonthly() : null;
+      const U = typeof putisUnitMonthly === 'function' ? putisUnitMonthly() : null;
+      // Months the range touches (All time = every month with FieldRoutes data). Open month included for FieldRoutes counts;
+      // QuickBooks months not booked yet add nothing.
+      const ks = (() => { const m0 = scope.dateStart ? scope.dateStart.slice(0, 7) : (Object.keys((U && U.months) || {}).sort()[0] || end.slice(0, 7)), m1 = end.slice(0, 7), out = [];
+        let [y, m] = m0.split('-').map(Number); for (let i = 0; i < 600; i++) { const k = y + '-' + String(m).padStart(2, '0'); if (k > m1) break; out.push(k); if (++m > 12) { m = 1; y++; } } return out; })();
+      const ksM = M ? ks.filter(k => M[k]) : [];
+      const met = (brs) => U ? putisMetrics(M || {}, U, ks, brs) : null;   // FieldRoutes counts over all 12 months; QuickBooks months not booked add nothing
+      const brOf = (label) => typeof putisBranchOf === 'function' ? putisBranchOf(String(label || '').toLowerCase()) : label;
+      for (const r of rows) {
+        const m = met([brOf(r.label)]), acc = acctBy.get(r.label) || 0, n = ksM.length || 1;
+        Object.assign(r, { accts: acc, acv: acc ? r.arr / acc : null, newSubs: m ? m.newSubs : null, renewals: m ? m.renewals : null, expArr: m ? m.expArr : null, lostArr: m ? m.lostArr : null,
+          revPA: M && acc && m ? m.revenue / n / acc : null, ebitdaPA: M && acc && m ? m.ebitda / n / acc : null,
+          cac: M ? m && m.cac : null, mktgPerNew: M ? m && m.mktgPerNew : null, ltv: M ? m && m.ltv : null, ltvCac: M ? m && m.ltvCac : null, paybackMo: M ? m && m.paybackMo : null });
+      }
+      // Total = the company, as the P&L's RIDD column: every office plus Corporate costs.
+      const all = typeof PUTIS_BRANCHES !== 'undefined' ? [...PUTIS_BRANCHES, 'Corporate'] : [], mT = met(all), aT = rows.reduce((a, r) => a + (r.accts || 0), 0), nT = ksM.length || 1;
+      Object.assign(TOT, { accts: aT, acv: aT ? TOT.arr / aT : null, newSubs: mT ? mT.newSubs : null, renewals: mT ? mT.renewals : null, expArr: mT ? mT.expArr : null, lostArr: mT ? mT.lostArr : null,
+        revPA: M && aT && mT ? mT.revenue / nT / aT : null, ebitdaPA: M && aT && mT ? mT.ebitda / nT / aT : null,
+        cac: M ? mT && mT.cac : null, mktgPerNew: M ? mT && mT.mktgPerNew : null, ltv: M ? mT && mT.ltv : null, ltvCac: M ? mT && mT.ltvCac : null, paybackMo: M ? mT && mT.paybackMo : null });
+    }
+    return { rows, TOT };
+    });
+    const rows = _brK.rows.map(r => Object.assign({}, r)), TOT = Object.assign({}, _brK.TOT);
+    const usd = (v) => v == null ? '—' : fmt.usd0(v), pc = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
+    const sgn = (v) => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), int0 = (v) => v == null ? '—' : fmt.int(v);
+    const RL = scope.dateLabel || 'All time', ttmTip = ' ' + RL + ' (the months it touches).';
+    const COLS_U = [
+      { k: 'accts', t: 'Active accounts', f: int0, up: true, tip: 'Serviced, active recurring subscriptions today: the rows behind Active ARR' },
+      { k: 'acv', t: 'ACV', f: usd, up: true, tip: 'Active ARR \u00f7 active accounts' },
+      { k: 'newSubs', t: 'New accounts \u00b7 12 mo', f: int0, up: true, tip: 'Recurring subscriptions sold (renewals of existing customers not included).' + ttmTip },
+      { k: 'renewals', t: 'Renewals \u00b7 12 mo', f: int0, up: true, tip: 'Existing customers re-signed onto a new plan: not new accounts.' + ttmTip },
+      { k: 'expArr', t: 'Renewal ARR \u0394 \u00b7 12 mo', f: sgn, up: true, tip: 'New plan ARR minus the ARR of the plan it replaced.' + ttmTip },
+      { k: 'lostArr', t: 'Churned ARR \u00b7 12 mo', f: usd, up: false, tip: 'ARR lost to counted cancels (excluded reasons and 3-day ROR out).' + ttmTip },
+      ...(_canQb ? [
+        { k: 'revPA', t: 'Revenue \u00f7 account', f: usd, up: true, tip: 'QuickBooks revenue per month \u00f7 active accounts.' + ttmTip },
+        { k: 'ebitdaPA', t: 'EBITDA \u00f7 account', f: sgn, up: true, tip: 'QuickBooks EBITDA per month \u00f7 active accounts. Total includes Corporate costs.' + ttmTip },
+        { k: 'cac', t: 'CAC', f: usd, up: false, tip: 'Selling cost (commissions + marketing + incentives) \u00f7 new accounts.' + ttmTip },
+        { k: 'mktgPerNew', t: 'Marketing \u00f7 new', f: usd, up: false, tip: 'Advertising & marketing \u00f7 new accounts.' + ttmTip },
+        { k: 'ltv', t: 'LTV', f: usd, up: true, tip: 'ACV \u00d7 gross margin \u00f7 annualised churn: lifetime gross profit of one account (the P&L\u2019s churn: average monthly cancels \u00f7 active).' + ttmTip },
+        { k: 'ltvCac', t: 'LTV \u00f7 CAC', f: (v) => v == null || !isFinite(v) ? '—' : v.toFixed(2) + 'x', up: true, tip: 'LTV \u00f7 CAC.' + ttmTip },
+        { k: 'paybackMo', t: 'CAC payback', f: (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1) + ' mo', up: false, tip: 'Months of gross profit to earn back CAC.' + ttmTip }] : [])];
     const COLS = [
       { k: 'arr', t: 'Active ARR', f: usd, up: true }, { k: 'share', t: 'Share', f: pc, up: null }, { k: 'cust', t: 'Customers', f: (v) => v == null ? '—' : fmt.int(v), up: true },
-      { k: 'add', t: 'New ARR · 12 mo', f: usd, up: true, tip: 'Recurring ARR first serviced in the last 12 months (renewals out)' },
-      { k: 'churn', t: 'Attrition \u00b7 12 mo', f: pc, up: false, tip: 'The Retention tab\u2019s Trailing 12 months for that office: counted cancels in the last 365 days \u00f7 subscriptions on the books a year ago' },
-      { k: 'net', t: 'Net · 12 mo', f: (v) => v == null ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), up: true, tip: 'New ARR minus every counted cancel in the last 12 months' },
+      { k: 'add', t: 'New ARR · 12 mo', f: usd, up: true, tip: 'Recurring ARR first serviced in the range (renewals out) \u00b7 ' + RL },
+      { k: 'churn', t: 'Attrition \u00b7 12 mo', f: pc, up: false, tip: (scope.datePreset === 'last_12_months' ? 'The Retention tab\u2019s Trailing 12 months for that office: counted cancels in the last 365 days \u00f7 subscriptions on the books a year ago' : 'Counted cancels in the range among the recurring subscriptions on the books when it began \u00f7 those subscriptions (offices with 50+)') + ' \u00b7 ' + RL },
+      { k: 'net', t: 'Net · 12 mo', f: (v) => v == null ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), up: true, tip: 'New ARR minus every counted cancel in the range \u00b7 ' + RL },
       { k: 'growth', t: 'Book growth', f: pc, up: true, tip: 'Net ÷ the book 12 months ago' },
       { k: 'office', t: 'Office sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Office Staff (initial pending or serviced, renewals out)' },
       { k: 'tech', t: 'Tech sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Technicians' },
       { k: 'd2d', t: 'D2D sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Sales Reps (door to door)' }];
+    { const iC = COLS.findIndex(c => c.k === 'cust'); COLS.splice(iC + 1, 0, ...COLS_U.slice(0, 2)); const iG = COLS.findIndex(c => c.k === 'growth'); COLS.splice(iG + 1, 0, ...COLS_U.slice(2)); }
     // Column order (per Isaac, Nov 24): the owner admin drags a header onto another to move it; the order is saved for
     // everyone (admin rule brScoreCols). New columns added later fall in at the end.
-    const _ord = ((typeof _adminRules === 'function' && _adminRules()) || {}).brScoreCols;
+    const _ordKey = 'brScoreCols', _ord = ((typeof _adminRules === 'function' && _adminRules()) || {})[_ordKey];
     if (Array.isArray(_ord) && _ord.length) COLS.sort((a, b) => { const i = _ord.indexOf(a.k), j = _ord.indexOf(b.k); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
     const canOrder = typeof isOwnerUser === 'function' && isOwnerUser() && typeof _setAdminRule === 'function';
-    const moveCol = (from, to) => { if (!from || from === to) return; const ks = COLS.map(c => c.k); const i = ks.indexOf(from), j = ks.indexOf(to); if (i < 0 || j < 0) return; ks.splice(j, 0, ks.splice(i, 1)[0]); _setAdminRule('brScoreCols', ks); mountApp(); };
+    const moveCol = (from, to) => { if (!from || from === to) return; const ks = COLS.map(c => c.k); const i = ks.indexOf(from), j = ks.indexOf(to); if (i < 0 || j < 0) return; ks.splice(j, 0, ks.splice(i, 1)[0]); _setAdminRule(_ordKey, ks); mountApp(); };
     const S = state._brSort || { k: 'arr', dir: -1 };
     rows.sort((a, b) => ((a[S.k] == null ? -Infinity : a[S.k]) - (b[S.k] == null ? -Infinity : b[S.k])) * S.dir);
     const tone = {}; for (const c of COLS) { if (c.up == null) continue; const v = rows.map(r => r[c.k]).filter(x => x != null && isFinite(x)).sort((a, b) => a - b); if (v.length < 6) continue; tone[c.k] = { lo: v[2], hi: v[v.length - 3] }; }
-    const colorOf = (c, v) => { const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#15803D' : bad ? '#B91C1C' : undefined; };
+    const TONED = new Set(['churn', 'net', 'growth']);   // only Attrition, Net and Book growth are coloured (per Isaac, Dec 21 2026); the rest read black
+    const colorOf = (c, v) => { if (!TONED.has(c.k)) return undefined; const t = tone[c.k]; if (!t || v == null || !isFinite(v)) return undefined; const good = c.up ? v >= t.hi : v <= t.lo, bad = c.up ? v <= t.lo : v >= t.hi; return good ? '#5F6C5B' : bad ? '#DC2626' : undefined; };
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     // Each branch's bar colour, as a swatch beside its name (per Isaac, Nov 24 — it replaces the legend under the bar).
-    const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#2F5D62', '#D9480F', '#4D574A', '#B45309', '#6B7280'];
-    const _brColor = new Map(sl.filter(x => x.value > 0).map((x, i) => [x.label, _brPal[i % _brPal.length]]));
-    const th = (c) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap text-left cursor-pointer', title: (c.tip ? c.tip + ' · ' : '') + 'click to sort' + (canOrder ? ' \u00b7 drag onto another column to move it' : ''), style: { color: S.k === c.k ? 'var(--accent)' : 'var(--text-muted)', background: 'var(--card-2)' },
+    const _brPal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
+    const _brColor = new Map(sl.filter(x => x.value > 0).map((x, i) => [x.label, (typeof officeColorOf === 'function' && officeColorOf(x.label)) || _brPal[i % _brPal.length]]));   // the office's CRM colour, as on Indicators (per Isaac, Dec 15 2026)
+    // Offices across, metrics down (per Isaac, Dec 23 2026), so every metric fits. Click a metric to sort the offices by it
+    // (again to flip); the owner admin drags a metric onto another to move it (saved for everyone, admin rule brScoreCols).
+    const thO = (r) => el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', borderLeft: '1px solid var(--border)', whiteSpace: 'normal', lineHeight: '1.2' } },
+      el('span', { class: 'inline-flex items-center gap-1.5' }, el('span', { style: { width: '8px', height: '8px', borderRadius: '2px', background: _brColor.get(r.label) || 'var(--border-2)', display: 'inline-block', flexShrink: '0' } }), nm(r.label)));
+    const lab = (c) => el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap cursor-pointer', title: (c.tip ? c.tip + ' · ' : '') + 'click to sort the offices' + (canOrder ? ' \u00b7 drag onto another row to move it' : ''), style: { position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)', boxShadow: '1px 0 0 var(--border)', color: S.k === c.k ? 'var(--accent)' : 'var(--text)' },
       ...(canOrder ? { draggable: 'true',
         ondragstart: (e) => { state._brDrag = c.k; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.k); } catch (err) { /* older browsers */ } },
-        ondragover: (e) => { if (state._brDrag && state._brDrag !== c.k) { e.preventDefault(); e.currentTarget.style.boxShadow = 'inset 3px 0 0 var(--accent)'; } },
-        ondragleave: (e) => { e.currentTarget.style.boxShadow = ''; },
+        ondragover: (e) => { if (state._brDrag && state._brDrag !== c.k) { e.preventDefault(); e.currentTarget.style.boxShadow = 'inset 0 3px 0 var(--accent)'; } },
+        ondragleave: (e) => { e.currentTarget.style.boxShadow = '1px 0 0 var(--border)'; },
         ondrop: (e) => { e.preventDefault(); const from = state._brDrag; state._brDrag = null; moveCol(from, c.k); },
         ondragend: () => { state._brDrag = null; } } : {}),
-      onclick: () => { state._brSort = { k: c.k, dir: S.k === c.k ? -S.dir : (c.up === false ? 1 : -1) }; mountApp(); } }, c.t + (S.k === c.k ? (S.dir < 0 ? ' ↓' : ' ↑') : ''));
-    return el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)', marginTop: '12px' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Branch'), ...COLS.map(th))),
-      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-        el('td', { class: 'px-3 py-1.5 font-semibold whitespace-nowrap' }, el('span', { class: 'inline-flex items-center gap-2' },
-          el('span', { style: { width: '10px', height: '10px', borderRadius: '2px', background: _brColor.get(r.label) || 'var(--border-2)', display: 'inline-block', flexShrink: '0' } }), nm(r.label))),
-        ...COLS.map(c => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap', style: { color: colorOf(c, r[c.k]), fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, c.f(r[c.k]))))))));
+      onclick: () => { state._brSort = { k: c.k, dir: S.k === c.k ? -S.dir : (c.up === false ? 1 : -1) }; mountApp(); } }, c.t + (S.k === c.k ? (S.dir < 0 ? ' \u2193' : ' \u2191') : ''));
+    // Cleaner layout (per Isaac, Dec 23 2026: "theres just a ton of info there and i want to make it look a bit cleaner" →
+    // the mock-up he OK'd: "go ahead and build it"). Company totals become six tiles; the table shows one view at a time —
+    // Book · Growth · Economics · Sales — with the period said once in the view's subtitle, not on every row. The last view
+    // picked is remembered on this device. Colour stays on Attrition, Net ARR and Book growth; Active ARR gets a thin bar.
+    const VIEWS = [
+      // Sales folded into Book (per Isaac, Dec 23 2026: "get rid of the sales tab and just put it under book").
+      ['book', 'Book', ['arr', 'share', 'cust', 'accts', 'acv', 'office', 'tech', 'd2d'], 'today \u00b7 serviced, active subscriptions \u00b7 sales: ' + RL],
+      ['growth', 'Growth', ['add', 'churn', 'net', 'growth'], RL],
+      ['econ', 'Economics', ['newSubs', 'renewals', 'expArr', 'lostArr', 'revPA', 'ebitdaPA', 'cac', 'mktgPerNew', 'ltv', 'ltvCac', 'paybackMo'], RL + (_canQb ? '' : ' \u00b7 cost rows are admin-only')],
+    ];
+    const _vKey = 'ridd_br_view_v1';
+    let vSel = state._brView2 || (() => { try { return localStorage.getItem(_vKey) || ''; } catch (e) { return ''; } })();
+    if (!VIEWS.some(v => v[0] === vSel)) vSel = 'book';
+    const V = VIEWS.find(v => v[0] === vSel);
+    const LBL = { office: 'Office sales', tech: 'Tech sales', d2d: 'D2D sales', arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'ACV', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
+      newSubs: 'New accounts', renewals: 'Renewals', expArr: 'Renewal ARR \u0394', lostArr: 'Churned ARR' };
+    const VC = COLS.filter(c => V[2].includes(c.k)).map(c => Object.assign({}, c, { t: LBL[c.k] || c.t }));
+    const _arrMax = Math.max(1, ...rows.map(r => Number(r.arr) || 0));
+    const vSeg = el('div', { class: 'inline-flex border overflow-hidden', 'data-br-view': '1', style: { borderColor: 'var(--border-2)' } },
+      ...VIEWS.map(([k, l, , d]) => el('button', { type: 'button', title: l + ' \u00b7 ' + d, class: 'px-3 py-1 text-[11px] font-bold whitespace-nowrap', style: k === vSel ? { background: 'var(--text)', color: 'var(--card)' } : { color: 'var(--text-muted)' },
+        onclick: () => { state._brView2 = k; try { localStorage.setItem(_vKey, k); } catch (e) { /* this session only */ } mountApp(); } }, l)));
+    const tile = (label, big, sub2, color) => el('div', { class: 'border px-3 py-2', style: { borderColor: 'var(--border)', minWidth: '0' } },
+      el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
+      el('div', { class: 'text-lg font-black tabular-nums', style: { color: color || 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, big),
+      el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, sub2));
+    const _m = (v) => v == null || !isFinite(v) ? '\u2014' : Math.abs(v) >= 1e6 ? (v < 0 ? '\u2212' : '') + '$' + (Math.abs(v) / 1e6).toFixed(1) + 'M' : (v < 0 ? '\u2212' : '') + '$' + Math.round(Math.abs(v) / 1e3) + 'K';
+    const _salesT = (TOT.office || 0) + (TOT.tech || 0) + (TOT.d2d || 0);
+    const tiles = el('div', { 'data-br-tiles': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '12px' } },
+      tile('Active ARR', _m(TOT.arr), TOT.cust != null ? fmt.int(TOT.cust) + ' customers' : ''),
+      tile('ACV', usd(TOT.acv), 'active book'),
+      tile('New ARR \u00b7 ' + RL, _m(TOT.add), 'first serviced'),
+      tile('Net ARR \u00b7 ' + RL, TOT.net == null ? '\u2014' : (TOT.net < 0 ? '\u2212' : '+') + _m(Math.abs(TOT.net)).replace('\u2212', ''), 'book growth ' + pc(TOT.growth), TOT.net == null ? undefined : TOT.net < 0 ? '#DC2626' : '#5F6C5B'),
+      _canQb ? tile('CAC \u00b7 LTV \u00f7 CAC', usd(TOT.cac), TOT.ltvCac != null && isFinite(TOT.ltvCac) ? TOT.ltvCac.toFixed(2) + 'x \u00b7 ' + RL : RL)
+        : tile('New accounts \u00b7 ' + RL, TOT.newSubs == null ? '\u2014' : fmt.int(TOT.newSubs), 'renewals out'),
+      tile('Sales \u00b7 ' + RL, fmt.int(_salesT), 'office ' + fmt.int(TOT.office || 0) + ' \u00b7 tech ' + fmt.int(TOT.tech || 0) + ' \u00b7 D2D ' + fmt.int(TOT.d2d || 0)));
+    // The view toggle rides in the card's title row, where the ARR total was (per Isaac, Dec 23 2026); the view's period stays here.
+    // (The view's period line above the table was dropped per Isaac, Dec 23 2026; it is the tab's hover text instead.)
+    const viewBar = el('div', { style: { height: '12px' } });
+    // (The thin ARR bar under each office was dropped per Isaac, Dec 23 2026: "we dont need that".)
+    const cellOf = (c, r) => { const v = r[c.k], txt = c.f(v); if (true || c.k !== 'arr' || v == null) return txt;
+      return el('div', {}, el('div', { style: { height: '3px', background: 'var(--card-2)', marginBottom: '3px' } }, el('div', { style: { height: '100%', width: Math.round(v / _arrMax * 100) + '%', background: 'var(--accent)' } })), txt); };
+    const _out = el('div', {}, tiles, viewBar, el('div', { class: 'scroll-x', 'data-br-table': '1', style: { borderTop: '1px solid var(--border)', marginTop: '10px', overflow: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-left', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', left: 0, zIndex: 2 } }, ''), ...rows.map(thO),
+        el('th', { class: 'px-2 py-2 text-[9px] uppercase tracking-wider font-black text-left', style: { color: 'var(--text)', background: 'var(--card-2)', borderLeft: '2px solid var(--text)' } }, 'RIDD'))),
+      el('tbody', {}, ...VC.map(c => el('tr', { class: 'border-t', 'data-br-row': c.k, style: { borderColor: 'var(--border)' } }, lab(c),
+        ...rows.map(r => el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap', style: { borderLeft: '1px solid var(--border)', color: colorOf(c, r[c.k]) || 'var(--text)', fontWeight: colorOf(c, r[c.k]) ? '700' : undefined } }, cellOf(c, r))),
+        el('td', { class: 'px-2 py-2 tabular-nums whitespace-nowrap font-black', style: { borderLeft: '2px solid var(--text)', background: 'var(--card-2)' } }, c.f(TOT[c.k]))))))));
+    _out._viewSeg = vSeg;
+    return _out;
   });
 
   // ARR by branch (per Isaac, Nov 24): one bar, each branch a segment sized by its share of Active ARR; click a segment
@@ -963,18 +1142,18 @@ function reportingOverview() {
   const branchArrBar = (() => {
     const sl = ((dataA.slices && dataA.slices.rarrOffice) || []).filter(x => x.value > 0);
     const tot = sl.reduce((a, x) => a + x.value, 0); if (!tot || sl.length < 2) return null;
-    const pal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#2F5D62', '#D9480F', '#4D574A', '#B45309', '#6B7280'];
+    const pal = typeof REPORTING_PALETTE !== 'undefined' ? REPORTING_PALETTE : ['#5F6C5B', '#D9480F', '#4D574A', '#A9441F', '#6B7280'];
     const nm = (l) => typeof _titleCaseWords === 'function' ? _titleCaseWords(l) : l;
     const pc = (v) => (v / tot * 100).toFixed(1) + '%';
     const drill = typeof openReportingDrillModal === 'function' && dataA.drill && dataA.drill.rarrOffice
       ? (label) => () => { const D = dataA.drill.rarrOffice; const rows = (D.source || []).filter(r => D.key(r) === label); openReportingDrillModal({ chartTitle: 'Active ARR · ' + nm(label), sliceLabel: fmt.int(rows.length) + ' subscriptions', rows, formatValue: fmt.usd0 }); } : () => null;
     return el('div', { class: 'card p-4' },
-      el('div', { class: 'flex items-baseline justify-between gap-3 flex-wrap mb-2' },
-        el('h3', { class: 'text-base font-bold' }, 'Active ARR by branch'),
-        el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
-      el('div', { style: { display: 'flex', height: '28px', borderRadius: '6px', overflow: 'hidden', background: 'var(--card-2)' } },
+      el('div', { class: 'flex items-center justify-between gap-3 flex-wrap mb-2' },
+        el('div', { class: 'text-sm font-bold' }, 'Active ARR by branch'),
+        (branchScorecard && branchScorecard._viewSeg) || el('span', { class: 'text-sm font-black tabular-nums' }, fmt.usd0(tot))),
+      el('div', { style: { display: 'flex', height: '28px', borderRadius: '0', overflow: 'hidden', background: 'var(--card-2)' } },
         ...sl.map((x, i) => el('div', { title: nm(x.label) + ' · ' + fmt.usd0(x.value) + ' · ' + pc(x.value) + ' of Active ARR', onclick: drill(x.label),
-          style: { width: (x.value / tot * 100) + '%', background: pal[i % pal.length], color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
+          style: { width: (x.value / tot * 100) + '%', background: (typeof officeColorOf === 'function' && officeColorOf(x.label)) || pal[i % pal.length], color: '#fff',   /* white on every office colour (per Isaac, Dec 21 2026) */ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', overflow: 'hidden', whiteSpace: 'nowrap', borderRight: i < sl.length - 1 ? '1px solid var(--card)' : '0' } },
           x.value / tot >= 0.06 ? pc(x.value) : ''))),
       branchScorecard);
   })();
@@ -1100,6 +1279,6 @@ function openArrStepsModal(scope, dataA) {
     totalRow('Active ARR', active, zeroArr.length ? n(zeroArr.length) + ' of these active subs carry $0 ARR in FieldRoutes and add nothing — click to see them' : 'Sum of ARR across serviced, active recurring subscriptions.', true),
     totalRow('Pending ARR', pending, reportingArrServicedOnly() ? 'Sold and active, initial service not completed yet \u2014 what Active ARR grows by once these are serviced (net of any that cancel first).' : 'Sold, not yet serviced \u2014 already INCLUDED in Active ARR above (step 8 is off).', false),
     zeroArr.length ? clickable(el('div', { class: 'text-[10px] font-semibold text-right', style: { color: 'var(--text-muted)' } }, n(zeroArr.length) + ' active subs at $0 ARV →'), drill('Active subs with $0 ARV', zeroArr, 'active but contributing no ARR')) : null,
-    (dataA && Math.abs(total - headline) > 1) ? el('div', { class: 'text-[10px] font-semibold', style: { color: '#B45309' } }, 'Note: the card shows ' + fmt.usd0(headline) + '; these steps total ' + fmt.usd0(total) + '. The difference means a rule changed since the page rendered — reload the tab.') : null));
+    (dataA && Math.abs(total - headline) > 1) ? el('div', { class: 'text-[10px] font-semibold', style: { color: '#A9441F' } }, 'Note: the card shows ' + fmt.usd0(headline) + '; these steps total ' + fmt.usd0(total) + '. The difference means a rule changed since the page rendered — reload the tab.') : null));
   document.body.append(overlay);
 }

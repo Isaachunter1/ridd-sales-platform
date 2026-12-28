@@ -125,7 +125,7 @@ function payAccountsLedger(prof, year, opts = {}) {
       tile('Accounts sold · ' + Y, fmt.int(base.length), fmt.int(base.filter(r => !r.cancelled).length) + ' active · ' + fmt.int(base.filter(r => r.cancelled).length) + ' cancelled' + (adds.length ? ' · ' + adds.length + ' add-on' + (adds.length === 1 ? '' : 's') : '')),
       tile('Peak revenue', money(peak), 'what they were worth when sold', undefined, 'Each account at the value this rep sold it for (the logged sale), plus add-ons credited to them at the value they were added.' + (noRec ? ' ' + noRec + ' account' + (noRec === 1 ? '' : 's') + ' sold before the app logged sales use FieldRoutes’ value.' : '')),
       tile('Attributed revenue', money(attr), 'still theirs today', 'var(--accent)', 'Base plans still active, each capped at the value this rep sold it for (upsells others added don’t count), plus their add-ons still on. Cancelled accounts are $0.'),
-      tile('Retained', peak ? Math.round(attr / peak * 100) + '%' : '—', 'attributed ÷ peak', peak && attr / peak < 0.8 ? '#B91C1C' : undefined),
+      tile('Retained', peak ? Math.round(attr / peak * 100) + '%' : '—', 'attributed ÷ peak', peak && attr / peak < 0.8 ? '#DC2626' : undefined),
       tile('Lost to cancels', money(lost), fmt.int(rows.filter(r => r.cancelled).length) + ' cancelled / removed', lost ? '#A9441F' : undefined)),
     el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 border-b flex items-center gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
@@ -143,7 +143,7 @@ function payAccountsLedger(prof, year, opts = {}) {
         const gridRow = (extra) => ({ display: 'grid', gridTemplateColumns: COLS, columnGap: '12px', alignItems: 'center', ...(extra || {}) });
         const H = (t) => el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-muted)', ...clip } }, t);
         const narrow = (typeof window !== 'undefined' && window.innerWidth < 1100);
-        const ok = 'var(--ok, #15803D)', bad = '#B91C1C';
+        const ok = 'var(--ok, #5F6C5B)', bad = '#DC2626';
         return el('div', { style: narrow ? { overflowX: 'auto' } : {} }, el('div', { style: narrow ? { minWidth: '1180px' } : {} },
           el('div', { class: 'px-4 py-2 border-b', style: gridRow({ borderColor: 'var(--border)' }) },
             el('div', { class: 'text-[9px]', style: { color: 'var(--text-subtle)' } }, '#'),
@@ -151,7 +151,7 @@ function payAccountsLedger(prof, year, opts = {}) {
           ...shown.map((r, i) => {
             const t = String(r.when || ''), k = t.indexOf(' \u00b7 ');
             const showState = r.cancelled || /waiting/i.test(r.status) || /no initial|booked/i.test(r.status);
-            return el('div', { class: 'px-4 py-2.5', style: gridRow({ borderTop: i ? '1px solid var(--border)' : '0', background: r.cancelled ? 'rgba(169,68,31,.05)' : 'transparent', ...(r.passed ? { boxShadow: 'inset 3px 0 0 #15803D' } : {}) }), title: r.passed ? 'Passed Audit flag on the customer card in FieldRoutes' : undefined },
+            return el('div', { class: 'px-4 py-2.5', style: gridRow({ borderTop: i ? '1px solid var(--border)' : '0', background: r.cancelled ? 'rgba(169,68,31,.05)' : 'transparent', ...(r.passed ? { boxShadow: 'inset 3px 0 0 #5F6C5B' } : {}) }), title: r.passed ? 'Passed Audit flag on the customer card in FieldRoutes' : undefined },
               el('div', { class: 'tabular-nums', style: { fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '12px', fontWeight: '600', color: 'var(--text-subtle)' } }, String(i + 1).padStart(2, '0')),
               el('div', { style: clip },
                 el('div', { class: 'font-medium', style: { fontSize: '12px', ...clip } }, r.name || '\u2014'),

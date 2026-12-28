@@ -154,6 +154,20 @@ async function signedAtByCustomer(custIds) {
   return at;
 }
 
+// The whole FieldRoutes roster, a page at a time (Dec 10 2026). Supabase returns at most 1,000 rows per request and the
+// roster passed 1,000 people, so one plain select silently dropped everyone after that (Jackson Brooks among them):
+// their add-ons and sales came in with no rep. Reads until a page comes back short.
+async function rosterAll(supabase, cols) {
+  const out = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase.from('fieldroutes_employees').select(cols).order('employee_id', { ascending: true }).range(from, from + 999);
+    if (error) return { data: out.length ? out : null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
+
 exports.handler = async (event) => {
   const started = Date.now();
   const _gate = requireSyncSecret(event); if (_gate) return _gate;
@@ -224,7 +238,7 @@ exports.handler = async (event) => {
     if (_anySigned) signedAt = await signedAtByCustomer(custIds);
     const signedCust = new Set([...signedAt.entries()].filter(([, d]) => d >= from).map(([c]) => c));   // signed within the window
     const [rosterQ, profQ, offQ, svcQ, srcQ, ctQ] = await Promise.all([
-      supabase.from('fieldroutes_employees').select('employee_id, employee_ids, type_label, fname, lname'),
+      rosterAll(supabase, 'employee_id, employee_ids, type_label, fname, lname'),
       supabase.from('profiles').select('id, fieldroutes_employee_id, office_id').not('fieldroutes_employee_id', 'is', null),
       supabase.from('offices').select('id, name'),
       supabase.from('service_types').select('id, name'),
@@ -291,9 +305,12 @@ exports.handler = async (event) => {
       const cv = Number(s.contractValue) || 0;
       // Straight from the subscription (per Isaac): Initial = FieldRoutes'
       // initial service total, Monthly = its recurring charge — no deriving.
-      const initial = Number(s.initialServiceTotal) || 0;
+      // No recurring charge (a one-time service): the whole contract value, service fee included, is the initial and
+      // recurring is 0 (per Isaac, Dec 17 2026: sub 199115 read $199 + $0.44 instead of $203.87 + $0).
+      const _noRec = !(Number(s.recurringCharge) > 0) && cv > 0;
+      const initial = _noRec ? cv : (Number(s.initialServiceTotal) || 0);
       const months = Number(s.agreementLength) || 12;
-      const monthly = Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
+      const monthly = _noRec ? 0 : Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Math.max(0, Math.round(((cv - initial) / 11) * 100) / 100);
       batch.push({
         rep_id: prof ? prof.id : null,
         ...(prof ? {} : { crm_seller_id: masterOf.get(soldById) || soldById, crm_seller_name: nameOfEmp.get(soldById) || nameOfEmp.get(masterOf.get(soldById) || '') || null }),
@@ -543,8 +560,9 @@ exports.handler = async (event) => {
             const row = auto.find(r => String(r.crm_subscription_id) === String(s.subscriptionID));
             if (!row) continue;
             const cv = Number(s.contractValue) || 0;
-            const initial = Number(s.initialServiceTotal) || 0;
-            const monthly = Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Number(row.monthly_amount) || 0;
+            const _noRec = !(Number(s.recurringCharge) > 0) && cv > 0;   // one-time service: all initial, recurring 0 (Dec 17 2026)
+            const initial = _noRec ? cv : (Number(s.initialServiceTotal) || 0);
+            const monthly = _noRec ? 0 : Number(s.recurringCharge) > 0 ? Math.round(Number(s.recurringCharge) * 100) / 100 : Number(row.monthly_amount) || 0;
             const patch = {};
             if (Math.abs((Number(row.initial_amount) || 0) - initial) >= 0.01) patch.initial_amount = initial;
             if (Math.abs((Number(row.monthly_amount) || 0) - monthly) >= 0.01) patch.monthly_amount = monthly;

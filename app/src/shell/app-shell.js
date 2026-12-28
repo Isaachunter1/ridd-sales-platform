@@ -4,6 +4,7 @@
 // Hall of Fame all live under Sales, so they all read SALES.
 const TAB_TITLES = {
   dashboard:    'SALES',
+  wallet:       'SALES',   // was missing, so the top bar had no title on the Wallet (phone pass, Dec 11 2026)
   sales:        'SALES',
   pay:          'SALES',
   calendar:     'SALES',
@@ -335,3 +336,22 @@ function microGoalWidget() {
   );
 }
 
+
+// Phone: a real <table> marked `ph-stack` is shown as one block per row, each cell beside its column heading, so nothing
+// scrolls sideways (per Isaac, Dec 11 2026). The CSS does the layout; this writes each cell's heading onto it. It runs
+// on phones only, after the page changes. `data-ph-head="n"` on the table names the column that titles the block.
+(function () {
+  let phone = false; try { phone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { /* no matchMedia */ }
+  if (!phone || typeof MutationObserver === 'undefined') return;
+  let t = null;
+  const pass = () => { t = null;
+    document.querySelectorAll('table.ph-stack').forEach(tbl => {
+      const heads = [...tbl.querySelectorAll('thead th')].map(h => (h.textContent || '').trim()), headIx = Number(tbl.getAttribute('data-ph-head') || 0);
+      tbl.querySelectorAll('tbody > tr').forEach(tr => { if (tr.getAttribute('data-ph') === String(tr.children.length)) return; tr.setAttribute('data-ph', String(tr.children.length));
+        [...tr.children].forEach((td, i) => { if (td.hasAttribute('colspan') && Number(td.getAttribute('colspan')) > 1) return;
+          if (!td.childNodes.length || (!td.children.length && !(td.textContent || '').trim())) { td.classList.add('ph-skip'); return; }
+          if (i === headIx) td.classList.add('ph-head'); else if (heads[i]) td.setAttribute('data-label', heads[i]); }); }); }); };
+  const kick = () => { if (!t) t = setTimeout(pass, 80); };
+  const start = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); kick(); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();

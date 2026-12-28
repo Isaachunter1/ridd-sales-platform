@@ -110,7 +110,21 @@ function oppRow(o, prev) {
     if (!last[1]) last[1] = src;   // first seen with no source: the first real one is the original, not a change
     else { const lt = Date.parse(last[0]) || 0, up = Date.parse(o.updatedAt || '') || 0, now = Date.now(); hist.push([new Date(up > lt && up <= now ? up : now).toISOString(), src]); if (hist.length > 12) hist = [hist[0]].concat(hist.slice(-11)); }
   }
-  return [createdIso, src, phone10(c.phone), String(c.email || '').trim().toLowerCase(), String(o.status || ''), String(o.contactId || c.id || ''), String(o.pipelineStageId || ''), first, hist];
+  // [9] = stage history (per Isaac, Dec 21 2026: "the day the opportunity moved to Sold" for attribution, and speed to lead):
+  //   [[when, stageId], ...], oldest first. GoHighLevel's lastStageChangeAt is the exact moment the opportunity entered the
+  //   stage it is in now, so a stage change seen by a sync is dated by it (never earlier than the entry before it). On first
+  //   sight (rows stored before this shipped included) the current stage is dated by lastStageChangeAt straight away, so an
+  //   opportunity sitting in Sold today gets its exact Sold date on the first run; the stages in between are not known and
+  //   are not invented. Two moves between hourly syncs keep only the later one. Capped at 16 entries (first + last 15).
+  const cur = String(o.pipelineStageId || ''), chIso = changed ? new Date(changed).toISOString() : '';
+  let moves = (prev && Array.isArray(prev[9]) && prev[9].length) ? prev[9].slice() : null;
+  if (!moves) moves = moved && chIso ? [[createdIso, first], [chIso, cur]] : [[createdIso, cur]];
+  else if (cur && cur !== String(moves[moves.length - 1][1] || '')) {
+    const lt = Date.parse(moves[moves.length - 1][0]) || 0, now = Date.now();
+    moves.push([changed && changed >= lt && changed <= now + 60000 ? chIso : new Date(now).toISOString(), cur]);
+    if (moves.length > 16) moves = [moves[0]].concat(moves.slice(-15));
+  }
+  return [createdIso, src, phone10(c.phone), String(c.email || '').trim().toLowerCase(), String(o.status || ''), String(o.contactId || c.id || ''), String(o.pipelineStageId || ''), first, hist, moves];
 }
 // Pipeline stage id → "Pipeline · Stage" (one small call per run; a failure just leaves stages blank).
 async function stageNames(headers, loc) {
@@ -134,6 +148,9 @@ async function syncOpps(sb, headers, loc, st, CUTOFF, started, log) {
   // and start every opportunity from the source it has now. Real changes are recorded from here on.
   let histReset = false;
   if ((o.histV || 0) < 2) { for (const id of Object.keys(store)) { const r = store[id]; if (Array.isArray(r)) r[8] = [[r[0] || '', String(r[1] || '')]]; } o.histV = 2; histReset = true; }
+  // When stage moves started being kept (oppRow [9]): opportunities created after this have every move from their first stage,
+  // so the app can time the first move (speed to lead) for them only.
+  if (!o.movesFrom) o.movesFrom = new Date().toISOString();
   // One-time re-walk so opportunities stored before the stage column pick it up.
   if (!o.stageV) { o.stageV = 1; o.backfillDone = false; delete o.backfillAfter; }
   let useOrder = o.noOrder ? false : true, pulled = 0;
@@ -319,9 +336,11 @@ exports.handler = async (event) => {
       // [date, HH:MM, label] (0 = never changed) — the app counts each as a touch of its own (per Isaac, Nov 25).
       const hist = Array.isArray(o[8]) && o[8].length ? o[8] : null;
       const touches = hist && hist.length > 1 ? hist.slice(1).filter(h => h && h[0] && h[1]).map(h => [String(h[0]).slice(0, 10), hhmm(h[0]), L(h[1])]) : [];
-      opps.push([iso.slice(0, 10), L(hist && hist[0][1] ? hist[0][1] : o[1]), ph, em, hhmm(iso), o[4] || '', SI(o[6]), L(c[2] || ''), (() => { const b = bornIx(id, o); return b != null && b >= 0 ? b : SI(o[7]); })(), touches.length ? touches : 0]);   // [7] the contact's campaign · [8] first stage seen (per Isaac, Nov 18)
+      // [10] stage moves as [date, HH:MM, stage index] (UTC), oldest first; index -1 = a stage not known (see oppRow [9]).
+      const mv = Array.isArray(o[9]) ? o[9].filter(m => m && m[0]).map(m => [String(m[0]).slice(0, 10), hhmm(m[0]), m[1] ? SI(m[1]) : -1]) : [];
+      opps.push([iso.slice(0, 10), L(hist && hist[0][1] ? hist[0][1] : o[1]), ph, em, hhmm(iso), o[4] || '', SI(o[6]), L(c[2] || ''), (() => { const b = bornIx(id, o); return b != null && b >= 0 ? b : SI(o[7]); })(), touches.length ? touches : 0, mv.length ? mv : 0]);   // [7] the contact's campaign · [8] first stage seen (per Isaac, Nov 18)
     }
-    const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ v: 2, histV: (st.opp && st.opp.histV) || 0, at: new Date().toISOString(), backfillDone: !!st.backfillDone, oppBackfillDone: !!(st.opp && st.opp.backfillDone), labels, rows, opps, stages })));
+    const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ v: 2, histV: (st.opp && st.opp.histV) || 0, movesFrom: (st.opp && st.opp.movesFrom) || '', at: new Date().toISOString(), backfillDone: !!st.backfillDone, oppBackfillDone: !!(st.opp && st.opp.backfillDone), labels, rows, opps, stages })));
     const { error } = await sb.storage.from('reporting').upload('ghl/leads.json.gz', gz, { contentType: 'application/gzip', upsert: true });
     if (error) throw new Error('upload: ' + error.message);
     console.log('[ghl-sync] ok', JSON.stringify(log), 'file rows', rows.length, 'bytes', gz.length);

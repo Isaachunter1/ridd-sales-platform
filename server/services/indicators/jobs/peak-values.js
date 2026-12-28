@@ -1,7 +1,7 @@
 // ┌─ peak-values ────────────────────────────────────────────────────────────
 // │ Peak value per account (per Isaac + CSO, Oct 15 2026; definition per
-// │ Isaac, Nov 23 2026): the contract as the rep sold it + the rep's own
-// │ later changes + the $4.87 service fee. Office / tech changes come out. Published as
+// │ Isaac, Nov 23 2026): the contract as signed + the $4.87 service fee.
+// │ Every later change (office, tech or the rep's own) comes out. Published as
 // │ indicators/peak-values-v2.json → { at, changelog_since, rule, peaks:
 // │ { 'customer|plan name (lower)': peak } }, read by the player card's Peak
 // │ toggle and the leaderboard's Peak Rev column. Ported from the frozen
@@ -16,11 +16,11 @@ import { computePeaks } from '../functions/peakValues.js';
 const PEAK_SQL = sql(import.meta.url, '../functions/peakValues');
 const SINCE_SQL = 'SELECT CAST(MIN(dateChangedDate) AS STRING) AS since FROM `' + PROJECT + '.' + DATASET + '.FieldRoutesChangelog` WHERE classID = 7';
 export const PEAK_FILE = 'indicators/peak-values-v2.json';
-export const PEAK_RULE = 'contract as sold + the selling rep’s own later changes + the $4.87 service fee; initial + recurring × 11 (monthly) or × annual services (per service)';
+export const PEAK_RULE = 'contract as signed + the $4.87 service fee (every later change comes out); initial + recurring × 11 (monthly) or × annual services (per service)';
 
 export default job('peak-values', {
   schedule: '40 9 * * *',   // 4:40am ET / 2:40am MT, after the night's sync
-  description: 'Peak value per subscription (as sold + the rep’s own changes + service fee) → reporting/indicators/peak-values-v2.json',
+  description: 'Peak value per subscription (as signed + service fee) → reporting/indicators/peak-values-v2.json',
   heartbeat: 'indicators/peak-values-heartbeat.json',
   onFail: 'The player card and leaderboard keep yesterday’s Peak file; nothing else is affected.',
 }, async (ctx) => {

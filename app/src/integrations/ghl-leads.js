@@ -18,6 +18,10 @@ const GHL_AUTO_RULES = [
   [/^crm\b|crm workflow|crm ui/, GHL_NOT_LEAD],
   [/do ?leads?/, 'DoLead'],
   [/local services|\blsa\b/, 'Google Local Services'],
+  // Meta's two agencies are sources of their own (per Isaac, Dec 23 2026: "Facebook im splitting out into two sources and im
+  // getting rid of facebook"). Before the Facebook rule, so "Facebook - Gravitate" and "Gravitate | Atlanta" land on Gravitate.
+  [/gravitate/, 'Gravitate'],
+  [/^\s*ror\b/, 'ROR'],
   [/paid social|facebook|instagram|\bmeta\b|\bfb\b|fbclid/, 'Facebook'],   // "$39 FB", "FB - $39", "FB Detroit"
   [/google ads|paid search|gclid|adwords|^google$|^gaw/, 'Google Ads'],
   [/service direct/, 'Service Direct'],
@@ -39,7 +43,7 @@ const GHL_AUTO_RULES = [
   [/chat ?gpt/, 'ChatGPT'],                    // its own FieldRoutes source now (per Isaac, Dec 1) — was Organic
   [/\bgbp\b|google business|google my business/, 'Organic'],   // Google Business Profile is Organic (per Isaac, Nov 30)
   [/^google\s*\|/, 'Organic'],                // 'Google | Office' = Google Reserve, organic (per Isaac, Nov 19)
-  [/click[- ]?to[- ]?buy/, 'Click-To-Buy'],    // the old online booker, before PestBooker
+  [/click[- ]?to[- ]?buy/, 'Organic'],    // the old online booker, before PestBooker — wrapped into Organic (per Isaac, Dec 17 2026)
   [/organic|direct traffic|social media|referral|ridd form|website|vip marketing|pest lead form/, 'Organic'],
 ];
 function ghlSourceMap() { const R = (typeof _adminRules === 'function') ? _adminRules() : null; return (R && R.ghlSourceMap) || {}; }
@@ -125,13 +129,28 @@ function ghlPaidSet() {
 function _ghlCollapseOpps(opps) {
   return opps.map(o => { const t = o && o[9]; if (!Array.isArray(t) || !t.length) return o; const r = o.slice(); const last = t[t.length - 1]; if (last && last[2] != null && last[2] >= 0) r[1] = last[2]; r[9] = 0; return r; });
 }
-function _ghlExpandOpps(opps) {
-  const out = [];
+// Pest AI's relabel of Facebook into its two agencies (Dec 21-24 2026: about 20,500 cards changed on Dec 23 alone) is a
+// rename of where the card came from, not a new touch (per Isaac, Dec 28 2026: "gravitate has sent us much more than just
+// the one lead. is this updating with the updates pest ai made?"). A change seen in that window from Facebook (or one agency)
+// to Gravitate or ROR rewrites the card's original source instead of adding a lead dated the day it was relabelled. Changes
+// after the window are real touches again, as before.
+const GHL_AGENCY_RELABEL = { from: '2026-12-21', to: '2026-12-24' };
+function _ghlIsMetaFamily(label) { return /gravitate|^\s*ror\b|facebook|instagram|\bmeta\b|\bfb\b|fbclid|paid social/i.test(String(label || '')); }
+function _ghlIsAgency(label) { return /gravitate|^\s*ror\b/i.test(String(label || '')); }
+function _ghlExpandOpps(opps, labels) {
+  const out = [], L = labels || [];
   for (const o of opps) {
     const t = o && o[9];
     if (!Array.isArray(t) || !t.length) { out.push(o); continue; }
     const b = o.slice(); b[9] = 0; out.push(b);
-    for (const x of t) { if (!x || !x[0] || x[2] == null || x[2] < 0) continue; const r = o.slice(); r[0] = x[0]; r[1] = x[2]; r[4] = x[1] || ''; r[8] = -1; r[9] = 1; out.push(r); }
+    const mine = [b]; let prev = b[1];
+    for (const x of t) { if (!x || !x[0] || x[2] == null || x[2] < 0) continue;
+      const d = String(x[0]).slice(0, 10);
+      if (d >= GHL_AGENCY_RELABEL.from && d <= GHL_AGENCY_RELABEL.to && _ghlIsAgency(L[x[2]]) && _ghlIsMetaFamily(L[prev])) {
+        // the rename: every row of this card so far takes the agency label
+        for (const m of mine) if (_ghlIsMetaFamily(L[m[1]])) m[1] = x[2];
+        prev = x[2]; continue; }
+      const r = o.slice(); r[0] = x[0]; r[1] = x[2]; r[4] = x[1] || ''; r[8] = -1; r[9] = 1; out.push(r); mine.push(r); prev = x[2]; }
   }
   return out;
 }
@@ -145,7 +164,7 @@ async function ghlLoadLeads(force) {
     else {
       const txt = await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).text();
       const j = JSON.parse(txt);
-      state._ghl = { at: j.at, backfillDone: !!j.backfillDone, labels: j.labels || [], rows: j.rows || [], opps: (Number(j.histV) || 0) >= 2 ? _ghlExpandOpps(j.opps || []) : _ghlCollapseOpps(j.opps || []), stages: j.stages || [], oppBackfillDone: !!j.oppBackfillDone };
+      state._ghl = { at: j.at, backfillDone: !!j.backfillDone, labels: j.labels || [], rows: j.rows || [], opps: (Number(j.histV) || 0) >= 2 ? _ghlExpandOpps(j.opps || [], j.labels || []) : _ghlCollapseOpps(j.opps || []), stages: j.stages || [], oppBackfillDone: !!j.oppBackfillDone, movesFrom: j.movesFrom || '' };
     }
   } catch (e) { state._ghl = { error: String((e && e.message) || e), rows: [], labels: [] }; }
   mountApp();
@@ -312,13 +331,13 @@ function reportingFrSourcesPanel() {
     el('div', { class: 'flex items-center gap-3 flex-wrap mb-2' },
       el('div', { class: 'text-sm font-bold' }, 'FieldRoutes sources → channel'),
       el('div', { class: 'text-[11px] flex-1', style: muted }, 'The source on a FieldRoutes account decides which channel its sale counts under on Marketing → Metrics; the GoHighLevel label decides the lead. Department: only Office Staff sources show as channels on Marketing. Point both at the same channel name and the channel’s close rate, CAC and return line up. Auto uses the same rules as the GoHighLevel list; pick a channel to override.')),
-    el('div', { class: 'text-[11px] mb-2' }, list.length + ' sources · ' + (unmatched.length ? el('span', { style: { color: '#B45309', fontWeight: '600' } }, unmatched.length + ' with Office Staff sales this year but no GoHighLevel label on the same channel: ' + unmatched.slice(0, 6).map(x => x.src).join(', ') + (unmatched.length > 6 ? '…' : '')).textContent : 'every source with Office Staff sales this year has GoHighLevel labels on its channel')),
+    el('div', { class: 'text-[11px] mb-2' }, list.length + ' sources · ' + (unmatched.length ? el('span', { style: { color: '#A9441F', fontWeight: '600' } }, unmatched.length + ' with Office Staff sales this year but no GoHighLevel label on the same channel: ' + unmatched.slice(0, 6).map(x => x.src).join(', ') + (unmatched.length > 6 ? '…' : '')).textContent : 'every source with Office Staff sales this year has GoHighLevel labels on its channel')),
     el('button', { class: 'text-[11px] font-semibold', style: { color: 'var(--accent)' }, onclick: () => { state._frCfgOpen = !open; mountApp(); } }, (open ? 'Hide' : 'Show') + ' the ' + list.length + ' sources'),
     open ? el('div', { class: 'scroll-x mt-2' }, el('table', { class: 'w-full text-[11px]' },
       el('thead', {}, el('tr', {}, th('FieldRoutes source'), th('Class'), th('Sales ' + y), th('Office Staff'), th('Department'), th('Channel'), th('GoHighLevel labels on this channel'))),
       el('tbody', {}, ...list.map(x => { const ch = frChannelOf(x.src); const g = ghlByCh.get(ch) || []; return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
         td(x.src, { fontWeight: '600' }), td(x.renewal ? (typeof reportingSourceClass === 'function' ? reportingSourceClass(x.src) : 'renewal') : 'new', x.renewal ? muted : null), td(x.cnt.n.toLocaleString()), td(x.cnt.office.toLocaleString()), td(deptSel(x)), td(sel(x)),
-        td(g.length ? g.slice(0, 4).join(', ') + (g.length > 4 ? ' +' + (g.length - 4) : '') : (x.renewal ? '—' : 'none'), g.length ? muted : x.renewal ? muted : { color: '#B45309', fontWeight: '600' })); })))) : null);
+        td(g.length ? g.slice(0, 4).join(', ') + (g.length > 4 ? ' +' + (g.length - 4) : '') : (x.renewal ? '—' : 'none'), g.length ? muted : x.renewal ? muted : { color: '#A9441F', fontWeight: '600' })); })))) : null);
 }
 
 // Scroll one way at a time (per Isaac, Nov 19 — "I should only be able to slide horizontal or vertical"): a trackpad

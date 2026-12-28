@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSalesKpis, parseSalesKpisTable, parseRecords, recordCount, PlaibookMcp, parseAggregateKpis, parseAgentStatsRates, parseListCounts, parseSaleRows, replyRows, replyCut, figText } from '../services/pay/functions/plaibookMcp.js';
 import { tvWindow, tvWindows, TV_RANGE_IDS } from '../services/pay/functions/tvWindows.js';
-import { shapeCalls, shapeHours, shapeSpeed, shapeFunnel, rateOf, reportValue, callMonths, pullPlaibookCalls } from '../services/pay/functions/plaibookCalls.js';
+import { shapeCalls, shapeHours, shapeSpeed, shapeLeads, shapeLeadDays, shapeFunnel, rateOf, reportValue, callMonths, pullPlaibookCalls, pullGaps, shapeMissed, shapeLeadList, markCallbacks } from '../services/pay/functions/plaibookCalls.js';
 
 const kpis = { metadata: { action: 'query_sales_kpis', metrics: {
   a: { label: 'close rate, Drew Sauer', text: '45.1% (390/865)' }, b: { label: 'revenue, Drew Sauer', text: '$268,092.92' }, c: { label: 'opportunities, Drew Sauer', text: '1,584' },
@@ -185,19 +185,66 @@ test('callMonths + pullPlaibookCalls: six months, closed months already held are
   assert.deepEqual(callMonths(now).map(M => M.ym), ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
   assert.deepEqual(callMonths(now)[4], { ym: '2026-11', start: '2026-11-01', end: '2026-11-30' });
   const seen = [];
-  const mcp = { call: async (tool, args) => { seen.push(tool + ':' + (args.report || (args.record + '/' + JSON.stringify(args.groupBy))) + ':' + ((args.window || args.input || {}).start || args.input.startDate));
+  const mcp = { call: async (tool, args) => { seen.push(tool + ':' + (args.report || (args.record + '/' + JSON.stringify(args.groupBy))) + ':' + ((args.window || args.input || {}).start || args.input.startDate) + (/outbound|onSalesPages/.test(JSON.stringify(args.where || '')) ? ':conv' : ''));
     if (tool === 'read_report') return '{"value":646}';
     if (args.record === 'call' && args.groupBy[0] === 'queue') throw new Error('boom');
     if (args.record === 'call' && typeof args.groupBy[0] === 'object') return 'x\n[{"when_hour":"2026-12-04T08:00","answered":55,"calls":75,"notAnswered":20}]';
     if (args.record === 'call') return callsBySource;
     return 'x\n[]'; } };
-  const prev = { months: { '2026-07': { sources: [{ name: 'Old', calls: 1, answered: 1, missed: 0 }] }, '2026-11': { sources: [{ name: 'Stale', calls: 9, answered: 9, missed: 0 }] } } };
+  const prev = { months: { '2026-07': { lines: 'sales', sources: [{ name: 'Old', calls: 1, answered: 1, missed: 0 }] }, '2026-11': { sources: [{ name: 'Stale', calls: 9, answered: 9, missed: 0 }] } } };
   const v = await pullPlaibookCalls(mcp, now, prev, null);
   assert.equal(v.months['2026-07'].sources[0].name, 'Old');                 // closed and held: kept, not read
-  assert.equal(seen.some(x => x.endsWith(':2026-07-01')), false);
+  assert.equal(seen.some(x => /:2026-07-01(:conv)?$/.test(x) && !/countsAsLead|\["workedBy"\]|\["leadSource"\]|\["rep"\]|:conv$/.test(x)), false);
   assert.equal(v.months['2026-11'].sources[0].name, 'Existing Customer');   // last month is read again
   assert.equal(v.months['2026-12'].sources.length, 3);
   assert.equal(v.hours.length, 2);
   assert.deepEqual(v.unreturned.week, { start: '2026-11-30', end: '2026-12-06', value: 646 });
   assert.equal(v.errors.filter(e => /calls by queue: boom/.test(e)).length, 5);   // Aug–Dec; July was held
+  // Sales queues only (per Isaac, Dec 12 2026): every call read names the two queues, and a month held from before the rule is read again.
+  const callReads = []; const mcp2 = { call: async (tool, args) => { if (args.record === 'call') callReads.push(args.where); if (tool === 'read_report') return '{"value":1}'; return args.record === 'call' && typeof args.groupBy[0] !== 'object' ? callsBySource : 'x\n[]'; } };
+  const v2 = await pullPlaibookCalls(mcp2, now, { months: { '2026-07': { sources: [{ name: 'Before the rule', calls: 1, answered: 1, missed: 0 }] } } }, null);
+  assert.ok(callReads.length >= 14 && callReads.filter(w => w.some(c => c.field === 'direction' && c.is === 'inbound')).every(w => w.some(c => c.field === 'queue' && c.in.join('|') === 'Premiere League|Division 1')));   // outbound calls (Dec 22) have no queue
+  assert.equal(v2.months['2026-07'].lines, 'sales'); assert.notEqual(v2.months['2026-07'].sources[0].name, 'Before the rule');
+  assert.deepEqual(v2.queues, ['Premiere League', 'Division 1']);
+});
+
+// RIDDTOPIA's close-rate window (per Isaac, Dec 15 2026): the first Monday of January and the 13 days after it.
+import { riddtopiaWindow, addDaysIso } from '../services/pay/functions/tvWindows.js';
+test('riddtopiaWindow: first Monday of January, two weeks, matching the dates the app shows', () => {
+  assert.deepEqual(riddtopiaWindow(2026), { start: '2026-01-05', end: '2026-01-18' });
+  assert.deepEqual(riddtopiaWindow(2027), { start: '2027-01-04', end: '2027-01-17' });
+  assert.deepEqual(riddtopiaWindow(2029), { start: '2029-01-01', end: '2029-01-14' });   // Jan 1 is a Monday
+  assert.equal(new Date(riddtopiaWindow(2028).start + 'T12:00:00Z').getUTCDay(), 1);
+  assert.equal(addDaysIso('2027-01-17', 7), '2027-01-24');
+});
+
+test('shapeLeads / shapeLeadDays: form leads reached and timed, by source, rep and day', () => {
+  const by = [{ workedBy: 'Rep A', leads: 10, forms: 6, reached: 5, timed: 4, within5: 1 }, { workedBy: null, leads: 3, forms: 3, reached: 0, timed: 0, within5: 0 }, { workedBy: 'Rep B', leads: 0, forms: 0 }];
+  assert.deepEqual(shapeLeads(by, 'workedBy'), [{ name: 'Rep A', leads: 10, forms: 6, reached: 5, timed: 4, within5: 1 }, { name: '', leads: 3, forms: 3, reached: 0, timed: 0, within5: 0 }]);
+  assert.deepEqual(shapeLeadDays([{ arrived_day: '2026-12-19', leads: 67, forms: 64, reached: 30, timed: 20, within5: 3 }, { arrived_day: '2026-12-18', leads: 123, forms: 89 }, { arrived_day: 'x', leads: 1 }]),
+    [{ d: '2026-12-18', leads: 123, forms: 89, reached: 0, timed: 0, within5: 0 }, { d: '2026-12-19', leads: 67, forms: 64, reached: 30, timed: 20, within5: 3 }]);
+});
+
+// Gap lists (per Isaac, Dec 22 2026: drill into each Calls card and see the leads creating the gap).
+test('pullGaps: missed calls with their call back, unreached and slow leads, a list over the limit read in halves', async () => {
+  const reads = [];
+  const lead = (a, p, extra) => Object.assign({ arrived: a, customerPhone: '+1' + p, leadSource: ['Facebook Ads'], workedBy: 'Rep A', status: 'qualified, open' }, extra || {});
+  const mcp = { call: async (tool, args) => { reads.push([tool, args.record, args.window.start, args.window.end, JSON.stringify(args.where)]); assert.equal(args._name, undefined); assert.equal(tool, 'list');
+    const w = JSON.stringify(args.where);
+    if (args.record === 'call' && /not_connected/.test(w)) return 'x\n' + JSON.stringify([{ when: '2026-12-03T15:00:00Z', customerPhone: '+18015550001', dialedNumber: '+18553045154', marketingSource: 'Google Ads', rep: null }, { when: '2026-12-04T15:00:00Z', customerPhone: '+18015550002', dialedNumber: '+18553045154', marketingSource: 'Facebook', rep: null }]);
+    if (args.record === 'call') return 'x\n' + JSON.stringify([{ when: '2026-12-03T14:00:00Z', customerPhone: '+18015550001' }, { when: '2026-12-03T15:20:00Z', customerPhone: '+18015550001' }]);
+    if (/"is":false/.test(w)) { // over the limit for the whole month: answered in halves
+      if (args.window.start === '2026-12-01' && args.window.end === '2026-12-31') return 'Read ... 200 rows, the first of more that match\n' + JSON.stringify(Array.from({ length: 200 }, (_, i) => lead('2026-12-02T10:00:00Z', '80155' + String(i).padStart(5, '0'))));
+      return 'x\n' + JSON.stringify([lead(args.window.start + 'T10:00:00Z', '8015559999')]); }
+    return 'x\n' + JSON.stringify([lead('2026-12-05T10:00:00Z', '8015550003', { speedToLeadSeconds: 912.4 })]); } };
+  const warns = []; const g = await pullGaps(mcp, { ym: '2026-12', start: '2026-12-01', end: '2026-12-31' }, (w, e) => warns.push(w + ' ' + e));
+  assert.deepEqual(warns, []);
+  assert.deepEqual(g.missed.map(m => [m.p, m.line, m.src, m.cb]), [['8015550002', '8553045154', 'Facebook', null], ['8015550001', '8553045154', 'Google Ads', 1200]]);   // newest first; a call before the miss is not a call back
+  assert.ok(reads.some(r => r[1] === 'call' && /outbound/.test(r[4]) && r[3] === '2027-01-07'));   // call backs are read a week past the month
+  assert.deepEqual(g.unreached.map(r => r.a.slice(0, 10)), ['2026-12-17', '2026-12-01']);   // split into Dec 1-16 and 17-31
+  assert.deepEqual(g.unreached[0], { a: '2026-12-17T10:00:00Z', p: '8015559999', src: 'Facebook Ads', rep: 'Rep A', st: 'qualified, open' });
+  assert.deepEqual(g.slow.map(r => [r.p, r.s]), [['8015550003', 912.4]]);
+  assert.deepEqual(g.cut, []);
+  assert.equal(markCallbacks([{ w: '2026-12-01T00:00:00Z', p: '1', cb: null }], [{ when: '2026-12-01T00:00:30Z', customerPhone: '1' }])[0].cb, 30);
+  assert.deepEqual(shapeMissed([{ when: '' }]), []); assert.deepEqual(shapeLeadList([{ arrived: null }]), []);
 });

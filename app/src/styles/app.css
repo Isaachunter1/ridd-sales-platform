@@ -40,6 +40,7 @@
     --brand-sage:  #5F6C5B;
     --brand-cream: #FBF4DA;
     --brand-charcoal:#323230;
+    --card-bar:    #21221F;
     --brand-orange:#DF643A;
     --ok:          #5F6C5B;
     --bad:         #DC2626;
@@ -53,6 +54,10 @@
      cool ground that survives screen-share compression, three stacked
      surface values so panels read without outlines, and the brand orange
      pushed to "ember" so it holds its chroma. Every pair measured ≥4.5:1. */
+  /* Player card: the Sales Mix and Sales tables sit on the same cream as the other blocks on the card (per Isaac, Dec 17
+     2026) — the surface var is re-pointed inside them, so the table, its sticky columns and its Show more bar follow. */
+  .pc-tint { --card: #F4F2EC; --card-2: #EBE7DB; }
+  :root[data-theme="dark"] .pc-tint { --card: #1E2128; --card-2: #262A33; }
   :root[data-theme="dark"] {
     --bg:          #0A0B0D;
     --bg-subtle:   #14161A;
@@ -147,7 +152,7 @@
     .cal-layout { flex-direction: column; }
     .cal-sidebar { width: 100% !important; max-height: none !important; overflow: visible !important; padding: 8px !important; }
     .cal-sidebar-head { padding-bottom: 4px; }
-    .cal-agent-list { flex-direction: row !important; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .cal-agent-list { flex-direction: row !important; flex-wrap: wrap; gap: 6px; }   /* wraps; it was a sideways scroller (phone pass, Dec 11 2026) */
     .cal-agent-row { flex: 0 0 auto; border: 1px solid var(--border-2); border-radius: 999px; padding: 3px 8px 3px 6px !important; gap: 5px !important; }
     .cal-agent-row input[type=checkbox] { width: 12px; height: 12px; }
     .cal-agent-hours, .cal-agent-edit { display: none !important; }
@@ -175,12 +180,41 @@
     .pill-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
     /* Sales header (per Isaac): Inside/D2D/Techs toggle spans the whole row,
        the tab dropdown ("Dashboard") drops to its own row underneath. */
-    .sales-mode-toggle { display: flex !important; width: 100%; margin-right: 0 !important; }
+    /* Dec 14 2026 (per Isaac: "Move office staff with the star to the right"): the rep type picker sits at the right of
+       the tab dropdown's row instead of on a row of its own. */
+    .sales-mode-toggle { display: flex !important; width: auto; flex: 0 0 auto; margin-left: 8px !important; margin-right: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
     .sales-mode-btn { flex: 1 1 0; }
+    /* Calendar toolbar (per Isaac, Dec 14 2026: "clean those dropdowns and tabs and buttons at the top to fit in line and
+       in rows better"): three rows of two, every control the same height and filling its half. Department | Week-Month,
+       then the arrows | the dates, then New shift | Settings. */
+    .cal-toolbar { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px !important; align-items: stretch !important; }
+    .cal-toolbar > * { width: 100%; min-height: 38px; margin: 0 !important; box-sizing: border-box; }
+    .cal-toolbar > .cal-toolbar-gap { display: none; }
+    .cal-toolbar > div.inline-flex, .cal-toolbar > div.flex { display: flex !important; }
+    .cal-toolbar > div.inline-flex > button, .cal-toolbar > div.flex > button { flex: 1 1 0; min-height: 38px; }
+    /* Dec 17 2026: Settings is dropped on phones (it lives in Settings); row 1 = department + Week/Month, row 2 = prev / Today / next + New shift, the month's name gets a row of its own below. */
+    .cal-toolbar > .cal-settings-btn { display: none !important; }
+    .cal-toolbar > .cal-toolbar-label { display: flex; align-items: center; justify-content: center; text-align: center; grid-column: 1 / -1; order: 9; min-height: 0; }
+    .cal-toolbar > :not(.cal-toolbar-label) { order: 1; }
+    /* Dec 17 2026: the desktop order changed (month, arrows, Week/Month, department); the phone keeps its rows: department | Week-Month, then the arrows. */
+    .cal-toolbar > .cal-dept { order: 1; } .cal-toolbar > .cal-wm { order: 2; } .cal-toolbar > .cal-nav { order: 3; }
+    /* Scorecards: the three controls share one row at the top of the strip (Dec 14 2026). */
+    [data-scb-controls] > div { flex-wrap: nowrap !important; gap: 6px !important; }
+    [data-scb-controls] > div > select { flex: 1 1 0; min-width: 0; padding-left: 8px !important; padding-right: 4px !important; }
+    [data-scb-controls] > div > div, [data-scb-controls] > div > span { flex: 0 0 auto; }
     .sales-mode-toggle > select { flex: 1 1 auto; min-width: 0; }   /* the Rep type picker fills its phone row (Oct 28) */
     /* Trends controls on their own phone row (Oct 28): the rep search takes the room left beside Compare + metric. */
-    .yoy-ctl-phone > div:first-child { flex: 1 1 auto; min-width: 0; }
+    .yoy-ctl-phone { flex-wrap: wrap; }
+    .yoy-ctl-phone > div:first-child:not(.yoy-search):not(.yoy-metric) { flex: 1 1 auto; min-width: 0; }
     .yoy-ctl-phone > div:first-child input { width: 100%; min-width: 0 !important; }
+    /* Dec 12 2026: Compare and the metric on the first row, the same size; the rep search on a row of its own below. */
+    /* Dec 17 2026: Compare + the metric sit on the title row, right-aligned; the rep search is the row below. */
+    .yoy-head > .yoy-ctl-phone { display: contents; }
+    .yoy-ctl-phone > .yoy-compare, .yoy-ctl-phone > .yoy-metric { order: 1; flex: 0 0 auto; width: auto; min-width: 0; box-sizing: border-box; justify-content: center; }
+    .yoy-ctl-phone > .yoy-compare { margin-left: auto; height: 34px; }
+    .yoy-ctl-phone > .yoy-metric > span { width: 100%; height: 34px; box-sizing: border-box; justify-content: center; }
+    .yoy-ctl-phone > .yoy-search { order: 2; flex: 1 1 100%; min-width: 0; }
+    .yoy-ctl-phone > .yoy-search input { width: 100%; min-width: 0 !important; }
     /* The content column is the horizontal scroller on desktop (wide tables);
        on phones it must never pan — anything wide scrolls inside its own
        .scroll-x. This is the "I can still slightly scroll sideways" fix (Sep 23). */
@@ -226,7 +260,13 @@
     .lb-head { justify-content: flex-start !important; }
     .lb-head .lb-title { order: 1; margin-right: auto; }
     .lb-head .lb-tools > * { order: 2; }
-    .lb-head .lb-search { order: 3; flex: 0 0 100% !important; }
+    /* Dec 17 2026 (per Isaac): top row = title + All teams + the stat dropdown (Peak Rev etc.); bottom row = Search rep + Pick.
+       A full-width zero-height spacer (order 3) forces the break so the two rows never merge. */
+    .lb-head .lb-tools::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+    .lb-head .lb-tools > select { flex: 0 1 auto; min-width: 0; max-width: 40% !important; }
+    .lb-head .lb-tools > .lb-stat { order: 2; }
+    .lb-head .lb-search { order: 4; flex: 1 1 0 !important; min-width: 0 !important; }
+    .lb-head .lb-tools > .lb-pick { order: 4; flex: 0 0 auto; }
     /* Stat tiles built with inline minWidth flex rows stack cleaner. */
     .flex.gap-2.flex-wrap > .flex-1[style*="min-width: 105px"],
     .flex.gap-2.flex-wrap > .flex-1[style*="minWidth"] { min-width: 46% !important; }
@@ -245,9 +285,9 @@
     background: var(--card-2);
     border-radius: 0;
   }
-  /* Color bar along the top of every card (per Isaac, Nov 18 — from the Lead Command Center mockup). Accent by
+  /* Color bar along the top of every card (per Isaac, Nov 18 — from the Lead Command Center mockup). Ink by
      default; .bar-sage / .bar-charcoal / .bar-red / .bar-none pick another or drop it. Inline borderTop still wins. */
-  .card { border-top: 3px solid var(--accent); }
+  .card { border-top: 3px solid var(--card-bar, var(--text)); }   /* near-black #21221F from Isaac's swatch, not ember (Dec 10 2026); the dark theme uses its text colour so the bar still shows */
   .card.bar-sage { border-top-color: #5F6C5B; }
   .card.bar-charcoal { border-top-color: #323230; }
   .card.bar-red { border-top-color: #DC2626; }
@@ -309,7 +349,7 @@
     .card table.frozen-table.pnl-fit { width: 100% !important; min-width: 0 !important; font-size: 11px; }
     .pnl-fit > thead th, .pnl-fit > tbody td { padding: 4px 6px !important; white-space: nowrap; }
     .pnl-fit > thead th { font-size: 8.5px; letter-spacing: .04em; }
-    .pnl-fit > thead th:first-child, .pnl-fit > tbody td:first-child { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+    .pnl-fit > thead th:first-child, .pnl-fit > tbody td:first-child { max-width: 250px; overflow: hidden; text-overflow: ellipsis; }
     @media (max-width: 1280px) { .card table.frozen-table.pnl-fit { font-size: 10px; } .pnl-fit > thead th, .pnl-fit > tbody td { padding: 3px 4px !important; } }
     /* Phones: the frozen label column never eats more than ~half the
        screen — long labels ellipsise so more numbers show before a swipe. */
@@ -414,18 +454,32 @@
      treatment inside the comp page — inline colours, posters, artwork,
      display type — down to plain cards and tables. Controls keep their
      borders so they still read as controls. */
-  .comp-plain *:not(button):not(input):not(select):not(option):not(canvas)[style*="background"] { background: var(--card) !important; background-image: none !important; }
-  .comp-plain *:not(button):not(input):not(select):not(option)[style*="color"] { color: var(--text) !important; }
-  .comp-plain [style*="font-size"] { font-size: 13px !important; line-height: 1.35 !important; }
-  .comp-plain [style*="font-family"], .comp-plain .font-display, .comp-plain h1, .comp-plain h2, .comp-plain h3 { font-family: inherit !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; font-size: 14px !important; }
-  .comp-plain img, .comp-plain video { display: none !important; }
-  .comp-plain [style*="box-shadow"], .comp-plain [style*="text-shadow"], .comp-plain [style*="filter"] { box-shadow: none !important; text-shadow: none !important; filter: none !important; }
-  .comp-plain [style*="min-height"] { min-height: 0 !important; }
-  .comp-plain .card { background: var(--card) !important; color: var(--text) !important; border: 1px solid var(--border) !important; }
-  .comp-plain table { border-collapse: collapse !important; border-spacing: 0 !important; width: 100%; }
-  .comp-plain th, .comp-plain td { border: 1px solid var(--border) !important; padding: 6px 8px !important; font-size: 12px !important; background: var(--card) !important; color: var(--text) !important; border-radius: 0 !important; }
-  .comp-plain th { background: var(--card-2) !important; font-weight: 700 !important; text-transform: uppercase; font-size: 10px !important; letter-spacing: .04em; }
-  .comp-plain button { background: var(--card) !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; }
+  .comp-plain *:not(button):not(input):not(select):not(option):not(canvas)[style*="background"]:not(.cb):not(.cb *) { background: var(--card) !important; background-image: none !important; }
+  .comp-plain *:not(button):not(input):not(select):not(option)[style*="color"]:not(.cb):not(.cb *) { color: var(--text) !important; }
+  .comp-plain [style*="font-size"]:not(.cb):not(.cb *) { font-size: 13px !important; line-height: 1.35 !important; }
+  .comp-plain [style*="font-family"]:not(.cb):not(.cb *), .comp-plain .font-display:not(.cb):not(.cb *), .comp-plain h1:not(.cb):not(.cb *), .comp-plain h2:not(.cb):not(.cb *), .comp-plain h3:not(.cb):not(.cb *) { font-family: inherit !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; font-size: 14px !important; }
+  .comp-plain img:not(.cb):not(.cb *), .comp-plain video:not(.cb):not(.cb *) { display: none !important; }
+  .comp-plain [style*="box-shadow"]:not(.cb):not(.cb *), .comp-plain [style*="text-shadow"]:not(.cb):not(.cb *), .comp-plain [style*="filter"]:not(.cb):not(.cb *) { box-shadow: none !important; text-shadow: none !important; filter: none !important; }
+  .comp-plain [style*="min-height"]:not(.cb):not(.cb *) { min-height: 0 !important; }
+  .comp-plain .card:not(.cb):not(.cb *) { background: var(--card) !important; color: var(--text) !important; border: 1px solid var(--border) !important; }
+  .comp-plain table:not(.cb):not(.cb *) { border-collapse: collapse !important; border-spacing: 0 !important; width: 100%; }
+  .comp-plain th:not(.cb):not(.cb *), .comp-plain td:not(.cb):not(.cb *) { border: 1px solid var(--border) !important; padding: 6px 8px !important; font-size: 12px !important; background: var(--card) !important; color: var(--text) !important; border-radius: 0 !important; }
+  .comp-plain th:not(.cb):not(.cb *) { background: var(--card-2) !important; font-weight: 700 !important; text-transform: uppercase; font-size: 10px !important; letter-spacing: .04em; }
+  .comp-plain button:not(.cb):not(.cb *) { background: var(--card) !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; }
+  /* The board kit (.cb, nrla-and-comps.js) is drawn on purpose and is not plain: every plain-mode rule here skips it
+     (:not(.cb):not(.cb *)). */
+  /* The competitions look, on top of plain mode (per Isaac, Dec 9 2026: "follow the same vibe and display for what we
+     just set up for the main competition screen"): square corners, mono table heads, titles in the display face, and
+     the coloured band each competition page opens with. The boards under it stay plain tables. */
+  .comp-plain [data-comp-tabs] button:not(.cb):not(.cb *) { background: transparent !important; border: 0 !important; color: var(--text-muted) !important; }   /* :not() chain so this outranks the plain-button rule above (the tabs were drawn as boxes) */
+  .comp-plain [data-comp-tabs] button[aria-pressed="true"]:not(.cb):not(.cb *) { color: var(--text) !important; box-shadow: inset 0 -2px 0 var(--accent) !important; }
+  /* (the square-corner rule that sat here is gone: competitions are rounded like the rest of the app, per Isaac, Dec 9 — see the end of the file) */
+  .comp-plain th:not(.cb):not(.cb *) { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: .14em !important; }
+  .comp-plain .font-display:not(.cb):not(.cb *), .comp-plain h2:not(.cb):not(.cb *), .comp-plain h3:not(.cb):not(.cb *) { font-family: var(--font-display) !important; font-weight: 400 !important; text-transform: uppercase !important; letter-spacing: .01em !important; font-size: 26px !important; line-height: 1 !important; }
+  .comp-plain .comp-hero { background: var(--hero, #2B2F38) !important; color: var(--hero-ink, #FFFFFF) !important; border: 0 !important; padding: 28px; display: flex; flex-direction: column; gap: 12px; min-height: 200px !important; }
+  .comp-plain .comp-hero .comp-hero-chip { align-self: flex-start; background: #FFFFFF !important; color: #1d1d1d !important; padding: 2px 6px; font: 700 10px/1.5 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: .14em; text-transform: uppercase; }
+  .comp-plain .comp-hero .comp-hero-name { color: var(--hero-ink, #FFFFFF) !important; font-family: var(--font-display) !important; font-weight: 400 !important; font-size: clamp(56px, 8vw, 120px) !important; line-height: .9 !important; letter-spacing: .01em !important; text-transform: uppercase !important; user-select: none; -webkit-user-select: none; }
+  .comp-plain .comp-hero .comp-hero-dates { color: var(--hero-ink, #FFFFFF) !important; opacity: .9; font: 400 13px/1.4 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; }
   /* Keep the fixed top-bar tab title compact (it lives in a ~60px header). */
   .hb-topbar-title { font-size: clamp(1.45rem, 2.6vw, 2.1rem) !important; line-height: 1 !important; text-transform: uppercase; }
 
@@ -446,7 +500,7 @@
   .chip-approved  { background:rgba(223,100,58,.18); color:#A9441F; border:1px solid rgba(223,100,58,.45); }
   .chip-serviced  { background:rgba(223,100,58,.14); color:#C8552E; border:1px solid rgba(223,100,58,.40); }
   .chip-below     { background:rgba(156,63,30,.10);  color:#9C3F1E; border:1px solid rgba(156,63,30,.30); }
-  .chip-nsf       { background:rgba(220,38,38,.10);  color:#B91C1C; border:1px solid rgba(220,38,38,.30); }
+  .chip-nsf       { background:rgba(220,38,38,.10);  color:#DC2626; border:1px solid rgba(220,38,38,.30); }
   .chip-rejected  { background:rgba(220,38,38,.15);  color:#991B1B; border:1px solid rgba(220,38,38,.45); }
 
   :root[data-theme="dark"] .chip-pending   { color:#FF7A50; }
@@ -1136,8 +1190,16 @@
   .rounded-t-2xl { border-top-left-radius: 1rem; border-top-right-radius: 1rem; }
   /* Renewals pipeline board: 4 stages on desktop, 2 on tablets, 1 per row on phones */
   .renewal-board { display: grid; }
-  @media (min-width: 641px) and (max-width: 1023px) { .renewal-board { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
-  @media (max-width: 640px) { .renewal-board { grid-template-columns: 1fr !important; } .renewal-board > div > div:last-child { max-height: 50vh !important; } }
+  @media (min-width: 641px) and (max-width: 1023px) { .renewal-board:not([data-health-board]) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+  /* Phones: the stages sit side by side and swipe left to right, one stage to a screen with the edge of the next one
+     showing (per Isaac, Dec 12 2026: "turn the pipeline stages into a swipe left to right"). They were stacked, one
+     under the other. This is the one place a phone scrolls sideways on purpose. */
+  @media (max-width: 640px) {
+    .renewal-board { display: flex !important; grid-template-columns: none !important; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 4px; }
+    .renewal-board::-webkit-scrollbar { display: none; }
+    .renewal-board > div { flex: 0 0 88%; min-width: 0; scroll-snap-align: start; }
+    .renewal-board > div > div:last-child { max-height: 68vh !important; }
+  }
   @media (min-width:640px){ .sm\:py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; } }
   .-mx-2 { margin-left: -0.5rem; margin-right: -0.5rem; }
   .align-middle { vertical-align: middle; }
@@ -1279,15 +1341,6 @@
 @media (max-width: 1023px) { .mkl-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .mkl-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Drag to rearrange (per Isaac, Nov 19 — shell/arrange.js). The grip shows on hover, owner only. */
-.arr-grip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 0 6px; line-height: 14px; font-size: 12px; letter-spacing: -2px;
-  border-radius: 6px; border: 1px solid var(--border-2); background: var(--card); color: var(--text-muted); cursor: grab; opacity: 0; transition: opacity .12s; }
-*:hover > .arr-grip { opacity: .9; }
-.arr-grip:active { cursor: grabbing; }
-.arr-dragging { opacity: .45; }
-.arr-over-before { box-shadow: inset 0 3px 0 var(--accent, #D9663A); }
-.arr-over-after { box-shadow: inset 0 -3px 0 var(--accent, #D9663A); }
-@media (hover: none) { .arr-grip { opacity: .7; } }
 
 /* Phone sweep (per Isaac, Nov 23): the page title ("REPORTING") was cut to "REPORTI…" — the clamp() above (later in the
    file) won over the phone size. A touch smaller and tighter on phones so the full word fits beside Sync / theme / ⚙. */
@@ -1324,3 +1377,184 @@ input[type=checkbox] { border-radius: 4px; }
   a[href^="tel:"] { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; margin: -8px -6px; }
 }
 @media (max-width: 640px) { .office-pipe { grid-template-columns: 1fr 1fr !important; } }
+
+/* ═══════════ COMPETITIONS, ROUNDED (per Isaac, Dec 9 2026: "we still have some sharp edges instead of rounded off edges ... I think we
+   should probably do that for the competition cards/posters too ... everything should be rounded") ═══════════
+   The competitions pages were drawn square on purpose (the poster look). They now follow the app's rounded pass:
+   posters, heroes and panels 12px, tables and podium cards 10px, buttons / inputs / toggles 8px. */
+[data-comp-tile], [data-comp-tile] > button, [data-oc-tile], [data-oc-hero], [data-comp-hero], .comp-hero, [data-oc-detail], [data-oc-riddmas], .comp-landing-poster { border-radius: var(--r-card) !important; }
+[data-oc-hero], [data-comp-hero], [data-oc-detail], [data-oc-riddmas] { overflow: hidden; }
+.cb [data-cb-podium] > *, .cb [data-cb-table] { border-radius: var(--r-panel); }
+.cb [data-cb-table] { overflow-y: hidden; }
+.cb button, .cb input, .cb select, .cb .inline-flex[style*="border"] { border-radius: var(--r-ctl) !important; }
+.cb .inline-flex[style*="border"] { overflow: hidden; }
+.cb .inline-flex[style*="border"] > button { border-radius: 0 !important; }
+.comp-plain .card:not(.cb):not(.cb *) { border-radius: var(--r-card) !important; }
+.comp-plain button:not(.cb):not(.cb *), .comp-plain input:not(.cb):not(.cb *), .comp-plain select:not(.cb):not(.cb *) { border-radius: var(--r-ctl) !important; }
+.comp-plain [data-comp-tabs] button:not(.cb):not(.cb *) { border-radius: 0 !important; }
+[data-comp-seg] { border-radius: var(--r-ctl) !important; overflow: hidden; }
+[data-comp-seg] > button { border-radius: 0 !important; }
+.comp-hero-chip { border-radius: 999px !important; padding: 2px 8px !important; }
+[data-oc-league], [data-comp-landing] button, [data-oc-detail] button, [data-comp-board] button { border-radius: var(--r-ctl); }
+[data-comp-seg] > button, [data-comp-tabs] button { border-radius: 0; }
+
+
+
+/* ═══════════ PHONE TAP TARGETS (audit, per Isaac, Dec 11 2026: "so much of this app will be utilized by reps on their
+   phones") ═══════════ Measured at 390px: the standard control box (tabs, dropdowns, toggles, search boxes) was 28px
+   tall on every page, and the price sheet's pills 23px. On a phone they are 36px; nothing changes at desktop width.
+   Same weight as the 28px rule above, which is !important. */
+@media (max-width: 640px) {
+  select.text-\[11px\], input.text-\[11px\], button.text-\[11px\] { height: 36px !important; min-height: 36px !important; }
+  .pricing-layout button, .pricing-layout [role="radio"], .pricing-layout select { min-height: 36px; }
+  /* A joined toggle (Me / All, the date button) is a 28px-high box holding those buttons. The buttons grew to 36px and
+     the box did not, so the words sat low and were cut (Isaac, Dec 12 2026: "the me and all isnt justified right").
+     The box grows with them, and whatever is inside is centred. */
+  div.inline-flex[style*="height: 28px"] { height: 36px !important; }
+  div.inline-flex[style*="height: 28px"] > button, div.inline-flex[style*="height: 28px"] > span { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 100% !important; min-height: 0 !important; }
+  /* Marketing dashboard: no Revenue per lead tile on a phone (per Isaac, Dec 12 2026: "we dont need that one really"). */
+  .mkl-tiles [data-tile="rpl"] { display: none !important; }
+  /* The header is solid on a phone. It was frosted glass (see-through with a blur), which on an iPhone smeared
+     whatever was behind the status bar into a grey fade at the top of the screen (Isaac, Dec 12 2026). */
+  .page-header, :root[data-theme="light"] .page-header { background: var(--header-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+
+/* Phone pass (Dec 11 2026): the name column of a wide grid stays put while the rest slides under the thumb. */
+@media (max-width: 640px) {
+  .stick-l { position: sticky; left: 0; z-index: 1; background: var(--card); align-self: stretch; display: flex; align-items: center; min-width: 0; box-shadow: 1px 0 0 var(--border); padding-left: 12px !important; padding-right: 6px !important; }
+}
+
+/* Phone: tables marked ph-stack read as one block per row (labels come from shell/app-shell.js). */
+@media (max-width: 640px) {
+  table.ph-stack { display: block !important; min-width: 0 !important; width: 100% !important; table-layout: auto !important; overflow-x: visible !important; white-space: normal !important; }
+  table.ph-stack colgroup, table.ph-stack thead { display: none !important; }
+  table.ph-stack tbody { display: block; width: 100%; }
+  table.ph-stack tr { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  table.ph-stack td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 !important; width: auto !important; text-align: right !important; white-space: normal !important; overflow: visible !important; min-width: 0; }
+  table.ph-stack td[data-label]::before { content: attr(data-label); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); font-weight: 600; flex-shrink: 0; text-align: left; }
+  table.ph-stack td.ph-skip { display: none !important; }
+  table.ph-stack td.ph-head { order: -1; font-weight: 700; font-size: 13px; justify-content: flex-start; text-align: left !important; margin-bottom: 2px; }
+  table.ph-stack td[colspan] { display: block; text-align: left !important; }
+  table.ph-stack td select, table.ph-stack td input { max-width: 62%; }
+}
+
+/* ═══════════ RIDDMADE SURFACE (per Isaac, Dec 15 2026: "have things seamless so between the 2, no one really knows
+   theyre on a different platform" — whyridd.com's look, chosen from the mockups: Level 1 everywhere, Level 2 on the
+   Sales tab and Competitions) ═══════════
+   LEVEL 1, every page: nothing moves. Corners go square again (this reverses the Nov 24 rounded pass and the Dec 9
+   competitions one, on his say), cards lose the shadow and the thick top bar, filled orange buttons and toggles
+   become black plates, tabs underline in ink. Orange stays as the one accent. Round stays only where Cam keeps it:
+   avatars, dots and rank circles (.rounded-full). */
+:root { --r-card: 0px; --r-panel: 0px; --r-ctl: 0px; }
+.rounded, .rounded-3xl, .pill-tabs button, input[type=checkbox], .chip, .goal-track, .goal-fill, .comp-hero-chip, .fab { border-radius: 0 !important; }
+:root[data-theme="light"] { --shadow-sm: none; --shadow: none; }
+.card { box-shadow: none; border-top: 1px solid var(--border); }
+.card.bar-sage, .card.bar-charcoal, .card.bar-red { border-top-width: 1px; }
+button[style*="background: var(--accent)"], a[style*="background: var(--accent)"] { background: #000 !important; color: #fff !important; border-color: #000 !important; }
+:root[data-theme="dark"] button[style*="background: var(--accent)"], :root[data-theme="dark"] a[style*="background: var(--accent)"] { background: #fff !important; color: #000 !important; border-color: #fff !important; }
+button[style*="border-bottom: 2px solid var(--accent)"] { border-bottom: 1px solid var(--text) !important; }
+[style*="inset 0 -2px 0 var(--accent)"] { box-shadow: inset 0 -1px 0 var(--text) !important; }
+.sales-subtabs button, .rpt-subtabs button, [data-comp-tabs] button { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 400 !important; letter-spacing: .1em; }   /* Reporting's tab strip reads like Home's (Dec 17 2026) */
+
+/* The shared top bar: wordmark, the tabs as mono links, balance and account (desktop). A phone keeps the menu button
+   and the page title, where there is no room for a row of links. */
+.rm-desk { display: none; }
+@media (min-width: 1200px) {
+  .rm-desk { display: flex; }
+  .rm-phone { display: none !important; }
+}
+.rm-nav { align-items: center; gap: 2px; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.rm-nav button { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; font-weight: 400; text-transform: uppercase; letter-spacing: .12em; color: var(--text-muted); padding: 6px 6px; background: transparent; border: 0; cursor: pointer; white-space: nowrap; }
+.rm-nav button.on, .rm-nav button:hover { color: var(--text); }
+.rm-nav i { color: var(--border-2); font-style: normal; font-size: 11px; }
+.rm-right { align-items: center; gap: 16px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--text); white-space: nowrap; }
+.rm-right button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; }
+.rm-right button:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* LEVEL 2, the Sales tab and Competitions (main[data-skin="l2"], set in shell/nav-mount.js): no boxes. A section is a
+   heavy ink rule with its content under it, on the page's own ground; titles are Anton capitals; whatever is live is a
+   black block, and the per-competition colours give way to black, white and the one orange. Checked against the live
+   pages by adding these rules in the browser (Dashboard, Competitions). */
+/* A card with a fill of its own (the Wallet's dark header) is a block, not a section: it keeps its padding and gets no
+   rule (per Isaac, Dec 15 2026: "wallet box needs to be fixed" — its text was sitting on the block's edges). */
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) { border: 0 !important; border-top: 3px solid var(--text) !important; background: transparent; padding-left: 0 !important; padding-right: 0 !important; }
+[data-skin="l2"] .content-wrap .card[style*="background"]:not(.card .card) { border: 0 !important; }
+:root[data-theme="light"] [data-skin="l2"] .content-wrap .card[style*="background: var(--text)"] { background: #000 !important; }
+[data-skin="l2"] .content-wrap .card h2, [data-skin="l2"] .content-wrap .card h3 { font-size: clamp(1.5rem, 2.4vw, 2.25rem); line-height: 1; text-transform: uppercase; }
+[data-skin="l2"] [data-live-comp] > button { background: #000 !important; box-shadow: none !important; }
+[data-skin="l2"] [data-live-comp] span[style*="border-radius: 999px"] { background: #DF643A !important; color: #000 !important; border-radius: 0 !important; }
+[data-skin="l2"] [data-live-comp] [style*="background: rgb(246, 201, 21)"] { background: #DF643A !important; }
+[data-skin="l2"] [data-live-comp] [style*="color: rgb(246, 201, 21)"] { color: #DF643A !important; }
+[data-skin="l2"] .rev-goal-card [style*="background: rgb(95, 108, 91)"] { background: #000 !important; border-color: #000 !important; }
+[data-skin="l2"] .rev-goal-card span[style*="border-radius: 999px"][style*="rgb(95, 108, 91)"] { background: #DF643A !important; color: #000 !important; border-radius: 0 !important; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 400 !important; text-transform: uppercase; letter-spacing: .1em; font-size: 11px !important; }
+[data-skin="l2"] [data-oc-hero] { border: 0 !important; background: transparent !important; }
+[data-skin="l2"] [data-oc-hero] > :first-child { background: #000 !important; }
+[data-skin="l2"] [data-oc-riddmas], [data-skin="l2"] [data-oc-detail] { border: 0 !important; border-top: 3px solid var(--text) !important; background: transparent !important; }
+[data-skin="l2"] [data-oc-tile], [data-skin="l2"] [data-comp-tile] > button { background: #000 !important; }
+[data-skin="l2"] [data-oc-hero] span[style*="border-radius: 999px"], [data-skin="l2"] [data-oc-tile] span[style*="border-radius: 999px"] { border-radius: 0 !important; }
+[data-skin="l2"] .cb { --cbc: #DF643A !important; }
+/* The ticker under a live competition (compTicker in competitions.js). */
+.rm-tick { overflow: hidden; white-space: nowrap; padding: 11px 0;   /* no rule of its own: the section under it brings one */ font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--text); min-width: 0; }
+.rm-tick-track { display: inline-flex; animation: rm-tick 45s linear infinite; will-change: transform; }
+.rm-tick:hover .rm-tick-track { animation-play-state: paused; }
+.rm-tick-run { display: inline-flex; gap: 26px; padding-right: 26px; }
+.rm-tick-run b { font-weight: 400; display: inline-flex; align-items: center; gap: 26px; }
+.rm-tick-run b::before { content: ''; width: 6px; height: 6px; background: var(--text); display: inline-block; }
+@keyframes rm-tick { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .rm-tick-track { animation: none; } }
+/* Level 2: pills and tags are square, as on whyridd.com (per Isaac, Dec 15 2026, on Scorecards: "it still has rounded
+   edges here"). A pill is a rounded-full element with side padding (Done, + Log, 4d late, focus areas) or a span drawn
+   with a 999px radius; avatars and rank circles have no side padding and stay round. The scorecard month chips and
+   progress bars are squared by name. Their colours stay: they say done / late / due. */
+[data-skin="l2"] .rounded-full[class*="px-"], [data-skin="l2"] span[style*="border-radius: 999px"] { border-radius: 0 !important; }
+[data-skin="l2"] [data-scb-month], [data-skin="l2"] [data-scb-prog], [data-skin="l2"] [data-scb-prog] > div { border-radius: 0 !important; }
+.rm-tick-run b.rm-tick-lab { color: var(--accent); }
+.rm-tick-run b.rm-tick-lab::before { background: var(--accent); }
+/* Level 2, Sales Rep competitions: every hero and tile is black with white lettering, whatever colour and ink the
+   competition was given (per Isaac, Dec 15 2026: No Bad Days was yellow with dark type, Kobe Week's type was gold). */
+[data-skin="l2"] [data-comp-hero], [data-skin="l2"] [data-comp-tile], [data-skin="l2"] [data-comp-tile] > button { background: #000 !important; color: #fff !important; }
+/* Level 2 section titles line up (per Isaac, Dec 15 2026: Trends, Leaderboard, Indicators, Records and Sales Mix sat at
+   different insets — 0, 20 and 12px in, 23, 15 and 11px down — and Indicators was not in capitals). Every title now
+   starts at the rule's left edge, 20px under it, in capitals. Measured on the live dashboard with these rules added. */
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) > div:first-child[class*="px-"]:has(h2, h3) { padding-left: 0 !important; padding-right: 0 !important; padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card:not(.card .card):not([style*="background"]) > .scroll-x:first-child > table > thead > tr > th:first-child:has(h3) { padding-left: 0 !important; padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card.p-4:not(.card .card):not([style*="background"]) { padding-top: 20px !important; }
+[data-skin="l2"] .content-wrap .card h2, [data-skin="l2"] .content-wrap .card h3 { text-transform: uppercase !important; }
+
+/* Dec 17 2026 (per Isaac): one card-header style, the Revenue Pacer's, bigger and bolder. */
+h3.card-h, .comp-plain h3.card-h:not(.cb):not(.cb *), .card-h { font-family: 'Archivo', Inter, ui-sans-serif, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: .1em !important; text-transform: uppercase !important; color: var(--text); line-height: 1.2; }   /* beats the global h1-h3 display font (Anton) and the comp-plain override */
+
+  /* The menu logo is charcoal artwork: lighten it on the dark theme. */
+  :root[data-theme="dark"] .ridd-menu-logo { filter: invert(1) brightness(1.15); }
+
+  /* Calendar: on a desktop the month's name is centred on the screen (per Isaac, Dec 17 2026); the controls stay on the right. */
+  @media (min-width: 641px) {
+    .cal-toolbar { position: relative; }
+    .cal-toolbar > .cal-toolbar-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 0 !important; margin: 0 !important; text-align: center; white-space: nowrap; pointer-events: none; }
+  }
+
+/* Keep the page from sliding sideways when a tab's content is tall enough to bring a scrollbar (sub-tab bar stays put, Dec 17 2026) */
+@media (min-width:641px){ html { scrollbar-gutter: stable; } }
+
+/* The sub-tab row is always as tall as the one that carries the Inside / D2D toggle, so the tab buttons stay on one line whether or not the toggle (or the date filter) has loaded yet (Dec 17 2026) */
+/* One tab row on every page (per Isaac, Dec 18 2026): same height, same line under it, same tab position whether or not the page carries a date filter or a picker on the right. */
+@media (min-width:641px){
+  .sales-subtabs { height: 52px; min-height: 52px; box-sizing: border-box; align-items: stretch !important; flex-wrap: nowrap !important; margin-bottom: 16px !important; }
+  .sales-subtabs > div:first-child { align-self: stretch; align-items: stretch !important; flex-wrap: nowrap !important; }
+  .sales-subtabs > div:first-child > button { display: flex; align-items: center; height: auto !important; align-self: stretch; }
+  .sales-subtabs > :not(:first-child) { align-self: center; }
+  .sales-subtabs .dash-toolbar { margin: 0 0 0 auto !important; }
+  .rpt-subtabs { min-height: 52px; box-sizing: border-box; align-items: stretch !important; margin-top: -8px; margin-bottom: 16px; }
+  .rpt-subtabs > button { display: flex; align-items: center; height: auto !important; align-self: stretch; }
+}
+
+/* One body font across every Settings section (per Isaac, Dec 18 2026): figures, dates, table cells and inputs use the same
+   sans as the text beside them. The small uppercase tracked captions keep the app's label style. */
+[data-settings-root] .tabular-nums:not([class*="tracking"]), [data-settings-root] .font-mono:not([class*="tracking"]), [data-settings-root] td:not([class*="tracking"]),
+[data-settings-root] input, [data-settings-root] textarea, [data-settings-root] select { font-family: inherit !important; }
+[data-settings-root] h2, [data-settings-root] h3, [data-settings-root] h4, [data-settings-root] .font-display { font-family: 'Archivo', Inter, ui-sans-serif, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: .1em !important; text-transform: uppercase !important; line-height: 1.3 !important; }   /* Section titles read like the dashboard's (REVENUE PACER, INDICATORS), not the poster face */
+/* Accounts tables scroll inside their own box with the header row pinned (per Isaac, Dec 17, 2026). The first two
+   header cells are also frozen sideways by _freezeFirstCols (z-index 4), so they sit above this row's 3. */
+.acct-scroll { overflow: auto; }
+.acct-scroll > table > thead th { position: sticky; top: 0; z-index: 3; background: var(--card-2); }
+@media (max-width: 640px) { .acct-scroll { max-height: none !important; overflow: visible !important; } }

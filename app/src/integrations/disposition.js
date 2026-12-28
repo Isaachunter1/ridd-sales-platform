@@ -190,7 +190,7 @@ function mktgDispositionView() {
   const fileIn = el('input', { type: 'file', multiple: true, accept: '.csv,.xlsx,.xls,.tsv', class: 'hidden', onchange: (e) => { _dispUpload(e.target.files); e.target.value = ''; } });
   const head = el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Lead disposition'),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Lead disposition'),
         el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'Upload one or more providers’ lead reports. Each lead is matched to FieldRoutes (customer? sold? still active?) and GoHighLevel (status and stage), and you download their report back with the disposition columns added. Problems found on the way — duplicate leads, leads that never reached GoHighLevel, sales typed under another source, the same person sent by two providers — are flagged. With two or more reports open, “Reconcile across reports” shows who each sale belongs to (the provider whose lead came last before the sale). Reports stay open until you refresh the page.')),
       el('label', { class: 'ml-auto rounded-lg px-3 py-1.5 text-[11px] font-bold cursor-pointer', style: { background: 'var(--accent)', color: 'var(--accent-text)' } }, '↑ Upload lead reports', fileIn)));
   if (!(state.reportingSubscriptions || []).length) return el('div', { class: 'flex flex-col gap-4' }, head, el('div', { class: 'card p-6 text-[11px] text-center', style: muted }, 'Waiting for the FieldRoutes data to load…'));
@@ -212,7 +212,7 @@ function mktgDispositionView() {
     const shown = rows.filter(x => !filt || (filt === 'flag' ? x.flags.length : x.disposition.startsWith(filt)));
     const th = (t) => el('th', { class: 'px-2 py-1.5 text-left text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
     const td = (t, st) => el('td', { class: 'px-2 py-1 whitespace-nowrap', style: st || {} }, t == null || t === '' ? '—' : t);
-    const dCol = (d) => /^Sold$/.test(d) ? '#15803D' : /^Sold –|^Needs|Lost|Abandoned|Not in/.test(d) ? '#B91C1C' : /^(Open|Pending)/.test(d) ? '#B45309' : 'var(--text)';
+    const dCol = (d) => /^Sold$/.test(d) ? '#5F6C5B' : /^Sold –|^Needs|Lost|Abandoned|Not in/.test(d) ? '#DC2626' : /^(Open|Pending)/.test(d) ? '#A9441F' : 'var(--text)';
     const fbtn = (label, v) => el('button', { class: 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold', style: filt === v ? { background: 'var(--accent)', color: 'var(--accent-text)', borderColor: 'var(--accent)' } : { borderColor: 'var(--border-2)' }, onclick: () => { state._dispFilt = filt === v ? null : { key: F.key, v }; mountApp(); } }, label);
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-5 py-3 border-b flex items-center gap-3 flex-wrap', style: { borderColor: 'var(--border)' } },
@@ -230,10 +230,10 @@ function mktgDispositionView() {
       !ready ? el('div', { class: 'px-5 pb-4 text-[11px]', style: { color: '#DC2626' } }, 'Pick the provider, the lead date column, and phone, email or name.') :
       el('div', { class: 'flex flex-col' },
         el('div', { class: 'px-5 pb-3 flex gap-2 flex-wrap' },
-          tile('Leads', rows.length), tile('In FieldRoutes', cnt(x => x.fr.found)), tile('Sold', cnt(x => /^Sold/.test(x.disposition)), '#15803D'), tile('Pending', cnt(x => /^Pending/.test(x.disposition)), '#B45309'), tile('Needs follow-up', cnt(x => /^Needs/.test(x.disposition)), '#B91C1C'),
-          tile('Open in GHL', cnt(x => /^Open/.test(x.disposition)), '#B45309'), tile('Lost / abandoned', cnt(x => /^(Lost|Abandoned)/.test(x.disposition))),
-          tile('Existing customers', cnt(x => x.fr.existing)), tile('Not in GHL', cnt(x => x.ghl.found === false), '#B91C1C'),
-          tile('Duplicates', cnt(x => x.flags.some(f => /^Duplicate/.test(f)))), runs.size > 1 ? tile('Also sent by another provider', cnt(x => x.flags.some(f => /^Also sent by/.test(f))), '#B45309') : null, tile('Any flag', cnt(x => x.flags.length), '#B91C1C')),
+          tile('Leads', rows.length), tile('In FieldRoutes', cnt(x => x.fr.found)), tile('Sold', cnt(x => /^Sold/.test(x.disposition)), '#5F6C5B'), tile('Pending', cnt(x => /^Pending/.test(x.disposition)), '#A9441F'), tile('Needs follow-up', cnt(x => /^Needs/.test(x.disposition)), '#DC2626'),
+          tile('Open in GHL', cnt(x => /^Open/.test(x.disposition)), '#A9441F'), tile('Lost / abandoned', cnt(x => /^(Lost|Abandoned)/.test(x.disposition))),
+          tile('Existing customers', cnt(x => x.fr.existing)), tile('Not in GHL', cnt(x => x.ghl.found === false), '#DC2626'),
+          tile('Duplicates', cnt(x => x.flags.some(f => /^Duplicate/.test(f)))), runs.size > 1 ? tile('Also sent by another provider', cnt(x => x.flags.some(f => /^Also sent by/.test(f))), '#A9441F') : null, tile('Any flag', cnt(x => x.flags.length), '#DC2626')),
         el('div', { class: 'px-5 pb-2 flex gap-2 flex-wrap items-center text-[11px]' }, el('span', { style: muted }, 'Show:'), fbtn('Sold', 'Sold'), fbtn('Pending', 'Pending'), fbtn('Needs follow-up', 'Needs'), fbtn('Open', 'Open'), fbtn('Lost', 'Lost'), fbtn('Existing customers', 'Existing'), fbtn('Not in GHL', 'Not in'), fbtn('Flagged', 'flag'),
           filt ? el('span', { style: muted }, fmt.int(shown.length) + ' shown') : null),
         el('div', { class: 'overflow-auto', style: { maxHeight: '52vh', borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } },
@@ -241,8 +241,8 @@ function mktgDispositionView() {
           el('tbody', {}, ...shown.slice(0, 500).map(x => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
             td(String(x.i + 2), muted), td(x.date), td(x.name), td(x.phone ? x.phone.replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') : x.email),
             td(x.disposition, { fontWeight: '700', color: dCol(x.disposition) }),
-            td(x.fr.found ? '#' + x.fr.id + ' · ' + x.fr.how : 'No', x.fr.found ? {} : muted), td(x.fr.sold), td(x.fr.service), td(x.fr.initial, /^Completed/.test(x.fr.initial || '') ? {} : x.fr.initial ? { color: '#B45309' } : {}), td(x.fr.source),
-            td(x.ghl.status), td(x.ghl.stage), td(x.flags.join(' · '), x.flags.length ? { color: '#B91C1C', fontWeight: '600', whiteSpace: 'normal', minWidth: '260px' } : muted)))))),
+            td(x.fr.found ? '#' + x.fr.id + ' · ' + x.fr.how : 'No', x.fr.found ? {} : muted), td(x.fr.sold), td(x.fr.service), td(x.fr.initial, /^Completed/.test(x.fr.initial || '') ? {} : x.fr.initial ? { color: '#A9441F' } : {}), td(x.fr.source),
+            td(x.ghl.status), td(x.ghl.stage), td(x.flags.join(' · '), x.flags.length ? { color: '#DC2626', fontWeight: '600', whiteSpace: 'normal', minWidth: '260px' } : muted)))))),
         shown.length > 500 ? el('div', { class: 'px-5 py-2 text-[11px]', style: muted }, 'Showing 500 of ' + fmt.int(shown.length) + ' — the download has every row.') : null));
   });
   return el('div', { class: 'flex flex-col gap-4' }, head, runs.size > 1 ? _dispReconcileCard(runs) : null, ...cards,
@@ -318,15 +318,15 @@ function _dispReconcileCard(runs) {
   };
   return el('div', { class: 'card overflow-hidden' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap cursor-pointer', onclick: () => { state._dispRecOpen = !open; mountApp(); } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, (open ? '▾ ' : '▸ ') + 'Reconcile across reports'),
+      el('div', {}, el('h3', { class: 'card-h' }, (open ? '▾ ' : '▸ ') + 'Reconcile across reports'),
         el('div', { class: 'text-[11px] mt-0.5', style: muted }, fmt.int(R.sales.length) + ' completed sales found through ' + runs.size + ' reports. Each sale goes to the provider whose lead came last in the ' + DISP_SALE_WINDOW + ' days before it; same-day leads from two providers split it.')),
       el('button', { class: 'ml-auto rounded-lg px-3 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (e) => { e.stopPropagation(); dl(); } }, '⬇ Download reconciliation (.xlsx)')),
     !open ? null : el('div', { class: 'flex flex-col' },
       el('div', { class: 'overflow-auto', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } },
         el('thead', {}, el('tr', {}, th('Provider'), th('Leads', 1), th('Also sent by another', 1), th('Sales touched', 1), th('Sales credited', 1), th('Credited value', 1), th('Lost to a later lead', 1), th('FieldRoutes agrees', 1), th('GHL agrees', 1))),
         el('tbody', {}, ...R.provs.map(p => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-          td(p.prov, { fontWeight: '700' }), td(fmt.int(p.leads), null, 1), td(fmt.int(p.shared) + ' · ' + pct(p.shared, p.leads), p.shared ? { color: '#B45309' } : muted, 1), td(fmt.int(p.sold), null, 1),
-          td(n1(p.credited), { fontWeight: '700', color: '#15803D' }, 1), td(fmt.usd0(p.value), null, 1), td(fmt.int(p.lostTo), p.lostTo ? { color: '#B91C1C' } : muted, 1),
+          td(p.prov, { fontWeight: '700' }), td(fmt.int(p.leads), null, 1), td(fmt.int(p.shared) + ' · ' + pct(p.shared, p.leads), p.shared ? { color: '#A9441F' } : muted, 1), td(fmt.int(p.sold), null, 1),
+          td(n1(p.credited), { fontWeight: '700', color: '#5F6C5B' }, 1), td(fmt.usd0(p.value), null, 1), td(fmt.int(p.lostTo), p.lostTo ? { color: '#DC2626' } : muted, 1),
           td(pct(p.frAgree, p.credited), null, 1), td(pct(p.ghlAgree, p.credited), null, 1)))))),
       el('div', { class: 'px-5 py-2 flex gap-2 flex-wrap items-center text-[11px]', style: { borderTop: '1px solid var(--border)' } }, el('span', { style: muted }, 'Sales:'),
         btn('Sent by 2+ providers', 'multi'), btn('FieldRoutes disagrees', 'fr'), btn('GoHighLevel disagrees', 'ghl'), el('span', { style: muted }, fmt.int(shown.length) + ' shown')),
@@ -334,6 +334,6 @@ function _dispReconcileCard(runs) {
         el('thead', {}, el('tr', {}, ...['Sold', 'Customer', 'Service', 'Value', 'Credited to', 'Provider leads before the sale', 'FieldRoutes source', 'GHL opportunity source'].map(t => th(t, t === 'Value')))),
         el('tbody', {}, ...shown.slice(0, 500).map(s => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
           td(s.sold), td(s.name + ' · #' + s.cid), td(s.service), td(fmt.usd0(s.value), null, 1), td(s.credit, { fontWeight: '700' }),
-          td(s.leads, s.n > 1 ? { color: '#B45309', fontWeight: '600' } : muted), td(s.frSrc, s.frOk ? {} : { color: '#B91C1C', fontWeight: '600' }), td(s.ghl, s.ghlOk ? {} : { color: '#B91C1C', fontWeight: '600' })))))),
+          td(s.leads, s.n > 1 ? { color: '#A9441F', fontWeight: '600' } : muted), td(s.frSrc, s.frOk ? {} : { color: '#DC2626', fontWeight: '600' }), td(s.ghl, s.ghlOk ? {} : { color: '#DC2626', fontWeight: '600' })))))),
       shown.length > 500 ? el('div', { class: 'px-5 py-2 text-[11px]', style: muted }, 'Showing 500 of ' + fmt.int(shown.length) + ' — the download has every sale.') : null));
 }

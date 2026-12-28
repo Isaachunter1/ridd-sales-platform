@@ -74,19 +74,7 @@ const LOYALTY_TABS = [
   ['loyalty_health',   'Proactive Outreach'],
 ];
 const LOYALTY_TAB_KEYS = new Set(LOYALTY_TABS.map(([k]) => k));
-function loyaltySubTabs() {
-  const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
-  const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
-    ...LOYALTY_TABS.map(([k, label]) => el('button', {
-      class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
-      style: { borderBottom: state.view === k ? '2px solid var(--accent)' : '2px solid transparent', color: state.view === k ? 'var(--text)' : 'var(--text-muted)', marginBottom: '-1px' },
-      onclick: () => go(k),
-    }, label)));
-  const tabSelect = el('div', { class: 'sales-tab-select sm:hidden flex-1 min-w-0 py-1.5' },
-    el('select', { class: 'w-full rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => go(e.target.value) },
-      ...LOYALTY_TABS.map(([k, label]) => el('option', { value: k, selected: state.view === k }, label))));
-  return el('div', { class: 'sales-subtabs flex items-center flex-wrap gap-x-1 gap-y-0 border-b mb-4', style: { borderColor: 'var(--border)' } }, tabBar, tabSelect);
-}
+// (The Loyalty tab bar is gone — Renewals and Proactive Outreach ride in insideSalesSubTabs now, Dec 16 2026.)
 // Both Loyalty views read the reporting snapshot (same rows the Retention
 // tab uses); load it on first visit, then hand off to the section.
 function _loyaltyView(build) {
@@ -119,7 +107,14 @@ function insideSalesTabsFor(role) {
   let tabs = INSIDE_SALES_TABS.filter(([k]) => viewFeatureOn(k));   // feature switches (RIDD_CONFIG.FEATURES)
   // Settings → Permissions decides the sub-tabs per role (defaults = the old hardcoded lists).
   if (!isAdminRole(role)) tabs = tabs.filter(([k]) => !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]));
-  if (role === 'office_staff') tabs = tabs.filter(([k]) => k !== 'scorecards');   // no scorecard for the non-selling office role (per Isaac, Oct 6)
+  if (isOfficeOfficeRole(role)) tabs = tabs.filter(([k]) => k !== 'scorecards');   // no scorecard for the non-selling office role (per Isaac, Oct 6)
+  // One home for the office team (per Isaac, Dec 16): Renewals and Proactive Outreach ride in this bar, ahead of Wallet,
+  // for whoever can open Loyalty (canOpenLoyalty), instead of a Loyalty entry of their own. The tabs are shared, so
+  // Scorecards, Calendar and the leaderboard exist once and show a Loyalty rep their own department's numbers.
+  if (typeof canOpenLoyalty === 'function' && canOpenLoyalty() && viewFeatureOn('loyalty_renewals') !== false) {
+    const wal = tabs.filter(([k]) => k === 'wallet');
+    tabs = [...tabs.filter(([k]) => k !== 'wallet'), ...LOYALTY_TABS, ...wal];
+  }
   return tabs;
 }
 // Admin-only segmented toggle between the two halves of "Sales":
@@ -148,17 +143,18 @@ function switchRepWorld(m, toDashboard) {
     };
     const kind = ['sales', 'd2d_sales', 'tech_sales'].includes(state.view) ? 'sales' : ['pay', 'commission', 'tech_pay'].includes(state.view) ? 'pay' : '';
     const _r = state.profile?.role;
-    const _canTab = (k) => k && _r !== 'office_staff' && (typeof viewFeatureOn !== 'function' || viewFeatureOn(k)) && (isAdminRole(_r) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]));   // Office Staff - Office only walk the dashboards
+    const _canTab = (k) => k && !isOfficeOfficeRole(_r) && (typeof viewFeatureOn !== 'function' || viewFeatureOn(k)) && (isAdminRole(_r) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]));   // Office Staff - Office only walk the dashboards
     const same = !toDashboard && kind && _canTab(SAME[kind][m]) ? SAME[kind][m] : '';
     const target = same ? same : toDashboard ? DASH[m] : m === 'd2d'
       ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
       : m === 'techs' ? 'techs'
       : m === 'all' ? 'all_dashboard'
-      : (INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) && state._lastIsTab !== 'competitions' ? state._lastIsTab : 'dashboard');
+      : ((INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) || LOYALTY_TAB_KEYS.has(state._lastIsTab)) && state._lastIsTab !== 'competitions' ? state._lastIsTab : 'dashboard');
     state.view = target;
     history.replaceState(null, '', VIEW_TO_HASH[target] || '#' + target);
     mountApp();
 }
+const REP_TYPE_PICKER_VIEWS = new Set(['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'commission', 'pay', 'sales', 'd2d_sales', 'tech_sales', 'tech_pay', 'nrla', 'competitions']);
 function salesModeToggle(mode) {
   const role = state.profile?.role;
   const opts = repWorldOptions(role);
@@ -166,6 +162,9 @@ function salesModeToggle(mode) {
   // On a dashboard the same picker sits inside the dashboard's Filters panel (indicators: Rep type row, per Isaac
   // Nov 16) — so it isn't drawn twice here.
   if (typeof IND_WORLD !== 'undefined' && IND_WORLD[state.view]) return null;
+  // Rep type (per Isaac, Dec 18 2026): only where the page is the same for every rep type: the Dashboards, Commissions and
+  // Competitions. Scorecards, Renewals, Proactive Outreach, Calendar and Wallet are not, so the picker is not drawn there.
+  if (!REP_TYPE_PICKER_VIEWS.has(state.view)) return null;
   return repWorldPicker(mode, 'sales-mode-toggle flex items-stretch gap-1.5 ml-auto shrink-0 py-1.5');
 }
 // The Rep type picker + default star (per Isaac, Oct 28) — one control, same look on every tab.
@@ -198,11 +197,57 @@ function repWorldPicker(mode, cls) {
   return el('div', { class: cls || 'flex items-stretch shrink-0', 'data-world-pick': '1' },
     el('div', { class: 'inline-flex items-stretch rounded-xl border overflow-hidden', style: { borderColor: on ? 'var(--accent)' : 'var(--border-2)', background: 'var(--card)' } }, sel, star));
 }
+// Competitions rides in every sub-tab bar now (per Isaac, Dec 17 2026: "put competitions inside of the home tab too"),
+// ahead of Wallet. Same visibility rule the top-level entry had: everyone, unless the feature is off, an auditor without
+// view_comps, or a rep without view_comps. The view key stays 'nrla'; it is not in any tab-key set (so no world guards fire).
+function _compsSubTab(tabs) {
+  const r = state.profile?.role;
+  if (!featureOn('competitions')) return tabs;
+  if (isAuditorRole(r) ? !userCan('view_comps') : (!isAdminRole(r) && !userCan('view_comps'))) return tabs;
+  const out = tabs.filter(([k]) => k !== 'nrla'), at = out.findIndex(([k]) => k === 'wallet');
+  out.splice(at < 0 ? out.length : at, 0, ['nrla', 'Competitions']);
+  return out;
+}
+// Commissions, Commission Credit and Market ride in the same bars (per Isaac, Dec 17 2026: "put commissions and
+// commission credit inside of it as well", "market inside of the home tab too"). The first two are registered modules
+// (they keep their own canView); Market is the whyridd.com link, opened in a new tab like before.
+const HOME_MODULE_IDS = ['dashp'];   // Commission Credit (ticketdata) is back on the top bar beside Home and Reporting (per Isaac, Dec 17 2026): it is an admin tool, not a rep tab
+const MARKET_URL = 'https://whyridd.com/market';
+// Market opens in a new tab; when the browser or the installed phone app blocks the new tab (window.open gives back nothing),
+// it opens in this one instead so the tap always goes somewhere (per Isaac, Dec 17 2026: Drew's Market tab did nothing).
+function openMarket() { let w = null; try { w = window.open(MARKET_URL, '_blank'); } catch (e) { w = null; } if (w) { try { w.opener = null; } catch (e) {} } else { location.href = MARKET_URL; } }
+function _marketInHome() { const e = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' }; return !!(e && e.url === 'https://whyridd.com'); }
+function _homeExtraTabs(tabs) {
+  const mods = _visibleModules().filter(m => HOME_MODULE_IDS.includes(m.id)).sort((a, b) => HOME_MODULE_IDS.indexOf(a.id) - HOME_MODULE_IDS.indexOf(b.id)).map(m => [m.id, m.label || m.id]);
+  const extra = [...mods, ..._marketInHome() ? [['__market', 'Market \u2197']] : []];
+  if (!extra.length) return tabs;
+  const out = tabs.filter(([k]) => !extra.some(([e]) => e === k)), at = out.findIndex(([k]) => k === 'wallet');
+  out.splice(at < 0 ? out.length : at, 0, ...extra);
+  return out;
+}
+// The bar's order (per Isaac, Dec 17 2026): Dashboard, Competitions, Commissions, Commission Credit, Scorecards,
+// Renewals, Calendar, Market. Proactive Outreach follows Renewals; Wallet sits just above Market, which is last (a desktop shows Wallet on the top bar; per Isaac, Dec 17 2026).
+const HOME_TAB_ORDER = ['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'nrla', 'dashp', 'ticketdata', 'scorecards', 'loyalty_renewals', 'loyalty_health', 'calendar', 'wallet', '__market'];
+function _homeOrder(tabs) {
+  const rank = (k) => { const i = HOME_TAB_ORDER.indexOf(k); return i < 0 ? HOME_TAB_ORDER.indexOf('__market') - 0.5 : i; };
+  return tabs.map((t, i) => [t, i]).sort((a, b) => rank(a[0][0]) - rank(b[0][0]) || a[1] - b[1]).map(x => x[0]);
+}
+// A bar for a registered-module view (Commissions / Commission Credit), wearing the bar you came from.
+function _homeBarForModule() {
+  const k = _compsBarKind();
+  return k === 'techs' ? d2dSalesSubTabs('techs') : k === 'd2d' ? d2dSalesSubTabs() : k === 'all' ? d2dSalesSubTabs('all') : insideSalesSubTabs();
+}
+// Which bar the Competitions page wears: the one you came from (set when a bar renders), else your rep type's.
+function _compsBarKind() {
+  if (state._barKind) return state._barKind;
+  const g = state.profile ? repTypeGroup(state.profile) : 'office';
+  return g === 'tech' ? 'techs' : g === 'd2d' ? 'd2d' : 'inside';
+}
 function insideSalesSubTabs() {
-  const tabs = insideSalesTabsFor(state.profile?.role);
+  const tabs = _homeOrder(_homeExtraTabs(_compsSubTab(insideSalesTabsFor(state.profile?.role))));
   // A one-tab bar is just noise — auditors land straight on Sales.
   if (tabs.length < 2) return null;
-  const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+  const go = (k) => { if (k === '__market') { openMarket(); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   // Desktop: static tab bar. Mobile: the tabs wrapped onto two cramped rows
   // and fought the Inside/D2D toggle for space — consolidated into ONE
   // dropdown that shows the current tab and jumps on select.
@@ -210,7 +255,8 @@ function insideSalesSubTabs() {
     ...tabs.map(([k, label]) => {
       const active = state.view === k;
       return el('button', {
-        class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap',
+        // Wallet is on the top bar on a desktop, so its sub-tab only shows where that bar does not (per Isaac, Dec 15 2026).
+        class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap' + (k === 'wallet' ? ' rm-phone' : ''),
         style: {
           borderBottom: active ? '2px solid var(--accent)' : '2px solid transparent',
           color: active ? 'var(--text)' : 'var(--text-muted)',
@@ -235,8 +281,9 @@ function insideSalesSubTabs() {
 function d2dSalesSubTabs(mode) {
   const tabs = (mode === 'all' ? [['all_dashboard', 'Dashboard']] : mode === 'techs' ? TECH_TABS : D2D_SALES_TABS).filter(([k]) => viewFeatureOn(k))
     .filter(([k]) => isAdminRole(state.profile?.role) || !VIEW_TAB_PERM[k] || userCan(VIEW_TAB_PERM[k]))   // Settings → Permissions
-    .filter(([k]) => state.profile?.role !== 'office_staff' || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
-  const go = (k) => { state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
+    .filter(([k]) => !isOfficeOfficeRole(state.profile?.role) || k === 'd2d_dashboard' || k === 'techs');   // Office Staff - Office: the other worlds' dashboards only
+  tabs.splice(0, tabs.length, ..._homeOrder(_homeExtraTabs(_compsSubTab(tabs))));
+  const go = (k) => { if (k === '__market') { openMarket(); return; } state.view = k; state._navChosen = true; history.replaceState(null, '', VIEW_TO_HASH[k] || '#' + k); mountApp(); };
   const tabBar = el('div', { class: 'hidden sm:flex items-center flex-wrap gap-x-1 gap-y-0' },
     ...tabs.map(([k, label]) => {
       const active = state.view === k;
@@ -356,7 +403,7 @@ function _indPartialMount() {
         console.error('[ridd] render crashed', err);
         try { mountError(err); }
         catch (e2) {
-          document.body.innerHTML = '<div style="padding:32px;font-family:system-ui,sans-serif"><h2 style="margin:0 0 8px">Something broke while rendering</h2><pre style="white-space:pre-wrap;color:#b91c1c">' + String((err && err.message) || err).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '</pre><button onclick="location.reload()" style="margin-top:12px;padding:8px 14px;cursor:pointer">Reload</button></div>';
+          document.body.innerHTML = '<div style="padding:32px;font-family:system-ui,sans-serif"><h2 style="margin:0 0 8px">Something broke while rendering</h2><pre style="white-space:pre-wrap;color:#DC2626">' + String((err && err.message) || err).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '</pre><button onclick="location.reload()" style="margin-top:12px;padding:8px 14px;cursor:pointer">Reload</button></div>';
         }
       }
     };
@@ -424,8 +471,9 @@ function openMySettingsModal() {
     el('div', { class: 'flex items-center gap-2' }, slackId, slackBtn));   // (how-to caption dropped per Isaac, Nov 7 — the input's placeholder + title carry it)
 
   // ── Change password — same policy + live checklist as the reset screen. ──
-  const pw1 = el('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
-  const pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]' });
+  const pwCur = el('input', { type: 'password', placeholder: 'Current password', autocomplete: 'current-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });   // the old password comes first (per Isaac, Dec 17 2026)
+  const pw1 = el('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });
+  const pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', autocomplete: 'new-password', class: 'w-full rounded-lg border px-2.5 py-1 text-[12px]', style: { height: '34px', boxSizing: 'border-box' } });
   const policyList = el('div', { class: 'flex flex-col gap-1 text-[11px]' },
     ...PASSWORD_POLICY.map(r => el('div', { 'data-req': r.label, style: { color: 'var(--text-subtle)', transition: 'color .15s' } }, '○ ' + r.label)));
   pw1.addEventListener('input', () => {
@@ -443,11 +491,17 @@ function openMySettingsModal() {
     onclick: async (e) => {
       const btn = e.currentTarget;
       const missing = passwordPolicyErrors(pw1.value);
+      if (!DEMO && !pwCur.value) { toast('Enter your current password first', 'error'); return; }
       if (missing.length) { toast('Password needs: ' + missing.join(' · ').toLowerCase(), 'error'); return; }
       if (pw1.value !== pw2.value) { toast('Passwords don\'t match', 'error'); return; }
       if (DEMO) { toast('Demo mode — password would be updated in production', 'info'); return; }
       btn.disabled = true; btn.textContent = 'Updating…';
       try {
+        // The current password has to be right before anything changes (per Isaac, Dec 17 2026): the same sign-in the login screen uses, for this account only.
+        let mail = String((p && p.email) || ''); if (!mail) { try { const u = await supabase.auth.getUser(); mail = String((u && u.data && u.data.user && u.data.user.email) || ''); } catch (e1) { /* below */ } }
+        if (!mail) throw new Error('Could not confirm who you are \u2014 sign out and back in, then try again.');
+        const chk = await Promise.race([supabase.auth.signInWithPassword({ email: mail, password: pwCur.value }), new Promise((_, rej) => setTimeout(() => rej(new Error('Taking too long \u2014 close other tabs with the app open and try again.')), 12000))]);
+        if (chk.error) throw new Error('Current password is incorrect');
         // Same guard as the reset screen: the SDK's cross-tab auth lock can
         // stall updateUser silently (app open in another tab) — surface a
         // clear retry message instead of an eternal "Updating…".
@@ -457,7 +511,7 @@ function openMySettingsModal() {
             () => rej(new Error('Taking too long — close other tabs with the app open and try again.')), 12000)),
         ]);
         if (error) throw error;
-        pw1.value = ''; pw2.value = '';
+        pwCur.value = ''; pw1.value = ''; pw2.value = '';
         pw1.dispatchEvent(new Event('input'));
         toast('Password updated', 'success');
       } catch (err) {
@@ -471,7 +525,6 @@ function openMySettingsModal() {
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
     const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
     if (standalone) return null;
-    const phone = el('span', { style: { fontSize: '20px', lineHeight: '1' }, 'aria-hidden': 'true' }, '\ud83d\udcf1');
     const canPrompt = !!window._riddInstallEvt;
     const sub = canPrompt ? 'One tap \u2014 opens like a real app, no app store.'
       : isIOS ? 'Safari \u2192 Share \u2192 Add to Home Screen' : 'Chrome or Edge \u2192 \u22ee menu \u2192 Install app';
@@ -480,11 +533,8 @@ function openMySettingsModal() {
       style: { background: 'var(--accent)', color: 'var(--accent-text, #fff)' },
       onclick: async (e) => { const evt = window._riddInstallEvt; window._riddInstallEvt = null; e.currentTarget.disabled = true; try { evt.prompt(); } catch { /* dismissed */ } },
     }, 'Install') : null;
-    return el('div', { class: 'mb-1 rounded-xl px-3.5 py-3 flex items-center gap-3', style: { margin: '0 20px 4px', background: 'rgba(223,100,58,.10)', border: '1px solid rgba(223,100,58,.35)' } },
-      phone,
-      el('div', { class: 'flex-1', style: { minWidth: '0' } },
-        el('div', { class: 'text-[12px] font-bold' }, 'Get RIDD on your phone'),
-        el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, sub)),
+    return el('div', { class: 'rounded-xl px-3 py-2.5 flex items-center gap-2.5 flex-wrap', style: { flex: '1 1 0', minWidth: '0', background: 'rgba(223,100,58,.10)', border: '1px solid rgba(223,100,58,.35)' } },   // sits to the right of the photo (per Isaac, Dec 17 2026)
+      el('div', { class: 'flex-1 text-[12px] font-bold', style: { minWidth: '0' }, title: sub }, 'Install RIDD Sales App on your phone'),   // no icon or description (per Isaac, Dec 17 2026); the how-to is the hover text
       btn);
   })();
   const card = el('div', { class: 'card w-full max-w-sm overflow-hidden flex flex-col' },
@@ -494,27 +544,42 @@ function openMySettingsModal() {
         el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } },
           (p.full_name || '') + ' · ' + roleLabel(p.role))),
       el('button', { class: 'text-2xl leading-none text-muted-', 'aria-label': 'Close', title: 'Close', style: { color: 'var(--text-muted)' }, onclick: close }, '×')),
-    installBanner,
     el('div', { class: 'px-5 pb-5 flex flex-col gap-5' },
-      el('div', { class: 'flex flex-col gap-2' },
-        secLabel('Time Zone'),
-        el('select', {
-          class: 'w-full rounded-lg border px-2.5 py-1 text-[11px]',
-          style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-          onchange: (e) => { setUserTzPref(e.target.value); toast('Time zone updated', 'success'); scheduleBackgroundRemount(); },
-        }, ...USER_TZ_CHOICES.map(([v, label]) => el('option', { value: v, selected: userTzPref() === v }, label)))),   // (caption dropped per Isaac, Nov 7 — labels only)
-      slackAllowedFor(p) ? slackSection : null,
+      // Profile (per Isaac, Dec 17 2026: Account = the user's own account): photo, name, email. The photo uses the same
+      // crop-and-save the admin user editor has; profiles.avatar_url is the one column the self-update guard lets a user write.
+      el('div', { class: 'flex items-stretch gap-3' },   // photo column and install card share one height (per Isaac, Dec 17 2026)
+        el('div', { class: 'flex flex-col items-center justify-between gap-1.5 shrink-0' },
+          (typeof avatarNode === 'function') ? avatarNode(p.avatar_url || null, String(p.full_name || '?').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(), 'w-16 h-16 text-lg') : null,
+          el('button', { class: 'text-[11px] font-bold whitespace-nowrap transition hover:underline', style: { color: 'var(--accent)' },
+            onclick: () => { if (typeof changeProfileAvatar === 'function') { close(); changeProfileAvatar(state.profile); } } }, p.avatar_url ? 'Change photo' : 'Add a photo')),
+        // The phone-install card rides to the right of the photo; no email shown (per Isaac, Dec 17 2026).
+        installBanner),
+      // (Time zone option removed — per Isaac, Dec 17 2026: always automatic from the device's location.)
+      // (Slack notifications are no longer a user option — per Isaac, Dec 17 2026: mandatory for reps, and admins decide who gets Slacks.)
       // Goals (per Isaac, Oct 16): anyone with a player card sets their own annual goal here.
-      (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, secLabel('Goals'), myGoalCard(true)) : null,
+      (typeof myGoalCard === 'function' && myGoalCard(true)) ? el('div', { class: 'flex flex-col gap-2' }, myGoalCard(true)) : null,
       el('div', { class: 'flex flex-col gap-2' },
         secLabel('Change Password'),
-        pw1, pw2, policyList, pwBtn),
-      el('div', { class: 'pt-3 border-t flex' , style: { borderColor: 'var(--border)' } },
+        pwCur, pw1, pw2, policyList, pwBtn),
+      el('div', { class: 'pt-3 border-t flex items-center justify-between', style: { borderColor: 'var(--border)' } },
         el('button', {
           class: 'text-xs font-semibold transition hover:underline',
           style: { color: '#DC2626' },
           onclick: async () => { if (DEMO) { location.href = location.pathname; return; } await supabase.auth.signOut(); },
-        }, 'Sign out'))));
+        }, 'Sign out'),
+        // Forgot password (per Isaac, Dec 17 2026): sends the reset link to the account's own email, the same link the login screen sends.
+        el('button', { class: 'text-xs font-semibold transition hover:underline', style: { color: 'var(--text-muted)' },
+          onclick: async (e) => {
+            if (DEMO) { toast('Demo mode \u2014 a reset link would be emailed', 'info'); return; }
+            const b = e.currentTarget; b.disabled = true;
+            try {
+              let mail = String((p && p.email) || ''); if (!mail) { const u = await supabase.auth.getUser(); mail = String((u && u.data && u.data.user && u.data.user.email) || ''); }
+              if (!mail) throw new Error('No email on this account');
+              const { error } = await supabase.auth.resetPasswordForEmail(mail, { redirectTo: authEmailRedirectUrl() });
+              if (error) throw error;
+              toast('Reset link sent \u2014 check your email', 'success');
+            } catch (err) { toast(err.message || 'Could not send the link', 'error'); } finally { b.disabled = false; }
+          } }, 'Forgot password?'))));
   overlay.append(card);
   document.body.append(overlay);
 }
@@ -797,7 +862,8 @@ function _mountFab() {
   document.querySelector('.fab')?.remove();
   // + FAB is OFFICE STAFF only (per Isaac) — admins don't log sales from a
   // floating button, and the retired AI speed-dial no longer replaces it.
-  const _showFab = state.profile && !isAdminRole(state.profile?.role) && (typeof isOfficeStaffProfile === 'function' && isOfficeStaffProfile(state.profile));
+  // The New Sale button is retired (per Isaac, Dec 17 2026: "get rid of logging a sale that shouldnt ever happen any longer"): sales come from FieldRoutes.
+  const _showFab = false;
   if (!FAB_HIDDEN_VIEWS.has(state.view) && _showFab && manualUpsellsOn()) {
     // Icon-only FAB — a lone + reads instantly and stops covering table
     // rows / the pinned leaderboard footer on phones.
@@ -827,7 +893,7 @@ function _vcTryRestore(keepY) {
   const _isWorld = (v) => typeof IND_WORLD !== 'undefined' && !!IND_WORLD[v];
   const worldHop = _isWorld(state.view) && _isWorld(state._prevAnimView);
   state._lastAnimView = state.view; state._prevAnimView = state.view;
-  if (INSIDE_SALES_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
   if (D2D_SALES_TAB_KEYS.has(state.view)) state._lastD2dTab = state.view;
   if (LOYALTY_TAB_KEYS.has(state.view)) state._lastLoyaltyTab = state.view;
   if (hit.builders && typeof _indSectionBuilders !== 'undefined') Object.assign(_indSectionBuilders, hit.builders);
@@ -930,7 +996,7 @@ function _mountAppRender() {
       return rows.length + '|' + latest + '|' + Object.entries(byStatus).sort().map(([k, v]) => k + v).join(',');
     };
     const _refreshAppData = async () => {
-      if (_appDataBusy || document.hidden) return;
+      if (_appDataBusy || document.hidden || (typeof DEMO !== 'undefined' && !DEMO && !state.session)) return;
       if (Date.now() - _appDataAt < 120000) return;
       _appDataAt = Date.now(); _appDataBusy = true;
       try {
@@ -1012,7 +1078,7 @@ function _mountAppRender() {
   }
   // Wallet sits in every world's tab group (Inside Sales, D2D, Technicians), so it's never a "wrong world" view — the
   // cross-world bounces below skip it (per Isaac, Nov 19: Sales Reps clicking Wallet landed back on their dashboard).
-  if (state.profile && state.profile.role === 'office_staff' && state.view !== 'wallet') {
+  if (state.profile && isOfficeOfficeRole(state.profile.role) && state.view !== 'wallet') {
     if (D2D_SALES_TAB_KEYS.has(state.view) && state.view !== 'd2d_dashboard') { state.view = 'd2d_dashboard'; history.replaceState(null, '', VIEW_TO_HASH.d2d_dashboard || '#d2d_dashboard'); }
     else if (TECH_TAB_KEYS.has(state.view) && state.view !== 'techs') { state.view = 'techs'; history.replaceState(null, '', VIEW_TO_HASH.techs || '#techs'); }
   }
@@ -1069,6 +1135,11 @@ function _mountAppRender() {
   const _repGrp = isRepOnly ? repTypeGroup(state.profile) : null;
   const isOfficeStaff = isRepOnly && _repGrp === 'office';
   const isTechType = isRepOnly && _repGrp === 'tech';
+  // The Director of Inside Sales passes the admin test but never opens Reporting or Marketing (Dec 10 2026).
+  if ((state.view === 'reporting' || state.view === 'marketing') && !canOpenReporting()) {
+    state.view = 'indicators';
+    history.replaceState(null, '', VIEW_TO_HASH.indicators || '#indicators');
+  }
   const _isDev = isRepOnly && isDeveloperRole(state.profile?.role);
   const isSalesRepType = isRepOnly && !isOfficeStaff && !isTechType && !_isDev;
   // Tab visibility now reads the Settings → Permissions matrix (userCan);
@@ -1083,7 +1154,7 @@ function _mountAppRender() {
     || (isSalesRepType && D2D_SALES_TAB_KEYS.has(v) && _tabOk(v))       // Sales Reps: the D2D Sales group
     || (isOfficeStaff && INSIDE_SALES_TAB_KEYS.has(v) && _tabOk(v))
     || (isOfficeStaff && LOYALTY_TAB_KEYS.has(v) && _tabOk(v))
-    || (isRepOnly && state.profile?.role === 'office_staff' && (v === 'd2d_dashboard' || v === 'techs'))   // Office Staff - Office: the other worlds' dashboards (per Isaac, Oct 6)
+    || (isRepOnly && isOfficeOfficeRole(state.profile?.role) && (v === 'd2d_dashboard' || v === 'techs'))   // Office Staff - Office: the other worlds' dashboards (per Isaac, Oct 6)
     || (_isDev && (INSIDE_SALES_TAB_KEYS.has(v) || D2D_SALES_TAB_KEYS.has(v) || TECH_TAB_KEYS.has(v) || LOYALTY_TAB_KEYS.has(v) || v === 'all_dashboard') && _tabOk(v));   // Developer: every world            // Office staff: the Loyalty group
   if (isRepOnly && !repCanSee(state.view)) {
     // Home per rep type (per Isaac): Sales Reps land in their D2D Sales
@@ -1120,32 +1191,50 @@ function _mountAppRender() {
     // Rep accounts: everyone gets Competitions + rep-lite Indicators.
     // Office Staff get the Inside Sales group; Sales Reps get "Sales" —
     // their commission home, the D2D counterpart to Inside Sales.
-    ...((isOfficeStaff || _isDev) ? [['inside_sales', 'Sales', iconSales()]]
+    ...((isOfficeStaff || _isDev) ? [['inside_sales', 'Home', iconSales()]]
       : isTechType ? [['techs', 'Sales', iconSales()]]
       : [['d2d_group', 'Sales', iconDollar()]]),
-    ...(canOpenLoyalty() ? [['loyalty_group', 'Loyalty', iconHeart()]] : []),
-    ...(userCan('view_comps') && featureOn('competitions') ? [['nrla', 'Competitions', iconTrophy()]] : []),
+    // (Competitions moved into the Home / Sales sub-tab bar — Dec 17 2026.)
     // (Indicators entry removed Oct 4 — it is the Dashboard inside Sales now.)
     ...(canOpenReporting() ? [['reporting', 'Reporting', iconPie()]] : []),   // granted in Settings → Permissions (the whole tab, or Retention only)
   ] : [
     // Auditors only have the Sales tab, so call the entry what it is.
     // ONE "Sales" entry for every role — admins toggle Inside Sales ⇄ D2D
     // Sales inside the view itself (salesModeToggle).
-    ['inside_sales', 'Sales', iconSales()],
-    ...(isAdmin ? [['loyalty_group', 'Loyalty', iconHeart()]] : []),
+    ['inside_sales', isAuditor ? 'Sales' : 'Home', iconSales()],
     // Competitions — every comp (NRLA, Spring Cleaning, Top Gun, …) on its
     // own tab, visible to EVERYONE. Read-only for non-admins.
-    ...((isAuditor && !userCan('view_comps')) || !featureOn('competitions') ? [] : [['nrla', 'Competitions', iconTrophy()]]),
     ...((isAuditor && userCan('view_indicators')) ? [['indicators', 'Indicators', iconChart()]] : []),   // admins: it's the Sales dashboard now
-    ...(isAdmin || canOpenReporting() ? [['reporting',     'Reporting',     iconPie()]]       : []),
+    ...(canOpenReporting() ? [['reporting',     'Reporting',     iconPie()]]       : []),   // canOpenReporting is true for every admin except the Director of Inside Sales
   ];
   // Registered modules (riddmarket etc.) join the nav for whoever they allow.
-  for (const m of _visibleModules()) navItems.push([m.id, m.label || m.id, typeof m.icon === 'function' ? m.icon() : (m.icon || el('span', {}, '▦'))]);
+  for (const m of _visibleModules()) if (!HOME_MODULE_IDS.includes(m.id)) navItems.push([m.id, m.label || m.id, typeof m.icon === 'function' ? m.icon() : (m.icon || el('span', {}, '▦'))]);
   // External brand link in the app menu for everyone (per Isaac): RIDDMADE → whyridd.com,
   // or whatever RIDD_CONFIG.BRAND.EXTERNAL_LINK names; none set on a brand = no entry.
   const _extLink = _brand().EXTERNAL_LINK !== undefined ? _brand().EXTERNAL_LINK : { label: 'RIDDMADE', url: 'https://whyridd.com' };
-  if (_extLink && _extLink.url) navItems.push(['__whyridd', _extLink.label || _extLink.url, svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')]);
+  if (_extLink && _extLink.url && !_marketInHome()) navItems.push(['__whyridd', _extLink.label || _extLink.url, svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')]);
 
+  // One "is this entry the open one" and one "go there", shared by the dropdown menu and the top bar's row of links.
+  const _nrlaIn = (b) => (state.view === 'nrla' || HOME_MODULE_IDS.includes(state.view)) && _compsBarKind() === b;
+  const navActive = (k) => k === 'inside_sales' ? (_nrlaIn('inside') || (INSIDE_SALES_TAB_KEYS.has(state.view) && state.view !== 'competitions') || LOYALTY_TAB_KEYS.has(state.view) || state.view === 'all_dashboard')
+    : k === 'd2d_group' ? (D2D_SALES_TAB_KEYS.has(state.view) || _nrlaIn('d2d'))
+    : k === 'loyalty_group' ? LOYALTY_TAB_KEYS.has(state.view)
+    : k === 'nrla' ? (state.view === 'nrla' || state.view === 'competitions')
+    : k === 'techs' ? (state.view === 'techs' || _nrlaIn('techs'))
+    : state.view === k;
+  const navGo = (k) => {
+    if (k === '__whyridd') { window.open(_extLink.url, '_blank', 'noopener'); return; }
+    const target = k === 'inside_sales'
+      ? (isAuditor ? 'sales' : ((INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) || LOYALTY_TAB_KEYS.has(state._lastIsTab)) ? state._lastIsTab : 'dashboard'))
+      : k === 'd2d_group'
+        ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
+        : k === 'loyalty_group'
+          ? (LOYALTY_TAB_KEYS.has(state._lastLoyaltyTab) ? state._lastLoyaltyTab : 'loyalty_renewals')
+          : k;
+    state.view = target;
+    history.replaceState(null, '', VIEW_TO_HASH[target] || '#' + target);
+    mountApp();
+  };
   // ── Nav dropdown menu (anchored to the grid icon) ──
   const navMenu = el('div', {
     class: 'nav-menu card',
@@ -1165,16 +1254,13 @@ function _mountAppRender() {
       class: 'px-3 py-2.5 mb-1 border-b flex items-baseline gap-2',
       style: { borderColor: 'var(--border)' },
     },
-      el('div', { class: 'text-xl font-display leading-none', style: { color: 'var(--accent)', letterSpacing: '.02em' } }, CFG.COMPANY_NAME),
+      el('img', { class: 'ridd-menu-logo', src: 'ridd-logo.png', alt: CFG.COMPANY_NAME, style: { height: '22px', width: 'auto', display: 'block', alignSelf: 'center' } }),   // the real RIDD logo (per Isaac, Dec 17 2026), not the typed word
       // Tagline beside the wordmark, not under it (per Isaac).
       el('div', { class: 'text-[9px] tracking-[.22em] whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, CFG.COMPANY_TAGLINE),
     ),
     // Nav items
     ...navItems.map(([k, label, icon]) => {
-      const active = k === 'inside_sales' ? (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard')
-        : k === 'd2d_group' ? D2D_SALES_TAB_KEYS.has(state.view)
-        : k === 'loyalty_group' ? LOYALTY_TAB_KEYS.has(state.view)
-        : state.view === k;
+      const active = navActive(k);
       return el('button', {
         class: 'w-full flex items-center gap-3 px-2.5 py-1 rounded-lg text-[11px] font-medium transition',
         style: active
@@ -1182,19 +1268,7 @@ function _mountAppRender() {
           : { color: 'var(--text)' },
         onmouseenter: (e) => { if (!active) e.currentTarget.style.background = 'var(--card-2)'; },
         onmouseleave: (e) => { if (!active) e.currentTarget.style.background = 'transparent'; },
-        onclick: () => {
-          if (k === '__whyridd') { window.open(_extLink.url, '_blank', 'noopener'); return; }
-          const target = k === 'inside_sales'
-            ? (isAuditor ? 'sales' : (INSIDE_SALES_TAB_KEYS.has(state._lastIsTab) ? state._lastIsTab : 'dashboard'))
-            : k === 'd2d_group'
-              ? (D2D_SALES_TAB_KEYS.has(state._lastD2dTab) ? state._lastD2dTab : 'd2d_dashboard')
-              : k === 'loyalty_group'
-                ? (LOYALTY_TAB_KEYS.has(state._lastLoyaltyTab) ? state._lastLoyaltyTab : 'loyalty_renewals')
-                : k;
-          state.view = target;
-          history.replaceState(null, '', VIEW_TO_HASH[target] || '#' + target);
-          mountApp();
-        },
+        onclick: () => navGo(k),
       }, icon, el('span', {}, label));
     }),
     // Footer: current user + sign out
@@ -1238,15 +1312,15 @@ function _mountAppRender() {
   if (!document.getElementById('hb-bare-css')) { const st = document.createElement('style'); st.id = 'hb-bare-css';
     st.textContent = '.page-header .icon-btn.hb-bare, :root[data-theme="light"] .page-header .icon-btn.hb-bare { background: transparent !important; }'
       + '.page-header .icon-btn.hb-bare:hover { background: transparent !important; opacity: .7; }'
-      + '@keyframes hbPulse { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }'
-      + '.page-header .hb-spider > * { animation: hbPulse 3.2s ease-in-out infinite; }'
-      + '@media (prefers-reduced-motion: reduce) { .page-header .hb-spider > * { animation: none; } }';
+      ;   // the pulse is gone (per Isaac, Dec 10 2026: "have it steady as black instead of orange")
     document.head.appendChild(st); }
   const gridBtn = el('button', {
-    class: 'icon-btn show hb-bare hb-spider',
-    onclick: toggleNavMenu,
-    title: 'Menu',
-  }, riddSpiderMark(26));
+    class: 'icon-btn show hb-bare',
+    // With one place to go (a Sales Rep sees only Home) the menu has nothing to offer, so the mark just takes you Home (per Isaac, Dec 17 2026).
+    onclick: navItems.length < 2 ? () => { if (navItems[0]) navGo(navItems[0][0]); } : toggleNavMenu,
+    title: navItems.length < 2 ? 'Home' : 'Menu',
+  }, (() => { const m = riddSpiderMark(26);   // steady, in the palette's ink (var(--text): near-black on light, light on dark); the favicon keeps the orange
+    try { m.querySelectorAll('path').forEach(p => p.setAttribute('fill', 'currentColor')); m.setAttribute('fill', 'currentColor'); m.style.color = 'var(--text)'; } catch (e) { /* keeps its own colour */ } return m; })());
 
   // ── Page header bar ──
   // Position: fixed so it always pins to the top of the viewport regardless
@@ -1299,14 +1373,27 @@ function _mountAppRender() {
   },
    el('div', { class: 'flex items-center justify-between gap-3 w-full max-w-[1600px] mx-auto' },
     el('div', { class: 'flex items-center gap-3 relative min-w-0' },
-      gridBtn,
-      navMenu,
-      el('h1', { class: 'hb-topbar-title font-bold tracking-wider' }, TAB_TITLES[state.view] || (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
+      // THE SHARED TOP BAR (per Isaac, Dec 15 2026 — whyridd.com's header): on a desktop the wordmark and the tabs as a
+      // row of mono links, the open one in ink. A phone keeps the menu button and the page title (rm-phone).
+      el('span', { class: 'rm-phone inline-flex' }, gridBtn),
+      navItems.length < 2 ? null : navMenu,
+      el('button', { class: 'rm-desk items-center', title: 'Home', style: { background: 'transparent', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text)' }, onclick: () => { if (navItems[0]) navGo(navItems[0][0]); } }, riddmadeWordmark(124)),
+      el('nav', { class: 'rm-desk rm-nav', style: { marginLeft: '14px' } }, ...navItems.flatMap(([k, label], i) => [i ? el('i', {}, '|') : null,
+        // The link out to whyridd.com reads "Market" here and opens its Market page: the wordmark beside it already says RIDDMADE.
+        (k === '__whyridd' && _extLink.url === 'https://whyridd.com') ? el('button', { title: 'whyridd.com', onclick: () => openMarket() }, 'Market')
+          : el('button', { class: navActive(k) ? 'on' : '', onclick: () => navGo(k) }, label)]).filter(Boolean)),
+      el('h1', { class: 'hb-topbar-title font-display rm-phone' },   /* the display face, like the competition posters (per Isaac, Dec 11 2026); 'tracking-wider' was putting it in the mono face */ ((t) => t === 'SALES' && !isAuditor && (isAdmin || isOfficeStaff || _isDev) ? 'HOME' : t)(TAB_TITLES[state.view]) ||   /* the main tab is Home for everyone who sees it as Home in the menu (per Isaac, Dec 17 2026); Sales Reps, techs and auditors keep SALES */ (() => { const m = (window.RIDD_MODULES || []).find(x => x.id === state.view); return m ? String(m.title || m.label || m.id).toUpperCase() : ''; })()),
     ),
     // (Top-bar customer search retired — the Sales tab has its own search row, per Isaac.)
     el('div', { class: 'flex-1' }),
     el('div', { class: 'flex items-center gap-2' },
-      syncStamp,
+      // Balance and Account, as on whyridd.com's header (desktop). The balance is the user's own RIDDCOIN, shown only
+      // once the ledger has loaded; before that the link just says Wallet. Both open what the app already has.
+      syncStamp,   // left of Balance and Account (per Isaac, Dec 15 2026)
+      el('div', { class: 'rm-desk rm-right', style: { marginRight: '10px' } },
+        (INSIDE_SALES_TABS.some(([k]) => k === 'wallet') && (isAdmin || isOfficeStaff)) ? el('button', { title: 'Your RIDDCOIN wallet', onclick: () => { state.view = 'wallet'; history.replaceState(null, '', VIEW_TO_HASH.wallet || '#wallet'); mountApp(); } },
+          (state._rcLoadedAt && typeof _rcBalanceOf === 'function') ? 'Balance \u00ae' + Math.round(_rcBalanceOf(state.profile.id)).toLocaleString('en-US') : 'Wallet') : null,
+        el('button', { title: state.profile.full_name || '', onclick: () => openMySettingsModal() }, 'Account')),   // Account is always YOUR account now (per Isaac, Dec 17 2026); admins reach Settings from the gear
       // (📣 Feedback · ✏️ Edit layout · 📺 TV · theme now live under the
       // ⚙ gear menu — the icon row was getting messy, per Isaac.)
       // Coach Mode icon — REMOVED from the top bar for now (per Isaac, Jul
@@ -1366,10 +1453,12 @@ function _mountAppRender() {
         [
           // (Light / Dark Mode moved out to its own icon beside the gear — per Isaac, Nov 9.)
           item('feedback', 'Feedback', () => openFeedbackModal()),
+          // Owner only (per Isaac, Dec 10): arrows, hide / show, the page's opening date range, saved per user type.
+          (typeof isOwnerUser === 'function' && isOwnerUser() && typeof arrEditStart === 'function') ? item('settings', state._viewEdit ? 'Editing this view\u2026' : 'Edit this view', () => { if (!state._viewEdit) arrEditStart(); }) : null,
           // TV Display (per Isaac, Sep 2026): the inside-sales floor board.
           // Admins + office-staff reps only (per Isaac) — it is the inside-sales floor board.
           // Desktop only (per Isaac) — a wall board has no business on a phone.
-          (typeof openTvBoard === 'function' && !(() => { try { return window.matchMedia('(max-width: 900px)').matches; } catch (e) { return false; } })() && (isAdmin || userCan('view_tv'))) ? item('tv', 'TV Display', () => openTvBoard()) : null,   // Settings → Permissions (default: office staff)
+          (typeof openTvBoard === 'function' && !(() => { try { return window.matchMedia('(max-width: 900px)').matches; } catch (e) { return false; } })() && (isAdmin || userCan('view_tv'))) ? item('tv', 'TV Display', () => { state._tvRange = 'today'; openTvBoard(); }) : null,   // always opens on Today, whatever it was left on and whatever the dashboard's date range is (per Isaac, Dec 12 2026); its own range picker still changes it   // Settings → Permissions (default: office staff)
           item('settings', (isAdmin || canOpenSettings()) ? 'Settings' : 'My Settings', () => {
             if (isAdmin || canOpenSettings()) { state.view = 'admin'; history.replaceState(null, '', VIEW_TO_HASH['admin'] || '#admin'); mountApp(); }
             else openMySettingsModal();
@@ -1416,6 +1505,8 @@ function _mountAppRender() {
   // container, which silently breaks every position: sticky inside it
   // (the Pricing quote stuck to <main>'s top instead of the viewport).
   const main = el('main', { class: 'flex-1 overflow-x-clip- pt-[76px] px-4 sm:px-6' });
+  // Level 2 of the RIDDMADE surface (no boxes; see the end of app.css) on the Sales tab and Competitions (per Isaac, Dec 15 2026).
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard' || state.view === 'nrla' || state.view === 'competitions' || state.view === 'reporting' || state.view === 'indicators') main.setAttribute('data-skin', 'l2');   // 'indicators' = the Sales dashboard before it is mapped to the user's home view; without it the first paint on a refresh had no skin (RIDDMAS green, then black) — Dec 17 2026   // Reporting wears Level 2 too (Dec 17 2026)
   // Apple-feel: crossfade + rise ONLY when the view actually changes —
   // in-place re-renders (filters, toggles) stay instant and steady.
   const _viewChanged = state._lastAnimView !== state.view;
@@ -1424,7 +1515,7 @@ function _mountAppRender() {
   // (perf pass, Oct 13 — a toggle or background refresh replayed every chart from zero).
   try { if (window.Chart && Chart.defaults) { if (!window._riddChartAnim) window._riddChartAnim = Chart.defaults.animation; Chart.defaults.animation = _viewChanged ? window._riddChartAnim : false; } } catch (e) { /* charts optional */ }
   // Competitions always opens on its landing page (per Isaac).
-  if (_viewChanged && state.view === 'nrla') state._compsLanding = true;
+  if (_viewChanged && state.view === 'nrla') { state._compsLanding = !state._compsDirect; state._compsDirect = false; }   // _compsDirect: the dashboard's League card opens the League page itself (Dec 10 2026)
   // Pay always opens on the CURRENT pay period (per Isaac).
   if (_viewChanged && state.view === 'pay') { state.payYear = null; state.payPeriodId = null; }
   // Sales tab's Latest sales opens newest first every visit (per Isaac, Oct 15).
@@ -1469,12 +1560,25 @@ function _mountAppRender() {
                padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '10px',
                boxShadow: 'var(--shadow-lg)', border: '1px solid var(--accent)' },
     },
-      el('span', { class: 'text-xs font-semibold', title: 'Every screen, tab, button and data pull runs exactly as this user type — the only thing not mimicked is the database\u2019s row-level security, since your login is still an admin.' }, '\ud83d\udc41 Viewing as ' + (state.profile && state.profile._viewAs ? (state.profile.full_name + ' \u00b7 ') : '') + ((typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[viewAsRole()]) || viewAsRole())),
+      el('span', { class: 'text-xs font-semibold', style: { display: 'inline-flex', alignItems: 'center', gap: '4px' }, title: 'Every screen, tab, button and data pull runs exactly as this user type — the only thing not mimicked is the database\u2019s row-level security, since your login is still an admin.' }, svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 14), ' Viewing as ' + (state.profile && state.profile._viewAs ? (state.profile.full_name + ' \u00b7 ') : '') + ((typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[viewAsRole()]) || viewAsRole())),
       el('button', {
         class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:brightness-95 whitespace-nowrap shrink-0',
         style: { background: 'var(--accent)', color: 'var(--accent-text)' },
         onclick: () => setViewAsRole(''),
       }, 'Back to Admin'),
+      // Another random person with the same role (per Isaac, Dec 21 2026: the menu now picks a random real user per role).
+      (() => { const r = viewAsRole(), cur = typeof viewAsProfileId === 'function' ? viewAsProfileId() : '';
+        const pool = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && p.role === r && p.id !== cur);
+        return cur && pool.length && typeof setViewAsProfile === 'function' ? el('button', { 'data-viewas-shuffle': '1',
+          class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
+          title: 'View as another random ' + ((typeof ROLE_LABEL !== 'undefined' && ROLE_LABEL[r]) || r) + ' (' + pool.length + ' others)',
+          onclick: () => { let back = null; try { back = sessionStorage.getItem('ridd_view_as_return'); } catch (e) { /* none */ }
+            setViewAsProfile(pool[Math.floor(Math.random() * pool.length)]); try { if (back) sessionStorage.setItem('ridd_view_as_return', back); } catch (e) { /* none */ } } }, 'Another') : null; })(),
+      (typeof isOwnerUser === 'function' && isOwnerUser() && typeof arrEditStart === 'function' && !state._viewEdit) ? el('button', {
+        class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap shrink-0', style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
+        title: 'Move, hide and show the cards this user type sees, and set the date range their dashboard opens on',
+        onclick: () => arrEditStart(),
+      }, 'Edit this view') : null,
     ));
   }
   // Sandbox pill — always visible while sandboxed so there's never a doubt
@@ -1566,6 +1670,7 @@ function _mountAppRender() {
     let node; try { node = _mod.render(ctx); } catch (e) { console.error('[ridd] module render failed', _mod.id, e); node = emptyCard((_mod.label || _mod.id) + ' failed to render — check the console.'); }
     if (!(node instanceof Node)) node = emptyCard('Module returned nothing.');
     if (_viewChanged) node.classList.add('fade-in');   // in-place re-renders don't fade (perf pass, Oct 13)
+    if (HOME_MODULE_IDS.includes(_mod.id)) { try { const _hb = _homeBarForModule(); if (_hb) { const _sp = (typeof reportingPinBar === 'function') ? reportingPinBar('subtabs', _hb) : _hb; _sp.style.marginTop = '-8px'; _sp.style.marginBottom = '20px'; _hb.classList.remove('mb-4'); contentWrap.append(_sp); } } catch (e) { console.warn('[ridd] home bar skipped', e); } }
     contentWrap.append(node);
     return;
   }
@@ -1576,7 +1681,7 @@ function _mountAppRender() {
     try { history.replaceState(null, '', VIEW_TO_HASH.sales || '#sales'); } catch (e) {}
     return mountApp();
   }
-  if (INSIDE_SALES_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
+  if (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) state._lastIsTab = state.view;
   if (D2D_SALES_TAB_KEYS.has(state.view)) state._lastD2dTab = state.view;
   if (LOYALTY_TAB_KEYS.has(state.view)) state._lastLoyaltyTab = state.view;
   // ── Paint first, build second (per Isaac, Nov 2 — "glitchy every time I first open a tab") ──
@@ -1664,20 +1769,22 @@ function _mountAppRender() {
     }
   };
   const _pinBar = (bar) => { const sp = (typeof reportingPinBar === 'function') ? reportingPinBar('subtabs', bar) : bar; sp.style.marginTop = '-8px'; sp.style.marginBottom = '20px'; bar.classList.remove('mb-4'); return sp; };
-  if (INSIDE_SALES_TAB_KEYS.has(state.view)) {
+  const _bk = (INSIDE_SALES_TAB_KEYS.has(state.view) || LOYALTY_TAB_KEYS.has(state.view)) ? 'inside'
+    : D2D_SALES_TAB_KEYS.has(state.view) ? 'd2d' : TECH_TAB_KEYS.has(state.view) ? 'techs' : state.view === 'all_dashboard' ? 'all'
+    : state.view === 'nrla' ? _compsBarKind() : '';
+  if (_bk && state.view !== 'nrla') state._barKind = _bk;
+  if (_bk === 'inside') {
     const subTabBar = insideSalesSubTabs();
     _placeBar(subTabBar);
-  } else if (D2D_SALES_TAB_KEYS.has(state.view)) {
+  } else if (_bk === 'd2d') {
     // D2D Sales group — its own sub-tab bar (admin toggle rides in front).
     const subTabBar = d2dSalesSubTabs();
     _placeBar(subTabBar);
-  } else if (TECH_TAB_KEYS.has(state.view)) {
+  } else if (_bk === 'techs') {
     const subTabBar = d2dSalesSubTabs('techs');
     _placeBar(subTabBar);
-  } else if (state.view === 'all_dashboard') {
+  } else if (_bk === 'all') {
     _placeBar(d2dSalesSubTabs('all'));
-  } else if (LOYALTY_TAB_KEYS.has(state.view)) {
-    contentWrap.append(_pinBar(loyaltySubTabs()));
   }
   contentWrap.append(node);
   // The date-range dropdown rides in the sub-tab row (per Isaac, Sep 23) —

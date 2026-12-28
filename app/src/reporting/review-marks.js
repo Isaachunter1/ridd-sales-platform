@@ -152,7 +152,7 @@ function asPick(i) {
   const when = m && m.at ? fmt.dateShort(String(m.at).slice(0, 10)) : '';
   const moved = m && m.count != null && i.count != null && Number(m.count) !== Number(i.count);
   const tip = m ? 'Reviewed by ' + m.name + ' on ' + when + (m.setBy ? ' (entered by ' + m.setBy + ')' : '') + (m.count != null ? ' · ' + Number(m.count).toLocaleString() + ' on the list then' + (moved ? ', ' + Number(i.count).toLocaleString() + ' now' : '') : '') : 'Nobody has signed this off yet';
-  const note = m ? el('span', { class: 'text-[10px] whitespace-nowrap', style: { color: moved ? '#B45309' : 'var(--text-muted)' } }, when + (moved ? ' · was ' + Number(m.count).toLocaleString() : '')) : null;
+  const note = m ? el('span', { class: 'text-[10px] whitespace-nowrap', style: { color: moved ? '#A9441F' : 'var(--text-muted)' } }, when + (moved ? ' · was ' + Number(m.count).toLocaleString() : '')) : null;
   if (!asCanSign()) return el('span', { class: 'inline-flex items-center gap-1.5 shrink-0 text-[11px]', title: tip, style: { color: m ? 'var(--text)' : 'var(--text-subtle)' } }, m ? '✓ ' + m.name : 'Not reviewed', note);
   const people = asReviewers(), known = !m || people.some(p => String(p.id) === String(m.id));
   return el('span', { class: 'inline-flex items-center gap-1.5 shrink-0', title: tip, onclick: (e) => e.stopPropagation() },
@@ -176,6 +176,107 @@ function _svcChgLoad() {
     .then(async ({ data, error }) => { if (error || !data) { state._svcChg = { missing: true, rows: [] }; } else { const j = JSON.parse(await data.text());
       const c = j.cols || []; state._svcChg = { at: j.at, since: j.changelog_since, rows: (j.rows || []).map(r => Object.fromEntries(c.map((k, i) => [k, r[i]]))) }; } mountApp(); })
     .catch(e => { state._svcChg = { error: String(e.message || e), rows: [] }; mountApp(); });
+}
+// ── A sold plan altered after its agreement was signed, before it is paid (per Isaac, Dec 15 2026) ───────────────
+// "flag for commissions for manual audit ... if accounts are changed for the better or worse for commissions", then
+// "its just changes AFTER an agreement is signed and before commissions are paid. If there are alterations, flag for
+// manual audit", and "a rep to rep change can be flagged". The sync publishes, from FieldRoutes' own change log, every
+// change to a plan's recurring charge, initial quote, agreement length, service type, services per year or Sold By
+// made after a completed e-sign agreement, with who made it (auditing/sale-changes.json).
+// Listed: an Office Staff sale not yet paid with such a change and no agreement signed after it, whoever made it.
+// Not listed: the recurring charge going up by exactly the service fee (Settings → pay automation, $4.87). RevHawk,
+// Dec 15: of 293 plans altered after signing since 11/12, 260 were that one step, 194 of them within ten minutes of
+// the signature. It is the fee being added, not a price change. ASSUMPTION, to confirm with Isaac.
+// Held (per Isaac, Dec 15 2026: "they should be held out of pay runs until they are audited"): a listed sale is left
+// out of the pay run until an admin or auditor puts their name on it (Reviewed by, on the task row or in the run).
+// The name is kept against the plan AND the time of its last alteration, so a later alteration holds it again.
+// Add-on (ticket item) price changes are not in the change log RevHawk copies yet (Isaac has asked RevHawk).
+const SALE_CHG_LABEL = { recurringCharge: 'recurring charge', initialQuote: 'initial', agreementLength: 'term', serviceID: 'service type', annualRecurringServices: 'services a year', soldBy: 'Sold By' };
+function _saleChgLoad() {
+  if (state._saleChg !== undefined) return;
+  state._saleChg = null;
+  if (typeof supabase === 'undefined' || !supabase || (typeof DEMO !== 'undefined' && DEMO)) { state._saleChg = { rows: [] }; return; }
+  Promise.resolve(supabase.storage.from('reporting').download('auditing/sale-changes.json?t=' + Date.now()))
+    .then(async ({ data, error }) => { if (error || !data) { state._saleChg = { missing: true, rows: [] }; } else { const j = JSON.parse(await data.text());
+      const c = j.cols || []; state._saleChg = j.v !== 2 ? { missing: true, rows: [] } : { at: j.at, since: j.since, rows: (j.rows || []).map(r => Object.fromEntries(c.map((k, i) => [k, r[i]]))) }; } mountApp(); })
+    .catch(e => { state._saleChg = { error: String(e.message || e), rows: [] }; mountApp(); });
+}
+// Pure: which sales are listed. changes = rows of sale-changes.json (each already after a signature); sales = app sale
+// rows; fee = the service fee, whose addition to the recurring charge is not an alteration.
+function saleChangeFlags(changes, sales, fee) {
+  const F = Number(fee) > 0 ? Number(fee) : 0;
+  const bySid = new Map(); for (const c of (changes || [])) { const k = String(c.sid); (bySid.get(k) || bySid.set(k, []).get(k)).push(c); }
+  const isFee = (c) => F > 0 && c.key === 'recurringCharge' && Math.abs((Number(c.new) - Number(c.old)) - F) < 0.011;
+  const out = [];
+  for (const s of (sales || [])) {
+    if (!s || s.crm_subscription_id == null || s.sale_kind === 'upsell' || s.payroll_processed_at) continue;
+    if ((s.queue_type || 'office') !== 'office') continue;
+    const list = (bySid.get(String(s.crm_subscription_id)) || []).filter(c => c.signedBefore && !c.signedAfter && !isFee(c));
+    if (!list.length) continue;
+    list.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    out.push({ sale: s, sid: String(s.crm_subscription_id), cust: list[0].cust, changes: list, lastAt: String(list[list.length - 1].at), signed: String(list[list.length - 1].signedBefore || '').slice(0, 10) });
+  }
+  return out.sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+}
+function saleChgLine(c) {
+  const empName = (id) => { const p = (state.allProfiles || []).find(x => String(x.fieldroutes_employee_id || '').trim() === String(id || '').trim()); return p ? p.full_name : 'employee ' + id; };
+  const val = (k, v) => (k === 'recurringCharge' || k === 'initialQuote') && isFinite(Number(v)) ? fmt.usd(Number(v)) : k === 'agreementLength' && isFinite(Number(v)) ? Number(v) + ' mo' : k === 'soldBy' ? empName(v) : String(v == null ? '' : v);
+  return (SALE_CHG_LABEL[c.key] || c.key) + ' ' + val(c.key, c.old) + ' \u2192 ' + val(c.key, c.new) + ' by ' + (String(c.by) === '0' ? 'the system' : (c.byName || 'employee ' + c.by)) + (String(c.by) === String(c.soldBy) ? ' (the seller)' : '') + ' on ' + String(c.at).slice(0, 16);
+}
+// Pure: of the flagged sales, the ones nobody has audited yet. audited(id) says whether 'sub|lastAt' carries a name.
+function saleChgHeldOf(flags, audited) {
+  const bySale = new Map();
+  for (const x of (flags || [])) { const id = x.sid + '|' + x.lastAt; if (!audited(id)) bySale.set(String(x.sale.id), { rvId: id, x }); }
+  return bySale;
+}
+// For the pay run: { ready, state, at, bySale }. state: 'loading' (run locked until the change log is read),
+// 'error' (could not be read: locked), 'missing' (the sync has not published the file yet: nothing can be held, the
+// run says so), 'ok'.
+function saleChgHeld() {
+  _saleChgLoad(); rvLoad();
+  const D = state._saleChg;
+  if (!D) return { ready: false, state: 'loading', bySale: new Map() };
+  if (D.error) return { ready: false, state: 'error', bySale: new Map() };
+  if (D.missing || !Array.isArray(D.rows)) return { ready: true, state: 'missing', bySale: new Map() };
+  const fee = Number(((state._autolog || {}).pricing || {}).fee) || 4.87;
+  return { ready: true, state: 'ok', at: D.at, bySale: saleChgHeldOf(saleChangeFlags(D.rows, state.allSales || [], fee), (id) => rvHasId('salechg', id)) };
+}
+// Reviewed-by pick for one flagged sale (admins and auditors pick; others read it).
+function saleChgPick(id, after) {
+  const on = rvHasId('salechg', id), who = rvWhoOf('salechg', id), can = asCanSign(), me = String((state.profile && state.profile.id) || '');
+  const tip = on ? 'Audited' + (who ? ' by ' + who.n + ' on ' + fmt.dateShort(String(who.at).slice(0, 10)) + (who.setBy ? ' (entered by ' + who.setBy + ')' : '') : '') + ' \u2014 released to the pay run' : 'Not audited \u2014 held out of the pay run';
+  if (!can) return el('span', { class: 'text-[11px] whitespace-nowrap shrink-0', title: tip, style: { color: on ? 'var(--text)' : 'var(--text-subtle)' } }, on ? '\u2713 ' + (who ? who.n : 'Audited') : 'Held');
+  const people = asReviewers().slice().sort((x, y) => (String(y.id) === me) - (String(x.id) === me)), known = !who || people.some(p => String(p.id) === String(who.id));
+  return el('select', { class: 'rounded-md border px-1 py-0.5 text-[11px] cursor-pointer shrink-0', title: tip, 'data-salechg-pick': id, style: { borderColor: on ? 'var(--ok)' : 'var(--border-2)', background: 'var(--card)', color: on ? 'var(--text)' : 'var(--text-muted)', maxWidth: '140px' },
+    onclick: (e) => e.stopPropagation(),
+    onchange: (e) => { const v = e.target.value, p = people.find(x => String(x.id) === String(v)); if (v === '__keep') return;
+      rvSetId('salechg', id, !!p, p ? { id: p.id, n: p.full_name } : null); if (after) after(); else mountApp(); } },
+    el('option', { value: '', selected: !on }, on ? 'Clear (hold again)' : 'Reviewed by\u2026'),
+    ...(on && !known ? [el('option', { value: '__keep', selected: true }, '\u2713 ' + who.n)] : []),
+    ...(on && !who ? [el('option', { value: '__keep', selected: true }, '\u2713 Audited')] : []),
+    ...people.map(p => el('option', { value: p.id, selected: !!who && String(who.id) === String(p.id) }, (who && String(who.id) === String(p.id) ? '\u2713 ' : '') + p.full_name)));
+}
+function saleChangeAuditItem() {
+  _saleChgLoad();
+  const D = state._saleChg;
+  const fee = Number(((state._autolog || {}).pricing || {}).fee) || 4.87;
+  const out = D && Array.isArray(D.rows) ? saleChangeFlags(D.rows, state.allSales || [], fee) : [];
+  const line = saleChgLine;
+  const nHeld = out.filter(x => !rvHasId('salechg', x.sid + '|' + x.lastAt)).length;
+  const status = !D ? 'checking…' : D.missing || D.error ? 'waiting on the first change-log pull (the RevHawk sync builds it every 6 hours)'
+    : !out.length ? 'All clear — no unpaid Office Staff sale was altered after its agreement was signed.'
+    : out.length + ' unpaid Office Staff sale' + (out.length === 1 ? '' : 's') + ' altered after the agreement was signed, with nothing signed since. ' + (nHeld ? nHeld + ' held out of the pay run until audited' : 'All audited and released to the pay run') + (D.since ? ' (plans added since ' + fmt.dateShort(String(D.since).slice(0, 10)) + ')' : '');
+  const detail = el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...out.slice(0, 600).map((x, i) =>
+    el('div', { class: 'flex items-start gap-3 px-4 py-2 border-t text-xs flex-wrap', style: { borderColor: 'var(--border)', opacity: rvHasId('salechg', x.sid + '|' + x.lastAt) ? '.55' : '1' } },
+      el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '22px', textAlign: 'right' } }, (i + 1) + '.'),
+      el('span', { class: 'font-semibold shrink-0', style: { minWidth: '70px' } }, '#' + (x.cust || x.sale.customer_number || '')),
+      el('span', { class: 'shrink-0', style: { minWidth: '90px', color: 'var(--text-muted)' } }, 'sub ' + x.sid),
+      el('span', { class: 'shrink-0 font-semibold', style: { minWidth: '120px' } }, ((state.allProfiles || []).find(p => p.id === x.sale.rep_id) || {}).full_name || x.sale.crm_seller_name || 'Unlinked'),
+      el('span', { class: 'flex-1 min-w-0', style: { color: '#DC2626' } }, x.changes.map(line).join('; ') + ' · agreement signed ' + x.signed),
+      saleChgPick(x.sid + '|' + x.lastAt))));
+  return { key: 'salechg', tag: 'Changed after sale', title: 'Altered after the agreement was signed, not yet paid', sev: !D || !Array.isArray(D.rows) || D.missing || D.error ? 'amber' : out.length ? 'red' : 'ok',
+    count: D && Array.isArray(D.rows) && !D.missing && !D.error ? out.length : null, text: status, detail: out.length ? detail : undefined,
+    rvIds: out.map(x => x.sid + '|' + x.lastAt) };
 }
 function serviceChangeAuditItem() {
   _svcChgLoad();

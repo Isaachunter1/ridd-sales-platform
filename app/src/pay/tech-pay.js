@@ -100,7 +100,7 @@ function techCommissionSummary(sales, ledger, rate) {
 // ── Small UI helpers (self-contained so this file has no render deps) ──────
 function _tpChip(ok, label, extra) {
   const on = ok === true, unknown = ok == null;
-  return el('span', { class: 'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase', style: unknown ? { background: 'var(--card-2)', color: 'var(--text-subtle)' } : on ? { background: 'rgba(22,163,74,.12)', color: '#16A34A' } : { background: 'rgba(220,38,38,.12)', color: '#DC2626' }, title: unknown ? label + ' — not stamped by the sync yet' : '' },
+  return el('span', { class: 'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase', style: unknown ? { background: 'var(--card-2)', color: 'var(--text-subtle)' } : on ? { background: 'rgba(95,108,91,.12)', color: '#5F6C5B' } : { background: 'rgba(220,38,38,.12)', color: '#DC2626' }, title: unknown ? label + ' — not stamped by the sync yet' : '' },
     unknown ? '·' : on ? '✓' : '✗', ' ', label, extra ? el('span', { class: 'normal-case tracking-normal', style: { color: 'var(--text-subtle)', fontWeight: 600 } }, ' ' + extra) : null);
 }
 function _tpMoney(n, signed) { const v = Number(n) || 0; return (signed && v > 0 ? '+' : v < 0 ? '−' : '') + fmt.usd0(Math.abs(v)); }
@@ -155,7 +155,7 @@ function techSalesDetail(rows, opts) {
         el('tbody', {}, ...(shown.length ? shown.map(r => {
           const s = r.s, g = r.g;
           return el('tr', { style: { borderBottom: '1px solid var(--border)' } },
-            el('td', { class: 'text-center px-2 py-2' }, el('span', { class: 'inline-flex items-center justify-center rounded-full text-[10px] font-black', style: { width: '20px', height: '20px', background: g.ok ? 'rgba(22,163,74,.15)' : 'rgba(220,38,38,.12)', color: g.ok ? '#16A34A' : '#DC2626' } }, g.ok ? '✓' : '✗')),
+            el('td', { class: 'text-center px-2 py-2' }, el('span', { class: 'inline-flex items-center justify-center rounded-full text-[10px] font-black', style: { width: '20px', height: '20px', background: g.ok ? 'rgba(95,108,91,.15)' : 'rgba(220,38,38,.12)', color: g.ok ? '#5F6C5B' : '#DC2626' } }, g.ok ? '✓' : '✗')),
             el('td', { class: 'px-2 py-2 min-w-0' },
               el('div', { class: 'flex items-baseline gap-2 flex-wrap' }, el('span', { class: 'font-semibold' }, s.customer_name || '—'), s.customer_number ? el('span', { class: 'text-[10px] tabular-nums', style: { color: 'var(--text-subtle)' } }, '#' + s.customer_number) : null,
                 opts.showRep ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, '· ' + techRepName(s.rep_id) + (techOfficeName(s.office_id) ? ' · ' + techOfficeName(s.office_id) : '')) : null),
@@ -380,7 +380,7 @@ function techProductionPayView(repId) {
         el('div', {}, el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Qualified production'), el('div', { class: 'text-lg font-black tabular-nums' }, money2(qp))),
         el('div', {}, el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Total sales'), el('div', { class: 'text-lg font-black tabular-nums' }, money2(sold)))),
       el('div', { class: 'mt-3 text-[11px] font-semibold' }, 'Qualifiers:'),
-      ...qual.map(([ok, l]) => el('div', { class: 'text-xs flex items-center gap-2 mt-1' }, el('span', { style: { color: ok ? '#16A34A' : '#DC2626' } }, ok ? '✓' : '✗'), l)),
+      ...qual.map(([ok, l]) => el('div', { class: 'text-xs flex items-center gap-2 mt-1' }, el('span', { style: { color: ok ? '#5F6C5B' : '#DC2626' } }, ok ? '✓' : '✗'), l)),
       el('details', { class: 'mt-3' }, el('summary', { class: 'text-xs font-bold cursor-pointer' }, 'How do bonuses work?'),
         el('div', { class: 'text-xs mt-2 flex flex-col gap-1' },
           el('div', {}, 'Bonuses are earned when you’ve worked at least ' + cfg.min_hours + ' hours and your qualified production exceeds your wages.'),

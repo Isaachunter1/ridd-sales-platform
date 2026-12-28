@@ -59,6 +59,17 @@ function normalizeItem(it, tickets) {
 // Fold items into add-ons keyed by subscription + service name. The initial
 // ticket's charge and the recurring charge are the SAME add-on (Isaac: "they
 // mesh into a single add-on, we just charge separately").
+// Was this add-on already on an EARLIER plan of the same customer (per Isaac, Dec 14 2026)? A renewal writes the
+// subscription again and the ticket items come across from the old plan, so they look new. `prior` is the add_ons
+// rows of the customer; a row on another subscription with the same item, added on or before this one, means the
+// item was carried over. Carried-over items are part of the plan: no add-on pay and no upsell row.
+function carriedOver(prior, a) {
+  if (!a || !Array.isArray(prior)) return false;
+  const name = norm(a.service_name), sub = String(a.subscription_id || ''), at = String(a.added_at || '').slice(0, 10);
+  if (!name || !sub) return false;
+  return prior.some(p => p && String(p.subscription_id || '') !== sub && norm(p.service_name) === name
+    && (!at || !p.added_at || String(p.added_at).slice(0, 10) <= at));
+}
 function groupTicketItems(items, opts) {
   const isAddOn = (opts && opts.isAddOn) || (() => true);
   const tickets = (opts && opts.tickets) || {};
@@ -104,4 +115,4 @@ function streakOf(addOn, invoices, opts) {
   return { paid: qualifying.length, status: 'accruing', qualifying };
 }
 
-module.exports = { LOCK_AT, lineCreditOf, normalizeItem, groupTicketItems, streakOf };
+module.exports = { LOCK_AT, lineCreditOf, normalizeItem, groupTicketItems, streakOf, carriedOver };

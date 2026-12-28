@@ -11,8 +11,7 @@ test('contract value: monthly = initial + 11 × recurring; per-service = initial
   assert.equal(contractValue({ init: 199, rec: 150, ars: 4, bf: 0 }), 799);
 });
 
-// Nov 23 definition: as sold + the selling rep's own later changes + the $4.87 service fee; everyone else's
-// changes come back out. Rep 900 sold it; 500 is the office, 700 a tech.
+// Dec 17 definition: as signed + the $4.87 service fee; every later change comes back out. Rep 900 sold it; 500 is the office, 700 a tech.
 const R = { ...base, rep: '900' };
 
 test('an office save is added back (peak above today)', () => {
@@ -29,20 +28,19 @@ test('a tech or office upsell comes off (peak below today)', () => {
   assert.equal(stats.upsold, 1);
 });
 
-test('the rep\'s own later upsell stays — even after an office cut made before it', () => {
-  // sold at $60; office cuts to $50; rep later upsells to $65 → peak = 60 + 15 = $75 → 199 + 75 × 11
+test('the rep\'s own later upsell does NOT stay (Dec 17: peak = as signed + service fee)', () => {
+  // signed at $60; office cuts to $50; rep later upsells to $65 → peak = as signed = 199 + 60 × 11
   const rows = [
     { ...R, rec: 65, cv: 914, at_: '2026-08-01 09:00:00', cid_: 'c5', emp: '900', k: 'recurringCharge', o: '50', n: '65' },
     { ...R, rec: 65, cv: 914, at_: '2026-05-01 09:00:00', cid_: 'c4', emp: '500', k: 'recurringCharge', o: '60', n: '50' },
   ];
-  assert.equal(computePeaks(rows).peaks['500|pest 4'], 199 + 75 * 11);
+  assert.equal(computePeaks(rows).peaks['500|pest 4'], 859);
 });
 
-test('a rep\'s change under another of their branch IDs counts as theirs', () => {
+test('a rep\'s own change under any branch ID comes out too', () => {
   const rows = [{ ...R, rec: 75, cv: 1024, at_: '2026-06-15 10:00:00', cid_: 'c6', emp: '901', k: 'recurringCharge', o: '60', n: '75' }];
   const sameRep = (a, b) => ['900', '901'].includes(String(a)) && ['900', '901'].includes(String(b));
-  assert.deepEqual(computePeaks(rows, sameRep).peaks, {});   // as sold + his own upsell = today
-  assert.equal(computePeaks(rows).peaks['500|pest 4'], 859);  // without the roster it looks like someone else's
+  assert.equal(computePeaks(rows, sameRep).peaks['500|pest 4'], 859);
 });
 
 test('office changes to services, initial discount and billing frequency come back out', () => {

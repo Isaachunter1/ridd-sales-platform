@@ -86,6 +86,21 @@ function _saveRatesStore() {
   return state._saveRates;
 }
 
+// Admin "run it now" (Dec 10 2026): kicks the server's save job and reloads what it wrote. The server's own answer is
+// shown when it fails, so it is plain whether the job is missing from the server, could not reach RevHawk, or ran.
+async function _saveRatesKick(btn) {
+  if (typeof DEMO !== 'undefined' && DEMO) { toast('Demo mode: nothing to run', 'warn'); return; }
+  const orig = btn.textContent; btn.textContent = 'Running\u2026 (up to a minute)'; btn.disabled = true;
+  try {
+    const headers = typeof _apiAuthHeaders === 'function' ? await _apiAuthHeaders({ 'Content-Type': 'application/json' }) : { 'Content-Type': 'application/json' };
+    const r = await fetch('/api/jobs/loyalty-save-rates', { method: 'POST', headers, body: '{}' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) throw new Error((j && (j.message || j.error)) || ('HTTP ' + r.status));
+    state._saveRates = undefined;
+    toast('Save job ran. Loading what it wrote\u2026', 'success'); mountApp();
+  } catch (e) { toast('Save job did not run: ' + (e && e.message || e), 'error'); btn.textContent = orig; btn.disabled = false; }
+}
+
 // The rep's Plaibook close rate, or null = no seat in Plaibook → No Close Rate.
 // With a board range id (today … this_year) the TV copy answers for THAT range: a seated rep with nothing
 // qualified in the range comes back with rate null and 0 / 0 (shown as "—", not "No close rate").
@@ -109,7 +124,48 @@ function repCloseRate(repOrId, rangeId) {
   if (!hit || !Number.isFinite(Number(hit.rate))) return null;
   return { rate: Number(hit.rate), sold: Number(hit.sold) || 0, qualified: Number(hit.qualified) || 0, name: hit.name || prof.full_name, window: S.window || null, pulledAt: S.pulled_at || null, lists: hit };
 }
-const repCloseRateValue = (repOrId) => { const r = repCloseRate(repOrId); return r ? r.rate : null; };
+// ── Loyalty reps: the backend bonus reads their SAVE rate, not a close rate (per Isaac, Dec 14 2026: "for loyalty
+// reps, lets pay out their backend on save rate instead of close rate. Same metrics. > 50% is 2%. 60% is 3%. Pull
+// this automatically from revhawk"). The rate is RevHawk's saves ÷ (saves + cancels), the same number the scorecard
+// shows, from app_settings.save_rates (the save job writes it by month). The tiers are the close-rate tiers.
+// Window: the months the backend run covers. Until the backend goes monthly that is this quarter to date; from then
+// on, the last full month. Saves and cancels are added across the months, then divided (not an average of rates).
+function _bonusRateMonths(now) {
+  const n = now || new Date(), ym = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  if (typeof backendIsMonthly === 'function' && backendIsMonthly(n)) {
+    const d = new Date(n.getFullYear(), n.getMonth() - 1, 1);
+    return { months: [ym(d)], label: d.toLocaleString('en-US', { month: 'long', year: 'numeric' }) };
+  }
+  const q0 = Math.floor(n.getMonth() / 3) * 3, months = [];
+  for (let m = q0; m <= n.getMonth(); m++) months.push(ym(new Date(n.getFullYear(), m, 1)));
+  return { months, label: 'Q' + (q0 / 3 + 1) + ' ' + n.getFullYear() + ' to date' };
+}
+function repSaveRate(repOrId, now) {
+  const prof = typeof repOrId === 'string' ? ((state.allProfiles || []).find(p => p.id === repOrId) || (state.profile && state.profile.id === repOrId ? state.profile : null)) : repOrId;
+  const S = _saveRatesStore();
+  if (!prof || !S || !S.months) return null;
+  const W = _bonusRateMonths(now);
+  let saves = 0, cancels = 0, seen = 0;
+  for (const m of W.months) {
+    const M = S.months[m]; if (!M || !M.reps) continue;
+    const k = _crMatchKey(M.reps, {}, prof.full_name), hit = k ? M.reps[k] : null;
+    if (!hit) continue;
+    saves += Number(hit.saves) || 0; cancels += Number(hit.cancels) || 0; seen++;
+  }
+  if (!seen || !(saves + cancels > 0)) return null;   // nothing on record in the window → no rate, and no bonus
+  return { kind: 'save', rate: Math.round(saves / (saves + cancels) * 10000) / 10000, sold: saves, qualified: saves + cancels, saves, cancels,
+    name: prof.full_name, window: { label: W.label, months: W.months }, pulledAt: S.pulled_at || null };
+}
+// The rate that picks a rep's backend bonus tier: a Loyalty rep's save rate, anyone else's Plaibook close rate.
+function repBonusRate(repOrId, now) {
+  const prof = typeof repOrId === 'string' ? ((state.allProfiles || []).find(p => p.id === repOrId) || (state.profile && state.profile.id === repOrId ? state.profile : null)) : repOrId;
+  if (prof && typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(prof)) return repSaveRate(prof, now);
+  const r = repCloseRate(prof || repOrId);
+  return r ? Object.assign({ kind: 'close' }, r) : null;
+}
+const repBonusRateIsSave = (repOrId) => { const prof = typeof repOrId === 'string' ? (state.allProfiles || []).find(p => p.id === repOrId) : repOrId; return !!prof && typeof _isLoyaltyProfile === 'function' && _isLoyaltyProfile(prof); };
+// Used by every pay path (stub, pay run, commission view): the value of the rate above, or null = no bonus.
+const repCloseRateValue = (repOrId) => { const r = repBonusRate(repOrId); return r ? r.rate : null; };
 function closeRateLabel(repOrId) {
   const r = repCloseRate(repOrId);
   return r ? Math.round(r.rate * 1000) / 10 + '%' : 'No Close Rate';
@@ -142,7 +198,7 @@ function closeRatesCard() {
   const rows = reps.map(p => { const r = repCloseRate(p); const k = S && _crMatchKey(S.reps, S.aliases, p.full_name); const viaAlias = k && (S.aliases || {})[_crKey(p.full_name)] === k; const loose = k && !viaAlias && k !== _crKey(p.full_name);
     return el('tr', { style: { borderTop: '1px solid var(--border)' } },
     td(p.full_name || '—'),
-    td(r ? Math.round(r.rate * 1000) / 10 + '%' : 'No Close Rate', true, r ? { fontWeight: '700' } : { color: '#B91C1C', fontWeight: '600' }),
+    td(r ? Math.round(r.rate * 1000) / 10 + '%' : 'No Close Rate', true, r ? { fontWeight: '700' } : { color: '#DC2626', fontWeight: '600' }),
     td(r ? r.sold + ' / ' + r.qualified : '—', true, muted),
     td(r ? el('span', {}, 'close-rate bonus on' + (loose ? ' · Plaibook: ' + ((S.reps[k] || {}).name || k) + ' (matched by name)' : viaAlias ? ' · Plaibook: ' + ((S.reps[k] || {}).name || k) + ' (matched by hand · ' : ''),
           viaAlias ? el('button', { class: 'underline', style: muted, onclick: () => saveAlias(p, '') }, 'clear') : null, viaAlias ? ')' : '')

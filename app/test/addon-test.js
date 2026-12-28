@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════════════════════════════════
 'use strict';
 const assert = require('assert');
-const { groupTicketItems, streakOf, LOCK_AT } = require('../../netlify/lib/add-on-streak.js');
+const { groupTicketItems, streakOf, LOCK_AT, carriedOver } = require('../../netlify/lib/add-on-streak.js');
 let n = 0; const t = (name, fn) => { fn(); n++; };
 
 // Modelled on the dummy account [68003] Test Dummy10, sub 193894 (Pest 4):
@@ -81,6 +81,24 @@ t('streak: subscription cancelled before 5 → broken', () => {
 t('streak: voided (inactive) tickets are ignored', () => {
   const r = streakOf(addOn, [inv('a', '2026-09-21', true, { active: false })]);
   assert.strictEqual(r.paid, 0);
+});
+
+// Carried over from an earlier plan (per Isaac, Dec 14 2026): a renewal writes the subscription again and the old
+// plan's ticket items come across. Same customer, same item, another subscription, on record first = carried over.
+t('an item the old plan already had is carried over', () => {
+  const prior = [{ subscription_id: '100', service_name: 'Rodent Add-On', added_at: '2025-11-02' }, { subscription_id: '200', service_name: 'rodent add-on', added_at: '2026-11-18' }];
+  assert.strictEqual(carriedOver(prior, { subscription_id: '200', service_name: 'Rodent Add-On', added_at: '2026-11-18' }), true);
+});
+t('an item only the new plan has is not carried over', () => {
+  const prior = [{ subscription_id: '100', service_name: 'Mosquito', added_at: '2025-11-02' }, { subscription_id: '200', service_name: 'Rodent Add-On', added_at: '2026-11-18' }];
+  assert.strictEqual(carriedOver(prior, { subscription_id: '200', service_name: 'Rodent Add-On', added_at: '2026-11-18' }), false);
+});
+t('the old plan is not carried over from the new one', () => {
+  const prior = [{ subscription_id: '100', service_name: 'Rodent Add-On', added_at: '2025-11-02' }, { subscription_id: '200', service_name: 'Rodent Add-On', added_at: '2026-11-18' }];
+  assert.strictEqual(carriedOver(prior, { subscription_id: '100', service_name: 'Rodent Add-On', added_at: '2025-11-02' }), false);
+});
+t('no record for the customer means not carried over', () => {
+  assert.strictEqual(carriedOver(undefined, { subscription_id: '200', service_name: 'Rodent Add-On', added_at: '2026-11-18' }), false);
 });
 
 console.log('addon-test: ' + n + ' passed');

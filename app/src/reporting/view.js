@@ -3,6 +3,7 @@
 // │ Part of the app.js bundle (tools/bundle.js concatenates src/*.js in name order).
 // └────────────────────────────────────────────────────────────────────────
 function viewReporting() {
+  if (typeof canOpenReporting === 'function' && !canOpenReporting()) return el('div', { class: 'card p-6 text-sm', style: { color: 'var(--text-muted)' } }, 'Reporting is not open to this account.');
   const _adminHere = isAdminRole(state.profile?.role);
   if (!_adminHere && !canOpenReporting()) {
     return el('div', { class: 'card p-6 text-center text-sm text-muted-' }, 'Reporting is an admin-only tab.');
@@ -74,7 +75,8 @@ function viewReporting() {
           ...[['config', 'Configurations'], ['marketing', 'Marketing & lead sources'], ['data', 'Connections']].map(([k, l]) => el('button', { class: 'rounded-lg border px-3 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', minHeight: '40px' }, onclick: () => { state.view = 'admin'; state.adminSection = k; mountApp(); } }, l + ' →')))) :
     state.reportingSubTab === 'uploads'    ? reportingUploadsPanel() :
     state.reportingSubTab === 'putis'      ? reportingPutis() :
-    state.reportingSubTab === 'market'     ? (isAdminRole(state.profile?.role) || devSampleData() ? reportingMarketWatch() : reportingOverview()) :
+    state.reportingSubTab === 'market'     ? reportingOverview() :   // Market Watch tab dropped (Dec 17 2026); an old saved tab lands on Overview
+
     state.reportingSubTab === 'geographic' ? reportingGeographic() :
     state.reportingSubTab === 'waterfall'  ? reportingWaterfall() :
     state.reportingSubTab === 'collections' ? reportingCollectionsView() :
@@ -312,6 +314,9 @@ function reportingCustomerHealth() {
     { const _ap = String(r.customer_auto_pay || '').trim(); if (_ap && !/^no$/i.test(_ap)) c.autopay = true; }
     const mo = moSince(r.initial_service);
     if (mo != null && (c.oldest == null || mo > c.oldest)) c.oldest = mo;
+    // What they paid to start (per Isaac, Dec 8 — "last resorts"): the initial price on the customer's oldest active
+    // plan. Renewals ($0 initial by rule) and upsell plans (a second service added later) are not how they were won.
+    { const ip = r.initial_price; if (ip != null && ip !== '' && mo != null && !/renew|upsell/i.test(String(r.subscription_source || '')) && (c._ipMo == null || mo > c._ipMo)) { c._ipMo = mo; c.initPrice = Number(ip); } }
     const len = Number(r.agreement_length) || 0;
     if (len > 1 && mo != null && mo >= len - 2 && mo <= len + 1) c.renewal = true;
   });
@@ -327,6 +332,10 @@ function reportingCustomerHealth() {
     // (Danger-zone tenure retired per Isaac, Oct 28 — the check-in list already covers the first year.)
     // (Renewal window + high-churn service retired per Isaac, Sep 23 — renewals have their own tab.)
     if (riskyZip(c.zip))      { score += 10; why.push('high-churn ZIP'); flags.zip = true; }
+    // High-churn service type (back per Isaac, Dec 8, as a Proactive Outreach group — it adds nothing to the score):
+    // a service family with 100+ subscriptions that cancels more than 15% above RIDD's average.
+    { const rf = [...c.fams].filter(riskyFam); if (rf.length) { flags.fam = true; c.riskFams = rf; } }
+    if (c.initPrice != null && isFinite(c.initPrice) && c.initPrice < HEALTH_LOW_INITIAL) flags.lowinit = true;
     // Golden autopay conversion: pays reliably by hand (zero past due, 3+
     // months tenure) but no autopay — the easiest "flip them on" ask.
     // (True "billing method on file" isn't in the CRM export yet.)
@@ -453,7 +462,9 @@ const HEALTH_MIN_SERVICES = 2;   // the initial + one regular treatment
 const _healthKey = (id) => 'h:' + id;
 // Early reservice (server job early-reservice → app_settings.early_reservice, ids only): a reservice inside the
 // first 2 months is the clearest early sign of a problem, so it outranks everything else (per Isaac, Oct 28).
-function _healthEarlyReservice(c) { return !!(state._earlyReservice && state._earlyReservice.has(String(c.id))); }
+// RIDD does not log reservices in FieldRoutes (per Isaac, Dec 8): one is inferred by the outreach-signals job as a
+// visit 20 or more days sooner than the plan's frequency. Either list counts.
+function _healthEarlyReservice(c) { const id = String(c.id); return !!((state._earlyReservice && state._earlyReservice.has(id)) || (state._outreachSignals && state._outreachSignals.earlyReservice && state._outreachSignals.earlyReservice.has(id))); }
 function _healthLoadReservice() {
   if (state._earlyResLoaded) return; state._earlyResLoaded = true;
   if ((typeof DEMO !== 'undefined' && DEMO) || !supabase) return;
@@ -471,18 +482,66 @@ const HEALTH_HARD_AT = 2;
 // rules; the order is shared by everyone and saved in the worklog under 'b:_health_order' (the same kind of row as
 // the branch assignments, so the same people can change it).
 const HEALTH_ORDER_RULES = [
-  { id: 'reservice', label: 'Reservice in the first 2 months', why: 'The clearest early sign of a problem', has: (c) => _healthEarlyReservice(c) },
+  { id: 'reservice', label: 'Reservice in the first 2 months', why: 'The clearest early sign of a problem. A reservice is a visit 20 or more days sooner than the plan\u2019s frequency', has: (c) => _healthEarlyReservice(c) },
   { id: 'noautopay', label: 'No autopay', why: 'A missed bill is the most common way a new customer drops', has: (c) => !c.autopay },
   { id: 'single',    label: 'Single service', why: 'Customers with one service leave more often', has: (c) => !!(c.flags && c.flags.single) },
   { id: 'zip',       label: 'High-churn ZIP', why: 'Lives where cancels run high', has: (c) => !!(c.flags && c.flags.zip) },
+  { id: 'fam',       label: 'High-churn service type', why: 'On a service type that cancels more than most', has: (c) => !!(c.flags && c.flags.fam) },
   { id: 'newest',    label: 'Newest customer first', why: 'Fewer months with RIDD goes first', cmp: (a, b) => (a.oldest || 0) - (b.oldest || 0) },
 ];
 const HEALTH_ORDER_KEY = 'b:_health_order';
+// "Last resort" pricing (per Isaac, Dec 8): a customer won with an initial service under this many dollars.
+const HEALTH_LOW_INITIAL = 39;
+// Rescheduled / missed visits and repeated failed payments (per Isaac, Dec 8) are not in the reporting snapshot. The
+// server job outreach-signals reads them from RevHawk (last 12 months) into app_settings.outreach_signals, ids only.
+function _healthLoadSignals() {
+  if (state._outreachSigLoaded) return; state._outreachSigLoaded = true;
+  if ((typeof DEMO !== 'undefined' && DEMO) || !supabase) return;
+  supabase.from('app_settings').select('value').eq('key', 'outreach_signals').maybeSingle().then(({ data }) => {
+    const v = (data && data.value) || null; if (!v) return;
+    state._outreachSignals = { appts: new Set((Array.isArray(v.appts) ? v.appts : []).map(String)), failPay: new Set((Array.isArray(v.fail_pay) ? v.fail_pay : []).map(String)),
+      reservice: new Set((Array.isArray(v.reservice) ? v.reservice : []).map(String)), earlyReservice: new Set((Array.isArray(v.early_reservice) ? v.early_reservice : []).map(String)), pulledAt: v.pulled_at || '' };
+    window._riddMutRev = (window._riddMutRev || 0) + 1;
+    if (state.view === 'loyalty_health' || state.view === 'queues') mountApp();
+  }, () => { /* no lists yet — those two groups stay empty */ });
+}
+const _healthSig = (k, c) => !!(state._outreachSignals && state._outreachSignals[k] && state._outreachSignals[k].has(String(c.id)));
+// ── Who is on the list: groups that can be switched on and off (per Isaac, Dec 8: "have all of these listed, and in
+// the who's in the list tab I can toggle on or off the people that get added from that group"). A customer is on
+// Proactive Outreach when they pass the rules that always apply (healthBase) AND belong to at least one group that is
+// on. "First 12 months" is the list as it was before this, and the only group on to start, so nothing changes until a
+// group is switched. The other groups reach customers of any tenure. Saved for everyone in the worklog under
+// 'b:_health_groups' (same kind of row, and the same people can change it, as the call order).
+const HEALTH_GROUPS = [
+  { id: 'first12',   label: 'First ' + HEALTH_MAX_MO + ' months', why: 'Every customer in their first ' + HEALTH_MAX_MO + ' months with RIDD', on: true, has: (c) => c.oldest != null && c.oldest <= HEALTH_MAX_MO },
+  { id: 'noautopay', label: 'No autopay', why: 'Any tenure, not on autopay', on: false, has: (c) => !c.autopay },
+  { id: 'single',    label: 'Single service', why: 'Any tenure, only one service with RIDD', on: false, has: (c) => !!(c.flags && c.flags.single) },
+  { id: 'zip',       label: 'High-churn ZIP', why: 'Any tenure, in a ZIP (20+ subscriptions) that cancels more than 25% above RIDD\u2019s average', on: false, has: (c) => !!(c.flags && c.flags.zip) },
+  { id: 'fam',       label: 'High-churn service type', why: 'Any tenure, on a service type (100+ subscriptions) that cancels more than 15% above RIDD\u2019s average', on: false, has: (c) => !!(c.flags && c.flags.fam) },
+  { id: 'lowinit',   label: 'Last resort pricing', why: 'Any tenure, started on an initial service under $' + HEALTH_LOW_INITIAL + ' (renewal and upsell plans are not counted)', on: false, has: (c) => !!(c.flags && c.flags.lowinit) },
+  { id: 'appts',     label: 'Rescheduled or missed visit', why: 'Any tenure, an appointment rescheduled or a no-show in the last 12 months (includes visits the office moved)', on: false, sig: true, has: (c) => _healthSig('appts', c) },
+  { id: 'failpay',   label: 'Failed payments', why: 'Any tenure, a card or bank payment failed in 2 or more separate months of the last 12, and nothing past due now', on: false, sig: true, has: (c) => _healthSig('failPay', c) },
+  { id: 'reservice', label: 'Reservice', why: 'Any tenure, a visit in the last 12 months that came 20 or more days sooner than the plan\u2019s normal frequency', on: false, sig: true, has: (c) => _healthSig('reservice', c) },
+];
+const HEALTH_GROUPS_KEY = 'b:_health_groups';
+function healthGroupsOn() {
+  let saved = {}; try { saved = JSON.parse(((state._renewalLog || {})[HEALTH_GROUPS_KEY] || {}).notes || '{}') || {}; } catch (e) { saved = {}; }
+  const out = {}; HEALTH_GROUPS.forEach(g => { out[g.id] = typeof saved[g.id] === 'boolean' ? saved[g.id] : g.on; }); return out;
+}
+// Wait for one treatment after the initial (per Isaac, Oct 28 — calling at month 0 is too early): 2+ completed
+// services. A book without the service count falls back to a month after the initial.
+const _healthTreated = (c) => c.hasCount ? (c.treatments || 0) >= HEALTH_MIN_SERVICES : (c.oldest || 0) >= 1;
+// Always applies, whatever the groups: past due is left to collections (per Isaac, Oct 28), a renewal window belongs
+// to the Renewals tab, and the customer has had a treatment after the initial.
+const healthBase = (c) => c.oldest != null && !c.renewal && !(c.pastDue > 0) && _healthTreated(c);
+const healthInScope = (c, on) => healthBase(c) && HEALTH_GROUPS.some(g => on[g.id] && g.has(c));
+let _healthCtx = null;   // the scored customers and branch the tab is showing, for the counts on "How this list is built"
 function healthOrder() {
   const ids = HEALTH_ORDER_RULES.map(r => r.id);
   let saved = []; try { saved = JSON.parse(((state._renewalLog || {})[HEALTH_ORDER_KEY] || {}).notes || '[]'); } catch (e) { saved = []; }
   const out = (Array.isArray(saved) ? saved : []).filter(id => ids.includes(id));
-  ids.forEach(id => { if (!out.includes(id)) out.push(id); });   // a rule added later lands at the end
+  // A rule added later lands just above "Newest customer first": that one always picks a winner, so anything under it never decides.
+  ids.forEach(id => { if (!out.includes(id)) { const at = out.indexOf('newest'); if (at >= 0 && id !== 'newest') out.splice(at, 0, id); else out.push(id); } });
   return out;
 }
 function healthOrderCompare(a, b) {
@@ -515,13 +574,30 @@ function openHealthTemplate() {
       el('div', { class: 'flex items-start justify-between gap-4 mb-4' },
         el('h2', { class: 'text-xl font-bold' }, 'How this list is built'),   // (the line under the title is gone, per Isaac Dec 4)
         el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', title: 'Close', onclick: close }, '×')),
-      el('div', { class: 'mb-4' }, lab('Who is on it'),
+      el('div', { class: 'mb-4' }, lab('Who is on it · always'),
         el('div', { class: 'flex flex-col gap-1' },
-          li('Active customers in their first ' + HEALTH_MAX_MO + ' months with RIDD.'),
-          li('They have had at least one treatment after the initial (' + HEALTH_MIN_SERVICES + ' or more completed services).'),
+          li('Active customers who have had at least one treatment after the initial (' + HEALTH_MIN_SERVICES + ' or more completed services).'),
           li('Nothing past due. Past-due accounts are left to collections until the balance clears.'),
           li('Not in their renewal window. Those customers are on the Renewals tab.'),
           li('In the branch picked at the top of the tab.'))),
+      (() => { const on = healthGroupsOn(), ctx = _healthCtx || { scored: [], branch: '' };
+        const pool = ctx.scored.filter(c => String(c.office) === ctx.branch && healthBase(c));
+        const total = pool.filter(c => HEALTH_GROUPS.some(g => on[g.id] && g.has(c))).length;
+        const setOn = (id, v) => { const next = Object.assign({}, on); next[id] = v; _renewalLogSave(HEALTH_GROUPS_KEY, { notes: JSON.stringify(next), result: '' }); render(); };
+        return el('div', { class: 'mb-4' }, lab('Who is on it · groups' + (canEdit ? ' · switch a group on to add its customers' : '')),
+          el('div', { class: 'text-[11px] mb-2', style: muted }, 'A customer is on the list when they are in at least one group that is on. Counts are for ' + (ctx.branch || 'the branch picked') + '.'),
+          el('div', { class: 'flex flex-col gap-1.5' }, ...HEALTH_GROUPS.map(g => { const n = pool.filter(c => g.has(c)).length;
+            // What this group changes: customers nobody else's group already covers.
+            const others = (c) => HEALTH_GROUPS.some(x => x.id !== g.id && on[x.id] && x.has(c)), only = pool.filter(c => g.has(c) && !others(c)).length;
+            const sw = el('button', { type: 'button', role: 'switch', 'aria-checked': on[g.id] ? 'true' : 'false', disabled: canEdit ? null : true, title: canEdit ? (on[g.id] ? 'Take ' + g.label + ' off the list' : 'Add ' + g.label + ' to the list') : 'A team lead or an admin can change this',
+              'data-health-group': g.id, class: 'shrink-0 rounded-full', style: { width: '34px', height: '20px', padding: '2px', background: on[g.id] ? 'var(--accent)' : 'var(--border-2)', cursor: canEdit ? 'pointer' : 'default', transition: 'background .15s' },
+              onclick: canEdit ? () => setOn(g.id, !on[g.id]) : null },
+              el('span', { style: { display: 'block', width: '16px', height: '16px', borderRadius: '999px', background: '#fff', transform: on[g.id] ? 'translateX(14px)' : 'none', transition: 'transform .15s' } }));
+            return el('div', { class: 'flex items-center gap-2.5 rounded-lg border px-2.5 py-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)', opacity: on[g.id] ? '1' : '.75' } }, sw,
+              el('div', { class: 'flex-1 min-w-0' }, el('div', { class: 'text-xs font-bold' }, g.label), el('div', { class: 'text-[10px]', style: muted }, g.why + (g.sig && !state._outreachSignals ? ' · no data yet: this fills in once the outreach-signals sync has run' : ''))),
+              el('div', { class: 'text-right shrink-0' }, el('div', { class: 'text-xs font-black tabular-nums' }, n.toLocaleString()),
+                el('div', { class: 'text-[10px] tabular-nums', style: muted }, on[g.id] ? (only ? only.toLocaleString() + ' only here' : 'all in another group') : (only ? '+' + only.toLocaleString() + ' if on' : 'adds nobody new')))); })),
+          el('div', { class: 'text-[11px] mt-2 font-semibold', 'data-health-total': '1' }, 'On the list now: ' + total.toLocaleString() + ' customer' + (total === 1 ? '' : 's') + (ctx.branch ? ' in ' + ctx.branch : '') + (total ? '' : '. Every group is off, so the list is empty.'))); })(),
       el('div', { class: 'mb-4' }, lab('Who gets called first' + (canEdit ? ' · drag a rule or use its arrows to reorder' : '')),
         el('div', { class: 'text-[11px] mb-2', style: muted }, 'Rules are applied top to bottom: two customers are compared on the first rule, and the next rule only decides when they tie.'),
         el('div', { class: 'flex flex-col gap-1.5' }, ...order.map((id, i) => { const r = HEALTH_ORDER_RULES.find(x => x.id === id);
@@ -589,7 +665,7 @@ function openLoyaltyResults(kind, branch) {
     const to = win === 'last' ? ymd(new Date(now.getFullYear(), now.getMonth(), 1)) : '9999-99-99';
     const IDX = _loyaltyCustIndex(), LOG = state._renewalLog || {};
     const rows = [];
-    for (const k of Object.keys(LOG)) { const g = LOG[k]; if (!g || k.slice(0, 2) === 'b:') continue;
+    for (const k of Object.keys(LOG)) { const g = LOG[k]; if (!g || k.slice(0, 2) === 'b:' || k.slice(0, 2) === 's:') continue;
       const h = k.slice(0, 2) === 'h:'; if (h !== isHealth) continue;
       const id = h ? k.slice(2) : k, c = IDX.get(String(id)) || null;
       if (scope === 'branch' && branch && String((c && c.office) || '') !== String(branch)) continue;
@@ -658,7 +734,7 @@ function openLoyaltyResults(kind, branch) {
 
 function _healthTrouble(c) { return (_healthEarlyReservice(c) ? 8 : 0) + (c.autopay ? 0 : 2) + (c.flags.single ? 1 : 0) + (c.flags.zip ? 1 : 0); }
 function _healthQueueView(scored) {
-  _renewalLogLoad(); _healthLoadReservice();
+  _renewalLogLoad(); _healthLoadReservice(); _healthLoadSignals();
   const today = _renewalToday();
   const LOG = state._renewalLog || {};
   // Same cadence as Renewals (per Isaac, Dec 4): a card with 3+ call attempts and no follow-up booked is Hard to Reach,
@@ -677,15 +753,15 @@ function _healthQueueView(scored) {
     state._healthBranch = fBranch;
   }
   const q = String(state._healthQ || '').trim().toLowerCase();
-  // Wait for one treatment after the initial (per Isaac, Oct 28 — calling at month 0 is too early): 2+ completed
-  // services. A book without the service count falls back to a month after the initial.
-  const treated = (c) => c.hasCount ? (c.treatments || 0) >= HEALTH_MIN_SERVICES : (c.oldest || 0) >= 1;
-  // Past due → collections already has them (per Isaac, Oct 28); they stay off this list until the balance clears.
-  const inScope = (c) => c.oldest != null && c.oldest <= HEALTH_MAX_MO && !c.renewal && !(c.pastDue > 0) && treated(c);
+  // Who is on the list: the rules that always apply, plus the groups switched on under "How this list is built".
+  const _groupsOn = healthGroupsOn();
+  const inScope = (c) => healthInScope(c, _groupsOn);
+  _healthCtx = { scored, branch: fBranch };
   const list = [], done = [], boardAll = [];
   scored.forEach(c => {
     if (!inScope(c) || String(c.office) !== fBranch) return;
     const g = logOf(c);
+    if (state._spanishOnly && !_isSpanish(c.id, (c.subs || []).join(' '))) return;
     if (!q || (c.name + ' ' + c.id + ' ' + (c.phone || '')).toLowerCase().includes(q)) boardAll.push(c);
     if (HEALTH_DONE_RE.test(String(g.result || ''))) { done.push(c); return; }
     const cb = _renewalCallback(g);
@@ -764,10 +840,10 @@ function _healthQueueView(scored) {
         el('div', { class: 'grid gap-1.5', style: { gridTemplateColumns: '1fr 1fr', width: '100%' } }, ...DISPOS.map((d, di) => el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition', title: d.tip,
           style: Object.assign({}, pick === d.k ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : inSty, di === DISPOS.length - 1 && DISPOS.length % 2 ? { gridColumn: '1 / -1' } : {}),
           onclick: (e) => { e.stopPropagation(); if (!open) { state._healthDispDate = ''; state._healthDispTime = ''; state._healthDispFor = null; } if (!open || pick !== d.k) { state._healthDispVm = false; state._healthDispReason = ''; } state._healthDispOpen = String(c.id); state._healthDispPick = d.k; mountApp(); } }, d.label))),
-        pick === 'resolved' ? el('select', { class: 'rounded-lg border px-1.5 py-1 text-[11px] cursor-pointer', 'aria-label': 'What the concern was', style: Object.assign({ width: '100%' }, inSty, reason ? {} : { borderColor: '#B45309' }), onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispReason = e.target.value; mountApp(); } },
+        pick === 'resolved' ? el('select', { class: 'rounded-lg border px-1.5 py-1 text-[11px] cursor-pointer', 'aria-label': 'What the concern was', style: Object.assign({ width: '100%' }, inSty, reason ? {} : { borderColor: '#A9441F' }), onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispReason = e.target.value; mountApp(); } },
           el('option', { value: '' }, 'What was the concern? (FieldRoutes cancellation reasons)\u2026'), ..._fieldRoutesCancelReasons().map(t => el('option', { value: t, selected: reason === t }, t))) : null,
-        pick === 'noanswer' ? el('label', { class: 'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[12px] font-bold cursor-pointer', role: 'status', style: { width: '100%', borderColor: '#B45309', background: 'rgba(180,83,9,.10)', color: '#7C3A06' } },
-          el('input', { type: 'checkbox', checked: !!state._healthDispVm, style: { width: '16px', height: '16px', accentColor: '#B45309', flexShrink: '0' }, onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispVm = e.target.checked; mountApp(); } }),
+        pick === 'noanswer' ? el('label', { class: 'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[12px] font-bold cursor-pointer', role: 'status', style: { width: '100%', borderColor: '#A9441F', background: 'rgba(169,68,31,.10)', color: '#7C3A06' } },
+          el('input', { type: 'checkbox', checked: !!state._healthDispVm, style: { width: '16px', height: '16px', accentColor: '#A9441F', flexShrink: '0' }, onclick: (e) => e.stopPropagation(), onchange: (e) => { state._healthDispVm = e.target.checked; mountApp(); } }),
           el('span', {}, 'Left a voicemail', el('span', { class: 'block text-[10px] font-normal' }, 'Leave one on every no-answer, then tick this before you save.'))) : null,
         pick === 'callback' ? el('input', { type: 'date', min: today, value: cbDate, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispDate = e.target.value; mountApp(); } }) : null,
         pick === 'callback' ? el('input', { type: 'time', step: 900, value: cbTime, class: 'rounded-lg border px-1.5 py-0.5 text-[11px]', style: inSty, onchange: (e) => { state._healthDispTime = e.target.value; mountApp(); } }) : null,
@@ -782,7 +858,7 @@ function _healthQueueView(scored) {
             style: { background: canSave ? 'var(--ok)' : 'var(--card-2)', color: canSave ? '#fff' : 'var(--text-subtle)', cursor: canSave ? 'pointer' : 'not-allowed' },
             onclick: (e) => { e.stopPropagation(); doSave(); } }, 'Save'))));
   };
-  const reasons = (c) => [_healthEarlyReservice(c) ? '🔁 reservice in first 2 months' : '', c.autopay ? '' : 'no autopay', c.flags.single ? 'single service' : '', c.flags.zip ? 'high-churn ZIP' : ''].filter(Boolean);
+  const reasons = (c) => [_healthEarlyReservice(c) ? '🔁 reservice in first 2 months' : '', c.autopay ? '' : 'no autopay', c.flags.single ? 'single service' : '', c.flags.zip ? 'high-churn ZIP' : '', c.flags.fam ? 'high-churn service' : '', c.flags.lowinit ? 'initial under $' + HEALTH_LOW_INITIAL : '', _healthSig('appts', c) ? 'rescheduled or missed visit' : '', _healthSig('failPay', c) ? 'failed payments' : '', !_healthEarlyReservice(c) && _healthSig('reservice', c) ? 'reservice' : ''].filter(Boolean);
   const why = (c) => {
     const g = logOf(c);
     const head = c._band === 0 ? 'callback due ' + _renewalCallbackLabel(g) : 'month ' + Math.floor(c.oldest + 1) + ' of life' + (c._band === 2 ? ' · first bills' : '');
@@ -792,8 +868,8 @@ function _healthQueueView(scored) {
   const phoneA = (c, big) => c.phone ? phoneCopyEl(c.phone, (big ? 'text-base' : 'text-[12px]') + ' font-black')
     : el('span', { class: 'text-[11px]', style: { color: 'var(--text-subtle)' } }, 'no phone on file');
   const notesIn = (c) => el('input', { class: 'rounded-lg border px-2 py-1 text-[11px] w-full', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, placeholder: 'notes (optional)…', value: logOf(c).notes || '', onclick: (e) => e.stopPropagation(), onchange: (e) => _renewalLogSave(_healthKey(c.id), { notes: e.target.value }) });
-  const G = '#15803D';
-  const nextUp = (c) => el('div', { class: 'rounded-2xl border p-4 flex flex-col gap-2', style: { borderColor: 'rgba(22,163,74,.55)', background: 'rgba(22,163,74,.08)' } },
+  const G = '#5F6C5B';
+  const nextUp = (c) => el('div', { class: 'rounded-2xl border p-4 flex flex-col gap-2', style: { borderColor: 'rgba(95,108,91,.55)', background: 'rgba(95,108,91,.08)' } },
     el('div', { class: 'flex items-center justify-end gap-2 flex-wrap' },
       c._band === 0 ? el('span', { class: 'text-[10px] font-bold', style: { color: G, marginRight: 'auto' } }, '📅 Callback due today' + (_renewalCallbackTime(logOf(c)) ? ' at ' + _renewalTime12(_renewalCallbackTime(logOf(c))) : '')) : null,
       el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, lastTouch(c))),
@@ -822,14 +898,25 @@ function _healthQueueView(scored) {
   };
   const undo = state._healthUndo;
   const selSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  // Phones (per Isaac, Dec 12 2026: "atlanta dropdown moves up, search bar takes up whole row"): the office picker
+  // joins the two buttons on the top row and the search has the row under them to itself.
+  let _hPhone = false; try { _hPhone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { _hPhone = false; }
+  const _hBranchSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
+    ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b))));
+  const _hSearch = el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign(_hPhone ? { flex: '1 1 100%', width: '100%', minWidth: '0', boxSizing: 'border-box' } : { minWidth: '0', flex: 'none', boxSizing: 'border-box' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
+      oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } });
+  // One row on a desktop (per Isaac, Dec 17 2026): the search is one board column wide; on the right, How this list is built, Results, Spanish only and the office.
+  const _hBtnSty = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
+  const _hHow = el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: _hBtnSty, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built');
+  const _hRes = el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: _hBtnSty, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results');
   const header = el('div', { class: 'flex items-center gap-2 flex-wrap' },
-    el('input', { class: 'rounded-lg border px-2.5 py-1 text-[11px]', style: Object.assign({ minWidth: '200px' }, selSty), placeholder: 'Search name, #id, phone…', value: state._healthQ || '',
-      oninput: (e) => { state._healthQ = e.target.value; clearTimeout(state._healthQt); state._healthQt = setTimeout(() => mountApp(), 350); } }),
+    _hSearch,
     undo ? btn('↶ Undo last', 'Put your last disposition back the way it was', () => { _renewalLogSave(_healthKey(undo.id), Object.assign({ result: '', attempts: 0, notes: '' }, undo.prev)); state._healthUndo = null; toast('Undone', 'success'); mountApp(); }) : null,
     // (Per Isaac, Dec 4: the "N to call / checked in / today" line is gone and the office picker sits on the right.)
-    el('span', { style: { marginLeft: 'auto' } }),
-    el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: selSty, onchange: (e) => { state._healthBranch = e.target.value; mountApp(); } },
-      ...branches.map(b => el('option', { value: b, selected: fBranch === b }, _titleCaseWords(b)))));
+    _hPhone ? null : el('span', { style: { marginLeft: 'auto' } }),
+    _hPhone ? null : _hHow, _hPhone ? null : _hRes,
+    _spanishFilterBtn(),
+    _hPhone ? null : _hBranchSel);
   // ── Board view (per Isaac, Oct 29 — same as Renewals): one column per stage; drag a card (or use its stage
   // menu) to move it. Moving back to To call clears the outcome. Attempts are kept.
   // Four stages (per Isaac, Dec 4 — the same shape as Renewals). "Contacting" is gone: it was where a no-answer went and
@@ -839,7 +926,7 @@ function _healthQueueView(scored) {
   const H_STAGES = [
     { key: 'tocall',   label: 'To call',         emoji: '🟢', color: '#5F6C5B' },
     { key: 'followup', label: 'Needs follow up', emoji: '⏰', color: '#0F766E' },
-    { key: 'hard',     label: 'Hard to Reach',   emoji: '📵', color: '#B45309' },
+    { key: 'hard',     label: 'Hard to Reach',   emoji: '📵', color: '#A9441F' },
     { key: 'done',     label: 'Checked in',      emoji: '✅', color: 'var(--ok)' },
   ];
   const H_DONE = [[/^No Concerns/, '👍 No concerns', 'var(--ok)'], [/^Resolved Concerns/, '🛠 Resolved concerns', '#2563EB'], [/^Transferred to Loyalty/, '🔁 Transferred to Loyalty', '#7C3AED']];
@@ -888,6 +975,7 @@ function _healthQueueView(scored) {
             el('div', { class: 'flex items-start gap-1.5' },
               el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, c.name),
               _renewalClaimChip(_healthKey(c.id)),
+              _spanishChip(c.id, (c.subs || []).join(' ')),
               n ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + n) : null),
             el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + c.id + ' · ' + c.subs.join(', ')),
             _custAddressEl(c.id),
@@ -902,6 +990,7 @@ function _healthQueueView(scored) {
             stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
             stat('ACV', fmt.usd0(c.arr)))),
         isOpen ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
+            _spanishToggleBtn(c.id, (c.subs || []).join(' ')),
             working ? actions(c) : null,
             // A follow-up can be handed to another rep without logging a call, as on Renewals.
             stKey === 'followup' ? (() => { const opts = _renewalAssignees(c.office), meId2 = String((state.profile && state.profile.id) || '');
@@ -926,14 +1015,17 @@ function _healthQueueView(scored) {
         el('div', { class: 'px-3 py-2 flex items-center justify-between gap-2' },
           el('div', { class: 'text-xs font-black', style: { color: st.color } }, st.emoji + ' ' + st.label),
           el('span', { class: 'text-[11px] font-bold tabular-nums', style: { color: 'var(--text-muted)' } }, L.length.toLocaleString())),
-        el('div', { class: 'flex flex-col gap-1.5 px-2 pb-2', style: { maxHeight: '70vh', overflowY: 'auto' } },
+        _colKeep(el('div', { class: 'flex flex-col gap-1.5 px-2 pb-2', style: { maxHeight: '70vh', overflowY: 'auto' } },
           ...L.slice(0, CARD_LIMIT).map(c => card(c, st.key)),
           L.length > CARD_LIMIT ? btn('Show all ' + L.length.toLocaleString(), '', () => { state._healthBoardMore = true; mountApp(); }) : null,
-          !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null));
+          !L.length ? el('div', { class: 'text-[11px] text-center py-4', style: { color: 'var(--text-subtle)' } }, 'Nobody here') : null), 'h:' + st.key));
       return colEl;
     };
-    return el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(230px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
+    // renewal-board: on a phone the stages swipe one to a screen, as on Renewals (Dec 12 2026). The columns were 230px wide
+    // there, which left the card's left side too narrow for the phone number and its copy button: they ran into the numbers panel.
+    return el('div', { class: 'grid gap-3 renewal-board', 'data-health-board': '1', style: { gridTemplateColumns: 'repeat(' + H_STAGES.length + ', minmax(230px, 1fr))', overflowX: 'auto' } }, ...H_STAGES.map(column));
   };
+  if (!_hPhone) { const _n = H_STAGES.length; _hSearch.style.width = 'calc((100% - ' + ((_n - 1) * 12) + 'px) / ' + _n + ')'; }   // as wide as the To call column
   state._healthBoard = true;   // board only (per Isaac, Nov 4) — the call list below is kept for reference, never shown
   const body = state._healthBoard ? boardBody() : first ? el('div', { class: 'flex flex-col gap-2' },
       first._triedToday ? el('div', { class: 'text-[12px] font-bold text-center py-2', style: { color: 'var(--ok)' } }, '🎉 Everyone here has been tried today — what is left are second attempts.') : null,
@@ -942,13 +1034,13 @@ function _healthQueueView(scored) {
       ...rest.slice(0, LIMIT).map((c, i) => row(c, i + 1)),
       rest.length > LIMIT ? btn('Show all ' + rest.length.toLocaleString(), '', () => { state._healthMore = true; mountApp(); }) : null)
     : el('div', { class: 'text-[12px] text-center py-8', style: { color: 'var(--text-subtle)' } }, q ? 'Nobody matches “' + q + '”.' : 'Everyone in their first year here has had their check-in — nice work.');
-  return el('div', { class: 'card p-4 flex flex-col gap-3' },
-    el('div', { class: 'flex items-center gap-2 flex-wrap' },
+  return el('div', { class: 'card p-4 flex flex-col gap-3', style: _hPhone ? { padding: '10px' } : {} },   // less padding on a phone: the cards get the width
+    _hPhone ? el('div', { class: 'flex items-center gap-2 flex-wrap' },
       // (The "Proactive Outreach" headline is gone, per Isaac Dec 4: the tab already says it. The two buttons sit top right.)
       el('span', { style: { marginRight: 'auto' } }),
       // Top right (per Isaac, Dec 4): who is put on this tab and in what order; leads and admins can reorder the rules there.
       el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Who is on this list, who gets called first, and what each outcome does', onclick: () => openHealthTemplate() }, 'How this list is built'),
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results')),   // (description under the header removed, per Isaac Dec 4)
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'What the calls on this tab have produced', onclick: () => openLoyaltyResults('health', fBranch) }, 'Results'), _hBranchSel) : null,   // (description under the header removed, per Isaac Dec 4)
     header, body);
 }
 
@@ -1276,8 +1368,8 @@ function reportingRenewals(srcRows, opts) {
     // much type stage"). A card with RENEWAL_HARD_AT or more call attempts and no follow-up booked sits here instead of
     // going back into Eligible, so fresh customers are not buried under repeat tries. Still callable: ready-to-retry
     // (oldest attempt) on top. The 5th no answer still moves it to Not Interested.
-    { key: 'Hard to Reach',  label: 'Hard to Reach',  emoji: '📵', color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: RENEWAL_HARD_AT + ' or more call attempts with no result. Out of the main list so new customers get worked first; still worth a try now and then. Oldest attempt on top. Back to Eligible with a clean count 3 months after the last try. The ' + RENEWAL_NOANSWER_MAX + 'th no answer moves them to Not Interested' },
-    { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(22,163,74,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
+    { key: 'Hard to Reach',  label: 'Hard to Reach',  emoji: '📵', color: '#A9441F', bg: 'rgba(169,68,31,.10)',   blurb: RENEWAL_HARD_AT + ' or more call attempts with no result. Out of the main list so new customers get worked first; still worth a try now and then. Oldest attempt on top. Back to Eligible with a clean count 3 months after the last try. The ' + RENEWAL_NOANSWER_MAX + 'th no answer moves them to Not Interested' },
+    { key: 'Renewed',        label: 'Renewed',        emoji: '✅', color: 'var(--ok)', bg: 'rgba(95,108,91,.10)',  blurb: 'Re-signed. CRM cards came in through a Renewal source in FieldRoutes. A card a rep marked waits here 14 days for that subscription, then goes back to Eligible flagged' },
     { key: 'Not Interested', label: 'Not Interested', emoji: '❌', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Declined — nobody calls them again for 12 months. Still an active customer after that: back to Eligible' },
   ];
   const stageOf = (x) => {
@@ -1295,7 +1387,7 @@ function reportingRenewals(srcRows, opts) {
   const fWin = 'all';   // window picker removed (per Isaac, Oct 28) — every eligible account, in priority order
   const inWin = (x) => x.crm || fWin === 'all' || (fWin === 'ending' ? x.pastBy < 0 : x.pastBy >= 0);
   const matchQ = (x) => (!q || String(x.name).toLowerCase().includes(q) || String(x.id).includes(q) || String(x.phone || '').includes(q) || String(x.office).toLowerCase().includes(q))
-    && (!fBranch || String(x.office) === fBranch) && inWin(x);
+    && (!fBranch || String(x.office) === fBranch) && inWin(x) && (!state._spanishOnly || _isSpanish(x.id, x.svc));
   const allRecs = expiring.concat(past);
   // Branch only (per Isaac, Oct 28): nobody works renewals out of All offices. Default = the viewer's own office,
   // else the first branch; the pick is kept for the session.
@@ -1336,7 +1428,7 @@ function reportingRenewals(srcRows, opts) {
     const days = g.updated_at ? Math.floor((Date.now() - Date.parse(g.updated_at)) / 86400000) : 0;
     const late = days >= RENEW_VERIFY_DAYS;
     return el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap',
-      style: late ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : { background: 'rgba(217,119,6,.14)', color: '#B45309' },
+      style: late ? { background: 'rgba(220,38,38,.12)', color: '#DC2626' } : { background: 'rgba(169,68,31,.14)', color: '#A9441F' },
       title: late ? 'Marked renewed ' + days + ' days ago and FieldRoutes still has no renewal on this customer — check it was entered (Renewal source)' : 'Marked renewed — waiting for the renewal to show up in FieldRoutes' },
       late ? '⚠ Not in FieldRoutes · ' + days + 'd' : '⏳ Awaiting FieldRoutes');
   };
@@ -1379,29 +1471,32 @@ function reportingRenewals(srcRows, opts) {
     const c = el('div', {
       class: 'rounded-xl border p-2.5 flex flex-col gap-1.5 transition' + (x.crm ? '' : ' cursor-grab'),
       draggable: x.crm ? 'false' : 'true',
-      style: { borderColor: taken ? '#D97706' : 'var(--text)', borderWidth: '1.5px', background: 'var(--card)', opacity: x.crm ? '.85' : taken && !open ? '.55' : '1' },
+      style: { borderColor: taken ? '#A9441F' : 'var(--text)', borderWidth: '1.5px', background: 'var(--card)', opacity: x.crm ? '.85' : taken && !open ? '.55' : '1' },
       ondragstart: (e) => { if (x.crm) { e.preventDefault(); return; } dragKey.cur = x; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(x.id)); } catch { /* ignore */ } c.style.opacity = '.5'; },
       ondragend: () => { c.style.opacity = '1'; dragKey.cur = null; },
       onclick: () => { state._renewalOpenCard = open ? null : String(x.id); mountApp(); },
     },
       // Two reps on one branch (per Isaac, Dec 3): a card another rep has open is dimmed on everyone else's board, and
       // opening it anyway says so at the top, so nobody dials a customer who is already on the phone with RIDD.
-      taken && open ? el('div', { class: 'text-[11px] font-bold rounded-md px-2 py-1', style: { background: 'rgba(220,38,38,.10)', color: '#B91C1C' } }, taken + ' has this customer open right now \u2014 pick another so they are not called twice') : null,
+      taken && open ? el('div', { class: 'text-[11px] font-bold rounded-md px-2 py-1', style: { background: 'rgba(220,38,38,.10)', color: '#DC2626' } }, taken + ' has this customer open right now \u2014 pick another so they are not called twice') : null,
       // Two sides (per Isaac, Dec 4, picked from the mockups): left is who to call (name, customer #, office, plan,
       // phone with its copy button); right is a fixed panel with the three numbers that say why it matters, each with
       // its own label and always in the same place: term end, tenure, ACV.
       el('div', { class: 'grid', style: { gridTemplateColumns: 'minmax(0, 1fr) 104px', columnGap: '10px', alignItems: 'stretch' } },
         el('div', { class: 'flex flex-col gap-1 min-w-0' },
-          el('div', { class: 'flex items-start gap-1.5' },
-            el('div', { class: 'text-xs font-bold min-w-0 flex-1', style: { overflowWrap: 'anywhere' } }, x.name),
+          // The name keeps at least 96px; a chip that does not fit beside it (e.g. "Awaiting FieldRoutes") drops to
+          // its own line instead of squeezing the name to one letter per line (per Isaac, Dec 8).
+          el('div', { class: 'flex items-start', style: { flexWrap: 'wrap', columnGap: '6px', rowGap: '4px' } },
+            el('div', { class: 'text-xs font-bold', style: { flex: '1 1 96px', minWidth: '96px', overflowWrap: 'break-word' } }, x.name),
             x.crm ? null : _renewalClaimChip(x.id),
+            _spanishChip(x.id, x.svc),
             verifyChip(x, g),
-            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? { background: 'rgba(22,163,74,.12)', color: 'var(--ok)', border: '1px solid transparent' } : { background: 'transparent', color: 'var(--ok)', border: '1px solid var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + _renewalFirstName(x.soldBy) : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
+            x.crm ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0', style: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? { background: 'rgba(95,108,91,.12)', color: 'var(--ok)', border: '1px solid transparent' } : { background: 'transparent', color: 'var(--ok)', border: '1px solid var(--ok)' }, title: /^(Renewed|Resigned)$/.test(String(g.result || '')) ? 'Confirmed in FieldRoutes · logged by ' + (g.worked_by || 'a rep') : 'Renewed through a Renewal source in FieldRoutes' + (x.soldBy ? ' \u00b7 sold by ' + x.soldBy + ' \u00b7 not logged on this board' : '') }, /^(Renewed|Resigned)$/.test(String(g.result || '')) ? (g.worked_by ? '✓ ' + g.worked_by.split(' ')[0] : '✓ Confirmed') : (x.soldBy ? '✓ ' + _renewalFirstName(x.soldBy) : 'CRM'))   /* not logged on the board: the rep who sold the renewal in FieldRoutes (per Isaac, Dec 4); CRM only when FieldRoutes names nobody */   /* "FieldRoutes" dropped from the chip per Isaac, Dec 4; the hover still says it is confirmed in FieldRoutes */
               : (g.attempts ? el('span', { class: 'text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums', style: { background: 'var(--card-2)', color: 'var(--text-muted)' }, title: 'Call attempts' }, '📞 ' + g.attempts) : null)),
           el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', overflowWrap: 'anywhere' } }, '#' + x.id + ' \u00b7 ' + _titleCaseWords(x.office) + (x.svc ? ' \u00b7 ' + x.svc : '')),
           _custAddressEl(x.id),
           (() => { const t = (x.autopay ? '' : 'no autopay') + (x.pastDue > 0 ? (x.autopay ? '' : ' \u00b7 ') + x.pastDue + 'd past due' : ''); return t ? el('div', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, t) : null; })(),
-          g._unconfirmed ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
+          (g._unconfirmed && !x.crm) ? el('div', { class: 'text-[10px] font-bold', style: { color: 'var(--danger, #DC2626)' } }, '\u26a0 Marked renewed ' + g._unconfirmed + (g.worked_by ? ' by ' + g.worked_by.split(' ')[0] : '') + ' \u00b7 no Renewal subscription in FieldRoutes') : null,
           laneLine,
           // Phone with its copy button, at the bottom of the left side (per Isaac, Dec 4).
           el('div', { style: { marginTop: 'auto', paddingTop: '2px' } }, x.phone ? phoneCopyEl(x.phone, 'text-[13px] font-black')
@@ -1416,6 +1511,7 @@ function reportingRenewals(srcRows, opts) {
             stat('Tenure', tn == null ? '\u2014' : Math.floor(tn) + ' mo'),
             stat('ACV', fmt.usd0(x.arv))); })()),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
+        _spanishToggleBtn(x.id, x.svc),
         // How did the call go? — the outcomes, full width. The stage menu and the "Log the call" button are gone (per
         // Isaac, Dec 3): an outcome IS the stage move, and it counts the attempt. Drag still moves a card by hand.
         _renewalDispPanel(x, g, { today: _today, assignees: _renewalAssignees(x.office), save: (patch, msg) => { _renewalLogSave(x.id, patch); if (msg) toast(msg, 'success'); mountApp(); } }),
@@ -1452,9 +1548,9 @@ function reportingRenewals(srcRows, opts) {
         onclick: () => { state._renewalBookedOpen = !bookedOpen; mountApp(); } }, el('span', {}, '📅 Follow-ups booked · ' + booked.length), el('span', {}, bookedOpen ? '▴' : '▾')),
       ...(bookedOpen ? booked.map(x => card(x, s.key)) : []),
       rest.length ? el('div', { class: 'text-[10px] font-black uppercase tracking-wider px-1 pt-1', style: { color: 'var(--text-subtle)' } }, 'Call order') : null] : [];
-    const body = el('div', { class: 'flex flex-col gap-2 p-2 overflow-y-auto', style: { maxHeight: '68vh', minHeight: '120px' } },
+    const body = _colKeep(el('div', { class: 'flex flex-col gap-2 p-2 overflow-y-auto', style: { maxHeight: '68vh', minHeight: '120px' } },
       ...(L.length ? [...due.map(x => card(x, s.key)), ...strip, ...rest.slice(0, shownN).map(x => card(x, s.key))] : [el('div', { class: 'text-[11px] text-center py-6', style: { color: 'var(--text-subtle)' } }, 'Nothing here' + (q ? ' for “' + q + '”' : ''))]),
-      rest.length > shownN ? el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { state['_renewalMore_' + s.key] = true; mountApp(); } }, 'Show all ' + rest.length.toLocaleString()) : null);
+      rest.length > shownN ? el('button', { class: 'rounded-lg border px-2 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: () => { state['_renewalMore_' + s.key] = true; mountApp(); } }, 'Show all ' + rest.length.toLocaleString()) : null), 'r:' + s.key);
     const col = el('div', { class: 'rounded-2xl border flex flex-col min-w-0', style: { borderColor: 'var(--text)', borderWidth: '1.5px', background: 'var(--card-2)', overflow: 'hidden' },
       ondragover: (e) => { if (!dragKey.cur) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.style.outline = '2px solid ' + s.color; },
       ondragleave: () => { col.style.outline = ''; },
@@ -1493,7 +1589,7 @@ function reportingRenewals(srcRows, opts) {
     const me = (state.profile && state.profile.full_name) || '';
     let tCalls = 0, tRenewed = 0, mCalls = 0, mRenewed = 0;
     Object.values(LOG).forEach(g => {
-      if (!g || /^[hb]:/.test(String(g.customer_id || '')) || _renewalLocalDay(g.updated_at) !== _today) return;
+      if (!g || /^[hbs]:/.test(String(g.customer_id || '')) || _renewalLocalDay(g.updated_at) !== _today) return;
       const ren = g.result === 'Renewed' || g.result === 'Resigned';
       tCalls++; if (ren) tRenewed++;
       if (me && g.worked_by === me) { mCalls++; if (ren) mRenewed++; }
@@ -1505,7 +1601,15 @@ function reportingRenewals(srcRows, opts) {
     return el('div', { class: 'flex flex-col gap-3' },
       // Header is the search, the office picker and who works that office (per Isaac, Dec 1 — today's call count, the
       // eligible/ARR line and Export board came off).
-      el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), branchSel].filter(Boolean)),   // office on the right, Assign reps to its left (per Isaac, Dec 4)
+      // Phones (per Isaac, Dec 12 2026: "swap atlanta up above the search bar, have the search bar span the whole row,
+      // and then put the branch to the right of assign reps button"): who works the office, Assign reps and the office
+      // picker on the first row; the search on a row of its own under it.
+      (() => { let phone = false; try { phone = window.matchMedia('(max-width: 640px)').matches; } catch (e) { phone = false; }
+        if (!phone) { const n = STAGES.length; search.style.flex = 'none'; search.style.boxSizing = 'border-box'; search.style.minWidth = '0'; search.style.width = 'calc((100% - ' + ((n - 1) * 12) + 'px) / ' + n + ')';   // as wide as the Eligible column (per Isaac, Dec 17 2026)
+          return el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[search, el('span', { style: { marginLeft: 'auto' } }), renewalBranchRepsLine(fBranch, allBranches), _spanishFilterBtn(), branchSel].filter(Boolean)); }   // Spanish only to the right of Assign reps (per Isaac, Dec 17 2026)   // office on the right, Assign reps to its left (per Isaac, Dec 4)
+        search.style.width = '100%'; search.style.minWidth = '0'; search.style.boxSizing = 'border-box';
+        return el('div', { class: 'flex flex-col', 'data-renewal-head': 'phone', style: { gap: '8px' } },
+          el('div', { class: 'flex items-center gap-2 flex-wrap' }, ...[renewalBranchRepsLine(fBranch, allBranches), branchSel, _spanishFilterBtn()].filter(Boolean)), search); })(),
       el('div', { class: 'grid gap-3 renewal-board', style: { gridTemplateColumns: 'repeat(' + STAGES.length + ', minmax(0, 1fr))' } }, ...STAGES.map(column)));
   }
   return el('div', { class: 'flex flex-col gap-4' },
@@ -1539,7 +1643,7 @@ const RENEWAL_TIERS = [
   { key: 0, label: 'Callback due',             short: 'Callback',    color: '#7C3AED', bg: 'rgba(124,58,237,.10)', blurb: 'Promised a callback for today or earlier' },
   { key: 1, label: 'First contract ending',    short: 'Month 11–12', color: '#DC2626', bg: 'rgba(220,38,38,.10)',  blurb: 'Final 2 months of the first agreement — the churn spike at months 11–12 of customer life' },
   { key: 2, label: 'Contract ending',          short: 'Ending',      color: '#A9441F', bg: 'rgba(169,68,31,.10)',  blurb: 'Final 2 months of a longer or later agreement' },
-  { key: 3, label: 'Just out of contract',     short: 'Just M2M',    color: '#B45309', bg: 'rgba(180,83,9,.10)',   blurb: 'Term ended in the last 3 months — now month-to-month' },
+  { key: 3, label: 'Just out of contract',     short: 'Just M2M',    color: '#A9441F', bg: 'rgba(169,68,31,.10)',   blurb: 'Term ended in the last 3 months — now month-to-month' },
   { key: 4, label: 'Long-term month-to-month', short: 'Long M2M',    color: '#5F6C5B', bg: 'rgba(95,108,91,.10)',  blurb: 'Out of contract 3+ months — usually loyal; call once the list above is clear' },
 ];
 const RENEWAL_FIRST_LIFE_MAX = 14;   // months of customer life that still count as the first contract
@@ -1761,7 +1865,7 @@ function openRenewalBranchReps(branches) {
   const th = (t) => el('th', { class: 'px-2 py-2 text-center text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
   const card = el('div', { class: 'card', style: { width: 'min(980px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Reps by branch'),
+      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, 'Reps by branch'),
         el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Tick the branches each active rep works out of. Saves for everyone as you tick.')),
       el('button', { class: 'text-2xl leading-none px-1', style: { color: 'var(--text-muted)' }, 'aria-label': 'Close', onclick: close }, '\u00d7')),
     el('div', { style: { overflow: 'auto' } },
@@ -1883,9 +1987,51 @@ function _renewalClaimTrack(cid) {
   try { state._renewalClaimCh.track({ cid: cid || null, name }); } catch (e) { /* presence is best effort */ }
 }
 // The "someone's on it" flag (per Isaac, Oct 28): amber pill on any card another rep has open right now.
+// Column bodies scroll on their own. A card click repaints the board (mountApp), which built fresh bodies at the top, so
+// the rep lost their place and had to scroll back down to disposition the call (Jackson, Dec 16). Each body remembers
+// its scroll spot in state and puts it back once it is on the page.
+function _colKeep(node, key) {
+  state._colScroll = state._colScroll || {};
+  node.addEventListener('scroll', () => { state._colScroll[key] = node.scrollTop; }, { passive: true });
+  const want = state._colScroll[key] || 0;
+  if (want > 0) {
+    const put = () => { try { if (node.isConnected && Math.abs(node.scrollTop - want) > 1) node.scrollTop = want; } catch (e) { /* gone */ } };
+    requestAnimationFrame(put); setTimeout(put, 80); setTimeout(put, 300);
+  }
+  return node;
+}
+// ── Spanish-speaking customers (per Isaac, Dec 16) — only some reps can take these calls.
+// Auto: the plan name says Spanish (e.g. "Pest 4 - Spanish"). Manual: any Loyalty rep or admin flips the tag; it is
+// shared like every other disposition, as a row in renewal_worklog under an 's:<customer id>' key (result 'Spanish' =
+// tagged by hand, 'Not Spanish' = untagged by hand over an auto tag, '' = follow the plan name). No new table.
+const _SPANISH_RE = /spanish|espa[\u00f1n]ol/i;
+function _isSpanish(id, planText) {
+  const g = (state._renewalLog || {})['s:' + id], r = g && g.result;
+  if (r === 'Spanish') return true;
+  if (r === 'Not Spanish') return false;
+  return _SPANISH_RE.test(String(planText || ''));
+}
+function _spanishToggle(id, planText) {
+  const now = _isSpanish(id, planText), auto = _SPANISH_RE.test(String(planText || '')), want = !now;
+  _renewalLogSave('s:' + id, { result: want === auto ? '' : (want ? 'Spanish' : 'Not Spanish') });
+  mountApp();
+}
+function _spanishChip(id, planText) {
+  return _isSpanish(id, planText) ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(15,118,110,.14)', color: '#0F766E' }, title: 'Spanish-speaking customer' }, 'Spanish') : null;
+}
+function _spanishToggleBtn(id, planText) {
+  const on = _isSpanish(id, planText);
+  return el('button', { class: 'self-start text-[10px] font-semibold rounded-md border px-2 py-0.5', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)', background: 'transparent' },
+    onclick: (e) => { e.stopPropagation(); _spanishToggle(id, planText); } }, on ? 'Remove Spanish tag' : 'Mark as Spanish-speaking');
+}
+function _spanishFilterBtn() {
+  const on = !!state._spanishOnly;
+  return el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: on ? { background: '#0F766E', color: '#fff', borderColor: '#0F766E' } : { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
+    title: 'Show only Spanish-speaking customers', onclick: () => { state._spanishOnly = !state._spanishOnly; mountApp(); } }, 'Spanish only');
+}
 function _renewalClaimChip(id) {
   const who = (state._renewalClaims || {})[String(id)];
-  return who ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(217,119,6,.14)', color: '#B45309' }, title: who + ' has this customer open right now' }, '📞 ' + who + ' on it') : null;
+  return who ? el('span', { class: 'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap', style: { background: 'rgba(169,68,31,.14)', color: '#A9441F' }, title: who + ' has this customer open right now' }, '📞 ' + who + ' on it') : null;
 }
 // (The renewal call-queue view was retired Nov 4 2026 — the board's Eligible column carries its order.)
 
@@ -2048,7 +2194,7 @@ function reportingContractLength() {
 
   const card = (kids, cls) => el('div', { class: 'card ' + (cls || 'p-4') }, ...kids);
   const secHdr = (title, sub) => el('div', { class: 'mb-2' },
-    el('h3', { class: 'text-base font-bold' }, title),
+    el('h3', { class: 'card-h' }, title),
     sub && el('div', { class: 'text-[11px] mt-0.5', style: { color: 'var(--text-muted)' } }, sub));
   const pct = (v) => (v * 100).toFixed(1) + '%';
 

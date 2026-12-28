@@ -76,10 +76,13 @@ export default job('staging', {
   const S = stageSettings(AL2);
   const { _autoApproveOn, OFFICE_PAID_N } = S;
 
-  const { data: crmSales, error: csErr } = await selectAll(() => supabase.from('sales')
-    .select('id, crm_subscription_id, sold_date, audit_status, lock_status, payroll_processed_at, backend_payroll_processed_at, contract_months, notes, crm_audit, queue_type, crm_contract_state, rep_id')
+  // backend_months (20261217c_sales_backend_months.sql) rides along when the column exists; without it the pass runs exactly as before.
+  const _stageSel = (cols) => selectAll(() => supabase.from('sales').select(cols)
     .not('crm_subscription_id', 'is', null)
     .or('audit_status.eq.pending,lock_status.eq.pending'));
+  const _baseCols = 'id, crm_subscription_id, sold_date, audit_status, lock_status, payroll_processed_at, backend_payroll_processed_at, contract_months, notes, crm_audit, queue_type, crm_contract_state, rep_id';
+  let { data: crmSales, error: csErr } = await _stageSel(_baseCols + ', sale_kind, backend_months');
+  if (csErr && /backend_months/i.test(String(csErr.message || ''))) { log.warn('backend_months missing — run db/migrations/20261217c_sales_backend_months.sql to follow downgrades at the backend lock'); ({ data: crmSales, error: csErr } = await _stageSel(_baseCols + ', sale_kind')); }
   if (csErr) throw new Error(csErr.message);
   const stamp = new Date().toISOString();
   const today = Date.now();
@@ -123,12 +126,15 @@ export default job('staging', {
   try {
     const _from = (/^\d{4}-\d{2}-\d{2}$/.test(String(AL2.auto_approve_from || '')) ? String(AL2.auto_approve_from) : '2026-10-12');
     const { data: pc, error: pe } = await selectAll(() => supabase.from('sales')
-      .select('id, customer_number, sold_date, audit_status, notes, queue_type, sale_kind, rep_id, payroll_processed_at, crm_paid_since_sale, crm_payment_checked_at')
+      .select('id, customer_number, sold_date, audit_status, notes, queue_type, sale_kind, rep_id, payroll_processed_at, crm_paid_since_sale, crm_payment_checked_at, crm_days_past_due, crm_balance')
       .gte('sold_date', _from).is('payroll_processed_at', null).in('audit_status', ['pending', 'nsf', 'serviced', 'below_minimums']));
     if (pe) throw new Error(pe.message);
     const RECHECK = 20 * 60000;   // unpaid-yet sales re-checked every 20 min (was 3h — per Isaac, Oct 15: as fast as we can)
     // Declined / NSF rows are re-checked every run so they flip back as soon as the customer pays.
-    const due = (pc || []).filter(x => x.customer_number && x.crm_paid_since_sale !== true
+    // A paid Office Staff sale still waiting is read again, for HOW MUCH was paid: the $39 line needs the amount, and only
+    // "paid, yes or no" is stored on the row (Dec 14 2026).
+    const _needsPaidSum = (x) => x.audit_status === 'pending' && (x.queue_type || 'office') === 'office';
+    const due = (pc || []).filter(x => x.customer_number && (x.crm_paid_since_sale !== true || _needsPaidSum(x))
       && (x.audit_status === 'nsf' || x.crm_paid_since_sale === false || !x.crm_payment_checked_at || (today - Date.parse(x.crm_payment_checked_at)) > RECHECK));
     if (due.length) {
       const tokPay = await ctx.bq.getAccessToken();

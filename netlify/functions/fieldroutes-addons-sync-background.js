@@ -31,7 +31,21 @@ const { createClient } = require('@supabase/supabase-js');
 const { applyFieldRoutesEnv, fieldRoutesBase, recordIntegrationStatus, frOfficesCached, isRateLimited, FieldRoutesRateLimited } = require('../lib/integrations.js');
 const { requireSyncSecret } = require('../lib/sync-gate.js');
 const { makeIsAddOn, upsellSaleRow } = require('../lib/upsell-record.js');
-const { groupTicketItems, lineCreditOf } = require('../lib/add-on-streak.js');
+const { groupTicketItems, lineCreditOf, carriedOver } = require('../lib/add-on-streak.js');
+
+// The whole FieldRoutes roster, a page at a time (Dec 10 2026). Supabase returns at most 1,000 rows per request and the
+// roster passed 1,000 people, so one plain select silently dropped everyone after that (Jackson Brooks among them):
+// their add-ons and sales came in with no rep. Reads until a page comes back short.
+async function rosterAll(supabase, cols) {
+  const out = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase.from('fieldroutes_employees').select(cols).order('employee_id', { ascending: true }).range(from, from + 999);
+    if (error) return { data: out.length ? out : null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
 
 function frBase() { return fieldRoutesBase(); }
 async function fr(endpoint, params) {
@@ -152,7 +166,9 @@ exports.handler = async (event) => {
     };
     for (const x of Object.values(subs)) {
       const rt = x.recurringTicket;
-      if (rt && typeof rt === 'object') take({ ...rt, subscriptionID: rt.subscriptionID || x.subscriptionID, customerID: rt.customerID || x.customerID });
+      // The embedded recurring ticket can come without its officeID; the plan always has one (per Isaac, Dec 23 2026 — Sean's
+      // Interior Flea upsell on #186047 was logged with no office, so it fell out of the By office views).
+      if (rt && typeof rt === 'object') take({ ...rt, subscriptionID: rt.subscriptionID || x.subscriptionID, customerID: rt.customerID || x.customerID, officeID: rt.officeID || x.officeID });
       else if (rt && String(rt) !== '0') needGet.push(String(rt));
     }
     for (const part of chunk(needGet, ID_BATCH)) { const got = await fr('ticket/get', { ticketIDs: part.map(Number) }); listOf(got, 'tickets').forEach(take); }
@@ -186,10 +202,29 @@ exports.handler = async (event) => {
       a.recurring_ticket_id = recOf(sub) || null;
     }
     log.addOns = addOns.length;
+    // 3b. Items carried over from an earlier plan (per Isaac, Dec 14 2026). A renewal writes the subscription again,
+    //     so the old plan's ticket items show up on the new one as if they were new. Read every add-on these
+    //     customers already have on record (a page at a time: Supabase returns at most 1,000 rows a request) and
+    //     mark the ones that were on another plan first. They are part of the plan: no add-on pay, no upsell row.
+    const priorByCust = new Map();
+    try {
+      const custIds = [...new Set(addOns.map(a => String(a.customer_id || '')).filter(Boolean))];
+      for (const part of chunk(custIds, 200)) {
+        for (let fromRow = 0; ; fromRow += 1000) {
+          const { data, error } = await supabase.from('add_ons').select('customer_id, subscription_id, service_name, added_at').in('customer_id', part).order('id').range(fromRow, fromRow + 999);
+          if (error) throw error;
+          (data || []).forEach(r => { const k = String(r.customer_id); if (!priorByCust.has(k)) priorByCust.set(k, []); priorByCust.get(k).push(r); });
+          if (!data || data.length < 1000) break;
+        }
+      }
+    } catch (e) { console.warn('[fr-addons] prior-plan lookup skipped:', e.message); }
+    const aoByKey = new Map(addOns.map(a => [a.subscription_id + '|' + String(a.service_name).toLowerCase(), a]));
+    const isCarried = (a) => carriedOver(priorByCust.get(String(a.customer_id || '')), a);
+    log.carriedOver = addOns.filter(isCarried).length;
 
     // 4. Resolve the credited employee → app profile (any of a person's branch ids).
     const [rosterQ, profQ, offQ, svcQ] = await Promise.all([
-      supabase.from('fieldroutes_employees').select('employee_id, employee_ids, type_label, type, fname, lname'),
+      rosterAll(supabase, 'employee_id, employee_ids, type_label, type, fname, lname'),
       supabase.from('profiles').select('id, fieldroutes_employee_id, office_id').not('fieldroutes_employee_id', 'is', null),
       supabase.from('offices').select('id, name'),
       supabase.from('service_types').select('id, name'),
@@ -202,6 +237,16 @@ exports.handler = async (event) => {
       const hit = all.map(id => profByEmp.get(id)).find(Boolean);
       all.forEach(id => { if (hit && !profByEmp.has(id)) profByEmp.set(id, hit); typeOfEmp.set(id, e.type_label || e.type || null); });
     });
+    // A credited login with no app account and no roster name (system logins such as PestBooker, the customer portal, are
+    // left off the roster): its name from FieldRoutes itself, so the upsell row names the seller (per Isaac, Dec 23 2026:
+    // "as long as theres an account in field routes you can label it whatever field routes has as a backup").
+    try {
+      const need = [...new Set(addOns.map(a => String(a.credited_employee_id || '')).filter(id => id && !profByEmp.has(id) && !nameOfEmpA.has(id)))];
+      for (const part of chunk(need, ID_BATCH)) {
+        const got = await fr('employee/get', { employeeIDs: part.map(Number) });
+        listOf(got, 'employees').forEach(e => { const nm = [String(e.lname || '').trim(), String(e.fname || '').trim()].filter(Boolean).join(', '); if (nm && e.employeeID != null) nameOfEmpA.set(String(e.employeeID), nm); });
+      }
+    } catch (e) { console.warn('[fr-addons] seller names from FieldRoutes skipped:', e.message); }
     // FieldRoutes officeID → app office id, by name (same as the live pull).
     const officeByFr = new Map(); const officeByName = new Map((offQ.data || []).map(o => [String(o.name || '').trim().toLowerCase(), o.id]));
     try { OFF.offices.forEach(o => { const id = officeByName.get(String(o.officeName || '').trim().toLowerCase()); if (id) officeByFr.set(String(o.officeID), id); }); } catch (e) { console.warn('[fr-addons] office lookup skipped:', e.message); }
@@ -239,9 +284,32 @@ exports.handler = async (event) => {
         // whether or not it was on the initial — never the contract's service count.
         let value = fee ? money2(amt * n) : money2(amt * 12);
         if (fee && !feeSeen && initExtra > 0) { value = money2(value + initExtra); feeSeen = true; }
-        lines.push({ name, kind: fee ? 'fee' : 'addon', per_service: money2(amt), value, credited_employee_id: emp || null, credited_profile_id: prof ? prof.id : null });
+        const line = { name, kind: fee ? 'fee' : 'addon', per_service: money2(amt), value, credited_employee_id: emp || null, credited_profile_id: prof ? prof.id : null };
+        // When the item went on, and whether an earlier plan of this customer already had it. The app reads both to
+        // tell an item that came with the plan from an upsell (addonLineIsPlan in app/src/pay/commission-rates.js).
+        if (!fee) { const ao = aoByKey.get(String(x.subscriptionID) + '|' + name.toLowerCase()); if (ao) { if (ao.added_at) line.added_at = String(ao.added_at).slice(0, 10); if (isCarried(ao)) line.prior_plan = true; } }
+        lines.push(line);
       }
       if (!feeSeen && initExtra > 0) lines.push({ name: 'Initial extras', kind: 'fee', per_service: 0, value: initExtra, credited_employee_id: null, credited_profile_id: null });
+      // What the initial carried beyond its own charge (cv − initial − services × recurring) is the service fee and
+      // the add-ons charged on the initial. Hand it out in that order, each line at most its own per-service charge.
+      //   - Service fee (per Isaac, Dec 14 2026: "the app's revenue should capture service fees IF they are added.
+      //     They dont have to be assigned to a rep"): a fee that was on the initial counts once more, so revenue reads
+      //     initial + recurring × services like the Commission Calculator.
+      //   - Office Staff add-on value (per Isaac, Dec 12 and Dec 14 2026): initial + recurring × 11, and just
+      //     recurring × 11 when nothing was charged on the initial. Technician and Sales Rep add-ons keep × 12.
+      {
+        const isOfficeEmp = (id) => /office/i.test(String(typeOfEmp.get(String(id || '')) || ''));
+        let left = initExtra;
+        const fl = lines.find(l => l.kind === 'fee' && SERVICE_FEE_RE.test(l.name || '') && l.per_service > 0);
+        if (fl && left >= fl.per_service - 0.01) { fl.init_value = fl.per_service; left = money2(left - fl.per_service); }
+        for (const l of lines) {
+          if (l.kind !== 'addon' || !(l.per_service > 0) || !isOfficeEmp(l.credited_employee_id || soldBy)) continue;
+          const iv = left >= l.per_service - 0.01 ? l.per_service : 0;
+          left = money2(left - iv);
+          l.init_value = iv; l.value = money2(iv + l.per_service * 11);
+        }
+      }
       // An eligible line nobody is credited with (e.g. a discount) rides the
       // base seller's revenue — added to or subtracted from the account.
       // An add-on with Commission To left on N/A is credited to NOBODY and pays nobody until it is assigned (per Isaac,
@@ -254,8 +322,9 @@ exports.handler = async (event) => {
       // Pay reps on service fees, on by default). Still never assigned to anyone in FieldRoutes (Auditing flags a fee
       // with a Commission To), so the fee rides the plan's seller at the plan rate. Tax / NSF / late / card fees and
       // discounts stay out. The paid lines are marked so the app pays them as plan revenue, not add-on revenue.
-      // Paid = the fee itself (per service × services), never the initial extras folded into the first fee line.
-      lines.forEach(l => { if (l.kind === 'fee' && PAY_FEES && SERVICE_FEE_RE.test(l.name || '') && l.per_service > 0) { l.paid = true; l.paid_value = money2(l.per_service * n); } });
+      // Paid = the fee itself (per service × services, plus once more when the initial carried it), never the other
+      // initial extras folded into the first fee line.
+      lines.forEach(l => { if (l.kind === 'fee' && PAY_FEES && SERVICE_FEE_RE.test(l.name || '') && l.per_service > 0) { l.paid = true; l.paid_value = money2(l.per_service * n + (Number(l.init_value) || 0)); } });
       const service_fee_paid = money2(lines.filter(l => l.kind === 'fee' && l.paid).reduce((t, l) => t + l.paid_value, 0));
       revRows.push({ subscription_id: String(x.subscriptionID), customer_id: String(x.customerID || rt.customerID || ''), base_service: x.serviceType || null,
         sold_by_employee_id: soldBy || null, sold_by_profile_id: soldProf ? soldProf.id : null, contract_value: cv, recurring_services: n,
@@ -280,7 +349,7 @@ exports.handler = async (event) => {
     //     Only rows not yet paid out are touched.
     const baseSale = new Map();
     for (const part of chunk(revRows.map(r => r.subscription_id), 500)) {
-      const { data } = await supabase.from('sales').select('id, crm_subscription_id, rep_id, revenue_amount, sold_date, payroll_processed_at, total_revenue, addon_names')
+      const { data } = await supabase.from('sales').select('id, crm_subscription_id, rep_id, revenue_amount, sold_date, payroll_processed_at, total_revenue, addon_names, commission_split')
         .in('crm_subscription_id', part).eq('sale_kind', 'sale');
       (data || []).forEach(r => { if (!baseSale.has(String(r.crm_subscription_id))) baseSale.set(String(r.crm_subscription_id), r); });
     }
@@ -293,7 +362,9 @@ exports.handler = async (event) => {
       const commissionable = money2(r.base_value + own.reduce((t, l) => t + l.value, 0) + r.lines.filter(l => l.kind === 'fee' && l.paid).reduce((t, l) => t + (Number(l.paid_value) || 0), 0));
       const names = own.map(l => l.name).join(' + ') || null;
       if (b.payroll_processed_at || String(b.sold_date || '') < String(AL.start).slice(0, 10)) continue;
-      if (Math.abs((Number(b.revenue_amount) || 0) - commissionable) < 0.01 && Math.abs((Number(b.total_revenue) || 0) - r.contract_value) < 0.01 && (b.addon_names || null) === names) continue;
+      // The carried-over marks ride the split lines, so a row whose money did not move still refreshes when they change.
+      const marks = (ls) => (Array.isArray(ls) ? ls : []).filter(l => l && l.kind === 'addon').map(l => [l.name, l.added_at || '', l.prior_plan ? 1 : 0].join('|')).sort().join(';');
+      if (Math.abs((Number(b.revenue_amount) || 0) - commissionable) < 0.01 && Math.abs((Number(b.total_revenue) || 0) - r.contract_value) < 0.01 && (b.addon_names || null) === names && marks(b.commission_split) === marks(r.lines)) continue;
       const { error } = await supabase.from('sales').update({ revenue_amount: commissionable, total_revenue: r.contract_value, addon_names: names, commission_split: r.lines, updated_at: nowIso }).eq('id', b.id);
       if (error) console.warn('[fr-addons] base sale split failed', b.id, error.message); else log.baseFolded++;
     }
@@ -346,7 +417,22 @@ exports.handler = async (event) => {
         if (error) console.warn('[fr-addons] update failed', ex.id, error.message); else log.updated++;
         // Assigned AFTER it was first seen (it sat on N/A): it has no sale row yet and did not fold into an unpaid
         // base sale above → give the credited rep their upsell row now, so it becomes payable.
-        if (!error && prof && !ex.sale_id && row.sale_id == null) { log.lateAssigned = (log.lateAssigned || 0) + 1; await makeUpsell(ex.id, a, row, prof); }
+        // An unlinked upsell row with no seller name: the FieldRoutes name (read above), unpaid rows only.
+        if (!error && ex.sale_id && !prof && a.credited_employee_id && nameOfEmpA.get(String(a.credited_employee_id))) {
+          await supabase.from('sales').update({ crm_seller_id: String(a.credited_employee_id), crm_seller_name: nameOfEmpA.get(String(a.credited_employee_id)) }).eq('id', ex.sale_id).eq('add_on_id', ex.id).is('rep_id', null).is('crm_seller_name', null).is('payroll_processed_at', null);
+        }
+        // Its upsell row has no office (logged before the plan's office was read): fill it in — Office Staff rows, unpaid only.
+        if (!error && ex.sale_id && officeByFr.get(String(a.office_fr_id))) {
+          const { error: oe } = await supabase.from('sales').update({ office_id: officeByFr.get(String(a.office_fr_id)) }).eq('id', ex.sale_id).eq('add_on_id', ex.id).eq('queue_type', 'office').is('office_id', null).is('payroll_processed_at', null);
+          if (oe) console.warn('[fr-addons] office fill failed', ex.id, oe.message);
+        }
+        if (!error && prof && !ex.sale_id && row.sale_id == null && !isCarried(a)) { log.lateAssigned = (log.lateAssigned || 0) + 1; await makeUpsell(ex.id, a, row, prof); }
+        // Its upsell row was logged with NO rep (the employee could not be matched then) and the employee matches now:
+        // put the rep on that row. Only a row that still has no rep and has not been paid (Dec 10 2026).
+        else if (!error && prof && ex.sale_id && row.sale_id == null) {
+          const { data: fixed, error: fe } = await supabase.from('sales').update({ rep_id: prof.id }).eq('id', ex.sale_id).eq('add_on_id', ex.id).is('rep_id', null).is('payroll_processed_at', null).select('id');
+          if (fe) console.warn('[fr-addons] rep fill failed', ex.id, fe.message); else if (fixed && fixed.length) log.repFilled = (log.repFilled || 0) + 1;
+        }
         continue;
       }
       const { data: ins, error } = await supabase.from('add_ons').insert({ ...row, created_at: now }).select('id').single();
@@ -362,6 +448,8 @@ exports.handler = async (event) => {
         await supabase.from('add_ons').update({ sale_id: bx.id }).eq('id', ins.id);
         continue;
       }
+      // Carried over from the customer's earlier plan: recorded, but nobody is paid for it again (Dec 14 2026).
+      if (isCarried(a)) { log.carriedNoUpsell = (log.carriedNoUpsell || 0) + 1; continue; }
       await makeUpsell(ins.id, a, row, prof);
     }
     // 7. Removals. Any open add-on on a subscription we just read whose line

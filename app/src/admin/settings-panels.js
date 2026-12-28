@@ -161,8 +161,7 @@ function adminCompetitionSchedule() {
     return el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } },
         el('h3', { class: 'text-base font-bold' }, group),
-        el('span', { class: 'text-[11px] text-muted-' }, idx.length + ' competition' + (idx.length === 1 ? '' : 's')),
-        el('button', {
+        group === 'Sales Reps' ? null : el('button', {
           class: 'ml-auto rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
           onclick: () => { const id = 'custom_' + Date.now(); sc[id] = { custom: true, name: 'New competition', group, recur: 'none' }; compScheduleSave(); mountApp(); },
         }, '+ Competition')),
@@ -172,66 +171,258 @@ function adminCompetitionSchedule() {
             el('tbody', {}, ...idx.map(([, i]) => rows[i]))))
         : el('div', { class: 'px-4 py-6 text-center text-xs text-muted- italic' }, 'No ' + group.toLowerCase() + ' competitions scheduled yet.'));
   };
+  // ── Sales Rep competitions in the Office Staff format (per Isaac, Dec 18 2026): one calendar table, each row opens to
+  // what the competition is (his words, saved), how it is scored today, and its dates. "Board" says whether the
+  // competition already has scoring built or only a plain revenue board for its dates.
+  const SR_INFO = {
+    genesis: { about: 'Tied to a yellow smiley face.', how: 'Revenue board only: every serviced D2D sale in the dates, ranked on revenue. No scoring rules built yet.' },
+    greatest_day: { about: 'Tied to Labor Day: one big day.', how: 'Revenue board only: every serviced D2D sale on the day, ranked on revenue. No scoring rules built yet.' },
+    top_gun: { about: 'Like the movie.', how: 'Ranked on passed revenue in three classes: Pros (the top 7 Vets by revenue on the year), Veterans and Rookies. Each class pays its top 3: 1,000,000 / 500,000 / 300,000 RIDDCOIN.', scored: true, rules: () => typeof openTopGunHelpModal === 'function' && openTopGunHelpModal() },
+    spring_cleaning: { about: 'Promotes clean accounts and starting off on the right foot.', how: 'Weekly rounds per office. An account counts only if the initial clears the minimum, it did not cancel before its first service, it is serviced by the end of the following week, and it did not fail audit.', scored: true, rules: () => typeof openSpringCleaningHelpModal === 'function' && openSpringCleaningHelpModal() },
+    last_man_standing: { about: 'A one-man weekend lone wolf competition (The Arena).', how: 'Saturdays only. The first Saturday qualifies anyone with a sale; each Saturday after, the top half by that day\u2019s revenue advance. At three or fewer the round is the final, winner takes all.', scored: true, rules: () => typeof openLastManStandingHelpModal === 'function' && openLastManStandingHelpModal('') },
+    pr_week: { about: 'A mid-summer beat-your-best-week competition.', how: 'Revenue board only: every serviced D2D sale in the week, ranked on revenue. Beat-your-best-week scoring is not built yet.' },
+    nrla: { about: 'The competition of all competitions, for the prize and glory of best team in the company.', how: 'Office against office: 4 seeding rounds, 1 playoff round and 1 championship round, each a 2-day block with Sundays skipped.', scored: true, rules: () => typeof openNrlaHelpModal === 'function' && openNrlaHelpModal() },
+    unknwn: { about: 'New. Not defined yet.', how: 'Revenue board only: every serviced D2D sale in the dates, ranked on revenue. Waiting on the rules.' },
+    team_week: { about: 'A team competition where each team runs its own comps.', how: 'Revenue board only: every serviced D2D sale in the week, ranked on revenue. Team scoring is not built yet.' },
+    kobe_week: { about: 'LA Lakers, Mamba Mentality.', how: 'Beat your own best week, on passed revenue (a switch shows all serviced revenue). Built to follow each rep\u2019s last full week of knocking.', scored: true },
+    koth: { about: 'The biggest days of the summer.', how: 'Biggest single day of the season wins. Each season\u2019s board is frozen once it ends.', scored: true },
+    mystery_box: { about: '', how: 'Boxes are armed for big performances; a rep opens theirs on the page when one shows up.', scored: true },
+    avg_pest_initial: { about: '', how: 'Admin-only board: average pest initial price, with a raffle.', scored: true },
+  };
+  const salesRepsCard = () => {
+    const muted = { color: 'var(--text-muted)' };
+    const ids = comps.filter(c => groupOf(c) === 'Sales Reps');
+    const info = (c) => SR_INFO[c.id] || { about: '', how: 'Custom competition. No scoring built.' };
+    const next = (c) => { const cfg = sc[c.id]; if (!cfg || !cfg.start) { const w = typeof COMP_2026_WINDOWS !== 'undefined' && COMP_2026_WINDOWS[c.id]; const a = w && _csDate(w[0]), z = w && _csDate(w[1]); return a && z ? { start: a, end: z, dflt: true } : null; } const oc = compOccurrences(cfg); return oc.find(o => o.end >= today) || oc[oc.length - 1] || null; };
+    const lenOf = (o) => { const n = Math.round((o.end - o.start) / 86400000) + 1; return n + (n === 1 ? ' day' : ' days'); };
+    const list = ids.map(c => ({ c, o: next(c) })).sort((x, y) => (x.o ? x.o.start.getTime() : 9e15) - (y.o ? y.o.start.getTime() : 9e15));
+    let open = state._srSetOpen;
+    if (open === undefined) { const l = list.find(r => r.o && r.o.start <= today && today <= r.o.end) || list.find(r => r.o && r.o.start > today); open = l ? l.c.id : ''; }
+    const th2 = (t) => el('th', { class: 'text-left px-3 py-2 text-[9px] uppercase tracking-wider font-semibold text-muted- whitespace-nowrap' }, t);
+    const fld = (label, node) => el('label', { class: 'flex flex-col gap-1 text-[10px] uppercase tracking-widest font-semibold', style: muted }, label, node);
+    const body = [];
+    list.forEach(({ c, o }) => {
+      const cfg = sc[c.id] || {}, I = info(c), idx = comps.indexOf(c), isOpen = open === c.id, live = o && o.start <= today && today <= o.end;
+      const fin = o ? new Date(o.end.getFullYear(), o.end.getMonth(), o.end.getDate() + (typeof compServiceDays === 'function' ? compServiceDays(c.id) : 14)) : null;
+      body.push(el('tr', { class: 'border-t cursor-pointer', 'data-sr-row': c.id, style: { borderColor: 'var(--border)' }, onclick: () => { state._srSetOpen = isOpen ? '' : c.id; mountApp(); } },
+        el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, el('span', { class: 'inline-block text-[10px] mr-2', style: muted }, isOpen ? '\u25be' : '\u25b8'),
+          el('span', { class: 'inline-block mr-2 align-middle', style: { width: '9px', height: '9px', borderRadius: '50%', background: typeof compPosterColor === 'function' ? compPosterColor(c.id, idx) : colorOf(idx) } }),
+          cfg.custom ? (cfg.name || c.name) : c.name,
+          live ? el('span', { class: 'ml-2 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(61,122,102,.16)', color: '#5F6C5B' } }, 'Live') : null),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: o ? {} : muted }, o ? fmtD(o.start) + (o.end > o.start ? ' \u2013 ' + fmtD(o.end) : '') + (o.dflt ? ' \u00b7 default' : '') : 'Not set'),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap' }, o ? lenOf(o) : '\u2014'),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: muted }, fin ? fmtD(fin) : '\u2014'),
+        el('td', { class: 'px-3 py-2 whitespace-nowrap text-[11px]', style: I.scored ? {} : { color: '#B45309' } }, I.scored ? 'Scoring built' : 'Revenue board only')));
+      if (isOpen) body.push(el('tr', {}, el('td', { colspan: '5', class: 'px-4 pb-4 pt-3', style: { background: 'var(--card-2)' } },
+        el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1', style: muted }, 'What it is'),
+        el('textarea', { rows: '3', 'data-sr-about': c.id, placeholder: 'Explain what this competition is, who competes and how someone wins.', class: 'w-full rounded-lg border px-2.5 py-1.5 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+          onchange: (e) => { sc[c.id] = sc[c.id] || {}; sc[c.id].about = e.target.value; compScheduleSave(); } }, cfg.about != null ? cfg.about : I.about),
+        el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1', style: muted }, 'How it is scored today'),
+        el('div', { class: 'text-[12px]' }, I.how),
+        I.rules ? el('button', { class: 'text-[11px] font-semibold rounded-lg border px-2.5 py-1 mt-2', style: { borderColor: 'var(--border-2)' }, onclick: (e) => { e.stopPropagation(); I.rules(); } }, 'See the full rules') : null,
+        el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1', style: muted }, 'Dates'),
+        el('div', { class: 'flex items-end gap-3 flex-wrap' },
+          cfg.custom ? fld('Name', el('input', { type: 'text', value: cfg.name || '', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', width: '150px' }, onchange: (e) => { cfg.name = e.target.value; compScheduleSave(); mountApp(); } })) : null,
+          fld('Start', inp(c.id, 'start', 'date')), fld('End', inp(c.id, 'end', 'date')),
+          fld('Repeats', sel(c.id, 'recur', COMP_RECUR)), fld('Starts on', sel(c.id, 'dow', [['', 'Any'], ...COMP_DOW.map((d, k) => [String(k), d])])),
+          fld('Service days after', inp(c.id, 'serviceDays', 'number', { min: '0', placeholder: String(typeof COMP_SERVICE_DAYS !== 'undefined' ? COMP_SERVICE_DAYS : 14), style: { width: '72px', borderColor: 'var(--border-2)', background: 'var(--card)' } })),
+          cfg.custom ? el('button', { class: 'text-[11px] font-semibold', style: { color: '#DC2626' }, onclick: () => { if (!confirm('Remove ' + (cfg.name || 'this competition') + ' from the schedule?')) return; delete sc[c.id]; compScheduleSave(); mountApp(); } }, 'Remove')
+            : (cfg.start ? el('button', { class: 'text-[11px] font-semibold text-muted-', onclick: () => { delete sc[c.id]; compScheduleSave(); mountApp(); } }, 'Clear') : null))))); 
+    });
+    return el('div', { class: 'card overflow-hidden', 'data-sr-card': '1' },
+      el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Sales Rep competitions')),
+      el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '640px' } },
+        el('thead', {}, el('tr', {}, th2('Competition'), th2('Dates'), th2('Length'), th2('Final after service window'), th2('Board'))),
+        el('tbody', {}, ...body))));
+  };
   // Tabs per user type (per Isaac, Sep 2026): one group on screen at a time
   // instead of all three stacked; the calendar follows the selected tab.
   const GROUPS = ['Sales Reps', 'Office Staff', 'Technicians'];
   const groupTab = GROUPS.includes(state._compSchedGroup) ? state._compSchedGroup : 'Sales Reps';
   const groupOf = (c) => (sc[c.id] && sc[c.id].group) || c.group;
-  const tabs = el('div', { class: 'flex items-center gap-1 border-b flex-wrap', style: { borderColor: 'var(--border)' } },
-    ...GROUPS.map(g => {
-      const on = g === groupTab, n = comps.filter(c => groupOf(c) === g).length;
-      return el('button', {
-        class: 'px-2.5 py-1.5 text-[11px] font-semibold transition whitespace-nowrap',
-        style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' },
-        onclick: () => { state._compSchedGroup = g; mountApp(); },
-      }, g, el('span', { class: 'ml-1 text-[10px] font-semibold', style: { color: 'var(--text-muted)' } }, String(n)));
-    }));
   const table = el('div', { class: 'flex flex-col gap-4' },
-    tabs,
-    el('div', { class: 'text-[11px] text-muted-' }, 'Set each comp’s first run + how it repeats; "Starts on" pins the weekday for monthly / quarterly / yearly repeats.'),
-    groupCard(groupTab));
+    groupTab === 'Office Staff' ? (typeof officeCompsSettings === 'function' ? officeCompsSettings() : null)
+      : null,
+    // Office Staff has no schedule table (per Isaac, Dec 16 2026: "you can remove it"): its only row was the Inside Sales League,
+    // which runs on its own rounds, and the calendar above already dates the rest.
+    groupTab === 'Office Staff' ? null : groupTab === 'Sales Reps' ? salesRepsCard() : groupCard(groupTab));
 
-  // ── Month calendar ──
-  if (!state._compCalYm) state._compCalYm = _csIso(today).slice(0, 7);
-  const [cy, cm] = state._compCalYm.split('-').map(Number);
-  const first = new Date(cy, cm - 1, 1, 12), daysIn = new Date(cy, cm, 0).getDate();
-  const shiftMonth = (n) => { const d = new Date(cy, cm - 1 + n, 1); state._compCalYm = _csIso(d).slice(0, 7); mountApp(); };
-  const perDay = Array.from({ length: daysIn }, () => []);
+  // ── Year calendar (per Isaac, Dec 18 2026: "put the calendars across the rep types at the top and ... show the calendar
+  // schedule over the year instead" of one month) ── every rep type on one calendar, twelve small months; the chips narrow it to one.
+  const CAL_ALL = 'All rep types';
+  const calGroup = groupTab;   // one set of rep-type tabs, on the calendar, drives the table below too (per Isaac, Dec 18 2026)
+  const NOWY = today.getFullYear(), calYears = []; for (let y = 2026; y <= NOWY + 2; y++) calYears.push(y);
+  const calYear = Number(state._compCalYear) || NOWY;
+  const yStart = new Date(calYear, 0, 1, 0, 0), yEnd = new Date(calYear, 11, 31, 23, 59);
+  const spans = [];   // { key, name, group, color, start, end }
   comps.forEach((c, i) => {
-    const cfg = sc[c.id]; if (!cfg || !cfg.start) return;
-    if (groupOf(c) !== groupTab) return;
-    compOccurrences(cfg).forEach(o => {
-      for (let d = 1; d <= daysIn; d++) {
-        const day = new Date(cy, cm - 1, d, 12);
-        if (day >= o.start && day <= o.end) perDay[d - 1].push({ name: cfg.name || c.name, color: colorOf(i), starts: _csIso(day) === _csIso(o.start) });
-      }
-    });
+    const cfg = sc[c.id];
+    if (calGroup !== CAL_ALL && groupOf(c) !== calGroup) return;
+    if (!cfg || !cfg.start) {   // a Sales Rep competition with no saved dates runs on its 2026 default window
+      const w = calYear === 2026 && groupOf(c) === 'Sales Reps' && typeof COMP_2026_WINDOWS !== 'undefined' && COMP_2026_WINDOWS[c.id], a0 = w && _csDate(w[0]), z0 = w && _csDate(w[1]);
+      if (a0 && z0) spans.push({ key: 's:' + c.id, name: c.name, group: groupOf(c), color: typeof compPosterColor === 'function' ? compPosterColor(c.id, i) : colorOf(i), start: a0, end: new Date(z0.getFullYear(), z0.getMonth(), z0.getDate(), 23, 59) });
+      return;
+    }
+    compOccurrences(cfg).forEach(o => { if (o.end >= yStart && o.start <= yEnd) spans.push({ key: 's:' + c.id, name: cfg.name || c.name, group: groupOf(c), color: colorOf(i), start: o.start, end: new Date(o.end.getFullYear(), o.end.getMonth(), o.end.getDate(), 23, 59) }); });
   });
-  const cells = [];
-  for (let k = 0; k < first.getDay(); k++) cells.push(el('div', { class: 'p-1', style: { minHeight: '64px', background: 'var(--card-2)', opacity: '.5' } }));
-  for (let d = 1; d <= daysIn; d++) {
-    const isToday = _csIso(new Date(cy, cm - 1, d, 12)) === _csIso(today);
-    const items = perDay[d - 1];
-    cells.push(el('div', { class: 'p-1 flex flex-col gap-0.5', style: { minHeight: '64px', borderTop: '1px solid var(--border)', background: isToday ? 'rgba(223,100,58,.08)' : 'var(--card)' } },
-      el('div', { class: 'text-[10px] tabular-nums font-semibold', style: { color: isToday ? 'var(--accent)' : 'var(--text-muted)' } }, String(d)),
-      ...items.slice(0, 3).map(it => el('div', { class: 'text-[9px] font-bold truncate px-1', style: { background: it.color, color: '#fff', opacity: it.starts ? '1' : '.75' }, title: it.name + (it.starts ? ' — starts' : '') }, (it.starts ? '▸ ' : '') + it.name)),
-      items.length > 3 ? el('div', { class: 'text-[9px] text-muted-' }, '+' + (items.length - 3) + ' more') : null));
-  }
-  const calendar = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-4 py-3 flex items-center gap-2 border-b', style: { borderColor: 'var(--border)' } },
-      el('h3', { class: 'text-base font-bold' }, 'Calendar', el('span', { class: 'ml-2 text-[11px] font-semibold', style: { color: 'var(--text-muted)' } }, groupTab)),
-      el('div', { class: 'ml-auto flex items-center gap-1' },
-        el('button', { class: 'px-2.5 py-1 text-[11px] rounded-lg border', style: { borderColor: 'var(--border-2)' }, onclick: () => shiftMonth(-1) }, '‹'),
-        el('span', { class: 'text-[11px] font-semibold px-2 tabular-nums' }, first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })),
-        el('button', { class: 'px-2.5 py-1 text-[11px] rounded-lg border', style: { borderColor: 'var(--border-2)' }, onclick: () => shiftMonth(1) }, '›'),
-        el('button', { class: 'px-2.5 py-1 text-[11px] rounded-lg border ml-1', style: { borderColor: 'var(--border-2)' }, onclick: () => { state._compCalYm = _csIso(today).slice(0, 7); mountApp(); } }, 'Today'))),
-    el('div', { class: 'grid grid-cols-7' }, ...COMP_DOW.map(d => el('div', { class: 'px-1 py-1 text-[9px] uppercase tracking-wider font-semibold text-muted-', style: { background: 'var(--card-2)' } }, d))),
-    el('div', { class: 'grid grid-cols-7' }, ...cells));
+  if ((calGroup === CAL_ALL || calGroup === 'Office Staff') && typeof OFFICE_COMPS !== 'undefined') OFFICE_COMPS.forEach(c => {
+    const a = officeCompDates(c, 'is', calYear), b = officeCompDates(c, 'loy', calYear), same = officeCompIso(a.start) === officeCompIso(b.start) && officeCompIso(a.end) === officeCompIso(b.end);
+    for (const [D, tag] of (same ? [[a, '']] : [[a, ' \u00b7 Inside Sales'], [b, ' \u00b7 Loyalty']])) spans.push({ key: 'o:' + c.k + tag, name: c.n + tag, group: 'Office Staff', color: c.color, start: D.start, end: new Date(D.end.getFullYear(), D.end.getMonth(), D.end.getDate(), 23, 59) });
+  });
+  const dayHits = (day) => spans.filter(x => day >= x.start && day <= x.end);
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const miniMonth = (m) => {
+    const lead = new Date(calYear, m, 1, 12).getDay(), dn = new Date(calYear, m + 1, 0).getDate(), cl = [];
+    for (let k = 0; k < lead; k++) cl.push(el('div', {}));
+    for (let d = 1; d <= dn; d++) {
+      const day = new Date(calYear, m, d, 12), hits = dayHits(day), isT = _csIso(day) === _csIso(today);
+      const cols = hits.map(h => h.color).filter((v, k, ar) => ar.indexOf(v) === k);
+      const bg = !cols.length ? 'transparent' : cols.length === 1 ? cols[0] : 'linear-gradient(135deg,' + cols.map((c, k) => c + ' ' + Math.round(k * 100 / cols.length) + '% ' + Math.round((k + 1) * 100 / cols.length) + '%').join(',') + ')';
+      cl.push(el('div', { 'data-cal-day': _csIso(day), title: hits.length ? hits.map(h => h.name).join(', ') : null,
+        class: 'text-[10px] tabular-nums text-center font-semibold', style: { padding: '3px 0', background: bg, color: cols.length ? '#fff' : 'var(--text-muted)', outline: isT ? '2px solid var(--accent)' : 'none', outlineOffset: '-2px' } }, String(d)));
+    }
+    return el('div', { class: 'p-2', style: { minWidth: '0' } },
+      el('div', { class: 'text-[11px] font-bold mb-1', style: { color: 'var(--text)' } }, MON[m]),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: '2px' } }, ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(w => el('div', { class: 'text-[9px] text-center text-muted- font-semibold' }, w)), ...cl));
+  };
+  const legendMap = new Map(); spans.forEach(x => { const e = legendMap.get(x.key) || { x, dates: [] }; e.dates.push(x); legendMap.set(x.key, e); });
+  const legend = [...legendMap.values()].sort((p, q) => p.dates[0].start - q.dates[0].start).map(({ x, dates }) =>
+    el('div', { class: 'flex items-center gap-2 text-[11px] min-w-0' },
+      el('span', { class: 'inline-block', style: { width: '9px', height: '9px', flex: 'none', background: x.color } }),
+      el('span', { class: 'font-semibold whitespace-nowrap' }, x.name),
+      calGroup === CAL_ALL ? el('span', { class: 'text-muted- whitespace-nowrap' }, x.group) : null,
+      el('span', { class: 'text-muted-', style: { overflowWrap: 'anywhere' } }, dates.map(o => fmtD(o.start) + (o.end > o.start && _csIso(o.end) !== _csIso(o.start) ? ' \u2013 ' + fmtD(o.end) : '')).join(' \u00b7 '))));
+  const calChips = el('div', { class: 'flex items-center gap-1 flex-wrap px-4 pt-2 border-b', style: { borderColor: 'var(--border)' } },
+    ...GROUPS.map(g => { const on = g === calGroup; return el('button', { 'data-cal-group': g, class: 'px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap', style: on ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' }, onclick: () => { state._compSchedGroup = g; mountApp(); } }, g); }));
+  const calendar = el('div', { 'data-comp-year-cal': '1', class: 'card overflow-hidden' },
+    el('div', { class: 'px-4 py-3 flex items-center gap-2' },
+      el('h3', { class: 'text-base font-bold' }, 'Calendar'),
+      el('select', { 'data-cal-year': '1', 'aria-label': 'Year', class: 'ml-auto rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', minWidth: '84px' }, onchange: (e) => { state._compCalYear = Number(e.target.value); mountApp(); } },
+        ...calYears.map(y => el('option', { value: String(y), selected: y === calYear }, String(y))))),
+    calChips,
+    el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: '2px', padding: '6px' } }, ...MON.map((_, m) => miniMonth(m))),
+    legend.length ? null   // the key under the calendar is gone (per Isaac, Dec 18 2026)
+      : el('div', { class: 'px-4 py-4 text-xs text-muted- italic border-t', style: { borderColor: 'var(--border)' } }, 'Nothing scheduled in ' + calYear + '.'));
 
   return el('div', { class: 'flex flex-col gap-4' },
     el('h2', { class: 'text-lg font-bold' }, 'Competitions'),
-    el('div', { class: 'text-[12px] -mt-2', style: { color: 'var(--text-muted)' } }, 'Set each competition\u2019s start and end here once a year \u2014 the boards (Kobe Week, NRLA, Top Gun and the other date-window comps) run on these dates. Spring Cleaning rounds and Last Man Standing comp days are still set on their own boards.'),
-    table, calendar);
+    calendar, table);   // the RIDDTOPIA tiers and RIDDMAS days editors now open inside their rows of the Office Staff calendar (Dec 15 2026)
+}
+
+// ── Settings → Competitions → Office Staff (per Isaac, Dec 15 2026) ─────────────────────────────────────────────
+// "clean up the competitions tab for office staff ... You have the dates, first monday of the months ... wire that in
+// here ... and build out tables for all the competitions ... for loyalty and inside sales."
+// One calendar table for the year, dated by the same rule the Competitions page uses (officeCompDates: every
+// competition starts the first Monday of its month), and each row opens that competition's rules as a table with
+// Inside Sales beside Loyalty. Everything shown is read from OFFICE_COMPS and the saved RIDDTOPIA tiers / RIDDMAS
+// days; no rule, prize or date is decided here. The two editors that already existed open inside their own rows.
+function officeCompsSettings() {
+  if (typeof OFFICE_COMPS === 'undefined') return null;
+  if (typeof compTextApply === 'function') compTextApply();
+  const now = new Date(), NOWY = now.getFullYear();
+  const Y = Number(state._compCalYear) >= 2026 ? Number(state._compCalYear) : NOWY;   // follows the year dropdown on the calendar above (per Isaac, Dec 18 2026)
+  const fD = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const span = (D) => fD(D.start) + ' – ' + fD(D.end);
+  const eod = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+  const rows = OFFICE_COMPS.map(c => ({ c, is: officeCompDates(c, 'is', Y), loy: officeCompDates(c, 'loy', Y) })).sort((a, b) => a.is.start - b.is.start);
+  const isLive = (r) => [r.is, r.loy].some(D => D.start <= now && now <= eod(D.end));
+  let open = state._ocSetOpen;
+  if (open === undefined) { const d = rows.find(isLive) || rows.find(r => r.is.start > now) || null; open = d ? d.c.k : ''; }
+  const lenOf = (c) => c.months ? c.months + ' months' : c.days ? c.days + ' working days' : c.weeks + (c.weeks === 1 ? ' week' : ' weeks');
+  const finalOf = (D) => new Date(D.end.getFullYear(), D.end.getMonth(), D.end.getDate() + OFFICE_COMP_TRAIL_DAYS);
+  const muted = { color: 'var(--text-muted)' };
+  const th = (t, st) => el('th', { class: 'text-left px-3 py-2 text-[9px] uppercase tracking-wider font-semibold text-muted- whitespace-nowrap', style: st || {} }, t);
+  const td = (t, cls, st) => el('td', { class: 'px-3 py-1.5 align-top ' + (cls || ''), style: st || {} }, t == null ? '' : t);
+  const tbl = (heads, body, minW) => el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: (minW || 520) + 'px' } },
+    el('thead', {}, el('tr', {}, ...heads.map(h => Array.isArray(h) ? th(h[0], h[1]) : th(h)))),
+    el('tbody', {}, ...body.map(cells => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...cells)))));
+  const cap = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1', style: muted }, t);
+  const zip = (a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i] == null ? '' : a[i], b[i] == null ? '' : b[i]]);
+  const rc = (t) => td(t, 'tabular-nums whitespace-nowrap font-semibold');
+  const half = { width: '50%' };
+  const prizeRows = (pz, note) => (pz || []).map(([a, b]) => [td(a), rc(b + (note ? ' ' + note : ''))]);
+  const editBtn = (key, label) => el('button', { class: 'text-[11px] font-semibold rounded-lg border px-2.5 py-1 mt-3', style: { borderColor: 'var(--border-2)' },
+    onclick: () => { state._ocSetEdit = state._ocSetEdit === key ? '' : key; mountApp(); } }, state._ocSetEdit === key ? 'Done' : label);
+  const detail = (r) => {
+    const c = r.c, R = c.rules || {}, out = [];
+    const isR = [...(R.both || []), ...(R.is || [])], loyR = [...(R.both || []), ...(R.loy || [])];
+    if (c.k === 'riddmas') {
+      const split = (l) => String(l).split(' · ');
+      const a = (typeof riddmasRuleLines === 'function' ? riddmasRuleLines(Y) : (R.is || [])).map(split), b = (typeof riddmasLoyRuleLines === 'function' ? riddmasLoyRuleLines(Y) : (R.loy || [])).map(split);
+      out.push(tbl(['Day', 'Inside Sales', 'Pays', 'Loyalty', 'Pays'], zip(a, b).map(([x, y], i) => [td(String(i + 1), 'tabular-nums font-semibold', { width: '48px' }), td(x[1] || ''), rc(x[2] || ''), td(y[1] || ''), rc(y[2] || '')]), 640));
+      out.push(editBtn('riddmas', 'Edit days'));
+      if (state._ocSetEdit === 'riddmas' && typeof riddmasDaysEditor === 'function') out.push(el('div', { class: 'mt-3' }, riddmasDaysEditor()));
+      return out;
+    }
+    if (c.k === 'riddtopia') {
+      const rcOf = (n) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' RC';
+      const a = riddtopiaTiers('is', { from: officeCompIso(r.is.start), to: officeCompIso(r.is.end) }), b = riddtopiaTiers('loy');
+      out.push(tbl(['Tier', 'Inside Sales · team close rate', 'Each rep', 'Loyalty · team save %', 'Each rep'],
+        zip(a, b).map(([x, y], i) => [td(String(i + 1), 'tabular-nums font-semibold', { width: '48px' }),
+          td(x ? x.need + '%' : '', 'tabular-nums'), rc(x ? rcOf(x.rc) : ''),
+          td(y ? y.need + '%' : '', 'tabular-nums'), rc(y ? rcOf(y.rc) : '')]), 640));
+      if (isR.length || loyR.length) out.push(cap('Rules'), tbl([['Inside Sales', half], ['Loyalty', half]], zip(isR, loyR).map(([x, y]) => [td(x), td(y)])));
+      out.push(editBtn('riddtopia', 'Edit tiers'));
+      if (state._ocSetEdit === 'riddtopia' && typeof riddtopiaTiersEditor === 'function') out.push(el('div', { class: 'mt-3' }, riddtopiaTiersEditor()));
+      return out;
+    }
+    if (c.k === 'lasriddas') {
+      const parse = (l) => { const m = /^(.*):\s*(\d+(?:\.\d+)?x)$/.exec(String(l)); return m ? [m[1], m[2]] : [String(l), '']; };
+      const a = (R.is || []).map(parse), b = (R.loy || []).map(parse);
+      out.push(tbl(['Inside Sales · hit on the week', 'Pays', 'Loyalty · hit on the week', 'Pays'], zip(a, b).map(([x, y]) => [td(x[0] || ''), rc(x[1] || ''), td(y[0] || ''), rc(y[1] || '')]), 640));
+      if ((R.both || []).length) out.push(cap('Rules'), tbl(['Both teams'], R.both.map(x => [td(x)])));
+      out.push(cap('Prize'), tbl(['', 'Both teams'], prizeRows(c.prizes, c.prizeNote)));
+      return out;
+    }
+    if (c.bracket) { isR.unshift('Seed round the week of ' + fD(r.is.seed) + '.'); loyR.unshift('Seed round the week of ' + fD(r.loy.seed) + '.'); isR.push('Bracket sized to the competing reps.'); loyR.push('Bracket sized to the competing reps.'); }
+    if (isR.length || loyR.length) out.push(tbl([['Inside Sales', half], ['Loyalty', half]], zip(isR, loyR).map(([x, y]) => [td(x), td(y)])));
+    if (Array.isArray(c.prizes)) { if (c.prizes.length) out.push(cap('Prizes'), tbl(['', 'Both teams'], prizeRows(c.prizes, c.prizeNote))); }
+    else if (c.prizes) { const a = c.prizes.is || [], b = c.prizes.loy || []; out.push(cap('Prizes'), tbl(['', 'Inside Sales', 'Loyalty'], zip(a, b).map(([x, y]) => [td((x && x[0]) || (y && y[0]) || ''), rc((x && x[1]) || ''), rc((y && y[1]) || '')]))); }
+    if (c.k === 'riddmania' && typeof riddmaniaRosterEditor === 'function') { out.push(editBtn('roster', 'Choose competing reps')); if (state._ocSetEdit === 'roster') out.push(el('div', { class: 'mt-3' }, riddmaniaRosterEditor())); }
+    return out;
+  };
+  const chev = (k) => el('span', { class: 'inline-block text-[10px] mr-2', style: muted }, open === k ? '▾' : '▸');
+  const dot = (color) => el('span', { class: 'inline-block mr-2 align-middle', style: { width: '9px', height: '9px', borderRadius: '50%', background: color } });
+  const livePill = () => el('span', { class: 'ml-2 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', style: { background: 'rgba(61,122,102,.16)', color: '#5F6C5B' } }, 'Live');
+  const rowTr = (k, cells) => el('tr', { class: 'border-t cursor-pointer', style: { borderColor: 'var(--border)' }, onclick: () => { state._ocSetOpen = open === k ? '' : k; state._ocSetEdit = ''; mountApp(); } }, ...cells);
+  const detailTr = (kids) => el('tr', {}, el('td', { colspan: '5', class: 'px-4 pb-4 pt-1', style: { background: 'var(--card-2)' } }, ...kids.filter(Boolean)));
+  const body = [];
+  rows.forEach(r => {
+    const c = r.c, same = officeCompIso(r.is.start) === officeCompIso(r.loy.start) && officeCompIso(r.is.end) === officeCompIso(r.loy.end);
+    body.push(rowTr(c.k, [
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, chev(c.k), dot(c.color), c.n, isLive(r) ? livePill() : null),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums' }, span(r.is)),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: same ? muted : {} }, same ? 'same' : span(r.loy)),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, lenOf(c)),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums', style: muted }, same ? fD(finalOf(r.is)) : fD(finalOf(r.is)) + ' / ' + fD(finalOf(r.loy)))]));
+    if (open === c.k) body.push(detailTr([...detail(r), editBtn('text:' + c.k, 'Edit wording'), state._ocSetEdit === 'text:' + c.k && typeof compTextEditor === 'function' ? el('div', { class: 'mt-3' }, compTextEditor(c.k)) : null]));
+  });
+  // Inside Sales League in the calendar (per Isaac, Dec 16 2026: "or just throw it inside the office staff calendar section"),
+  // in place of the schedule table it used to have. It runs on its own rounds from its own season start, which is set on the
+  // league's page; this row only shows that start.
+  { const isl = state._compExtras && state._compExtras.isl, st = isl && isl.start ? new Date(String(isl.start).slice(0, 10) + 'T12:00:00') : null, ok = st && !isNaN(st);
+    body.push(rowTr('isl', [
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, chev('isl'), dot('#1F3B8B'), 'INSIDE SALES LEAGUE', ok && st <= now ? livePill() : null),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap tabular-nums' }, ok ? 'Season from ' + st.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Season start not set'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, 'Rounds'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014')]));
+    if (open === 'isl') body.push(detailTr([el('div', { class: 'text-[12px]', style: muted }, 'Runs on its own rounds and promotion / relegation. The season start and the rounds are set on the Inside Sales League page (Competitions \u2192 Office Staff).')])); }
+  const A = typeof OFFICE_COMP_ANNUAL !== 'undefined' ? OFFICE_COMP_ANNUAL : null;
+  if (A) {
+    body.push(rowTr('annual', [
+      el('td', { class: 'px-3 py-2 whitespace-nowrap font-semibold' }, chev('annual'), dot(A.is.color), 'YEAR-LONG CHAMPIONS', Y === NOWY ? livePill() : null),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, A.is.n),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, A.loy.n),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap' }, 'All year'),
+      el('td', { class: 'px-3 py-2 whitespace-nowrap', style: muted }, '\u2014')]));
+    if (open === 'annual') body.push(detailTr([tbl([[A.is.n, half], [A.loy.n, half]], zip([A.is.blurb, ...A.is.rules], [A.loy.blurb, ...A.loy.rules]).map(([x, y]) => [td(x), td(y)])), editBtn('text:annual', 'Edit wording'), state._ocSetEdit === 'text:annual' && typeof compTextEditor === 'function' ? el('div', { class: 'mt-3' }, compTextEditor('annual')) : null]));
+  }
+  return el('div', { class: 'card overflow-hidden' },
+    el('div', { class: 'px-4 py-3 flex items-center gap-3 border-b flex-wrap', style: { borderColor: 'var(--border)' } }, el('h3', { class: 'text-base font-bold' }, 'Office Staff competitions')),
+    el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { minWidth: '640px' } },
+      el('thead', {}, el('tr', {}, th('Competition'), th('Inside Sales'), th('Loyalty'), th('Length'), th('Final after trailing week'))),
+      el('tbody', {}, ...body))));
 }
 
 function adminSlack() {
@@ -244,8 +435,8 @@ function adminSlack() {
   for (const k of ['sale_broadcast', 'first_blood']) if (s[k] && s[k].enabled) { s[k].enabled = false; _retired = true; }
   if (s.paystub_dm_enabled) { s.paystub_dm_enabled = false; _retired = true; }
   const E = s.eod_report || (s.eod_report = {});
-  const EOD_DEF = { enabled: false, send_hour: 18, acv_min: 700, my_min: 60, include: { revenue: true, subs: true, pace: true, acv: true, my: true, close: true }, channel_webhook: '' };
-  for (const k of Object.keys(EOD_DEF)) if (E[k] == null) E[k] = k === 'include' ? Object.assign({}, EOD_DEF.include) : EOD_DEF[k];
+  const EOD_DEF = { enabled: false, channel_webhook: '' };   // Daily indicators (Dec 16 2026): targets, Include boxes and the send hour retired — the scorecard bands and the Calendar decide
+  for (const k of Object.keys(EOD_DEF)) if (E[k] == null) E[k] = EOD_DEF[k];
   const persist = () => { saveDemoData(); clearTimeout(state._slackSaveT); state._slackSaveT = setTimeout(() => { if (typeof saveAppSettings === 'function') saveAppSettings(); }, 700); };
   if (_retired) persist();
 
@@ -287,43 +478,30 @@ function adminSlack() {
 
   // The admin override writes to profiles.slack_user_id (it never had a write path before — settings audit, Nov 18).
   const saveSlackId = (p) => { saveDemoData(); clearTimeout(p._slackIdT); p._slackIdT = setTimeout(async () => { if (typeof DEMO !== 'undefined' && DEMO) return; const { error } = await supabase.from('profiles').update({ slack_user_id: p.slack_user_id || null }).eq('id', p.id); if (error) toast('Slack ID not saved: ' + error.message, 'error'); }, 700); };
-  const HOURS = [15, 16, 17, 18, 19, 20, 21].map(h => [h, (h > 12 ? h - 12 : h) + ':00 ' + (h >= 12 ? 'PM' : 'AM')]);
-  const INCLUDE = [['revenue', 'Revenue'], ['subs', 'Subscriptions'], ['pace', 'Pace vs goal (day · week · month · year)'], ['acv', 'ACV'], ['my', 'Multi-year %'], ['close', 'Close rate (Plaibook)']];
 
   return el('div', { class: 'flex flex-col gap-5' },
     el('div', { class: 'flex items-center justify-between mb-1' }, el('h2', { class: 'text-xl font-bold' }, 'Notifications · Slack')),
 
-    // ── 1. End-of-day rep report ──
+    // ── 1. Daily indicators ──
     el('div', { class: 'card p-5' },
       el('div', { class: 'flex items-start justify-between gap-3 flex-wrap mb-3' },
         el('div', {},
-          el('h3', { class: 'text-base font-bold' }, 'End-of-day rep report'),
-          el('div', { class: 'text-[12px] mt-0.5', style: muted }, 'Every Inside Sales and Loyalty rep with a Slack ID gets a DM when the day closes: what they sold, how they are pacing for the day, week, month and year, ACV and multi-year % against the targets, and their Plaibook close rate. Same numbers as their Revenue Pacer and the TV board.')),
-        check(E.enabled, (e) => { E.enabled = e.target.checked; persist(); logActivity('config_change', { detail: 'End-of-day rep report ' + (E.enabled ? 'on' : 'off') }); }, el('span', { class: 'font-semibold' }, E.enabled ? 'On' : 'Off'))),
-      el('div', { class: 'grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4' },
-        el('div', {}, label('Sends at (Mountain)'),
-          el('select', { class: 'rounded-lg border px-2.5 py-1 text-[12px]', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { E.send_hour = Number(e.target.value); persist(); } },
-            ...HOURS.map(([h, t]) => el('option', { value: String(h), selected: Number(E.send_hour) === h }, t))),
-          el('div', { class: 'text-[11px] mt-1', style: muted }, 'Work days only (Mon–Fri, company holidays off). The job checks hourly and sends once.')),
-        el('div', {}, label('ACV target'),
-          el('div', { class: 'flex items-center gap-1 text-sm' }, '$', numInput(E.acv_min, (e) => { E.acv_min = Math.max(0, Number(e.target.value) || 0); persist(); })),
-          el('div', { class: 'text-[11px] mt-1', style: muted }, 'Green at or above. The TV board uses the same $700 line.')),
-        el('div', {}, label('Multi-year target'),
-          el('div', { class: 'flex items-center gap-1 text-sm' }, numInput(E.my_min, (e) => { E.my_min = Math.max(0, Math.min(100, Number(e.target.value) || 0)); persist(); }, '70px'), '%'),
-          el('div', { class: 'text-[11px] mt-1', style: muted }, '18-month and longer contracts, Sentricon and renewals out.'))),
-      el('div', { class: 'mb-4' }, label('Include'),
-        el('div', { class: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1' },
-          ...INCLUDE.map(([k, t]) => check(E.include[k] !== false, (e) => { E.include[k] = e.target.checked; persist(); }, t)))),
+          el('h3', { class: 'text-base font-bold' }, 'Daily indicators'),
+          el('div', { class: 'text-[12px] mt-0.5', style: muted }, 'Each rep with a Slack ID gets their own department’s numbers as a DM when their shift ends on the Calendar. Inside Sales: Avg initial, Avg recurring, ACV, Multi-year %, Rec mix, Signed agreement and Auto Pay %, today and month to date, coloured by the scorecard bands. Loyalty: save rate, saves, saved ARR and cancels.')),
+        check(E.enabled, (e) => { E.enabled = e.target.checked; persist(); logActivity('config_change', { detail: 'Daily indicators ' + (E.enabled ? 'on' : 'off') }); }, el('span', { class: 'font-semibold' }, E.enabled ? 'On' : 'Off'))),
+      el('div', { class: 'mb-4' }, label('Sends at'),
+        el('div', { class: 'text-sm' }, 'The end of each rep’s shift on the Calendar'),
+        el('div', { class: 'text-[11px] mt-1', style: muted }, 'No shift that day, no message. The job checks hourly, so a DM lands within the hour after the shift ends.')),
       el('div', { class: 'mb-4' }, label('Team roll-up to a channel (optional)'),
         el('select', { class: 'rounded-lg border px-2.5 py-1 text-[12px] w-full sm:w-auto', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { E.channel_webhook = e.target.value; persist(); } },
           el('option', { value: '', selected: !E.channel_webhook }, 'No channel post — DMs only'),
           ...s.slack_channels.filter(ch => ch.webhook).map(ch => el('option', { value: ch.webhook, selected: E.channel_webhook === ch.webhook }, ch.name))),
-        el('div', { class: 'text-[11px] mt-1', style: muted }, 'One line per rep — today’s revenue and subs, month pace, ACV, multi-year — posted after the DMs.')),
+        el('div', { class: 'text-[11px] mt-1', style: muted }, 'One line per rep — Inside Sales: new sales today and the month’s ACV, multi-year %, Avg initial and Avg recurring; Loyalty: saves today, save rate and saved ARR — posted once the last shift of the day has been sent.')),
       el('div', { class: 'flex items-center gap-2 flex-wrap pt-3', style: { borderTop: '1px solid var(--border)' } },
         el('button', { class: 'px-3 py-1.5 rounded-lg border text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text)' }, onclick: (ev) => kick(ev.currentTarget, 'preview=' + encodeURIComponent(state.profile.id), 'Preview sent to you') }, 'Send me a preview'),
-        el('button', { class: 'px-3 py-1.5 rounded-lg text-[12px] font-semibold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => { if (confirm('DM every Inside Sales and Loyalty rep their end-of-day report right now?')) kick(ev.currentTarget, 'force=1', 'Sent to the team'); } }, 'Send to everyone now'),
+        el('button', { class: 'px-3 py-1.5 rounded-lg text-[12px] font-semibold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (ev) => { if (confirm('DM every Inside Sales and Loyalty rep their daily numbers right now?')) kick(ev.currentTarget, 'force=1', 'Sent to the team'); } }, 'Send to everyone now'),
         el('div', { class: 'flex-1' }), stateSlot),
-      (!state.profile || !(state.profile.slack_member_id || state.profile.slack_user_id)) ? el('div', { class: 'text-[11px] mt-2', style: { color: 'var(--accent)' } }, 'Add your own Slack Member ID (⚙ My Settings) to receive the preview.') : null),
+      (!state.profile || !(state.profile.slack_member_id || state.profile.slack_user_id)) ? el('div', { class: 'text-[11px] mt-2', style: { color: 'var(--accent)' } }, 'Add your own Slack Member ID under Rep Slack IDs below to receive the preview.') : null),
 
     // ── 2. Connection — channels + webhooks ──
     el('div', { class: 'card p-5' },
@@ -531,7 +709,9 @@ async function loadFieldRoutesRoster(force) {
   if (state.frRoster && !force) return state.frRoster;
   state._frRosterLoading = true;
   try {
-    const { data, error } = await supabase.from('fieldroutes_employees').select('*');
+    // A page at a time: Supabase returns at most 1,000 rows per request and the roster is past that (Dec 10 2026).
+    let data = [], error = null;
+    for (let from = 0; from < 50000; from += 1000) { const r = await supabase.from('fieldroutes_employees').select('*').order('employee_id', { ascending: true }).range(from, from + 999); if (r.error) { error = r.error; break; } data.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break; }
     state.frRoster = error ? [] : (data || []);
     state._frRosterError = error ? error.message : null;
     if (error) console.warn('[fr roster] load failed:', error.message);
@@ -554,14 +734,59 @@ const _frRealName  = (e) => _frNormName([e.fname, e.lname].filter(Boolean).join(
 async function applyFieldRoutesLink(profileId, empId) {
   if (typeof DEMO !== 'undefined' && DEMO) {
     const p = (state.allProfiles || []).find(x => x.id === profileId);
-    if (p) p.fieldroutes_employee_id = empId;
+    if (p) { p.fieldroutes_employee_id = empId; if (p.role === 'rep_app_only') p.role = 'rep_sales'; }
     saveDemoData(); toast('Linked', 'success'); mountApp(); return;
   }
-  const { error } = await supabase.from('profiles').update({ fieldroutes_employee_id: empId }).eq('id', profileId);
-  if (error) { toast('Link failed: ' + error.message, 'error'); return; }
+  // An App Only rep becomes a Sales Rep - Rep the moment a FieldRoutes ID is linked (per Isaac, Dec 15 2026). The
+  // profiles_app_only_promote trigger does the same in the database for every other way a link gets written.
   const p = (state.allProfiles || []).find(x => x.id === profileId);
-  if (p) p.fieldroutes_employee_id = empId;
-  toast('Linked to FieldRoutes', 'success'); mountApp();
+  const promote = !!(p && p.role === 'rep_app_only' && empId);
+  const { error } = await supabase.from('profiles').update(promote ? { fieldroutes_employee_id: empId, role: 'rep_sales' } : { fieldroutes_employee_id: empId }).eq('id', profileId);
+  if (error) { toast('Link failed: ' + error.message, 'error'); return; }
+  if (p) { p.fieldroutes_employee_id = empId; if (promote) p.role = 'rep_sales'; }
+  toast(promote ? 'Linked to FieldRoutes · now Sales Rep - Rep' : 'Linked to FieldRoutes', 'success'); mountApp();
+}
+// Confirm a suggested FieldRoutes link (per Isaac, Dec 17 2026: "this match confirm to link should be a clickable link ... with
+// like a pop up box to see details and confirm"). Side by side: the app user and the FieldRoutes employee the app thinks is
+// the same person, how it matched, and what linking does. Confirm writes the link (applyFieldRoutesLink); nothing changes
+// until then.
+function openFieldRoutesLinkConfirm(p, fr) {
+  const overlay = el('div', { class: 'modal-overlay' });
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  const modal = el('div', { class: 'card w-full max-w-xl p-5 my-8 overflow-y-auto', style: { maxHeight: 'calc(100vh - 64px)' } });
+  overlay.append(modal);
+  const muted = { color: 'var(--text-muted)' };
+  const frName = _frEmpName(fr), sameEmail = !!(fr.email && p.email && _frNormEmail(fr.email) === _frNormEmail(p.email));
+  const how = sameEmail ? 'Same email address' : (_frRealName(fr) && _frRealName(fr) === _frNormName(p.full_name) ? 'Same name (the emails differ)' : 'Matched by name');
+  const promote = p.role === 'rep_app_only';
+  const row = (label, a, b) => { const same = a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+    return el('div', { class: 'grid items-baseline gap-3 py-1.5 border-t', style: { gridTemplateColumns: '84px 1fr 1fr', borderColor: 'var(--border)' } },
+      el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, label),
+      el('div', { class: 'text-xs min-w-0 truncate', title: a || '' }, a || '\u2014'),
+      el('div', { class: 'text-xs min-w-0 truncate flex items-center gap-1', title: b || '' }, b || '\u2014', same ? el('span', { style: { color: '#2F6B3C', fontWeight: '800' }, title: 'Matches' }, '\u2713') : null)); };
+  const dup = (state.allProfiles || []).find(o => o.id !== p.id && o.fieldroutes_employee_id && String(o.fieldroutes_employee_id) === String(fr.employee_id));
+  modal.append(
+    el('div', { class: 'flex items-start justify-between gap-4 mb-3' },
+      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Link to FieldRoutes?'), el('div', { class: 'text-[11px]', style: muted }, how)),
+      el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '\u00d7')),
+    el('div', { class: 'grid gap-3 pb-1.5', style: { gridTemplateColumns: '84px 1fr 1fr' } }, el('div', {}),
+      el('div', { class: 'flex items-center gap-2 min-w-0' }, avatarNode(p.avatar_url, p.initials, 'w-9 h-9 text-[10px]'), el('div', { class: 'min-w-0' }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, 'App user'), el('div', { class: 'text-sm font-bold truncate' }, p.full_name || '\u2014'))),
+      el('div', { class: 'min-w-0' }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: muted }, 'FieldRoutes'), el('div', { class: 'text-sm font-bold truncate' }, frName))),
+    row('Name', p.full_name, frName), row('Email', p.email, fr.email), row('Phone', p.phone, fr.phone),
+    row('User name', '', fr.username), row('ID', '', String(fr.employee_id)), row('Office', '', fr.office_name),
+    row('Type', typeof roleLabelOf === 'function' ? roleLabelOf(p) : (p.role || ''), fr.type_label),
+    el('div', { class: 'text-[11px] mt-3 p-2.5 rounded', style: { background: 'var(--card-2)', lineHeight: '1.45' } },
+      'Confirming saves FieldRoutes ID ' + fr.employee_id + ' on ' + (p.full_name || 'this user') + '\u2019s profile, so their sales and reports line up.'
+      + (promote ? ' They are App Only now, so they also become Sales Rep - Rep.' : '')),
+    dup ? el('div', { class: 'text-[11px] mt-2 font-semibold', style: { color: '#DC2626' } }, 'That ID is already linked to ' + (dup.full_name || 'another account') + '. Check before linking a second one.') : null,
+    el('div', { class: 'flex items-center justify-end gap-2 mt-4' },
+      el('button', { class: 'rounded-lg border px-3 py-1.5 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', color: 'var(--text-muted)' }, onclick: close }, 'Cancel'),
+      el('button', { class: 'rounded-lg px-3 py-1.5 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
+        onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Linking\u2026'; await applyFieldRoutesLink(p.id, fr.employee_id); close(); } }, 'Confirm link')));
+  document.body.append(overlay);
 }
 // Flip an app user's active state (Users screen inline toggle). Guards against
 // an admin locking themselves out.
@@ -584,11 +809,15 @@ async function sendPasswordResetLink(email) {
 async function setProfileActive(p, active) {
   if (p.id === state.profile?.id && !active) { toast('You can’t deactivate your own account.', 'error'); return; }
   if (typeof DEMO !== 'undefined' && DEMO) { p.is_active = active; saveDemoData(); toast(active ? 'Activated' : 'Deactivated', 'success'); mountApp(); return; }
-  const { error } = await supabase.from('profiles').update({ is_active: active }).eq('id', p.id);
-  if (error) { toast('Update failed: ' + error.message, 'error'); return; }
+  // A user manager (Office Staff - Office) cannot write profiles; they go through the one database function made for it.
+  const _mgr = typeof userManagerOnly === 'function' && userManagerOnly();
+  if (_mgr && USER_MANAGER_BLOCKED_ROLES.includes(String(p.role || ''))) { toast('Only an admin can change an admin, developer or auditor account.', 'error'); return; }
+  const { error } = _mgr ? await supabase.rpc('user_manager_set_active', { p_user: p.id, p_active: active })
+    : await supabase.from('profiles').update({ is_active: active }).eq('id', p.id);
+  if (error) { toast('Update failed: ' + error.message + (_mgr && /user_manager_set_active/.test(error.message || '') ? ' (run db/migrations/20261214_user_managers.sql)' : ''), 'error'); return; }
   p.is_active = active; toast(active ? 'Activated' : 'Deactivated', 'success'); mountApp();
   // Just ACTIVATED → offer the reset-link email right here, one press.
-  if (active && p.email && confirm('Also email ' + p.email + ' a password-reset link so they can set their password?')) {
+  if (active && !_mgr && p.email && confirm('Also email ' + p.email + ' a password-reset link so they can set their password?')) {
     await sendPasswordResetLink(p.email);
   }
 }
@@ -688,12 +917,12 @@ function openAdoptionDrill(kind, allRows, o = {}) {
         box.append(slot);
         try {
           const { data, error } = await supabase.storage.from('feedback').createSignedUrl(a.path, 3600);
-          if (error || !data || !data.signedUrl) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#B91C1C' } }, 'file unavailable')); return; }
+          if (error || !data || !data.signedUrl) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#DC2626' } }, 'file unavailable')); return; }
           const url = data.signedUrl;
           if (/^image\//.test(a.type || '')) slot.prepend(el('a', { href: url, target: '_blank', rel: 'noopener' }, el('img', { src: url, style: { display: 'block', maxWidth: '260px', maxHeight: '180px', objectFit: 'cover' } })));
           else if (/^video\//.test(a.type || '')) slot.prepend(el('video', { src: url, controls: true, preload: 'metadata', style: { display: 'block', maxWidth: '260px', maxHeight: '180px', background: '#000' } }));
           else slot.append(el('a', { href: url, target: '_blank', rel: 'noopener', class: 'text-[11px] font-semibold px-2 pb-1 block', style: { color: 'var(--accent)' } }, 'Open \u2192'));
-        } catch (e) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#B91C1C' } }, 'file unavailable')); }
+        } catch (e) { slot.append(el('div', { class: 'text-[10px] px-2 pb-1', style: { color: '#DC2626' } }, 'file unavailable')); }
       });
       return box;
     };
@@ -831,7 +1060,7 @@ async function openUsageUserDrill(userId, o = {}) {
       : ((ACTION_LABEL[r.name] || String(r.name || '').replace(/_/g, ' ')) + (r.sub ? ' \u00b7 ' + r.sub : ''));
     return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
       td(el('span', { class: 'whitespace-nowrap', style: { color: 'var(--text-muted)' }, title: t.toLocaleString() }, t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + t.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))),
-      td(el('span', { class: r.event === 'view' ? 'font-semibold' : '', style: r.event === 'error' ? { color: '#B91C1C' } : r.event === 'action' ? { color: 'var(--text-muted)' } : {} }, what)),
+      td(el('span', { class: r.event === 'view' ? 'font-semibold' : '', style: r.event === 'error' ? { color: '#DC2626' } : r.event === 'action' ? { color: 'var(--text-muted)' } : {} }, what)),
       td(el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)' } }, r.device || ''), false, 'whitespace-nowrap'));
   };
 
@@ -993,7 +1222,7 @@ function adminReps() {
   const _actionsRow = el('div', { class: 'flex items-center gap-2' });
   host.append(el('div', { class: 'flex items-center justify-between flex-wrap gap-3' },
     el('div', { class: 'flex items-center gap-4 flex-wrap' + (_phoneU ? ' w-full' : '') },
-      el('h3', { class: 'text-lg font-bold' }, 'Users'), _typeTabs),
+      el('h3', { 'data-users-title': '1', class: 'text-lg font-bold' }, 'Users'), _typeTabs),
     _actionsRow));
   _actionsRow.append(
       // 👁 View-as — icon only; the hover tip explains it, the click opens
@@ -1003,52 +1232,20 @@ function adminReps() {
         const wrap = el('div', { class: 'relative' });
         const menu = el('div', {
           class: 'card',
-          style: { position: 'absolute', top: 'calc(100% + 6px)', right: '0', minWidth: '190px', padding: '6px', display: 'none', zIndex: '50', boxShadow: 'var(--shadow-lg)' },
+          style: { position: 'absolute', top: 'calc(100% + 6px)', right: '0', minWidth: '190px', padding: '6px', display: 'none', zIndex: '50', boxShadow: 'var(--shadow-lg)', maxHeight: 'min(70vh, 620px)', overflowY: 'auto', overscrollBehavior: 'contain' },
         },
           el('div', { class: 'px-3 pt-1.5 pb-2 text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, 'View the app as\u2026'),
-          ...['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'].map(v => [v, ROLE_LABEL[v]]).map(([v, label]) => el('button', {
+          ...['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'].map(v => [v, ROLE_LABEL[v]]).map(([v, label]) => el('button', {
             class: 'w-full text-left px-2.5 py-1 rounded-lg text-[11px] font-medium transition',
             style: { color: 'var(--text)' },
             onmouseenter: (e) => { e.currentTarget.style.background = 'var(--card-2)'; },
             onmouseleave: (e) => { e.currentTarget.style.background = 'transparent'; },
-            onclick: () => setViewAsRole(v),
-          }, label)),
-          // ── View as a specific PERSON (per Isaac): their whole identity —
-          // name, id, role, office, team reach — so the page is exactly what
-          // they get (team card, drills, permissions), not just their role.
-          el('div', { class: 'px-3 pt-2 pb-1 mt-1 border-t text-[10px] uppercase tracking-widest font-semibold', style: { borderColor: 'var(--border)', color: 'var(--text-subtle)' } }, 'View as a person\u2026'),
-          (() => {
-            const list = el('div', { class: 'flex flex-col', style: { maxHeight: '220px', overflowY: 'auto' } });
-            const roleRank = (r) => (['rep_partner', 'rep_team_lead', 'rep_office_lead', 'rep_loyalty_lead', 'lifecycle_manager', 'rep_office', 'rep_loyalty', 'office_staff', 'rep_sales', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro'].indexOf(r) + 1) || 99;
-            const people = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && !isAdminRole(p.role))
-              .sort((a, b) => (roleRank(a.role) - roleRank(b.role)) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
-            const shortRole = (r) => (ROLE_LABEL[r] || r || '').replace(/^Rep - /, '');
-            const draw = (q) => {
-              list.replaceChildren();
-              const needle = String(q || '').trim().toLowerCase();
-              const hits = needle ? people.filter(p => (String(p.full_name || '') + ' ' + shortRole(p.role)).toLowerCase().includes(needle)) : people;
-              if (!hits.length) { list.append(el('div', { class: 'px-2.5 py-1 text-[10px]', style: { color: 'var(--text-subtle)' } }, 'No match')); return; }
-              let lastRole = null;
-              hits.forEach(p => {
-                if (!needle && p.role !== lastRole) {
-                  lastRole = p.role;
-                  list.append(el('div', { class: 'px-2.5 pt-1.5 pb-0.5 text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, shortRole(p.role)));
-                }
-                list.append(el('button', {
-                  class: 'w-full text-left px-2.5 py-1 rounded-lg text-[11px] font-medium transition flex items-center justify-between gap-2',
-                  style: { color: 'var(--text)' },
-                  onmouseenter: (e) => { e.currentTarget.style.background = 'var(--card-2)'; },
-                  onmouseleave: (e) => { e.currentTarget.style.background = 'transparent'; },
-                  onclick: () => setViewAsProfile(p),
-                }, el('span', { class: 'truncate' }, p.full_name || p.email || p.id),
-                  needle ? el('span', { class: 'text-[9px] uppercase tracking-wider shrink-0', style: { color: 'var(--text-subtle)' } }, shortRole(p.role)) : null));
-              });
-            };
-            const inp = el('input', { type: 'text', placeholder: 'Search a name or role\u2026', class: 'rounded-lg border px-2.5 py-1 text-[11px] w-full mb-1', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-              oninput: (e) => draw(e.target.value), onclick: (e) => e.stopPropagation() });
-            draw('');
-            return el('div', { class: 'px-1.5 pb-1' }, inp, list);
-          })());
+            // A random real person with that role (per Isaac, Dec 21 2026: "randomly select a user every time ... that HAS that
+            // role type so i can still see real data"). Nobody has the role: the role-only preview, as before.
+            onclick: () => { const pool = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && p.role === v);
+              if (pool.length) setViewAsProfile(pool[Math.floor(Math.random() * pool.length)]); else setViewAsRole(v); },
+            title: (() => { const n = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && p.role === v).length; return n ? 'A random one of the ' + n + ' active ' + label + ' users' : 'Nobody has this role yet: shows the role on your own account'; })(),
+          }, label)));
         const btn = el('button', {
           class: 'icon-btn show',
           // A fixed 28px box (per Isaac, Oct 16): the bare emoji glyph spilled past the table's right edge.
@@ -1069,7 +1266,7 @@ function adminReps() {
               if (!wrap.contains(ev.target)) { menu.style.display = 'none'; document.removeEventListener('mousedown', closer); }
             }), 0);
           },
-        }, '\ud83d\udc41');
+        }, svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 16));   // the app's thin line eye, not the colour emoji (per Isaac, Dec 17 2026)
         wrap.append(btn, menu);
         return wrap;
       })(),
@@ -1080,6 +1277,7 @@ function adminReps() {
       }, '+ User'));   // shorter label (per Isaac, Oct 9) so it fits beside the status toggle on phones
   // (the two action controls are re-homed into the status row below)
   const _eyeWrap = _actionsRow.children[0], _newUserBtn = _actionsRow.children[1];
+  if (typeof userManagerOnly === 'function' && userManagerOnly() && _eyeWrap) _eyeWrap.style.display = 'none';   // View-as is an admin's tool
 
   // ── Roster status banner — tells the admin exactly why the CRM roster is
   // empty (table missing → run the SQL; loaded 0 → run a sync; or an error). ──
@@ -1193,9 +1391,14 @@ function adminReps() {
         }, 200);
       },
     });
-  if (_phoneU) host.append(el('div', { class: 'flex flex-col gap-2' },
-    el('div', { class: 'flex items-center gap-2' }, _statusToggle, el('div', { class: 'ml-auto shrink-0' }, _newUserBtn)),
-    el('div', { class: 'flex items-center gap-2 w-full' }, _searchInp, _eyeWrap)));
+  // Phones (per Isaac, Dec 14 2026: "bump the eye up to the right of users, have user take up the rest of the white space
+  // on that row, and then make search all take the full row"): the eye sits at the right end of the Users title row and
+  // the search has its row to itself.
+  if (_phoneU) { const _ttl = host.querySelector('[data-users-title]'); _searchInp.style.marginRight = '0';
+    if (_ttl && _eyeWrap) { _ttl.style.flex = '1 1 0'; _ttl.style.minWidth = '0'; _ttl.after(_eyeWrap); }
+    host.append(el('div', { class: 'flex flex-col gap-2' },
+      el('div', { class: 'flex items-center gap-2' }, _statusToggle, el('div', { class: 'ml-auto shrink-0' }, _newUserBtn)),
+      el('div', { class: 'flex items-center gap-2 w-full' }, _searchInp, _ttl && _eyeWrap ? null : _eyeWrap))); }
   else host.append(el('div', { class: 'flex items-center flex-wrap gap-2' }, _statusToggle, _searchInp,
     // Right-hand cluster (per Isaac): search sits left, actions pinned right.
     el('div', { class: 'flex items-center gap-2 shrink-0 ml-auto' }, _newUserBtn, _eyeWrap)));
@@ -1210,8 +1413,8 @@ function adminReps() {
   // (Tier filter is applied a few lines down, once repKeyForPerson exists.)
 
   const statusChip = (active) => el('span', { class: 'chip', style: active
-    ? { background: 'rgba(21,128,61,.10)', color: '#15803D', border: '1px solid rgba(21,128,61,.30)' }   // light green (per Isaac, Oct 16)
-    : { background: 'rgba(220,38,38,.08)', color: '#B91C1C', border: '1px solid rgba(220,38,38,.25)' } }, active ? 'Active' : 'Inactive');
+    ? { background: 'rgba(95,108,91,.10)', color: '#5F6C5B', border: '1px solid rgba(95,108,91,.30)' }   // light green (per Isaac, Oct 16)
+    : { background: 'rgba(220,38,38,.08)', color: '#DC2626', border: '1px solid rgba(220,38,38,.25)' } }, active ? 'Active' : 'Inactive');
 
   // Readable last-login from the CRM string ("YYYY-MM-DD HH:MM:SS" or blank).
   const fmtLogin = (s) => {
@@ -1300,6 +1503,10 @@ function adminReps() {
     return wrap;
   };
 
+  // A user manager (Office Staff - Office) adds users and switches them active / inactive; Edit is an admin's.
+  const _mgrOnly = typeof userManagerOnly === 'function' && userManagerOnly();
+  // A Creative Director edits anyone but an admin (per Isaac, Dec 15 2026: "just not admins but they can edit anyone else"), and not their own account.
+  const _mgrCanEdit = (p) => !!p && !isAdminRole(p.role) && p.id !== (state.profile && state.profile.id);
   const appRow = (x) => {
     const p = x.profile, active = x.active, fr = x.frEmp;
     return el('tr', { class: 'border-t border-' + (!active ? ' opacity-60' : '') },
@@ -1307,7 +1514,13 @@ function adminReps() {
       el('td', { class: 'px-4 py-3' }, el('div', { class: 'flex items-center gap-3' },
         clickableAvatar(p),
         el('div', {}, el('div', { class: 'font-semibold' }, p.full_name),
-          fr && !p.fieldroutes_employee_id ? el('div', { class: 'text-[10px]', style: { color: 'var(--accent)' } }, '↔ match — confirm to link') : null))),
+          // A match whose FieldRoutes ID already belongs to another account is not a link to confirm, it is the same
+          // person twice (per Isaac, Dec 16: Brayden showed as App Only with "confirm to link" beside his Partner account).
+          (() => { if (!fr || p.fieldroutes_employee_id) return null;
+            const twin = appPeople.find(o => o.profile.id !== p.id && o.profile.fieldroutes_employee_id && String(o.profile.fieldroutes_employee_id) === String(fr.employee_id));
+            return twin ? el('div', { class: 'text-[10px]', style: { color: '#DC2626' }, title: 'FieldRoutes ID ' + fr.employee_id + ' is already linked to the ' + (typeof roleLabel === 'function' ? roleLabel(twin.profile.role) : twin.profile.role) + ' account. Deactivate this one.' }, 'duplicate \u2014 same person as the ' + (typeof roleLabel === 'function' ? roleLabel(twin.profile.role) : 'linked') + ' account')
+              : el('button', { type: 'button', class: 'text-[10px] text-left', style: { color: 'var(--accent)', background: 'transparent', padding: '0', textDecoration: 'underline', cursor: 'pointer' }, title: 'Compare the two and confirm the link',
+                onclick: (e) => { e.stopPropagation(); openFieldRoutesLinkConfirm(p, fr); } }, '↔ match — confirm to link'); })()))),
       tdM(fr ? fr.username : null),                                       // User ID (CRM username)
       td(roleLabelOf(p), p.is_owner ? 'font-bold' : ''),                 // Access Profile (app role)
       tdM(p.phone || (fr ? fr.phone : null)),                             // Phone (profile wins, else CRM)
@@ -1320,7 +1533,7 @@ function adminReps() {
         // Row-level password-reset button retired (per Isaac) - the reset
         // link lives in Edit User (sendPasswordResetLink via the editor's
         // Send Reset Link button), so the row stays one action wide.
-        el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border border- text-muted- hover:text-default transition', onclick: () => openUserEditor(p) }, 'Edit')));
+        (_mgrOnly && !_mgrCanEdit(p)) ? null : el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border border- text-muted- hover:text-default transition', onclick: () => openUserEditor(p) }, 'Edit')));
   };
   const rosterRow = (x) => {
     const e = x.emp;
@@ -1338,14 +1551,16 @@ function adminReps() {
       el('td', { class: 'px-3 py-3 text-center' }, statusChip(false)),
       el('td', { class: 'px-3 py-3 text-right' },
         el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg font-bold transition hover:brightness-95 whitespace-nowrap', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
-          onclick: () => openUserEditor(null, {
-            // REAL first+last (matches CRM sold_by), never the nickname —
-            // a nickname profile can't match its own sales rows.
-            full_name: _frRealName(e).replace(/\b\w/g, c => c.toUpperCase()) || x.name,
-            email: e.email || '', phone: e.phone || '',
-            role: crmSellerIs('office_staff', e.type_label || '') ? 'rep_office' : crmSellerIs('technician', e.type_label || '') ? 'tech_pro' : 'rep_sales',
-            fieldroutes_employee_id: e.employee_id }) }, '+ Add to app')));
+          onclick: () => _addCrmUser(x) }, '+ Add to app')));
   };
+  // "+ Add to app" for a CRM-only person: the same pre-filled editor from the table row and the phone row.
+  function _addCrmUser(x) { const e = x.emp; openUserEditor(null, {
+    // REAL first+last (matches CRM sold_by), never the nickname —
+    // a nickname profile can't match its own sales rows.
+    full_name: _frRealName(e).replace(/\b\w/g, c => c.toUpperCase()) || x.name,
+    email: e.email || '', phone: e.phone || '',
+    role: crmSellerIs('office_staff', e.type_label || '') ? 'rep_office' : crmSellerIs('technician', e.type_label || '') ? 'tech_pro' : 'rep_sales',
+    fieldroutes_employee_id: e.employee_id }); }
 
   const th = (label, align, key) => key
     ? el('th', {
@@ -1355,13 +1570,42 @@ function adminReps() {
         onclick: () => { if (_us.key === key) { _us.asc = !_us.asc; } else { _us.key = key; _us.asc = true; } mountApp(); },
       }, label)
     : el('th', { class: (align || 'text-left') + ' px-3 py-3' }, label);
+  // ── Phones: one line a person, tap to open (per Isaac, Dec 14 2026, from the "Users on a phone" mockups: "we can go
+  // with option B i like the condensed button options"). Closed: photo, name, access profile, a dot for active. Open:
+  // ID, user name, phone, status, tier and the same Edit / + Add to app button. Same people, same order, same actions
+  // as the table; the table drew seven labelled lines for every person.
+  const _phKey = (x) => x.isApp ? 'p:' + x.profile.id : 'e:' + x.emp.employee_id;
+  const _phCell = (label, node) => el('div', { style: { minWidth: '0' } }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold text-muted-' }, label), el('div', { class: 'text-[13px] font-semibold', style: { marginTop: '2px', overflowWrap: 'anywhere' } }, node == null || node === '' ? '—' : node));
+  const phRow = (x) => { const p = x.profile, e = x.isApp ? x.frEmp : x.emp, key = _phKey(x), open = state._adminUserOpen === key, active = x.isApp ? x.active : false;
+    const initials = x.isApp ? null : (e.fname || '?')[0] + (e.lname || '')[0];
+    const head = el('div', { 'data-user-row': key, role: 'button', tabindex: '0', 'aria-expanded': open ? 'true' : 'false', class: 'flex items-center', style: { gap: '10px', padding: '10px 12px', cursor: 'pointer', opacity: active ? '1' : '.7' },
+      onclick: () => { state._adminUserOpen = open ? null : key; mountApp(); } },
+      x.isApp ? clickableAvatar(p) : avatarNode(null, initials, 'w-9 h-9 text-[10px]'),
+      el('div', { style: { flex: '1 1 0', minWidth: '0' } },
+        el('div', { class: 'text-sm font-bold truncate' }, x.isApp ? p.full_name : x.name),
+        el('div', { class: 'text-[11px] text-muted- truncate' }, x.isApp ? roleLabelOf(p) : 'In CRM')),
+      el('span', { title: active ? 'Active' : 'Inactive', style: { width: '8px', height: '8px', borderRadius: '999px', flexShrink: '0', background: active ? 'var(--ok)' : 'var(--border-2)' } }),
+      el('span', { 'aria-hidden': 'true', class: 'text-[11px] text-muted-' }, open ? '▴' : '▾'));
+    const more = !open ? null : el('div', { 'data-user-open': key, style: { margin: '0 12px 12px 58px', padding: '10px 12px', background: 'var(--card-2)', borderRadius: 'var(--r-ctl)', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px 12px' } },
+      _phCell('ID', e ? el('span', { class: 'tabular-nums' }, String(e.employee_id || '—')) : null), _phCell('User name', e ? e.username : null),
+      _phCell('Phone', (p && p.phone) || (e ? e.phone : null)),
+      _phCell('Status', x.isApp ? el('button', { title: active ? 'Tap to deactivate' : 'Tap to activate (offers a reset-link email)', onclick: () => setProfileActive(p, !active) }, statusChip(active)) : statusChip(false)),
+      _phCell('Tier', repTierSelect(repKeyForPerson(x), mountApp)),
+      el('div', { class: 'flex items-end justify-end' }, x.isApp
+        ? ((_mgrOnly && !_mgrCanEdit(p)) ? el('span', {}) : el('button', { class: 'text-[12px] font-bold rounded-lg border', style: { padding: '7px 14px', borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => openUserEditor(p) }, 'Edit'))
+        : el('button', { class: 'text-[12px] font-bold rounded-lg whitespace-nowrap', style: { padding: '7px 12px', background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: () => _addCrmUser(x) }, '+ Add to app')));
+    return el('div', { style: { borderTop: '1px solid var(--border)' } }, head, more); };
+  if (_phoneU) host.append(el('div', { class: 'card overflow-hidden', 'data-users-phone': '1' },
+    (appPeople.length + rosterShown.length) === 0 ? el('div', { class: 'px-4 py-8 text-center text-xs text-muted- italic' }, q ? 'No ' + REP_TYPE_TAB_LABEL[typeTab] + ' match “' + state._adminUserSearch + '”.' : 'No ' + REP_TYPE_TAB_LABEL[typeTab] + ' in this view.') : null,
+    ...appPeople.map(phRow), ...rosterShown.map(phRow)));
+  else
   host.append(el('div', { class: 'card overflow-hidden' }, el('div', { class: 'scroll-x' },
     // Fixed column widths (per Isaac, Oct 16): Active, Inactive and All line up the same whatever the names are.
     (() => { if (!document.getElementById('users-tbl-css')) { const st = document.createElement('style'); st.id = 'users-tbl-css';
       st.textContent = 'table.users-tbl td, table.users-tbl th { overflow: hidden; text-overflow: ellipsis; } table.users-tbl td.no-ellipsis { text-overflow: clip; } table.users-tbl td.no-ellipsis select { max-width: 100%; }'; /* the Tier select overflowing its cell drew a stray “…” after it (per Isaac, Nov 16) */ document.head.appendChild(st); } return null; })(),
-    el('table', { class: 'w-full text-sm whitespace-nowrap users-tbl', style: { tableLayout: 'fixed', minWidth: '960px' } },
+    el('table', { class: 'w-full text-sm whitespace-nowrap users-tbl ph-stack', 'data-ph-head': '1', style: { tableLayout: 'fixed', minWidth: '960px' } },
       // (Rep Type column dropped per Isaac, Nov 5 — the tabs already split people by type; it's still in Edit User. Search still matches it.)
-      el('colgroup', {}, ...['5%', '18%', '13%', '19%', '12%', '10%', '10%', '13%'].map(w => el('col', { style: { width: w } }))),
+      el('colgroup', {}, ...['7%', '17%', '13%', '18%', '12%', '10%', '10%', '13%']   /* ID widened so 6-digit FieldRoutes IDs show in full (per Isaac, Dec 15 2026) */.map(w => el('col', { style: { width: w } }))),
       el('thead', { class: 'text-[10px] uppercase tracking-widest text-muted-' }, el('tr', {},
         th('ID', null, 'id'), th('Name', 'text-left', 'name'), th('User Name', null, 'username'), th('Access Profile', null, 'role'),
         th('Phone', null, 'phone'),
@@ -1405,7 +1649,7 @@ function adminReps() {
       if (hit && !linkedIds.has(hit.employee_id)) suggestions.push({ p, e: hit });
     }
     if (suggestions.length) {
-      host.append(el('div', { class: 'card p-4' },
+      host.prepend(el('div', { class: 'card p-4' },   // at the top of the Users tab (per Isaac, Dec 17 2026), not under the table
         el('div', { class: 'flex items-center justify-between flex-wrap gap-2 mb-3' },
           el('div', {},
             el('h3', { class: 'text-base font-bold' }, '↔ FieldRoutes links to review'),
@@ -1419,7 +1663,7 @@ function adminReps() {
               el('span', { class: 'text-muted-' }, ' → ' + _frEmpName(e) + (e.office_name ? ' · ' + e.office_name : '') + (e.type_label ? ' · ' + e.type_label : '')),
               el('div', { class: 'text-[11px] text-muted-' }, p.email)),
             el('button', { class: 'text-[11px] px-2.5 py-1 rounded-lg border font-semibold transition hover:brightness-95', style: { borderColor: 'var(--border-2)' },
-              onclick: () => applyFieldRoutesLink(p.id, e.employee_id) }, 'Link'))))));
+              onclick: () => openFieldRoutesLinkConfirm(p, e) }, 'Review'))))));   // opens the same compare-and-confirm box as the link under a name
     }
   }
 

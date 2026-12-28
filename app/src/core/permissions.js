@@ -3,7 +3,7 @@
 // overrides are edited in Settings → Permissions (checkbox matrix) and ride
 // the synced config row (competitions.extras.perms), so a change reaches
 // every user on every device — no deploy per role tweak.
-const PERM_ROLES = ['rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'];
+const PERM_ROLES = ['rep_app_only', 'rep_sales', 'rep_partner', 'rep_team_lead', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'lifecycle_manager', 'office_staff', 'creative_director', 'tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro', 'auditor', 'developer'];
 // Technician access profiles (per Isaac, Sep 22): explicit roles instead of inferring from the CRM type.
 const TECH_ROLES = new Set(['tech_regional', 'tech_branch', 'tech_senior_lead', 'tech_pro']);
 const TECH_MANAGER_ROLES = new Set(['tech_regional', 'tech_branch']);
@@ -12,11 +12,12 @@ const isTechRole = (r) => TECH_ROLES.has(r);
 // Defaults per Isaac (Sep 2026): on for office staff, off for D2D + technicians.
 // Admins/auditors always allowed. Stored in pay_settings.slack_types so every
 // signed-in user loads it.
-const SLACK_TYPE_DEFAULTS = { office: true, d2d: false, tech: false };
+const SLACK_TYPE_DEFAULTS = { office: true, loyalty: true, d2d: false, tech: false };   // office = Inside Sales; loyalty split out Dec 16 2026
 function slackTypeOfProfile(p) {
   if (!p) return null;
   if (isTechRole(p.role)) return 'tech';
-  if (p.role === 'rep_sales' || p.role === 'rep_partner' || p.role === 'rep_team_lead') return 'd2d';
+  if (p.role === 'rep_app_only' || p.role === 'rep_sales' || p.role === 'rep_partner' || p.role === 'rep_team_lead') return 'd2d';
+  if (p.role === 'rep_loyalty' || p.role === 'rep_loyalty_lead') return 'loyalty';
   if (typeof isOfficeStaffProfile === 'function' ? isOfficeStaffProfile(p) : isOfficeStaffRole(p.role)) return 'office';
   return null;
 }
@@ -43,7 +44,6 @@ const PERM_DEFS = [
   { id: 'tab_pay',          label: 'Sales · Pay',         group: 'Sales tabs', sensitive: 'pay stubs and commission amounts' },
   { id: 'tab_scorecards',   label: 'Sales · Scorecards',  group: 'Sales tabs' },
   { id: 'tab_calendar',     label: 'Sales · Calendar',    group: 'Sales tabs' },
-  { id: 'tab_hof',          label: 'Sales · Hall of Fame', group: 'Sales tabs' },
   { id: 'tab_loyalty',      label: 'Loyalty (Renewals · Proactive Outreach)', group: 'Tabs' },
   // Settings pages a non-admin may open (Permissions itself stays admin-only).
   { id: 'view_settings',    label: 'Settings',            group: 'Settings', sensitive: 'the Settings area' },
@@ -75,12 +75,15 @@ const PERM_DEFS = [
 // Settings to nobody but admins until switched on here.
 // Sales Reps' Sales + Pay tabs are still "Under construction" (per Isaac, Nov 7 — before the rep / team-lead
 // onboarding): off by default for all three D2D roles until they're built. Settings → Permissions turns them back on.
-const _PERM_D2D_TABS    = { tab_dashboard: 1, tab_sales: 0, tab_pay: 0, tab_hof: 1, view_pricing: 1 };
-const _PERM_OFFICE_TABS = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, tab_scorecards: 1, tab_calendar: 1, tab_hof: 1, view_pricing: 1, view_tv: 1, tab_loyalty: 1 };   // Loyalty tab (per Isaac, Sep 23): office staff only
-const _PERM_TECH_TABS   = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, tab_hof: 1, view_pricing: 1, view_tv: 1 };
+const _PERM_D2D_TABS    = { tab_dashboard: 1, tab_sales: 0, tab_pay: 0, view_pricing: 1 };
+const _PERM_OFFICE_TABS = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, tab_scorecards: 1, tab_calendar: 1, view_pricing: 1, view_tv: 1, tab_loyalty: 1 };   // Loyalty tab (per Isaac, Sep 23): office staff only
+const _PERM_TECH_TABS   = { tab_dashboard: 1, tab_sales: 1, tab_pay: 1, view_pricing: 1, view_tv: 1 };
 const PERM_DEFAULTS = {
   // Oct 16 (per Isaac — opening up for the leadership / rep rollout, cautiously): every selling role also gets
   // Records and Class Metrics — rep-vs-rep production they already see on the leaderboard, no pay, no company totals.
+  // App Only (per Isaac, Dec 15 2026): a rep with no FieldRoutes account yet (Cam's onboarding game). Starts with what
+  // a Sales Rep - Rep sees; trim it in Permissions. Linking a FieldRoutes ID turns the account into rep_sales.
+  rep_app_only:    { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_D2D_TABS },
   rep_sales:       { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_D2D_TABS },   // no Indicators table / Power Ranking for sales reps (per Isaac, Sep 2026)
   rep_office:      { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_OFFICE_TABS },
   rep_loyalty:     { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_OFFICE_TABS },
@@ -93,6 +96,10 @@ const PERM_DEFAULTS = {
   lifecycle_manager: { tab_sales: 1, rpt_retention: 1 },
   // Office Staff - Office (per Isaac, Sep 22): works in the office, doesn't sell — no player card, no pay; sees the boards. Tune in Settings → Permissions.
   office_staff:    { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ..._PERM_OFFICE_TABS, tab_pay: 0 },
+  // Creative Director: Office Staff - Office's access, plus Settings \u2192 Users.
+  creative_director: { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ..._PERM_OFFICE_TABS, tab_pay: 0,
+                     view_settings: 1, set_users: 1 },   // Settings → Users: add a user, switch one active / inactive (per Isaac, Dec 14 2026, for Cameron Prymak's user type). The server and the database hold the limits (userManagerOnly).
+
   // Technicians (per Isaac, Sep 22): Service Pros get their dashboard / sales / pay; leads add the Indicators table; managers add the Power Ranking + mix.
   tech_pro:         { view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ..._PERM_TECH_TABS },
   tech_senior_lead: { view_indicators: 1, ind_card: 1, ind_table: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_TECH_TABS },
@@ -109,23 +116,33 @@ const PERM_DEFAULTS = {
   // Connections shows whether each secret is set, never a value. Tune in
   // Settings → Permissions like any role.
   developer:       { view_comps: 1, view_indicators: 1, view_reporting: 1, view_pricing: 1, view_tv: 1,
-                     tab_dashboard: 1, tab_sales: 1, tab_scorecards: 1, tab_calendar: 1, tab_hof: 1, tab_loyalty: 1,
+                     tab_dashboard: 1, tab_sales: 1, tab_scorecards: 1, tab_calendar: 1, tab_loyalty: 1,
                      ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1,
                      view_settings: 1, set_users: 1, set_teams: 1, set_goals: 1, set_commissions: 1, set_comps: 1, set_config: 1, set_marketing: 1, set_slack: 1, set_usage: 1 },
 };
 // Settings pages → the permission that opens each (Permissions itself is admin-only, always).
 const ADMIN_SECTION_PERM = { calendar: 'tab_calendar', users: 'set_users', teams: 'set_teams', goals: 'set_goals', comps: 'set_comps', pricing: 'set_commissions', config: 'set_config', marketing: 'set_marketing', slack: 'set_slack', usage: 'set_usage' };   // 'perms' and 'data' (Connections) are admin-only — plus the developer (per Isaac, Nov 3), Permissions read-only
 // Sub-tab view key → its Sales-tab permission (all three groups).
-const VIEW_TAB_PERM = { dashboard: 'tab_dashboard', sales: 'tab_sales', pay: 'tab_pay', scorecards: 'tab_scorecards', calendar: 'tab_calendar', hall_of_fame: 'tab_hof', d2d_hof: 'tab_hof', tech_hof: 'tab_hof',
+const VIEW_TAB_PERM = { dashboard: 'tab_dashboard', sales: 'tab_sales', pay: 'tab_pay', scorecards: 'tab_scorecards', calendar: 'tab_calendar',
   d2d_dashboard: 'tab_dashboard', d2d_sales: 'tab_sales', commission: 'tab_pay', techs: 'tab_dashboard', all_dashboard: 'tab_dashboard', tech_sales: 'tab_sales', tab_pay: 'tab_pay', tech_pay: 'tab_pay', loyalty_dashboard: 'tab_loyalty', loyalty_renewals: 'tab_loyalty', loyalty_health: 'tab_loyalty' };
 // Loyalty tab (per Isaac, Sep 24): every office rep, loyalty rep and loyalty / office lead — always; others via Settings → Permissions.
-function canOpenLoyalty(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || ['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff'].includes(String(p.role || '')) || userCan('tab_loyalty', p)); }
+function canOpenLoyalty(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || ['rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'office_staff', 'creative_director'].includes(String(p.role || '')) || userCan('tab_loyalty', p)); }
 // Reporting: admins; a role granted the whole (read-only) Reporting tab; or a role granted Retention only.
-function canOpenReporting(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || userCan('view_reporting', p) || userCan('rpt_retention', p)); }
+function canOpenReporting(profile) { const p = profile || state.profile; if (isDirectorRole(String(((state._realProfile || state.profile) || {}).role || '')) || (p && isDirectorRole(p.role))) return false; return !!p && (isAdminRole(p.role) || userCan('view_reporting', p) || userCan('rpt_retention', p)); }
 function reportingRetentionOnly(profile) { const p = profile || state.profile; return !!p && !isAdminRole(p.role) && !userCan('view_reporting', p) && userCan('rpt_retention', p); }
 // Non-admins may open Settings when granted; only the sections they hold.
 function canOpenSettings(profile) { const p = profile || state.profile; return !!p && (isAdminRole(p.role) || userCan('view_settings', p)); }
 function canOpenAdminSection(k, profile) { const p = profile || state.profile; if (!p) return false; if (isAdminRole(p.role)) return true; if (k === 'perms' || k === 'data') return p.role === 'developer' && userCan('view_settings', p); if (k === 'uploads') return false; return userCan('view_settings', p) && !!ADMIN_SECTION_PERM[k] && userCan(ADMIN_SECTION_PERM[k], p); }
+// A user manager (per Isaac, Dec 14 2026): a non-admin who may open Settings → Users. They add users and switch them
+// active / inactive; they do not edit a user, set pay, or touch an admin or developer account. Today that is the
+// Office Staff - Office user type (the server function and user_manager_set_active name it); the Permissions
+// toggle "Settings · Users" decides whether the type sees the screen at all.
+// Creative Director (per Isaac, Dec 14 2026): the user type that adds users and switches them active / inactive. It
+// reads everything else as Office Staff - Office does (isOfficeOfficeRole). Office Staff - Office itself no longer
+// manages users: Isaac moved that to this role rather than open the FieldRoutes roster to every office user.
+const isOfficeOfficeRole = (r) => r === 'office_staff' || r === 'creative_director';
+function userManagerOnly(profile) { const p = profile || state.profile; return !!p && !isAdminRole(p.role) && p.role === 'creative_director' && userCan('view_settings', p) && userCan('set_users', p); }
+const USER_MANAGER_BLOCKED_ROLES = ['admin', 'admin_rep', 'admin_director', 'developer', 'auditor'];
 // Effective permission role: legacy 'rep' resolves by CRM type.
 function _permRoleOf(profile) {
   const r = (profile && profile.role) || '';
@@ -172,6 +189,7 @@ const PERM_SCOPE_DEFS = [
     help: 'Whose sales this user type sees on the Sales tab. Self only = their own sales (today\u2019s behaviour for reps); Own team / Own dept / Everyone widen it.' },
 ];
 const PERM_SCOPE_DEFAULTS = {
+  rep_app_only:    { drill_scope: 'self' },
   rep_sales:       { drill_scope: 'self' },
   rep_office:      { drill_scope: 'self' },
   rep_loyalty:     { drill_scope: 'self' },
@@ -180,7 +198,8 @@ const PERM_SCOPE_DEFAULTS = {
   rep_office_lead: { drill_scope: 'dept' },
   rep_loyalty_lead: { drill_scope: 'dept' },
   lifecycle_manager: { drill_scope: 'none', sales_scope: 'all' },   // does not sell, so "own sales" would be an empty Sales tab: every sale by default (Settings → Permissions → Reach narrows it)
-  office_staff:    { drill_scope: 'all', board_scope: 'all' },   // Office Staff - Office walks all three dashboards and opens any rep's player card (per Isaac, Oct 6); Reporting stays off (no view_reporting)
+  office_staff:    { drill_scope: 'all', board_scope: 'all' },
+  creative_director: { drill_scope: 'all', board_scope: 'all' },   // Office Staff - Office walks all three dashboards and opens any rep's player card (per Isaac, Oct 6); Reporting stays off (no view_reporting)
   tech_pro:         { drill_scope: 'self', sales_scope: 'self' },
   tech_senior_lead: { drill_scope: 'team', sales_scope: 'team' },
   tech_branch:      { drill_scope: 'dept', sales_scope: 'team' },
@@ -204,7 +223,15 @@ function userScope(scopeId, profile) {
 // Role helpers — keep "has admin powers" and "is a seller" consistent across
 // the codebase. `admin_rep` is an admin who also sells (on leaderboard, has a
 // Pay tab); `admin` is admin-only (not on leaderboard, no sales).
-const ADMIN_ROLES   = ['admin', 'admin_rep'];
+// admin_director = "Admin - Director of Inside Sales" (per Isaac, Dec 10 2026: "they can essentially have admin access to
+// everything else" but "dont give them access to reporting", and "we need to have a sub admin level cause they shouldnt
+// be able to promote themselves to admin"). It passes every admin check EXCEPT the ones below: no Reporting tab
+// (canOpenReporting, judged on the real signed-in profile so View-as cannot open it), no QuickBooks / marketing-spend
+// endpoints, no integration keys, and it cannot create, edit or remove an admin (the database guard enforces that).
+const ADMIN_ROLES   = ['admin', 'admin_rep', 'admin_director'];
+const FULL_ADMIN_ROLES = ['admin', 'admin_rep'];
+const isFullAdminRole = (r) => FULL_ADMIN_ROLES.includes(r);
+const isDirectorRole = (r) => r === 'admin_director';
 const SELLER_ROLES  = ['rep', 'rep_office', 'rep_office_lead', 'rep_loyalty', 'rep_loyalty_lead', 'rep_sales', 'rep_partner', 'rep_team_lead', 'admin_rep'];
 const isAdminRole   = (r) => ADMIN_ROLES.includes(r);
 const isSellerRole  = (r) => SELLER_ROLES.includes(r);
@@ -213,7 +240,7 @@ const isDeveloperRole = (r) => r === 'developer';   // see PERM_DEFAULTS.develop
 // Who gets the Office Staff / D2D Sales / Technicians switch at the top of Sales: admins, developers, and the
 // non-selling "Office Staff - Office" role (per Isaac, Oct 6 — e.g. Cameron). Outside their own world that
 // role sees the Dashboard only: no Sales queue, no Pay.
-const canWalkWorlds = (r) => isAdminRole(r) || r === 'developer' || r === 'office_staff';
+const canWalkWorlds = (r) => isAdminRole(r) || r === 'developer' || isOfficeOfficeRole(r);
 // Rep - Partner: a D2D rep who LEADS a team. Same permissions as a Sales
 // Rep everywhere, plus: they can open the player cards of reps on THEIR
 // team (leaderboard + records) — never the whole company.
@@ -231,6 +258,7 @@ const isOfficeLeadRole = (r) => r === 'rep_office_lead' || r === 'rep_loyalty_le
 // profile menu in sync without scattering string-cases.
 const ROLE_LABEL = {
   rep:        'Rep (legacy)',   // pre-migration accounts; behaves like its CRM type
+  rep_app_only: 'Sales Rep - App Only',
   rep_sales:  'Sales Rep - Rep',
   rep_partner:'Sales Rep - Partner',
   rep_team_lead:'Sales Rep - Team Lead',
@@ -238,14 +266,19 @@ const ROLE_LABEL = {
   rep_office_lead: 'Office Staff - Inside Sales TL',   // TL (per Isaac, Nov 8)
   rep_loyalty: 'Office Staff - Loyalty Rep',
   rep_loyalty_lead: 'Office Staff - Loyalty TL',   // TL (per Isaac, Nov 8)
-  lifecycle_manager: 'Office Staff - Lifecycle Manager',   // Loyalty position (per Isaac, Dec 4)
-  office_staff: 'Office Staff - Office',   // non-selling office user (per Isaac, Sep 22)
+  lifecycle_manager: 'Lifecycle Manager',   // was 'Office Staff - Lifecycle Manager' (renamed per Isaac, Dec 14 2026)
+  //   // Loyalty position (per Isaac, Dec 4)
+  office_staff: 'Office Rep',   // was 'Office Staff - Office' (renamed per Isaac, Dec 14 2026)
+  //   // non-selling office user (per Isaac, Sep 22)
+  creative_director: 'Creative Director',   // Office Staff - Office's access plus user management (per Isaac, Dec 14 2026)
   tech_regional: 'Technician - Regional Manager',
   tech_branch: 'Technician - Office Manager',
   tech_senior_lead: 'Technician - Senior Lead Service Pro',
   tech_pro: 'Technician - Service Pro',
   admin_rep:  'Admin',   // one "Admin" label (per Isaac) — admin_rep still sells under the hood
   admin:      'Admin',
+  admin_director: 'Office Staff - Director of Inside Sales',   // was 'Director of Inside Sales' (renamed per Isaac, Dec 14 2026)
+  //   // sub-admin: everything but Reporting (per Isaac, Dec 10)
   auditor:    'Auditor',
   developer:  'Developer',
 };
@@ -258,6 +291,6 @@ const roleLabelOf = (p) => !p ? '' : (p.is_owner ? 'Admin - Owner' : roleLabel(p
 // Rep access flavors. The explicit roles decide directly; the legacy 'rep'
 // role falls back to the CRM rep-type lookup (state.myRepType, fetched at
 // login) so existing accounts keep working unchanged.
-const isOfficeStaffRole = (r) => r === 'rep_office' || r === 'rep_office_lead' || r === 'rep_loyalty' || r === 'rep_loyalty_lead' || r === 'lifecycle_manager' || r === 'office_staff'
+const isOfficeStaffRole = (r) => r === 'rep_office' || r === 'rep_office_lead' || r === 'rep_loyalty' || r === 'rep_loyalty_lead' || r === 'lifecycle_manager' || isOfficeOfficeRole(r)
   || (r === 'rep' && crmSellerIs('office_staff', state.myRepType || ''));
 

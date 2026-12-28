@@ -175,7 +175,10 @@ function linkRenewalChains(rows) {
         const oc = t(o.subscription_date_canceled); if (isNaN(oc)) continue;
         const gap = ns - oc;                       // + = opened after the close
         if (gap < -BEFORE || gap > AFTER) continue;
-        if (Math.abs(gap) < bestGap) { best = o; bestGap = Math.abs(gap); }
+        // Two plans closed as a renewal the same distance from the new one (per Isaac, Dec 15 2026, #88893: the real
+        // plan, 8 services, and a plan made and frozen the same day with none): the one with more services is the plan
+        // that was renewed, so the renewal carries ITS history, not the throwaway's.
+        if (Math.abs(gap) < bestGap || (Math.abs(gap) === bestGap && best && (Number(o.subscription_completed_services) || 0) > (Number(best.subscription_completed_services) || 0))) { best = o; bestGap = Math.abs(gap); }
       }
       if (!best) continue;
       used.add(best);
@@ -273,15 +276,25 @@ function linkRenewalChains(rows) {
   state._renewalReasonsInferred = inferred;
   return rows;
 }
+// The ids left out when the "deleted in FieldRoutes" switch is on: FieldRoutes' own delete events when they are loaded,
+// else the nightly API check's list (what it was before the events existed). Off = nobody is left out.
+function _crmDeletedActive() {
+  if (!(typeof reportingUseCrmDeletedScan === 'function' && reportingUseCrmDeletedScan())) return [];
+  return (state._crmDeletedEventIds && state._crmDeletedEventIds.length) ? state._crmDeletedEventIds : (state._crmDeletedIdsRaw || []);
+}
 async function _loadCrmDeletedIds() {
   if (state._crmDeletedLoaded || DEMO || !supabase) return;
   try {
     const { data } = await supabase.from('app_settings').select('value').eq('key', 'crm_deleted').maybeSingle();
     const v = data && data.value;
+    // FieldRoutes' own delete events via RevHawk (Dec 16 2026) — preferred over the API check when the switch is on.
+    try { const ev = await supabase.from('app_settings').select('value').eq('key', 'crm_deleted_events').maybeSingle();
+      const ve = ev && ev.data && ev.data.value; state._crmDeletedEventIds = (ve && Array.isArray(ve.ids)) ? ve.ids.map(x => String(x).trim()).filter(Boolean) : [];
+      state._crmDeletedEventMeta = ve ? { built_at: ve.built_at || null, last_deleted: ve.last_deleted || null } : null; } catch (e) { state._crmDeletedEventIds = []; }
     state._crmDeletedIdsRaw = (v && Array.isArray(v.ids)) ? v.ids.map(x => String(x).trim()).filter(Boolean) : [];
     // Default OFF (Sep 29): the scan list wrongly held live customers, so it
     // only applies when an admin turns it on in Configurations.
-    state._crmDeletedIds = (typeof reportingUseCrmDeletedScan === 'function' && reportingUseCrmDeletedScan()) ? state._crmDeletedIdsRaw : [];
+    state._crmDeletedIds = _crmDeletedActive();
     state._crmDeletedMeta = v ? { scanned_at: v.scanned_at || null, checked: v.checked || 0, mirror: v.mirror || 0, skipped: v.skipped_batches || 0, last_error: v.last_error || null } : null;
   } catch (e) { state._crmDeletedIds = state._crmDeletedIds || []; }
   state._crmDeletedLoaded = true;
@@ -346,7 +359,7 @@ function _filterDeletedRows(rows) {
 }
 function _applyLiveDataRules() {
   if (!Array.isArray(state._snapshotAllRows) || !state._snapshotAllRows.length) return;
-  state._crmDeletedIds = (typeof reportingUseCrmDeletedScan === 'function' && reportingUseCrmDeletedScan()) ? (state._crmDeletedIdsRaw || []) : [];
+  state._crmDeletedIds = _crmDeletedActive();
   state.reportingSubscriptions = _filterDeletedRows(state._snapshotAllRows);
   if (typeof _indCfgRev !== 'undefined') _indCfgRev++;
 }
@@ -505,54 +518,61 @@ async function _downloadSnapshotBlob(path, onPct, opts) {
   // arrive (Sep 30 — office network at ~70 KB/s), and a 20s watchdog
   // aborted every try → 'CAN'T REACH SERVER' with the data stuck at the
   // last good pull. Still aborts a truly dead socket.
-  const STALL_MS = 45000, TRIES = 3;
+  // Dec 21 2026 (per Isaac: "this downloading snapshot seems to get stuck almost every time I refresh"): a stalled
+  // connection used to wait the full 45s, then start the whole file over, three times, with the bar frozen the whole
+  // time. Now: 45s for the FIRST byte (slow office networks), but once bytes are flowing a 12s gap means the socket is
+  // dead; each retry RESUMES where it stopped (an HTTP Range request; Storage answers 206) instead of starting over, up to
+  // 5 tries, and the bar says it is reconnecting. A server that ignores the Range starts over cleanly.
+  const FIRST_MS = 45000, STALL_MS = 12000, TRIES = 5;
   const o = opts || {};
   const url = CFG.SUPABASE_URL + '/storage/v1/object/reporting/' + String(path).split('/').map(encodeURIComponent).join('/');
   const { data: { session } = {} } = await supabase.auth.getSession();
   const token = session && session.access_token;
   if (!token) throw new Error('no session for storage download');
-  let lastErr = null;
+  let lastErr = null, chunks = [], got = 0, total = 0, etag = null, lastModified = null, canResume = true;   // canResume off when the bytes read run past the file's length (the browser is un-gzipping on the fly, so offsets would not line up)
   for (let attempt = 1; attempt <= TRIES; attempt++) {
     const ctrl = new AbortController();
-    let watchdog = setTimeout(() => ctrl.abort(), STALL_MS);
+    let watchdog = setTimeout(() => ctrl.abort(), got > 0 ? STALL_MS * 2 : FIRST_MS);
     const feed = () => { clearTimeout(watchdog); watchdog = setTimeout(() => ctrl.abort(), STALL_MS); };
     try {
       const headers = { Authorization: 'Bearer ' + token, apikey: CFG.SUPABASE_PUBLISHABLE_KEY };
-      if (o.ifNoneMatch) headers['If-None-Match'] = o.ifNoneMatch;
-      if (o.ifModifiedSince) headers['If-Modified-Since'] = o.ifModifiedSince;
+      if (got === 0 && o.ifNoneMatch) headers['If-None-Match'] = o.ifNoneMatch;
+      if (got === 0 && o.ifModifiedSince) headers['If-Modified-Since'] = o.ifModifiedSince;
+      if (got > 0) { headers.Range = 'bytes=' + got + '-'; if (etag) headers['If-Range'] = etag; }
       const res = await fetch(url, { headers, signal: ctrl.signal, cache: 'no-store' });
       if (res.status === 304) {
         clearTimeout(watchdog);
         return o.meta ? { blob: null, notModified: true, etag: o.ifNoneMatch || null, lastModified: o.ifModifiedSince || null } : null;
       }
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      let blob;
+      if (res.status !== 206 && got > 0) { chunks = []; got = 0; total = 0; }   // the server sent the whole file again: start over
+      if (!etag) etag = res.headers.get('etag'); if (!lastModified) lastModified = res.headers.get('last-modified');
       if (!res.body) {
-        blob = await res.blob();
+        const b = await res.blob(); chunks.push(new Uint8Array(await b.arrayBuffer())); got += b.size;
       } else {
-        const total = Number(res.headers.get('content-length')) || 0;
+        const len = Number(res.headers.get('content-length')) || 0;
+        if (!total) total = res.status === 206 ? got + len : len;
         const reader = res.body.getReader();
-        const chunks = [];
-        let got = 0;
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
           feed();
           chunks.push(value);
           got += value.byteLength;
+          if (total && got > total) canResume = false;
           if (onPct) onPct(total ? Math.min(0.99, got / total) : null, got);
         }
-        blob = new Blob(chunks);
       }
       clearTimeout(watchdog);
-      return o.meta
-        ? { blob, notModified: false, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }
-        : blob;
+      if (canResume && total && got < total) throw new Error('stream ended early (' + got + ' of ' + total + ' bytes)');
+      const blob = new Blob(chunks);
+      return o.meta ? { blob, notModified: false, etag, lastModified } : blob;
     } catch (e) {
       clearTimeout(watchdog);
       lastErr = e;
-      console.warn('[ridd] snapshot download attempt ' + attempt + '/' + TRIES + ' failed:', (e && e.message) || e);
-      if (attempt < TRIES) await new Promise(r => setTimeout(r, 800 * attempt));
+      if (!canResume) { chunks = []; got = 0; total = 0; canResume = true; }
+      console.warn('[ridd] snapshot download attempt ' + attempt + '/' + TRIES + ' failed at ' + got + ' bytes:', (e && e.message) || e);
+      if (attempt < TRIES) { if (onPct) onPct(total ? Math.min(0.99, got / total) : null, got, 'Reconnecting (' + (attempt + 1) + ' of ' + TRIES + ')'); await new Promise(r => setTimeout(r, 600 * attempt)); }
     }
   }
   throw lastErr || new Error('snapshot download failed');
@@ -575,10 +595,10 @@ async function _loadReportingSubscriptionsRaw(uploadId) {
   if (metaU && metaU.storage_path) {
     try {
       reportingUploadProgress(5, 'Downloading snapshot…');
-      const blob = await _downloadSnapshotBlob(metaU.storage_path, (frac, bytes) => {
+      const blob = await _downloadSnapshotBlob(metaU.storage_path, (frac, bytes, note) => {
         reportingUploadProgress(
           frac == null ? 40 : 5 + Math.round(frac * 70),                     // 5 → 75
-          'Downloading snapshot… ' + (bytes / 1048576).toFixed(1) + ' MB');
+          'Downloading snapshot… ' + (bytes / 1048576).toFixed(1) + ' MB' + (note ? ' \u00b7 ' + note : ''));
       });
       reportingUploadProgress(80, 'Unpacking…');
       const text = (metaU.storage_path.endsWith('.gz') && typeof DecompressionStream !== 'undefined')

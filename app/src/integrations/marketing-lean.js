@@ -49,14 +49,14 @@ function mklWindow() {
 // Several months summed into one month-shaped object, so every tile reads a range exactly as it reads a month.
 function mklRange(year, last, cap) {
   const parts = []; for (let i = 0; i <= last; i++) parts.push(mklMonth(year + '-' + String(i + 1).padStart(2, '0'), i === last ? cap : 0));
-  const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
-  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
+  const z = () => ({ spend: 0, leads: 0, s: 0, svc: 0, sd: 0, cv: 0, waiting: 0 });
+  const addCell = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.sd += c.sd || 0; if (c.proj) t.proj = (t.proj || 0) + c.proj; t.cv += c.cv || 0; t.waiting += c.waiting || 0; if (c.linked) t.linked = (t.linked || 0) + c.linked; if (c.sales) t.sales = (t.sales || []).concat(c.sales); if (c.leadRows) t.leadRows = (t.leadRows || []).concat(c.leadRows); if (c.unlinked) t.unlinked = (t.unlinked || []).concat(c.unlinked); if (c.ag) { t.ag = t.ag || {}; for (const g in c.ag) { const a = t.ag[g] || (t.ag[g] = { leads: 0, s: 0, cv: 0, spend: 0 }); a.spend += c.ag[g].spend || 0; a.leads += c.ag[g].leads || 0; a.s += c.ag[g].s || 0; a.cv += c.ag[g].cv || 0; } } for (const f of ['labor', 'wages', 'inc']) if (c[f]) t[f] = (t[f] || 0) + c[f]; };
   const br = {}, ch = {}, x = {}, rep = {};
   const out = { ym: year + '-range', cap, A: null, spend: 0, spendWaiting: 0, spendUnassigned: 0, spendLines: 0, s: 0, svc: 0, cv: 0, sales: [], leads: 0, linked: 0, unlinked: [], br, ch, x, rep, labor: 0, wages: 0, incentives: 0, hasLabor: false, hasSpend: false, hasLeads: false, hasSubs: false, range: true };
   for (const D of parts) {
     out.spend += D.spend || 0; out.spendWaiting += D.spendWaiting || 0; out.spendUnassigned += D.spendUnassigned || 0; out.spendLines += D.spendLines || 0;
     out.s += D.s; out.svc += D.svc; out.cv += D.cv; out.sales = out.sales.concat(D.sales || []); out.leads += D.leads || 0; out.linked += D.linked || 0; out.unlinked = out.unlinked.concat(D.unlinked || []);
-    out.labor += D.labor || 0; out.wages += D.wages || 0; out.incentives += D.incentives || 0;
+    out.labor += D.labor || 0; out.wages += D.wages || 0; out.incentives += D.incentives || 0; out.spendProj = (out.spendProj || 0) + (D.spendProj || 0);
     out.hasLabor = out.hasLabor || D.hasLabor; out.hasSpend = out.hasSpend || D.hasSpend; out.hasLeads = out.hasLeads || D.hasLeads; out.hasSubs = out.hasSubs || D.hasSubs;
     for (const k in D.br) addCell(br[k] || (br[k] = z()), D.br[k]);
     for (const k in D.ch) addCell(ch[k] || (ch[k] = z()), D.ch[k]);
@@ -100,20 +100,36 @@ function _mklSaleChannel(r) {
 // cap (optional, per Isaac, Nov 16): a day of the month — only count through that day, so a partial current month
 // compares against the same stretch of the compare month (Nov 1–16 vs Oct 1–16). Sales by sold date, leads by lead
 // date, QuickBooks spend by charge date; wages & incentives (a monthly figure) are prorated by days.
+// Facebook's two agencies and the Meta ad account each one runs (per Isaac, Dec 14 2026: "ROR is ROR and RIDD Pest
+// Control is Gravitate"). The FieldRoutes source stays Facebook; the agency is the Pest AI tag on the lead.
+const MKL_FB_AGENCY_ACCOUNTS = { Gravitate: ['2264541470675485'], ROR: ['912204634967941'] };
+// Each agency's share of the month's Meta spend, from the platform's own spend by ad account (Windsor, the ad-spend
+// feed the app already loads). null until that feed has the month. Spend in any other Meta account has no agency.
+function mklFbShares(ym) {
+  const S = (state._adSpend || {})[Number(String(ym).slice(0, 4))]; if (!S || !Array.isArray(S.rows)) return null;
+  const by = {}; let tot = 0;
+  for (const r of S.rows) { if (r.platform !== 'facebook' || String(r.ym) !== ym) continue; const v = Number(r.spend) || 0; if (!(v > 0)) continue; tot += v;
+    for (const g in MKL_FB_AGENCY_ACCOUNTS) if (MKL_FB_AGENCY_ACCOUNTS[g].includes(String(r.acct))) by[g] = (by[g] || 0) + v; }
+  if (!(tot > 0)) return null; const out = {}; for (const g in by) out[g] = by[g] / tot; return out;
+}
 function mklMonth(ym, cap) {
+  const _fbSh = mklFbShares(ym);
   cap = cap > 0 ? Math.min(31, Math.floor(cap)) : 0;
   const subs = state.reportingSubscriptions || [];
   const AL = typeof mkpAllLeads === 'function' ? mkpAllLeads() : null;
   const A = typeof spqAllocMonth === 'function' ? spqAllocMonth(ym) : null;
   const dayOf = (d) => Number(String(d || '').slice(8, 10)) || 0;
   const inCap = (d) => !cap || dayOf(d) <= cap;
-  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : ''].join('§');
+  const sig = [ym, cap, subs.length, AL ? AL.leads.length : -1, JSON.stringify((typeof spqProjCfg === 'function' && spqProjCfg()) || {}), A ? A.total + '|' + Math.round(A.unassigned || 0) + '|' + Object.keys(A.waiting || {}).length + '|' + JSON.stringify(Object.keys(A.byProv).map(k => [k, Math.round((A.byProv[k] && A.byProv[k].amt) || 0)])) : 'noA', typeof frSourceMap === 'function' ? JSON.stringify(frSourceMap()) : '', JSON.stringify(_fbSh || 0)].join('§');
   const M = state._mklMemo || (state._mklMemo = {});
   const mk = cap ? ym + '@' + cap : ym;
   if (M[mk] && M[mk].sig === sig && M[mk].subs === subs && M[mk].al === AL) return M[mk].v;
   const br = {}, ch = {}, x = {}, rep = {};   // rep = Office Staff rep → cell (per Isaac, Nov 19 — By rep on the year grid); x = office → channel → cell (per Isaac, Nov 16: the grid's cell pop-up breaks an office down by channel and a channel by office)
   const xcell = (b, c) => { const o = x[b] || (x[b] = {}); return cell(o, c); };
-  const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, cv: 0, waiting: 0 });
+  const cell = (o, k) => o[k] || (o[k] = { spend: 0, leads: 0, s: 0, svc: 0, sd: 0, cv: 0, waiting: 0 });   // sd = of the sales (s), how many have the initial SERVICED; the rest are pending (per Isaac, Dec 18 2026)
+  // Agency inside a channel (per Isaac, Dec 14 2026): Pest AI tags a contact "ROR" or "Gravitate" (both run Facebook
+  // campaigns). A lead counts for the agency on its contact; a sale counts for the agency on the Pest AI lead it links to.
+  const agc = (c, t) => { const a = c.ag || (c.ag = {}); return a[t] || (a[t] = { leads: 0, s: 0, cv: 0, spend: 0 }); };
   const TC = (b) => typeof _mktgTC === 'function' ? _mktgTC(b) : String(b || '');
   // Spend (QuickBooks, allocated).
   let spend = null, spendWaiting = 0, spendUnassigned = 0, spendLines = 0;
@@ -123,8 +139,17 @@ function mklMonth(ym, cap) {
     spend = A.total * _capF; spendUnassigned = (A.unassigned || 0) * _capF; spendLines = A.lines.filter(L => L.prov !== SPQ_SKIP && inCap(L.day)).length;
     for (const p in A.cells) for (const b in A.cells[p]) { cell(br, TC(b)).spend += A.cells[p][b] * _capF; xcell(TC(b), typeof spqLabel === 'function' ? spqLabel(p) : p).spend += A.cells[p][b] * _capF; }
     for (const p in A.byProv) cell(ch, typeof spqLabel === 'function' ? spqLabel(p) : p).spend += A.byProv[p].amt * _capF;
+    // An agency's spend = Facebook's QuickBooks dollars \u00d7 the agency's share of the month's Meta spend by ad account.
+    if (_fbSh && ch.Facebook && ch.Facebook.spend > 0) for (const g in _fbSh) agc(ch.Facebook, g).spend = ch.Facebook.spend * _fbSh[g];
     for (const p in (A.waiting || {})) { const c = cell(ch, p); c.spend += A.waiting[p].amt * _capF; c.waiting += A.waiting[p].amt * _capF; spendWaiting += A.waiting[p].amt * _capF; }
   }
+  // Projected spend (spqProjectedMonth): providers billed after the month count as their leads \u00d7 cost per lead until their
+  // QuickBooks charge is booked into it. Marked .proj on every cell it lands in, so the tables can say so.
+  let spendProj = 0;
+  const PJ = A && typeof spqProjectedMonth === 'function' ? spqProjectedMonth(ym, A, cap) : null;
+  if (PJ) for (const p in PJ.byProv) { const q = PJ.byProv[p], lb = typeof spqLabel === 'function' ? spqLabel(p) : p, c = cell(ch, lb); c.spend += q.amt; c.proj = (c.proj || 0) + q.amt; spendProj += q.amt;
+    for (const b in q.cells) { const bc = cell(br, TC(b)), xc0 = xcell(TC(b), lb); bc.spend += q.cells[b]; bc.proj = (bc.proj || 0) + q.cells[b]; xc0.spend += q.cells[b]; xc0.proj = (xc0.proj || 0) + q.cells[b]; } }
+  if (spendProj > 0) spend = (spend || 0) + spendProj;
   // New revenue (FieldRoutes): Office Staff, initial booked or done, renewals out, sold this month.
   // A new sale (per Isaac, Nov 16, second pass): a subscription whose initial is PENDING (on the calendar) or
   // SERVICED — the FieldRoutes leaderboard's pending/serviced rule — not a bare card with no appointment. New sales
@@ -139,18 +164,18 @@ function mklMonth(ym, cap) {
   for (const r of subs) {
     if (String(r.sold_by_type || '').trim() !== 'Office Staff' || String(r.sold_date || '').slice(0, 7) !== ym || !inCap(r.sold_date) || !booked(r) || !notRen(r) || !notUpsell(r)) continue;
     if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
-    const v = Number(r.subscription_contract_value) || 0, done = 1; s++; svc += done; cv += v; sales.push(r);   // pending or serviced both count (per Isaac)
-    const b = cell(br, TC(r.office_name || 'No branch')); b.s++; b.svc += done; b.cv += v;
-    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.cv += v;
-    const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
+    const v = Number(r.subscription_contract_value) || 0, done = 1, sdn = servicedInit(r) ? 1 : 0; s++; svc += done; cv += v; sales.push(r);   // pending or serviced both count (per Isaac)
+    const b = cell(br, TC(r.office_name || 'No branch')); b.s++; b.svc += done; b.sd += sdn; b.cv += v;
+    const c = cell(ch, _mklSaleChannel(r)); c.s++; c.svc += done; c.sd += sdn; c.cv += v;
+    const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r)); xc.s++; xc.svc += done; xc.sd += sdn; xc.cv += v; xc.sales = xc.sales || []; xc.sales.push(r);
     const rn = String(r.sold_by || '').trim() ? (typeof flipLastFirst === 'function' ? flipLastFirst(String(r.sold_by).trim()) : String(r.sold_by).trim()) : 'No rep';
-    const rc = cell(rep, rn); rc.s++; rc.svc += done; rc.cv += v;
+    const rc = cell(rep, rn); rc.s++; rc.svc += done; rc.sd += sdn; rc.cv += v;
   }
   // Leads (GoHighLevel, deduped).
   let leads = null;
   if (AL) {
     leads = 0;
-    for (const l of AL.leads) { if (String(l.d).slice(0, 7) !== ym || !inCap(l.d)) continue; leads++; cell(br, l.market || 'No branch').leads++; cell(ch, l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov).leads++; const xl = xcell(l.market || 'No branch', l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov); xl.leads++; (xl.leadRows || (xl.leadRows = [])).push(l); }
+    for (const l of AL.leads) { if (String(l.d).slice(0, 7) !== ym || !inCap(l.d)) continue; leads++; cell(br, l.market || 'No branch').leads++; { const cc = cell(ch, l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov); cc.leads++; if (l.tag) agc(cc, l.tag).leads++; } const xl = xcell(l.market || 'No branch', l.prov === 'Unmapped' ? 'Unmapped GHL source' : l.prov); xl.leads++; (xl.leadRows || (xl.leadRows = [])).push(l); }
   }
   // Wages (Spend tab → Wages, per rep per month; per Isaac, Nov 16 — part of CAC), spread to offices by their share
   // of the month's new revenue (mktgWagesMonth); Nov 9's by-office entries still count for months that only have those.
@@ -188,11 +213,12 @@ function mklMonth(ym, cap) {
       let best = null; for (const l of cands) if (l.d >= floor && l.d <= ceil && (!best || l.d > best.d)) best = l;
       r._mklLead = best || null;
       if (best) linked++; else unlinked.push(r);
+      if (best && best.tag) { const a = agc(cell(ch, _mklSaleChannel(r)), best.tag); a.s++; a.cv += Number(r.subscription_contract_value) || 0; }
       const xc = xcell(TC(r.office_name || 'No branch'), _mklSaleChannel(r));
       if (best) xc.linked = (xc.linked || 0) + 1; else (xc.unlinked || (xc.unlinked = [])).push(r);
     }
   }
-  const v = { ym, cap, A, spend, spendWaiting, spendUnassigned, spendLines, s, svc, cv, sales, leads, linked: AL ? linked : null, unlinked, br, ch, x, rep, labor, wages, incentives, hasLabor, hasSpend: !!A, hasLeads: !!AL, hasSubs: subs.length > 0 };
+  const v = { ym, cap, A, spend, spendProj, spendWaiting, spendUnassigned, spendLines, s, svc, cv, sales, leads, linked: AL ? linked : null, unlinked, br, ch, x, rep, labor, wages, incentives, hasLabor, hasSpend: !!A, hasLeads: !!AL, hasSubs: subs.length > 0 };
   M[mk] = { sig, subs, al: AL, v };
   return v;
 }
@@ -228,7 +254,7 @@ function _mklSnapSave(node, key) {
       if (!node || !node.isConnected || !_mklSnapReady() || key !== _mklSnapKey()) return;
       const clone = node.cloneNode(true), src = node.querySelectorAll('canvas'), dst = clone.querySelectorAll('canvas');
       dst.forEach((c, i) => { try { const img = document.createElement('img'); img.src = src[i].toDataURL('image/png'); img.style.cssText = 'width:' + (src[i].clientWidth || 300) + 'px;height:' + (src[i].clientHeight || 150) + 'px;display:block'; c.replaceWith(img); } catch (e) { /* tainted or empty canvas: leave the gap */ } });
-      clone.querySelectorAll('.arr-grip, .spinner').forEach(n => n.remove());
+      clone.querySelectorAll('.arr-ctl, .spinner').forEach(n => n.remove());
       const html = clone.innerHTML; if (html.length > 4000000) return;
       _MKL_SNAP.key = key; _MKL_SNAP.html = html; _MKL_SNAP.at = Date.now();
       if (typeof reportingIdbPutKeep === 'function') reportingIdbPutKeep(key, { html, at: _MKL_SNAP.at });
@@ -259,24 +285,25 @@ function _mktgLeanView() {
   if (typeof refreshLtvFromCloud === 'function') refreshLtvFromCloud();   // LTV cohorts for the LTV / CAC tile (per Isaac, Nov 18)
   const F = mklState(); const RNG = mklRangeOf(F.ym); const ym = RNG ? RNG.through : F.ym;   // a range keys the grid / sparklines on its last month
   // Compare to (per Isaac, Nov 11 — the key-metrics tile look): the previous month, or the same month last year.
-  const cmp = F.cmp === 'year' ? 'year' : F.cmp === 'none' ? 'none' : 'prev';   // No change hides the compare line on the tiles (per Isaac, Nov 16)
-  const pm = _mklShift(ym, cmp === 'year' ? -12 : -1);
-  if (typeof reportingLoadAdSpend === 'function') { reportingLoadAdSpend(Number(ym.slice(0, 4))); if (pm.slice(0, 4) !== ym.slice(0, 4)) reportingLoadAdSpend(Number(pm.slice(0, 4))); const y0 = Number(_mklShift(ym, -11).slice(0, 4)); if (y0 !== Number(ym.slice(0, 4)) && y0 !== Number(pm.slice(0, 4))) reportingLoadAdSpend(y0); }   // the 12-month sparklines
+  // MoM and YoY always show together on every tile (per Isaac, Dec 17 2026): the change dropdown is gone.
+  const pm = _mklShift(ym, -1), pmY = _mklShift(ym, -12);
+  if (typeof reportingLoadAdSpend === 'function') { reportingLoadAdSpend(Number(ym.slice(0, 4))); if (pm.slice(0, 4) !== ym.slice(0, 4)) reportingLoadAdSpend(Number(pm.slice(0, 4))); reportingLoadAdSpend(Number(pmY.slice(0, 4))); const y0 = Number(_mklShift(ym, -11).slice(0, 4)); if (y0 !== Number(ym.slice(0, 4)) && y0 !== Number(pm.slice(0, 4))) reportingLoadAdSpend(y0); }   // the 12-month sparklines
   // Month to date (per Isaac, Nov 16): while the open month is showing, the compare month is cut at today's day of
   // the month — Nov 1–16 vs Oct 1–16 — so the arrows don't read low against a full month. A closed month compares whole.
   const _today = new Date(), _isOpen = ym === _mklYm(_today), _cap = _isOpen ? _today.getDate() : 0;
   // A range (YTD / full year) compares with the same stretch a year earlier, whichever change is picked (MoM has no
   // meaning for a year); the open month of the earlier year is cut at today's day, as month-to-date is.
   const _rCap = RNG ? (RNG.cap || (RNG.year === _today.getFullYear() ? _today.getDate() : 0)) : 0;
-  const cur = RNG ? mklRange(RNG.year, RNG.last, RNG.cap) : mklMonth(ym), prev = RNG ? mklRange(RNG.year - 1, RNG.last, RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? 0 : _rCap) : mklMonth(pm, _cap);
+  const cur = RNG ? mklRange(RNG.year, RNG.last, RNG.cap) : mklMonth(ym), prev = RNG ? mklRange(RNG.year - 1, RNG.last, RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? 0 : _rCap) : mklMonth(pmY, _cap), prevM = RNG ? null : mklMonth(pm, _cap);
   const _mtdLbl = _cap ? ' 1\u2013' + _cap : '';
-  const _cmpTag = RNG ? 'vs ' + (RNG.year - 1) + (RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? ' full year' : ' same stretch') : 'vs ' + new Date(Number(pm.slice(0, 4)), Number(pm.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', pm.slice(0, 4) === ym.slice(0, 4) ? { month: 'short' } : { month: 'short', year: 'numeric' }) + _mtdLbl;   // the corner tag is the COMPARE period — say so (it read as the period shown)
+  const _lblOf = (q) => new Date(Number(q.slice(0, 4)), Number(q.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', q.slice(0, 4) === ym.slice(0, 4) ? { month: 'short' } : { month: 'short', year: 'numeric' }) + _mtdLbl;
+  const _rngLbl = RNG ? String(RNG.year - 1) + (RNG.kind === 'yr' && RNG.year !== _today.getFullYear() ? ' full year' : ' same stretch') : '';
   const muted = { color: 'var(--text-muted)' };
   const selSt = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const months = []; for (let i = 0; i < 18; i++) months.push(_mklYm(new Date(new Date().getFullYear(), new Date().getMonth() - i, 1)));
   const monthSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.ym = e.target.value; mountApp(); } }, ..._mklPickerOptions(F.ym));
   void months;
-  const goSpend = () => { state._mktSub = 'spend'; state._mktCtrlMonth = ym; mountApp(); };
+  const goSpend = () => { state._mktSub = 'ledger'; state._mktCtrlMonth = ym; mountApp(); };
 
   // ── Data line: where each number comes from and how fresh it is. ──
   const G = state._ghl, P = state.reportingIsSpendPayee;
@@ -288,7 +315,7 @@ function _mktgLeanView() {
   const cac = (D) => D.hasSpend && D.spend && D.svc ? D.spend / D.svc : null, ret = (D) => D.hasSpend && D.spend ? D.cv / D.spend : null, cpl = (D) => D.hasSpend && D.spend && D.leads ? D.spend / D.leads : null;
   // CAC (per Isaac, Nov 16): (marketing spend + wages + incentives) ÷ new sales, with whatever of the three is in for the
   // month — the note says what's still missing rather than the tile going blank.
-  const fcac = (D) => (D.hasSpend || D.hasLabor) && D.svc ? ((D.hasSpend ? D.spend : 0) + D.labor) / D.svc : null, avgC = (D) => D.s ? D.cv / D.s : null, svcOf = (D) => D.hasSubs ? D.svc : null;
+  const fcac = (D) => D.hasSpend && D.svc ? (D.spend + D.labor) / D.svc : null, avgC = (D) => D.s ? D.cv / D.s : null, svcOf = (D) => D.hasSubs ? D.svc : null;
   // Close rate = Plaibook's department number for the month (sold ÷ qualified, per Isaac, Nov 11), written hourly by
   // the Cloud Run job to app_settings.close_rates_dept; new sales ÷ GHL leads only until that exists for the month.
   const DEPT = typeof _closeRatesDeptStore === 'function' ? _closeRatesDeptStore() : null;
@@ -328,22 +355,33 @@ function _mktgLeanView() {
       return T; };
     const tv = (ms) => { try { const v = o.get(sumOf(ms)); return v == null || !isFinite(v) ? null : v; } catch (e) { return null; } };
     const tot = tv(MONTHS24.slice(12)), ptot = tv(MONTHS24.slice(0, 12));
+    // Rank (per Isaac, Dec 10 2026): each of the 12 months placed by how good it was, 1 = best. Best is the lowest
+    // for a cost tile and the highest for the rest. Months with the same value share a rank; a month with no value has none.
+    const _lowBest = o.upGood === false, _vals12 = v24.slice(12);
+    const rankOf = (v) => v == null ? null : 1 + _vals12.filter(x => x != null && (_lowBest ? x < v : x > v)).length;
     const pop = el('div', { style: { position: 'absolute', left: '0', width: 'max-content', minWidth: '100%', bottom: '100%', marginBottom: '6px', zIndex: '30', background: '#323230', color: '#F4F4EE', borderRadius: '10px', padding: '10px 16px', boxShadow: 'var(--shadow-lg)', fontSize: '11px', display: 'none', pointerEvents: 'none' } },
       el('div', { class: 'font-bold mb-1', style: { fontSize: '10px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#C9C9BE' } }, o.label + ' · last 12 months'),
       el('table', { style: { width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' } },
-        el('thead', {}, el('tr', {}, ...['Month', '', 'MoM', 'YoY'].map((h, i) => el('th', { style: { textAlign: i ? 'right' : 'left', fontWeight: '600', color: '#C9C9BE', padding: '0 0 3px', fontSize: '9px', letterSpacing: '.06em', textTransform: 'uppercase' } }, h)))),
+        el('thead', {}, el('tr', {}, ...['Month', '', 'MoM', 'YoY', 'Rank'].map((h, i) => el('th', { style: { textAlign: i ? 'right' : 'left', fontWeight: '600', color: '#C9C9BE', padding: '0 0 3px', fontSize: '9px', letterSpacing: '.06em', textTransform: 'uppercase' } }, h)))),
         el('tbody', {}, ...MONTHS12.map((m, i) => { const j = i + 12; const v = v24[j]; return el('tr', { style: { borderTop: '1px solid rgba(255,255,255,.08)' } },
           el('td', { style: { padding: '2px 0', color: m === ym ? '#FFFFFF' : '#C9C9BE', fontWeight: m === ym ? '700' : '400', whiteSpace: 'nowrap' } }, _mklLblS(m) + (m === ym && _cap ? ' · to date' : '')),
           el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right', fontWeight: '600' } }, v == null ? '—' : o.fmt(v)),
           el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(v, v24[j - 1]))),
-          el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(v, v24[j - 12])))); }),
+          el('td', { style: { padding: '2px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(v, v24[j - 12]))),
+          (() => { const r = rankOf(v); return el('td', { 'data-mkl-rank': r == null ? '' : String(r), style: { padding: '2px 0 2px 14px', textAlign: 'right', fontWeight: r === 1 ? '800' : '600', color: r == null ? 'var(--text-subtle)' : r === 1 ? '#4ADE80' : r <= 3 ? '#FFFFFF' : '#C9C9BE' } }, r == null ? '\u2014' : '#' + r); })()); }),
           el('tr', { style: { borderTop: '1px solid rgba(255,255,255,.35)' } },
             el('td', { style: { padding: '4px 0 2px', fontWeight: '800', color: '#FFFFFF', whiteSpace: 'nowrap' } }, 'Total · 12 mo'),
             el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right', fontWeight: '800' } }, tot == null ? '—' : o.fmt(tot)),
             el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right' } }, el('span', { style: { color: 'var(--text-subtle)' } }, '')),
-            el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(tot, ptot)))))));
+            el('td', { style: { padding: '4px 0 2px 14px', textAlign: 'right' } }, pctEl(pct(tot, ptot))),
+            el('td', {})))));
     node.style.position = 'relative'; node.style.cursor = 'default';
-    node.addEventListener('mouseenter', () => { pop.style.display = 'block'; });
+    // Opens above the tile when there is room there, else below it (per Isaac, Dec 14 2026: on the top row the table was
+    // cut off by the top of the page). 140px is kept clear for the bars pinned at the top.
+    node.addEventListener('mouseenter', () => { pop.style.display = 'block';
+      const nr = node.getBoundingClientRect(), h = pop.offsetHeight + 6, above = nr.top - 140, below = window.innerHeight - nr.bottom;
+      const up = h <= above || (h > below && above >= below);
+      pop.style.bottom = up ? '100%' : 'auto'; pop.style.top = up ? 'auto' : '100%'; pop.style.marginBottom = up ? '6px' : '0'; pop.style.marginTop = up ? '0' : '6px'; });
     node.addEventListener('mouseleave', () => { pop.style.display = 'none'; });
     node.append(pop);
     return node;
@@ -362,34 +400,29 @@ function _mktgLeanView() {
     ltv: '<path d="M3 20h18"/><path d="M4 16c3-9 6-12 9-12 2 0 4 2 7 8"/><path d="M14 4h6v6"/>',
   };
   const icon = (k) => { const w = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); w.setAttribute('viewBox', '0 0 24 24'); w.setAttribute('fill', 'none'); w.setAttribute('stroke', 'currentColor'); w.setAttribute('stroke-width', '1.8'); w.setAttribute('stroke-linecap', 'round'); w.setAttribute('stroke-linejoin', 'round'); w.style.cssText = 'width:18px;height:18px;flex:none;color:var(--text-subtle)'; w.innerHTML = ICON[k] || ''; return w; };
-  const cmpLbl = RNG ? 'last year' : cmp === 'year' ? 'last year' : 'prior month';
   const tile = (o) => {
-    const a = o.get(cur), b = o.get(prev);
-    const dv = a != null && b != null && isFinite(a) && isFinite(b) && b !== 0 ? (a - b) / Math.abs(b) : null;
-    const good = dv == null ? null : o.upGood == null ? null : (dv >= 0) === o.upGood;
-    const col = good == null ? 'var(--text-muted)' : good ? '#16A34A' : '#DC2626';
-    const vals = series(o.get);
-    const noPrior = b == null || !isFinite(b);
-    // The change sits to the RIGHT of the big number, a size smaller, stacked: % on top, the comparison under it
-    // (per Isaac, Nov 23) — frees the line under the number so the sparkline moves up.
-    const cmpLine = el('div', { class: 'flex flex-col items-end text-[11px] tabular-nums leading-tight text-right shrink-0', style: { color: 'var(--text-muted)' } },
-      dv == null ? el('span', {}, noPrior ? '—' : '—') : el('span', { class: 'font-bold', style: { color: col } }, (dv >= 0 ? '↑ +' : '↓ ') + (dv * 100).toFixed(1) + '%'),
-      el('span', { class: 'whitespace-nowrap' }, 'vs. ' + (noPrior ? 'no ' + cmpLbl : o.fmt(b))));
-    return el('div', { class: 'card p-4 flex flex-col gap-2' + (o.onClick ? ' cursor-pointer' : ''), style: { borderTop: '3px solid ' + (o.color || 'var(--accent)') }, onclick: o.onClick || null },   // no title on the card itself — the browser tooltip sat on top of the sparkline table (per Isaac, Nov 16); the ⓘ carries the tip
+    const a = o.get(cur), vals = series(o.get);
+    const delta = (D) => { const b = D ? o.get(D) : null; const dv = a != null && b != null && isFinite(a) && isFinite(b) && b !== 0 ? (a - b) / Math.abs(b) : null; return { b, dv, col: dv == null || o.upGood == null ? 'var(--text-muted)' : (dv >= 0) === o.upGood ? '#5F6C5B' : '#DC2626' }; };
+    // Both changes sit in a two-cell footer (per Isaac, Dec 17 2026, option C): vs the month before and vs the same month a year ago,
+    // each with the old figure. A range (YTD / full year) has no month-over-month, so its footer is one cell: vs last year's stretch.
+    // The old figure in the footer is shortened (52.7k, 1.1m) so it never gets cut off (per Isaac, Dec 18 2026); the full figure stays in the hover title.
+    const short = (v) => { const f = o.fmt(v), m = /^(-?\$?)([\d,]+)(\.\d+)?$/.exec(String(f)); if (!m) return f; const x = Math.abs(Number(String(m[2] + (m[3] || '')).replace(/,/g, ''))); if (!isFinite(x) || x < 1000) return f; return m[1] + (x >= 1e6 ? (x / 1e6).toFixed(1) + 'm' : (x / 1e3).toFixed(1) + 'k'); };
+    const cell = (tag, D, st) => { const d = delta(D); return el('div', { class: 'min-w-0', style: Object.assign({ padding: '7px 12px 7px 0' }, st || {}) },
+      el('div', { class: 'whitespace-nowrap truncate', style: { color: 'var(--text-subtle)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '.05em' }, title: tag + (d.b == null || !isFinite(d.b) ? ' \u00b7 no data' : ' \u00b7 ' + o.fmt(d.b)) }, 'vs ' + tag + (d.b != null && isFinite(d.b) ? ' \u00b7 ' + short(d.b) : '')),
+      el('div', { class: 'font-bold tabular-nums', style: { color: d.col, fontSize: '12px', fontFamily: 'ui-monospace, monospace' } }, d.dv == null ? '\u2014' : (d.dv >= 0 ? '\u2191 +' : '\u2193 ') + (d.dv * 100).toFixed(1) + '%')); };
+    const foot = el('div', { 'data-tile-foot': '1', style: { display: 'grid', gridTemplateColumns: RNG ? '1fr' : '1fr 1fr', borderTop: '1px solid var(--border)', margin: 'auto 0 -16px' } },
+      ...(RNG ? [cell(_rngLbl, prev)] : [cell(_lblOf(pm), prevM), cell(_lblOf(pmY), prev, { borderLeft: '1px solid var(--border)', padding: '7px 0 7px 14px' })]));
+    return el('div', { class: 'card p-4 flex flex-col gap-2' + (o.onClick ? ' cursor-pointer' : ''), onclick: o.onClick || null },   /* every tile carries the card's own charcoal bar now, not a colour per group (per Isaac, Dec 11 2026: one look across the app) */   // no title on the card itself — the browser tooltip sat on top of the sparkline table (per Isaac, Nov 16); the ⓘ carries the tip
       el('div', { class: 'flex items-center justify-between gap-2' },
         el('div', { class: 'text-[12px] font-semibold', style: { color: 'var(--text-muted)' } }, o.label, o.tip ? el('span', { class: 'ml-1 text-[10px]', style: { color: 'var(--text-subtle)' }, title: o.tip }, 'ⓘ') : null),
-        // The comparison period sits beside the icon (per Isaac, Nov 19) — the line under the number keeps just the change.
-        el('div', { class: 'flex items-center gap-2 shrink-0' }, cmp === 'none' ? null : el('span', { class: 'text-[10px] tabular-nums whitespace-nowrap', style: { color: 'var(--text-subtle)' } }, _cmpTag), icon(o.icon))),
-      el('div', { class: 'flex items-end justify-between gap-2 flex-wrap' },
-        el('div', { class: 'leading-none font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace', fontSize: '28px' } }, a == null || !isFinite(a) ? '—' : o.fmt(a),
-          // * = a cost input isn't in for this month yet (per Isaac, Nov 16), so the number will move when it is.
-          o.star ? el('span', { class: 'ml-1', style: { color: '#B45309', fontSize: '18px', verticalAlign: 'top' }, title: o.star }, '*') : null),
-        cmp === 'none' ? null : cmpLine),
+        el('div', { class: 'flex items-center gap-2 shrink-0' }, icon(o.icon))),
+      el('div', { class: 'leading-none font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace', fontSize: '28px' } }, a == null || !isFinite(a) ? '\u2014' : o.fmt(a),
+        // * = a cost input isn't in for this month yet (per Isaac, Nov 16), so the number will move when it is.
+        o.star ? el('span', { class: 'ml-1', style: { color: '#A9441F', fontSize: '18px', verticalAlign: 'top' }, title: o.star }, '*') : null),
       sparkPop(o, el('div', {}, spark(vals, o.color || 'var(--accent)'))),
-      o.note ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' }, title: o.note }, o.note) : null);
+      o.note ? el('div', { class: 'text-[10px] truncate', style: { color: 'var(--text-subtle)' }, title: o.note }, o.note) : null,
+      foot);
   };
-  const cmpSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.cmp = e.target.value; mountApp(); } },
-    ...[['none', 'No change'], ['prev', 'MoM change'], ['year', 'YoY change']].map(([v, l]) => el('option', { value: v, selected: v === cmp }, l)));
   // (The old Key metrics bar and Sources line are gone — folded into the header, per Isaac Nov 16.)
   const TEAL = '#2F7F86', EMBER = '#DF643A', INK = 'var(--text)';
   // Two rows of five, full width (per Isaac, Nov 11): what came in, then what it cost.
@@ -409,14 +442,14 @@ function _mktgLeanView() {
     ['ret', tile({ label: 'ROAS', icon: 'ret', get: ret, fmt: _mklX, upGood: true, color: TEAL, tip: 'New revenue ÷ marketing spend', onClick: drill('ret') })],
     ['mcac', tile({ label: 'Marketing CAC', icon: 'cac', get: cac, fmt: _mklUsd, upGood: false, color: INK, tip: 'Marketing spend ÷ new sales (initial pending or serviced)', onClick: drill('mcac') })],
     ['cac', tile({ label: 'Cost per job', icon: 'fcac', get: fcac, fmt: _mklUsd, upGood: false, color: INK, tip: '(Marketing spend + wages + incentives) ÷ new sales (initial pending or serviced)',
-      star: !cur.wages && !cur.incentives ? '* wages and incentives not entered for ' + _mklLblS(ym) + ' yet — marketing spend only' : !cur.wages ? '* wages not entered for ' + _mklLblS(ym) + ' yet' : !cur.incentives ? '* incentives not entered for ' + _mklLblS(ym) + ' yet' : '',
-      note: (!cur.wages && !cur.incentives ? '* wages & incentives not in yet' : !cur.wages ? '* wages not in yet' : !cur.incentives ? '* incentives not in yet' : _mklUsd(cur.wages) + ' wages · ' + _mklUsd(cur.incentives) + ' incentives'), onClick: drill('cac') })],
+      star: !cur.hasSpend ? '' : !cur.wages && !cur.incentives ? '* wages and incentives not entered for ' + _mklLblS(ym) + ' yet — marketing spend only' : !cur.wages ? '* wages not entered for ' + _mklLblS(ym) + ' yet' : !cur.incentives ? '* incentives not entered for ' + _mklLblS(ym) + ' yet' : '',
+      note: !cur.hasSpend ? 'waiting on QuickBooks spend' : (!cur.wages && !cur.incentives ? '* wages & incentives not in yet' : !cur.wages ? '* wages not in yet' : !cur.incentives ? '* incentives not in yet' : _mklUsd(cur.wages) + ' wages · ' + _mklUsd(cur.incentives) + ' incentives'), onClick: drill('cac') })],
     ['cpl', tile({ label: 'CPL', icon: 'cpl', get: cpl, fmt: _mklUsd, upGood: false, color: TEAL, tip: 'Marketing spend ÷ leads', onClick: drill('cpl') })],
     ['close', tile({ label: 'Close rate', icon: 'close', get: close, fmt: _mklPct, upGood: true, color: TEAL, tip: 'Plaibook — the Inside Sales department\u2019s sold ÷ qualified for the month', note: closeNote, onClick: drill('close') })],
     ['wages', tile({ label: 'Wages', icon: 'fcac', get: (D) => D.hasLabor || D.wages ? D.wages : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Spend tab → Wages (Inside Sales), spread to offices by share of the month’s new revenue', note: cur.wages ? shareNote(cur.wages) : 'enter on the Spend tab', onClick: drill('wages') })],
     ['inc', tile({ label: 'Incentives', icon: 'avg', get: (D) => D.hasLabor || D.incentives ? D.incentives : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Spend tab → Incentives, spread to offices by share of the month’s new revenue', note: cur.incentives ? shareNote(cur.incentives) : 'enter on the Spend tab', onClick: drill('inc') })],
-    ['tot', tile({ label: 'Total spend', icon: 'spend', get: (D) => D.hasSpend || D.hasLabor ? (D.hasSpend ? D.spend : 0) + D.labor : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Marketing spend + wages + incentives', note: cur.cv && _totSpend ? (_totSpend / cur.cv * 100).toFixed(1) + '% of new revenue = CAC %' : '', onClick: drill('tot') })],
-    ['cacp', tile({ label: 'CAC %', icon: 'cac', get: (D) => D.cv && (D.hasSpend || D.hasLabor) ? ((D.hasSpend ? D.spend : 0) + D.labor) / D.cv : null, fmt: _mklPct, upGood: false, color: INK, tip: 'Total spend ÷ new revenue', onClick: drill('cacp') })],
+    ['tot', tile({ label: 'Total spend', icon: 'spend', get: (D) => D.hasSpend ? D.spend + D.labor : null, fmt: _mklUsd, upGood: null, color: INK, tip: 'Marketing spend + wages + incentives', note: !cur.hasSpend ? 'waiting on QuickBooks spend' : cur.cv && _totSpend ? (_totSpend / cur.cv * 100).toFixed(1) + '% of new revenue = CAC %' : '', onClick: drill('tot') })],
+    ['cacp', tile({ label: 'CAC %', icon: 'cac', get: (D) => D.cv && D.hasSpend ? (D.spend + D.labor) / D.cv : null, fmt: _mklPct, upGood: false, color: INK, tip: 'Total spend ÷ new revenue', onClick: drill('cacp') })],
     // LTV / CAC replaced Revenue per lead (per Isaac, Nov 18): lifetime value of an Inside Sales customer (marketing-ltv.js)
     // over the month's cost per job. Its drill is its own pop-up, not the office × channel grid.
     ['rpl', tile({ label: 'Revenue per lead', icon: 'leads', get: (D) => D.hasLeads && D.leads ? D.cv / D.leads : null, fmt: _mklUsd, upGood: true, color: TEAL, tip: 'New revenue ÷ leads — what a lead is worth before any cost; next to CPL it is the lead margin', onClick: drill('rpl') })]   // back from LTV / CAC (per Isaac, Nov 19 — LTV / CAC has its own section below)
@@ -449,13 +482,13 @@ function _mktgLeanView() {
   const td = (t, st, r) => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap ' + (r ? 'text-right' : ''), style: Object.assign({ fontFamily: 'ui-monospace, monospace' }, st || {}) }, t);
   const row = (name, c, bold, note) => { const _cac = c.s && c.spend ? c.spend / c.s : null, _ret = c.spend ? c.cv / c.spend : null, _cpl = c.leads && c.spend ? c.spend / c.leads : null, _close = c.leads ? c.s / c.leads : null, _lab = c.labor || 0, _fcac = c.s && (c.spend || _lab) ? (c.spend + _lab) / c.s : null;
     return el('tr', { class: 'border-t', style: Object.assign({ borderColor: 'var(--border)' }, bold ? { background: 'var(--card-2)', borderTop: '2px solid var(--text)' } : {}) },
-      el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: { fontWeight: bold ? '800' : '700', fontFamily: 'inherit' } }, name, note ? el('span', { class: 'text-[10px] ml-2 font-normal', style: { color: '#B45309' } }, note) : null),
+      el('td', { class: 'px-3 py-1.5 whitespace-nowrap', style: { fontWeight: bold ? '800' : '700', fontFamily: 'inherit' } }, name, note ? el('span', { class: 'text-[10px] ml-2 font-normal', style: { color: '#A9441F' } }, note) : null),
       td(c.spend ? _mklUsd(c.spend) : '—', c.spend ? null : muted, true), td(c.leads ? _mklNum(c.leads) : '—', c.leads ? null : muted, true), td(c.s ? _mklNum(c.s) : '—', c.s ? null : muted, true), td(c.cv ? _mklUsd(c.cv) : '—', c.cv ? null : muted, true),
       td(_mklPct(_close), _close == null ? muted : null, true), td(_mklUsd(_cpl), _cpl == null ? muted : null, true), td(_mklUsd(_cac), _cac == null ? muted : null, true),
       ...(showLabor ? [td(_lab ? _mklUsd(_lab) : '—', _lab ? null : muted, true), td(_mklUsd(_fcac), _fcac == null ? muted : null, true)] : []),
-      td(_mklX(_ret), _ret == null ? muted : { fontWeight: '700', color: _ret >= 1 ? '#3E5A3A' : '#B91C1C' }, true)); };
+      td(_mklX(_ret), _ret == null ? muted : { fontWeight: '700', color: _ret >= 1 ? '#3E5A3A' : '#DC2626' }, true)); };
   let showLabor = false;   // set per table: the branch table shows wages + fully-loaded CAC when any are entered
-  const head = () => el('tr', {}, th('', false, { background: 'var(--card-2)' }), th('Spend', true), th('Leads', true), th('New sales', true), th('New revenue', true), th('Close rate', true), th('Cost / lead', true), th('Marketing CAC', true), ...(showLabor ? [th('Wages', true), th('CAC', true)] : []), th('Return', true));
+  const head = () => el('tr', {}, th('', false, { background: 'var(--card-2)' }), th('Spend', true), th('Leads', true), th('New sales', true), th('New revenue', true), th('Lead → Serviced', true), th('Cost / lead', true), th('Marketing CAC', true), ...(showLabor ? [th('Wages', true), th('CAC', true)] : []), th('Return', true));
   const sumOf = (o, keys) => keys.reduce((t, k) => { const c = o[k]; t.spend += c.spend; t.leads += c.leads; t.s += c.s; t.cv += c.cv; t.labor += c.labor || 0; return t; }, { spend: 0, leads: 0, s: 0, cv: 0, labor: 0 });
   const table = (title, sub, o, extraRows, noteOf, withLabor) => {
     showLabor = !!withLabor && Object.values(o).some(c => c.labor);
@@ -464,7 +497,7 @@ function _mktgLeanView() {
       .sort((a, b) => o === cur.ch ? a.toLowerCase().localeCompare(b.toLowerCase()) : ((o[b].spend - o[a].spend) || (o[b].cv - o[a].cv) || (o[b].leads - o[a].leads)));
     const tot = sumOf(o, keys);
     return el('div', { class: 'card overflow-hidden' },
-      el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
+      el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h' }, title), el('div', { class: 'text-[11px] mt-0.5', style: muted }, sub)),
       el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
         el('thead', {}, head()),
         el('tbody', {}, ...keys.map(k => row(k, o[k], false, noteOf ? noteOf(k, o[k]) : null)), ...(extraRows || []), keys.length ? row('Total', tot, true) : null))),
@@ -493,7 +526,7 @@ function _mktgLeanView() {
         scales: { x: { grid: { display: false }, ticks: { color: txt, font: { size: 10 }, maxRotation: 0 } }, y: { beginAtZero: true, grid: { color: grid }, ticks: { color: txt, font: { size: 10 }, callback: (v) => fmt.usd0(v) } } } } });
   }, 40);
   const chart = el('div', { class: 'card overflow-hidden' },
-    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold', title: 'Bars are QuickBooks marketing spend by charge month; the line is Office Staff new-sale contract value by sale month. A month with no QuickBooks lines shows no bar, not $0.' }, 'Spend vs new revenue · ' + _gy)),
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h', title: 'Bars are QuickBooks marketing spend by charge month; the line is Office Staff new-sale contract value by sale month. A month with no QuickBooks lines shows no bar, not $0.' }, 'Spend vs new revenue · ' + _gy)),
     el('div', { class: 'p-3', style: { height: '190px' } }, el('canvas', { id: idC })));
 
   // One header (per Isaac, Nov 16): title + compare note on the left; Previous month / Last year beside the month
@@ -501,13 +534,13 @@ function _mktgLeanView() {
   const ownerHint = (typeof isOwnerUser === 'function' && isOwnerUser()) ? el('span', { class: 'text-[11px]', style: muted }, 'Drag tiles to reorder', Array.isArray(_mktgStore().tileOrder) && _mktgStore().tileOrder.length ? el('button', { class: 'ml-2 font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { delete _mktgStore().tileOrder; _mktgSave(); mountApp(); } }, 'Reset') : null) : null;
   const srcTip = 'Sources · QuickBooks marketing' + (P && P.pulledAt ? ' ' + _mklAgo(P.pulledAt) : cur.hasSpend ? '' : ' (no lines for ' + _mklLblS(ym) + ')') + ' · FieldRoutes new sales' + (state.reportingSubscriptions ? '' : ' (loading)') + ' · GoHighLevel leads' + (G && G.at ? ' ' + _mklAgo(G.at) : ' (loading)');
   // Header controls ride on the Marketing sub-tab bar (per Isaac, Nov 16) — see mklHeaderControls(); no header card here.
-  void ownerHint; void cmpSel; void monthSel; void srcTip;
+  void ownerHint; void monthSel; void srcTip;
   // ── The one grid (per Isaac, Nov 16): rows = offices (or channels), Jan–Dec + YTD, one metric at a time — the
   // old Marketing P&L table with every metric in its dropdown. Replaces the two single-month tables and the P&L tab.
   // One card, two tables (per Isaac, Nov 25): by office and channel, or by month — a switch in the header swaps them.
   // Only the one showing is built.
   const _tblView = state._mkxTblView === 'month' ? 'month' : state._mkxTblView === 'oc' ? 'oc' : 'sum';   // All measures (the old Channel metrics) opens first
-  const grid = _tblView === 'month' ? mklYearGrid(ym) : null;
+  const grid = null;   // Office metrics (and its Office × channel / Trend views) moved to the Media Plan's Channel metrics card (Dec 17)
   void brTable; void chTable;
   // Channels × offices grid + traffic by hour (marketing-dash.js) sit between the tiles and the year grid (per Isaac, Nov 18).
   // Time to close, Traffic by hour and Calls by day and hour are off the Dashboard (per Isaac, Dec 1 — being built
@@ -519,10 +552,10 @@ function _mktgLeanView() {
   // (Funnel by channel became Channel metrics, and Channel payback is off for now — per Isaac, Nov 25. mkxFunnelCard / mkxPaybackCard are kept, not built.)
   // Channel metrics is folded into the table card as "All measures" (per Isaac, Dec 1) — one card, a dropdown to switch.
   const provPulse = null;
-  const summary = _tblView === 'sum' && typeof mkxSummaryCard === 'function' ? _safe('summary', () => mkxSummaryCard(ym, cur, RNG)) : null;
+  const summary = null;
   // Office × channel (per Isaac, Nov 25) — the first table on the page; it replaced the Channels × offices grid lower down.
-  const officeChannel = _tblView === 'oc' && typeof mkxOfficeChannelCard === 'function' ? _safe('officeChannel', () => mkxOfficeChannelCard(ym, cur, RNG && RNG.label)) : null;
-  const tables = summary || officeChannel || grid || mklYearGrid(ym);   // nothing to show by office and channel yet: the month table stands in
+  const officeChannel = null;
+  const tables = null;
   // Payback and lifetime value against CAC, by channel or office (back per Isaac, Nov 25 — the join between this tab and Retention).
   // Off again (per Isaac, Nov 30 — "get rid of payback and lifetime value table on marketing"). mkxPaybackCard is kept, not built.
   const payback = null;
@@ -534,7 +567,7 @@ function _mktgLeanView() {
     el('span', { class: 'spinner', style: { width: '14px', height: '14px' } }), 'Sales numbers are from the previous sync. The newest sync is loading and will replace them.') : null;
   // Channel metrics leads, straight under the tiles, and the office-by-channel grid sits beneath it as the drill-down
   // (per Isaac, Dec 1 — the two tables answer the same question, so the simpler one comes first).
-  return el('div', { class: 'flex flex-col gap-4' }, subsWait, subsOld, tiles, provPulse, tables, payback, chart, ttc, ...dash);   // LTV / CAC section off for now (per Isaac, Nov 24) — mklLtvSection still built, just not shown   // tiles first, Spend vs new revenue under them (per Isaac, Nov 19); the header card is gone — its controls sit on the sub-tab bar (per Isaac, Nov 16)
+  return el('div', { class: 'flex flex-col gap-4' }, (typeof mkwNewsBar === 'function' ? _safe('newsBar', () => mkwNewsBar()) : null), (typeof mkpPacingCard === 'function' ? _safe('pacing', () => mkpPacingCard()) : null), (typeof mkxMetaTestCard === 'function' ? _safe('metaTest', () => mkxMetaTestCard()) : null) /* Gravitate vs ROR test (per Isaac, Dec 23 2026) */, subsWait, subsOld, tiles, provPulse, tables, (typeof mktgLeadFlowCard === 'function' ? _safe('leadFlow', () => mktgLeadFlowCard(ym, RNG, cur)) : null), payback, chart, ttc, ...dash);   // LTV / CAC section off for now (per Isaac, Nov 24) — mklLtvSection still built, just not shown   // tiles first, Spend vs new revenue under them (per Isaac, Nov 19); the header card is gone — its controls sit on the sub-tab bar (per Isaac, Nov 16)
 }
 // The month's new sales behind the New revenue tile (same rows the table counts).
 function mklOpenSales(D, title) {
@@ -551,7 +584,7 @@ function mklOpenSales(D, title) {
 function mklTimeToCloseCard(D, lbl) {
   const sales = (D && D.sales) || []; if (!sales.length) return null;
   const leadMs = (l) => { const d = l.dUtc || l.d; if (!d) return NaN; return Date.parse(d + 'T' + (/^\d{1,2}:\d{2}/.test(String(l.t || '')) ? String(l.t).padStart(5, '0').slice(0, 5) : '12:00') + ':00Z'); };
-  const saleMs = (r) => { const a = String(r.sold_at || ''); if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(a)) return Date.parse(a.slice(0, 10) + 'T' + a.slice(11, 19).padEnd(8, ':00').slice(0, 8) + 'Z') + 7 * 3600000; const d = String(r.sold_date || '').slice(0, 10); return d ? Date.parse(d + 'T19:00:00Z') : NaN; };
+  const saleMs = (r) => { const a = String(r.sold_at || ''); if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(a)) { const w = new Date(Date.parse(a.slice(0, 10) + 'T' + a.slice(11, 19).padEnd(8, ':00').slice(0, 8) + 'Z')); return frClockToMs(w.getUTCFullYear(), w.getUTCMonth() + 1, w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds()); } const d = String(r.sold_date || '').slice(0, 10); return d ? Date.parse(d + 'T19:00:00Z') : NaN; };
   const by = new Map(), det = new Map(), late = new Map(); let after = 0, noLead = 0;
   for (const r of sales) {
     const l = r._mklLead; if (!l) { noLead++; continue; }
@@ -572,7 +605,7 @@ function mklTimeToCloseCard(D, lbl) {
   // Drill-down (per Isaac, Nov 24 — "see the data for those leads so I can verify"): every timed sale behind a row,
   // with the Pest AI lead it was matched to and both time stamps on the company clock (Mountain, UTC−7), plus the
   // sales left out because their lead is stamped after the sale.
-  const mt = (ms) => isFinite(ms) ? new Date(ms - 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '';
+  const mt = (ms) => { if (!isFinite(ms)) return ''; try { return new Date(ms).toLocaleString('sv-SE', { timeZone: 'America/Denver' }).slice(0, 16); } catch (e) { return new Date(ms - 7 * 3600000).toISOString().slice(0, 16).replace('T', ' '); } };   // real Mountain time, daylight saving included
   const openRows = (title, list, lateList) => {
     const overlay = el('div', { class: 'modal-overlay' });
     const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
@@ -592,7 +625,7 @@ function mklTimeToCloseCard(D, lbl) {
     const hth = (t) => el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap', style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0 } }, t);
     overlay.append(el('div', { class: 'card', style: { width: 'min(1300px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
       el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-        el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, 'Time to close · ' + title),
+        el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, 'Time to close · ' + title),
           el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, fmt.int(list.length) + ' timed sale' + (list.length === 1 ? '' : 's') + ', slowest first' + ((lateList || []).length ? ' · ' + lateList.length + ' not timed (lead stamped after the sale), at the bottom' : '') + ' · each sale is matched to the latest Pest AI lead on its phone or email')),
         el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
         el('button', { class: 'text-2xl leading-none px-1', style: { color: 'var(--text-muted)' }, 'aria-label': 'Close', onclick: close }, '×')),
@@ -607,7 +640,7 @@ function mklTimeToCloseCard(D, lbl) {
     td(k, true), td(a.length.toLocaleString(), tot, true), td(dur(a.reduce((x, y) => x + y, 0) / a.length), true, true), td(dur(med(a)), tot, true),
     td(pc(a, h => h < 24), tot, true), td(pc(a, h => h < 168), tot, true), td(pc(a, h => h >= 720), tot, true));
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-ttc' },
-    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'text-base font-bold' }, 'Time to close · ' + lbl),
+    el('div', { class: 'px-5 py-3' }, el('h3', { class: 'card-h' }, 'Time to close · ' + lbl),
       null),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
       el('thead', {}, el('tr', {}, th('Channel'), th('Sales', 'New sales timed', 1), th('Average', 'Mean time from lead to sale', 1), th('Median', 'Half close faster, half slower — not pulled by a few slow ones', 1), th('Same day', 'Closed within 24 hours of the lead', 1), th('Within 7 days', '', 1), th('30+ days', '', 1))),
@@ -621,7 +654,7 @@ const MKL_GRID_METRICS = [
   { k: 's', in: 'br ch rep',     label: 'New sales',       fmt: (v) => fmt.int(v),   get: (c) => c.s,                                               tip: 'New sales — initial pending or serviced in FieldRoutes, the leaderboard rule (the same thing as a booking)' },
   { k: 'avg', in: 'br ch rep',   label: 'ACV',             fmt: (v) => fmt.usd0(v),  get: (c) => c.s ? c.cv / c.s : null,                           tip: 'New revenue ÷ new sales — contract value at sale, no add-ons or upsells' },
   { k: 'leads', in: 'br ch', label: 'Leads',       fmt: (v) => fmt.int(v),   get: (c) => c.leads,                                           tip: 'GoHighLevel opportunities, one per person per 30 days' },
-  { k: 'close', in: 'br ch', label: 'Close rate',      fmt: (v) => (v * 100).toFixed(1) + '%', get: (c) => c.leads ? c.s / c.leads : null,     tip: 'New sales ÷ new leads' },
+  { k: 'close', in: 'br ch', label: 'Lead → Serviced',   fmt: (v) => (v * 100).toFixed(1) + '%', get: (c) => c.leads ? c.s / c.leads : null,     tip: 'New sales ÷ new leads' },
   { k: 'spend', in: 'br ch', label: 'Marketing spend', fmt: (v) => fmt.usd0(v),  get: (c) => c.spend,                                           tip: 'QuickBooks Advertising & Marketing, as allocated on the Spend tab' },
   { k: 'wages', in: 'br rep', label: 'Wages',           fmt: (v) => fmt.usd0(v),  get: (c) => c.wages || 0,                                      tip: 'Spend tab → Wages, spread to offices by share of the month’s new revenue' },
   { k: 'inc', in: 'br rep',   label: 'Incentives',      fmt: (v) => fmt.usd0(v),  get: (c) => c.inc || 0,                                        tip: 'Spend tab → Incentives, spread to offices by share of the month’s new revenue' },
@@ -645,7 +678,7 @@ function mklYearGrid(ym) {
   // before (Jan reads against last December) or the same month a year earlier; YTD compares year to date to the
   // same stretch of last year.
   // The grid follows the change dropdown on the Metrics/Spend bar (per Isaac, Nov 16) — one control for tiles and grid.
-  const _cmpF = mklState().cmp; const chg = _cmpF === 'year' ? 'yoy' : _cmpF === 'none' ? 'none' : 'mom';
+  const chg = 'mom';   // the change dropdown is gone (per Isaac, Dec 17 2026); the grid keeps its month-over-month default
   const prevMonths = chg === 'none' ? null : (() => { const o = []; for (let i = 0; i < 12; i++) o.push(mklMonth((year - 1) + '-' + String(i + 1).padStart(2, '0'))); return o; })();
   const zero = () => ({ spend: 0, leads: 0, s: 0, svc: 0, cv: 0, labor: 0, wages: 0, inc: 0 });
   const add = (t, c) => { t.spend += c.spend || 0; t.leads += c.leads || 0; t.s += c.s || 0; t.svc += c.svc || 0; t.cv += c.cv || 0; t.labor += c.labor || 0; t.wages += c.wages || 0; t.inc += c.inc || 0; return t; };
@@ -688,7 +721,7 @@ function mklYearGrid(ym) {
   const _shadeAll = M.get(totYtd());
   const _shade = (v, band, future) => { if (band) return { background: 'var(--card-2)' }; if (v == null || !isFinite(v) || future) return {};
     const up = UP_GOOD[M.k];
-    if (up === false) return _shadeAll ? { color: v <= _shadeAll * 0.75 ? '#15803D' : v >= _shadeAll * 1.25 ? '#DC2626' : 'var(--text)', fontWeight: v <= _shadeAll * 0.75 || v >= _shadeAll * 1.25 ? '800' : '500' } : {};
+    if (up === false) return _shadeAll ? { color: v <= _shadeAll * 0.75 ? '#5F6C5B' : v >= _shadeAll * 1.25 ? '#DC2626' : 'var(--text)', fontWeight: v <= _shadeAll * 0.75 || v >= _shadeAll * 1.25 ? '800' : '500' } : {};
     if (up == null || !(_shadeMax > 0) || !(v > 0)) return {};
     const r = Math.min(1, v / _shadeMax); return { background: 'rgba(95,108,91,' + (0.06 + 0.6 * r).toFixed(2) + ')', color: r > 0.55 ? '#fff' : 'var(--text)' }; };
   const _td = (c, bold, future, base, band) => {
@@ -720,7 +753,7 @@ function mklYearGrid(ym) {
   const _swap = () => { const y = window.scrollY, next = mklYearGrid(ym); card.replaceWith(next); window.scrollTo(0, y); };
   const card = el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-tables' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('h3', { class: 'text-base font-bold', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + (SM ? ' · rolling 3 months · ' : ' by month · ') + year),
+      el('h3', { class: 'card-h', title: M.tip + '. YTD runs through ' + _mklLblS(ym) + '; ratios in YTD come from the summed dollars.' + (chg === 'mom' ? ' MoM: against the month before (Jan against last December); YTD has no MoM.' : chg === 'yoy' ? ' YoY: against the same month last year; YTD against the same stretch of last year.' : '') }, M.label + (SM ? ' · rolling 3 months · ' : ' by month · ') + year),
       chgLbl ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, chgLbl.replace(/^ · /, '') + ' on hover') : null,
       el('span', { class: 'ml-auto' }), typeof mkxTableSwitch === 'function' ? mkxTableSwitch('month') : null, smSel, bySel, metricSel),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
@@ -762,11 +795,11 @@ function mklCellPop(p) {
     el('thead', {}, el('tr', {}, th(otherLbl.replace('By ', '')), th('Spend', true), th('Leads', true), th('Sales', true), th('Revenue', true), th('CPL', true), th('Mkt CAC', true), th('ROAS', true))),
     el('tbody', {}, ...rows.map(([k, c]) => { const sl = salesOf(k); return el('tr', { class: 'border-t' + (sl.length ? ' cursor-pointer hover:brightness-95' : ''), style: { borderColor: 'var(--border)' }, title: sl.length ? 'Click for the accounts' : '', onclick: sl.length ? () => openReportingDrillModal({ chartTitle: who + ' · ' + k + ' · ' + when, sliceLabel: sl.length + ' new sale' + (sl.length === 1 ? '' : 's') + ' · ' + fmt.usd0(c.cv), rows: sl, formatValue: fmt.usd0 }) : null },
       td(k, false, { fontWeight: '700' }), td(c.spend ? fmt.usd0(c.spend) : '—', true), td(c.leads ? fmt.int(c.leads) : '—', true), td(c.s ? fmt.int(c.s) : '—', true), td(c.cv ? fmt.usd0(c.cv) : '—', true),
-      td(c.spend && c.leads ? fmt.usd0(c.spend / c.leads) : '—', true), td(c.spend && c.s ? fmt.usd0(c.spend / c.s) : '—', true), td(c.spend ? (c.cv / c.spend).toFixed(2) + 'x' : '—', true, c.spend ? { fontWeight: '700', color: c.cv / c.spend >= 1 ? '#3E5A3A' : '#B91C1C' } : {})); })))
+      td(c.spend && c.leads ? fmt.usd0(c.spend / c.leads) : '—', true), td(c.spend && c.s ? fmt.usd0(c.spend / c.s) : '—', true), td(c.spend ? (c.cv / c.spend).toFixed(2) + 'x' : '—', true, c.spend ? { fontWeight: '700', color: c.cv / c.spend >= 1 ? '#3E5A3A' : '#DC2626' } : {})); })))
     : el('div', { class: 'text-[11px] py-2', style: muted }, 'Nothing to break down here.');
   const card = el('div', { class: 'card', style: { width: 'min(820px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, who + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, p.key == null ? 'Every office' : (p.by === 'br' ? 'Office' : 'Channel') + ' · every metric, then ' + otherLbl.toLowerCase())),
+      el('div', {}, el('h3', { class: 'card-h' }, who + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, p.key == null ? 'Every office' : (p.by === 'br' ? 'Office' : 'Channel') + ' · every metric, then ' + otherLbl.toLowerCase())),
       el('button', { class: 'ml-auto text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'px-5 py-3' }, metricsEl),
     el('div', { class: 'px-5 pt-2 pb-1 text-[10px] uppercase tracking-widest font-bold', style: { color: 'var(--text-subtle)' } }, otherLbl + (p.ym ? '' : ' · YTD')),
@@ -813,26 +846,66 @@ function mklMetricPop(k, D, ym, cap) {
     el('div', { class: 'text-[11px] py-2 px-1', style: muted }, M.label + ' is not split by channel: wages and incentives belong to an office, not a channel.'));
   const card = el('div', { class: 'card', style: { width: 'min(760px, calc(100vw - 32px))', maxHeight: '86vh', overflow: 'auto', margin: '6vh auto 0' }, onclick: (e) => e.stopPropagation() },
     el('div', { class: 'px-5 py-3 border-b flex items-start gap-3', style: { borderColor: 'var(--border)' } },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, M.label + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, M.tip)),
+      el('div', {}, el('h3', { class: 'card-h' }, M.label + ' · ' + when), el('div', { class: 'text-[11px] mt-0.5', style: muted }, M.tip)),
       el('div', { class: 'ml-auto text-2xl font-black tabular-nums', style: { fontFamily: 'ui-monospace, monospace' } }, big),
       el('button', { class: 'text-2xl leading-none', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'p-4 grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' } }, tableOf('br', D.br, 'By office'), _splits.includes('ch') ? tableOf('ch', D.ch, 'By channel') : notByCh),
-    /^(spend|wages|inc|tot)$/.test(k) ? el('div', { class: 'px-5 pb-3 text-[11px]' }, el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { close(); state._mktSub = 'spend'; state._mktCtrlMonth = ym; mountApp(); } }, 'Open the Spend tab →')) : null);
+    /^(spend|wages|inc|tot)$/.test(k) ? el('div', { class: 'px-5 pb-3 text-[11px]' }, el('button', { class: 'font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { close(); state._mktSub = 'ledger'; state._mktCtrlMonth = ym; mountApp(); } }, 'Open the QuickBooks tab →')) : null);
   overlay.append(card); document.body.append(overlay);
 }
 
 // The Metrics controls for the Marketing sub-tab bar (per Isaac, Nov 16): owner's drag hint + Reset, the compare
 // dropdown, the month picker.
 function mklHeaderControls(monthOnly) {
-  const F = mklState(); const cmp = F.cmp === 'year' ? 'year' : F.cmp === 'none' ? 'none' : 'prev';
+  const F = mklState();
   const selSt = { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' };
   const monthSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.ym = e.target.value; mountApp(); } }, ..._mklPickerOptions(F.ym));
-  const cmpSel = el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', style: selSt, onchange: (e) => { F.cmp = e.target.value; mountApp(); } },
-    ...[['none', 'No change'], ['prev', 'MoM change'], ['year', 'YoY change']].map(([v, l]) => el('option', { value: v, selected: v === cmp }, l)));
   const m = _mktgStore();
   const ownerHint = (typeof isOwnerUser === 'function' && isOwnerUser()) ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Drag tiles to reorder', Array.isArray(m.tileOrder) && m.tileOrder.length ? el('button', { class: 'ml-2 font-semibold underline', style: { color: 'var(--accent)' }, onclick: () => { delete m.tileOrder; _mktgSave(); mountApp(); } }, 'Reset') : null) : null;
   void ownerHint;   // the "Drag tiles to reorder · Reset" hint is gone (per Isaac, Nov 19) — the tiles still drag
   // Morning brief sits on this bar, left of the change picker (per Isaac, Nov 24).
   const briefBtn = null;   // Morning brief button removed (per Isaac, Nov 25); mkxOpenBrief stays in the code.
-  return (monthOnly ? [briefBtn, monthSel] : [briefBtn, cmpSel, monthSel]).filter(Boolean);   // Dashboard shows just the month (per Isaac, Nov 18)
+  return [briefBtn, monthSel].filter(Boolean);   // Dashboard shows just the month (per Isaac, Nov 18)
+}
+
+// Customer quality by channel and office (per Isaac, Dec 21 2026: early cancels and "LTV/CAC").
+// Cohort (per Isaac, Dec 21 2026: "early cancel should only count jobs that book ... initial service completed"): Office Staff
+// new sales (renewals, upsells and non-sale services out, the same rules as mklMonth) whose INITIAL SERVICE IS COMPLETED, with
+// the initial done in the last 24 months. Each customer's clock starts at its initial service (the sold date if FieldRoutes
+// has no service date on a completed initial).
+//   early  = cancelled within 90 days of the initial service, of the customers serviced at least 90 days ago;
+//   churn  = cancels per customer-year: cancels ÷ the years every sale was active (sold date to its cancel, or to today);
+//   life   = 1 ÷ churn, capped at MKL_LIFE_CAP years (a channel with almost no cancels yet would otherwise read as forever);
+//   ltv    = the average annual recurring value of the sales × life. Revenue, not margin: no cost of service is taken off.
+// A group needs MKL_RET_MIN sales and MKL_RET_MIN_CX cancels for its own churn; with fewer it borrows its channel's (an office)
+// or the company's (a channel), and says so (borrowed). Keys: channel, channel + '|' + office (lower case), '*' for all.
+// ready = enough history for the group's OWN LTV to stand in Lead flow's LTV : CAC (per Isaac, Dec 21 2026: "once we have enough
+// data, we SHOULD swap it to an actual LTV:CAC by channel"): MKL_OWN_MIN serviced customers, MKL_OWN_CX cancels and MKL_OWN_YRS
+// customer-years of its own. Until then Lead flow uses the Office Staff baseline. Raise or lower these to taste.
+const MKL_LIFE_CAP = 5, MKL_RET_MIN = 30, MKL_RET_MIN_CX = 5, MKL_OWN_MIN = 100, MKL_OWN_CX = 10, MKL_OWN_YRS = 50;
+function mklRetentionIdx(now) {
+  const subs = state.reportingSubscriptions || []; if (!subs.length) return null;
+  const M = mklRetentionIdx._m; if (M && M.subs === subs) return M.v;
+  now = now || new Date(); const T = now.getTime(), DAY = 86400000, from = T - 730 * DAY;
+  const srcClass = (s) => typeof reportingSourceClass === 'function' ? reportingSourceClass(reportingSourceOf(s)) : '';
+  const G = {}, g = (k) => G[k] || (G[k] = { n: 0, n90: 0, c90: 0, cx: 0, yrs: 0, arv: 0 });
+  for (const r of subs) {
+    if (String(r.sold_by_type || '').trim() !== 'Office Staff') continue;
+    const done = !!r.initial_serviced_date || String(r.initial_status || '').trim().toLowerCase() === 'completed'; if (!done) continue;
+    const sd = Date.parse(String(r.initial_serviced_date || r.sold_date || '').slice(0, 10) + 'T00:00:00Z'); if (!sd || sd < from || sd > T) continue;
+    const cls = srcClass(r); if (cls === 'renewal' || cls === 'upsell') continue;
+    if (typeof reportingNonSaleService === 'function' && reportingNonSaleService(r.subscription)) continue;
+    const cd = Date.parse(String(r.subscription_date_canceled || '').slice(0, 10) + 'T00:00:00Z') || 0, cx = cd && cd <= T && cd >= sd;
+    const ch = _mklSaleChannel(r), off = String(typeof _mktgTC === 'function' ? _mktgTC(r.office_name || '') : (r.office_name || '')).trim().toLowerCase();
+    for (const k of ['*', ch, ch + '|' + off]) { const o = g(k); o.n++; o.arv += Number(r.annual_recurring_value) || 0; o.yrs += ((cx ? cd : T) - sd) / (365 * DAY); if (cx) o.cx++;
+      if (T - sd >= 90 * DAY) { o.n90++; if (cx && cd - sd <= 90 * DAY) o.c90++; } }
+  }
+  const own = (o) => o && o.n >= MKL_RET_MIN && o.cx >= MKL_RET_MIN_CX && o.yrs > 0 ? o.cx / o.yrs : null;
+  const v = {};
+  for (const k in G) { const o = G[k], base = k === '*' ? null : k.includes('|') ? G[k.split('|')[0]] : G['*'];
+    let churn = own(o), borrowed = '';
+    if (churn == null && base) { churn = own(base); borrowed = k.includes('|') ? 'channel' : 'company'; if (churn == null && k.includes('|')) { churn = own(G['*']); borrowed = 'company'; } }
+    const life = churn > 0 ? Math.min(MKL_LIFE_CAP, 1 / churn) : (churn === 0 ? MKL_LIFE_CAP : null), arv = o.n ? o.arv / o.n : 0;
+    v[k] = { n: o.n, n90: o.n90, c90: o.c90, early: o.n90 >= 10 ? o.c90 / o.n90 : null, cx: o.cx, yrs: o.yrs, churn, life, arv, ltv: life != null && arv > 0 ? arv * life : null, borrowed, ready: !borrowed && o.n >= MKL_OWN_MIN && o.cx >= MKL_OWN_CX && o.yrs >= MKL_OWN_YRS }; }
+  mklRetentionIdx._m = { subs, v }; return v;
 }

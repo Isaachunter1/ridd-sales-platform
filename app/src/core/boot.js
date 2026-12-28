@@ -84,7 +84,14 @@ async function boot() {
     if (session) {
       if (state.profile) return;   // already hydrated — nothing to do
       setTimeout(() => loadAndRender(), 0);
-    } else mountAuth();
+    } else if (state.profile) {
+      // The session ended under a loaded app (sign-out, or the refresh token
+      // was refused). Leaving the profile in state let the background resync
+      // pull empty rows and paint the app back over the login screen with $0
+      // everywhere. Start clean instead: the reload lands on the login screen.
+      state.profile = null;
+      location.reload();
+    } else mountAuthOrJoin();
   });
 
   if (recoveryFromUrl) {
@@ -100,7 +107,7 @@ async function boot() {
     // signed out). Clear it so a later normal sign-in isn't hijacked.
     recoveryPending = false;
     try { sessionStorage.removeItem('ridd_recovery_pending'); } catch { /* ignore */ }
-    mountAuth();
+    mountAuthOrJoin();   // a manager invite link (?join=) opens the sign-up form
     return;
   }
   if (recoveryPending) {

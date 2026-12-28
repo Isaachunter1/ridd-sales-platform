@@ -212,7 +212,7 @@ function reportingAuditing() {
   const repTeamOf = (rep) => (repMeta[rep] || {}).team || 'Unassigned';
 
   const rate = (pair) => pair[1] > 0 ? pair[0] / pair[1] : null;
-  const GOOD = 'rgba(21,128,61,.14)', BAD = 'rgba(220,38,38,.14)';
+  const GOOD = 'rgba(95,108,91,.14)', BAD = 'rgba(220,38,38,.14)';
   const passShade = (p) => p == null ? '' : (p >= 0.85 ? GOOD : p < 0.65 ? BAD : '');
 
   // ── UI bits ──
@@ -481,7 +481,7 @@ function reportingAuditing() {
     const _lockAxis = (card) => { try { const sc = card.querySelector('.scroll-x'); if (sc && typeof axisLockScroll === 'function') axisLockScroll(sc); } catch (e) { /* plain scroll */ } return card; };   // one direction at a time (per Isaac, Nov 24)
     return _lockAxis(el('div', { class: 'card overflow-hidden' },
       el('div', { class: 'px-4 pt-4 pb-2 flex items-center justify-between gap-3 flex-wrap' },
-        el('h3', { class: 'text-base font-bold' }, label),
+        el('h3', { class: 'card-h' }, label),
         headerRight || null),
       el('div', { class: 'px-4 pb-2 text-[10px]', style: { color: 'var(--text-muted)' } }, (kind === 'rep' ? 'Dot = the rep\u2019s team. ' : '') + 'Red = failed audits, or failed accounts churning more than passed ones. Pass % is green at 85% or better and red under 65%.'),
       el('div', { class: scrolls ? 'scroll-x' : '', style: scrolls ? { overflow: 'auto', maxHeight: '70vh' } : {} },
@@ -556,12 +556,7 @@ function reportingAuditing() {
         onchange: (e) => { state.auditCustomEnd = e.target.value; mountApp(); },
       }),
       // (Export button removed per Isaac, Sep 2026 — exportAuditingXlsx kept for the console.)
-      el('button', {
-        class: 'rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-95',
-        style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
-        title: 'Assign reps to teams / tiers (same as the Indicators tab)',
-        onclick: () => openManageTeamsModal(),
-      }, '\ud83d\udc65'),
+      // (Manage teams button removed per Isaac, Dec 15 2026; teams are managed from Settings.)
       ].filter(Boolean);
       // Desktop: these ride in the sub-tab row, right-justified (per Isaac, Oct 14); phones keep the pinned bar.
       if (reportingTabSlotPut(_auditCtl)) return null;
@@ -760,10 +755,10 @@ function addOnNoRepAuditCard(opts) {
       + needsN + ' with no visit booked since the add-on went on' + (bothN ? ' (' + bothN + ' of them also have no rep)' : '') + ' — book the service.'
       + (noApptN ? ' Not listed: ' + noApptN + ' more with no rep on plans that are frozen, cancelled or never started (no service, signed agreement or autopay).' : '');
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._aoNoRepOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (likelyN ? '#DC2626' : rows.length ? '#D97706' : 'var(--ok)') : '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (likelyN ? '#DC2626' : rows.length ? '#A9441F' : 'var(--ok)') : '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'To do · Add-ons: no rep or no visit booked'),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, status),
-    rows.length ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: likelyN ? '#DC2626' : '#D97706' } }, String(rows.length)) : null,
+    rows.length ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: likelyN ? '#DC2626' : '#A9441F' } }, String(rows.length)) : null,
     el('span', { class: rows.length ? 'text-[11px]' : 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, open ? '▴' : '▾'));
   const list = open && rows.length ? el('div', { class: 'border-t', style: { borderColor: 'var(--border)' } }, ...rows.slice(0, 500).map((r, i) =>
     el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs', style: { borderColor: 'var(--border)' } },
@@ -771,7 +766,7 @@ function addOnNoRepAuditCard(opts) {
       el('span', { class: 'font-semibold shrink-0', style: { minWidth: '70px' } }, '#' + r.a.customer_id),
       el('span', { class: 'shrink-0', style: { minWidth: '150px', color: 'var(--text-muted)' } }, (r.a.base_service || '') + ' · sub ' + r.a.subscription_id),
       el('span', { class: 'shrink-0 font-semibold', style: { minWidth: '170px' } }, r.a.service_name + ' ' + fmt.usd(Number(r.a.recurring_amount) || 0) + ' / service'),
-      el('span', { class: 'shrink-0 text-[10px] font-black uppercase tracking-widest', style: { minWidth: '118px', color: r.isNoRep ? '#DC2626' : '#B45309' } }, r.isNoRep && r.needsAppt ? 'No rep · no visit' : r.isNoRep ? 'No rep' : 'No visit'),
+      el('span', { class: 'shrink-0 text-[10px] font-black uppercase tracking-widest', style: { minWidth: '118px', color: r.isNoRep ? '#DC2626' : '#A9441F' } }, r.isNoRep && r.needsAppt ? 'No rep · no visit' : r.isNoRep ? 'No rep' : 'No visit'),
       el('span', { class: 'flex-1 min-w-0', style: { color: r.likely ? '#DC2626' : 'var(--text-muted)' } },
         'added ' + String(r.a.added_at || '').slice(0, 10) + (r.days == null ? ' · sale date not found' : r.days <= 0 ? ' · the same day as the sale' : ' · ' + r.days + ' day' + (r.days === 1 ? '' : 's') + ' after the sale') + (!r.isNoRep ? ' · credited to ' + (r.rep || 'a rep') : r.likely && r.seller ? ' · sold by ' + r.seller + ', probably theirs' : r.seller ? ' · account sold by ' + r.seller : '') + (r.apptNote ? ' · ' + r.apptNote : ''))))) : null;
   if (opts && opts.item) return { rvIds: rows.map(r => String(r.a.id)), key: 'addon', tag: 'Add-ons', sev: !Array.isArray(d) ? 'amber' : likelyN ? 'red' : rows.length ? 'amber' : 'ok', count: Array.isArray(d) ? rows.length : null, text: status, detail: list, title: 'Add-ons: no rep or no visit booked' };
@@ -801,7 +796,7 @@ function feeCreditAuditCard(opts) {
     : !rows.length ? 'All clear — no service fee is credited to a person.'
     : rows.length + ' account' + (rows.length === 1 ? '' : 's') + ' with a service fee credited to a person — set Commission To back to N/A (or a FieldRoutes account) on the fee line';
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._feeAuditOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (rows.length ? '#DC2626' : 'var(--ok)') : '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: Array.isArray(d) ? (rows.length ? '#DC2626' : 'var(--ok)') : '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'To do · Service fees'),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, status),
     rows.length ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: '#DC2626' } }, String(rows.length)) : null,
@@ -814,7 +809,7 @@ function feeCreditAuditCard(opts) {
       el('span', { class: 'shrink-0', style: { minWidth: '140px', color: 'var(--text-muted)' } }, (r.base_service || '') + ' · sub ' + r.subscription_id),
       el('span', { class: 'flex-1 min-w-0' }, fees.map(l => l.name + ' ' + fmt.usd(Number(l.per_service) || 0) + ' credited to ' + ((l.credited_profile_id && ((state.profiles || []).find(x => x.id === l.credited_profile_id) || {}).full_name) || empName(l.credited_employee_id))).join(' · ')));
   })) : null;
-  if (opts && opts.item) return { rvIds: rows.map(r => String(r.subscription_id)), key: 'fee', tag: 'Service fees', sev: !Array.isArray(d) || state.frRoster == null ? 'amber' : rows.length ? 'red' : 'ok', count: Array.isArray(d) && state.frRoster != null ? rows.length : null, text: status, detail: list, title: 'Service fees credited to a person' };
+  if (opts && opts.item) return { rvIds: rows.map(r => String(r.subscription_id)), key: 'fee', tag: 'Service fees', sev: !Array.isArray(d) || state.frRoster == null ? 'amber' : rows.length ? 'amber' : 'ok', count: Array.isArray(d) && state.frRoster != null ? rows.length : null, text: status, detail: list, title: 'Service fees credited to a person' };
   return el('div', { class: 'card overflow-hidden' }, head, list);
 }
 
@@ -825,17 +820,17 @@ function feeCreditAuditCard(opts) {
 function auditTaskCard(t) {
   // A task that cannot run yet (a setting is missing) says so in amber instead of showing a misleading zero.
   if (t.warn) return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'w-full flex items-center gap-2 px-4 py-2.5' },
-    el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: '#D97706' } }),
+    el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: '#A9441F' } }),
     el('span', { class: 'text-[11px] uppercase tracking-widest font-bold shrink-0' }, 'To do · ' + t.title),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, t.warn)));
   const n = t.rows.length;
-  const open = n ? () => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: n.toLocaleString() + ' ' + (n === 1 ? t.noun : t.noun + 's'), rows: t.rows, formatValue: fmt.usd0 }) : null;
+  const open = n ? () => openReportingDrillModal({ chartTitle: 'Auditing · ' + t.title, sliceLabel: n.toLocaleString() + ' ' + (n === 1 ? t.noun : t.noun + 's'), rows: t.rows, formatValue: fmt.usd0, review: { key: t.title, idOf: (r) => r.subscription_id != null ? r.subscription_id : r.customer_id } }) : null;   // Reviewed by on this table too (per Isaac, Dec 15 2026); same key as the task list's own Review table
   return el('div', { class: 'card overflow-hidden' },
     el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', style: { cursor: open ? 'pointer' : 'default' }, title: open ? 'Click for the accounts' : '', onclick: () => { if (open) open(); } },
-      el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: n ? (t.tone === 'check' ? '#D97706' : '#DC2626') : 'var(--ok)' } }),
+      el('span', { class: 'inline-block rounded-full shrink-0', style: { width: '8px', height: '8px', background: n ? (t.tone === 'check' ? '#A9441F' : '#DC2626') : 'var(--ok)' } }),
       el('span', { class: 'text-[11px] uppercase tracking-widest font-bold shrink-0' }, 'To do · ' + t.title),
       el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, n ? t.todo(n) : t.ok),
-      n ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: t.tone === 'check' ? '#D97706' : '#DC2626' } }, n.toLocaleString()) : null,
+      n ? el('span', { class: 'ml-auto text-sm font-black tabular-nums', style: { color: t.tone === 'check' ? '#A9441F' : '#DC2626' } }, n.toLocaleString()) : null,
       n ? el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, '→') : null));
 }
 // ── Auditing tasks as one dropdown list (per Isaac, Oct 13 — same look as Needs attention on Marketing) ──
@@ -843,7 +838,7 @@ function auditTaskCard(t) {
 // Built off-render (deferredMemo): null until the first build is done.
 function auditTaskItems() {
   return deferredMemo('auditTasks', () => [state.allSales, state.reportingSubscriptions, state._svcChg, state._feeAudit, state.allProfiles, state._indicatorRawSales, state.unloggedSales, state._crmDeletedIdsRaw, state.reportingSourceConfig, state._ghl, state._attr],
-    () => perfT('auditTaskItems', () => _auditTaskItemsRaw()));
+    () => perfT('auditTaskItems', () => _auditTaskItemsRaw()), { ttlMs: 600000 });   // 10 min ceiling: the data deps above rebuild it on any change (Dec 28 2026 speed sweep; was 2 min, a 1.3 s freeze each time)
 }
 // The CRM Needs-attention checks (src/core/exceptions.js — location, source, cancel reasons, duplicates, lead flow…),
 // as Auditing rows (per Isaac, Nov 9: "put all of these needs attention items inside of the auditing tab"). Same
@@ -867,7 +862,9 @@ function _auditTaskItemsRaw() {
   try { items.push(feeCreditAuditCard({ item: true })); } catch (e) { console.warn('[auditing] fee task', e); }
   try { items.push(addOnNoRepAuditCard({ item: true })); } catch (e) { console.warn('[auditing] add-on task', e); }
   try { if (typeof serviceChangeAuditItem === 'function') items.push(serviceChangeAuditItem()); } catch (e) { console.warn('[auditing] service-change task', e); }
+  try { if (typeof saleChangeAuditItem === 'function') items.push(saleChangeAuditItem()); } catch (e) { console.warn('[auditing] sale-change task', e); }
   try { items.push(...auditSalesItems()); } catch (e) { console.warn('[auditing] sales tasks', e); }
+  try { items.push(...auditDataItems()); } catch (e) { console.warn('[auditing] data items', e); }
   try { const sc = auditSourceCheckItem(); if (sc) items.push(...(Array.isArray(sc) ? sc : [sc])); } catch (e) { console.warn('[auditing] source check', e); }
   for (const t of auditSubTasks()) {
     if (t.warn) { items.push({ key: t.title, tag: t.tag || 'Setup', title: t.title, sev: 'amber', count: null, text: t.warn }); continue; }
@@ -952,7 +949,7 @@ function crmDelReviewItem() {
       el('span', { class: 'font-bold tabular-nums' }, '#' + c.id),
       el('span', { class: 'font-semibold' }, c.name || '—'),
       el('span', { style: { color: 'var(--text-muted)' } }, [c.office, c.subs.join(', '), c.rep].filter(Boolean).join(' · ')),
-      el('span', { class: 'tabular-nums', style: { color: '#B45309' } }, 'initial ' + c.appt + ' · ' + Math.round((today - Date.parse(c.appt)) / 86400000) + 'd ago, still Pending'),
+      el('span', { class: 'tabular-nums', style: { color: '#A9441F' } }, 'initial ' + c.appt + ' · ' + Math.round((today - Date.parse(c.appt)) / 86400000) + 'd ago, still Pending'),
       el('span', { class: 'tabular-nums font-semibold' }, fmt.usd0(c.value)),
       el('span', { class: 'ml-auto inline-flex gap-1.5' },
         btn('🗑 Deleted', { borderColor: '#DC2626', color: '#DC2626' }, () => crmDelReviewMark(c.id, 'deleted')),
@@ -969,13 +966,78 @@ function crmDelReviewItem() {
 // and never serviced, attribution, below minimum). Presentation only: every member keeps its own key and its own
 // accounts, so nothing already ticked comes back and each list still opens on its own.
 const AUDIT_SECTIONS = [['rep', 'Affects reporting'], ['pay', 'Affects pay'], ['cust', 'Affects billing or the customer']];   // reporting first (per Isaac, Nov 25)
+// ── Rep names, rep types and cancel-reason spellings (folded in from Settings → Data integrity and Data Hygiene, Dec 2026) ──
+// Same checks, now tasks: each opens its rows with Review →. Dropped as duplicates of tasks that already exist:
+// cancels with no reason (No reason), duplicate active subscriptions (Duplicates), quick cancels coded as something else
+// (Cancellation) and, as not an error, reps selling in more than one office.
+function auditDataItems() {
+  const items = [];
+  const raw = state._indicatorRawSales || [];
+  const _sig = (n) => String(n || '').toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+  const money0 = (v) => '$' + Math.round(v || 0).toLocaleString();
+  const listTable = (cols, rows) => el('div', { class: 'scroll-x border-t', style: { borderColor: 'var(--border)', maxHeight: '320px', overflowY: 'auto' } },
+    el('table', { class: 'w-full text-[11px]' },
+      el('thead', { style: { position: 'sticky', top: 0, background: 'var(--card-2)' } }, el('tr', {},
+        ...cols.map((c, i) => el('th', { class: (i === 0 ? 'text-left pl-4 pr-2' : 'text-left px-2') + ' py-1.5 text-[9px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, c)))),
+      el('tbody', {}, ...rows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
+        ...r.map((v, i) => el('td', { class: (i === 0 ? 'pl-4 pr-2' : 'px-2') + ' py-1.5 whitespace-nowrap' }, v)))))));
+  const saleRow = (x) => [getCanonicalRepName(x.rep || '—'), x.customerId || '—', x.customer || '—', x.office || '—', x.source || '—', money0(x.contractValue), x.dateSold || '—'];
+  const SALE_COLS = ['Rep', 'Cust ID', 'Customer', 'Office', 'Source', 'Contract', 'Sold'];
+  const add = (tag, title, n, sev, text, build) => {
+    const it = { key: title, tag, title, sev: n ? sev : 'ok', count: n, text: n ? text : 'All clear.' };
+    if (n && build) Object.defineProperty(it, 'detail', { enumerable: true, get() { try { return build(); } catch (e) { return null; } } });
+    items.push(it);
+  };
+  if (raw.length) {
+    const typeMap = state._indicatorRepTypeBySig || {};
+    const rosterSigs = new Set();
+    (state.frRoster || []).forEach(e => { [(typeof _frEmpName === 'function') ? _frEmpName(e) : '', (typeof _frRealName === 'function') ? _frRealName(e) : ''].forEach(nm => { const g = _sig(nm); if (g) rosterSigs.add(g); }); });
+    const fallbackRows = [], blankRows = [], sigInfo = new Map(), repTotals = new Map();
+    let fallbackN = 0, blankRev = 0;
+    for (const x of raw) {
+      if (!x) continue;
+      if (!x.rep) { blankRows.push(x); blankRev += Number(x.contractValue) || 0; continue; }
+      const canon = getCanonicalRepName(x.rep), g = _sig(canon);
+      if (!String(x.repType || '').trim() && !typeMap[g]) { fallbackN++; if (fallbackRows.length < 120) fallbackRows.push(x); }
+      const inf = sigInfo.get(g) || { names: new Set(), ids: new Set(), n: 0 };
+      inf.names.add(canon); if (String(x.repId || '').trim()) inf.ids.add(String(x.repId).trim()); inf.n++; sigInfo.set(g, inf);
+      const t = repTotals.get(canon) || { n: 0, rev: 0, hasType: false }; t.n++; t.rev += Number(x.contractValue) || 0; if (String(x.repType || '').trim()) t.hasType = true; repTotals.set(canon, t);
+    }
+    const unmatched = [...repTotals.entries()].filter(([name, t]) => !t.hasType && !typeMap[_sig(name)] && !rosterSigs.has(_sig(name))).sort((a, b) => b[1].rev - a[1].rev);
+    const collisions = [...sigInfo.values()].filter(v => v.ids.size > 1).map(v => ({ names: [...v.names].join(' / '), ids: [...v.ids].join(', '), n: v.n }));
+    add('Rep type', 'Rep type guessed from lead source', fallbackN, 'amber',
+      fallbackN.toLocaleString() + ' sale' + (fallbackN === 1 ? '' : 's') + ' where the rep type comes from the lead source, not the CRM or the name map — the guess can put a sale in the wrong bucket. Link the rep in Manage Teams → Link Names to CRM.',
+      () => listTable(SALE_COLS, fallbackRows.map(saleRow)));
+    add('Rep names', 'Rep names with no CRM match', unmatched.length, 'amber',
+      unmatched.length + ' name' + (unmatched.length === 1 ? '' : 's') + ' in the sales data that match nobody in the FieldRoutes roster — usually spelling differences or departed reps. Resolve in Manage Teams → Link Names to CRM.' + (!(state.frRoster || []).length ? ' (Roster not loaded this session, so this list may be long.)' : ''),
+      () => listTable(['Rep name', 'Sales', 'Revenue'], unmatched.slice(0, 120).map(([n, t]) => [n, String(t.n), money0(t.rev)])));
+    add('Rep names', 'Same name, more than one CRM employee ID', collisions.length, 'red',
+      collisions.length + ' name' + (collisions.length === 1 ? '' : 's') + ' where two different CRM employee IDs share one stat line — verify and split or alias them deliberately.',
+      () => listTable(['Name variants', 'Employee IDs', 'Sales pooled'], collisions.map(c => [c.names, c.ids, String(c.n)])));
+    add('Rep names', 'Sales with a blank rep name', blankRows.length, 'amber',
+      blankRows.length.toLocaleString() + ' sale' + (blankRows.length === 1 ? '' : 's') + ' never counted in any rep metric (' + money0(blankRev) + ' of contract value). Office totals still include them.',
+      () => listTable(SALE_COLS, blankRows.slice(0, 120).map(saleRow)));
+  }
+  // Cancel-reason spellings: the same reason typed more than one way in the CRM pick-list.
+  const subs = state.reportingSubscriptions || [];
+  if (subs.length && typeof _normCancelReason === 'function') {
+    const byNorm = new Map();
+    subs.forEach(r => { if (!r.subscription_date_canceled) return; const rawR = String(r.subscription_cancellation_reason || '').trim(); if (!rawR) return; const k = _normCancelReason(rawR); let g = byNorm.get(k); if (!g) { g = new Map(); byNorm.set(k, g); } g.set(rawR, (g.get(rawR) || 0) + 1); });
+    const variants = []; byNorm.forEach((g) => { if (g.size > 1) variants.push([...g.entries()]); });
+    add('Cancel reasons', 'Cancel reasons spelled more than one way', variants.length, 'amber',
+      variants.length + ' reason' + (variants.length === 1 ? '' : 's') + ' typed several ways in the CRM pick-list (trailing spaces, punctuation). The app treats them as one; cleaning the list stops the drift.',
+      () => listTable(['Spellings and how often each is used'], variants.slice(0, 120).map(v => [v.map(([rawR, c]) => '"' + rawR + '" ×' + c).join('   ·   ')])));
+  }
+  return items;
+}
+
 const AUDIT_PLACE = [
   // [tag (lower-case), section, family key, family label, order inside the family]
-  ['add-ons', 'pay'], ['term', 'pay'], ['commission', 'pay'], ['seller type', 'pay'], ['seller', 'pay'], ['service fees', 'pay'], ['passed audit', 'pay'],
+  ['add-ons', 'pay'], ['renewal · paid as new', 'pay'], ['term', 'pay'], ['commission', 'pay'], ['seller type', 'pay'], ['seller', 'pay'], ['service fees', 'pay'], ['passed audit', 'pay'],
   ['below minimum', 'pay', 'belowmin', 'Below minimum'],
   ['duplicates', 'cust'], ['agreement', 'cust'], ['one-time', 'cust'], ['autopay', 'cust'], ['not serviced', 'cust'], ['contract', 'cust'], ['sentricon', 'cust'], ['status', 'cust'],
   ['renewal', 'cust', 'renewals', 'Renewals', 0], ['renewal · not renewed', 'cust', 'renewals', 'Renewals', 1], ['renewal source', 'cust', 'renewals', 'Renewals', 2], ['renewal · not coded', 'cust', 'renewals', 'Renewals', 3],
-  ['not started', 'cust', 'unserviced', 'Sold, never serviced', 0], ['pending', 'cust', 'unserviced', 'Sold, never serviced', 1], ['deleted?', 'cust', 'unserviced', 'Sold, never serviced', 2],
+  ['ror late', 'rep'], ['zero arv', 'cust'], ['term length', 'cust'], ['not started', 'cust', 'unserviced', 'Sold, never serviced', 0], ['pending', 'cust', 'unserviced', 'Sold, never serviced', 1], ['deleted?', 'cust', 'unserviced', 'Sold, never serviced', 2],
   ['location', 'rep', 'office', 'Wrong office', 0], ['zip', 'rep', 'office', 'Wrong office', 1],
   ['source check', 'rep', 'attr', 'Attribution', -1], ['pestbooker', 'rep', 'attr', 'Attribution', -0.5], ['source', 'rep', 'attr', 'Attribution', 0], ['lead flow', 'rep', 'attr', 'Attribution', 1], ['no ghl lead', 'rep', 'attr', 'Attribution', 2], ['sellify', 'rep', 'attr', 'Attribution', 3], ['lead → opportunity', 'rep', 'attr', 'Attribution', 4], ['unmapped sources', 'rep', 'attr', 'Attribution', 5],
   ['cancellation', 'rep'], ['no reason', 'rep'],
@@ -1004,6 +1066,7 @@ function auditCancelSplit() {
   const subs = state.reportingSubscriptions || []; if (!subs.length || typeof crmReconciliationChecks !== 'function') return null;
   const rec = refMemo('crmChecks', [subs, state.reportingSourceConfig], 300000, () => crmReconciliationChecks(subs));
   const RULES = [
+    ['Cancel reason differs from the RevHawk save entry', /^Save call and FieldRoutes disagree/i],
     ['Sold, Not Started, but the initial was completed', /^Sold, Not Started/i], ['“Expired Subscription” (a retired reason)', /Expired Subscription/i],
     ['Coded 3-day ROR on a sale that has no rescission', /coded as a 3-day ROR/i], ['Cancelled days after the sale with no reason', /after the sale with no reason/i],
     ['Sales Rep cancel inside the rescission window, coded as something else', /^Sales Rep cancel/i], ['One-time plan closed with a recurring reason', /^One-time plan closed/i],
@@ -1030,15 +1093,53 @@ function auditSalesItems() {
     return { key: title, tag, title, sev: n ? (tone === 'check' ? 'amber' : 'red') : 'ok', count: n, text: n ? todo(n) : ok, onClick: n ? () => drill(rows) : null,
       rvIds: rows.map(r => String(r.subscription_id)), rvOpen: (ids) => drill(rows.filter(r => ids.has(String(r.subscription_id)))) }; };
   const live = (s) => s.sale_kind !== 'upsell' && !/^cancel/i.test(String(s.audit_status || '')) && !(typeof isRenewalSource === 'function' && isRenewalSource(s));
-  // Passed Audit is what makes an Office Staff new account payable (Nov 24) — so a pass on an account with no autopay is worth a look.
-  const passed = S.filter(s => live(s) && s.crm_audit === 'passed' && s.crm_autopay === false && !s.payroll_processed_at)
-    .map(s => rowOf(s, 'Passed Audit, but not on autopay' + (s.crm_paid_since_sale === true ? ' — a payment has gone through since the sale' : ' and no payment since the sale'))).filter(Boolean);
-  const noPay = passed.filter(r => /no payment since/.test(r._flagReason)).length;
-  const below = S.filter(s => live(s) && s.crm_below_min && !s.payroll_processed_at).map(s => rowOf(s, 'Under the pricing minimum: ' + s.crm_below_min)).filter(Boolean);
+  // The Passed Audit flag stopped being the gate on Dec 14 2026 (a new Office Staff account is payable on a paid initial of
+  // $39+), so the old "Passed Audit with no autopay" check is replaced (per Isaac, Dec 17 2026) by what the new gate can get wrong.
+  const O = S.filter(s => s.rep_id !== undefined && (s.queue_type || 'office') === 'office' && String(s.sold_date || '') >= (typeof SALES_FEED_START !== 'undefined' ? SALES_FEED_START : '')
+    && !(typeof isNonCommSale === 'function' && isNonCommSale(s)));
+  const isRen = (s) => typeof isRenewalSource === 'function' && isRenewalSource(s);
+  const payableNow = (s) => (s.audit_status === 'serviced' || s.audit_status === 'below_minimums') && !s.payroll_processed_at;
+  // 1. On the run with no payment since the sale: the sync only approves a new account after $39 is paid, so this is a status set by hand.
+  const noPaid = O.filter(s => payableNow(s) && s.sale_kind !== 'upsell' && !isRen(s) && s.crm_paid_since_sale !== true)
+    .map(s => rowOf(s, 'Commissionable, but no payment has gone through since the sale — was the status set by hand?')).filter(Boolean);
+  // 2. Card on file but not on autopay (Nov 23): the next invoice may not be charged.
+  const noAuto = O.filter(s => !s.payroll_processed_at && s.audit_status !== 'cancelled' && s.crm_card_on_file === true && s.crm_autopay === false && s.sale_kind !== 'upsell')
+    .map(s => rowOf(s, 'Payment on file, but the account is not on autopay')).filter(Boolean);
+  // 3. Duplicates: the same customer sold the same service twice (never two of the same thing).
+  const live2 = O.filter(s => s.sale_kind !== 'upsell' && !/^cancel/i.test(String(s.audit_status || '')) && !isRen(s) && s.customer_number && (s.crm_subscription || s.service_type_id));
+  const byKey = new Map(); for (const s of live2) { const k = String(s.customer_number) + '|' + String(s.crm_subscription || s.service_type_id).toLowerCase(); (byKey.get(k) || byKey.set(k, []).get(k)).push(s); }
+  const dupes = []; for (const g of byKey.values()) if (g.length > 1) for (const s of g) { const r = rowOf(s, 'Same customer, same service sold ' + g.length + ' times' + (g.some(x => x.payroll_processed_at) ? ' (one already paid)' : '')); if (r) dupes.push(r); }
+  // 4. An account that has its paid invoices for the lock but still has a balance: the lock has no balance test, so it would pay.
+  // 5. Terms: only 12, 18 and 24 months are commissionable; longer than 24 pays as 24 (Dec 14).
+  const term = O.filter(s => !s.backend_payroll_processed_at && !/^cancel/i.test(String(s.audit_status || '')) && s.sale_kind !== 'upsell' && Number(s.contract_months) > 0 && ![12, 18, 24].includes(Number(s.contract_months)))
+    .map(s => rowOf(s, Number(s.contract_months) > 24 ? s.contract_months + ' months — pays as 24' : s.contract_months + ' months — not a commissionable term')).filter(Boolean);
+  // 6. Not Payable (below the loyalty price or no signed contract): no upfront, no backend — worth a look before it is archived.
+  const notPay = O.filter(s => s.audit_status === 'not_payable' && !s.payroll_processed_at && !s.payroll_skipped_at)
+    .map(s => rowOf(s, 'Not Payable: priced below loyalty or no signed contract')).filter(Boolean);
+  // 7. A renewal source with no earlier plan on the customer: sourced as a renewal but nothing behind it (a flat amount instead of the full %).
+  const priorOf = (s) => { const r = bySid.get(String(s.crm_subscription_id)); if (!r || r.customer_id == null) return true;
+    return subs.some(z => z.customer_id === r.customer_id && String(z.subscription_id) !== String(r.subscription_id) && String(z.sold_date || '').slice(0, 10) && String(z.sold_date).slice(0, 10) < String(s.sold_date || '').slice(0, 10)); };
+  const renNoPrior = O.filter(s => !s.payroll_processed_at && isRen(s) && s.sale_kind !== 'upsell' && !/^cancel/i.test(String(s.audit_status || '')) && !priorOf(s))
+    .map(s => rowOf(s, 'Sourced as a Renewal, but the customer has no earlier plan')).filter(Boolean);
   return [
-    mk('Passed Audit with no autopay', 'Passed audit', passed, noPay ? 'fix' : 'check',
-      (n) => n + ' Office Staff sale' + (n === 1 ? '' : 's') + ' flagged Passed Audit and not yet paid, with the account not on autopay' + (noPay ? ' (' + noPay + ' with no payment since the sale)' : '') + ' — check the payment before payroll.',
-      'All clear — every unpaid Passed Audit sale is on autopay.'),
+    mk('Commissionable with no payment', 'Payable, unpaid', noPaid, 'fix',
+      (n) => n + ' new Office Staff sale' + (n === 1 ? '' : 's') + ' on the run with no payment since the sale — the $39 initial is the gate, so check who set the status.',
+      'All clear — every new sale on the run has a payment behind it.'),
+    mk('Payment on file, not on autopay', 'Autopay', noAuto, 'check',
+      (n) => n + ' unpaid Office Staff sale' + (n === 1 ? '' : 's') + ' with a card on file but not on autopay — the next invoice may not be charged.',
+      'All clear — every unpaid sale with a card on file is on autopay.'),
+    mk('Same service sold twice', 'Duplicate', dupes, 'fix',
+      (n) => n + ' Office Staff sale' + (n === 1 ? '' : 's') + ' where the same customer was sold the same service more than once — only one should pay.',
+      'All clear — no customer was sold the same service twice.'),
+    mk('Term other than 12, 18 or 24 months', 'Term length', term, 'check',
+      (n) => n + ' sale' + (n === 1 ? '' : 's') + ' on a term other than 12, 18 or 24 months — longer than 24 pays as 24; anything else is a rep error.',
+      'All clear — every sale is on a commissionable term.'),
+    mk('Not Payable sales', 'Not payable', notPay, 'check',
+      (n) => n + ' unpaid sale' + (n === 1 ? '' : 's') + ' marked Not Payable (below the loyalty price or no signed contract) — fix and it pays, otherwise it archives after the next run.',
+      'All clear — nothing is sitting as Not Payable.'),
+    mk('Renewal with no earlier plan', 'Renewal check', renNoPrior, 'check',
+      (n) => n + ' sale' + (n === 1 ? '' : 's') + ' sourced as a Renewal where the customer has no earlier plan — a renewal pays a flat amount, a new sale the full percentage.',
+      'All clear — every renewal has an earlier plan behind it.'),
     mk('Office Staff sales under the pricing minimum', 'Below minimum', below, 'check',
       (n) => n + ' Office Staff sale' + (n === 1 ? '' : 's') + ' not yet paid that the pricing check marked under the minimum — fix the price in FieldRoutes or confirm the sale pays at the below-minimum rate.',
       'All clear — no unpaid Office Staff sale is under the pricing minimum.')];
@@ -1128,11 +1229,14 @@ function auditSourceCheckItem() {
   const idOf = (r) => String(r.subscription_id != null ? r.subscription_id : r.customer_id), np = pbRows.length;
   const openPb = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('PestBooker stamped as the source in Pest AI \u00b7 this month and last', rs, 'fix:pestbooker') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 PestBooker as source', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const pbItem = { key: 'PestBooker as source', tag: 'PestBooker', title: 'PestBooker stamped as the source', sev: np ? 'red' : 'ok', count: np,
-    text: np ? np.toLocaleString() + ' new sale' + (np === 1 ? '' : 's') + ' this month and last with PestBooker as the source in FieldRoutes or on the Pest AI opportunity. PestBooker is a sales rep, not a source \u2014 set Sold By to PestBooker in FieldRoutes and the source, in both, to the channel that brought the lead in.'
+    text: np ? (() => { const fr = pbRows.filter(r => /^FieldRoutes source is PestBooker/.test(r._flagReason || '')).length, ai = np - fr;   // which side holds it (per Isaac, Dec 15 2026: the subscription's source in FieldRoutes matters most)
+        return (fr ? fr.toLocaleString() + ' new sale' + (fr === 1 ? '' : 's') + ' this month and last with PestBooker as the subscription\u2019s source in FieldRoutes' : 'No subscription is sourced PestBooker in FieldRoutes')
+          + (ai ? '. ' + ai.toLocaleString() + ' ha' + (ai === 1 ? 's' : 've') + ' it only on the Pest AI opportunity: FieldRoutes is right there, fix the card in Pest AI' : '') + '. PestBooker is a sales rep, not a source.'; })()
       : 'All clear \u2014 no recent sale has PestBooker as its source in FieldRoutes or Pest AI.',
     _fix: { key: 'fix:pestbooker', rows: pbRows, idOf },
     onClick: np ? () => openPb(pbRows) : null, rvIds: pbRows.map(idOf), rvOpen: (ids) => openPb(pbRows.filter(r => ids.has(idOf(r)))) };
   wrongRows.sort((a, b) => String(b.sold_date || '').localeCompare(String(a.sold_date || '')));
+  auditSourceCheckItem._wrongIds = new Set(wrongRows.map(r => String(r.subscription_id != null ? r.subscription_id : r.customer_id)));   // read by the CRM fixes · Source list, so an account is on one of the two (core/exceptions.js)
   const nw = wrongRows.length;
   const openW = (rs) => (typeof mkdOpenNoLead === 'function' ? mkdOpenNoLead('No source or Door to Door on an Office Staff sale \u00b7 this month and last', rs, 'fix:nosource') : openReportingDrillModal({ chartTitle: 'Auditing \u00b7 No source / Door to Door', sliceLabel: rs.length + ' sales', rows: rs, formatValue: fmt.usd0 }));
   const wrongItem = { key: 'No source or Door to Door', tag: 'Source check', title: 'No source, or Door to Door, on an Office Staff sale', sev: nw ? 'red' : 'ok', count: nw,
@@ -1172,14 +1276,73 @@ function auditLeadDataItems() {
 }
 // Every tag pill is the same width so the counts line up in one column down the list (per Isaac, Dec 2).
 const AUDIT_TAG_BOX = { width: '136px', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' };
-function auditTasksCard() {
-  const _items0 = auditTaskItems();
+// ── Renewal paid as a new sale (per Isaac, Dec 14 2026: "lets add that gate so we make sure we are paying out renewals
+// as renewals and not new accounts ... okay to have this be a bit manual at first"). A renewal pays a flat amount; the
+// same plan under any other source pays the rep's full percentage, so a renewal saved under the wrong source overpays.
+// Flagged when an Office Staff sale from the last 120 days is not under a Renewal source and either
+//   - the customer's old plan was closed with a Renewal reason right beside it (the Renewals check already found it), or
+//   - the customer had a plan more than 60 days old that was cancelled within 14 days of the new one being sold.
+// A flagged sale is held out of the pay run until the source is fixed in FieldRoutes (the sale follows the fix on the
+// next sync) or an admin says it really is a new sale (cleared ids are kept in adminRules.renewalOk).
+function renewalPaidAsNewRows(rows) {
+  const DAY = 86400000, tt = (d) => { const x = new Date(String(d || '').slice(0, 10) + 'T00:00'); return isNaN(x) ? NaN : x.getTime(); };
+  const since = Date.now() - 120 * DAY, out = new Map();
+  const isRen = (r) => typeof reportingSourceClass === 'function' ? reportingSourceClass(r.subscription_source) === 'renewal' : /^renewal/i.test(String(r.subscription_source || ''));
+  const office = (r) => String(r.sold_by_type || '').trim() === 'Office Staff';
+  // Sentricon is never held (per Isaac, Dec 14 2026: "115413 is a sentricon account that should be payable"). A new
+  // Sentricon plan on a customer whose old plans just closed is a sale in its own right, paid as a new account.
+  const add = (n, why) => { if (/sentricon/i.test(String(n.subscription || ''))) return; const k = String(n.subscription_id); if (!out.has(k)) out.set(k, { ...n, _flagReason: why }); };
+  try { for (const n of (typeof renewalMisSourcedRows === 'function' ? renewalMisSourcedRows(rows) : [])) if (office(n) && tt(n.sold_date) >= since && !n.subscription_date_canceled) add(n, n._flagReason); } catch (e) { console.warn('[auditing] renewal-source rows skipped', e); }
+  const byCust = new Map();
+  for (const r of rows || []) { if (!r.customer_id) continue; (byCust.get(r.customer_id) || byCust.set(r.customer_id, []).get(r.customer_id)).push(r); }
+  byCust.forEach((subs, cid) => {
+    if (subs.length < 2) return;
+    for (const n of subs) {
+      const ns = tt(n.sold_date);
+      if (isNaN(ns) || ns < since || !office(n) || isRen(n) || n.subscription_date_canceled) continue;
+      const o = subs.find(x => x !== n && x.subscription_date_canceled && !isNaN(tt(x.sold_date)) && ns - tt(x.sold_date) > 60 * DAY && Math.abs(tt(x.subscription_date_canceled) - ns) <= 14 * DAY);
+      if (o) add(n, 'Customer #' + cid + ' · ' + (o.subscription || 'old plan') + ' (sold ' + String(o.sold_date).slice(0, 10) + ') was cancelled ' + String(o.subscription_date_canceled).slice(0, 10) + ' · ' + (n.subscription || 'new plan') + ' sold ' + String(n.sold_date).slice(0, 10) + ' as “' + (n.subscription_source || 'no source') + '” — if it is a renewal, set a Renewal source in FieldRoutes');
+    }
+  });
+  return [...out.values()].sort((a, b) => String(b.sold_date).localeCompare(String(a.sold_date)));
+}
+function renewalOkIds() { const r = (typeof _adminRules === 'function') ? _adminRules() : null; return new Set(((r && r.renewalOk) || []).map(String)); }
+function renewalOkAdd(subId) { if (typeof _setAdminRule !== 'function') return; const s = renewalOkIds(); s.add(String(subId)); _setAdminRule('renewalOk', [...s]); }
+// For the pay run: { ready, ids, why }. ready = the FieldRoutes snapshot is loaded, so the check could be made.
+// When it is not, this asks for it; the pay run stays locked until it is in, so the gate cannot be skipped by timing.
+function renewalPaidAsNew() {
+  const rows = state.reportingSubscriptions || [];
+  if (!rows.length) {
+    try {
+      const aid = state.reportingActiveUploadId, K = renewalPaidAsNew;
+      if (!aid) { if (!K._meta && typeof loadReportingMetadata === 'function') { K._meta = true; loadReportingMetadata().then(() => { K._meta = false; }).catch(() => {}); } }
+      else if (K._subs !== aid && typeof loadReportingSubscriptions === 'function') { K._subs = aid; loadReportingSubscriptions(aid).then(rs => { if (rs && state.reportingActiveUploadId === aid) { state.reportingSubscriptions = rs; state.reportingSubscriptionsLoadedFor = aid; } }).catch(() => {}); }
+    } catch (e) { /* stays not ready */ }
+    return { ready: false, ids: new Set(), why: new Map() };
+  }
+  const M = renewalPaidAsNew._m, ok = renewalOkIds(), key = rows.length + '|' + [...ok].join(',');
+  if (M && M.src === rows && M.key === key) return M.out;
+  const why = new Map();
+  for (const r of renewalPaidAsNewRows(rows)) if (!ok.has(String(r.subscription_id))) why.set(String(r.subscription_id), r._flagReason);
+  const out = { ready: true, ids: new Set(why.keys()), why };
+  renewalPaidAsNew._m = { src: rows, key, out };
+  return out;
+}
+// The Affects-pay tasks an Office Staff auditor works from, for the Commissions tab (per Isaac, Dec 14 2026: "pull
+// those audit tasks over and just duplicate those on the commission tab for office staff ... This commissions tab is
+// where the auditors will work out of"). The same rows and the same Review tables as Auditing, nothing separate.
+const PAY_TASK_TAGS = new Set(['add-ons', 'renewal · paid as new', 'renewal source', 'seller type', 'seller', 'service fees', 'passed audit', 'term', 'changed after sale', 'payable, unpaid', 'autopay', 'duplicate', 'term length', 'not payable', 'renewal check', 'below minimum']);
+function payAuditTasksCard() { return auditTasksCard({ title: 'Pay checks · Office Staff', only: (i) => PAY_TASK_TAGS.has(String((i && i.tag) || '').trim().toLowerCase()) }); }
+function auditTasksCard(opts) {
+  const _only = opts && opts.only, _title = (opts && opts.title) || 'Auditing tasks';
+  const _itemsAll = auditTaskItems();
+  const _items0 = _itemsAll == null || !_only ? _itemsAll : _itemsAll.filter(_only);
   // The deleted-customer review is built live (its buttons change it), not in the memo.
   // Fix ticks (Dec 2) are applied here, outside the memo, so a tick shows on the count straight away.
-  const _items = _items0 == null ? null : [..._items0, crmDelReviewItem(), ...auditLeadDataItems()].map(i => typeof rvFixApply === 'function' ? rvFixApply(i) : i);
+  const _items = _items0 == null ? null : (_only ? _items0 : [..._items0, crmDelReviewItem(), ...auditLeadDataItems()]).map(i => typeof rvFixApply === 'function' ? rvFixApply(i) : i);
   if (_items == null) return el('div', { class: 'card overflow-hidden' }, el('div', { class: 'w-full flex items-center gap-2 px-4 py-2.5' },
     el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: 'var(--border-2)' } }),
-    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Auditing tasks'), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'checking…')));
+    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, _title), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'checking…')));
   // No check-off boxes (per Isaac, Nov 19): every task shows while it has rows, and leaves when it's clear.
   const all = _items;
   const RANK = { red: 0, amber: 1, ok: 2 };
@@ -1189,8 +1352,8 @@ function auditTasksCard() {
   const open = state._auditTasksOpen !== false;
   const reds = todo.filter(i => i.sev === 'red').length;
   const head = el('button', { class: 'w-full flex items-center gap-2 px-4 py-2.5 text-left', onclick: () => { state._auditTasksOpen = !open; mountApp(); } },
-    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: !todo.length ? 'var(--ok)' : reds ? '#DC2626' : '#D97706' } }),
-    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, 'Auditing tasks'),
+    el('span', { class: 'inline-block rounded-full', style: { width: '8px', height: '8px', background: !todo.length ? 'var(--ok)' : reds ? '#DC2626' : '#A9441F' } }),
+    el('span', { class: 'text-[11px] uppercase tracking-widest font-bold' }, _title),
     el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, !todo.length ? 'All clear — nothing to fix in FieldRoutes.' : entries.length + ' to do' + (open ? '' : ' · ' + entries.slice(0, 3).map(e => e.item ? e.item.tag : e.label).join(', ') + (entries.length > 3 ? '…' : '')) + (clear.length ? ' · ' + clear.length + ' clear' : '')),
     el('span', { class: 'ml-auto text-[11px]', style: { color: 'var(--text-muted)' } }, open ? '▴' : '▾'));
   if (!open) return el('div', { class: 'card overflow-hidden' }, head);
@@ -1201,7 +1364,7 @@ function auditTasksCard() {
     const red = i.sev === 'red';
     return [el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs audit-task-row', style: { borderColor: 'var(--border)', background: sub ? 'var(--card-2)' : undefined }, title: i.title || '' },
       el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '18px', textAlign: 'right' } }, sub ? '\u21b3' : String(idx + 1) + '.'),
-      el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: i._fixed ? 'rgba(22,163,74,.14)' : red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : '#B45309' }, AUDIT_TAG_BOX) }, i.tag),
+      el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: i._fixed ? 'rgba(95,108,91,.14)' : red ? 'rgba(220,38,38,.12)' : 'rgba(169,68,31,.14)', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : '#A9441F' }, AUDIT_TAG_BOX) }, i.tag),
       el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { width: '52px', textAlign: 'right', color: i._fixed ? 'var(--ok)' : red ? '#DC2626' : 'var(--text)' } }, i._fixed ? '\u2713' : i.count != null ? Number(i.count).toLocaleString() : '…'),
       el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere', color: i._fixed ? 'var(--text-muted)' : undefined } }, i.text),
       // (Reviewed by left the task row per Isaac, Dec 1 — "we just need it inside of the tables": it is picked row by row in the Review table.)
@@ -1216,7 +1379,7 @@ function auditTasksCard() {
         const total = e.members.reduce((t, m) => t + (Number(m.count) || 0), 0), pend = e.members.some(m => m.count == null);
         const head2 = el('div', { class: 'flex items-center gap-3 px-4 py-2 border-t text-xs audit-task-row cursor-pointer', style: { borderColor: 'var(--border)' }, onclick: () => { state._auditFamOpen = Object.assign({}, state._auditFamOpen || {}, { [e.fam]: !isOpen }); mountApp(); } },
           el('span', { class: 'text-[10px] font-bold tabular-nums shrink-0', style: { color: 'var(--text-subtle)', width: '18px', textAlign: 'right' } }, String(idx + 1) + '.'),
-          el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: red ? 'rgba(220,38,38,.12)' : 'rgba(217,119,6,.14)', color: red ? '#DC2626' : '#B45309' }, AUDIT_TAG_BOX) }, e.label),
+          el('span', { class: 'text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded shrink-0', style: Object.assign({ background: red ? 'rgba(220,38,38,.12)' : 'rgba(169,68,31,.14)', color: red ? '#DC2626' : '#A9441F' }, AUDIT_TAG_BOX) }, e.label),
           el('span', { class: 'text-sm font-black tabular-nums shrink-0', style: { width: '52px', textAlign: 'right', color: red ? '#DC2626' : 'var(--text)' } }, total.toLocaleString() + (pend ? '+' : '')),
           el('span', { class: 'flex-1 min-w-0 audit-task-text', style: { overflowWrap: 'anywhere' } }, e.members.map(m => (m.title && m.title.length < 46 ? m.title : m.tag) + ' ' + (m._fixed ? '\u2713' : m.count != null ? Number(m.count).toLocaleString() : '…')).join(' · ')),
           el('span', { class: 'text-[11px] font-bold whitespace-nowrap shrink-0', style: { color: 'var(--accent)' } }, (isOpen ? 'Hide' : 'Show ' + e.members.length) + ' →'));
@@ -1254,6 +1417,12 @@ function auditSubTasks() {
     for (const c of lives.values()) {
       if (!c.firstRenewal || c.firstRenewal.at > cutoff || !isActive(c.firstRenewal.row)) continue;
       const ren = c.firstRenewal.row, renIso = String(ren.sold_date || '').slice(0, 10);
+      // The "new plan" has to be real (per Isaac, Dec 15 2026, on #129602: FieldRoutes shows one plan; the renewal the app
+      // named, sub 169590, was added 6/12/2026 and is not on the customer card. RevHawk still carries it as Active,
+      // untouched since June: a plan deleted in FieldRoutes that the data feed never dropped). A renewal sold 60 or
+      // more days ago with no service ever completed, no initial pending and no visit booked is read as one of those,
+      // and nothing is flagged against it.
+      if ((Date.now() - c.firstRenewal.at) / 86400000 >= 60 && !(Number(ren.subscription_completed_services) > 0) && !/completed|pending/i.test(String(ren.initial_status || '')) && !ren.initial_serviced_date && !ren.next_appt_date && !ren.next_appointment_date) continue;
       for (const r of c.subs) {
         if (r === ren || !isActive(r) || reportingSourceClass(r.subscription_source) === 'renewal') continue;
         if (String(r.sold_date || '').slice(0, 10) >= renIso || fam(r.subscription) !== fam(ren.subscription)) continue;
@@ -1318,6 +1487,11 @@ function auditSubTasks() {
   tasks.push({ tag: 'Renewal source', title: 'Renewals sold under a non-Renewal source', noun: 'subscription', tone: 'check', rows: misSrc,
     ok: 'All clear — every renewal carries a Renewal source.',
     todo: (n) => n + ' renewal' + s(n) + ' sold under a non-Renewal source (the old plan closed as Renewal, the new one sold right beside it) — set the source to the right Renewal source in FieldRoutes.' });
+  // 6b. Looks like a renewal but would pay as a new sale (per Isaac, Dec 14 2026). The pay run holds these.
+  const asNew = renewalPaidAsNewRows(rows).filter(r => !renewalOkIds().has(String(r.subscription_id)));
+  tasks.push({ tag: 'Renewal · paid as new', title: 'Looks like a renewal, sourced as a new sale', noun: 'subscription', rows: asNew,
+    ok: 'All clear — no Office Staff sale looks like a renewal under another source.',
+    todo: (n) => n + ' Office Staff sale' + s(n) + ' on a customer whose old plan was just cancelled, under a non-Renewal source. Held out of the pay run: a renewal pays the flat amount, a new sale the full percentage. Set the Renewal source in FieldRoutes, or clear it on the pay run if it really is a new sale.' });
   // 6c. Active recurring plan, paying, but no contract length (per Isaac, Oct 13): it can't come up for renewal, so
   //     it's kept off the Renewals queue and listed here. Sentricon, one-time and $0 plans are left out.
   const noLen = rows.filter(r => isActive(r) && !notSale(r.subscription) && !/sentricon|one[\s-]?time/i.test(String(r.subscription || ''))
@@ -1456,6 +1630,122 @@ function auditSubTasks() {
       ok: 'All clear — no technician sold a new customer a plan with a free initial this year.',
       todo: (n) => n + ' technician sale' + s(n) + ' in ' + yr + ' of a customer’s first plan with a free initial — a free initial is for add-ons only; fix the initial price in FieldRoutes.' });
   }
+  // From Settings → Data Hygiene (retired Dec 2026, folded in here): impossible dates, $0 recurring, odd terms.
+  {
+    const _iso = (v) => String(v || '').slice(0, 10);
+    const rf = (typeof reportingFilters === 'function') ? reportingFilters() : null;
+    const isRec = rf && rf.isRecurring ? rf.isRecurring : () => true;
+    const warp = rows.filter(r => r.subscription_date_canceled && r.initial_service && _iso(r.subscription_date_canceled) < _iso(r.initial_service))
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · cancelled ' + _iso(r.subscription_date_canceled) + ' before the initial service on ' + _iso(r.initial_service) }));
+    tasks.push({ tag: 'Dates', title: 'Cancelled before the initial service', noun: 'subscription', tone: 'check', rows: warp,
+      ok: 'All clear — no cancel is dated before its initial service.',
+      todo: (n) => n + ' subscription' + s(n) + ' cancelled before the initial service — someone backdated a cancel or the initial-service date is wrong; correct the dates in FieldRoutes.' });
+    const zero = rows.filter(r => isActive(r) && isRec(r) && (Number(r.annual_recurring_value) || 0) <= 0)
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · active recurring plan with $0 ARV' }));
+    tasks.push({ tag: 'Zero ARV', title: 'Active recurring plans with $0 ARV', noun: 'subscription', tone: 'check', rows: zero,
+      ok: 'All clear — every active recurring plan bills something.',
+      todo: (n) => n + ' active recurring plan' + s(n) + ' billing nothing — frozen billing, a bad price, or a plan that should be one-time or closed.' });
+    const odd = rows.filter(r => { const m = Number(r.agreement_length) || 0; return isActive(r) && isRec(r) && ![12, 18, 24].includes(m); })
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · agreement length ' + (Number(r.agreement_length) || 0) + ' months' }));
+    tasks.push({ tag: 'Term length', title: 'Agreement length not 12, 18 or 24', noun: 'subscription', tone: 'check', rows: odd,
+      ok: 'All clear — every active recurring plan is 12, 18 or 24 months.',
+      todo: (n) => n + ' active recurring plan' + s(n) + ' with a nonstandard agreement length (0, 6, 13, 36…) — it pollutes term analytics; the products are 12, 18 and 24.' });
+  }
+  // Coded 3 Day ROR but cancelled late (from the retired Data Hygiene check): the reason says right-of-rescission, the dates say otherwise.
+  {
+    const _iso = (v) => String(v || '').slice(0, 10);
+    const win = (typeof crmRorWindowDays === 'function') ? crmRorWindowDays() : 3;
+    const late = rows.filter(r => r.subscription_date_canceled && r.sold_date && !isActive(r) && _rorReasonHit(r.subscription_cancellation_reason || '')
+        && !((new Date(r.subscription_date_canceled) - new Date(r.sold_date)) / 86400000 <= win && (new Date(r.subscription_date_canceled) - new Date(r.sold_date)) / 86400000 >= 0))
+      .map(r => ({ ...r, _flagReason: 'Customer #' + r.customer_id + ' · sold ' + _iso(r.sold_date) + ', cancelled ' + _iso(r.subscription_date_canceled) + ' · coded 3 Day ROR outside the ' + win + '-day window' }));
+    tasks.push({ tag: 'ROR late', title: 'Coded 3 Day ROR but cancelled late', noun: 'subscription', tone: 'check', rows: late,
+      ok: 'All clear — every 3 Day ROR cancel is inside the rescission window.',
+      todo: (n) => n + ' cancel' + s(n) + ' coded 3 Day ROR outside the ' + win + '-day window — a real cancel hiding as a ROR; fix the reason in FieldRoutes.' });
+  }
   auditSubTasks._m = { src: rows, key, tasks };
   return tasks;
+}
+
+// ── Pest AI source list (per Isaac, Dec 18 2026): every Pest AI opportunity, the source it carries today, and what it
+// should be under RIDD's rules, as one CSV to send to Pest AI. Phone and FieldRoutes customer ID only — no names, no emails.
+// Rules (all Isaac's): last touch, not last paid touch; the source FREEZES when the sale is made (initial booked / card
+// moved to Sold) so a touch after that date does not count; the only way it opens again is won, cancelled, won again (the
+// new sale freezes it afresh); an ACTIVE customer's source is never updated (Door to Door included once they have cancelled
+// and signed up again); Local Presence, the Voice AI line, PestBooker and "not a lead" labels are not a source.
+// Freeze = the day the card moved to Sold OR the initial was completed, earliest; the completed initial validates the Sold move. The app's Pest AI file does not keep the Sold-move day, so FieldRoutes' sold date stands in for it.
+// Pest AI's source changes are only recorded from Nov 25 2026 (reset Nov 30), so an older opportunity is Medium confidence.
+// h = { prov(label) → channel, isReal(label), day(date, time) → local day, phone10(x), stages: [], labels (already resolved) }.
+function psaBuildSourceList(opps, subs, h) {
+  const HIST_FROM = '2026-11-30', DAY = 86400000, tms = (d) => Date.parse(String(d || '').slice(0, 10) + 'T00:00:00Z');
+  const byPhone = new Map(), byEmail = new Map(), push = (m, k, v) => { if (k) (m.get(k) || m.set(k, []).get(k)).push(v); };
+  for (const s of subs) { if (!s || !String(s.sold_date || '').slice(0, 10)) continue; if (/^renewal/i.test(String(s.subscription_source || ''))) continue; push(byPhone, h.phone10(s.phone), s); push(byEmail, String(s.email || '').trim().toLowerCase(), s); }
+  // Group an opportunity's later source changes (rows with [9] === 1) under the opportunity they belong to.
+  const groups = []; let cur = null; const lastBy = new Map();
+  for (const o of opps) { if (!o || !o[0]) continue; const k = String(o[2] || '') + '|' + String(o[3] || '');
+    if (o[9] === 1) { const g = lastBy.get(k); if (g) g.touches.push([String(o[0]).slice(0, 10), o[4] || '', o[1]]); continue; }
+    cur = { o, touches: [], k }; groups.push(cur); lastBy.set(k, cur); }
+  const out = [];
+  for (const g of groups) {
+    const o = g.o, created = String(o[0]).slice(0, 10), stage = o[6] != null && o[6] >= 0 ? (h.stages[o[6]] || '') : '', status = String(o[5] || '');
+    const cameIn = h.label(o[1]), ph = String(o[2] || '');
+    const tl = [[created, o[4] || '', o[1]]].concat(g.touches.map(t => [t[0], t[1], t[2]])).map(t => ({ day: h.day(t[0], t[1]), label: h.label(t[2]) })).sort((a, b) => a.day.localeCompare(b.day));
+    const today = tl.length ? tl[tl.length - 1].label : cameIn;
+    // FieldRoutes sales behind this opportunity (same phone or email), in date order.
+    const mine = [...new Set([...(byPhone.get(h.phone10(ph)) || []), ...(byEmail.get(String(o[3] || '').trim().toLowerCase()) || [])])]
+      .sort((a, b) => String(a.sold_date).localeCompare(String(b.sold_date)));
+    const cut = tms(created) - DAY;
+    const after = mine.filter(s => tms(s.sold_date) >= cut);
+    const prior = mine.filter(s => tms(s.sold_date) < cut && (!s.subscription_date_canceled || tms(s.subscription_date_canceled) > tms(created)));   // a plan already active when the opportunity opened
+    // Freeze date (per Isaac, Dec 18): the day the card moved to Sold OR the initial was completed, whichever came first; the
+    // FieldRoutes completed initial is what VALIDATES the move to Sold. The app does not keep the Sold-move day, so the sold
+    // (booked) date stands in for it, and the completed date wins when it is earlier.
+    // From Dec 21 2026 the sync keeps each stage move ([10]: [date, HH:MM, stage index]), so the day the card entered Sold is
+    // known: exactly for a card sitting in Sold when the sync first saw it, and for every move after. Each sale takes the
+    // Sold entry between the opportunity opening (or, for a sale won again, the cancel before it) and 14 days after its sold date, the latest such; without one, the sold date still stands in.
+    const soldMoves = Array.isArray(o[10]) ? o[10].filter(m => m && m[2] >= 0 && /sold/i.test(String(h.stages[m[2]] || ''))).map(m => h.day(m[0], m[1])).sort() : [];
+    let fsrc = '';
+    const done = (x) => String(x.initial_serviced_date || '').slice(0, 10), frz = (x, lo) => { const sd = String(x.sold_date).slice(0, 10), cd = done(x), mv = soldMoves.filter(d => d >= (lo || '') && tms(d) <= tms(sd) + 14 * DAY).pop() || '';
+      const base = mv || sd; fsrc = cd && cd < base ? 'Initial completed' : mv ? 'Moved to Sold' : 'Sold date (Sold move not recorded)'; return cd && cd < base ? cd : base; };
+    let F = '', rewon = false, sale = null;
+    if (after.length) { sale = after[0]; F = frz(sale, created);
+      for (let i = 1; i < after.length; i++) { const p = after[i - 1], c = String(p.subscription_date_canceled || '').slice(0, 10); if (c && c <= String(after[i].sold_date).slice(0, 10)) { F = frz(after[i], c); sale = after[i]; rewon = true; } } }
+    const validated = !!(sale && done(sale));
+    const real = tl.filter(t => h.isReal(t.label));
+    const want = F ? real.filter(t => t.day <= F).pop() : real.pop();
+    const should = want ? want.label : '';
+    const afterChanges = F ? tl.filter(t => t.day > F && t !== tl[0]) : [];
+    const frCust = (sale || mine[0] || {}).customer_id;
+    let action, why, conf = created >= HIST_FROM ? 'High' : 'Medium';
+    if (!F && prior.length) { action = 'Leave'; why = 'Active customer (a plan sold ' + String(prior[0].sold_date).slice(0, 10) + ' is still active): the source is not updated'; }
+    else if (!F && /^won$/i.test(status)) { action = 'Confirm'; conf = 'Low'; why = 'Card is Sold but no FieldRoutes sale was found on this phone or email, so the move to Sold is not validated and the freeze date is unknown'; }
+    else if (F && !validated && /^won$/i.test(status)) { action = 'Confirm'; conf = 'Low'; why = 'Card is Sold but the initial is not completed in FieldRoutes yet, so the move to Sold is not validated (sold ' + F + ')'; }
+    else if (!should) { action = F ? 'Confirm' : 'OK'; why = F ? 'No real source touch on or before the sale (' + F + '): Organic unless Pest AI knows otherwise' : 'No sale yet and no real source on the card'; if (F) conf = 'Medium'; }
+    else if (h.prov(should) === h.prov(today) && h.office(should) === h.office(today)) { action = 'OK'; why = F ? 'Matches the last touch on or before the sale (' + F + ')' : 'No sale yet; matches the latest real touch'; }
+    else { action = 'Change';
+      why = afterChanges.length ? 'Source changed after the sale (' + F + '): ' + afterChanges.map(t => t.day + ' ' + t.label).join('; ') + ' \u2014 it should have frozen'
+        : !h.isReal(today) ? 'Source today (' + (today || 'blank') + ') is not a real source; the last real touch' + (F ? ' on or before the sale' : '') + ' is ' + should
+        : 'Last real touch' + (F ? ' on or before the sale (' + F + ')' : '') + ' is ' + should + ', not ' + today;
+      if (rewon) why += '. Won again after a cancel (' + F + '), so the newer sale sets it'; }
+    if (rewon && action === 'OK') why += ' (won again after a cancel)';
+    if (F && !validated && action !== 'Leave' && action !== 'Confirm') { why += '. Initial not completed in FieldRoutes yet, so the freeze is not validated'; if (conf === 'High') conf = 'Medium'; }
+    if (F && !/^won$/i.test(status) && action !== 'Leave') why += '. FieldRoutes shows a sale but the card is ' + (stage || status || 'not Sold') + ': move it to Sold';
+    out.push({ ph, cust: frCust == null ? '' : frCust, created, stage, status, cameIn, today, changes: g.touches.length ? tl.slice(1).map(t => t.day + ' ' + t.label).join('; ') : '', sold: F, fsrc: F ? fsrc : '', soldMove: soldMoves.length ? soldMoves[soldMoves.length - 1] : '', done: sale ? done(sale) : '', rewon: rewon ? 'Yes' : '', should: action === 'Leave' ? '' : should, action, why, conf });
+  }
+  const rank = { Change: 0, Confirm: 1, Leave: 2, OK: 3 };
+  return out.sort((a, b) => rank[a.action] - rank[b.action] || b.created.localeCompare(a.created));
+}
+function auditPestAiSourceListExport() {
+  const G = state._ghl; if (!G || !Array.isArray(G.opps) || !G.opps.length) { if (typeof toast === 'function') toast('Pest AI leads are still loading, try again in a moment', 'error'); return; }
+  const lab = G.labels || [], L = (i) => (typeof i === 'number' ? (i >= 0 ? lab[i] : '') : i) || '';
+  const MK = (typeof MKP_NOT_A_SOURCE !== 'undefined') ? MKP_NOT_A_SOURCE : /^\s*local\s*presence\b/i;
+  const prov = (s) => { const v = s && typeof ghlProviderOf === 'function' ? ghlProviderOf(s) : ''; return v === (typeof GHL_NOT_LEAD !== 'undefined' ? GHL_NOT_LEAD : '__notlead') ? 'not a lead' : String(v || ''); };
+  const h = { stages: G.stages || [], label: L, prov: (s) => prov(s),
+    office: (s) => { const m = String(s || '').split('|'); return m.length > 1 ? m[m.length - 1].trim().toLowerCase() : ''; },
+    isReal: (s) => { if (!s || /^null$/i.test(s)) return false; if (MK.test(s) || /voice ai/i.test(s) || /^\s*pest\s*booker\b/i.test(s)) return false; const v = prov(s); return v !== 'not a lead' && v !== 'PestBooker' && v !== ''; },
+    day: (d, t) => (typeof _mkpLocalDay === 'function' ? _mkpLocalDay(String(d).slice(0, 10), t || '', '') : String(d).slice(0, 10)),
+    phone10: (x) => (typeof _chPhone10 === 'function' ? _chPhone10(x) : String(x || '').replace(/\D/g, '').slice(-10)) };
+  const rows = psaBuildSourceList(G.opps, state.reportingSubscriptions || [], h);
+  const head = ['Phone', 'FieldRoutes customer ID', 'Pest AI opportunity created', 'Stage', 'Status', 'Came in as', 'Source today', 'Later source changes', 'Freeze date (Sold or initial completed)', 'Freeze date from', 'Moved to Sold (Pest AI)', 'Initial completed (FieldRoutes)', 'Won again after cancel', 'Should be', 'Action', 'Why', 'Confidence'];
+  _reportingCsvDownload('pest-ai-source-list-' + new Date().toISOString().slice(0, 10) + '.csv', head, rows.map(r => [r.ph, r.cust, r.created, r.stage, r.status, r.cameIn, r.today, r.changes, r.sold, r.fsrc, r.soldMove, r.done, r.rewon, r.should, r.action, r.why, r.conf]));
+  const n = rows.filter(r => r.action === 'Change').length; if (typeof toast === 'function') toast(rows.length.toLocaleString() + ' opportunities listed, ' + n.toLocaleString() + ' to change');
 }

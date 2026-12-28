@@ -70,7 +70,7 @@ async function loadIndicatorConfigFromSupabase() {
         // ISL divisions/history, Kobe window + freeze, KOTH freeze, ★
         // default and pill order now reach EVERY user, not just the admin
         // device that wrote them.
-        if (data.competitions.extras && typeof data.competitions.extras === 'object') state._compExtras = data.competitions.extras;
+        if (data.competitions.extras && typeof data.competitions.extras === 'object') _vaultAdopt(data.competitions.extras);
         // Hydrate the synced admin rules back into their state fields so
         // every consumer (leaderboard toggles, deleted-ID exclusions) sees
         // the SHARED values, not this device's leftovers.
@@ -172,7 +172,7 @@ function _indCfgFingerprint() {
   const s = JSON.stringify([
     state._indicatorTeams || [], state._indicatorTeamColors || {}, state._indicatorTeamLogos || {},
     state._indicatorExcludedTeams || [],
-    { list: state._indicatorCompetitions || [], removed: state._indicatorRemovedDefaults || [], rankExclude: state._indicatorRankExclude || {}, repAlias: state._indicatorRepAlias || {}, teamTypes: state._indicatorTeamTypes || {}, dupesDismissed: state._indicatorDismissedDupes || [], tierYears: state._indicatorRepTierYear || {}, extras: state._compExtras || {}, pillOrder: state._compPillOrder || [], favMystery: !!state._compFavoriteMystery },
+    { list: state._indicatorCompetitions || [], removed: state._indicatorRemovedDefaults || [], rankExclude: state._indicatorRankExclude || {}, repAlias: state._indicatorRepAlias || {}, teamTypes: state._indicatorTeamTypes || {}, dupesDismissed: state._indicatorDismissedDupes || [], tierYears: state._indicatorRepTierYear || {}, extras: _vaultExtras(), pillOrder: state._compPillOrder || [], favMystery: !!state._compFavoriteMystery },
     state._indicatorRepTeamByYear || {}, state._indicatorRepTier || {}, state._indicatorRepActive || {}, state._indicatorRepOffice || {},
   ]);
   let h = 5381;
@@ -201,7 +201,7 @@ function _indCfgParts() {
     compList: h(state._indicatorCompetitions || []), compRemoved: h(state._indicatorRemovedDefaults || []), rankExclude: h(state._indicatorRankExclude || {}), repAlias: h(state._indicatorRepAlias || {}),
     teamTypes: h(state._indicatorTeamTypes || {}), dupesDismissed: h(state._indicatorDismissedDupes || []), tierYears: h(state._indicatorRepTierYear || {}), pillOrder: h(state._compPillOrder || []), favMystery: h(!!state._compFavoriteMystery),
     repTeams: h(state._indicatorRepTeamByYear || {}), repTier: h(state._indicatorRepTier || {}), repActive: h(state._indicatorRepActive || {}), repOffice: h(state._indicatorRepOffice || {}) };
-  const x = state._compExtras || {}; for (const k of Object.keys(x)) p['extras.' + k] = h(x[k]);
+  const x = _vaultExtras(); for (const k of Object.keys(x)) p['extras.' + k] = h(x[k]);
   return p;
 }
 function _indCfgLogPush() {
@@ -239,7 +239,7 @@ async function _indicatorConfigUpsertNow() {
     team_colors:   state._indicatorTeamColors || {},
     team_logos:    state._indicatorTeamLogos || {},
     team_excluded: state._indicatorExcludedTeams || [],
-    competitions:  { active: state._indicatorActiveCompId || null, list: state._indicatorCompetitions || [], removed: state._indicatorRemovedDefaults || [], rankExclude: state._indicatorRankExclude || {}, repAlias: state._indicatorRepAlias || {}, teamTypes: state._indicatorTeamTypes || {}, dupesDismissed: state._indicatorDismissedDupes || [], tierYears: state._indicatorRepTierYear || {}, extras: state._compExtras || {}, pillOrder: state._compPillOrder || [], favMystery: !!state._compFavoriteMystery },
+    competitions:  { active: state._indicatorActiveCompId || null, list: state._indicatorCompetitions || [], removed: state._indicatorRemovedDefaults || [], rankExclude: state._indicatorRankExclude || {}, repAlias: state._indicatorRepAlias || {}, teamTypes: state._indicatorTeamTypes || {}, dupesDismissed: state._indicatorDismissedDupes || [], tierYears: state._indicatorRepTierYear || {}, extras: _vaultExtras(), pillOrder: state._compPillOrder || [], favMystery: !!state._compFavoriteMystery },
     rep_teams:     state._indicatorRepTeamByYear || {},
     rep_tiers:     state._indicatorRepTier || {},
     rep_active:    state._indicatorRepActive || {},
@@ -366,6 +366,9 @@ async function _indicatorConfigUpsertNow() {
 let _indCfgUpsertBusy = false, _indCfgUpsertAgain = false, _indCfgUpsertFails = 0;
 async function saveIndicatorConfigToSupabase() {
   if (DEMO || !state.profile || !isAdminRole(state.profile?.role)) return;
+  // Marketing has its own admin-only row; every marketing save ends up here, so write it first. Before the migration
+  // has been run this finds no table and marketing goes up with the shared config below, as before.
+  if (_vaultRole()) { try { await saveMarketingVault(); } catch (e) { /* toast already shown */ } }
   // Nothing actually changed since the last sync this browser saw? Then
   // DON'T touch the server — this is what stops background saves in stale
   // tabs from clobbering another admin's fresh roster work.
@@ -489,7 +492,7 @@ function _applyIndicatorConfigSnapshot(data) {
     if (Array.isArray(c.pillOrder))                         state._compPillOrder = c.pillOrder;
     if (typeof c.favMystery === 'boolean')                  state._compFavoriteMystery = c.favMystery;
     if (c.extras && typeof c.extras === 'object') {
-      state._compExtras = c.extras;
+      _vaultAdopt(c.extras);
       try {
         const _ar = c.extras.adminRules;
         if (_ar) {
@@ -576,3 +579,78 @@ async function openIndicatorConfigHistoryModal() {
   card.replaceChild(body, card.lastChild);
 }
 
+
+// ── Marketing vault (Dec 11 2026, per Isaac: marketing is admin only) ────────────────────────────────────────────
+// Everything the Marketing and Spend pages save (spend by channel and office, rep wages, QuickBooks allocations, the
+// media plan, the content calendar, goals) lived in _compExtras.marketing, inside the shared config row that EVERY
+// signed-in user can read, because the competition boards need the rest of that row. It now lives in its own row,
+// public.admin_config, which only Admin and Admin - Owner can read or write (db/migrations/20261211_admin_config.sql).
+// In memory nothing moves: the pages still read state._compExtras.marketing. What changes is where it is loaded from
+// and saved to. Until the migration has been run the table is not there, _vault.ok stays false, and everything works
+// as it did (marketing rides in the shared config). Other roles never load it and never save it.
+const _vault = { ok: false, rev: null, hash: null, busy: false, again: false, probing: null };
+function _vaultRole() { const p = state._realProfile || state.profile; const r = p && p.role; return r === 'admin' || r === 'admin_rep'; }
+function _vaultHash(v) { const t = JSON.stringify(v == null ? null : v); let k = 5381; for (let i = 0; i < t.length; i++) k = ((k << 5) + k + t.charCodeAt(i)) | 0; return k + ':' + t.length; }
+// The extras that go to the shared config: without marketing once the vault holds it.
+function _vaultExtras() { const x = state._compExtras || {}; if (!_vault.ok || _vault.hash == null || !('marketing' in x)) return x;   /* hash == null: the vault has not taken this marketing yet, so it must not leave the shared row */ const o = Object.assign({}, x); delete o.marketing; return o; }
+// A copy of the shared config arrived (boot, resync, realtime, a history restore). Take its extras, but the marketing
+// in memory stays when the vault is its home, and the shared copy's marketing (an old tab can still send one until the
+// migration's trigger strips it) is ignored then.
+function _vaultAdopt(extras) {
+  const prev = state._compExtras && state._compExtras.marketing;
+  state._compExtras = extras;
+  if (typeof DEMO !== 'undefined' && DEMO) return;
+  if (!_vaultRole()) return;
+  if (_vault.ok && _vault.hash != null) { if (prev) state._compExtras.marketing = prev; else delete state._compExtras.marketing; }
+  else if (!extras.marketing) { if (prev) state._compExtras.marketing = prev;
+    loadMarketingVault().then((ok) => { if (ok && typeof scheduleBackgroundRemount === 'function') scheduleBackgroundRemount(); }).catch(() => {}); }
+}
+// Read the vault. force = take the server copy even over unsaved local changes (used after a refused save).
+async function loadMarketingVault(force) {
+  if ((typeof DEMO !== 'undefined' && DEMO) || typeof supabase === 'undefined' || !supabase || !state.profile || !_vaultRole()) return false;
+  if (_vault.probing) return _vault.probing;
+  _vault.probing = (async () => {
+    try {
+      const { data, error } = await supabase.from('admin_config').select('marketing, rev').eq('id', 1).maybeSingle();
+      if (error) { _vault.ok = false; return false; }   // table not there yet (migration not run): marketing stays in the shared config
+      const first = !_vault.ok; _vault.ok = true;
+      if (!data) { _vault.rev = null; return true; }    // no row yet: the first save creates it
+      _vault.rev = data.rev;
+      const local = state._compExtras && state._compExtras.marketing;
+      const dirty = !first && _vault.hash != null && _vaultHash(local) !== _vault.hash;
+      const has = data.marketing && typeof data.marketing === 'object' && Object.keys(data.marketing).length > 0;
+      if (has && (force || !dirty)) { state._compExtras = state._compExtras || {}; state._compExtras.marketing = data.marketing; _vault.hash = _vaultHash(data.marketing); state._spqMemo = {}; state._mkpMemo = null; window._riddMutRev = (window._riddMutRev || 0) + 1; }
+      else if (!has) _vault.hash = null;   // an empty vault: whatever is in memory gets written by the next save
+      return true;
+    } catch (e) { return false; }
+    finally { _vault.probing = null; }
+  })();
+  return _vault.probing;
+}
+// Write the vault. Compare-and-swap on `rev`: a save made from an out-of-date copy is refused, the latest is pulled,
+// and the admin is told, the same rule the shared config follows.
+async function saveMarketingVault() {
+  if ((typeof DEMO !== 'undefined' && DEMO) || !state.profile || !_vaultRole()) return false;
+  if (!_vault.ok) { await loadMarketingVault(); if (!_vault.ok) return false; }
+  const m = state._compExtras && state._compExtras.marketing; if (!m || typeof m !== 'object') return true;
+  const h = _vaultHash(m); if (h === _vault.hash) return true;
+  if (_vault.busy) { _vault.again = true; return true; }
+  _vault.busy = true;
+  try {
+    const row = { marketing: m, updated_at: new Date().toISOString(), updated_by: state.profile.id || null };
+    let res;
+    if (_vault.rev == null) res = await supabase.from('admin_config').insert(Object.assign({ id: 1, rev: 1 }, row)).select('rev');
+    else res = await supabase.from('admin_config').update(Object.assign({ rev: _vault.rev + 1 }, row)).eq('id', 1).eq('rev', _vault.rev).select('rev');
+    if (res.error && _vault.rev == null && /duplicate|conflict|23505/i.test(res.error.message || res.error.code || '')) res = { data: [] };   // another admin created the row first
+    if (res.error) { console.warn('[ridd] marketing save failed', res.error); if (typeof toast === 'function') toast('Marketing changes are not saved yet (' + (res.error.message || 'server') + '). They are kept on this device and will retry.', 'error'); return false; }
+    if (!res.data || !res.data.length) {
+      await loadMarketingVault(true);
+      if (typeof toast === 'function') toast('Another admin saved Marketing first. Pulled the latest; re-apply your change.', 'warn');
+      if (typeof mountApp === 'function') mountApp();
+      return false;
+    }
+    _vault.rev = res.data[0].rev; _vault.hash = h;
+    return true;
+  } catch (e) { console.warn('[ridd] marketing save threw', e); return false; }
+  finally { _vault.busy = false; if (_vault.again) { _vault.again = false; saveMarketingVault().catch(() => {}); } }
+}

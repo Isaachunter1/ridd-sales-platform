@@ -97,3 +97,28 @@ function crmRorWindowDays() { return crmVocab().rorWindowDays; }
 // Display labels for a seller role (what the app calls each seller type).
 const CRM_SELLER_LABELS = Object.freeze({ sales_rep: 'Door to Door', technician: 'Technician', office_staff: 'Office Staff' });
 function setCrmVocab(obj) { if (typeof _setAdminRule === 'function') _setAdminRule('crmVocab', obj && typeof obj === 'object' ? obj : null); _crmVocabMemo.src = undefined; }
+
+// ── FieldRoutes' clock (Dec 11 2026) ─────────────────────────────────────────────────────────────────────────────
+// Every FieldRoutes time stamp (dateAdded, dateUpdated, sold_at) is a wall clock in US Pacific time, daylight saving
+// included: UTC-7 from the second Sunday of March to the first Sunday of November, UTC-8 the rest of the year. The app
+// had it as "UTC-7 year-round" (checked on Sep 18, in daylight time), so from Nov 1 every sale time read one hour early:
+// #186040 was entered at 8:42 AM Mountain and showed as 7:42 AM. Checked Dec 11 against RevHawk's load times and 43
+// auto-added sales: each lands 60 to 67 minutes "late" on the old rule, 0 to 7 on this one. (The office offsets in
+// _TZ_RAW_OFFSET already count from Pacific: Los Angeles is 0.)
+// frClockOffsetHours = hours to ADD to a FieldRoutes wall clock to get UTC. Month is 1-12.
+function frClockOffsetHours(y, mo, d, h) {
+  const nthSun = (month0, n) => { const first = new Date(Date.UTC(y, month0, 1)).getUTCDay(); return 1 + ((7 - first) % 7) + (n - 1) * 7; };
+  const start = nthSun(2, 2), end = nthSun(10, 1);
+  const afterStart = mo > 3 || (mo === 3 && (d > start || (d === start && h >= 2)));
+  const beforeEnd = mo < 11 || (mo === 11 && (d < end || (d === end && h < 2)));
+  return afterStart && beforeEnd ? 7 : 8;
+}
+// A FieldRoutes wall clock → the real instant (ms).
+function frClockToMs(y, mo, d, h, mi, s) { return Date.UTC(y, mo - 1, d, (h || 0) + frClockOffsetHours(y, mo, d, h || 0), mi || 0, s || 0); }
+// A real instant → a Date whose UTC fields read as the FieldRoutes wall clock.
+function frClockFromMs(ms) {
+  // By the instant itself: daylight time runs from 10:00 UTC on the second Sunday of March to 09:00 UTC on the first Sunday of November.
+  const y = new Date(ms).getUTCFullYear(), nthSun = (month0, n) => { const first = new Date(Date.UTC(y, month0, 1)).getUTCDay(); return 1 + ((7 - first) % 7) + (n - 1) * 7; };
+  const dst = ms >= Date.UTC(y, 2, nthSun(2, 2), 10) && ms < Date.UTC(y, 10, nthSun(10, 1), 9);
+  return new Date(ms - (dst ? 7 : 8) * 3600000);
+}

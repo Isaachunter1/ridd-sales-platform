@@ -106,7 +106,7 @@ window.__ridd = {
   saveDemoData,
   // Comp internals for console diagnostics (per Isaac's Kobe blank-board hunt)
   kobeWeekCompute, isRepActive, frPendingServiced, dateSoldToIso,
-  isAdminRole, ADMIN_ROLES, SELLER_ROLES,
+  isAdminRole, ADMIN_ROLES, SELLER_ROLES, isFullAdminRole, isDirectorRole,
   // Save helpers exposed so DevTools-driven bulk edits (e.g. "mark every
   // untagged rep as rookie") can persist through the same pipeline a UI
   // change would — localStorage cache + Supabase mirror.
@@ -167,3 +167,13 @@ function _applyResume() {
 window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _saveResume(); });
 window.addEventListener('pagehide', _saveResume);
 
+// Calendar year of a FieldRoutes date. A bare 'YYYY-MM-DD' (how sold_date arrives) is read by new Date() as UTC
+// midnight, so in Mountain / Pacific time getFullYear() put every Jan 1 sale in the year before (Dec 12 review).
+// Bare dates are read off the string; anything with a time goes through Date as before. null when unreadable.
+function ymdYear(v) {
+  if (v == null || v === '') return null;
+  const m = /^(\d{4})-\d{2}-\d{2}$/.exec(String(v).trim());
+  if (m) return Number(m[1]);
+  const d = new Date(v);
+  return isNaN(d) ? null : d.getFullYear();
+}

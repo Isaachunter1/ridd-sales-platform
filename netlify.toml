@@ -68,6 +68,11 @@
 [functions."crm-deleted-scan-scheduled"]
   schedule = "0 8 * * *"
 
+# Loyalty save rates (per Isaac, Dec 10 2026) — hourly at :41. Saves and cancels per rep by month and by day, from the
+# RevHawk mirror in BigQuery, into app_settings.save_rates (scorecards, Loyalty's RIDDMAS board).
+[functions."loyalty-save-rates-scheduled"]
+  schedule = "41 * * * *"
+
 [functions."teamlead-digest-scheduled"]
   schedule = "45 * * * *"     # hourly at :45 — gates itself to 7:45pm ET inside (Netlify ignores range crons)
 
@@ -140,6 +145,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/team-join"
+  to   = "/.netlify/functions/team-join"
+  status = 200
+
+[[redirects]]
   from = "/api/auth-forgot"
   to   = "/.netlify/functions/auth-forgot"
   status = 200
@@ -172,6 +182,11 @@
 [[redirects]]
   from = "/api/market-quote"
   to   = "/.netlify/functions/market-quote"
+  status = 200
+
+[[redirects]]
+  from = "/api/market-news"
+  to   = "/.netlify/functions/market-news"
   status = 200
 
 [[redirects]]

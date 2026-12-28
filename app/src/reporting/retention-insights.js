@@ -137,6 +137,87 @@ function _riFocusName(D) {
   if (state._retenInsBranch && D.branches.some(b => b.name === state._retenInsBranch)) return state._retenInsBranch;
   return null;
 }
+// ── The at-a-glance view (per Isaac, Dec 28 2026: "mock up the insights tab into more digestible information and
+// visuals"). Same D as the tables below, so every bar ties to them: headline tiles, the offices on one chart against
+// the company, when customers leave, why they leave, and the few things worth acting on in plain sentences. The full
+// tables stay underneath behind "Show the detail".
+function _riSummary(D, h) {
+  const { pct, pts, n, bad, good, tc, drill, B } = h;
+  const C = D.company, PR = D.prior, PC = PR && PR.companyS;
+  const reasonOf = (r) => String(reportingCancelReasonOf(r) || 'Unspecified').trim() || 'Unspecified';
+  const muted = { color: 'var(--text-muted)' };
+  const head = (t, sub) => el('div', {}, el('div', { class: 'text-[11px] uppercase tracking-widest font-bold' }, t), sub ? el('div', { class: 'text-[11px]', style: muted }, sub) : null);
+  const panel = (...kids) => el('div', { class: 'rounded-xl border p-3 flex flex-col gap-2.5', style: { borderColor: 'var(--border)' } }, ...kids);
+  const click = (fn) => fn ? { cursor: 'pointer' } : {};
+  // Tiles
+  const rateLbl = D.mode === 't12' ? 'Attrition · trailing 12' : /^cohort/.test(D.mode) ? 'Cohort lost to date' : D.isBranchYr ? 'Lost in first 12 months' : 'Attrition · ' + D.mode.slice(5);
+  const dPrior = PR && PR.company != null && C.rate != null ? C.rate - PR.company : null;
+  const pd = C.baseRows.filter(r => !r._effCancel && (Number(r.days_past_due) || 0) >= 30), pdArv = pd.reduce((t, r) => t + (Number(r.annual_recurring_value) || 0), 0);
+  const tile = (label, big, sub, tone, fn) => el('div', { class: 'rounded-xl border px-3 py-2.5' + (fn ? ' hover:brightness-95' : ''), style: Object.assign({ borderColor: 'var(--border)', background: 'var(--card)' }, click(fn)), onclick: fn || null, title: fn ? 'Click for the accounts' : '' },
+    el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: muted }, label),
+    el('div', { class: 'text-2xl font-black tabular-nums', style: { color: tone || 'var(--text)' } }, big),
+    sub ? el('div', { class: 'text-[11px] tabular-nums', style: muted }, sub) : null);
+  const tiles = el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' } },
+    tile(rateLbl, pct(C.rate), dPrior == null ? n(C.base) + ' accounts in the book' : (dPrior > 0 ? '▲ ' : '▼ ') + pts(dPrior).replace(/^[+−]/, '') + ' vs ' + PR.year + ' (' + pct(PR.company) + ')', dPrior == null ? null : dPrior > 0.005 ? bad : dPrior < -0.005 ? good : null),
+    tile('Accounts lost', n(C.cancels), 'of ' + n(C.base) + ' in the book', null, drill('Company · lost', C.cancelRows)),
+    tile('Yearly value lost', fmt.usd0(C.arvLost || 0), C.cancels ? fmt.usd0((C.arvLost || 0) / C.cancels) + ' a year per lost account' : null, bad),
+    tile('Lost in their first year', pct(C.firstYrPct, 0), 'of the accounts lost', null, drill('Company · lost in the first 12 months', C.cancelRows.filter(r => { const l = semLifeMonths(r); return l != null && l < 12; }))),
+    tile('At risk next', n(pd.length), '30+ days past due · ' + fmt.usd0(pdArv) + ' a year', pd.length ? '#A9441F' : null, drill('Company · 30+ days past due', pd)));
+  // Offices on one chart: bar = attrition, line = the company, tick = what its mix predicts.
+  const list = D.ranked.concat(D.branches.filter(b => b.base < RI_MIN_BASE && b.base >= 30)).slice().sort((a, b) => (b.rate || 0) - (a.rate || 0));
+  const max = Math.max(0.05, C.rate || 0, ...list.map(b => b.rate || 0)) * 1.08;
+  const X = (v) => Math.max(0, Math.min(100, (v || 0) / max * 100)) + '%';
+  const offBar = (b) => { const d = (b.rate || 0) - (C.rate || 0), col = d > 0.01 ? bad : d < -0.01 ? good : '#8A8F87', was = PR && PR.by ? PR.by[b.name] : null, dw = was != null && b.rate != null ? b.rate - was : null, sel = B && B.name === b.name;
+    return el('div', { class: 'flex items-center gap-2 text-[11px] cursor-pointer hover:brightness-95 rounded', style: { background: sel ? 'rgba(223,100,58,.08)' : '' }, onclick: () => { state._retenInsBranch = state._retenInsBranch === b.name ? null : b.name; _riRefresh(); }, title: tc(b.name) + ': ' + pct(b.rate) + ' of ' + n(b.base) + ' accounts · its mix predicts ' + pct(b.expected) + ' · click to compare it with the other offices' },
+      el('span', { class: 'truncate font-semibold', style: { width: '120px', flexShrink: 0 } }, tc(b.name) + (b.base < RI_MIN_BASE ? ' ·' : '')),
+      el('div', { style: { position: 'relative', flex: '1', height: '14px', background: 'var(--card-2)', borderRadius: '3px', minWidth: '140px' } },
+        el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: X(b.rate), background: col, opacity: b.base < RI_MIN_BASE ? 0.45 : 0.85, borderRadius: '3px' } }),
+        b.expected != null ? el('div', { title: 'Its mix predicts ' + pct(b.expected), style: { position: 'absolute', left: X(b.expected), top: '-2px', bottom: '-2px', width: '2px', background: 'var(--text)' } }) : null,
+        el('div', { style: { position: 'absolute', left: X(C.rate), top: '-4px', bottom: '-4px', width: '0', borderLeft: '1px dashed var(--text-muted)' } })),
+      el('span', { class: 'tabular-nums font-bold', style: { width: '46px', textAlign: 'right' } }, pct(b.rate)),
+      el('span', { class: 'tabular-nums', style: { width: '64px', textAlign: 'right', color: col } }, pts(d)),
+      el('span', { class: 'tabular-nums', style: { width: '54px', textAlign: 'right', color: dw == null ? 'var(--text-subtle)' : dw > 0.005 ? bad : dw < -0.005 ? good : 'var(--text-muted)' }, title: dw == null ? '' : 'vs ' + PR.year + ': ' + pct(was) }, dw == null ? '' : (dw > 0 ? '▲' : '▼') + Math.abs(dw * 100).toFixed(1))); };
+  const offices = panel(head('Where · attrition by office', 'Bar = office · dashed line = company ' + pct(C.rate) + ' · black tick = what its contract-length and channel mix predicts. Click an office to compare it.'),
+    el('div', { class: 'flex items-center gap-2 text-[9px] uppercase tracking-wider', style: muted }, el('span', { style: { width: '120px' } }, 'Office'), el('span', { style: { flex: 1 } }, ''), el('span', { style: { width: '46px', textAlign: 'right' } }, 'Rate'), el('span', { style: { width: '64px', textAlign: 'right' } }, 'vs co.'), el('span', { style: { width: '54px', textAlign: 'right' } }, PR ? 'vs ' + PR.year : '')),
+    ...list.map(offBar));
+  // When: share of losses by customer age, as columns.
+  const lifeMax = Math.max(0.01, ...RI_LIFE.map(L => (C.life[L.k] || 0) / (C.cancels || 1)));
+  const when = panel(head('When they leave', 'Share of the accounts lost, by how long they had been a customer'),
+    el('div', { class: 'flex items-end gap-2', style: { height: '150px' } }, ...RI_LIFE.map(L => { const v = (C.life[L.k] || 0) / (C.cancels || 1), pv = PC && PC.cancels ? (PC.life[L.k] || 0) / PC.cancels : null;
+      const fn = drill('Company · ' + L.label, C.cancelRows.filter(r => { const l = semLifeMonths(r); return l != null && l >= L.lo && l < L.hi; }));
+      return el('div', { class: 'flex-1 flex flex-col items-center justify-end gap-1 h-full' + (fn ? ' hover:brightness-95' : ''), style: click(fn), onclick: fn, title: L.label + ' (' + L.note + '): ' + n(C.life[L.k] || 0) + ' lost' + (pv != null ? ' · ' + pct(pv, 0) + ' in ' + PR.year : '') },
+        el('div', { class: 'text-[11px] font-bold tabular-nums' }, pct(v, 0)),
+        el('div', { style: { width: '100%', maxWidth: '56px', height: Math.max(2, v / lifeMax * 100) + 'px', background: L.lo < 6 ? bad : L.lo < 14 ? '#A9441F' : '#8A8F87', borderRadius: '4px 4px 0 0', opacity: 0.85 } })); })),
+    el('div', { class: 'flex gap-2' }, ...RI_LIFE.map(L => el('div', { class: 'flex-1 text-center text-[10px] leading-tight', style: muted }, L.label.replace('Months ', '').replace('Month ', ''), el('br'), el('span', { style: { color: 'var(--text-subtle)' } }, L.note)))));
+  // Why: the top reasons, share of the losses, and how they moved against the year before.
+  const rs = Object.entries(C.reasons).sort((a, b) => b[1] - a[1]).slice(0, 7), rMax = rs.length ? rs[0][1] : 1;
+  const why = panel(head('Why they leave', 'Top cancel reasons · share of the accounts lost' + (PC ? ' · change in share of the book vs ' + PR.year : '')),
+    ...rs.map(([k, v]) => { const share = v / (C.cancels || 1), d = PC && PC.base ? v / C.base - (PC.reasons[k] || 0) / PC.base : null, fn = drill('Company · ' + k, C.cancelRows.filter(r => reasonOf(r) === k));
+      return el('div', { class: 'flex items-center gap-2 text-[11px]' + (fn ? ' hover:brightness-95' : ''), style: click(fn), onclick: fn, title: n(v) + ' accounts · ' + pct(v / C.base) + ' of the book' },
+        el('span', { class: 'truncate', style: { width: '170px', flexShrink: 0 } }, k),
+        el('div', { style: { flex: 1, height: '12px', background: 'var(--card-2)', borderRadius: '3px', minWidth: '80px', position: 'relative' } }, el('div', { style: { position: 'absolute', left: 0, top: 0, bottom: 0, width: (v / rMax * 100) + '%', background: 'var(--accent)', opacity: 0.8, borderRadius: '3px' } })),
+        el('span', { class: 'tabular-nums font-bold', style: { width: '40px', textAlign: 'right' } }, pct(share, 0)),
+        el('span', { class: 'tabular-nums', style: { width: '54px', textAlign: 'right', color: d == null ? 'var(--text-subtle)' : d > 0.003 ? bad : d < -0.003 ? good : 'var(--text-muted)' } }, d == null ? '' : (d > 0 ? '▲' : '▼') + Math.abs(d * 100).toFixed(1))); }));
+  // What to act on: up to four plain sentences, each arithmetic on the same book.
+  const acts = [];
+  const RK = D.ranked;
+  const worst = RK.filter(b => b.expected != null).map(b => ({ b, d: (b.rate || 0) - b.expected })).sort((a, b) => b.d - a.d)[0];
+  if (worst && worst.d >= 0.02) { const extra = Math.round(((worst.b.rate || 0) - (C.rate || 0)) * worst.b.base);
+    acts.push(['bad', tc(worst.b.name) + ' loses ' + pts(worst.d).replace('+', '') + ' more than its mix predicts', pct(worst.b.rate) + ' vs ' + pct(worst.b.expected) + ' expected' + (extra > 0 ? ' — about ' + n(extra) + ' accounts above the company rate' : '') + '.', drill(tc(worst.b.name) + ' · lost', worst.b.cancelRows)]); }
+  const best = RK.filter(b => b.expected != null).map(b => ({ b, d: (b.rate || 0) - b.expected })).sort((a, b) => a.d - b.d)[0];
+  if (best && best.d <= -0.02) acts.push(['good', tc(best.b.name) + ' beats its mix by ' + pts(best.d).replace('−', ''), pct(best.b.rate) + ' vs ' + pct(best.b.expected) + ' expected — worth copying.', null]);
+  if (PC && PC.base) { const g = Object.keys(C.reasons).map(k => ({ k, d: (C.reasons[k] || 0) / C.base - (PC.reasons[k] || 0) / PC.base })).sort((a, b) => b.d - a.d)[0];
+    if (g && g.d >= 0.005) acts.push(['bad', g.k + ' is growing', pts(g.d) + ' of the book vs ' + PR.year + ' (' + n(C.reasons[g.k]) + ' accounts).', drill('Company · ' + g.k, C.cancelRows.filter(r => reasonOf(r) === g.k))]); }
+  const rel = D.rels.filter(x => Math.abs(x.r) >= 0.45).sort((a, b) => Math.abs(b.r) - Math.abs(a.r))[0];
+  if (rel) acts.push(['warn', 'Offices with a higher ' + rel.label + ' lose ' + (rel.r < 0 ? 'fewer' : 'more') + ' customers', 'r = ' + rel.r.toFixed(2) + ' across ' + RK.length + ' offices — a pattern, not proof of the cause.', null]);
+  if (pd.length >= 10) acts.push(['warn', n(pd.length) + ' active accounts are 30+ days past due', 'worth ' + fmt.usd0(pdArv) + ' a year — the next cancels if nothing changes.', drill('Company · 30+ days past due', pd)]);
+  const dot = { bad, good, warn: '#A9441F' };
+  const actBox = acts.length ? panel(head('What to act on'), el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' } },
+    ...acts.slice(0, 4).map(([t, h1, txt, fn]) => el('div', { class: 'rounded-lg p-2.5 text-[12px]' + (fn ? ' hover:brightness-95' : ''), style: Object.assign({ background: 'var(--card-2)', borderLeft: '3px solid ' + dot[t] }, click(fn)), onclick: fn, title: fn ? 'Click for the accounts' : '' },
+      el('div', { class: 'font-bold' }, h1), el('div', { style: muted }, txt))))) : null;
+  return el('div', { class: 'flex flex-col gap-3' }, tiles, actBox,
+    el('div', { class: 'grid gap-3', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' } }, offices, el('div', { class: 'flex flex-col gap-3' }, when, why)));
+}
 function retenInsightsCard() {
   let D; try { D = retenBranchInsightsData(); } catch (e) { console.warn('[insights]', e); D = null; }
   if (!D || !D.company.base) return null;
@@ -144,7 +225,7 @@ function retenInsightsCard() {
   const pct = (v, d) => v == null ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
   const pts = (v) => v == null ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + ' pts';
   const n = (v) => Number(v || 0).toLocaleString();
-  const bad = '#DC2626', good = '#15803D';
+  const bad = '#DC2626', good = '#5F6C5B';
   const tc = (s) => (typeof _titleCaseWords === 'function' ? _titleCaseWords(s) : s);
   const focus = _riFocusName(D);
   const B = focus ? D.branches.find(b => b.name === focus) : null;
@@ -215,7 +296,7 @@ function retenInsightsCard() {
   const insightsBlock = (() => {
     const RK = D.ranked; if (!RK.length) return null;
     const P = (v, d) => pct(v, d == null ? 1 : d);
-    const dotOf = { bad, good, warn: '#D97706', mute: 'var(--border-2)' };
+    const dotOf = { bad, good, warn: '#A9441F', mute: 'var(--border-2)' };
     const item = (tone, head, text, rows, title) => el('div', { class: 'flex items-start gap-2 text-[12px]' + (rows && rows.length ? ' cursor-pointer hover:brightness-95' : ''), onclick: rows && rows.length ? drill(title || head, rows) : null, title: rows && rows.length ? 'Click for the accounts' : '' },
       el('span', { style: { width: '8px', height: '8px', borderRadius: '50%', marginTop: '5px', flexShrink: 0, background: dotOf[tone] || dotOf.warn } }),
       el('span', {}, head ? el('b', {}, head) : null, head ? ' ' : '', text));
@@ -313,7 +394,7 @@ function retenInsightsCard() {
     const trait = (label, bv, cv, higherIsWorse, fmtv) => {
       const worse = bv != null && cv != null && (higherIsWorse ? bv > cv * 1.05 : bv < cv * 0.95);
       const better = bv != null && cv != null && (higherIsWorse ? bv < cv * 0.95 : bv > cv * 1.05);
-      return el('div', { class: 'rounded-xl border px-3 py-2', style: { borderColor: worse ? 'rgba(220,38,38,.4)' : better ? 'rgba(22,163,74,.4)' : 'var(--border)' } },
+      return el('div', { class: 'rounded-xl border px-3 py-2', style: { borderColor: worse ? 'rgba(220,38,38,.4)' : better ? 'rgba(95,108,91,.4)' : 'var(--border)' } },
         el('div', { class: 'text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, label),
         el('div', { class: 'text-base font-black tabular-nums', style: { color: worse ? bad : better ? good : 'var(--text)' } }, fmtv(bv)),
         el('div', { class: 'text-[10px]', style: { color: 'var(--text-muted)' } }, 'other offices ' + fmtv(cv)));
@@ -328,7 +409,7 @@ function retenInsightsCard() {
     if (worstLife && worstLife.d > 0.005) say.push('By timing, the excess sits in ' + worstLife.L.label.toLowerCase() + ' (' + worstLife.L.note + '): ' + pts(worstLife.d) + ' above the other offices.');
     if (B.apPct != null && R.apPct != null && Math.abs(B.apPct - R.apPct) >= 0.05) say.push((B.apPct < R.apPct ? 'Autopay is lower' : 'Autopay is higher') + ' than the other offices (' + pct(B.apPct, 0) + ' vs ' + pct(R.apPct, 0) + ')' + (D.rels.find(x => x.k === 'ap' && x.r < -0.45) ? ' — and across offices, lower autopay goes with higher attrition.' : '.'));
     focusBlock = el('div', { class: 'flex flex-col gap-4' },
-      el('div', { class: 'rounded-xl p-3 flex flex-col gap-1', style: { background: gap > 0 ? 'rgba(220,38,38,.06)' : 'rgba(22,163,74,.07)' } },
+      el('div', { class: 'rounded-xl p-3 flex flex-col gap-1', style: { background: gap > 0 ? 'rgba(220,38,38,.06)' : 'rgba(95,108,91,.07)' } },
         el('div', { class: 'text-sm font-black' }, tc(B.name) + ' vs the other offices'),
         ...say.map(t => el('div', { class: 'text-[12px]' }, t))),
       el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' } },
@@ -356,7 +437,7 @@ function retenInsightsCard() {
   return el('div', { class: 'card p-4 flex flex-col gap-4' },
     el('div', { class: 'flex items-start justify-between gap-3 flex-wrap' },
       el('div', {},
-        el('h3', { class: 'text-base font-bold' }, 'Attrition insights · by office'),
+        el('h3', { class: 'card-h' }, 'Attrition insights · by office'),
         el('div', { class: 'flex items-center gap-2 flex-wrap mt-1' },
           el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, title: 'Which window the comparison reads',
             onchange: (e) => { state._retenInsMode = e.target.value; _riRefresh(); } },
@@ -364,11 +445,13 @@ function retenInsightsCard() {
             el('optgroup', { label: 'Calendar year (book on Jan 1)' }, ...D.years.map(y => el('option', { value: 'year:' + y, selected: D.mode === 'year:' + y }, y))),
             el('optgroup', { label: 'Office’s own year (lost in first 12 months)' }, ...[1, 2, 3].map(n => el('option', { value: 'branchyr:' + n, selected: D.mode === 'branchyr:' + n }, 'Year ' + n + ' of each office'))),
             el('optgroup', { label: 'Start-year cohort (lost to date)' }, ...D.years.map(y => el('option', { value: 'cohort:' + y, selected: D.mode === 'cohort:' + y }, y + ' cohort'))))),
-        el('div', { class: 'text-[11px] mt-1', style: { color: 'var(--text-muted)' } }, D.label + (B ? '' : ' · click an office to compare it'))),
+        el('div', { class: 'text-[11px] mt-1', style: { color: 'var(--text-muted)' } }, D.label + (typeof retenInitialOnlyOn === 'function' && retenInitialOnlyOn() ? ' · Initial service only (every other rule off)' : '') + (B ? '' : ' · click an office to compare it'))),
       el('button', { class: 'text-[11px] font-bold', style: { color: 'var(--text-muted)' }, onclick: () => _riClose() }, 'Close ✕')),
-    sec('All offices', null, league),
+    _riSummary(D, { pct, pts, n, bad, good, tc, drill, B }),
     focusBlock,
-    insightsBlock);
+    el('button', { class: 'self-start text-[11px] font-bold rounded-lg border px-2.5 py-1', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onclick: () => { state._retenInsDetail = !state._retenInsDetail; _riRefresh(); } }, (state._retenInsDetail ? '▾ Hide' : '▸ Show') + ' the detail · every office, every column'),
+    state._retenInsDetail ? sec('All offices', null, league) : null,
+    state._retenInsDetail ? insightsBlock : null);
 }
 
 // Insights opens as a pop-up over the page (per Isaac, Nov 25 2026) instead of a card that pushes the page down.

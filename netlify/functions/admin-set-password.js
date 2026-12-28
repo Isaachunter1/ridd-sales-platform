@@ -81,9 +81,25 @@ exports.handler = async (event) => {
     .eq('id', callerId)
     .maybeSingle();
   if (profErr) return json(500, { error: 'Profile lookup failed: ' + profErr.message });
-  if (!callerProfile || !['admin', 'admin_rep'].includes(callerProfile.role)) {
+  // User managers (per Isaac, Dec 14 2026: Office Staff - Office "needs the ability to add or inactivate users"): the
+  // office_staff user type may CREATE a user here and nothing else. Not an admin, director or developer account; no
+  // password or login-email change on anyone ('update' stays admin only); no pay, goal or commission field (those
+  // are left at the database defaults for an admin to set). Active / inactive goes through the database function
+  // user_manager_set_active, which holds the same rule. This function runs with the service key, so the check is here.
+  const USER_MANAGER_ROLES = ['creative_director'];   // moved from office_staff (per Isaac, Dec 14 2026: the Creative Director role)
+  const callerIsManager = !!callerProfile && USER_MANAGER_ROLES.includes(callerProfile.role);
+  if (!callerProfile || !(['admin', 'admin_rep', 'admin_director'].includes(callerProfile.role) || callerIsManager)) {
     return json(403, { error: 'Admin role required' });
   }
+  if (callerIsManager) {
+    const { data: me2 } = await admin.from('profiles').select('is_active').eq('id', callerId).maybeSingle();
+    if (me2 && me2.is_active === false) return json(403, { error: 'This account is inactive' });
+  }
+  // The Director of Inside Sales (admin_director, Dec 10 2026) is a sub-admin: it manages users, but never an admin
+  // account. It cannot create an account with an admin role, and cannot change an admin's password or login email
+  // (either would be a way to promote itself). This function runs with the service key, so the check lives here.
+  const PRIV = ['admin', 'admin_rep', 'admin_director'];
+  const callerIsDirector = callerProfile.role === 'admin_director';
 
   // ── Parse request body ─────────────────────────────────────────────
   let body;
@@ -91,8 +107,44 @@ exports.handler = async (event) => {
   catch (err) { return json(400, { error: 'Bad JSON: ' + err.message }); }
 
   const { mode, password } = body;
-  if (!['create', 'update'].includes(mode)) {
-    return json(400, { error: 'mode must be "create" or "update"' });
+  if (!['create', 'update', 'profile'].includes(mode)) {
+    return json(400, { error: 'mode must be "create", "update" or "profile"' });
+  }
+  if (callerIsManager && mode === 'update') return json(403, { error: 'Only an admin can change a password or login email' });
+  // mode 'profile' (per Isaac, Dec 15 2026: "the creative director can have permission to edit profiles too"): a user
+  // manager edits an existing user's IDENTITY fields. Anyone but an admin ("just not admins but they can edit anyone
+  // else") and not their own account. They still cannot GIVE the admin, developer, auditor or Creative Director user
+  // type (same rule as create). Never pay, goals, commission, login email, password or active state (those keep
+  // their own paths). Only the fields listed below are read from the request; anything else in it is ignored.
+  if (mode === 'profile') {
+    if (!callerIsManager) return json(400, { error: 'Admins save profiles directly' });
+    const BLOCKED = ['admin', 'admin_rep', 'admin_director', 'developer', 'auditor', 'creative_director'];
+    const user_id = String(body.user_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(user_id)) return json(400, { error: 'user_id required' });
+    if (user_id === callerId) return json(403, { error: 'Only an admin can change your own account' });
+    const { data: tgt, error: tgtErr } = await admin.from('profiles').select('id, role').eq('id', user_id).maybeSingle();
+    if (tgtErr) return json(500, { error: 'Profile lookup failed: ' + tgtErr.message });
+    if (!tgt) return json(404, { error: 'User not found' });
+    if (PRIV.includes(String(tgt.role))) return json(403, { error: 'Only an admin can change an admin account' });
+    const p = body.profile || {}, o = {};
+    if (typeof p.full_name === 'string') { const n = p.full_name.replace(/\s+/g, ' ').trim(); if (n.length < 1 || n.length > 120) return json(400, { error: 'Enter a name' }); o.full_name = n; }
+    if (p.initials == null || (typeof p.initials === 'string' && p.initials.length <= 4)) { if ('initials' in p) o.initials = p.initials || null; }
+    if ('avatar_url' in p && (p.avatar_url == null || (typeof p.avatar_url === 'string' && p.avatar_url.length <= 400000))) o.avatar_url = p.avatar_url || null;
+    if ('phone' in p && (p.phone == null || (typeof p.phone === 'string' && p.phone.length <= 40))) o.phone = p.phone ? String(p.phone).trim() : null;
+    if (typeof p.rep_type === 'string' && /^[a-z_]{1,40}$/.test(p.rep_type)) o.rep_type = p.rep_type;
+    if ('office_id' in p && (p.office_id == null || Number.isInteger(Number(p.office_id)))) o.office_id = p.office_id == null ? null : Number(p.office_id);
+    if ('fieldroutes_employee_id' in p) {
+      if (p.fieldroutes_employee_id == null || p.fieldroutes_employee_id === '') o.fieldroutes_employee_id = null;
+      else if (/^[0-9A-Za-z_-]{1,40}$/.test(String(p.fieldroutes_employee_id))) o.fieldroutes_employee_id = p.fieldroutes_employee_id;
+    }
+    if (typeof p.role === 'string' && p.role !== String(tgt.role)) {
+      if (!/^[a-z_]{2,40}$/.test(p.role) || BLOCKED.includes(p.role)) return json(403, { error: 'Only an admin can give that user type' });
+      o.role = p.role;
+    }
+    if (!Object.keys(o).length) return json(400, { error: 'Nothing to save' });
+    const { error: upErr } = await admin.from('profiles').update(o).eq('id', user_id);
+    if (upErr) return json(500, { error: 'Could not save: ' + upErr.message });
+    return json(200, { ok: true, user_id });
   }
   // 'update' may change the password, the LOGIN EMAIL, or both. 'create'
   // always needs a password.
@@ -116,6 +168,17 @@ exports.handler = async (event) => {
       const { email, full_name, role, office_id, initials, avatar_url, annual_revenue_goal } = body;
       if (!email)    return json(400, { error: 'email required for create' });
       if (!role)     return json(400, { error: 'role required for create' });
+      if (callerIsDirector && PRIV.includes(String(role))) return json(403, { error: 'Only an Admin can create an admin account' });
+      if (callerIsManager && (PRIV.includes(String(role)) || ['developer', 'auditor', 'creative_director'].includes(String(role)))) return json(403, { error: 'Only an Admin can create an admin, developer, auditor or Creative Director account' });
+      // A user manager's new user: the identity fields only, written here with the service key (a user manager cannot
+      // write the profiles table). Pay and goal fields are not accepted from them.
+      const mgrPatch = callerIsManager ? (() => { const p = body.profile || {}, o = {};
+        if (typeof p.rep_type === 'string' && /^[a-z_]{1,40}$/.test(p.rep_type)) o.rep_type = p.rep_type;
+        if (p.phone == null || (typeof p.phone === 'string' && p.phone.length <= 40)) o.phone = p.phone ? String(p.phone).trim() : null;
+        if (p.fieldroutes_employee_id != null && /^[0-9A-Za-z_-]{1,40}$/.test(String(p.fieldroutes_employee_id))) o.fieldroutes_employee_id = p.fieldroutes_employee_id;
+        return o; })() : null;
+      const stampMgr = async (uid) => { if (!mgrPatch || !uid || !Object.keys(mgrPatch).length) return null;
+        const { error } = await admin.from('profiles').update(mgrPatch).eq('id', uid); return error ? error.message : null; };
 
       // Refresh the pending_invites row so the existing handle_new_user
       // trigger picks up the latest profile metadata when it copies
@@ -127,7 +190,7 @@ exports.handler = async (event) => {
         office_id:           office_id ?? null,
         initials:            initials ?? null,
         avatar_url:          avatar_url ?? null,
-        annual_revenue_goal: annual_revenue_goal ?? null,
+        annual_revenue_goal: callerIsManager ? null : (annual_revenue_goal ?? null),
         created_by:          callerId,
       }, { onConflict: 'email' });
       if (pendingErr) return json(500, { error: 'pending_invites upsert failed: ' + pendingErr.message });
@@ -186,7 +249,8 @@ exports.handler = async (event) => {
         }, { onConflict: 'id' });
         if (adoptProfErr) return json(500, { error: 'Orphaned login adopted but the profile row failed: ' + adoptProfErr.message + ' — re-save this user.' });
         console.log('[admin-set-password] adopted orphaned auth user ' + orphanUid + ' for ' + email);
-        return json(200, { ok: true, user_id: orphanUid, adopted: true });
+        const adoptWarn = await stampMgr(orphanUid);
+        return json(200, { ok: true, user_id: orphanUid, adopted: true, ...(adoptWarn ? { warning: adoptWarn } : {}) });
       }
 
       // Post-verify: the handle_new_user trigger should have produced the
@@ -206,7 +270,8 @@ exports.handler = async (event) => {
         }
       }
 
-      return json(200, { ok: true, user_id: uid });
+      const mgrWarn = await stampMgr(uid);
+      return json(200, { ok: true, user_id: uid, ...(mgrWarn ? { warning: mgrWarn } : {}) });
     }
 
     // mode === 'update' — password and/or LOGIN EMAIL. Changing the email
@@ -217,6 +282,11 @@ exports.handler = async (event) => {
     // email is the source of truth, not whatever FieldRoutes had).
     const { user_id } = body;
     if (!user_id) return json(400, { error: 'user_id required for update' });
+    if (callerIsDirector) {
+      const { data: tgt, error: tgtErr } = await admin.from('profiles').select('id, role').eq('id', user_id).maybeSingle();
+      if (tgtErr) return json(500, { error: 'Profile lookup failed: ' + tgtErr.message });
+      if (!tgt || PRIV.includes(String(tgt.role))) return json(403, { error: 'Only an Admin can change an admin account' });
+    }
     const patch = {};
     if (hasPassword) patch.password = password;
     if (newEmail) { patch.email = newEmail; patch.email_confirm = true; }

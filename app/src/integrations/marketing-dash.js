@@ -63,7 +63,7 @@ function mktgDashGridCard(D, lbl) {
     // No red any more (per Isaac, Nov 24): sales with no lead are fixed from Auditing (No GHL lead / Source check), so
     // this table only reads performance — leads, booked, booking rate. The cell's click-through still lists them.
     const r = rateL(c), has = c.leads || c.s, red = false; void orphan;
-    return el('td', { class: 'px-1.5 py-1 text-center align-middle' + (has ? ' cursor-pointer' : ''), style: { background: red ? 'rgba(220,38,38,.14)' : has ? shade(r) : 'transparent', color: red ? '#B91C1C' : has ? fg(r) : 'var(--text-subtle)', minWidth: '84px', borderLeft: '1px solid var(--border)' },
+    return el('td', { class: 'px-1.5 py-1 text-center align-middle' + (has ? ' cursor-pointer' : ''), style: { background: red ? 'rgba(220,38,38,.14)' : has ? shade(r) : 'transparent', color: red ? '#DC2626' : has ? fg(r) : 'var(--text-subtle)', minWidth: '84px', borderLeft: '1px solid var(--border)' },
       title: red ? unl(c) + ' sale' + (unl(c) === 1 ? '' : 's') + ' with no GoHighLevel lead on the phone or email — click for the list' : has ? 'Click for the leads and sales behind this cell' : '', onclick: has ? () => _mkdOpenCell(title, c, D) : null },
       has ? el('div', { class: 'leading-tight' },
         el('div', { class: 'text-[11px] tabular-nums' + (strong ? ' font-bold' : '') }, fmt.int(c.leads || 0) + ' · ' + fmt.int(linkedOf(c))),
@@ -81,7 +81,7 @@ function mktgDashGridCard(D, lbl) {
   const orphanN = (D.unlinked || []).length;
   const grid = el('div', { class: 'card overflow-hidden bar-sage' },
     el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Channels × offices · ' + lbl),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Channels × offices · ' + lbl),
         el('div', { class: 'text-[11px]', style: muted }, 'Each cell: leads · booked (sales linked to a GoHighLevel lead by phone or email), then booking rate. Darker = higher. Click a cell for the leads and the sales behind it.')),
       el('span', { class: 'ml-auto text-[11px]', style: muted }, channels.length + ' channels · ' + offices.length + ' offices' + (orphanN ? ' · ' : ''), orphanN ? el('button', { class: 'underline', style: { color: 'var(--accent)' }, title: 'These are worked from Auditing \u2192 Attribution', onclick: () => { state.reportingSubTab = 'auditing'; mountApp(); } }, orphanN + ' sale' + (orphanN === 1 ? '' : 's') + ' with no lead \u2192 Auditing') : null)),
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } },
@@ -121,9 +121,9 @@ function _mkdOpenCell(title, c, D) {
   const btn = (t, on, cls) => el('button', { class: 'px-2.5 py-1 rounded-lg text-[11px] font-bold ' + (cls || ''), style: { background: 'var(--accent)', color: 'var(--accent-text)' }, disabled: !on, onclick: on || null }, t);
   overlay.append(el('div', { class: 'card p-5 w-full flex flex-col gap-3', style: { maxWidth: '520px' } },
     el('div', { class: 'flex items-start justify-between gap-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title),
+      el('div', {}, el('h3', { class: 'card-h' }, title),
         el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, fmt.int(c.leads || 0) + ' leads · ' + fmt.int(linkedN) + ' booked from a lead · ' + (r == null ? '—' : (r * 100).toFixed(1) + '%') + ' booking rate' + (c.cv ? ' · ' + fmt.usd0(c.cv) + ' contracted' : '')),
-        unlinked.length ? el('div', { class: 'text-xs font-semibold', style: { color: '#B91C1C' } }, fmt.int(unlinked.length) + ' sale' + (unlinked.length === 1 ? '' : 's') + ' with no GoHighLevel lead on the phone or email') : null),
+        unlinked.length ? el('div', { class: 'text-xs font-semibold', style: { color: '#DC2626' } }, fmt.int(unlinked.length) + ' sale' + (unlinked.length === 1 ? '' : 's') + ' with no GoHighLevel lead on the phone or email') : null),
       el('button', { class: 'text-2xl leading-none text-muted- px-1', 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { class: 'flex items-center gap-2 flex-wrap' },
       btn('Leads (' + fmt.int(leads.length) + ')', leads.length ? () => { close(); _mkdOpenLeads(title + ' · leads', leads); } : null),
@@ -137,6 +137,22 @@ function _mkdOpenCell(title, c, D) {
 // the raw GoHighLevel file (every contact + every opportunity, before the lead rules), so it can say WHY the sale
 // didn't link: nothing in Pest AI, a contact with no opportunity, only an old opportunity (Pest AI reused a card
 // instead of opening a new one), or an opportunity whose source the lead rules leave out.
+// The earlier plan that this sale renewed, if the customer has one closed with a Renewal reason beside it.
+function mkdRenewalBehind(r) {
+  if (!r || !r.customer_id || /^renewal/i.test(String(r.subscription_source || ''))) return null;
+  const rows = state.reportingSubscriptions || []; let M = mkdRenewalBehind._m;
+  if (!M || M.rows !== rows) { const by = new Map(); for (const x of rows) { if (!x || !x.customer_id) continue; (by.get(String(x.customer_id)) || by.set(String(x.customer_id), []).get(String(x.customer_id))).push(x); } M = mkdRenewalBehind._m = { rows, by }; }
+  const DAY = 86400000, tt = (d) => { const x = new Date(String(d || '').slice(0, 10) + 'T00:00'); return isNaN(x) ? NaN : x.getTime(); }, ns = tt(r.sold_date);
+  if (isNaN(ns)) return null;
+  for (const o of (M.by.get(String(r.customer_id)) || [])) {
+    if (o === r || (r.subscription_id != null && String(o.subscription_id) === String(r.subscription_id))) continue;
+    const reason = String((typeof reportingCancelReasonOf === 'function' ? reportingCancelReasonOf(o) : '') || '').trim();
+    if (!/^renewal/i.test(reason)) continue;
+    const oc = tt(o.subscription_date_canceled);
+    if (isNaN(oc) || (ns - oc >= -45 * DAY && ns - oc <= 60 * DAY)) return { reason, plan: o.subscription || '', date: isNaN(oc) ? '' : String(o.subscription_date_canceled).slice(0, 10) };
+  }
+  return null;
+}
 function mkdPestAiLookup(r) {
   const G = state._ghl || {}, lab = G.labels || [], stages = G.stages || [];
   const p = (typeof _chPhone10 === 'function') ? _chPhone10(r.phone) : String(r.phone || '').replace(/\D/g, '').slice(-10);
@@ -178,8 +194,19 @@ function mkdPestAiLookup(r) {
   else if (days(o[0]) > 180) fix = 'Only an old opportunity (' + String(o[0]).slice(0, 10) + ', ' + days(o[0]) + ' days before) — Pest AI reused it; needs a new opportunity with source ' + want;
   else if (!oSrc) fix = 'Opportunity has no source — set it to ' + want;
   else if (prov(oSrc) === 'not a lead' || prov(oSrc) === oSrc && typeof mkmChannelSet === 'function' && mkmChannelSet() && !mkmChannelSet().has(oSrc)) fix = 'Source "' + oSrc + '" isn’t mapped to a channel — change it to ' + want + ' (or map it on the Marketing to-do card)';
+  // PestBooker on the Pest AI card is never a reason to change FieldRoutes (per Isaac, Dec 15 2026, on #184211: "i dont
+  // have any accounts sourced as pestbooker anymore ... the subscription level is what matters the most"). The
+  // FieldRoutes source here is the subscription's own; PestBooker is a sales rep, so the card is what needs fixing.
+  else if (prov(oSrc) === 'PestBooker' || /^\s*pest\s*booker\b/i.test(oSrc)) fix = /^pest\s*booker$/i.test(String(want || '')) ? 'FieldRoutes and Pest AI both say PestBooker, which is a sales rep, not a source. Set both to the channel that brought the lead in.'
+    : 'FieldRoutes is right: the subscription\u2019s source is ' + want + '. Only the Pest AI opportunity (' + dayOf(o) + ') still says PestBooker, which is a sales rep, not a source. Change it in Pest AI' + (want && !/^unspecified$/i.test(want) ? ' to ' + want : ' to the channel that brought the lead in') + '. Nothing to change in FieldRoutes.';
   else if (prov(oSrc) !== want) fix = 'They disagree: FieldRoutes says ' + want + ', Pest AI\u2019s last touch says ' + prov(oSrc) + (prov(oSrc) !== oSrc ? ' (source "' + oSrc + '")' : '') + '. Last touch wins, so set FieldRoutes to ' + prov(oSrc) + ' \u2014 unless the Pest AI source is the wrong one, then fix it there.';
   else fix = 'Matches (' + oSrc + ') — left out by a lead rule (current customer / repeat within 30 days)';
+  // A renewal reads as a renewal first (per Isaac, Dec 15 2026, on #135897: "You can look at the cancellation reason
+  // if there is an older subscription"). When another plan of the same customer was closed or frozen with a Renewal
+  // reason within 45 days before to 60 days after this sale (the window the Renewals check uses), the sale is that
+  // renewal, so the change is the FieldRoutes source and nothing in Pest AI. FieldRoutes notes are not in the app's
+  // data, so they are not read.
+  try { const ren = mkdRenewalBehind(r); if (ren) fix = 'Renewal: this customer\u2019s earlier plan' + (ren.plan ? ' (' + ren.plan + ')' : '') + ' was closed' + (ren.date ? ' ' + ren.date : '') + ' as \u201c' + ren.reason + '\u201d. Set the FieldRoutes source on this sale to ' + ren.reason + '. Nothing to change in Pest AI.'; } catch (e) { /* keep the Pest AI read */ }
   return { contacts: contacts.length, opps: opps.length, cDate: c ? String(c[0]).slice(0, 10) : '', cSrc, oDate: o ? dayOf(o) : '', oTime: o ? String(o[0]).slice(0, 10) + ' ' + (o[4] || '') + ' UTC' : '', oReal: !!(o && isReal(o)), oSrc, oCh: oSrc ? prov(oSrc) : '',
     oStatus: o ? String(o[5] || '') : '', oStage: o && o[6] != null && o[6] >= 0 ? (stages[o[6]] || '') : '', want, fix };
 }
@@ -236,12 +263,22 @@ function mkdOpenNoLead(title, rows, fixKey) {
       const s2 = fx ? rvFixState(fx, fxId(d.r)) : null, w2 = !!(s2 && !s2.stale);
       tr.replaceChildren(
         ...(fx ? [el('td', { class: 'px-2 py-1.5 align-top', style: { whiteSpace: 'nowrap' } },
-          el('label', { class: 'inline-flex items-center gap-1.5 ' + (fxCan ? 'cursor-pointer' : ''), title: w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 untick to bring it back' : 'Tick once it is fixed in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.' },
-            el('input', { type: 'checkbox', checked: !!s2, disabled: !fxCan, style: { width: '15px', height: '15px', accentColor: 'var(--accent)' },
-              onchange: (e) => { const me = state.profile || {}; rvSetId(fx, fxId(d.r), e.target.checked, { id: me.id, n: me.full_name || '' }); _ticked = true; draw(); sub(); } })))] : []),
+          // The reviewer's name, not a tick (per Isaac, Dec 15 2026: "add this reviewed by column to every audit task i like
+          // having the name instead of just a checkbox"). Picking a name marks the row exactly as the tick did (greyed,
+          // off the count, back after 2 days if the sync still lists it); "Clear" brings it back.
+          (() => { const tip = w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' on ' + fxDay(s2.at) + ' \u2014 pick Clear to bring it back' : 'Pick who fixed it in FieldRoutes or Pest AI. The row leaves the list when the sync confirms it.';
+            if (!fxCan) return el('span', { class: 'text-[11px]', title: tip, style: { color: s2 ? 'var(--text)' : 'var(--text-subtle)' } }, s2 ? '\u2713 ' + ((s2.who && s2.who.n) || 'Reviewed') : '\u2014');
+            const me = String((state.profile && state.profile.id) || ''), people = (typeof asReviewers === 'function' ? asReviewers() : []).slice().sort((x, y) => (String(y.id) === me) - (String(x.id) === me));
+            const known = !!(s2 && s2.who && people.some(q => String(q.id) === String(s2.who.id)));
+            return el('select', { class: 'rounded-md border px-1 py-0.5 text-[11px] cursor-pointer', title: tip, style: { borderColor: s2 ? 'var(--ok)' : 'var(--border-2)', background: 'var(--card)', color: s2 ? 'var(--text)' : 'var(--text-muted)', maxWidth: '128px' },
+              onchange: (e) => { const v = e.target.value; if (v === '__keep') return; const q = people.find(x => String(x.id) === String(v));
+                rvSetId(fx, fxId(d.r), !!v, q ? { id: q.id, n: q.full_name } : null); _ticked = true; draw(); sub(); } },
+              el('option', { value: '', selected: !s2 }, s2 ? 'Clear' : 'Reviewed by\u2026'),
+              s2 && !known ? el('option', { value: '__keep', selected: true }, '\u2713 ' + ((s2.who && s2.who.n) || 'Reviewed')) : null,
+              ...people.map(q => el('option', { value: q.id, selected: known && String(s2.who.id) === String(q.id) }, q.full_name))); })())] : []),
         ...view.map(c => { const cellTd = c[0] === 'What to change'
           ? td(w2 ? 'Marked fixed' + (s2.who && s2.who.n ? ' by ' + s2.who.n : '') + ' ' + fxDay(s2.at) + ' \u00b7 waiting on the sync' : (s2 && s2.stale ? 'Marked fixed ' + fxDay(s2.at) + ' but still showing after the sync \u2014 ' : '') + d.x.fix,
-              { whiteSpace: 'normal', width: '34%', minWidth: '220px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#B91C1C' })
+              { whiteSpace: 'normal', width: '34%', minWidth: '220px', fontWeight: '600', color: w2 || /^Matches/.test(d.x.fix) ? 'var(--text-muted)' : '#DC2626' })
           : td(c[1](d), c[2]);
           if (w2) cellTd.style.opacity = c[0] === 'What to change' ? '1' : '.45'; return cellTd; }));
     };
@@ -253,18 +290,21 @@ function mkdOpenNoLead(title, rows, fixKey) {
   sub();
   const card = el('div', { class: 'card', style: { width: 'min(1300px, 96vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', margin: '6vh auto 0' }, onclick: (ev) => ev.stopPropagation() },
     el('div', { class: 'flex items-center gap-3 px-5 py-3 border-b', style: { borderColor: 'var(--border)' } },
-      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'text-base font-bold' }, title),
+      el('div', { class: 'flex-1 min-w-0' }, el('h3', { class: 'card-h' }, title),
         subEl),
       el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ Export CSV'),
       el('button', { class: 'text-2xl leading-none px-1', style: muted, 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { style: { overflowY: 'auto', overflowX: 'hidden' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-      el('thead', {}, el('tr', {}, ...(fx ? [th('Fixed')] : []), ...view.map(c => th(c[0])))),
+      el('thead', {}, el('tr', {}, ...(fx ? [th('Reviewed by')] : []), ...view.map(c => th(c[0])))),
       el('tbody', {}, ...data.map(rowEl)))));
   overlay.append(card); document.body.append(overlay);
 }
 // The leads behind a number: date, source label, channel, office, stage, type. No names on screen — GoHighLevel
 // is the place to open a lead; this is the list to reconcile against.
-function _mkdOpenLeads(title, rows) {
+// opts.contact (per Isaac, Dec 14 2026): the full phone and the email, so a lead can be looked up in Pest AI. The
+// synced lead data holds no contact name. Elsewhere the phone stays masked to its last four digits.
+function _mkdOpenLeads(title, rows, opts) {
+  const full = !!(opts && opts.contact), fullPhone = (p) => { const s = String(p || '').replace(/\D/g, '').slice(-10); return s.length === 10 ? '(' + s.slice(0, 3) + ') ' + s.slice(3, 6) + '-' + s.slice(6) : s; };
   const overlay = el('div', { class: 'modal-overlay' });
   const close = () => { overlay.remove(); document.removeEventListener('keydown', esc); };
   const esc = (e) => { if (e.key === 'Escape') close(); };
@@ -276,13 +316,13 @@ function _mkdOpenLeads(title, rows) {
   const mask = (p) => { const s = String(p || '').replace(/\D/g, ''); return s.length >= 4 ? '···' + s.slice(-4) : ''; };
   overlay.append(el('div', { class: 'card p-5 w-full', style: { maxWidth: '1080px' } },
     el('div', { class: 'flex items-center justify-between gap-3 mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, title), el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, fmt.int(sorted.length) + ' lead' + (sorted.length === 1 ? '' : 's'))),
+      el('div', {}, el('h3', { class: 'card-h' }, title), el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, fmt.int(sorted.length) + ' lead' + (sorted.length === 1 ? '' : 's'))),
       el('button', { class: 'text-2xl leading-none text-muted- px-1', 'aria-label': 'Close', onclick: close }, '×')),
     el('div', { style: { maxHeight: '62vh', overflow: 'auto' } },
       el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-        el('thead', {}, el('tr', {}, th('Date'), th('Time'), th('Source (GoHighLevel)'), th('Channel'), th('Office'), th('Placed by'), th('Tag'), th('Campaign'), th('Type'), th('Phone'))),
+        el('thead', {}, el('tr', {}, th('Date'), th('Time'), th('Source (GoHighLevel)'), th('Channel'), th('Office'), th('Placed by'), th('Tag'), th('Campaign'), th('Type'), th('Phone'), full ? th('Email') : null)),
         el('tbody', {}, ...sorted.slice(0, 1500).map(l => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
-          td(l.d, 'tabular-nums'), td(l._lt || (l.t ? l.t + ' UTC' : ''), 'tabular-nums'), td(l.label), td(l.prov === 'Unmapped' ? 'Unmapped' : l.prov), td(l.market), td(l.mktBy), td(l.tag), td(l.campaign), td((l.type || '') + (l.again ? (l.type ? ' · ' : '') + 'came back' : '')), td(mask(l.p), 'tabular-nums')))))),
+          td(l.d, 'tabular-nums'), td(l._lt || (l.t ? l.t + ' UTC' : ''), 'tabular-nums'), td(l.label), td(l.prov === 'Unmapped' ? 'Unmapped' : l.prov), td(l.market), td(l.mktBy), td(l.tag), td(l.campaign), td((l.type || '') + (l.again ? (l.type ? ' · ' : '') + 'came back' : '')), td(full ? fullPhone(l.p) : mask(l.p), 'tabular-nums'), full ? td(l.e) : null))))),
     sorted.length > 1500 ? el('div', { class: 'text-[10px] mt-2', style: { color: 'var(--text-subtle)' } }, 'Showing the newest 1,500.') : null));
   document.body.append(overlay);
 }
@@ -341,7 +381,7 @@ function mktgDashHoursCard(D, lbl) {
   const axis = el('div', { class: 'flex gap-1 mt-1' }, ...Array.from({ length: 24 }, (_, h) => el('div', { class: 'flex-1 text-center text-[9px] tabular-nums', style: { color: h % 3 === 0 ? 'var(--text-muted)' : 'transparent' } }, lab(h))));
   return el('div', { class: 'card p-4', style: { borderTopColor: COL[parts[0]] } },
     el('div', { class: 'flex items-center gap-3 flex-wrap mb-3' },
-      el('div', {}, el('h3', { class: 'text-base font-bold' }, 'Traffic by hour · ' + lbl),
+      el('div', {}, el('h3', { class: 'card-h' }, 'Traffic by hour · ' + lbl),
         el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, 'Each office’s local time · solid = 8am–6pm, faded = after hours · ' + fmt.int(afterN) + ' of ' + fmt.int(counted) + ' after hours'
           + (noHour ? ' · ' + fmt.int(noHour) + ' back-filled by Pest AI with no real time, left off' : '')
           + (unknown ? ' · ' + fmt.int(unknown) + ' leads of unknown type (moved stage before the sync saw them)' : ''))),
