@@ -599,7 +599,9 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
     gaPct: ['ga', 'gaPct'], sellingPct: ['selling', 'sellingPct'], marketing: ['marketing', 'marketingPct'], ebitda: ['ebitda', 'ebitdaPct'], adjEbitda: ['adjEbitda', 'adjEbitdaPct'], netIncome: ['netIncome', 'netPct'] };
   const rowsShown = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct' && (opts.rows === 'jobs' ? PUTIS_JOB_IDS.has(r.id) : opts.rows === 'pnl' ? !_putisIsJobRow(r) : true)).flatMap(r => {
     const out = [];
-    if (r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
+    // OPEX row off (per Isaac, Dec 28 2026: "OPEX and G&A are the same thing so just combine those into G&A"). OPEX was G&A +
+    // selling expense + housing; G&A, Selling Expense and Marketing stay as their own rows.
+    if (false && r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
     const d = DUAL[r.id]; out.push(d ? Object.assign({}, r, { id: d[unitPct ? 1 : 0], kind: unitPct ? 'pct' : 'usd', tip: r.tip + (unitPct ? ' Shown ÷ revenue.' : ' Shown in dollars.') }) : r);
     return out; });
   const fmtRow = (row, v) => v == null || !isFinite(v) ? '—' : row.kind === 'pct' ? _putisPct1(v) : row.kind === 'x' ? v.toFixed(2) + 'x' : row.kind === 'mo' ? v.toFixed(1) + ' mo' : row.kind === 'int' ? Math.round(v).toLocaleString() : row.kind === 'usd2' ? (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2) : _putisUsd(v);
@@ -932,7 +934,9 @@ function putisYearsCard(M, year, branches, title, headerExtra, opts = {}) {
     gaPct: ['ga', 'gaPct'], sellingPct: ['selling', 'sellingPct'], marketing: ['marketing', 'marketingPct'], ebitda: ['ebitda', 'ebitdaPct'], adjEbitda: ['adjEbitda', 'adjEbitdaPct'], netIncome: ['netIncome', 'netPct'] };
   const rows = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct' && !r.point && !r.drill && !_putisIsJobRow(r)).flatMap(r => {
     const out = [];
-    if (r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
+    // OPEX row off (per Isaac, Dec 28 2026: "OPEX and G&A are the same thing so just combine those into G&A"). OPEX was G&A +
+    // selling expense + housing; G&A, Selling Expense and Marketing stay as their own rows.
+    if (false && r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
     const d = DUAL[r.id]; out.push(d ? Object.assign({}, r, { id: d[unitPct ? 1 : 0], kind: unitPct ? 'pct' : 'usd' }) : r);
     return out; });
   const fmtRow = (row, v) => v == null || !isFinite(v) ? '\u2014' : row.kind === 'pct' ? _putisPct1(v) : row.kind === 'x' ? v.toFixed(2) + 'x' : row.kind === 'mo' ? v.toFixed(1) + ' mo' : row.kind === 'int' ? Math.round(v).toLocaleString() : row.kind === 'usd2' ? (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2) : _putisUsd(v);

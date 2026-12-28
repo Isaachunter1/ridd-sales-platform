@@ -5488,3 +5488,6 @@ Isaac: "can you add the sub tabs that include whats inside of that? IF relevant?
 
 ## 2026-12-28 — Cost per completed job is its own card above the Profit & Loss
 Isaac: "put the cost per completed job section above the profit and loss table and then the profit & loss is revenue down to net income." By month: a "Cost per completed job" card (completed jobs and every ÷ job row, same months, office picker and change toggle; layout id `h:cost per job`) sits above the Profit & Loss card, which now runs Revenue → COGS → Gross profit → Operating expense → EBITDA → Adjusted EBITDA → Net income. By year drops the job rows too. By office is unchanged.
+
+## 2026-12-28 — P&L: OPEX row removed (By month, By year)
+Isaac: "OPEX and G&A are the same thing so just combine those into G&A." The OPEX row is off; G&A (with its account breakdown), Selling Expense and Marketing stay. Note for the record: OPEX was G&A + selling expense (commissions, marketing, incentives) + housing, so its dollars were larger than G&A's. By office keeps its "Total expenses" line (the same figure).
