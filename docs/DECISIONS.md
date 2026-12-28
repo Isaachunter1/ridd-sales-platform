@@ -5459,3 +5459,14 @@ Isaac: "gravitate has sent us much more than just the one lead. is this updating
 - GHL_AUTO_RULES: `gravitate` → Gravitate, `^ror` → ROR, ahead of the Facebook rule.
 - `_ghlExpandOpps`: a change seen Dec 21–24 2026 from a Facebook/Meta-family label to Gravitate or ROR rewrites the card's original source (no new lead); any other change, and every change after Dec 24, stays a touch of its own (last touch). Test: app/test/ghl-agency-relabel.test.js.
 - Not changed: QuickBooks spend still lands on the Facebook channel (the payee is Meta), so Gravitate / ROR rows in Lead flow show no spend; the Meta test card uses Meta's platform spend by ad account instead.
+
+## 2026-12-28 — QuickBooks tab: Channels / Agency / Other, and "Copy for controller"
+Isaac: "assign all charges that you can to channels, and then everything else can sit inside Other ... give me a copy link where I can copy those charges, send them to the controller just through email ... make sure marketing stays clean with JUST ad spend."
+- The feed is every line booked under Advertising & Marketing and its sub-accounts (journal entries that only move dollars between those accounts are left out, as before). December so far: 151 charges, $168,168.
+- One Other bucket replaces Wages / Incentives / Not placed / Left out on this tab; each row still says which kind (Wages, Incentives, Technology, Recruiting, Sellify, not recognised). Wages and incentives still count in CAC exactly as before — only the tab's grouping changed. A charge nothing recognises now sits in Other (was a red "Not placed" table).
+- New default: a memo with "| Recruiting" (e.g. "Cameron Prymak | Facebook | Recruiting") is Other · Recruiting whatever the payee's pick; only a pick on that one charge overrides it.
+- "Copy for controller" copies every Other charge in the month as an email-ready table (and tab-separated text): date, payee, memo, account now, amount, move to, total. The CSV Controller list now holds the same rows (charges with their own channel pick are no longer on it — they stay in marketing).
+- Agency fees stay in marketing (their own tile), not on the controller list.
+
+## 2026-12-28 — Seasonal curve: "Budget not placed yet" row
+Isaac: "i just changed marketing spend to 50% but didnt see marketing spend under the seasonal curve update at all." The Marketing spend row is what the calendar places on channels (typed dollars, which stay as typed — "i dont want you to replace anything ill manually do it"); the higher budget showed only inside Total acquisition costs. The unplaced budget now has its own row under Marketing spend when any month has some.
