@@ -18,6 +18,10 @@ const GHL_AUTO_RULES = [
   [/^crm\b|crm workflow|crm ui/, GHL_NOT_LEAD],
   [/do ?leads?/, 'DoLead'],
   [/local services|\blsa\b/, 'Google Local Services'],
+  // Meta's two agencies are sources of their own (per Isaac, Dec 23 2026: "Facebook im splitting out into two sources and im
+  // getting rid of facebook"). Before the Facebook rule, so "Facebook - Gravitate" and "Gravitate | Atlanta" land on Gravitate.
+  [/gravitate/, 'Gravitate'],
+  [/^\s*ror\b/, 'ROR'],
   [/paid social|facebook|instagram|\bmeta\b|\bfb\b|fbclid/, 'Facebook'],   // "$39 FB", "FB - $39", "FB Detroit"
   [/google ads|paid search|gclid|adwords|^google$|^gaw/, 'Google Ads'],
   [/service direct/, 'Service Direct'],
@@ -125,13 +129,28 @@ function ghlPaidSet() {
 function _ghlCollapseOpps(opps) {
   return opps.map(o => { const t = o && o[9]; if (!Array.isArray(t) || !t.length) return o; const r = o.slice(); const last = t[t.length - 1]; if (last && last[2] != null && last[2] >= 0) r[1] = last[2]; r[9] = 0; return r; });
 }
-function _ghlExpandOpps(opps) {
-  const out = [];
+// Pest AI's relabel of Facebook into its two agencies (Dec 21-24 2026: about 20,500 cards changed on Dec 23 alone) is a
+// rename of where the card came from, not a new touch (per Isaac, Dec 28 2026: "gravitate has sent us much more than just
+// the one lead. is this updating with the updates pest ai made?"). A change seen in that window from Facebook (or one agency)
+// to Gravitate or ROR rewrites the card's original source instead of adding a lead dated the day it was relabelled. Changes
+// after the window are real touches again, as before.
+const GHL_AGENCY_RELABEL = { from: '2026-12-21', to: '2026-12-24' };
+function _ghlIsMetaFamily(label) { return /gravitate|^\s*ror\b|facebook|instagram|\bmeta\b|\bfb\b|fbclid|paid social/i.test(String(label || '')); }
+function _ghlIsAgency(label) { return /gravitate|^\s*ror\b/i.test(String(label || '')); }
+function _ghlExpandOpps(opps, labels) {
+  const out = [], L = labels || [];
   for (const o of opps) {
     const t = o && o[9];
     if (!Array.isArray(t) || !t.length) { out.push(o); continue; }
     const b = o.slice(); b[9] = 0; out.push(b);
-    for (const x of t) { if (!x || !x[0] || x[2] == null || x[2] < 0) continue; const r = o.slice(); r[0] = x[0]; r[1] = x[2]; r[4] = x[1] || ''; r[8] = -1; r[9] = 1; out.push(r); }
+    const mine = [b]; let prev = b[1];
+    for (const x of t) { if (!x || !x[0] || x[2] == null || x[2] < 0) continue;
+      const d = String(x[0]).slice(0, 10);
+      if (d >= GHL_AGENCY_RELABEL.from && d <= GHL_AGENCY_RELABEL.to && _ghlIsAgency(L[x[2]]) && _ghlIsMetaFamily(L[prev])) {
+        // the rename: every row of this card so far takes the agency label
+        for (const m of mine) if (_ghlIsMetaFamily(L[m[1]])) m[1] = x[2];
+        prev = x[2]; continue; }
+      const r = o.slice(); r[0] = x[0]; r[1] = x[2]; r[4] = x[1] || ''; r[8] = -1; r[9] = 1; out.push(r); mine.push(r); prev = x[2]; }
   }
   return out;
 }
@@ -145,7 +164,7 @@ async function ghlLoadLeads(force) {
     else {
       const txt = await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).text();
       const j = JSON.parse(txt);
-      state._ghl = { at: j.at, backfillDone: !!j.backfillDone, labels: j.labels || [], rows: j.rows || [], opps: (Number(j.histV) || 0) >= 2 ? _ghlExpandOpps(j.opps || []) : _ghlCollapseOpps(j.opps || []), stages: j.stages || [], oppBackfillDone: !!j.oppBackfillDone, movesFrom: j.movesFrom || '' };
+      state._ghl = { at: j.at, backfillDone: !!j.backfillDone, labels: j.labels || [], rows: j.rows || [], opps: (Number(j.histV) || 0) >= 2 ? _ghlExpandOpps(j.opps || [], j.labels || []) : _ghlCollapseOpps(j.opps || []), stages: j.stages || [], oppBackfillDone: !!j.oppBackfillDone, movesFrom: j.movesFrom || '' };
     }
   } catch (e) { state._ghl = { error: String((e && e.message) || e), rows: [], labels: [] }; }
   mountApp();
