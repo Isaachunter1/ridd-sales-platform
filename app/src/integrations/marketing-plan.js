@@ -1546,6 +1546,10 @@ function mktgPlanView() {
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.
+      // The budget no channel has taken yet, as its own row again (per Isaac, Dec 28 2026: "i just changed marketing spend to 50%
+      // but didnt see marketing spend under the seasonal curve update at all"). Raising the share raises the budget; the
+      // channel lines are typed dollars and stay as they are until he places the extra, so it shows here and in Total.
+      ...(C.left.some(v => (v || 0) > 0.5) ? cgroup('Budget not placed yet', null, null, [crvLine(C.left.map(v => Math.max(0, v || 0)), C.goal)], { blank: true, tip: 'Marketing budget (spend share \u00d7 the month\u2019s new revenue) minus what the Media calendar places on channels. Counted in Total acquisition costs; place it on channels in the Media calendar' }) : []),
       ...(canEdit ? [
         ...cgroup('Wages', null, null, [crvLine(C.lab.wagesP, C.goal)], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
         ...cgroup('Incentives', null, null, [crvLine(C.lab.incP, C.goal)], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' }),

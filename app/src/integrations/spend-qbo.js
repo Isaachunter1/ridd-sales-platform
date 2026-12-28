@@ -131,7 +131,7 @@ function spqSetAgency(ym, L, name, onlyThis) { const m = _spqStore(); m.qbAgency
   const lk = 'l:' + _spqLineKey(ym, L.day, L.payee, L.memo, L.amt, L.txn), n = name ? spqAddAgency(name) : '';
   if (onlyThis) { if (n) m.qbAgency[lk] = n; else delete m.qbAgency[lk]; } else { if (n) m.qbAgency[_spqKey(L.payee, L.memo)] = n; else delete m.qbAgency[_spqKey(L.payee, L.memo)]; delete m.qbAgency[lk]; }
   spqSetRule(ym, L, SPQ_TOOLS, onlyThis); }
-const SPQ_SKIP_CATS = ['Incentives', 'Technology', 'Wages & consulting', 'Other'];
+const SPQ_SKIP_CATS = ['Incentives', 'Technology', 'Wages & consulting', 'Recruiting', 'Other'];
 // Acquisition cost has three segments — marketing, wages, incentives (per Isaac, Nov 25). A charge booked to
 // Advertising & Marketing that is really a wage or an incentive is tagged as such on Spend setup: it leaves marketing
 // spend and is ADDED to that month's wages or incentives (mktgWagesMonth / mktgIncentivesMonth), so it still counts in
@@ -144,7 +144,7 @@ function spqSegMonth(ym) {
   return out;
 }
 function spqSkipWhy(ym, L) { const m = _spqStore(), W = m.qbSkipWhy || {};
-  return W['l:' + _spqLineKey(ym, L.day, L.payee, L.memo, L.amt, L.txn)] || W[_spqKey(L.payee, L.memo)] || 'Other'; }
+  return W['l:' + _spqLineKey(ym, L.day, L.payee, L.memo, L.amt, L.txn)] || L.skipWhy || W[_spqKey(L.payee, L.memo)] || 'Other'; }
 function spqSetSkip(ym, L, cat, onlyThis) { const m = _spqStore(); m.qbSkipWhy = (m.qbSkipWhy && typeof m.qbSkipWhy === 'object') ? m.qbSkipWhy : {};
   const c = SPQ_SKIP_CATS.includes(cat) ? cat : 'Other';
   if (onlyThis) m.qbSkipWhy['l:' + _spqLineKey(ym, L.day, L.payee, L.memo, L.amt, L.txn)] = c; else { m.qbSkipWhy[_spqKey(L.payee, L.memo)] = c; delete m.qbSkipWhy['l:' + _spqLineKey(ym, L.day, L.payee, L.memo, L.amt, L.txn)]; }
@@ -182,6 +182,10 @@ function _spqClassify(line, m, gAccts, ym) {
   if (one) return { prov: one, how: 'this charge only' };
   if (line[6] === 'J' && ym && !m.qbRules[_spqKey(payee, memo)]) { const P = _spqJournalPartner(ym, { amt: line[3], txn: line[5] });
     if (P) { const pr = m.qbLineRules[_spqLineKey(P.ym, P.line[0], P.line[1], P.line[2], P.line[3], P.line[5])] || m.qbRules[_spqKey(P.line[1], P.line[2])]; if (pr) return { prov: pr, how: 'follows ' + P.line[1] + ' (' + P.ym + ') — it reverses it' }; } }
+  // A charge whose memo says it is for recruiting ("Cameron Prymak | Facebook | Recruiting") is not marketing, whatever the
+  // payee's pick (per Isaac, Dec 23 2026: "a few of these are cameron prymak using one of our ad accounts for recruting which
+  // isnt a marketing expense", and Dec 28: "assign all charges that you can"). Only a pick on that one charge overrides it.
+  if (/\|\s*recruit/i.test(String(memo || ''))) return { prov: SPQ_SKIP, how: 'the memo says Recruiting — not a marketing expense', skipWhy: 'Recruiting' };
   const rule = m.qbRules[_spqKey(payee, memo)];
   if (rule) return { prov: rule, how: 'your pick' };
   const txt = (payee + ' ' + memo);

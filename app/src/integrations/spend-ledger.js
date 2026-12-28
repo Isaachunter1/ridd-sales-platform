@@ -41,18 +41,23 @@ function mktgSpendLedgerView() {
     const share = (prov) => { const c = A.cells[prov]; if (!c) return null; const t = Object.values(c).reduce((a, v) => a + v, 0); if (!(t > 0)) return null; return Object.entries(c).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]).map(([b, v]) => [b, v / t]); };
     const gShare = (() => { const c = {}; for (const p of ['Google Ads', 'Google Local Services']) for (const b in (A.cells[p] || {})) c[b] = (c[b] || 0) + A.cells[p][b]; const t = Object.values(c).reduce((a, v) => a + v, 0); return t > 0 ? Object.entries(c).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]).map(([b, v]) => [b, v / t]) : null; })();
     for (const L of A.lines) {
-      let grp, label, offices = null;
-      if (!L.prov) { grp = 'none'; label = 'Not placed'; }
+      let grp, label, offices = null, r0why = '';
+      // Everything that is not ad spend on a channel or an agency sits in one Other bucket (per Isaac, Dec 28 2026: "assign all
+      // charges that you can to channels, and then everything else can sit inside Other ... I want to make sure marketing stays
+      // clean with JUST ad spend"). The row keeps what kind of Other it is; wages and incentives still count in CAC as before.
+      // (Dec 28 2026, second pass: "just unassigned at the top still, and then just an other row" — a charge nothing
+      // recognises stays Unassigned on top until it is picked; every pick that is not ad spend is one Other row.)
+      if (!L.prov) { grp = 'none'; label = 'Unassigned'; }
       else if (L.prov === SPQ_SKIP) { const why = /^Sellify/.test(String(L.how || '')) ? 'Sellify' : spqSkipWhy(ym, L);
-        if (why === 'Wages & consulting') { grp = 'wages'; label = 'Wages'; } else if (why === 'Incentives') { grp = 'incent'; label = 'Incentives'; } else { grp = 'out'; label = 'Left out · ' + why; } }
+        grp = 'out'; r0why = why; label = 'Other'; }
       else if (L.prov === SPQ_TOOLS) { grp = 'agency'; const a = typeof spqAgencyOf === 'function' ? spqAgencyOf(ym, L) : ''; label = 'Agency' + (a && a !== SPQ_AG_NONE ? ' · ' + a : ''); offices = share(SPQ_TOOLS); }
       else if (L.gpool) { grp = 'ch'; label = 'Google (Local Services, then Ads)'; offices = gShare; }
       else { grp = 'ch'; label = L.prov; offices = share(L.prov); if (!offices && /waiting/.test(String(L.how || ''))) grp = 'wait'; }
-      rows.push({ ym, L, grp, label, offices });
+      rows.push({ ym, L, grp, label, offices, why: r0why });
     }
   }
-  const GROUPS = [['ch', 'Channels', 'Marketing spend placed on a channel'], ['agency', 'Agency', 'Agency fees, spread with the media'], ['wages', 'Wages', 'Booked to marketing, counted as wages (still in CAC)'], ['incent', 'Incentives', 'Booked to marketing, counted as incentives (still in CAC)'],
-    ['wait', 'Waiting on an office', 'On a channel, but nothing says which offices yet'], ['none', 'Not placed', 'No channel picked yet — not in any channel’s spend'], ['out', 'Left out', 'Not an acquisition cost: technology, Sellify, other']];
+  const GROUPS = [['ch', 'Channels', 'Ad spend placed on a channel'], ['agency', 'Agency', 'Agency fees, spread with the media'],
+    ['wait', 'Waiting on an office', 'On a channel, but nothing says which offices yet'], ['none', 'Unassigned', 'Nothing recognised the charge yet — pick what it is'], ['out', 'Other', 'Booked to Advertising & Marketing but not ad spend: wages, incentives, technology, recruiting, anything not recognised. Copy the list for the controller to move it out']];
   const sumOf = (a) => a.reduce((t, r) => t + r.L.amt, 0);
   const q = String(S.q || '').trim().toLowerCase();
   const pass = (r) => (!S.grp || r.grp === S.grp) && (!S.label || r.label === S.label) && (!q || (r.L.payee + ' ' + r.L.memo + ' ' + r.label + ' ' + r.L.acctLeaf).toLowerCase().includes(q));
@@ -107,7 +112,7 @@ function mktgSpendLedgerView() {
         el('input', { type: 'checkbox', 'data-spl-only': '1', checked: only, onchange: (e) => { OO[lk] = e.target.checked; } }), 'only this')); };
 
   const th = (t, right, w) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0, width: w || '' } }, t);
-  const tone = { ch: 'var(--text)', agency: 'var(--text)', wages: '#A9441F', incent: '#A9441F', wait: '#DC2626', none: '#DC2626', out: 'var(--text-muted)' };
+  const tone = { ch: 'var(--text)', agency: 'var(--text)', wait: '#DC2626', out: '#A9441F' };
   const offText = (o) => !o ? '' : o.slice(0, 3).map(([b, f]) => tc(b) + ' ' + Math.round(f * 100) + '%').join(' · ') + (o.length > 3 ? ' · +' + (o.length - 3) : '');
   const offTip = (r) => !r.offices ? '' : 'This channel’s dollars for ' + mon(r.ym) + ' go to: ' + r.offices.map(([b, f]) => tc(b) + ' ' + (f * 100).toFixed(1) + '% (' + usd0(r.L.amt * f) + ' of this charge)').join(', ');
   const MAX = 500;
@@ -117,12 +122,33 @@ function mktgSpendLedgerView() {
   // Controller list (per Isaac, Dec 23 2026: "i can pass this on at month end before the books close to our controller and just
   // have him go and fix all those charges"): the charges in view booked to marketing that the app counts as something else —
   // wages, incentives, not an acquisition cost — plus any charge given its own pick ("only this"), with what each should be.
-  const ctlRows = rows.filter(r => r.grp === 'wages' || r.grp === 'incent' || r.grp === 'out' || /this charge only/.test(String(r.L.how || '')));
-  const shouldBe = (r) => r.grp === 'wages' ? 'Wages / consulting (not Advertising & Marketing)' : r.grp === 'incent' ? 'Incentives (not Advertising & Marketing)'
-    : r.grp === 'out' ? 'Not a marketing expense: ' + String(r.label).replace(/^Left out \u00b7 /, '') : 'Marketing: ' + String(r.label) + ' (this charge only)';
+  // Every Other charge (Dec 28 2026: the controller moves all of them out of Advertising & Marketing, so marketing is just ad spend).
+  const ctlRows = rows.filter(r => r.grp === 'out');
+  const shouldBe = (r) => ({ 'Wages & consulting': 'Wages / consulting', 'Incentives': 'Employee incentives', 'Technology': 'Software / technology', 'Recruiting': 'Recruiting', 'Sellify': 'Technician campaign (Sellify)' })[r.why] || 'Not ad spend \u2014 please classify';
+  // Copy for the controller (per Isaac, Dec 28 2026: "give me a copy link where I can copy those charges, send them to the
+  // controller just through email"): a table that pastes into an email as a table (and as tab-separated text anywhere else).
+  const ctlCopy = async () => {
+    const list = ctlRows.slice().sort((a, b) => (a.ym + String(a.L.day).padStart(2, '0')).localeCompare(b.ym + String(b.L.day).padStart(2, '0')));
+    const per = S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'All of ' + S.year;
+    const head = ['Date', 'Payee', 'Memo', 'QuickBooks account now', 'Amount', 'Move to'];
+    const cells = list.map(r => [r.ym.slice(5, 7) + '/' + String(r.L.day || '').padStart(2, '0') + '/' + r.ym.slice(0, 4), r.L.payee || '', r.L.memo || '', 'Advertising & Marketing' + (r.L.acctLeaf ? ':' + r.L.acctLeaf : ''), usd(r.L.amt), shouldBe(r)]);
+    const intro = per + ': please move ' + (list.length === 1 ? 'this charge' : 'these ' + list.length + ' charges') + ' (' + usd(sumOf(list)) + ') out of Advertising & Marketing so it holds ad spend only.';
+    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const td = (t, right, b) => '<td style="border:1px solid #ccc;padding:4px 8px;' + (right ? 'text-align:right;' : '') + (b ? 'font-weight:bold;' : '') + '">' + esc(t) + '</td>';
+    const html = '<p>' + esc(intro) + '</p><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px"><tr>' + head.map(h => '<th style="border:1px solid #ccc;padding:4px 8px;background:#f2f2f2;text-align:left">' + esc(h) + '</th>').join('') + '</tr>'
+      + cells.map(c => '<tr>' + c.map((v, k) => td(v, k === 4)).join('') + '</tr>').join('') + '<tr>' + td('Total', false, true) + td('') + td('') + td('') + td(usd(sumOf(list)), true, true) + td('') + '</tr></table>';
+    const text = intro + '\n\n' + [head].concat(cells, [['Total', '', '', '', usd(sumOf(list)), '']]).map(c => c.join('\t')).join('\n');
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      else await navigator.clipboard.writeText(text);
+      toast('Copied ' + list.length + ' charges (' + usd0(sumOf(list)) + ') \u2014 paste it into the email to the controller', 'success');
+    } catch (e) { window.prompt('Copy the list for the controller', text); }
+  };
   const ctlCsv = () => _reportingCsvDownload('controller-reclass-' + (S.month || S.year) + '.csv',
     ['Date', 'Payee', 'Memo', 'QuickBooks account now', 'Amount', 'Should be', 'Note'],
     ctlRows.slice().sort((a, b) => (a.ym + String(a.L.day).padStart(2, '0')).localeCompare(b.ym + String(b.L.day).padStart(2, '0'))).map(r => [r.ym + '-' + String(r.L.day || '').padStart(2, '0'), r.L.payee, r.L.memo, r.L.acctLeaf, r.L.amt.toFixed(2), shouldBe(r), r.L.journal ? 'journal entry' : '']));
+  const ctlCopyBtn = () => el('button', { type: 'button', 'data-spl-ctlcopy': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--accent)', color: 'var(--accent)', opacity: ctlRows.length ? '1' : '.5' }, disabled: ctlRows.length ? null : true,
+    title: 'Copy the Other charges as a table to paste into an email to the controller', onclick: ctlCopy }, '\u29C9 Copy for controller' + (ctlRows.length ? ' \u00b7 ' + usd0(sumOf(ctlRows)) : ''));
   const ctlBtn = () => el('button', { type: 'button', 'data-spl-ctl': '1', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', opacity: ctlRows.length ? '1' : '.5' }, disabled: ctlRows.length ? null : true,
     title: ctlRows.length ? ctlRows.length + ' charge' + (ctlRows.length === 1 ? '' : 's') + ' (' + usd0(sumOf(ctlRows)) + ') to reclass before the books close' : 'Nothing to reclass in this view', onclick: ctlCsv }, '\u2193 Controller list' + (ctlRows.length ? ' \u00b7 ' + ctlRows.length : ''));
   const rowOf = r => { const L = r.L;
@@ -162,7 +188,7 @@ function mktgSpendLedgerView() {
       sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; }),
       sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; }),
       // (Bucket and sort pickers removed per Isaac, Dec 23 2026; the Assigned table groups by source and search still narrows.)
-      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'), ctlBtn()));
+      el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'), ctlCopyBtn(), ctlBtn()));
   const phToolbar = !PH ? null : (() => { const full = (n) => { n.style.width = '100%'; n.style.minWidth = '0'; return n; };
     return el('div', { class: 'card', 'data-spl-phtool': '1', style: { padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' } },
       el('div', { class: 'flex items-baseline gap-2 flex-wrap' }, el('h3', { class: 'card-h' }, 'QuickBooks · ' + (S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : S.year)),
@@ -173,7 +199,7 @@ function mktgSpendLedgerView() {
         full(sel(S.year, years.map(y => [y, y]), (v) => { S.year = v; S.month = null; })),
         full(sel(S.month, [['', 'All of ' + S.year], ...yms.slice().reverse().map(k => [k, mon(k) + ' ' + k.slice(0, 4)])], (v) => { S.month = v; })),
         ),
-      el('div', { class: 'flex gap-2' }, el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'), ctlBtn())); })();
+      el('div', { class: 'flex gap-2' }, el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)' }, onclick: csv }, '↓ CSV'), ctlCopyBtn(), ctlBtn())); })();
   const section = (title, note, list, bad) => el('div', { class: 'card overflow-hidden', style: bad ? { borderTop: '3px solid #DC2626' } : {} },
     el('div', { class: 'px-5 py-3 flex items-baseline gap-3 flex-wrap' },
       el('h3', { class: 'text-sm font-bold', style: bad ? { color: '#DC2626' } : {} }, title),
