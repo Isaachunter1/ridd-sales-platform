@@ -228,7 +228,7 @@ function mktgSpendLedgerView() {
   const grouped = (list) => { const G = new Map();
     for (const r of list) { const g = G.get(r.label) || G.set(r.label, { label: r.label, grp: r.grp, rows: [], amt: 0, offs: {}, last: '' }).get(r.label); g.rows.push(r); g.amt += r.L.amt;
       for (const [b, f] of (r.offices || [])) g.offs[b] = (g.offs[b] || 0) + r.L.amt * f; const k = r.ym + '-' + String(r.L.day || '').padStart(2, '0'); if (k > g.last) g.last = k; }
-    const gs = [...G.values()].sort((x, y) => y.amt - x.amt), T = sumOf(list) || 1;
+    const gs = [...G.values()].sort((x, y) => ((x.grp === 'out') - (y.grp === 'out')) || (y.amt - x.amt)), T = sumOf(list) || 1;   // Other sits below every attributed channel (per Isaac, Dec 28 2026)
     // New revenue and ROAS for the same months (per Isaac, Dec 23 2026): FieldRoutes new revenue attributed to the channel,
     // the Marketing dashboard's rule (mklMonth → ch[channel].cv), summed over the months in view. Google's pool reads
     // Google Local Services + Google Ads. Agency, wages, incentives and left-out buckets have no revenue of their own.
