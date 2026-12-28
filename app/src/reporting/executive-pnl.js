@@ -279,6 +279,10 @@ const PUTIS_KPI_TIPS = {
   cogsPerJob: 'COGS per completed job — (chemicals & job supplies + auto & fuel + tech wages + merchant fees) ÷ completed appointments. The all-in cost of rolling a truck to one stop.',
 };
 // Putis Shid rows (sheet order).
+// The cost-per-job rows are a card of their own above the Profit & Loss (per Isaac, Dec 28 2026: "put the cost per completed job
+// section above the profit and loss table and then the profit & loss is revenue down to net income").
+const PUTIS_JOB_IDS = new Set(['jobs', 'cogsPerJob', 'techPerJob', 'autoPerJob', 'msPerJob', 'merchantPerJob', 'revPerJob', 'gpPerJob']);
+const _putisIsJobRow = (r) => PUTIS_JOB_IDS.has(r.id) || /^Cost per completed job/.test(String(r.head || ''));
 const PUTIS_ROWS = [
   { id: 'revenue',      label: 'Revenue',          kind: 'usd', bold: true,  tip: 'Revenue — every QuickBooks "Sales:<Office> Sales" income account for the month. Recognized revenue as booked on the P&L, not FieldRoutes contract value.' },
   { id: 'msPct',        label: 'M&S',              kind: 'pct', lowGood: true, tip: 'Materials & Supplies as a % of revenue — "Chemicals and Job Supplies" (chemical products + job supplies COGS) ÷ revenue. Lower is better.' },
@@ -593,7 +597,7 @@ function putisTrendCard(M, year, branches, title, subtitle, headerExtra, opts = 
   const unitPct = state._putisUnit === 'pct';
   const DUAL = { msPct: ['ms', 'msPct'], autoPct: ['auto', 'autoPct'], techPct: ['techWages', 'techPct'], merchantPct: ['merchant', 'merchantPct'], cogs: ['cogs', 'cogsPct'], gp: ['gp', 'gpPct'],
     gaPct: ['ga', 'gaPct'], sellingPct: ['selling', 'sellingPct'], marketing: ['marketing', 'marketingPct'], ebitda: ['ebitda', 'ebitdaPct'], adjEbitda: ['adjEbitda', 'adjEbitdaPct'], netIncome: ['netIncome', 'netPct'] };
-  const rowsShown = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct').flatMap(r => {
+  const rowsShown = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct' && (opts.rows === 'jobs' ? PUTIS_JOB_IDS.has(r.id) : opts.rows === 'pnl' ? !_putisIsJobRow(r) : true)).flatMap(r => {
     const out = [];
     if (r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
     const d = DUAL[r.id]; out.push(d ? Object.assign({}, r, { id: d[unitPct ? 1 : 0], kind: unitPct ? 'pct' : 'usd', tip: r.tip + (unitPct ? ' Shown ÷ revenue.' : ' Shown in dollars.') }) : r);
@@ -926,7 +930,7 @@ function putisYearsCard(M, year, branches, title, headerExtra, opts = {}) {
   const unitPct = state._putisUnit === 'pct';
   const DUAL = { msPct: ['ms', 'msPct'], autoPct: ['auto', 'autoPct'], techPct: ['techWages', 'techPct'], merchantPct: ['merchant', 'merchantPct'], cogs: ['cogs', 'cogsPct'], gp: ['gp', 'gpPct'],
     gaPct: ['ga', 'gaPct'], sellingPct: ['selling', 'sellingPct'], marketing: ['marketing', 'marketingPct'], ebitda: ['ebitda', 'ebitdaPct'], adjEbitda: ['adjEbitda', 'adjEbitdaPct'], netIncome: ['netIncome', 'netPct'] };
-  const rows = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct' && !r.point && !r.drill).flatMap(r => {
+  const rows = PUTIS_ROWS.filter(r => (!r.company || company) && r.id !== 'gpPct' && r.id !== 'marketingPct' && !r.point && !r.drill && !_putisIsJobRow(r)).flatMap(r => {
     const out = [];
     if (r.id === 'gaPct') out.push({ id: unitPct ? 'opexPct' : 'opex', label: 'OPEX', kind: unitPct ? 'pct' : 'usd', lowGood: true, tip: 'Operating expense — selling expense + housing + G&A' + (unitPct ? ', ÷ revenue.' : '.') });
     const d = DUAL[r.id]; out.push(d ? Object.assign({}, r, { id: d[unitPct ? 1 : 0], kind: unitPct ? 'pct' : 'usd' }) : r);
@@ -1410,7 +1414,8 @@ function reportingPutis() {
   wrap.append(_metricsSlot);
   if (view === 'compare') wrap.append(putisComparativeCard(M, cmpYm, scopeSet, 'P&L Metrics', trendHeader(), scopeOpts));
   else if (mView === 'year') _metricsSlot.replaceWith(putisYearsCard(M, year, scopeSet, 'Profit & Loss', (() => { const h = el('div', { class: 'inline-flex items-center gap-1.5' }, branchPicker()); h.lastChild && h.lastChild.classList.remove('ml-auto'); return h; })(), { ...scopeOpts, viewSeg: viewSegM(), arrangeId: 'h:metrics' }));
-  else if (mView === 'month') _metricsSlot.replaceWith(putisTrendCard(M, year, scopeSet, 'Profit & Loss', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM(), arrangeId: 'h:metrics' }));
+  else if (mView === 'month') { const _jobs = putisTrendCard(M, year, scopeSet, 'Cost per completed job', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, rows: 'jobs', arrangeId: 'h:cost per job' });
+    _metricsSlot.replaceWith(_jobs); _jobs.after(putisTrendCard(M, year, scopeSet, 'Profit & Loss', sub, trendHeader(), { ...scopeOpts, compact: phone, range: trendRange, viewSeg: viewSegM(), rows: 'pnl', arrangeId: 'h:metrics' })); }
 
   // ── 2. P&L Indicators (year dropdown + range dropdown: YTD or a single month) ──
   const scKey = scRange === 'ytd' ? scYear + '-YTD' : scRange;
