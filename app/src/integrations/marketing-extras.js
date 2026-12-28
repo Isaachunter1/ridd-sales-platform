@@ -685,11 +685,18 @@ const MKX_META_TEST = { from: '2027-01', to: '2027-03', base: '2026-12', min: 5,
   { g: 'Gravitate', ch: /^gravitate\b/i, fee: /gravitate/i },
   { g: 'ROR', ch: /^ror\b/i, fee: null }] };
 function _mkxMetaAgencyMonth(ym, A) {
-  const t = { spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0, metaLeads: 0, unk: 0, unkCamps: [], mis: [] };
+  const t = { spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0, metaLeads: 0, unk: 0, unkCamps: [], mis: [], leadRows: [], saleRows: [], camps: [] };
   let D = null; try { D = typeof mklMonth === 'function' ? mklMonth(ym) : null; } catch (e) { D = null; }
   if (D && D.ch) for (const k in D.ch) { const c = D.ch[k];
     if (A.ch.test(k)) { t.leads += c.leads || 0; t.s += c.s || 0; t.cv += c.cv || 0; }
     else if (k === 'Facebook' && c.ag) for (const tg in c.ag) if (A.ch.test(tg)) { t.leads += c.ag[tg].leads || 0; t.s += c.ag[tg].s || 0; t.cv += c.ag[tg].cv || 0; } }
+  // The rows behind the counts (per Isaac, Dec 28 2026: "let me be able to click in and see the opportunties, leads, or
+  // bookings producing the numbers"): the same cells mklMonth counted, by office and channel. The agency's own channel
+  // gives all its leads and sales; Facebook gives only those whose Pest AI lead carries the agency's tag.
+  if (D && D.x) for (const o in D.x) for (const k in D.x[o]) { const c = D.x[o][k];
+    if (A.ch.test(k)) { for (const l of (c.leadRows || [])) t.leadRows.push(l); for (const r of (c.sales || [])) t.saleRows.push(r); }
+    else if (k === 'Facebook') { for (const l of (c.leadRows || [])) if (A.ch.test(String(l.tag || ''))) t.leadRows.push(l);
+      for (const r of (c.sales || [])) if (r._mklLead && A.ch.test(String(r._mklLead.tag || ''))) t.saleRows.push(r); } }
   const y = Number(ym.slice(0, 4)), mi = Number(ym.slice(5, 7)) - 1;
   if (typeof reportingLoadAdSpend === 'function') reportingLoadAdSpend(y);
   const S = (state._adSpend || {})[y], accts = (typeof MKL_FB_AGENCY_ACCOUNTS !== 'undefined' && MKL_FB_AGENCY_ACCOUNTS[A.g]) || [];
@@ -706,7 +713,7 @@ function _mkxMetaAgencyMonth(ym, A) {
     const own = ownerOf(r), v = Number(r.spend) || 0;
     if (own === '') { if (A.g === 'Gravitate' && v > 0) { t.unk += v; t.unkCamps.push(camp + ' (' + fmt.usd0(v) + ')'); } continue; }   // listed once, under the first agency
     if (own !== A.g) continue;
-    t.spend += v; t.metaLeads += Number(r.leads) || 0; if (/instant.?form|lead.?form/i.test(camp)) t.ig += v; }
+    t.spend += v; t.metaLeads += Number(r.leads) || 0; if (/instant.?form|lead.?form/i.test(camp)) t.ig += v; t.camps.push({ ym, camp, spend: v, leads: Number(r.leads) || 0 }); }
   // Source check (per Isaac, Dec 23 2026: "misattributed accounts from one source when it should be another will effect
   // this"). Every booking in the month whose FieldRoutes source and matching Pest AI lead (mklMonth's link: same phone or
   // email, latest lead in the 180 days before the sale) disagree about this agency. Listed under the agency the Pest AI
@@ -739,7 +746,7 @@ function mkxMetaTestCard() {
   const per = opts.some(o => o[0] === state._mkxMetaPer) ? state._mkxMetaPer : opts[0][0];
   const yms = per === 'test' ? started : [per];
   const cells = T.agencies.map(A => { const t = { g: A.g, spend: 0, ig: 0, fee: 0, feeName: '', leads: 0, s: 0, cv: 0, metaLeads: 0, unk: 0, unkCamps: [], mis: [], hasAds: true };
-    for (const ym of yms) { const m = _mkxMetaAgencyMonth(ym, A); for (const k of ['spend', 'ig', 'fee', 'leads', 's', 'cv', 'metaLeads', 'unk']) t[k] += m[k]; t.unkCamps = t.unkCamps.concat(m.unkCamps); t.mis = t.mis.concat(m.mis); if (m.feeName) t.feeName = m.feeName; t.hasAds = t.hasAds && m.hasAds; }
+    for (const ym of yms) { const m = _mkxMetaAgencyMonth(ym, A); for (const k of ['spend', 'ig', 'fee', 'leads', 's', 'cv', 'metaLeads', 'unk']) t[k] += m[k]; for (const k of ['unkCamps', 'mis', 'leadRows', 'saleRows', 'camps']) t[k] = (t[k] || []).concat(m[k]); if (m.feeName) t.feeName = m.feeName; t.hasAds = t.hasAds && m.hasAds; }
     t.all = t.spend + t.fee; return t; });
   const usd = (v) => v == null || !isFinite(v) ? '\u2014' : fmt.usd0(v), div = (a, b) => b > 0 && a > 0 ? a / b : null;
   const enough = cells.every(c => c.s >= T.min);
@@ -759,6 +766,25 @@ function mkxMetaTestCard() {
     ['ROAS (ads)', c => div(c.cv, c.spend), v => v == null ? '\u2014' : v.toFixed(2) + 'x', 'hi', 'New revenue \u00f7 ad spend'],
     ['ROAS (with fee)', c => div(c.cv, c.all), v => v == null ? '\u2014' : v.toFixed(2) + 'x', 'hi', 'New revenue \u00f7 (ad spend + fee)'],
     ['Instant-form spend', c => c.ig, usd, null, 'Spend on instant-form campaigns. The test runs web conversions only, so this should be $0']];
+  // Which list a row's number opens: Pest AI leads (opportunities), the bookings (FieldRoutes sales), or Meta campaigns.
+  const OPENS = { 'Leads': 'leads', 'Lead \u2192 booked': 'sales', 'Bookings': 'sales', 'New revenue': 'sales', 'Cost per booking (ads)': 'sales', 'Cost per booking (with fee)': 'sales',
+    'Ad spend': 'camps', 'Leads Meta reported': 'camps', 'Cost per lead': 'leads', 'Instant-form spend': 'camps', 'Pest AI \u00f7 Meta leads': 'leads' };
+  const perLbl = per === 'test' ? 'test to date' : lblOf(per);
+  const openCamps = (c) => { const rows = c.camps.filter(x => x.spend > 0.5 || x.leads).sort((a, b) => b.spend - a.spend);
+    const ov = el('div', { class: 'modal-overlay' }), close = () => ov.remove(); ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    const tdc = (v, r) => el('td', { class: 'px-3 py-1.5 text-[12px] ' + (r ? 'text-right tabular-nums' : ''), style: { borderTop: '1px solid var(--border)' } }, v);
+    ov.append(el('div', { class: 'card', style: { maxWidth: '760px', width: '94vw', maxHeight: '80vh', overflow: 'auto', margin: '8vh auto' } },
+      el('div', { class: 'px-4 py-3 flex items-center gap-3' }, el('div', { class: 'font-bold' }, c.g + ' \u00b7 Meta campaigns \u00b7 ' + perLbl), el('span', { class: 'ml-auto' }), el('button', { class: 'text-[12px] underline', onclick: close }, 'Close')),
+      el('table', { class: 'w-full' }, el('thead', {}, el('tr', {}, ...['Month', 'Campaign', 'Spend', 'Meta leads'].map((h, i) => el('th', { class: 'px-3 py-2 text-[10px] uppercase ' + (i > 1 ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, h)))),
+        el('tbody', {}, ...rows.map(x => el('tr', {}, tdc(lblOf(x.ym)), tdc(x.camp), tdc(fmt.usd0(x.spend), true), tdc(fmt.int(x.leads), true))),
+          el('tr', {}, tdc(el('b', {}, 'Total')), tdc(''), tdc(el('b', {}, fmt.usd0(c.spend)), true), tdc(el('b', {}, fmt.int(c.metaLeads)), true)))),
+      el('div', { class: 'px-4 py-2 text-[11px]', style: { color: 'var(--text-muted)' } }, 'Meta\u2019s own figures by campaign (recruiting and hiring campaigns left out).')));
+    document.body.append(ov); };
+  const openOf = (kind, c) => {
+    if (kind === 'camps') return openCamps(c);
+    if (kind === 'leads') { if (typeof _mkdOpenLeads === 'function') _mkdOpenLeads(c.g + ' \u00b7 Pest AI leads \u00b7 ' + perLbl, c.leadRows, { contact: true }); return; }
+    if (kind === 'sales' && typeof openReportingDrillModal === 'function') openReportingDrillModal({ chartTitle: c.g + ' \u00b7 bookings \u00b7 ' + perLbl, sliceLabel: c.s + ' booking' + (c.s === 1 ? '' : 's') + ' \u00b7 ' + fmt.usd0(c.cv) + ' contracted', rows: c.saleRows, formatValue: fmt.usd0 });
+  };
   const th = (t, right) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (right ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
   const body = ROWS.map(([n, f, fm, better, tip]) => { const v = cells.map(f);
     let win = -1; if (better && enough && v.every(x => x != null && isFinite(x)) && v[0] !== v[1]) win = better === 'lo' ? (v[0] < v[1] ? 0 : 1) : (v[0] > v[1] ? 0 : 1);
@@ -766,7 +792,10 @@ function mkxMetaTestCard() {
     const flag = n === 'Instant-form spend';
     return el('tr', { 'data-meta-row': n, style: { borderTop: '1px solid var(--border)', background: key ? 'var(--card-2)' : '' } },
       el('td', { class: 'px-3 py-1.5 text-[12px] ' + (key ? 'font-black' : 'font-semibold'), title: tip }, n),
-      ...v.map((x, i) => el('td', { class: 'px-3 py-1.5 text-right tabular-nums text-[12px] ' + (key ? 'font-black' : 'font-semibold'), style: win === i ? { color: '#5F6C5B' } : flag && x > 0.5 ? { color: '#DC2626' } : {} }, fm(x), win === i ? ' \u2713' : ''))); });
+      ...v.map((x, i) => { const kind = OPENS[n], c = cells[i], has = kind === 'camps' ? c.camps.length > 0 : kind === 'leads' ? c.leadRows.length > 0 : kind === 'sales' ? c.saleRows.length > 0 : false;
+        return el('td', { class: 'px-3 py-1.5 text-right tabular-nums text-[12px] ' + (key ? 'font-black' : 'font-semibold') + (has ? ' cursor-pointer hover:underline' : ''), 'data-meta-open': has ? kind : '',
+          title: has ? (kind === 'camps' ? 'See the Meta campaigns' : kind === 'leads' ? 'See the Pest AI leads' : 'See the bookings') : '',
+          style: win === i ? { color: '#5F6C5B' } : flag && x > 0.5 ? { color: '#DC2626' } : {}, onclick: has ? () => openOf(kind, c) : null }, fm(x), win === i ? ' \u2713' : ''); })); });
   // The call is on ads only (per Isaac, Dec 23 2026: "as we scale into the summer months, that retainer becomes more
   // obsolete"): cost per booking on ad spend is what carries to a bigger budget; the fee-in figure is shown beside it.
   const kv = cells.map(c => div(c.spend, c.s)), kf = cells.map(c => div(c.all, c.s));
@@ -787,6 +816,7 @@ function mkxMetaTestCard() {
   const byAg = ['Gravitate', 'ROR', 'Neither'].filter(g => misN(g)).map(g => g + ' ' + misN(g)).join(' \u00b7 ');
   const misLine = el('div', { 'data-meta-mis': String(mis.length), class: 'px-4 py-2 text-[12px] flex items-center gap-3 flex-wrap', style: { borderTop: '1px solid var(--border)' } },
     el('span', { class: 'font-semibold', style: mis.length ? { color: '#DC2626' } : { color: 'var(--text-muted)' } }, mis.length ? mis.length + ' booking' + (mis.length === 1 ? '' : 's') + ' where FieldRoutes and Pest AI disagree on the source (' + byAg + ')' : 'Source check: every booking\u2019s FieldRoutes source agrees with its Pest AI lead'),
+    mis.length && typeof openReportingDrillModal === 'function' ? el('button', { type: 'button', 'data-meta-misopen': '1', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)' }, title: 'Open the bookings', onclick: () => openReportingDrillModal({ chartTitle: 'Gravitate vs ROR \u00b7 source check \u00b7 ' + perLbl, sliceLabel: mis.length + ' booking' + (mis.length === 1 ? '' : 's') + ' where FieldRoutes and Pest AI disagree', rows: mis.map(m => m.r), formatValue: fmt.usd0 }) }, 'See them') : null,
     mis.length ? el('button', { type: 'button', class: 'text-[11px] font-bold underline', style: { color: 'var(--accent)' }, title: 'One row per booking, by customer ID: fix the source in FieldRoutes or Pest AI before each read', onclick: misCsv }, '\u2193 Source check (CSV)') : null);
   const note = !started.length ? 'The test runs Jan 1 \u2013 Mar 31 2027. Until then this shows December as a baseline. First read end of January; the call at the end of February.' : 'Test: Jan 1 \u2013 Mar 31 2027. First read end of January; the call at the end of February.';
   return el('div', { class: 'card overflow-hidden', 'data-arrange-id': 'mkt-metatest' },
@@ -796,5 +826,5 @@ function mkxMetaTestCard() {
       el('colgroup', {}, el('col', { style: { width: '46%' } }), el('col', { style: { width: '27%' } }), el('col', { style: { width: '27%' } })),
       el('thead', {}, el('tr', {}, th(''), th('Gravitate', true), th('ROR', true))), el('tbody', {}, ...body)),
     unkLine, misLine,
-    el('div', { class: 'px-4 py-2 text-[11px]', style: { color: 'var(--text-muted)' } }, note + ' \u2713 marks the better number once both have ' + T.min + '+ bookings. Hover a row for how it is counted.'));
+    el('div', { class: 'px-4 py-2 text-[11px]', style: { color: 'var(--text-muted)' } }, note + ' \u2713 marks the better number once both have ' + T.min + '+ bookings. Click a number to see the leads, bookings or campaigns behind it; hover a row for how it is counted.'));
 }

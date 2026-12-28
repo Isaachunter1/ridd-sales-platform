@@ -34,3 +34,16 @@ test('source check flags FieldRoutes vs Pest AI disagreements', () => {
   assert.deepEqual(ids(g), ['2', '6:Neither', '7']);
   assert.deepEqual(ids(r), ['3', '4']);   // 2 is listed once, under Gravitate
 });
+
+test('drill-down rows: agency channel rows plus tagged Facebook rows', () => {
+  const D = { ch: {}, sales: [], x: { Atlanta: {
+    'Gravitate': { leadRows: [{ id: 'g1' }, { id: 'g2' }], sales: [{ customer_id: 1 }] },
+    'Facebook': { leadRows: [{ id: 'f1', tag: 'Gravitate' }, { id: 'f2', tag: 'ROR' }, { id: 'f3' }], sales: [{ customer_id: 2, _mklLead: { tag: 'ROR' } }, { customer_id: 3 }] },
+    'Google Ads': { leadRows: [{ id: 'x' }], sales: [{ customer_id: 4 }] } } } };
+  const [g, r] = run(D, [F('RIDD', 'GRAVITATE | VB', 100, 3)]);
+  assert.deepEqual(g.leadRows.map(l => l.id), ['g1', 'g2', 'f1']);
+  assert.deepEqual(g.saleRows.map(s => s.customer_id), [1]);
+  assert.deepEqual(r.leadRows.map(l => l.id), ['f2']);
+  assert.deepEqual(r.saleRows.map(s => s.customer_id), [2]);
+  assert.equal(g.camps.length, 1);
+});
