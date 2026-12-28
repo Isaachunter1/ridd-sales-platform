@@ -243,10 +243,36 @@ function myGoalCard(compact) {
     const sel = el('select', { 'aria-label': 'Goal year', class: 'rounded-lg border px-2.5 py-1 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: compact ? '34px' : '30px', boxSizing: 'border-box' },
       onchange: (e) => { state._goalYear = Number(e.target.value) || cy; draw(); } },
       ...[-3, -2, -1, 0, 1, 2, 3].map(d => el('option', { value: String(cy + d), selected: cy + d === gy }, String(cy + d) + (d === 0 ? ' (this year)' : ''))));
-    host.replaceChildren(el('div', { class: 'flex items-center ' + (compact ? 'justify-between' : 'gap-2') }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, compact ? 'Goals' : 'Year'), sel), _myGoalBuild(compact, gy));   // compact (My Settings): the year picker sits on the Goals title row
+    host.replaceChildren(el('div', { class: 'flex items-center ' + (compact ? 'justify-between' : 'gap-2') }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, compact ? 'Goals' : 'Year'), sel), _myGoalBuild(compact, gy), _myReviewGoals(gy));   // compact (My Settings): the year picker sits on the Goals title row
   };
   draw();
   return compact ? host : el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), host);
+}
+// The goals set at the rep's annual review (per Isaac, Dec 28 2026: "lets add those goals that get added there as the same
+// goals reps can see … in their settings … so he can see the goals he set"). The December review of year Y holds the
+// goals for Y + 1, so the goal year shown here reads the review of the year before; picking this year also shows next
+// year's once that review is written. Read-only here: the review is where they are set and ticked off (a rep can read
+// their own reviews, only a lead or admin can write them).
+function _myReviewGoals(gy) {
+  const p = state.profile; if (!p || typeof scorecardGoalsFor !== 'function') return null;
+  if (!state._scorecardMeetingsLoaded && typeof loadScorecardMeetingsCloud === 'function') {
+    loadScorecardMeetingsCloud().then(() => { try { const n = document.querySelector('[data-my-review-goals]'); if (n && n.parentNode) { const nx = _myReviewGoals(gy); if (nx) n.replaceWith(nx); } } catch (e) { /* redraws next open */ } });
+  }
+  const cy = new Date().getFullYear(), years = gy === cy ? [cy + 1, cy] : [gy];
+  const blocks = years.map(Y => { let G = null; try { G = scorecardGoalsFor(p, String(Y - 1)); } catch (e) { G = null; } return G ? { Y, G } : null; }).filter(Boolean);
+  const box = el('div', { 'data-my-review-goals': '1', class: 'flex flex-col gap-2' });
+  if (!blocks.length) return box;
+  for (const { Y, G } of blocks) {
+    const done = G.items.filter(g => g.done).length;
+    box.append(el('div', { class: 'rounded-lg border p-2.5 flex flex-col gap-1.5', style: { borderColor: 'var(--border)' } },
+      el('div', { class: 'flex items-baseline gap-2' },
+        el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, Y + ' goals \u00b7 from your ' + (Y - 1) + ' annual review'),
+        el('span', { class: 'ml-auto text-[11px] font-bold tabular-nums', style: { color: 'var(--text-muted)' } }, done + ' of ' + G.items.length + ' done')),
+      ...G.items.map(g => el('div', { class: 'flex items-start gap-2 text-[12px]' },
+        el('span', { class: 'shrink-0 inline-flex items-center justify-center rounded text-[10px] font-black', style: { width: '16px', height: '16px', marginTop: '1px', border: '1px solid var(--border-2)', background: g.done ? 'var(--accent)' : 'transparent', color: g.done ? 'var(--accent-text)' : 'transparent' } }, g.done ? '\u2713' : ''),
+        el('span', { style: g.done ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : {} }, g.t)))));
+  }
+  return box;
 }
 function _myGoalBuild(compact, gy) {
   const p = state.profile || {};
