@@ -838,7 +838,7 @@ function auditTaskCard(t) {
 // Built off-render (deferredMemo): null until the first build is done.
 function auditTaskItems() {
   return deferredMemo('auditTasks', () => [state.allSales, state.reportingSubscriptions, state._svcChg, state._feeAudit, state.allProfiles, state._indicatorRawSales, state.unloggedSales, state._crmDeletedIdsRaw, state.reportingSourceConfig, state._ghl, state._attr],
-    () => perfT('auditTaskItems', () => _auditTaskItemsRaw()));
+    () => perfT('auditTaskItems', () => _auditTaskItemsRaw()), { ttlMs: 600000 });   // 10 min ceiling: the data deps above rebuild it on any change (Dec 28 2026 speed sweep; was 2 min, a 1.3 s freeze each time)
 }
 // The CRM Needs-attention checks (src/core/exceptions.js — location, source, cancel reasons, duplicates, lead flow…),
 // as Auditing rows (per Isaac, Nov 9: "put all of these needs attention items inside of the auditing tab"). Same

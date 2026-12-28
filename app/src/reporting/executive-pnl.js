@@ -1444,7 +1444,9 @@ function reportingScope(opts = {}) {
   const { start: dateStart, end: dateEnd } = reportingDateBounds(
     datePreset, state.reportingDateStart, state.reportingDateEnd,
   );
-  const inDate = reportingFilterByDate(visible, dateStart, dateEnd);
+  // Same rows while the visible set and the range are unchanged (Dec 28 2026 speed sweep), so caches downstream hold.
+  const _dm = reportingScope._dm, inDate = _dm && _dm.v === visible && _dm.s === dateStart && _dm.e === dateEnd ? _dm.rows : reportingFilterByDate(visible, dateStart, dateEnd);
+  reportingScope._dm = { v: visible, s: dateStart, e: dateEnd, rows: inDate };
   const dateLabel = reportingDateRangeLabel(datePreset, dateStart, dateEnd);
   // Time filter applies before office filter.
   const scopeA = reportingFilterByOffice(inDate, office);
