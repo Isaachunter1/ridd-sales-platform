@@ -18,6 +18,19 @@ function reportingOverview() {
     : perfT('ov:chartData', () => reportingChartData(scopeA, state.reportingServiceConfig || []));
   reportingOverview._cd = (_fp && !inCompare) ? { fp: _fp, rows: scopeA.length, data: dataA } : null;
   const dataB = inCompare ? reportingChartData(scopeB, state.reportingServiceConfig || []) : null;
+  // Book cards read the whole active book today, like the branch table's Active ARR (per Isaac, Dec 28 2026: "why
+  // doesnt the active arr by service not add up to active arr shouldnt those be the same?"). The date range narrows
+  // rows to subs first serviced in it, so with a range on, Active ARR by Service read $24.2M (this year's sales) beside
+  // the table's $37.9M. Point-in-time cards (Active ARR by service / office, Subscriptions Active, Receivables,
+  // Sentricon Watch, Tenure · Active) take an undated pass over the same offices; flow cards (cancellations, sources,
+  // agreement mix, one-time, tenure lifetime) keep following the range. Shares the branch table's cache for All Offices.
+  const _ovDated = !!(scope.dateStart || scope.dateEnd);
+  const _ovBookRows = _ovDated ? reportingFilterByOffice(scope.visible, office) : null;
+  const dataBookA = !_ovDated || inCompare ? dataA
+    : _ovBookRows === scope.visible ? refMemo('ov:brBook', [scope.visible, state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(scope.visible, state.reportingServiceConfig))
+    : refMemo('ov:bookA', [scope.visible, office, String(state.reportingOffices || ''), state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(_ovBookRows, state.reportingServiceConfig || []));
+  const _ovBookCard = (id) => ['rarr', 'rarrOffice', 'activesubs', 'aging', 'custDepth'].includes(id) || (id === 'tenure' && state._rtTenureView === 'active');
+  const _ovData = (def) => _ovBookCard(def.id) ? dataBookA : dataA;
   const filterBar = reportingFilterBar(scope);
 
   // ── Stat tiles (single mode) or comparison table (compare mode) ─────
@@ -442,18 +455,18 @@ function reportingOverview() {
     // graphs" — the branch table's tiles carry the totals). A phone keeps the picker that chooses which column's charts show.
     ? el('div', { class: 'flex flex-col gap-4' },
         el('div', { class: 'card px-4 py-2' }, metricPick),
-        ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null))
+        ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], _ovData(defById[id]), 'a') : null))
     : el('div', { class: 'overflow-x-auto' },
         el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(5, minmax(235px, 1fr))', minWidth: '1230px', alignItems: 'start' } },
           ...COLUMN_CARDS.map(c => el('div', { class: 'flex flex-col gap-4' },
-            ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null)))));
+            ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], _ovData(defById[id]), 'a') : null)))));
 
   const chartGrid = inCompare
     ? el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } },
         ...chartDefs.flatMap(def => [makeCard(def, dataA, 'a'), makeCard(def, dataB, 'b')]),
       )
     : el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' } },
-        ...chartDefs.filter(def => !usedChartIds.has(def.id)).map(def => makeCard(def, dataA, 'a')),
+        ...chartDefs.filter(def => !usedChartIds.has(def.id)).map(def => makeCard(def, _ovData(def), 'a')),
       );
 
   // ── DAILY PULSE (per Isaac, Sep 2026): what the business did each day —
