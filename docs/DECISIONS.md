@@ -5498,3 +5498,6 @@ Isaac: "mock up the insights tab into more digestible information and visuals." 
 
 ## 2026-12-28 — "Initial service only" moved to Step 0
 Isaac: "could the initial service only instead be like a step 0 option thats turned off and we can turn it on?" The header button is gone; Step 0 sits at the top of the Attrition Steps list with an OFF/ON chip (OFF by default). Same behaviour as before. While it is on, a "Step 0 · Initial service only ✕" tag shows on the header so it's visible with the steps collapsed.
+
+## 2026-12-28 — Admins see the Admin - Owner's views
+Isaac: "have admin views default to showing the exact same views i have as admin - owner." Saved page views (card order, hidden cards, opening date range) for the two full-admin roles, Admin and Admin (also sells), now read and save one set: the one under the owner's own role, falling back to Everyone's as before. A view saved earlier under the other admin role stays stored but is no longer read. The exceptions feed on Reporting, owner-only until now, shows for every full admin too. Permissions are unchanged (admins already pass every permission check); edit rights (view edit mode, ownership, owner-only overrides) stay with the owner.
