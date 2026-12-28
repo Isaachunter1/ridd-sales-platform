@@ -454,9 +454,11 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
           title: 'Compare offices: who loses more, why, and when', onclick: (e) => { e.stopPropagation(); if (typeof openRetenInsights === 'function') openRetenInsights(); } }, 'Insights ›'),
         el('span', { class: 'inline-flex' }, retenBranchDropdown(retenGroundZero())),
-        el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: retenInitialOnlyOn() ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-          title: retenInitialOnlyOn() ? 'Initial service only is ON: every subscription with a completed initial service is in the book and every cancel counts. Click to go back.' : 'Turn off every other rule: the book is every subscription with a completed initial service, and every cancel counts (the commission view)',
-          onclick: (e) => { e.stopPropagation(); retenToggleInitialOnly(); } }, (retenInitialOnlyOn() ? '✓ ' : '') + 'Initial service only'),
+        // Step 0 lives in the steps list now (per Isaac, Dec 28 2026: "a step 0 option that's turned off and we can turn it on");
+        // while it is on, this tag says so even with the steps collapsed.
+        retenInitialOnlyOn() ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' },
+          title: 'Step 0 is ON: every subscription with a completed initial service is in the book and every cancel counts. Click to turn it off.',
+          onclick: (e) => { e.stopPropagation(); retenToggleInitialOnly(); } }, 'Step 0 · Initial service only ✕') : null,
         whatIf && !retenInitialOnlyOn() ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (e) => { e.stopPropagation(); state._retenWhatIf = null; mountApp(); } }, 'Reset to official') : null,
         // (Reconcile button removed from the Attrition Steps header — per Isaac, Dec 17 2026. openRetenReconcileModal / retenReconcile stay in the code.)
         infoBtn ? el('span', { class: 'inline-flex', onclick: (e) => e.stopPropagation() }, infoBtn) : null)));
@@ -475,6 +477,16 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
           + (retenBranchesOff().size ? ' Offices out (🏢 dropdown above): ' + [...retenBranchesOff()].join(', ') + '.' : '')
           + (loadDrops && (loadDrops.phantom || loadDrops.dupes) ? ' The loader itself set aside ' + n(loadDrops.phantom) + ' phantom-office row' + (loadDrops.phantom === 1 ? '' : 's') + ' and ' + n(loadDrops.dupes) + ' duplicate' + (loadDrops.dupes === 1 ? '' : 's') + ' of the same subscription id (' + n(loadDrops.raw) + ' raw rows).' : ''))),
       clickable(el('div', { class: 'text-lg font-black tabular-nums' }, n(g0.length)), drill('Everything in FieldRoutes', g0, 'the whole snapshot'))),
+    // Step 0 (per Isaac, Dec 28 2026): OFF by default; ON switches every step below except step 1 off for the session.
+    el('div', { class: 'flex items-start gap-3 py-2 border-t border-', style: retenInitialOnlyOn() ? { background: 'rgba(223,100,58,.06)' } : {} },
+      el('div', { class: 'h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0', style: { background: 'var(--card-2)', color: 'var(--text)', minWidth: '24px', padding: '0 4px' } }, '0'),
+      el('div', { class: 'flex-1 min-w-0' },
+        el('div', { class: 'text-sm font-semibold' }, 'Initial service only (the commission view)'),
+        el('div', { class: 'text-[11px] text-muted-' }, 'Turn on to switch off every rule below except step 1: every subscription with a completed initial service is in the book and every cancel counts. Turn off to go back to what was set before. Saved rules don’t change.')),
+      el('button', { class: 'rounded-full px-2 py-0.5 text-[10px] font-bold transition hover:brightness-95 shrink-0',
+        style: retenInitialOnlyOn() ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)' },
+        title: retenInitialOnlyOn() ? 'On — click to turn it off' : 'Off — click to turn it on',
+        onclick: (e) => { e.stopPropagation(); retenToggleInitialOnly(); } }, retenInitialOnlyOn() ? 'ON' : 'OFF')),
     ...scopeSteps.map(st => {
       const node = step(next(), st.title, st.detail, st.removed.length, st.locked ? null : st.key, null, st.removed, st.left);
       return node;
