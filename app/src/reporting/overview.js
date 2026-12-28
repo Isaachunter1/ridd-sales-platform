@@ -14,10 +14,28 @@ function reportingOverview() {
   // change always rebuilds. (Nov 24 sweep.)
   const _fp = typeof _vcFp === 'function' ? (() => { try { return _vcFp('reporting'); } catch (e) { return null; } })() : null;
   const _cdM = reportingOverview._cd;
+  // Also kept by the rows themselves (Dec 28 2026 speed sweep): the fingerprint changes on every toggle on the tab (the
+  // branch table's view, a card's lens), so it rebuilt ~110 ms each click. reportingFilters / reportingScope now hand
+  // back the same rows while nothing changed, so the rows + configs + save counter are a sound key.
+  const _cdK = [scopeA, (state.reportingServiceConfig || []).map(c => c.service_name + ':' + (c.is_hidden ? 1 : 0) + ':' + (c.lifecycle || '') + ':' + (c.category || '')).join('|'), state.reportingCancelConfig, state.reportingSourceConfig, window._riddMutRev || 0, new Date().toDateString()];
   const dataA = (_fp && _cdM && _cdM.fp === _fp && _cdM.rows === scopeA.length && !inCompare) ? _cdM.data
-    : perfT('ov:chartData', () => reportingChartData(scopeA, state.reportingServiceConfig || []));
+    : inCompare ? perfT('ov:chartData', () => reportingChartData(scopeA, state.reportingServiceConfig || []))
+    : refMemo('ov:chartDataA', _cdK, 600000, () => perfT('ov:chartData', () => reportingChartData(scopeA, state.reportingServiceConfig || [])));
   reportingOverview._cd = (_fp && !inCompare) ? { fp: _fp, rows: scopeA.length, data: dataA } : null;
   const dataB = inCompare ? reportingChartData(scopeB, state.reportingServiceConfig || []) : null;
+  // Book cards read the whole active book today, like the branch table's Active ARR (per Isaac, Dec 28 2026: "why
+  // doesnt the active arr by service not add up to active arr shouldnt those be the same?"). The date range narrows
+  // rows to subs first serviced in it, so with a range on, Active ARR by Service read $24.2M (this year's sales) beside
+  // the table's $37.9M. Point-in-time cards (Active ARR by service / office, Subscriptions Active, Receivables,
+  // Sentricon Watch, Tenure · Active) take an undated pass over the same offices; flow cards (cancellations, sources,
+  // agreement mix, one-time, tenure lifetime) keep following the range. Shares the branch table's cache for All Offices.
+  const _ovDated = !!(scope.dateStart || scope.dateEnd);
+  const _ovBookRows = _ovDated ? reportingFilterByOffice(scope.visible, office) : null;
+  const dataBookA = !_ovDated || inCompare ? dataA
+    : _ovBookRows === scope.visible ? refMemo('ov:brBook', [scope.visible, state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(scope.visible, state.reportingServiceConfig))
+    : refMemo('ov:bookA', [scope.visible, office, String(state.reportingOffices || ''), state.reportingServiceConfig, window._riddMutRev || 0], 600000, () => reportingChartData(_ovBookRows, state.reportingServiceConfig || []));
+  const _ovBookCard = (id) => ['rarr', 'rarrOffice', 'activesubs', 'aging', 'custDepth'].includes(id) || (id === 'tenure' && state._rtTenureView === 'active');
+  const _ovData = (def) => _ovBookCard(def.id) ? dataBookA : dataA;
   const filterBar = reportingFilterBar(scope);
 
   // ── Stat tiles (single mode) or comparison table (compare mode) ─────
@@ -442,18 +460,18 @@ function reportingOverview() {
     // graphs" — the branch table's tiles carry the totals). A phone keeps the picker that chooses which column's charts show.
     ? el('div', { class: 'flex flex-col gap-4' },
         el('div', { class: 'card px-4 py-2' }, metricPick),
-        ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null))
+        ...picked.chartIds.map(id => defById[id] ? makeCard(defById[id], _ovData(defById[id]), 'a') : null))
     : el('div', { class: 'overflow-x-auto' },
         el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(5, minmax(235px, 1fr))', minWidth: '1230px', alignItems: 'start' } },
           ...COLUMN_CARDS.map(c => el('div', { class: 'flex flex-col gap-4' },
-            ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], dataA, 'a') : null)))));
+            ...c.chartIds.map(id => defById[id] ? makeCard(defById[id], _ovData(defById[id]), 'a') : null)))));
 
   const chartGrid = inCompare
     ? el('div', { class: 'grid gap-4 rep-cols', style: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } },
         ...chartDefs.flatMap(def => [makeCard(def, dataA, 'a'), makeCard(def, dataB, 'b')]),
       )
     : el('div', { class: 'grid gap-4', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' } },
-        ...chartDefs.filter(def => !usedChartIds.has(def.id)).map(def => makeCard(def, dataA, 'a')),
+        ...chartDefs.filter(def => !usedChartIds.has(def.id)).map(def => makeCard(def, _ovData(def), 'a')),
       );
 
   // ── DAILY PULSE (per Isaac, Sep 2026): what the business did each day —
@@ -930,6 +948,14 @@ function reportingOverview() {
     const end = scope.dateEnd && scope.dateEnd < isoD(now) ? scope.dateEnd : isoD(now);
     const st = scope.dateStart ? (() => { const d = new Date(scope.dateStart + 'T12:00'); d.setDate(d.getDate() - 1); return isoD(d); })() : '0000-00-00';
     const _p0 = scope.dateStart || '0000-00-00';
+    // The office numbers are kept between renders while the data, range and rules are unchanged (Dec 28 2026 speed
+    // sweep: the Book / Growth / Economics switch and every other click on the tab rebuilt them, ~400 ms each time).
+    // Each render gets its own copies, so sorting the table never touches the kept ones.
+    const _canQb = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) || (typeof devSampleData === 'function' && devSampleData());
+    if (_canQb && typeof putisMonthly === 'function' && !putisMonthly() && typeof reportingLoadLedger === 'function' && !state._ledgerLoading) { try { reportingLoadLedger(); } catch (e) { /* P&L feed not reachable */ } }
+    const _brDeps = [scope.visible, dataBook, st, end, _p0, scope.datePreset, _canQb, typeof putisMonthly === 'function' ? putisMonthly() : null, typeof putisUnitMonthly === 'function' ? putisUnitMonthly() : null,
+      state.reportingCancelConfig, state.reportingSourceConfig, state.reportingServiceConfig, typeof _retenMemoKey === 'function' ? _retenMemoKey() : '', window._riddMutRev || 0, new Date().toDateString()];
+    const _brK = refMemo('ov:brRows', _brDeps, 300000, () => {
     const B = new Map(); const get = (k) => B.get(k) || B.set(k, { book: 0, add: 0, cxlBook: 0, cxlAll: 0, office: 0, tech: 0, d2d: 0, bookN: 0, cxlBookN: 0 }).get(k);
     for (const r of (scope.visible || [])) {
       const k = r.office_name || 'Unspecified', arr = Number(r.annual_recurring_value) || 0;
@@ -979,10 +1005,8 @@ function reportingOverview() {
     // same rows as Active ARR. QuickBooks columns (revenue, EBITDA, CAC, marketing, LTV, payback) only for roles that see the
     // P&L tab (admins).
     const brView = 'unit';   // every metric in one table, offices across (per Isaac, Dec 23 2026: "swap the offices to the column headers instead ... so it all fits")
-    const _canQb = typeof isAdminRole === 'function' && isAdminRole(state.profile && state.profile.role) || (typeof devSampleData === 'function' && devSampleData());
     if (brView === 'unit') {
       const acctBy = new Map(); { const D = dataBook.drill && dataBook.drill.rarrOffice; for (const r of ((D && D.source) || [])) { const k = D.key(r); acctBy.set(k, (acctBy.get(k) || 0) + 1); } }
-      if (_canQb && typeof putisMonthly === 'function' && !putisMonthly() && typeof reportingLoadLedger === 'function' && !state._ledgerLoading) { try { reportingLoadLedger(); } catch (e) { /* P&L feed not reachable */ } }
       const M = _canQb && typeof putisMonthly === 'function' ? putisMonthly() : null;
       const U = typeof putisUnitMonthly === 'function' ? putisUnitMonthly() : null;
       // Months the range touches (All time = every month with FieldRoutes data). Open month included for FieldRoutes counts;
@@ -1004,6 +1028,10 @@ function reportingOverview() {
         revPA: M && aT && mT ? mT.revenue / nT / aT : null, ebitdaPA: M && aT && mT ? mT.ebitda / nT / aT : null,
         cac: M ? mT && mT.cac : null, mktgPerNew: M ? mT && mT.mktgPerNew : null, ltv: M ? mT && mT.ltv : null, ltvCac: M ? mT && mT.ltvCac : null, paybackMo: M ? mT && mT.paybackMo : null });
     }
+    return { rows, TOT };
+    });
+    const rows = _brK.rows.map(r => Object.assign({}, r)), TOT = Object.assign({}, _brK.TOT);
+    const usd = (v) => v == null ? '—' : fmt.usd0(v), pc = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
     const sgn = (v) => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), int0 = (v) => v == null ? '—' : fmt.int(v);
     const RL = scope.dateLabel || 'All time', ttmTip = ' ' + RL + ' (the months it touches).';
     const COLS_U = [

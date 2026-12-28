@@ -196,6 +196,15 @@ function reportingFilters() {
     if (reportingExcludeRorChurn() && _reporting3dayRor(r)) return false;
     return reportingCancelCountsByReason(r);   // renewals / combines strung together (src/66-scorecards.js)
   };
+  // all / visible / recurring are kept while the snapshot and the rules that shape them are unchanged (Dec 28 2026 speed
+  // sweep): every call re-filtered 110k rows, and the fresh arrays defeated every cache keyed on them downstream (the
+  // Overview branch table, the book cards). Keyed on the snapshot itself, the service and source configs, the branch
+  // exclusions and renames, and the app's save / resync counter. The closures above are rebuilt each call (cheap).
+  // The hidden service types and excluded sources are keyed by NAME, not only by array identity: Settings flips is_hidden in place.
+  const _fk = [state.reportingSubscriptions, (state.reportingServiceConfig || []).filter(c => c && c.is_hidden).map(c => c.service_name).join('|'), [...reportingExcludedSources()].sort().join('|'),
+    JSON.stringify([...reportingExcludedBranches()].sort()) + '|' + JSON.stringify(reportingBranchRenames()), window._riddMutRev || 0];
+  const _fm = reportingFilters._m;
+  if (_fm && _fm.k.length === _fk.length && _fm.k.every((v, i) => v === _fk[i])) return { all: _fm.all, visible: _fm.visible, recurring: _fm.recurring, cfgByName, isHidden, isRecurring, isActive, isRealCancel };
   const all = reportingApplyBranchRules(state.reportingSubscriptions || []);
   // `visible` is the master set every snapshot-based tab reads from. It drops
   // Hidden service types AND subs from excluded lead sources (Configurations),
@@ -206,6 +215,7 @@ function reportingFilters() {
   const excludedSources = reportingExcludedSources();
   const visible = all.filter(r => !isHidden(r) && !excludedSources.has(reportingSourceOf(r)) && !reportingNeverStarted(r));
   const recurring = visible.filter(isRecurring);
+  reportingFilters._m = { k: _fk, all, visible, recurring };
   return { all, visible, recurring, cfgByName, isHidden, isRecurring, isActive, isRealCancel };
 }
 

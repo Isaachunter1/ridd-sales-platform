@@ -62,12 +62,25 @@ function deferredMemo(key, depsFn, fn, opts) {
     const wait = Math.max(delay, e.has ? minGap - (Date.now() - e.at) : 0);
     e.timer = setTimeout(() => {
       e.timer = null;
+      const had = e.has, sig0 = e.sig;
       try { e.v = fn(); e.has = true; } catch (err) { console.warn('[deferred] ' + key, err); if (!e.has) { e.v = []; e.has = true; } }
       e.deps = depsFn(); e.at = Date.now();
-      try { mountApp(); } catch (err) { /* not mounted yet */ }
+      // Redraw only when the result changed (Dec 28 2026 speed sweep): every rebuild (a new snapshot every few minutes,
+      // the time ceiling) used to redraw whatever page was open, ~0.8 s each time, even when the list came out the same.
+      e.sig = _deferredSig(e.v);
+      if (!had || e.sig !== sig0) { try { mountApp(); } catch (err) { /* not mounted yet */ } }
     }, wait);
   }
   return e.has ? e.v : null;
+}
+// What a deferred list looks like on screen: each item's name and count. Same signature = nothing on screen changes.
+function _deferredSig(v) {
+  try {
+    if (!Array.isArray(v)) return v && typeof v === 'object' ? JSON.stringify(v).length + ':' + Object.keys(v).length : String(v);
+    return v.length + '|' + v.map(x => x && typeof x === 'object'
+      ? [x.tag, x.key, x.id, x.title, x.text, x.sev, x.n, x.count, Array.isArray(x.rows) ? x.rows.length : '', Array.isArray(x.items) ? x.items.length : ''].join(',')
+      : String(x)).join(';');
+  } catch (e) { return String(Math.random()); }
 }
 // Memo keyed on the identity of the data a computation reads, with a time ceiling for anything not in the key.
 // Used for the heavy task lists (Needs attention, Auditing tasks) that every render was rebuilding from scratch.

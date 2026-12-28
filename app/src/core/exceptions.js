@@ -20,7 +20,7 @@ function exceptionFeedScope() {
 // Built off-render (deferredMemo): returns null until the first build is done. Check-offs are applied by the callers.
 function exceptionFeedItems(scope) {
   return deferredMemo('excFeed:' + (scope && scope.kind), () => [state.allSales, state.reportingSubscriptions, state._ghl, state._attr, state.allProfiles, state.reportingSourceConfig, state._svcChg],
-    () => perfT('exceptionFeedItems', () => _exceptionFeedItemsRaw(scope)));
+    () => perfT('exceptionFeedItems', () => _exceptionFeedItemsRaw(scope)), { ttlMs: 600000 });   // 10 min ceiling (Dec 28 2026 speed sweep); the data deps rebuild it on any change
 }
 // "Became a customer" (per Isaac, Dec 1 — "for all of the auditing tasks, only do it for customers who received an
 // initial service. These top 3 here are deleted customers"): a customer counts once ANY of their plans has had its
