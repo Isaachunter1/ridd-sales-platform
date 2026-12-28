@@ -211,6 +211,10 @@ function reportingLoadLedger(force) {
 
 const _putisUsd = (v) => v == null ? '—' : (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString();
 const _putisPct1 = (v) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(1) + '%';
+// Compact dollars for the dense by-office view with % columns (per Isaac, Dec 28 2026: "can you make these decimals so it
+// fits better"): $3.54M, $249K, $8.1K, $650. The exact dollars are on the cell's hover.
+const _putisUsdC = (v) => { if (v == null || !isFinite(v)) return '—'; const a = Math.abs(v), sg = v < 0 ? '-' : '';
+  return sg + (a >= 1e6 ? '$' + (a / 1e6).toFixed(2) + 'M' : a >= 1e5 ? '$' + Math.round(a / 1e3) + 'K' : a >= 1e3 ? '$' + (a / 1e3).toFixed(1) + 'K' : '$' + Math.round(a)); };
 const _putisSigned = (v, isPct) => v == null || !isFinite(v) ? '' : (v > 0 ? '+' : '') + (isPct ? (v * 100).toFixed(1) + ' pts' : _putisUsd(v));
 
 const PUTIS_KPI_TIPS = {
@@ -694,7 +698,8 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
       onclick: single ? () => putisExplain(label, o.tip) : () => { const cur = state._putisSort; state._putisSort = (cur && cur.part === part && cur.label === label) ? (cur.dir === 'desc' ? { part, label, dir: 'asc' } : null) : { part, label, dir: 'desc' }; mountApp(); } }),
     ...cols.flatMap(c => { const v = f(D[c.key], c.key); const s = o.red && typeof v === 'number' && v > 0 ? { color: '#DC2626' } : o.signed && typeof v === 'number' ? { color: v < 0 ? '#DC2626' : '#5F6C5B' } : {};
       const isUsd = !(o.pct || o.num || o.x || o.mo || o.usd2);
-      const cell = td(v == null || (typeof v === 'number' && !isFinite(v)) ? '—' : o.pct ? _putisPct1(v) : o.num ? Math.round(v).toLocaleString() : o.x ? v.toFixed(2) + 'x' : o.mo ? v.toFixed(1) + ' mo' : o.usd2 ? '$' + v.toFixed(2) : _putisUsd(v), { style: { ...s, borderLeft: '1px solid var(--border)' }, muted: o.muted });
+      const _cmp = !!opts.allPct && !opts.onlyCol;   // every office with its % column: compact dollars so it fits
+      const cell = td(v == null || (typeof v === 'number' && !isFinite(v)) ? '—' : o.pct ? _putisPct1(v) : o.num ? Math.round(v).toLocaleString() : o.x ? v.toFixed(2) + 'x' : o.mo ? v.toFixed(1) + ' mo' : o.usd2 ? '$' + v.toFixed(2) : _cmp ? _putisUsdC(v) : _putisUsd(v), { title: _cmp && isUsd && typeof v === 'number' && isFinite(v) ? _putisUsd(v) : '', style: { ...s, borderLeft: '1px solid var(--border)' }, muted: o.muted });
       if (!pctOn(c.key)) return [cell];
       const rev = D[c.key].revenue;
       const pv = isUsd && typeof v === 'number' && isFinite(v) && rev > 0 ? v / rev : null;
@@ -825,7 +830,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
     // branch columns on every branch card, so Atlanta … RIDD line up from
     // Recurring Book to Margins to Unit Economics.
     el('div', { class: 'scroll-x', style: { overflow: 'auto', maxHeight: '80vh' } }, el('table', { class: 'w-full text-xs frozen-table pnl-fit', style: { borderCollapse: 'collapse', tableLayout: 'fixed' } },   // fits the card (per Isaac, Nov 16): no min width, tight cells — see .pnl-fit
-      el('colgroup', {}, el('col', { style: { width: '250px' } })   /* 250px: the longest labels fit (per Isaac, Dec 23 2026: left column cut off) */, ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
+      el('colgroup', {}, el('col', { style: { width: opts.allPct && !opts.onlyCol ? '190px' : '250px' } })   /* 250px: the longest labels fit (per Isaac, Dec 23 2026: left column cut off); 190px when every office carries its % column */, ...cols.flatMap(c => pctOn(c.key) ? [el('col', {}), el('col', {})] : [el('col', {})])),
       el('thead', {}, el('tr', {}, (() => { const h = th(_minor.length ? (state._putisShowMinor ? '▾ Hide ' : '▸ Show ') + _minor.join(' · ') : '', '', true);
           if (_minor.length) { h.classList.add('cursor-pointer', 'select-none'); h.style.color = 'var(--accent)'; h.title = (state._putisShowMinor ? 'Collapse ' : 'Expand ') + _minor.join(' and ') + ' (always included in RIDD)'; h.onclick = () => { state._putisShowMinor = !state._putisShowMinor; mountApp(); }; }
           return h; })(), ...cols.flatMap(c => {
@@ -833,6 +838,7 @@ function putisIndicatorsCard(M, ym, branches, opts = {}) {
         const h = th(c.label, withPct && !opts.onlyCol ? (on ? 'Click to hide the % of revenue column' : 'Click to show % of revenue for ' + c.label) : '');   // no ▸/▾ in the header (per Isaac, Nov 16 — Virginia Beach was getting cut off); the click still toggles % rev
         h.style.borderLeft = '1px solid var(--border)';
         if (withPct && !opts.onlyCol) { h.classList.add('cursor-pointer', 'select-none'); h.onclick = () => { if (pctSet.has(c.key)) pctSet.delete(c.key); else pctSet.add(c.key); mountApp(); }; }
+        if (on && opts.allPct && !opts.onlyCol) { h.colSpan = 2; h.title = c.label + ' \u00b7 $ and % of revenue'; h.style.overflow = 'hidden'; h.style.textOverflow = 'ellipsis'; return [h]; }   // one header over $ and % (the % column needs no title of its own)
         return on ? [h, th('% rev', '')] : [h]; }))),
       el('tbody', {}, ...shown))));
 }
