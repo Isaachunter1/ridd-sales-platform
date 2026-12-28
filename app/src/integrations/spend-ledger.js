@@ -45,9 +45,11 @@ function mktgSpendLedgerView() {
       // Everything that is not ad spend on a channel or an agency sits in one Other bucket (per Isaac, Dec 28 2026: "assign all
       // charges that you can to channels, and then everything else can sit inside Other ... I want to make sure marketing stays
       // clean with JUST ad spend"). The row keeps what kind of Other it is; wages and incentives still count in CAC as before.
-      if (!L.prov) { grp = 'out'; label = 'Other \u00b7 not recognised'; r0why = 'Not recognised'; }
+      // (Dec 28 2026, second pass: "just unassigned at the top still, and then just an other row" — a charge nothing
+      // recognises stays Unassigned on top until it is picked; every pick that is not ad spend is one Other row.)
+      if (!L.prov) { grp = 'none'; label = 'Unassigned'; }
       else if (L.prov === SPQ_SKIP) { const why = /^Sellify/.test(String(L.how || '')) ? 'Sellify' : spqSkipWhy(ym, L);
-        grp = 'out'; r0why = why; label = 'Other \u00b7 ' + (why === 'Wages & consulting' ? 'Wages' : why); }
+        grp = 'out'; r0why = why; label = 'Other'; }
       else if (L.prov === SPQ_TOOLS) { grp = 'agency'; const a = typeof spqAgencyOf === 'function' ? spqAgencyOf(ym, L) : ''; label = 'Agency' + (a && a !== SPQ_AG_NONE ? ' · ' + a : ''); offices = share(SPQ_TOOLS); }
       else if (L.gpool) { grp = 'ch'; label = 'Google (Local Services, then Ads)'; offices = gShare; }
       else { grp = 'ch'; label = L.prov; offices = share(L.prov); if (!offices && /waiting/.test(String(L.how || ''))) grp = 'wait'; }
@@ -55,7 +57,7 @@ function mktgSpendLedgerView() {
     }
   }
   const GROUPS = [['ch', 'Channels', 'Ad spend placed on a channel'], ['agency', 'Agency', 'Agency fees, spread with the media'],
-    ['wait', 'Waiting on an office', 'On a channel, but nothing says which offices yet'], ['out', 'Other', 'Booked to Advertising & Marketing but not ad spend: wages, incentives, technology, recruiting, anything not recognised. Copy the list for the controller to move it out']];
+    ['wait', 'Waiting on an office', 'On a channel, but nothing says which offices yet'], ['none', 'Unassigned', 'Nothing recognised the charge yet — pick what it is'], ['out', 'Other', 'Booked to Advertising & Marketing but not ad spend: wages, incentives, technology, recruiting, anything not recognised. Copy the list for the controller to move it out']];
   const sumOf = (a) => a.reduce((t, r) => t + r.L.amt, 0);
   const q = String(S.q || '').trim().toLowerCase();
   const pass = (r) => (!S.grp || r.grp === S.grp) && (!S.label || r.label === S.label) && (!q || (r.L.payee + ' ' + r.L.memo + ' ' + r.label + ' ' + r.L.acctLeaf).toLowerCase().includes(q));
@@ -130,7 +132,7 @@ function mktgSpendLedgerView() {
     const per = S.month ? new Date(Number(S.month.slice(0, 4)), Number(S.month.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'All of ' + S.year;
     const head = ['Date', 'Payee', 'Memo', 'QuickBooks account now', 'Amount', 'Move to'];
     const cells = list.map(r => [r.ym.slice(5, 7) + '/' + String(r.L.day || '').padStart(2, '0') + '/' + r.ym.slice(0, 4), r.L.payee || '', r.L.memo || '', 'Advertising & Marketing' + (r.L.acctLeaf ? ':' + r.L.acctLeaf : ''), usd(r.L.amt), shouldBe(r)]);
-    const intro = per + ': please move these ' + list.length + ' charge' + (list.length === 1 ? '' : 's') + ' (' + usd(sumOf(list)) + ') out of Advertising & Marketing so it holds ad spend only.';
+    const intro = per + ': please move ' + (list.length === 1 ? 'this charge' : 'these ' + list.length + ' charges') + ' (' + usd(sumOf(list)) + ') out of Advertising & Marketing so it holds ad spend only.';
     const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const td = (t, right, b) => '<td style="border:1px solid #ccc;padding:4px 8px;' + (right ? 'text-align:right;' : '') + (b ? 'font-weight:bold;' : '') + '">' + esc(t) + '</td>';
     const html = '<p>' + esc(intro) + '</p><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px"><tr>' + head.map(h => '<th style="border:1px solid #ccc;padding:4px 8px;background:#f2f2f2;text-align:left">' + esc(h) + '</th>').join('') + '</tr>'
