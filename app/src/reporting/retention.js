@@ -12,6 +12,18 @@ function _retenWhatIf(key, official) {
   if (!w || state.reportingSubTab !== 'waterfall' || typeof w[key] !== 'boolean') return official;
   return w[key];
 }
+// "Initial service only" (per Isaac, Dec 28 2026: "a toggle to basically turn off all the stipulations and the only thing
+// that really counts is initial serviced … this is really how we look at it from a commission perspective"). Switches
+// every optional step OFF for the session, the same as clicking each ON chip, so the book is every subscription with a
+// completed initial service (offices picked in 🏢 still apply) and every cancel counts. The official rules are untouched.
+function retenInitialOnlyOn() { return !!(state._retenWhatIf && state._retenWhatIf._initialOnly); }
+function retenToggleInitialOnly() {
+  if (retenInitialOnlyOn()) { const prev = state._retenWhatIf._prev; state._retenWhatIf = prev && typeof prev === 'object' ? prev : null; mountApp(); return; }
+  const cur = state._retenWhatIf || null, off = _retenOfficial(), nw = { _initialOnly: true, _prev: cur };
+  for (const k in off) if (typeof off[k] === 'boolean' && k !== 'initial' && k !== 'branches') nw[k] = false;
+  if (cur && cur.branches) nw.branches = cur.branches;
+  state._retenWhatIf = nw; mountApp();
+}
 function retenWhatIfActive() {
   const w = state._retenWhatIf; if (!w) return false;
   if (w.reasons && Object.keys(w.reasons).length) return true;
@@ -401,7 +413,7 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
     class: 'rounded-full px-2 py-0.5 text-[10px] font-bold transition hover:brightness-95 shrink-0',
     style: isOn(k) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { background: 'var(--card-2)', color: 'var(--text-muted)', border: '1px solid var(--border)' },
     title: isOn(k) ? 'Applied — click to switch OFF for this session and see attrition without it' : 'Switched off for this session — click to apply again',
-    onclick: () => { const nw = { ...(state._retenWhatIf || {}) }; nw[k] = !isOn(k); state._retenWhatIf = nw; mountApp(); },
+    onclick: () => { const nw = { ...(state._retenWhatIf || {}) }; delete nw._initialOnly; delete nw._prev; nw[k] = !isOn(k); state._retenWhatIf = nw; mountApp(); },
   }, isOn(k) ? 'ON' : 'OFF');
   // Every count is a drill: the exact subscriptions removed at that step (or
   // included in that total), so the math can be followed down to accounts.
@@ -442,7 +454,10 @@ function retenMethodCard(pop, _retenEff, ground, infoBtn) {
         el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
           title: 'Compare offices: who loses more, why, and when', onclick: (e) => { e.stopPropagation(); if (typeof openRetenInsights === 'function') openRetenInsights(); } }, 'Insights ›'),
         el('span', { class: 'inline-flex' }, retenBranchDropdown(retenGroundZero())),
-        whatIf ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (e) => { e.stopPropagation(); state._retenWhatIf = null; mountApp(); } }, 'Reset to official') : null,
+        el('button', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-bold', style: retenInitialOnlyOn() ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-text)' } : { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+          title: retenInitialOnlyOn() ? 'Initial service only is ON: every subscription with a completed initial service is in the book and every cancel counts. Click to go back.' : 'Turn off every other rule: the book is every subscription with a completed initial service, and every cancel counts (the commission view)',
+          onclick: (e) => { e.stopPropagation(); retenToggleInitialOnly(); } }, (retenInitialOnlyOn() ? '✓ ' : '') + 'Initial service only'),
+        whatIf && !retenInitialOnlyOn() ? el('button', { class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold', style: { background: 'var(--accent)', color: 'var(--accent-text)' }, onclick: (e) => { e.stopPropagation(); state._retenWhatIf = null; mountApp(); } }, 'Reset to official') : null,
         // (Reconcile button removed from the Attrition Steps header — per Isaac, Dec 17 2026. openRetenReconcileModal / retenReconcile stay in the code.)
         infoBtn ? el('span', { class: 'inline-flex', onclick: (e) => e.stopPropagation() }, infoBtn) : null)));
 
