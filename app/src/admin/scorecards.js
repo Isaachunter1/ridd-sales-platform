@@ -2272,6 +2272,10 @@ function _reportingCancelCountsByReason(r) {
   if (reportingCancelCarriedOn(r)) return false;
   const why = reportingCancelReasonOf(r);
   if (_retenWhatIf('popRenew', true) && crmReasonIs('renewal', why)) return true;   // renewal-coded, nothing carried forward
+  // Every cancel reason counts as churn (per Isaac, Dec 29 2026: "attritition is attrition no matter the reason"). The
+  // saved "doesn't count as attrition" reasons only take a cancel out when the Attrition Steps step "Don't count these
+  // cancel reasons" is switched ON for the session, as a what-if. (Pay reads its own list; this does not touch it.)
+  if (!_retenWhatIf('exclReasons', false)) return true;
   return !reportingExcludedCancelReasons().has(_normCancelReason(why));
 }
 // $89 a visit, 4 visits, showed $0 ARR and fell out of the book).

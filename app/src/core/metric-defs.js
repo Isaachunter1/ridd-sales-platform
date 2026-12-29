@@ -36,7 +36,7 @@ const METRIC_DEFS = [
   { id: 'attrition_renewal', name: 'Renewal Attrition', group: 'Attrition',
     def: 'Attrition on renewals only: renewal plans that received a service and then cancelled \u00f7 serviced renewal plans. Kept apart so renewals do not pull the rep\u2019s new-sale attrition down.' },
   { id: 'attrition_book', name: 'Book attrition \u00b7 12 mo', group: 'Attrition',
-    def: 'Company / office level, the headline on Retention and Overview: counted cancels in the last 365 days \u00f7 the subscriptions on the books a year ago. What counts as a cancel follows the Attrition Steps in force (Step 0 Initial service only turns every other rule off).' },
+    def: 'Company / office level, the headline on Retention and Overview: counted cancels in the last 365 days \u00f7 the subscriptions on the books a year ago. Every cancel reason counts; one-time services are out and plans that renewed onto a new plan are not cancels. The rest of what counts follows the Attrition Steps in force (Step 0 Initial service only turns every other rule off).' },
 ];
 const METRIC_DEF = Object.fromEntries(METRIC_DEFS.map(d => [d.id, d]));
 // The hover text for a number: "Name — definition".
