@@ -66,7 +66,10 @@ test('offices: the agency split reproduces the agency sheet\'s monthly spend cur
 });
 test('offices: a share no office has taken stays on the revenue curve; no offices is the curve', () => {
   const base = P.mkpCalc(plan());
-  base.mediaM.forEach((v, i) => near(v, base.media * base.curve[i], 0.5));
+  // No offices: the month's budget is fixed at budget × the curve (Dec 29 2026), and its media pool is that less the month's fixed costs.
+  base.mediaM.forEach((v, i) => near(v, base.budget * base.curve[i] - base.fee[i], 0.5));
+  base.mediaM.forEach((v, i) => near(v + base.fee[i], base.fxSp[i], 0.5));
+  near(sum(base.mediaM), base.media, 1);
   const C = P.mkpCalc(plan({ offices: [{ n: 'Atlanta', s: 40, r: 50, ph: Array(12).fill('PEAK') }] }));
   near(C.offLeft, 60, 0.001);
   near(C.offRestM[6], C.media * 0.6 * C.curve[6], 0.5);

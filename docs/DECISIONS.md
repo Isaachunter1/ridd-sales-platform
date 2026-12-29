@@ -5557,3 +5557,7 @@ Per Isaac: "leads, then qualified leads, then booked leads by channel and by mar
 - Qualified = of those leads, the ones Plaibook counts qualified (its `qualified` fact), matched by phone within the lead's arrival month. Plaibook's own source names are first-touch and about half carry no office, so they are not used for the split. Server: plaibookCalls writes `qual[ym] = { at, p: [phones] }` for six months (phones only).
 - Booked = FieldRoutes new sales in the period (the Dashboard's New sales), last-touch channel and office.
 - Qualified % = qualified ÷ leads; Booked % = booked ÷ qualified. Months older than Plaibook's six read no qualified and the card says so.
+
+## 2026-12-29 — Media calendar: each month's budget = the Seasonal curve's fixed Marketing spend
+Per Isaac: "under media calendar why is it showing 100k of marketing spend but up on the seasonal curve its showing 81k ... give me projections and fixed amounts and then under media calendar i can use those to build out my budgets."
+A month's Marketing budget is now budget × that month's curve share (the Seasonal curve card's Marketing spend); fixed costs come out of it and the rest is the media pool. Before, the pool was (budget − a year of fixed costs) × the curve with the flat fixed costs added back, so low months read high (Jan ~$100K vs $81K) and peak months low. The year total is unchanged. Plans with offices still use the offices' flight calendars (unchanged). Channel dollars already typed don't move; a month whose lines now exceed its budget shows Over budget.
