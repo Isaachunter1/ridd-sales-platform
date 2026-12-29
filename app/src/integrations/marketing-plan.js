@@ -1231,8 +1231,10 @@ function mktgPlanView() {
       // Channels (per Isaac, Dec 17 2026: "bring them in, but then I just select the ones I want to add to the media pool and
       // we hide the rest"): every active FieldRoutes source is listed here; a ticked one is a line in the plan, the rest stay
       // out of sight. Ticking adds it at 0%; unticking takes it out (asked first when it has dollars in the plan).
-      canEdit && !actMode ? (() => { const all = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []), have = new Set(C.rows.map(r => r.ch).filter(Boolean)); if (P.lsaOff !== true) have.add(MKP_LSA_CH);
+      canEdit && !actMode ? (() => { const all = (typeof spqChannelOptions === 'function' ? spqChannelOptions({ withHidden: true }) : []), have = new Set(C.rows.map(r => r.ch).filter(Boolean)); if (P.lsaOff !== true) have.add(MKP_LSA_CH);
         const open = state._mkpChPick === true, nIn = all.filter(c => have.has(c)).length;
+        // Which of these are hidden in FieldRoutes (as of the last sync): a channel is marked only when every source behind it is hidden.
+        const hidFR = (() => { const vis = new Set(), hid = new Set(); for (const x of (state.sources || [])) { if (!x || !x.fr_source_id || (x.is_active === false && x.fr_visible !== false)) continue; const n = String(x.name || '').trim(); if (!n) continue; const ch = typeof frChannelOf === 'function' ? frChannelOf(n) : n; (x.fr_visible === false ? hid : vis).add(ch); } return new Set([...hid].filter(c => !vis.has(c))); })();
         const tog = (c, on) => { if (c === MKP_LSA_CH) { if (on) edit(n => { delete n.lsaOff; }); else if (!C.lsaYear || window.confirm('Take Google Local Services out of the plan? Its ' + usd(C.lsaYear) + ' is released.')) edit(n => { n.lsaOff = true; }); else mountApp(); return; }
           if (on) { edit(n => { n.mix = (n.mix || []).concat([{ n: c, ch: c, p: 0 }]); }); return; }
           const dollars = C.rows.filter(r => r.ch === c).reduce((t, r) => t + sum(r.m), 0);
@@ -1244,7 +1246,8 @@ function mktgPlanView() {
           open ? el('div', { 'data-mkp-chlist': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '6px 16px', padding: '10px 2px 4px' } },
             ...all.map(c => { const on = have.has(c);
               return el('label', { class: 'inline-flex items-center text-[12px]', style: { gap: '7px', cursor: 'pointer', fontWeight: on ? '700' : '500', color: on ? 'var(--text)' : 'var(--text-muted)' } },
-                el('input', { type: 'checkbox', checked: on, 'data-mkp-chk': c, onchange: (e) => tog(c, e.target.checked) }), c); })) : null)); })() : null,
+                el('input', { type: 'checkbox', checked: on, 'data-mkp-chk': c, onchange: (e) => tog(c, e.target.checked) }), c,
+                hidFR.has(c) ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', fontWeight: '500' }, title: 'Hidden in FieldRoutes at the last sync' }, 'hidden') : null); })) : null)); })() : null,
       // Total variable costs (per Isaac, Dec 9: "like you did with total fixed costs"): what Google Local Services and
       // the channels take, i.e. total spend less fixed costs. The Media pool above is the money available; Left over
       // below is the pool less this row.
