@@ -5543,3 +5543,10 @@ Isaac: sold-not-started "should never count towards attrition"; other ACVs "can 
 
 ## 2026-12-29 — Retention keeps "Don't count these cancel reasons" ON by default (PE view)
 Isaac: PE groups take these steps into account ("lets do that"). On Retention (Attrition Steps, Insights, Cohort Waterfall) the step is ON by default again and can be switched off for the session. Every other page (rep numbers, Overview, Market Watch) counts every cancel reason. All other Attrition Steps (Take and Pay, renewals, merged plans, RORs, $0 pay, one service) are unchanged.
+
+## 2026-12-29 — Media Plan "Channels in the plan" lists hidden FieldRoutes sources too
+Isaac: "can you include both visible and hidden sources there? eLocal for example is hidden currently from the last sync but i just made it visible". `spqChannelOptions({ withHidden: true })` lets in sources hidden in FieldRoutes (the sync marks them `fr_visible = false` and `is_active = false`), skipping only renewals, PestBooker and sources gone from FieldRoutes. Hidden ones carry a small "hidden" tag in the picker. Every other caller (Spend assignment, channel tables) still leaves hidden sources out.
+
+## 2026-12-29 — Seasonal curve card: fixed numbers from the assumptions
+Per Isaac: "these should all just be FIXED numbers based on the assumptions. We can get in to the allocations on the media calendar table below."
+The Seasonal curve card (Plan) now reads only the levers × the curve: Marketing spend = spend share × the month's new-revenue goal (mkpCalc `fxSp`); New sales = goal ÷ Plan ACV; Leads = new sales ÷ Lead → Serviced; Lead → Serviced and Plan ACV are the levers; CAC rows divide by those sales. "Budget not placed yet" is off this card. Before, spend was what the Media calendar placed (typed channel dollars, so Jan $100K vs Feb $83K against a 3%/4% curve) and leads were each line's dollars ÷ its month's 2026 cost per lead (Jan read 9,271 leads / 1,438 sales). Channel allocation, cost per lead and what each line buys stay in the Media calendar. Actuals (QuickBooks spend, Pest AI leads, FieldRoutes sales) are unchanged.

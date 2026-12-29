@@ -267,6 +267,7 @@ function mkpCalc(P, B, L, K, LM) {
   const incP = M.map(i => incTyped[i] != null ? incTyped[i] : goal[i] * incPct / 100);
   const wagesP = M.map(i => reps[i] * n(LB.wage) + goal[i] * comm / 100), laborP = M.map(i => wagesP[i] + incP[i]);
   const v = { lsaCplM, lsaCplSrc, lsaCplEffM, lsaLeadsM, lsaClose, lsaCloseAuto, lsaCloseTyped, lsaCplAuto, lsaRev, lsaRoas, creep, lsaCplEff, lsaMult, offices, offLeft, offRestM, phW, dem, lsaPct, lsaBm, lsaS, lab: { reps, wage: n(LB.wage), comm, incPct, incTyped, wagesP, incP, laborP }, usedM, usedYear, fixed, feeMonth, feeVaries, media, mediaM, curve, curveSum, lsa, lsaYear, nb, lsaP, lsaD, wM, budget, feeYear, pool, poolM, rows, mixSum, left, leftYear, goal, subs, leads, fee, total, buys, jobs, buysSales, noCpl, lsaCpl,
+    fxSp: goal.map(g => g * n(P.ratio)),   // the month's marketing spend from the assumptions alone (spend share × the goal): the Seasonal curve card
     mediaRatio: n(P.target) > 0 ? (budget - feeYear) / n(P.target) : null };   // media (no agency fee) ÷ new revenue — the bar a channel is read against
   mkpCalc._m = { P, B, L, K, LM, v }; return v;
 }
@@ -1231,8 +1232,10 @@ function mktgPlanView() {
       // Channels (per Isaac, Dec 17 2026: "bring them in, but then I just select the ones I want to add to the media pool and
       // we hide the rest"): every active FieldRoutes source is listed here; a ticked one is a line in the plan, the rest stay
       // out of sight. Ticking adds it at 0%; unticking takes it out (asked first when it has dollars in the plan).
-      canEdit && !actMode ? (() => { const all = (typeof spqChannelOptions === 'function' ? spqChannelOptions() : []), have = new Set(C.rows.map(r => r.ch).filter(Boolean)); if (P.lsaOff !== true) have.add(MKP_LSA_CH);
+      canEdit && !actMode ? (() => { const all = (typeof spqChannelOptions === 'function' ? spqChannelOptions({ withHidden: true }) : []), have = new Set(C.rows.map(r => r.ch).filter(Boolean)); if (P.lsaOff !== true) have.add(MKP_LSA_CH);
         const open = state._mkpChPick === true, nIn = all.filter(c => have.has(c)).length;
+        // Which of these are hidden in FieldRoutes (as of the last sync): a channel is marked only when every source behind it is hidden.
+        const hidFR = (() => { const vis = new Set(), hid = new Set(); for (const x of (state.sources || [])) { if (!x || !x.fr_source_id || (x.is_active === false && x.fr_visible !== false)) continue; const n = String(x.name || '').trim(); if (!n) continue; const ch = typeof frChannelOf === 'function' ? frChannelOf(n) : n; (x.fr_visible === false ? hid : vis).add(ch); } return new Set([...hid].filter(c => !vis.has(c))); })();
         const tog = (c, on) => { if (c === MKP_LSA_CH) { if (on) edit(n => { delete n.lsaOff; }); else if (!C.lsaYear || window.confirm('Take Google Local Services out of the plan? Its ' + usd(C.lsaYear) + ' is released.')) edit(n => { n.lsaOff = true; }); else mountApp(); return; }
           if (on) { edit(n => { n.mix = (n.mix || []).concat([{ n: c, ch: c, p: 0 }]); }); return; }
           const dollars = C.rows.filter(r => r.ch === c).reduce((t, r) => t + sum(r.m), 0);
@@ -1244,7 +1247,8 @@ function mktgPlanView() {
           open ? el('div', { 'data-mkp-chlist': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '6px 16px', padding: '10px 2px 4px' } },
             ...all.map(c => { const on = have.has(c);
               return el('label', { class: 'inline-flex items-center text-[12px]', style: { gap: '7px', cursor: 'pointer', fontWeight: on ? '700' : '500', color: on ? 'var(--text)' : 'var(--text-muted)' } },
-                el('input', { type: 'checkbox', checked: on, 'data-mkp-chk': c, onchange: (e) => tog(c, e.target.checked) }), c); })) : null)); })() : null,
+                el('input', { type: 'checkbox', checked: on, 'data-mkp-chk': c, onchange: (e) => tog(c, e.target.checked) }), c,
+                hidFR.has(c) ? el('span', { class: 'text-[10px]', style: { color: 'var(--text-subtle)', fontWeight: '500' }, title: 'Hidden in FieldRoutes at the last sync' }, 'hidden') : null); })) : null)); })() : null,
       // Total variable costs (per Isaac, Dec 9: "like you did with total fixed costs"): what Google Local Services and
       // the channels take, i.e. total spend less fixed costs. The Media pool above is the money available; Left over
       // below is the pool less this row.
@@ -1528,10 +1532,10 @@ function mktgPlanView() {
   const curveCard = actMode ? curveActCard : PHP ? el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve · ' + phLbl, '', el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1)), phBody(
     phRow('Share of the year', phYear ? pct(C.curveSum, 1) : inp('curve_' + calMonth, (C.curve[calMonth] * 100).toFixed(1) + '%', (x) => edit(n => { n.curve[calMonth] = x; }), 72, MON[calMonth] + ' — share of the year’s new revenue')),
     curveBad ? el('div', { class: 'text-[11px] font-bold', style: { color: '#DC2626', padding: '6px 0' } }, 'The seasonal curve adds up to ' + pct(C.curveSum, 1) + ' — it should be 100%.') : null,
-    phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.total))),
+    phRow('New revenue', usd(phPk(C.goal))), phRow('Marketing spend', usd(phPk(C.fxSp))),
     canEdit ? phRow('Wages', usd(phPk(C.lab.wagesP)), { sub: true }) : null, canEdit ? phRow('Incentives', usd(phPk(C.lab.incP)), { sub: true }) : null,
-    canEdit ? phRow('Total acquisition costs', usd(phPk(C.total) + Math.max(0, phPk(C.left) || 0) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
-    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.total) + Math.max(0, phPk(C.left) || 0) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
+    canEdit ? phRow('Total acquisition costs', usd(phPk(C.fxSp) + phPk(C.lab.wagesP) + phPk(C.lab.incP)), { total: true }) : null,
+    canEdit ? phRow('CAC %', phPk(C.goal) > 0 ? pct((phPk(C.fxSp) + phPk(C.lab.wagesP) + phPk(C.lab.incP)) / phPk(C.goal), 1) : '\u2014') : null))) : el('div', { 'data-arrange-id': 'mkp-curve' }, block('Seasonal curve \u00b7 ' + year, '', crvRight(el('span', { style: { color: curveBad ? '#DC2626' : undefined } }, pct(C.curveSum, 1))),
     // Two leading columns only, Line and the year (per Isaac, Dec 9: "can you clean these columns up"): the two empty
     // ones are taken out and their width goes to the names.
     cTable([th('Line'), th(String(year), true)], dropCols([
@@ -1542,14 +1546,18 @@ function mktgPlanView() {
       // percents typed in the Media Plan box, of each month's goal; they show to admins only, like the wages table.
       // Not bold, and a heavy rule above it (per Isaac, Dec 14 2026): the curve dictates every line under it.
       ...(() => { const r = cgroup('New revenue', null, null, [crvPct ? { label: '', vals: crvShare(C.goal), f: (v) => pct(v, 1), total: sum(C.goal) > 0 ? 1 : null } : { label: '', vals: C.goal }], { blank: true }); if (r[0]) r[0].style.borderTop = '2px solid var(--text)'; return r; })(),
-      ...cgroup('Marketing spend', null, null, [crvLine(C.total, C.goal)], { blank: true, tip: 'What the Media calendar places on channels: fixed costs plus every channel line. Compare with the Marketing budget row in the Media calendar' }),
+      // FIXED from the assumptions (per Isaac, Dec 29 2026: "these should all just be FIXED numbers based on the assumptions. We
+      // can get in to the allocations on the media calendar table below"). Every row here is a lever × the curve: marketing
+      // spend = the spend share × the month's new-revenue goal; new sales = goal ÷ Plan ACV; leads = new sales ÷ Lead → Serviced.
+      // What the calendar places on channels, what is left to place and what each line's cost per lead buys stay in the Media calendar.
+      ...cgroup('Marketing spend', null, null, [crvLine(C.fxSp, C.goal)], { blank: true, tip: 'Marketing spend share (' + pct(Number(P.ratio) || 0, 1) + ') × the month’s new-revenue goal. Where it goes by channel is the Media calendar below' }),
       // Left to place (per Isaac, Dec 14 2026: this card's CAC % read 56.5% beside the Pulse tile's 61.0%). The gap was
       // the budget no channel has taken yet. It has its own row now, so the total is the whole budget plus wages and
       // incentives and the CAC % here is the Pulse tile's. Negative = the calendar is over budget that month.
       // The budget no channel has taken yet, as its own row again (per Isaac, Dec 28 2026: "i just changed marketing spend to 50%
       // but didnt see marketing spend under the seasonal curve update at all"). Raising the share raises the budget; the
       // channel lines are typed dollars and stay as they are until he places the extra, so it shows here and in Total.
-      ...(C.left.some(v => (v || 0) > 0.5) ? cgroup('Budget not placed yet', null, null, [crvLine(C.left.map(v => Math.max(0, v || 0)), C.goal)], { blank: true, tip: 'Marketing budget (spend share \u00d7 the month\u2019s new revenue) minus what the Media calendar places on channels. Counted in Total acquisition costs; place it on channels in the Media calendar' }) : []),
+      ...(false ? cgroup('Budget not placed yet', null, null, [crvLine(C.left.map(v => Math.max(0, v || 0)), C.goal)], { blank: true, tip: 'Marketing budget (spend share \u00d7 the month\u2019s new revenue) minus what the Media calendar places on channels. Counted in Total acquisition costs; place it on channels in the Media calendar' }) : []),
       ...(canEdit ? [
         ...cgroup('Wages', null, null, [crvLine(C.lab.wagesP, C.goal)], { blank: true, tip: (Math.round(C.lab.comm * 10) / 10) + '% of the new-revenue goal' }),
         ...cgroup('Incentives', null, null, [crvLine(C.lab.incP, C.goal)], { blank: true, tip: (Math.round(C.lab.incPct * 10) / 10) + '% of the new-revenue goal' }),
@@ -1559,34 +1567,32 @@ function mktgPlanView() {
         // Placed spend + any budget still left to place + wages + incentives. A month whose lines add up to MORE than its
         // budget counts the lines (per Isaac, Dec 23 2026 — the plan was $754K over its 44% budget and this row showed the
         // budget instead, so Total acquisition costs and CAC % read 60% while the lines cost more).
-        ...(() => { const all = MON.map((_, k) => C.total[k] + Math.max(0, C.left[k] || 0) + C.lab.wagesP[k] + C.lab.incP[k]);
+        ...(() => { const all = MON.map((_, k) => C.fxSp[k] + C.lab.wagesP[k] + C.lab.incP[k]);
           // (The Acquisition cost ÷ goal row is off for now, per Isaac, Dec 9: "get rid of that row ... I'll add it back
           // later". It read 52% where the three percents in the box add to 56%, because marketing spend here is what
           // the channels are given, not the whole budget; the difference is the calendar's Left over.)
           // CAC % is back (per Isaac, Dec 14 2026: "add a CAC % alongside Total Acquisition Cost"): the row above \u00f7 that month's new-revenue goal.
           const gy = sum(C.goal);
           // A heavy rule above Total spend, since it adds the rows above it (per Isaac, Dec 17 2026).
-          const _tot = cgroup('Total acquisition costs', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives, with any budget still left to spend counted in (a month over its budget counts what its lines cost)' });
+          const _tot = cgroup('Total acquisition costs', null, null, [crvLine(all, C.goal)], { strong: true, blank: true, tip: 'Marketing spend + wages + incentives' });
           // (No heavy rule above Total spend: removed again per Isaac, Dec 21 2026.)
           return [..._tot]; })()] : []),
       // What the spend buys, in the same table and the same rows as Actuals (per Isaac, Dec 23 2026: "I like that table just
       // consolidated down to one table"). Leads = what the calendar's spend buys at each line's cost per lead; new sales =
       // those leads at each line's Lead → Serviced rate plus Organic (last 12 closed months, the growth typed, the curve).
-      ...(() => { const acvP = Number(P.acv) || 0, og = _hist && _hist.org && _hist.org.rev > 0 ? _hist.org.rev : 0, oG = isFinite(Number(P.orgGrow)) ? Number(P.orgGrow) || 0 : 0;
-        const orgS = MON.map((_, k) => og > 0 && acvP > 0 && C.curveSum > 0 ? og * (1 + oG / 100) * C.curve[k] / C.curveSum / acvP : 0);
-        const ldP = C.buys.map(v => v || 0), slP = MON.map((_, k) => (C.buysSales[k] || 0) + orgS[k]), tLp = sum(ldP), tSp2 = sum(slP);
-        const allP = MON.map((_, k) => C.total[k] + Math.max(0, C.left[k] || 0) + C.lab.wagesP[k] + C.lab.incP[k]);
+      ...(() => { const acvP = Number(P.acv) || 0, clP = Number(P.close) || 0;
+        const slP = C.goal.map(g => acvP > 0 ? g / acvP : 0), ldP = slP.map(v => clP > 0 ? v / clP : 0), tLp = sum(ldP), tSp2 = sum(slP);
+        const allP = MON.map((_, k) => C.fxSp[k] + C.lab.wagesP[k] + C.lab.incP[k]);
         const perP = (vals) => vals.map((v, k) => slP[k] > 0 ? v / slP[k] : null), one = (name, vals, f, total, o) => cgroup(name, null, null, [{ label: '', vals, f, total }], Object.assign({ blank: true }, o || {}));
         return [sect('What the spend buys', ''),
-          ...one('Leads', ldP, int, tLp, { tip: 'Spend \u00f7 cost per lead, every per-lead line (the Cost per lead table)' }),
-          ...one('New sales', slP, int, tSp2, { tip: 'Leads \u00d7 each line\u2019s Lead \u2192 Serviced rate, plus Organic' + (og > 0 ? ' (' + usd(og) + ' over the last 12 closed months' + (oG ? ', ' + (oG > 0 ? '+' : '') + oG + '%' : '') + ', at the plan\u2019s contract value)' : '') }),
-          ...one('Lead \u2192 Serviced', MON.map((_, k) => ldP[k] > 0 ? (C.buysSales[k] || 0) / ldP[k] : null), (v) => pct(v, 1), tLp > 0 ? sum(C.buysSales) / tLp : null, { tip: 'Paid sales \u00f7 paid leads (Organic left out)' }),
+          ...one('Leads', ldP, int, tLp, { tip: 'New sales \u00f7 the plan\u2019s Lead \u2192 Serviced rate (' + pct(clP, 1) + ')' }),
+          ...one('New sales', slP, int, tSp2, { tip: 'New-revenue goal \u00f7 Plan ACV (' + usd(acvP) + ')' }),
+          ...one('Lead \u2192 Serviced', MON.map(() => clP || null), (v) => pct(v, 1), clP || null, { tip: 'The plan\u2019s Lead \u2192 Serviced rate' }),
           ...one('Plan ACV', MON.map(() => acvP || null), usd, acvP || null, { tip: 'The plan\u2019s contract value' }),
-          ...one('Marketing CAC', perP(C.total), usd, tSp2 > 0 ? sum(C.total) / tSp2 : null, { tip: 'Marketing spend \u00f7 new sales' }),
+          ...one('Marketing CAC', perP(C.fxSp), usd, tSp2 > 0 ? sum(C.fxSp) / tSp2 : null, { tip: 'Marketing spend \u00f7 new sales' }),
           ...(canEdit ? [...one('Wages per sale', perP(C.lab.wagesP), usd, tSp2 > 0 ? sum(C.lab.wagesP) / tSp2 : null, { tip: 'Wages \u00f7 new sales' }),
             ...one('Incentives per sale', perP(C.lab.incP), usd, tSp2 > 0 ? sum(C.lab.incP) / tSp2 : null, { tip: 'Incentives \u00f7 new sales' }),
             ...one('CAC $', perP(allP), usd, tSp2 > 0 ? sum(allP) / tSp2 : null, { strong: true, tip: 'Total acquisition costs \u00f7 new sales' }),
-            // CAC % moved under the per-sale rows (per Isaac, Dec 23 2026).
             ...one('CAC %', allP.map((v, k) => C.goal[k] > 0 ? v / C.goal[k] : null), (v) => pct(v, 1), sum(C.goal) > 0 ? sum(allP) / sum(C.goal) : null, { strong: true, tip: 'Total acquisition costs \u00f7 the new-revenue goal' })] : [])]; })()].filter(Boolean), [3, 1]), [260, 104], 1)));
 
   // 3 · What the spend buys
