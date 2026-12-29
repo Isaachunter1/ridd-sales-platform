@@ -194,7 +194,7 @@ test('callMonths + pullPlaibookCalls: six months, closed months already held are
   const prev = { months: { '2026-07': { lines: 'sales', sources: [{ name: 'Old', calls: 1, answered: 1, missed: 0 }] }, '2026-11': { sources: [{ name: 'Stale', calls: 9, answered: 9, missed: 0 }] } } };
   const v = await pullPlaibookCalls(mcp, now, prev, null);
   assert.equal(v.months['2026-07'].sources[0].name, 'Old');                 // closed and held: kept, not read
-  assert.equal(seen.some(x => /:2026-07-01(:conv)?$/.test(x) && !/countsAsLead|\["workedBy"\]|\["leadSource"\]|\["rep"\]|:conv$/.test(x)), false);
+  assert.equal(seen.some(x => /:2026-07-01(:conv)?$/.test(x) && !/^list:/.test(x) && !/countsAsLead|\["workedBy"\]|\["leadSource"\]|\["rep"\]|:conv$/.test(x)), false);
   assert.equal(v.months['2026-11'].sources[0].name, 'Existing Customer');   // last month is read again
   assert.equal(v.months['2026-12'].sources.length, 3);
   assert.equal(v.hours.length, 2);
@@ -247,4 +247,20 @@ test('pullGaps: missed calls with their call back, unreached and slow leads, a l
   assert.deepEqual(g.cut, []);
   assert.equal(markCallbacks([{ w: '2026-12-01T00:00:00Z', p: '1', cb: null }], [{ when: '2026-12-01T00:00:30Z', customerPhone: '1' }])[0].cb, 30);
   assert.deepEqual(shapeMissed([{ when: '' }]), []); assert.deepEqual(shapeLeadList([{ arrived: null }]), []);
+});
+
+// Lead funnel (per Isaac, Dec 29 2026): qualified lead phones by arrival month; closed months held once read after they close.
+test('pullPlaibookCalls: qualified lead phones by arrival month', async () => {
+  const now = new Date('2026-12-07T05:00:00Z'), lists = [];
+  const mcp = { call: async (tool, args) => { if (tool === 'read_report') return '{"value":1}';
+    if (tool === 'list' && args.fields[0] !== 'customerPhone') return 'x\n[]';
+    if (tool === 'list') { lists.push(args); assert.deepEqual(args.where, [{ fact: 'countsAsLead' }, { fact: 'qualified' }]); assert.equal(args.window.on, 'arrived');
+      return args.fields[0] === 'customerPhone' ? 'x\n[{"customerPhone":"+1 (757) 555-0101"},{"customerPhone":"+17575550101"},{"customerPhone":"+18015550102"},{"customerPhone":""}]' : 'x\n[]'; }
+    return 'x\n[]'; } };
+  const prev = { qual: { '2026-07': { at: '2026-08-02T00:00:00Z', p: ['1111111111'] }, '2026-11': { at: '2026-11-20T00:00:00Z', p: ['2222222222'] } } };
+  const v = await pullPlaibookCalls(mcp, now, prev, null);
+  assert.deepEqual(v.qual['2026-07'].p, ['1111111111']);                      // closed, read after it closed: held
+  assert.deepEqual(v.qual['2026-11'].p, ['7575550101', '8015550102']);        // last month read before it closed: read again
+  assert.deepEqual(v.qual['2026-12'].p, ['7575550101', '8015550102']);        // deduped, 10 digits, blanks out
+  assert.equal(lists.filter(a => a.fields[0] === 'customerPhone').length, 5);  // Aug–Dec
 });

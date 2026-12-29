@@ -5550,3 +5550,10 @@ Isaac: "can you include both visible and hidden sources there? eLocal for exampl
 ## 2026-12-29 — Seasonal curve card: fixed numbers from the assumptions
 Per Isaac: "these should all just be FIXED numbers based on the assumptions. We can get in to the allocations on the media calendar table below."
 The Seasonal curve card (Plan) now reads only the levers × the curve: Marketing spend = spend share × the month's new-revenue goal (mkpCalc `fxSp`); New sales = goal ÷ Plan ACV; Leads = new sales ÷ Lead → Serviced; Lead → Serviced and Plan ACV are the levers; CAC rows divide by those sales. "Budget not placed yet" is off this card. Before, spend was what the Media calendar placed (typed channel dollars, so Jan $100K vs Feb $83K against a 3%/4% curve) and leads were each line's dollars ÷ its month's 2026 cost per lead (Jan read 9,271 leads / 1,438 sales). Channel allocation, cost per lead and what each line buys stay in the Media calendar. Actuals (QuickBooks spend, Pest AI leads, FieldRoutes sales) are unchanged.
+
+## 2026-12-29 — Marketing Dashboard: Lead funnel (leads → qualified → booked) by channel and market
+Per Isaac: "leads, then qualified leads, then booked leads by channel and by market". New card under the tiles, By channel | By market, a row opens into the other.
+- Leads = Pest AI opportunities in the period (mkpAllLeads), last-touch channel, the lead's market — the Dashboard's Leads.
+- Qualified = of those leads, the ones Plaibook counts qualified (its `qualified` fact), matched by phone within the lead's arrival month. Plaibook's own source names are first-touch and about half carry no office, so they are not used for the split. Server: plaibookCalls writes `qual[ym] = { at, p: [phones] }` for six months (phones only).
+- Booked = FieldRoutes new sales in the period (the Dashboard's New sales), last-touch channel and office.
+- Qualified % = qualified ÷ leads; Booked % = booked ÷ qualified. Months older than Plaibook's six read no qualified and the card says so.
