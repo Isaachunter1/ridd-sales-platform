@@ -988,7 +988,7 @@ function _healthQueueView(scored) {
           el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px', border: '1.5px solid var(--text)' } },
             stat('Tenure', Math.floor(c.oldest) + ' mo'),
             stat('Services', c.hasCount ? String(c.treatments || 0) : '—'),
-            stat('ACV', fmt.usd0(c.arr)))),
+            stat('Avg ARR / account', fmt.usd0(c.arr)))),
         isOpen ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
             _spanishToggleBtn(c.id, (c.subs || []).join(' ')),
             working ? actions(c) : null,
@@ -1509,7 +1509,7 @@ function reportingRenewals(srcRows, opts) {
           return el('div', { class: 'rounded-lg flex flex-col justify-center', style: { background: 'var(--card-2)', padding: '8px 10px', rowGap: '6px', border: '1.5px solid var(--text)' }, title: endTxt },
             stat(x.crm ? 'Renewed' : x.pastBy >= 0 ? 'Term ended' : 'Term ends', x.crm ? (x.since ? String(x.since).slice(0, 10) : '\u2014') : x.endMonth, endColor, !x.crm && x.pastBy >= 0 ? x.pastBy.toFixed(1) + ' mo ago' : null),
             stat('Tenure', tn == null ? '\u2014' : Math.floor(tn) + ' mo'),
-            stat('ACV', fmt.usd0(x.arv))); })()),
+            stat('Avg ARR / account', fmt.usd0(x.arv))); })()),
       open && !x.crm ? el('div', { class: 'flex flex-col gap-1.5 pt-1.5 border-t', style: { borderColor: 'var(--border)' }, onclick: (e) => e.stopPropagation() },
         _spanishToggleBtn(x.id, x.svc),
         // How did the call go? — the outcomes, full width. The stage menu and the "Log the call" button are gone (per

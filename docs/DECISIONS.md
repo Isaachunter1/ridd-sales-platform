@@ -5498,3 +5498,48 @@ Isaac: "mock up the insights tab into more digestible information and visuals." 
 
 ## 2026-12-28 — "Initial service only" moved to Step 0
 Isaac: "could the initial service only instead be like a step 0 option thats turned off and we can turn it on?" The header button is gone; Step 0 sits at the top of the Attrition Steps list with an OFF/ON chip (OFF by default). Same behaviour as before. While it is on, a "Step 0 · Initial service only ✕" tag shows on the header so it's visible with the steps collapsed.
+
+## 2026-12-28 — Admins see the Admin - Owner's views
+Isaac: "have admin views default to showing the exact same views i have as admin - owner." Saved page views (card order, hidden cards, opening date range) for the two full-admin roles, Admin and Admin (also sells), now read and save one set: the one under the owner's own role, falling back to Everyone's as before. A view saved earlier under the other admin role stays stored but is no longer read. The exceptions feed on Reporting, owner-only until now, shows for every full admin too. Permissions are unchanged (admins already pass every permission check); edit rights (view edit mode, ownership, owner-only overrides) stay with the owner.
+
+## 2026-12-28 — Annual review goals show in the rep's own Goals settings
+Isaac: "lets add those goals that get added there as the same goals reps can see and set in their settings … Sean Hernandez for example we just set goals for 2027 on his december 2026 annual performance review so i want those to show up for him." My Settings → Goals (and Settings → Goals for admins/partners) now lists the goals written in "Goals for next year" on the rep's annual review: the goal year picked reads the review of the year before (the December 2026 review → 2027 goals), and with this year picked, next year's goals show too once that review exists. Read-only there, with the done ticks as saved on the review: the review stays where goals are set and ticked off (reps can read their own reviews; only leads/admins can write them, per scorecard_meetings policies). The revenue goal and pacer are unchanged.
+
+## 2026-12-29 — RIDDMAS: days lock after their trailing week; admins apply locked RC to wallets
+Isaac: "can you give me an option to automatically apply the ridd coin earned? Im just going to pay out on the pending accounts cause a week has passed. Thats how it works is once a trailing week passes the competitions lock".
+- A RIDDMAS day (Inside Sales and Loyalty) locks `OFFICE_COMP_TRAIL_DAYS` (7) days after it happens (`riddmasDayLocked`). A day met on sold accounts that are still waiting on service becomes earned once it locks: its RC moves out of "+ pending" into RC earned and the check turns green (cell keeps `lockedPending: true`, tooltip says so).
+- Admins get an "Apply RC to wallets" button on each RIDDMAS table once any day has locked (`riddmasApplyRc`). It reads the RIDDCOIN ledger for rows whose reason starts with `RIDDMAS <year> · <Inside Sales|Loyalty>`, pays each rep their locked RC minus what is already there (`riddmasOwed`), shows the list in a confirm first, and writes one `riddcoin_grant` per rep with the locked day numbers in the reason. Clicking again never pays a day twice; days still inside their week are never applied.
+- Not automatic on page load on purpose: a ledger write should come from an admin's click, not from whoever opens the page.
+
+## 2026-12-29 — Send Reset Link works for the Creative Director; no more silent email drop
+Cam (Creative Director) could not send new reps a reset link: a user manager reads `profiles_roster`, which has no email or last login, so the Edit User box showed a blank email, Send Reset Link said "No email on file", and an email typed in was dropped on Save (the server never lets a user manager change a login email).
+- `admin-set-password` gets `mode: 'reset'` (code-owner path, for Isaac's review): `{ user_id }` → the server reads the login email from Supabase Auth and sends Supabase's own recovery email. Only a masked address (`b***@domain`) is returned. A user manager or Director cannot send one to an admin account. Nothing on the account changes.
+- Edit User, for a user manager: the Email box is a read-only note ("only shown to admins"), Last app login says "only an admin can see this" instead of a wrong "never", and Send Reset Link calls the server when the view has no email (also covers an admin looking at a profile whose email never copied).
+
+## 2026-12-29 — One set of metric definitions (first pass): METRIC_DEFS, attrition rules, Recurring ACV
+Agreed with Isaac item by item:
+- **New sale** = new subscriptions, add-ons in, one-time services in, renewals their own bucket. **Revenue** = today's contract value (Peak stays a labelled option). **Sale date** = FieldRoutes sold date everywhere.
+- **Recurring ACV** (renamed from ACV) = recurring new plans only. **Multi-Year %** = 18+ ÷ 12+ months, new sales, one-time / Sentricon / renewals out of both sides. **Close %** = Plaibook sold ÷ qualified.
+- **Attrition** (headline) = cancelled $ ÷ serviced $ on new sales, 3-day RORs and one-time out, every cancel reason counts, as of today. **Overall Attrition** = the same with RORs in. **Renewal Attrition** = renewals only. A plan cancelled because it renewed onto a new plan is not a cancel. **Book Attrition** = rolling 12 months.
+What changed in code:
+- `core/metric-defs.js` (new): the definitions, `metricDefTip(id)` for hover text, `openMetricDefinitions(ids)` panel.
+- `_attrRevParts(x, opts)`: renewal-replaced cancels kept; `kind` new (default) / renewal / all; `ror` for Overall (else the leaderboard's Count 3-Day RORs toggle, off by default); `isServiced` / `isActive` for the player card's As of. Every caller (leaderboard Attrition %, player card, landing cards, cancel reasons) now reads new sales only.
+- Player card Retention tab: its own attrition sums are gone; Attrition (no 3-day ROR), Overall Attrition and Renewal Attrition all come from `_attrRevParts`.
+- Annual review Indicators line: built from `indicatorSales()` with the player card's functions (was a separate count from the marketing month data with its own multi-year, ACV and count-based attrition).
+- Labels: player card, leaderboard and indicator metric list say Recurring ACV.
+Not done yet (next passes): cancel COUNTS still drop the admin's excluded cancel reasons; ACV on marketing, Overview and TV board means other things (new revenue ÷ bookings, Active ARR ÷ accounts) and needs its own name; Book Attrition surfaces not yet rewired.
+
+## 2026-12-29 — Definitions, second pass: Weighted ACV, cancel counts, RORs out, book attrition headline
+Isaac: sold-not-started "should never count towards attrition"; other ACVs "can just be Weighted ACV meaning it counts EVERYTHING include one time services"; book attrition headline swap "sure"; and "Same definitions everywhere in the app across rep types" (Sales Reps and Technicians included).
+- **Weighted ACV** (new def) = revenue ÷ every sale on the page, one-time in. Every "ACV" label in the app now says Recurring ACV or Weighted ACV by what its math is (checked site by site); per-sale columns say Contract value; Overview's Active ARR ÷ active accounts says **Avg ARR / account**; the Media Plan's assumption says Plan ACV.
+- **Cancels**: every reason counts. Never counted: sold-not-started, one-time, renewed onto a new plan, combined subscriptions. The admin's "not attrition" cancel reasons no longer remove rep cancels (Reporting's Attrition Steps keep their own toggles).
+- **3-day RORs** are out of attrition and cancel counts by default. The saved `_indicatorRepIncludeRor` (forced on by the old `_repFiltersV2` migration, no switch on screen since Sep 24) no longer decides; `_metricRorIn()` (session, off) does. Overall Attrition shows the number with RORs in.
+- **Retention / Overview**: Book attrition · 12 mo is the headline (first, larger); last year, YTD and projected follow.
+- Settings → Configurations → Definitions now opens with the agreed sales, rep and attrition definitions (METRIC_DEFS), the same text as the hover tips.
+
+## 2026-12-29 — Company attrition counts every reason; the Netlify derive worker is gone
+- Isaac ("make the changes you suggest"): company / office attrition (Retention, Insights, Cohort Waterfall, Overview, Market Watch, intel) now counts every cancel reason, the same as the rep numbers. `_reportingCancelCountsByReason` only honours the saved "doesn't count as attrition" reasons while the Attrition Steps step "Don't count these cancel reasons" is switched ON for the session (official = OFF). Renewal-linked / combined plans and one-time services still never count. Pay (`commission-engine.js`) reads its own list and is not touched.
+- Cam: indicator_sales got two sets of rows a few seconds apart every 5 minutes. Cause: two writers. Cloud Scheduler already runs the server job `indicators-derive` at 2-57/5, and the Netlify sync still kicked `derive-worker-background.js` after each run. MIGRATION.md's switch step was "delete the Netlify worker"; done. The sync's kick now gets a 404, which it catches and logs (it shows as `indicatorsError` in /api/sync-status until the frozen sync is ported).
+
+## 2026-12-29 — Retention keeps "Don't count these cancel reasons" ON by default (PE view)
+Isaac: PE groups take these steps into account ("lets do that"). On Retention (Attrition Steps, Insights, Cohort Waterfall) the step is ON by default again and can be switched off for the session. Every other page (rep numbers, Overview, Market Watch) counts every cancel reason. All other Attrition Steps (Take and Pay, renewals, merged plans, RORs, $0 pay, one service) are unchanged.

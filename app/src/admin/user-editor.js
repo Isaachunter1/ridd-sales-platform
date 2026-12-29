@@ -512,8 +512,9 @@ function openUserEditor(existing = null, prefill = null) {
       el('span', { style: { color: 'var(--accent)', fontWeight: '700' } }, '↔ Linked to FieldRoutes'),
       el('span', { class: 'text-muted-' }, 'Employee #' + modal.fr_id + (prefill ? ' · details pre-filled from the CRM' : ''))) : null,
     // Last app login lives here now (was a whole column on the Users table).
+    // A user manager reads the roster view, which has no login details: say so instead of a wrong "never".
     existing ? el('div', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } },
-      '🕐 Last app login: ' + (existing.last_login_at
+      '🕐 Last app login: ' + (!('last_login_at' in existing) ? 'only an admin can see this' : existing.last_login_at
         ? new Date(existing.last_login_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
         : 'never')) : null,
     (() => {
@@ -675,7 +676,12 @@ function openUserEditor(existing = null, prefill = null) {
       return wrapper;
     })(),
     mk('Full Name', inp('full_name', { required: true, value: existing?.full_name || prefill?.full_name || '' })),
-    mk('Email', inp('email', { type: 'email', required: true, value: existing?.email || prefill?.email || '' })),
+    // A user manager never sees or changes a login email (the server holds that rule). Their view of an existing user has
+    // no email at all, so the box said blank, was required, and what they typed was dropped on Save (per Cam, Dec 29
+    // 2026). For them it is a read-only note; Send Reset Link looks the address up on the server.
+    (existing && typeof userManagerOnly === 'function' && userManagerOnly())
+      ? mk('Email', el('div', { class: 'text-[12px] px-2.5 py-2 rounded-lg border', style: { borderColor: 'var(--border)', color: 'var(--text-muted)', background: 'var(--card-2)' } }, 'Login email is only shown to admins. Send Reset Link below emails it a set-your-password link.'))
+      : mk('Email', inp('email', { type: 'email', required: true, value: existing?.email || prefill?.email || '' })),
     mk('Phone', inp('phone', { type: 'tel', value: existing?.phone || prefill?.phone || '', placeholder: 'From FieldRoutes' })),
     // ── Role history (per Isaac, Oct 15) — for people who changed roles (Javier: Sales Rep → Technician →
     // Office Staff). Sales already file under the FieldRoutes login that sold them; this dates each role so
@@ -802,8 +808,15 @@ function openUserEditor(existing = null, prefill = null) {
     style: { borderColor: 'var(--border-2)', color: 'var(--text)' },
     onclick: async (e) => {
       const btn = e.currentTarget;
+      // No email in this view (a user manager's, or a profile whose email never copied over): the server looks the
+      // login up and sends the link itself.
       if (!existing.email) {
-        toast('No email on file for this user.', 'error');
+        if (!confirm('Email ' + (existing.full_name || 'this user') + ' a password-reset link?')) return;
+        if (DEMO) { toast('Demo mode — would email a password reset link', 'info'); return; }
+        btn.disabled = true; const original0 = btn.textContent; btn.textContent = 'Sending…';
+        try { const r = await callAdminSetPassword({ mode: 'reset', user_id: existing.id }); toast('Reset link sent to ' + (r.sent_to || 'their login email'), 'success'); }
+        catch (err) { toast(err.message || 'Could not send reset link', 'error'); }
+        finally { btn.disabled = false; btn.textContent = original0; }
         return;
       }
       if (!confirm('Email ' + existing.email + ' a password-reset link?')) return;

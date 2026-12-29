@@ -294,7 +294,7 @@ function dashOfficeStats(approved, isRenewal) {
     header,
     el('div', { class: 'overflow-x-auto px-1 pb-2' },
       el('table', { class: 'w-full' },
-        el('thead', {}, el('tr', {}, th('Office'), th('Sales'), th('New'), th('Renewals'), th('Revenue'), th('New Revenue'), th('Renewal Revenue'), th('ACV'), th('MY %'), th('Rec Mix'))),
+        el('thead', {}, el('tr', {}, th('Office'), th('Sales'), th('New'), th('Renewals'), th('Revenue'), th('New Revenue'), th('Renewal Revenue'), th('Weighted ACV'), th('MY %'), th('Rec Mix'))),
         el('tbody', {},
           ...(rows.length ? rows.map(r => line(r, false)) : [el('tr', {}, el('td', { class: 'px-2 py-2 text-[11px] text-muted-', colspan: 10 }, 'No sales in this window.'))]),
           rows.length ? line(tot, true) : null))));

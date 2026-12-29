@@ -351,7 +351,7 @@ function mkxProviderPulseCard(ym, DR, rangeLbl) {
     el('div', { class: 'scroll-x', style: { borderTop: '1px solid var(--border)' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse', minWidth: '1100px' } },
       el('thead', {}, el('tr', {}, th('Channel'), thR('Leads', 'Pest AI leads. Hover a number for Lead → Serviced (new sales ÷ all leads) and spend ÷ leads'), isRange ? null : thR('Projected spend', 'This channel’s budget for the month on the Media Plan'), thR('Actual spend', 'QuickBooks spend placed on this channel' + (isRange ? '' : '. Red = over the projected spend')),
         thR('New sales', 'Booked jobs: initial appointment scheduled or done, from FieldRoutes, by source (last touch)'),
-        thR('New revenue', 'Contract value of the new sales, from FieldRoutes'), thR('ACV', 'New revenue \u00f7 new sales'), thR('Close rate', 'Plaibook: sold \u00f7 qualified leads for the channel, on Plaibook\u2019s own source and sale attribution'),
+        thR('New revenue', 'Contract value of the new sales, from FieldRoutes'), thR('Weighted ACV', 'New revenue \u00f7 new sales, one-time services included'), thR('Close rate', 'Plaibook: sold \u00f7 qualified leads for the channel, on Plaibook\u2019s own source and sale attribution'),
         thR('ROAS', 'New revenue \u00f7 spend. Green = at or above the Media Plan\u2019s ' + _tgt.toFixed(2) + 'x target, amber = within 20% of it, red = below'),
         thR('Cost per job', 'Marketing spend ÷ new sales'), thR('Marketing CAC %', 'Marketing spend ÷ new revenue'))),
       el('tbody', {}, ...rows.flatMap(r => [line(r.k, r.c, r.budget, r, false), ...agLines(r)]), line('RIDD · these channels', T, isRange ? null : T.budget || null, null, true)))));

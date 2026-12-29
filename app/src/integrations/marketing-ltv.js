@@ -287,7 +287,7 @@ function mklLtvPop(D, ym, cap) {
     return { o, Mo, cacO, ratio: Mo && Mo.ltv && cacO ? Mo.ltv / cacO : null, c };
   }).filter(r => r.Mo || r.c.s || r.c.spend).sort((a, b) => (b.ratio == null ? -1 : b.ratio) - (a.ratio == null ? -1 : a.ratio));
   const officeTable = offRows.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-    el('thead', {}, el('tr', {}, th('Office'), th('New cust · 12 mo', true), th('ACV', true), th('Retained 12 mo', true), th('LTV 12', true), th('LTV 24', true), th('LTV ' + H, true), th('CAC · ' + _mklLblS(ym), true), th('LTV / CAC', true), th('Payback', true))),
+    el('thead', {}, el('tr', {}, th('Office'), th('New cust · 12 mo', true), th('Weighted ACV', true), th('Retained 12 mo', true), th('LTV 12', true), th('LTV 24', true), th('LTV ' + H, true), th('CAC · ' + _mklLblS(ym), true), th('LTV / CAC', true), th('Payback', true))),
     el('tbody', {}, ...offRows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } },
       td(r.o, false, { fontWeight: '700' }), td(r.Mo ? fmt.int(r.Mo.n) : '—', true), td(r.Mo ? usd(r.Mo.acv) : '—', true), td(r.Mo ? pct(r.Mo.ret12) : '—', true),
       td(r.Mo ? tilde(r.Mo, 12) + usd(r.Mo.ltv12) : '—', true), td(r.Mo ? tilde(r.Mo, 24) + usd(r.Mo.ltv24) : '—', true), td(r.Mo ? tilde(r.Mo, H) + usd(r.Mo.ltv) : '—', true, { fontWeight: '700' }),
@@ -305,7 +305,7 @@ function mklLtvPop(D, ym, cap) {
     for (const q of Object.keys(byQ).sort().reverse().slice(0, 12)) { const b = byQ[q]; qRows.push([q, b.n, b.n ? b.cv / b.n : null, b.aliveNow / (b.n || 1), per(b, 6), per(b, 12), ret(b, 12), per(b, 24), ret(b, 24), per(b, 36), ret(b, 36)]); }
   }
   const cohortTable = qRows.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-    el('thead', {}, el('tr', {}, th('Start quarter'), th('Customers', true), th('ACV', true), th('Active now', true), th('$ / cust · 6 mo', true), th('12 mo', true), th('Retained 12', true), th('24 mo', true), th('Retained 24', true), th('36 mo', true), th('Retained 36', true))),
+    el('thead', {}, el('tr', {}, th('Start quarter'), th('Customers', true), th('Weighted ACV', true), th('Active now', true), th('$ / cust · 6 mo', true), th('12 mo', true), th('Retained 12', true), th('24 mo', true), th('Retained 24', true), th('36 mo', true), th('Retained 36', true))),
     el('tbody', {}, ...qRows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(r[0], false, { fontWeight: '700' }), td(fmt.int(r[1]), true), td(usd(r[2]), true), td(pct(r[3]), true), td(usd(r[4]), true), td(usd(r[5]), true), td(pct(r[6]), true), td(usd(r[7]), true), td(pct(r[8]), true), td(usd(r[9]), true), td(pct(r[10]), true)))))) : empty('No cohorts.');
 
   // By FieldRoutes source — directional until GoHighLevel attribution is clean (per Isaac, Nov 18).
@@ -313,7 +313,7 @@ function mklLtvPop(D, ym, cap) {
   const srcRows = Object.keys(L.groups).filter(id => id.indexOf('source:') === 0).map(id => { const Ms = ltvModel(id, { horizon: H, margin: MG }); const ch = chanOf(id.slice(7)); const cell = ch ? D.ch[ch] : null; const cacS = cell && cell.s && cell.spend ? cell.spend / cell.s : null; return { src: id.slice(7), Ms, ch, cacS, ratio: Ms && Ms.ltv && cacS ? Ms.ltv / cacS : null }; })
     .filter(r => r.Ms && r.Ms.nAll >= 200).sort((a, b) => (b.Ms.n || 0) - (a.Ms.n || 0));
   const sourceTable = srcRows.length ? el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-    el('thead', {}, el('tr', {}, th('FieldRoutes source'), th('New cust · 12 mo', true), th('ACV', true), th('Retained 12', true), th('LTV ' + H, true), th('Channel'), th('Mkt CAC · ' + _mklLblS(ym), true), th('LTV / CAC', true))),
+    el('thead', {}, el('tr', {}, th('FieldRoutes source'), th('New cust · 12 mo', true), th('Weighted ACV', true), th('Retained 12', true), th('LTV ' + H, true), th('Channel'), th('Mkt CAC · ' + _mklLblS(ym), true), th('LTV / CAC', true))),
     el('tbody', {}, ...srcRows.map(r => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(r.src, false, { fontWeight: '700' }), td(fmt.int(r.Ms.n), true), td(usd(r.Ms.acv), true), td(pct(r.Ms.ret12), true), td(tilde(r.Ms, H) + usd(r.Ms.ltv), true, { fontWeight: '700' }), td(r.ch || '—', false, r.ch ? {} : muted), td(usd(r.cacS), true), td(x(r.ratio), true, Object.assign({ fontWeight: '800' }, mklLtvCell(r.ratio)))))))) : empty('No source cohorts with 200+ customers.');
 
   const method = el('div', { class: 'px-5 py-3 text-[11px] leading-relaxed border-t', style: Object.assign({ borderColor: 'var(--border)' }, muted) },
