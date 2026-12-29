@@ -57,7 +57,7 @@ function reportingRepPerformance() {
               el('th', { class: 'text-right px-3 py-2 font-semibold' }, 'Subs Active'),
               el('th', { class: 'text-right px-3 py-2 font-semibold' }, 'Rev Serviced'),
               el('th', { class: 'text-right px-3 py-2 font-semibold' }, 'Rev Active'),
-              el('th', { class: 'text-right px-3 py-2 font-semibold' }, 'ACV'),
+              el('th', { class: 'text-right px-3 py-2 font-semibold' }, 'Weighted ACV'),
             ),
           ),
           el('tbody', {},

@@ -1055,7 +1055,7 @@ function officeCompBoard(k, dept, year, now) {
     const rows = per.map(x => { const rc = x.w.reduce((t, w) => t + (w.rc || 0), 0); return named(x.p, { cells: x.w, total: rc.toLocaleString('en-US'), totalSub: '', sort: rc * 1e9 + x.w.reduce((t, w) => t + w.v, 0) }); }).sort(byTotal);
     return { loaded: true, cols: weeks.map((_, i) => 'Week ' + (i + 1)), rows, totalLabel: 'RC won' }; }
   if (k === 'lasriddas') { const cols = [], make = [];
-    weeks.forEach(([a, b], i) => { for (const [h, fn] of [['ACV', (xs) => { const s = xs.filter(r => isNew(r) && !r.ots && !r.addon); return { v: s.length ? sum(s) / s.length : 0, need: 850, f: usd }; }],
+    weeks.forEach(([a, b], i) => { for (const [h, fn] of [['Recurring ACV', (xs) => { const s = xs.filter(r => isNew(r) && !r.ots && !r.addon); return { v: s.length ? sum(s) / s.length : 0, need: 850, f: usd }; }],
         ['New rev', (xs) => ({ v: sum(xs.filter(isNew)), need: 25000, f: usd })], ['Outbound', (xs) => ({ v: xs.filter(r => /renewal\s*-\s*outbound/i.test(r.src)).length, need: 10, f: String })],
         ['Sent. + Pest', (xs) => { const a2 = new Set(xs.filter(r => /sentricon/i.test(r.svc)).map(r => r.cust)), b2 = new Set(xs.filter(r => /pest/i.test(r.svc)).map(r => r.cust)); return { v: [...a2].filter(x => x && b2.has(x)).length, need: 3, f: String }; }]]) {
       cols.push('Wk ' + (i + 1) + ' · ' + h); make.push((rep) => { const all = of(rep, a, b), m = fn(all), mS = fn(all.filter(r => r.serviced)); return { v: m.v, t: m.f(m.v), tone: mS.v > m.need ? 'good' : m.v > m.need ? 'wait' : '', hit: mS.v > m.need }; }); } });

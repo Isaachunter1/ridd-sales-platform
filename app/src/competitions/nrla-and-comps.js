@@ -1438,7 +1438,7 @@ function nrlaBoard(rawSales, opts) {
         [{ t: 'Seed', title: 'Seed after the seeding rounds' }, 'Team', 'W–L', { t: 'PRA', align: 'r', title: 'Per-Rep Average on QUALIFYING revenue: (Passed + Pending) ÷ reps competing. Failed Rev never counts toward the comp.' },
           { t: 'Revenue sold', title: 'Everything sold in this scope (Contract Value, all audit statuses) — Pending/Serviced accounts only; Sold-Not-Started is excluded.' + (RO ? '' : ' Click for every contributing account (all teams).'), onclick: open(null, 'total') },
           { t: 'Passed', align: 'r', title: 'Passed Audit or No Audit' + (RO ? '' : ' — click for the accounts (all teams)'), onclick: open(null, 'passed') },
-          { t: 'ACV', align: 'r', title: 'Average Contract Value: Total Rev Sold ÷ accounts sold' }, { t: 'Accts', align: 'r', title: 'Accounts sold in this scope (Pending/Serviced only)' }],
+          { t: 'Weighted ACV', align: 'r', title: 'Weighted ACV: total revenue sold ÷ accounts sold, one-time services included' }, { t: 'Accts', align: 'r', title: 'Accounts sold in this scope (Pending/Serviced only)' }],
         [...R.standings.map((s, i) => { const st = statsFor(s.team), reps = R.repsCompeting[s.team] || 0;
           return { cells: [cbRank(i + 1, i < 3 && playedAny), teamName(s), cbNum(s.w + '–' + s.l + (s.t ? ' · ' + s.t + 'T' : ''), { left: true, bold: true }), cbNum(pra(st, reps), { bold: true }), revCell(st, s.team),
             cbNum(money(st.passed), { onclick: open(s.team, 'passed'), title: RO ? '' : 'See the accounts behind this number' }), cbNum(st.n > 0 ? money(st.total / st.n) : '—'), cbNum(String(st.n))] }; }),
@@ -1505,7 +1505,7 @@ function nrlaBoard(rawSales, opts) {
       cbEyebrow((teamFilter === 'all' ? 'Rep leaderboard · top 10' : 'Rep leaderboard · ' + nameOf(teamFilter) + ' · all ' + top.length + ' reps') + (scope === 'season' ? '' : ' · ' + roundLabel(R.rounds[Number(scope)]).split(' · ')[0]), cbCtl(teamSel), cbCtl(scopeSel)),
       top.length ? cbTable('40px minmax(140px, 1.4fr) 92px minmax(200px, 1.8fr) 96px 78px 56px',
         ['#', 'Rep', { t: 'PRA', align: 'r', title: 'Qualifying revenue (Passed + Pending — failed never counts)' + (scope === 'season' ? ' averaged per round played' : ' for this round') }, { t: 'Revenue sold', title: 'The rep\'s own sold revenue in this scope · Pending/Serviced only' },
-          { t: 'Passed', align: 'r' }, { t: 'ACV', align: 'r', title: 'Average Contract Value: total ÷ accounts sold' }, { t: 'Accts', align: 'r' }],
+          { t: 'Passed', align: 'r' }, { t: 'Weighted ACV', align: 'r', title: 'Weighted ACV: total revenue ÷ accounts sold, one-time services included' }, { t: 'Accts', align: 'r' }],
         [...top.map((r, i) => ({ onclick: RO ? null : () => openNrlaTeamRepsModal(r.team, R, nameOf), title: RO ? '' : 'See all of ' + nameOf(r.team) + '\'s reps',
           cells: [cbRank(i + 1, i < 3), cbName(r.name, nameOf(r.team)), cbNum(money(qual(r) / roundsStarted), { bold: true }),
             el('div', {}, cbAuditBar(r.passed, r.pending, r.failed, { scale: lead > 0 ? (r.total || 0) / lead : 0 }), cbSub(money(r.total) + ' sold' + (r.pending > 0 ? ' · ' + money(r.pending) + ' pending' : '') + (r.failed > 0 ? ' · ' + money(r.failed) + ' failed' : ''))),
@@ -3835,7 +3835,7 @@ function islSection(raw, cfg, isAdmin, backBtn) {
           el('div', { style: { height: '6px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, (Number(st.passed) || 0) / maxPassed * 100)) + '%', height: '100%', background: YEL } })),
           extra ? el('div', { style: { fontSize: '11px', lineHeight: '1.3', color: 'var(--text-muted)' } }, extra) : null,
           el('div', { class: 'tabular-nums', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px', fontSize: '12px' } },
-            stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay'),
+            stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'W. ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay'),
             el('span', { style: { marginLeft: 'auto' } }, tag)),
           lockBtn));
       return el('div', { 'data-isl-row': nm, 'data-isl-kind': kind, class: 'cursor-pointer hover:brightness-95 transition', title: 'Click for ' + disp(nm) + '’s accounts: counted, failed and left out',
@@ -3846,7 +3846,7 @@ function islSection(raw, cfg, isAdmin, backBtn) {
         el('span', { class: 'font-display tabular-nums', style: { flex: '0 0 112px', fontSize: '28px', lineHeight: '1' } }, fmt.usd0(st.passed || 0)),
         el('div', { style: { flex: '1 1 60px', minWidth: '40px', height: '8px', borderRadius: '999px', background: 'var(--card-2)', overflow: 'hidden' } }, el('div', { style: { width: Math.max(0, Math.min(100, (Number(st.passed) || 0) / maxPassed * 100)) + '%', height: '100%', background: YEL } })),
         el('div', { class: 'tabular-nums', style: { flex: '0 0 220px', display: 'flex', gap: '14px', fontSize: '12px' } },
-          stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay')),
+          stat((st.my > 0 || st.passed > 0) ? (st.my * 100).toFixed(0) + '%' : '—', 'MY'), stat(st.acv > 0 ? fmt.usd0(st.acv) : '—', 'W. ACV'), stat(st.ap != null ? (st.ap * 100).toFixed(0) + '%' : '—', 'autopay')),
         el('div', { style: { flex: '0 0 190px', textAlign: 'right', paddingRight: '12px' } }, tag, lockBtn)); };
     wrap.append(el('div', { 'data-isl-div': String(di), class: 'cb', style: { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'stretch' } },
       el('div', { style: { flex: _islPhone ? '1 1 100%' : '0 0 150px', borderRadius: 'var(--r-ctl)', background: di === 0 ? BLUE : YEL, color: di === 0 ? '#FFFFFF' : INK, padding: '12px', display: 'flex', flexDirection: _islPhone ? 'row' : 'column', alignItems: _islPhone ? 'center' : 'stretch', justifyContent: 'space-between', gap: '10px' } },
@@ -4659,7 +4659,7 @@ async function exportSpringCleaningXlsx(sales, branchList, winLabel) {
   st.push(['Note', 'Standings include passed-audit + pending (assumed passing). Excluded = Failed Audit + Last Resort (<$' + lastResortMin() + ').']);
   st.push(['Pulled', new Date().toLocaleString()]);
   st.push([]);
-  st.push(['Office', 'Reps', 'Accounts', 'Revenue', 'Avg Pest Init', 'PRA', 'ACV', '24+ Mo %', 'Autopay %', 'Audit %', 'Total Pts', 'Place', 'Bugs']);
+  st.push(['Office', 'Reps', 'Accounts', 'Revenue', 'Avg Pest Init', 'PRA', 'Weighted ACV', '24+ Mo %', 'Autopay %', 'Audit %', 'Total Pts', 'Place', 'Bugs']);
   sc.ranked.forEach(m => st.push([
     m.office, m.reps, m.n, Math.round(m.revenue), +m.avgPestInitial.toFixed(2), Math.round(m.pra),
     +m.acv.toFixed(2), +(m.pct24 * 100).toFixed(1), +(m.autopayPct * 100).toFixed(1), +(m.auditPct * 100).toFixed(1), m.totalPoints, m.place, m.bugs,
@@ -4952,7 +4952,7 @@ function springStandingsCard() {
         el('span', { style: { color: '#323230' } }, '● black — not earned yet')));
 
     // ── Round tables ──
-    const CAT_COLS = [['avgPestInitial', 'Avg Pest Init'], ['pra', 'PRA'], ['acv', 'ACV'], ['pct24', '24M %'], ['autopayPct', 'Apay %'], ['auditPct', 'Audit %'], ['revenue', 'Passed Rev']];
+    const CAT_COLS = [['avgPestInitial', 'Avg Pest Init'], ['pra', 'PRA'], ['acv', 'Weighted ACV'], ['pct24', '24M %'], ['autopayPct', 'Apay %'], ['auditPct', 'Audit %'], ['revenue', 'Passed Rev']];
     // Formatters for the actual metric values (shown alongside each rank).
     const _usd  = (v) => '$' + Math.round(Number(v) || 0).toLocaleString();
     const _usd2 = (v) => '$' + (Number(v) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -5289,7 +5289,7 @@ function openSpringCleaningHelpModal() {
           metric('Passed Rev', 'The SCORED revenue — counting revenue toward the comp (passed audit + no audit + pending). A separate "Total Rev" column shows everything sold except Sold-Not-Started (incl. Last Resort + Failed) so it reconciles to FieldRoutes, but Total isn\'t scored.'),
           metric('Avg Pest Init', 'Average initial price, excluding Sentricon / German Roach / Interior Flea services.'),
           metric('PRA', 'Per Rep Average = Revenue ÷ number of reps who sold that round. Last Resort sales leave no footprint here — they add no revenue and don\'t count a rep into the denominator.'),
-          metric('ACV', 'Average Contract Value per account.'),
+          metric('Weighted ACV', 'Total revenue ÷ accounts, one-time services included.'),
           metric('24+ Mo %', 'Share of accounts on a 24-month-or-longer agreement. One-time services are excluded from the denominator; everything else counts.'),
           metric('Autopay %', 'Share of accounts with a payment method on file.'),
           metric('Audit %', 'Passed + No Audit + pending ÷ ALL accounts (incl. failed audit & Last Resort). Scored like every other category — and it doubles as the points tiebreaker.')),
@@ -5461,7 +5461,7 @@ function indicatorSpringCleaningBoard(sales, branchList, winLabel) {
   const catDefs = [
     { key: 'avgPestInitial', label: 'Avg Pest Init', fmt: usd2 },
     { key: 'pra',            label: 'PRA',           fmt: usd },
-    { key: 'acv',            label: 'ACV',           fmt: usd },
+    { key: 'acv',            label: 'Weighted ACV',  fmt: usd },
     { key: 'pct24',          label: '24+ Mo %',      fmt: pct },
     { key: 'autopayPct',     label: 'Autopay %',     fmt: pct },
     { key: 'auditPct',       label: 'Audit %',       fmt: pct },
@@ -5593,7 +5593,7 @@ function indicatorTopGunBoard(sales, proSet) {
     reps.length ? cbPodium(reps.slice(0, 3).filter(r => r.passedRev > 0).map((r, i) => ({ rank: i + 1, name: r.rep, sub: PRIZES[i] + ' · ' + r.subs + ' subs', big: usd(r.passedRev), label: 'passed rev' }))) : null,
     reps.length ? cbTable('40px minmax(140px, 1.3fr) 104px minmax(190px, 1.9fr) 70px 78px 56px 104px',
         ['#', 'Rep', { t: 'Passed rev', align: 'r', title: 'Passed Audit + No Audit revenue — reps are ranked on this' }, { t: 'Revenue sold', title: 'Passed + Pending + Failed (all revenue). Failed = Failed Audit + Last Resort; Pending = awaiting audit.' },
-          { t: 'Audit %', align: 'r', title: 'Passed + No-Audit + Pending ÷ all accounts (incl. failed audit & last resort)' }, { t: 'ACV', align: 'r', title: 'Avg contract value across all accounts' }, { t: 'Subs', align: 'r', title: 'All subscriptions sold (every account, all audit statuses)' }, { t: 'RIDDCOIN', align: 'r' }],
+          { t: 'Audit %', align: 'r', title: 'Passed + No-Audit + Pending ÷ all accounts (incl. failed audit & last resort)' }, { t: 'Weighted ACV', align: 'r', title: 'Weighted ACV: total revenue ÷ every account, one-time services included' }, { t: 'Subs', align: 'r', title: 'All subscriptions sold (every account, all audit statuses)' }, { t: 'RIDDCOIN', align: 'r' }],
         reps.map((r, i) => ({ cells: [cbRank(i + 1, i < 3), cbName(r.rep), cbNum(usd(r.passedRev), { bold: true }),
           el('div', {}, cbAuditBar(r.passedRev, r.pendingRev, r.failedRev, { scale: lead > 0 ? (r.total || 0) / lead : 0 }), cbSub(usd(r.total) + ' sold' + (r.pendingRev > 0 ? ' · ' + usd(r.pendingRev) + ' pending' : '') + (r.failedRev > 0 ? ' · ' + usd(r.failedRev) + ' failed' : ''))),
           cbNum((r.auditPct * 100).toFixed(1) + '%'), cbNum(usd(r.acv)), cbNum(r.subs.toLocaleString()), cbNum(i < 3 ? PRIZES[i] : '—', { bold: i < 3, color: i < 3 ? 'var(--cbc)' : 'var(--text-muted)' })] })), 840)
@@ -5630,7 +5630,7 @@ async function exportTopGunXlsx(sales, proSet) {
     const reps = classes[d.key] || [];
     st.push([]);
     st.push([d.name.toUpperCase()]);
-    st.push(['#', 'Rep', 'Subs', 'ACV', 'Total Rev', 'Failed Rev', 'Pending Rev', 'Passed Rev', 'RIDDCOIN']);
+    st.push(['#', 'Rep', 'Subs', 'Weighted ACV', 'Total Rev', 'Failed Rev', 'Pending Rev', 'Passed Rev', 'RIDDCOIN']);
     reps.forEach((r, i) => st.push([i + 1, r.rep, r.subs, Math.round(r.acv), Math.round(r.total), Math.round(r.failedRev), Math.round(r.pendingRev), Math.round(r.passedRev), i < 3 ? PRIZES[i] : '']));
   });
 

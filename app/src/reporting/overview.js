@@ -1036,7 +1036,7 @@ function reportingOverview() {
     const RL = scope.dateLabel || 'All time', ttmTip = ' ' + RL + ' (the months it touches).';
     const COLS_U = [
       { k: 'accts', t: 'Active accounts', f: int0, up: true, tip: 'Serviced, active recurring subscriptions today: the rows behind Active ARR' },
-      { k: 'acv', t: 'ACV', f: usd, up: true, tip: 'Active ARR \u00f7 active accounts' },
+      { k: 'acv', t: 'Avg ARR / account', f: usd, up: true, tip: 'Active ARR \u00f7 active accounts' },
       { k: 'newSubs', t: 'New accounts \u00b7 12 mo', f: int0, up: true, tip: 'Recurring subscriptions sold (renewals of existing customers not included).' + ttmTip },
       { k: 'renewals', t: 'Renewals \u00b7 12 mo', f: int0, up: true, tip: 'Existing customers re-signed onto a new plan: not new accounts.' + ttmTip },
       { k: 'expArr', t: 'Renewal ARR \u0394 \u00b7 12 mo', f: sgn, up: true, tip: 'New plan ARR minus the ARR of the plan it replaced.' + ttmTip },
@@ -1052,7 +1052,7 @@ function reportingOverview() {
     const COLS = [
       { k: 'arr', t: 'Active ARR', f: usd, up: true }, { k: 'share', t: 'Share', f: pc, up: null }, { k: 'cust', t: 'Customers', f: (v) => v == null ? '—' : fmt.int(v), up: true },
       { k: 'add', t: 'New ARR · 12 mo', f: usd, up: true, tip: 'Recurring ARR first serviced in the range (renewals out) \u00b7 ' + RL },
-      { k: 'churn', t: 'Attrition \u00b7 12 mo', f: pc, up: false, tip: (scope.datePreset === 'last_12_months' ? 'The Retention tab\u2019s Trailing 12 months for that office: counted cancels in the last 365 days \u00f7 subscriptions on the books a year ago' : 'Counted cancels in the range among the recurring subscriptions on the books when it began \u00f7 those subscriptions (offices with 50+)') + ' \u00b7 ' + RL },
+      { k: 'churn', t: 'Book attrition \u00b7 12 mo', f: pc, up: false, tip: (scope.datePreset === 'last_12_months' ? 'The Retention tab\u2019s Trailing 12 months for that office: counted cancels in the last 365 days \u00f7 subscriptions on the books a year ago' : 'Counted cancels in the range among the recurring subscriptions on the books when it began \u00f7 those subscriptions (offices with 50+)') + ' \u00b7 ' + RL },
       { k: 'net', t: 'Net · 12 mo', f: (v) => v == null ? '—' : (v < 0 ? '−' : '+') + fmt.usd0(Math.abs(v)), up: true, tip: 'New ARR minus every counted cancel in the range \u00b7 ' + RL },
       { k: 'growth', t: 'Book growth', f: pc, up: true, tip: 'Net ÷ the book 12 months ago' },
       { k: 'office', t: 'Office sales \u00b7 YTD', f: (v) => fmt.int(v || 0), up: true, tip: 'New sales this year sold by Office Staff (initial pending or serviced, renewals out)' },
@@ -1100,7 +1100,7 @@ function reportingOverview() {
     let vSel = state._brView2 || (() => { try { return localStorage.getItem(_vKey) || ''; } catch (e) { return ''; } })();
     if (!VIEWS.some(v => v[0] === vSel)) vSel = 'book';
     const V = VIEWS.find(v => v[0] === vSel);
-    const LBL = { office: 'Office sales', tech: 'Tech sales', d2d: 'D2D sales', arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'ACV', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
+    const LBL = { office: 'Office sales', tech: 'Tech sales', d2d: 'D2D sales', arr: 'Active ARR', share: 'Share of ARR', cust: 'Customers', accts: 'Active accounts', acv: 'Avg ARR / account', add: 'New ARR', churn: 'Attrition', net: 'Net ARR', growth: 'Book growth',
       newSubs: 'New accounts', renewals: 'Renewals', expArr: 'Renewal ARR \u0394', lostArr: 'Churned ARR' };
     const VC = COLS.filter(c => V[2].includes(c.k)).map(c => Object.assign({}, c, { t: LBL[c.k] || c.t }));
     const _arrMax = Math.max(1, ...rows.map(r => Number(r.arr) || 0));
@@ -1115,7 +1115,7 @@ function reportingOverview() {
     const _salesT = (TOT.office || 0) + (TOT.tech || 0) + (TOT.d2d || 0);
     const tiles = el('div', { 'data-br-tiles': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '12px' } },
       tile('Active ARR', _m(TOT.arr), TOT.cust != null ? fmt.int(TOT.cust) + ' customers' : ''),
-      tile('ACV', usd(TOT.acv), 'active book'),
+      tile('Avg ARR / account', usd(TOT.acv), 'active book'),
       tile('New ARR \u00b7 ' + RL, _m(TOT.add), 'first serviced'),
       tile('Net ARR \u00b7 ' + RL, TOT.net == null ? '\u2014' : (TOT.net < 0 ? '\u2212' : '+') + _m(Math.abs(TOT.net)).replace('\u2212', ''), 'book growth ' + pc(TOT.growth), TOT.net == null ? undefined : TOT.net < 0 ? '#DC2626' : '#5F6C5B'),
       _canQb ? tile('CAC \u00b7 LTV \u00f7 CAC', usd(TOT.cac), TOT.ltvCac != null && isFinite(TOT.ltvCac) ? TOT.ltvCac.toFixed(2) + 'x \u00b7 ' + RL : RL)

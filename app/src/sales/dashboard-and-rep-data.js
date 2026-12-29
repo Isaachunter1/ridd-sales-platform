@@ -1842,7 +1842,7 @@ function computeCoachFlags() {
         };
         ratioRule('myPct',      'Multi-Year %',          recent.myPct,      prior.myPct);
         ratioRule('autoPayPct', 'Auto Pay %',    recent.autoPayPct, prior.autoPayPct);
-        dollarRule('acv',       'ACV',           recent.acv,        prior.acv);
+        dollarRule('acv',       'Weighted ACV',           recent.acv,        prior.acv);
         dollarRule('avgInit',   'Avg Init',      recent.avgInitial, prior.avgInitial);
         dollarRule('avgPest',   'Avg Pest Init', recent.avgPest,    prior.avgPest);
       }
@@ -2334,6 +2334,11 @@ function _isReportableCancel(s) {
 // every rep player card opened from it. Sold-Not-Started and Combined-
 // subscription rows stay excluded either way — those are never attrition.
 // Persisted with the rest of the indicator settings (per browser).
+// 3-day RORs are OUT of attrition and cancel counts by default (per Isaac, Dec 29 2026: "Out by default, toggle in").
+// The old saved leaderboard setting (_indicatorRepIncludeRor) was switched ON for everyone by the _repFiltersV2
+// migration and has had no switch on screen since Sep 24, so it no longer decides. Overall Attrition shows the number
+// with RORs in, next to the headline. state._metricRorIn (this session only, off) is the one switch.
+function _metricRorIn() { return !!(typeof state !== 'undefined' && state && state._metricRorIn); }
 function _repCancelExcluded(s) {
   // Three cancel kinds are governed by the leaderboard's "Cancel filters"
   // dropdown — each toggle OVERRIDES any "not attrition" config marking for
@@ -2343,12 +2348,16 @@ function _repCancelExcluded(s) {
   //   · Renewals          (the 4 "Renewal - …" closes onto a new subscription)
   // Sold-Not-Started and Combined-subscription rows are NEVER attrition and
   // stay excluded regardless.
-  if (_is3DayROR(s)) return !state._indicatorRepIncludeRor;
+  if (_is3DayROR(s)) return !_metricRorIn();
   // One-time services NEVER count as cancels, for anyone (per Isaac, Oct 18): we close them on purpose once the job
   // is done. (The old leaderboard toggle — defaulted ON by the _repFiltersV2 migration — no longer applies.)
   if (_isOneTimeCancel(s)) return true;
-  if (_isRenewalCancel(s)) return !state._indicatorRepIncludeRenewals;
-  if (_isSoldNotStarted(s) || _isCombinedSub(s) || _indConfigCancelExcluded(s)) return true;
+  // A plan cancelled because it renewed onto a new plan is never a cancel (per Isaac, Dec 29 2026: "the plan is still
+  // active"), and sold-not-started accounts never are ("should never count towards attrition"). Every other reason
+  // counts (Dec 29: "attritition is attrition no matter the reason"), so the admin's "not attrition" cancel reasons no
+  // longer remove rep cancels. METRIC_DEFS cancels. (Reporting's Attrition Steps keep their own step toggles.)
+  if (_isRenewalCancel(s)) return true;
+  if (_isSoldNotStarted(s) || _isCombinedSub(s)) return true;
   return false;
 }
 // ── Attrition by REVENUE (per Isaac, Sep 2026) — the ONE definition the
@@ -2387,7 +2396,7 @@ function attrFreezeDate(sold, today) {
 //     for reps anywhere because the plan is still active"): FieldRoutes' cancel reason reads Renewal
 //   · new sales and renewals are separate numbers: opts.kind 'new' (default) | 'renewal' | 'all'
 //   · 3-day RORs are out unless opts.ror (Overall Attrition); with no opts.ror the leaderboard's Count 3-Day RORs
-//     toggle decides, off by default
+//     session switch (_metricRorIn) decides, off by default
 //   · opts.isServiced / opts.isActive let a caller replay to an as-of date (the player card's As of)
 function _attrRevParts(x, opts) {
   const o = opts || {}, Z = { serv: 0, cxl: 0 };
@@ -2395,7 +2404,7 @@ function _attrRevParts(x, opts) {
   if (_attrRevIsOTS(x)) return Z;
   const kind = o.kind || 'new';
   if (kind !== 'all') { const ren = typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(x); if ((kind === 'renewal') !== !!ren) return Z; }
-  const withRor = o.ror != null ? !!o.ror : !!(typeof state !== 'undefined' && state && state._indicatorRepIncludeRor);
+  const withRor = o.ror != null ? !!o.ror : (typeof _metricRorIn === 'function' && _metricRorIn());
   if (!withRor && _is3DayROR(x) && !_isSoldNotStarted(x)) return Z;
   const cv = Number(x.contractValue) || 0;
   const renewedAway = /\brenew/i.test(String(x.cancelReason || ''));
@@ -4362,7 +4371,7 @@ function openIndicatorRepCard(rep, allReps = []) {
               el('th', { class: 'text-left px-2 py-2' }, 'Rep'),
               el('th', { class: 'text-right px-2 py-2' }, 'Revenue'),
               el('th', { class: 'text-right px-2 py-2' }, 'Sales'),
-              el('th', { class: 'text-right px-2 py-2' }, 'ACV'),
+              el('th', { class: 'text-right px-2 py-2' }, 'Recurring ACV'),
               el('th', { class: 'text-right px-2 py-2', title: 'Multi-year (≥18mo) / (12mo + multi-year)' }, 'Multi-Year %'),
               el('th', { class: 'text-right px-2 py-2', title: 'Avg initial price excluding Sentricon / German Roach / Interior Flea' }, 'Avg Pest Init'),
               el('th', { class: 'text-right px-2 py-2', title: 'Avg initial price across all sales' }, 'Avg Init'),
@@ -5483,7 +5492,7 @@ function openRepProfileModal(repId) {
       ...([
         ['Sales', fmt.int(leaderRow?.count || 0)],
         ['Revenue', fmt.usd0(leaderRow?.revenue || 0)],
-        ['ACV', fmt.usd0(leaderRow?.acv || 0)],
+        ['Recurring ACV', fmt.usd0(leaderRow?.acv || 0)],
         ['MY %', fmt.pct(leaderRow?.my_pct || 0)],
         ['Rec Mix', fmt.pct(leaderRow?.rec_mix_pct || 0)],
       ].map(([label, value]) => el('div', { class: 'card-2 rounded-xl p-3 text-center border border-' },
@@ -5674,7 +5683,7 @@ function todaysSalesPanel(windowSales, range) {
             el('th', { class: 'text-left px-1 py-1.5 font-semibold' }, 'Rep'),
             el('th', { class: 'text-left px-1 py-1.5 font-semibold' }, 'Service'),
             el('th', { class: 'text-left px-1 py-1.5 font-semibold' }, 'Contract'),
-            el('th', { class: 'text-right pr-3 py-1.5 font-semibold' }, 'ACV'),
+            el('th', { class: 'text-right pr-3 py-1.5 font-semibold' }, 'Contract value'),
           ),
         ),
         el('tbody', {},
@@ -5779,7 +5788,7 @@ function leaderboardSection(range) {
         (() => {
           const ph = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
           if (!ph) return null;
-          const opts = [['sales', 'Sales'], ['initial', 'Initial'], ['revenue', 'Revenue'], ['recurring', 'Rec. Rev'], ['ots', 'OTS Rev'], ['acv', 'ACV'], ['auto_pay', 'Auto Pay %'], ['my_pct', 'Multi-Year %'], ['rec_mix_pct', 'Rec Mix %']];
+          const opts = [['sales', 'Sales'], ['initial', 'Initial'], ['revenue', 'Revenue'], ['recurring', 'Rec. Rev'], ['ots', 'OTS Rev'], ['acv', 'Weighted ACV'], ['auto_pay', 'Auto Pay %'], ['my_pct', 'Multi-Year %'], ['rec_mix_pct', 'Rec Mix %']];
           const cur = state._lbMobileCol || 'revenue';
           // Same 26px box as the pills + Reps button; sits LAST (far right,
           // per Isaac) via flex order so Reps lands between the tabs and it.
@@ -5852,7 +5861,7 @@ function leaderboardSection(range) {
         { key: 'revenue',     label: 'Revenue',   total: (t) => td(fmt.usd0(t.revenue)),                                   row: (r) => td(fmt.usd0(r.revenue), 'font-semibold') },
         { key: 'recurring',   label: 'Rec. Rev',  title: 'Contract revenue only — total revenue minus one-time service revenue', total: (t) => td(fmt.usd0(t.recurring)), row: (r) => td(fmt.usd0(r.recurring), 'text-muted-') },
         { key: 'ots',         label: 'OTS Rev',   title: 'One-time service revenue (no contract months)', total: (t) => td(t.ots > 0 ? fmt.usd0(t.ots) : '—'), row: (r) => td(r.ots > 0 ? fmt.usd0(r.ots) : '—', 'text-muted-') },
-        { key: 'acv',         label: 'ACV',       title: 'Average contract value across ALL sales, one-time services included', total: (t) => td(t.count ? fmt.usd0(t.revenue / t.count) : '—'), row: (r) => td(fmt.usd0(r.acv), 'text-muted-') },
+        { key: 'acv',         label: 'Weighted ACV', title: 'Average contract value across ALL sales, one-time services included', total: (t) => td(t.count ? fmt.usd0(t.revenue / t.count) : '—'), row: (r) => td(fmt.usd0(r.acv), 'text-muted-') },
         { key: 'auto_pay',    label: 'APay %',    title: 'Sales on auto-pay ÷ CRM-synced sales (manual upsell logs don’t carry the field)', total: (t) => td(t.apN ? fmt.pct(t.apW / t.apN) : '—'), row: (r) => td(r.auto_pay_pct == null ? '—' : fmt.pct(r.auto_pay_pct), 'text-muted-') },
         { key: 'my_pct',      label: 'MY %',      title: 'Multi-year contracts (18+ mo) / all contract sales', total: (t) => td(t.count ? fmt.pct(t.myW / t.count) : '—'), row: (r) => td(fmt.pct(r.my_pct)) },
         { key: 'rec_mix_pct', label: 'Rec Mix %', title: '12/18/24-mo contracts / (contracts + one-time services)', cls: 'text-right pl-2 pr-4 py-2', total: (t) => td(t.count ? fmt.pct(t.mixW / t.count) : '—', 'pr-4'), row: (r) => td(fmt.pct(r.rec_mix_pct), 'pr-4') },

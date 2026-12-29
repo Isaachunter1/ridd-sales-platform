@@ -1515,7 +1515,7 @@ function mktgPlanView() {
         ...cgroup('Leads', null, null, [A(ld, int, tL)], { blank: true, tip: 'Pest AI leads, every channel' }),
         ...cgroup('New sales', null, null, [A(sl, int, tS)], { blank: true, tip: 'FieldRoutes new Office Staff sales with the initial pending or serviced' }),
         ...cgroup('Lead \u2192 Serviced', null, null, [A(sl.map((v, k) => v != null && ld[k] > 0 ? v / ld[k] : null), (v) => pct(v, 1), tL > 0 ? tS / tL : null)], { blank: true, tip: 'New sales \u00f7 leads' }),
-        ...cgroup('ACV', null, null, [A(per(rv), usd, tS > 0 ? yRv / tS : null)], { blank: true, tip: 'New revenue \u00f7 new sales' }),
+        ...cgroup('Weighted ACV', null, null, [A(per(rv), usd, tS > 0 ? yRv / tS : null)], { blank: true, tip: 'New revenue \u00f7 new sales, one-time services included' }),
         ...cgroup('Marketing CAC', null, null, [A(per(sp), usd, tS > 0 && tSp > 0 ? tSp / tS : null)], { blank: true, tip: 'Marketing spend \u00f7 new sales' }),
         ...(canEdit ? [
           ...cgroup('Wages per sale', null, null, [A(per(wg), usd, tS > 0 ? tW / tS : null)], { blank: true, tip: 'Wages \u00f7 new sales' }),
@@ -1581,7 +1581,7 @@ function mktgPlanView() {
           ...one('Leads', ldP, int, tLp, { tip: 'Spend \u00f7 cost per lead, every per-lead line (the Cost per lead table)' }),
           ...one('New sales', slP, int, tSp2, { tip: 'Leads \u00d7 each line\u2019s Lead \u2192 Serviced rate, plus Organic' + (og > 0 ? ' (' + usd(og) + ' over the last 12 closed months' + (oG ? ', ' + (oG > 0 ? '+' : '') + oG + '%' : '') + ', at the plan\u2019s contract value)' : '') }),
           ...one('Lead \u2192 Serviced', MON.map((_, k) => ldP[k] > 0 ? (C.buysSales[k] || 0) / ldP[k] : null), (v) => pct(v, 1), tLp > 0 ? sum(C.buysSales) / tLp : null, { tip: 'Paid sales \u00f7 paid leads (Organic left out)' }),
-          ...one('ACV', MON.map(() => acvP || null), usd, acvP || null, { tip: 'The plan\u2019s contract value' }),
+          ...one('Plan ACV', MON.map(() => acvP || null), usd, acvP || null, { tip: 'The plan\u2019s contract value' }),
           ...one('Marketing CAC', perP(C.total), usd, tSp2 > 0 ? sum(C.total) / tSp2 : null, { tip: 'Marketing spend \u00f7 new sales' }),
           ...(canEdit ? [...one('Wages per sale', perP(C.lab.wagesP), usd, tSp2 > 0 ? sum(C.lab.wagesP) / tSp2 : null, { tip: 'Wages \u00f7 new sales' }),
             ...one('Incentives per sale', perP(C.lab.incP), usd, tSp2 > 0 ? sum(C.lab.incP) / tSp2 : null, { tip: 'Incentives \u00f7 new sales' }),

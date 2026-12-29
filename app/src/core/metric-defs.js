@@ -17,6 +17,12 @@ const METRIC_DEFS = [
     def: 'Revenue of new sales only (add-ons in, renewals out).' },
   { id: 'recurring_acv', name: 'Recurring ACV', group: 'Sales',
     def: 'Average contract value of recurring new plans: new revenue \u00f7 new sales, with one-time services, renewals and add-ons left out of both sides.' },
+  { id: 'weighted_acv', name: 'Weighted ACV', group: 'Sales',
+    def: 'Revenue \u00f7 sales, counting every sale on the page, one-time services included. Used where a page looks at all of its sales (marketing channels, reports, competitions).' },
+  { id: 'avg_arr_account', name: 'Avg ARR / account', group: 'Sales',
+    def: 'The active book, not sales: active annual recurring revenue \u00f7 active accounts. (Was labelled ACV on Overview.)' },
+  { id: 'cancels', name: 'Cancels', group: 'Attrition',
+    def: 'Serviced accounts on the rep\u2019s sales that cancelled, every reason counted. Never counted: sold-not-started accounts (cancelled before any service), one-time services, plans cancelled because they renewed onto a new plan, and two subscriptions combined into one. 3-day RORs follow the Count 3-Day RORs toggle (off by default).' },
   { id: 'multi_year', name: 'Multi-Year %', group: 'Sales',
     def: 'Plans of 18 months or more \u00f7 plans of 12 months or more, new sales only. One-time services, Sentricon and renewals are left out of both sides.' },
   { id: 'renewal_multi_year', name: 'Renewal Multi-Year %', group: 'Sales',
@@ -29,8 +35,8 @@ const METRIC_DEFS = [
     def: 'The same as Attrition, with 3-day RORs counted: everything that received an initial service. One-time services stay out.' },
   { id: 'attrition_renewal', name: 'Renewal Attrition', group: 'Attrition',
     def: 'Attrition on renewals only: renewal plans that received a service and then cancelled \u00f7 serviced renewal plans. Kept apart so renewals do not pull the rep\u2019s new-sale attrition down.' },
-  { id: 'attrition_book', name: 'Book Attrition (rolling 12 months)', group: 'Attrition',
-    def: 'Company / office level: cancels in the last 365 days \u00f7 the subscriptions on the books a year ago. Same rules: every reason counts, one-time services out, renewals onto a new plan are not cancels.' },
+  { id: 'attrition_book', name: 'Book attrition \u00b7 12 mo', group: 'Attrition',
+    def: 'Company / office level, the headline on Retention and Overview: counted cancels in the last 365 days \u00f7 the subscriptions on the books a year ago. What counts as a cancel follows the Attrition Steps in force (Step 0 Initial service only turns every other rule off).' },
 ];
 const METRIC_DEF = Object.fromEntries(METRIC_DEFS.map(d => [d.id, d]));
 // The hover text for a number: "Name — definition".

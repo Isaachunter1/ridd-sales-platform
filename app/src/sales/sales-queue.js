@@ -1892,7 +1892,7 @@ function openNewSaleModal(defaultRepId, existingSale = null, opts = {}) {
   },
     el('div', { class: 'grid grid-cols-2 gap-3 sm:contents' },
       footerBlock('REP', footerRep),
-      footerBlock('ACV', footerAcv),
+      footerBlock('Contract value', footerAcv),
       footerBlock('PROJECTED COMMISSION', footerComm),
       footerBlock('STATUS', footerStatus),
     ),

@@ -5528,3 +5528,11 @@ What changed in code:
 - Annual review Indicators line: built from `indicatorSales()` with the player card's functions (was a separate count from the marketing month data with its own multi-year, ACV and count-based attrition).
 - Labels: player card, leaderboard and indicator metric list say Recurring ACV.
 Not done yet (next passes): cancel COUNTS still drop the admin's excluded cancel reasons; ACV on marketing, Overview and TV board means other things (new revenue ÷ bookings, Active ARR ÷ accounts) and needs its own name; Book Attrition surfaces not yet rewired.
+
+## 2026-12-29 — Definitions, second pass: Weighted ACV, cancel counts, RORs out, book attrition headline
+Isaac: sold-not-started "should never count towards attrition"; other ACVs "can just be Weighted ACV meaning it counts EVERYTHING include one time services"; book attrition headline swap "sure"; and "Same definitions everywhere in the app across rep types" (Sales Reps and Technicians included).
+- **Weighted ACV** (new def) = revenue ÷ every sale on the page, one-time in. Every "ACV" label in the app now says Recurring ACV or Weighted ACV by what its math is (checked site by site); per-sale columns say Contract value; Overview's Active ARR ÷ active accounts says **Avg ARR / account**; the Media Plan's assumption says Plan ACV.
+- **Cancels**: every reason counts. Never counted: sold-not-started, one-time, renewed onto a new plan, combined subscriptions. The admin's "not attrition" cancel reasons no longer remove rep cancels (Reporting's Attrition Steps keep their own toggles).
+- **3-day RORs** are out of attrition and cancel counts by default. The saved `_indicatorRepIncludeRor` (forced on by the old `_repFiltersV2` migration, no switch on screen since Sep 24) no longer decides; `_metricRorIn()` (session, off) does. Overall Attrition shows the number with RORs in.
+- **Retention / Overview**: Book attrition · 12 mo is the headline (first, larger); last year, YTD and projected follow.
+- Settings → Configurations → Definitions now opens with the agreed sales, rep and attrition definitions (METRIC_DEFS), the same text as the hover tips.
