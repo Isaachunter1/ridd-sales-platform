@@ -911,6 +911,11 @@ function riddmasDays(start) { const out = []; for (const k of [0, 1, 2, 3, 4, 7,
 // else keeps Monday to Friday, exactly as before, so nobody's past days move because a weekday shift is missing from
 // the Calendar. A shift on a company holiday counts only when it was put there on purpose (officeCalDaysOf).
 function riddmasWindowEnd(start) { return officeCompIso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 13)); }
+// A day locks once its trailing week has passed (per Isaac, Dec 29 2026: "once a trailing week passes the competitions
+// lock" — "Im just going to pay out on the pending accounts cause a week has passed"). From then a day met on sold
+// accounts counts as earned whether or not they were serviced, and its RIDDCOIN can be applied to the ledger.
+function riddmasDayLocked(dayIso, todayIso) { if (!dayIso || !todayIso) return false; const d = new Date(dayIso + 'T00:00'); if (isNaN(d)) return false;
+  return officeCompIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + OFFICE_COMP_TRAIL_DAYS)) <= todayIso; }
 function riddmasDaysFor(repId, start) {
   const def = riddmasDays(start);
   if (!repId || typeof officeCalDaysOf !== 'function') return def;
@@ -924,15 +929,16 @@ function riddmasDaysFor(repId, start) {
 function riddmasScore(rows, repIds, days, todayIso, rcOf, year) {
   const by = new Map(); for (const r of rows) { const k = r.rep + '|' + r.day; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
   const TS = riddmasTargets(year);
-  return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0;
+  return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0, rcLocked = 0; const lockedDays = [];
     const mine = typeof days === 'function' ? days(rep) : days;   // a function gives each rep their own days (riddmasDaysFor)
     const cells = TS.map((T, i) => { const day = mine[i], all = day ? (by.get(rep + '|' + day) || []) : [];
       if (!day || day > todayIso) return { need: T.need, money: !!T.money, v: 0, vS: 0, st: 'future', day: day || null };
       const v = riddmasValue(T, all), vS = riddmasValue(T, all.filter(s => s.serviced));
-      const st = vS >= T.need ? 'hit' : v >= T.need ? 'pending' : day === todayIso ? 'open' : 'miss';
-      if (st === 'hit') { rc += rcOf(i + 1); hits++; } else if (st === 'pending') rcPending += rcOf(i + 1);
-      return { need: T.need, money: !!T.money, v, vS, st, day }; });
-    return { rep, cells, rc, rcPending, hits }; });
+      const locked = riddmasDayLocked(day, todayIso); let st = vS >= T.need ? 'hit' : v >= T.need ? 'pending' : day === todayIso ? 'open' : 'miss';
+      const lockedPending = locked && st === 'pending'; if (lockedPending) st = 'hit';   // the trailing week is over: sold counts
+      if (st === 'hit') { rc += rcOf(i + 1); hits++; if (locked) { rcLocked += rcOf(i + 1); lockedDays.push(i + 1); } } else if (st === 'pending') rcPending += rcOf(i + 1);
+      return { need: T.need, money: !!T.money, v, vS, st, day, locked, lockedPending }; });
+    return { rep, cells, rc, rcPending, hits, rcLocked, lockedDays }; });
 }
 // Every board's sales: the Office Staff pool (FieldRoutes sales + add-on tickets), by created day inside the window,
 // initial pending or serviced, cancelled / NSF / not payable / reschedule / rejected out. One record per sale:
@@ -1227,16 +1233,44 @@ function riddmasLoyValue(d, rec, sales) {
 function riddmasLoyMet(d, v) { const need = Number(d.need) || 0; return v != null && (RIDDMAS_LOY_STRICT.has(d.kind) ? v > need : v >= need); }
 // byDay: { 'YYYY-MM-DD': { repId: rec } } (null = the save job has not written days yet) · salesBy: Map 'rep|day' → sales.
 function riddmasLoyScore(cfg, repIds, days, todayIso, byDay, salesBy) {
-  return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0;
+  return repIds.map(rep => { let rc = 0, rcPending = 0, hits = 0, rcLocked = 0; const lockedDays = [];
     const mine = typeof days === 'function' ? days(rep) : days;
     const cells = cfg.map((d, i) => { const day = mine[i], save = RIDDMAS_LOY_SAVE_KINDS.has(d.kind);
       if (!day || day > todayIso) return { st: 'future', kind: d.kind, need: d.need, v: null, vS: null, day: day || null };
       if (save && !byDay) return { st: 'nodata', kind: d.kind, need: d.need, v: null, vS: null, day };
       const rec = byDay && byDay[day] ? (byDay[day][rep] || null) : null, V = riddmasLoyValue(d, rec, salesBy.get(rep + '|' + day) || []);
-      const st = riddmasLoyMet(d, V.vS) ? 'hit' : riddmasLoyMet(d, V.v) ? 'pending' : day === todayIso ? 'open' : 'miss';
-      if (st === 'hit') { rc += Number(d.rc) || 0; hits++; } else if (st === 'pending') rcPending += Number(d.rc) || 0;
-      return { st, kind: d.kind, need: d.need, v: V.v, vS: V.vS, rec, day }; });
-    return { rep, cells, rc, rcPending, hits }; });
+      const locked = riddmasDayLocked(day, todayIso); let st = riddmasLoyMet(d, V.vS) ? 'hit' : riddmasLoyMet(d, V.v) ? 'pending' : day === todayIso ? 'open' : 'miss';
+      const lockedPending = locked && st === 'pending'; if (lockedPending) st = 'hit';   // the trailing week is over: sold counts
+      if (st === 'hit') { rc += Number(d.rc) || 0; hits++; if (locked) { rcLocked += Number(d.rc) || 0; lockedDays.push(i + 1); } } else if (st === 'pending') rcPending += Number(d.rc) || 0;
+      return { st, kind: d.kind, need: d.need, v: V.v, vS: V.vS, rec, day, locked, lockedPending }; });
+    return { rep, cells, rc, rcPending, hits, rcLocked, lockedDays }; });
+}
+// Apply the RIDDCOIN a board's locked days have earned to the ledger (per Isaac, Dec 29 2026: "can you give me an
+// option to automatically apply the ridd coin earned?"). Admin only, one click, a confirm first. It pays each rep what
+// their locked days earned minus what RIDDMAS has already granted them that year for that department (found by the
+// reason it writes), so clicking again, or again after more days lock, never pays a day twice. A day still inside its
+// trailing week is never applied.
+function riddmasLedgerKey(dept, year) { return 'RIDDMAS ' + _riddmasYear(year) + ' \u00b7 ' + (dept === 'loy' ? 'Loyalty' : 'Inside Sales'); }
+function riddmasOwed(rows, paidBy) { return (rows || []).map(r => ({ rep: r.rep, name: r.name, days: r.lockedDays || [], earned: Number(r.rcLocked) || 0, paid: Number((paidBy || {})[r.rep]) || 0 }))
+  .map(x => Object.assign(x, { owed: Math.max(0, Math.round(x.earned - x.paid)) })).filter(x => x.owed > 0); }
+async function riddmasApplyRc(dept, year, rows, btn) {
+  if (typeof supabase === 'undefined' || !supabase) return;
+  const key = riddmasLedgerKey(dept, year);
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await supabase.from('riddcoin_ledger').select('user_id, delta, reason').like('reason', key + '%');
+    if (error) { toast('Could not read the RIDDCOIN ledger: ' + error.message, 'error'); return; }
+    const paidBy = {}; for (const r of (data || [])) paidBy[r.user_id] = (paidBy[r.user_id] || 0) + (Number(r.delta) || 0);
+    const owed = riddmasOwed(rows, paidBy);
+    if (!owed.length) { toast('Nothing to apply: every locked day is already in the ledger', 'success'); return; }
+    const total = owed.reduce((n, x) => n + x.owed, 0);
+    if (!confirm('Apply ' + key + ' RIDDCOIN for locked days?\n\n' + owed.map(x => x.name + ': ' + x.owed.toLocaleString('en-US') + ' RC' + (x.paid ? ' (' + x.paid.toLocaleString('en-US') + ' already applied)' : '')).join('\n') + '\n\nTotal ' + total.toLocaleString('en-US') + ' RC')) return;
+    let paid = 0; const failed = [];
+    for (const x of owed) { const { error: gErr } = await supabase.rpc('riddcoin_grant', { p_user: x.rep, p_amount: x.owed, p_reason: key + ' \u00b7 locked days ' + x.days.join(', ') });
+      if (gErr) failed.push(x.name + ' (' + gErr.message + ')'); else paid++; }
+    state._rcLoadedAt = 0; if (typeof loadRiddcoin === 'function') await loadRiddcoin(true);
+    toast('Applied RIDDCOIN to ' + paid + ' rep' + (paid === 1 ? '' : 's') + (failed.length ? ' \u00b7 failed: ' + failed.join(', ') : ''), failed.length ? 'warn' : 'success');
+  } finally { if (btn) btn.disabled = false; }
 }
 function riddmasLoyBoard(year, now) {
   const c = OFFICE_COMPS.find(x => x.k === 'riddmas'); if (!c) return null;
@@ -1479,6 +1513,12 @@ function officeCompsCalendar() {
   // RIDDMAS day-by-day (Inside Sales): shown while it is the big card, and when its poster is open.
   const rmShow = (dept === 'is' || dept === 'loy') && ((heroIt && heroIt.k === 'riddmas' && heroIt.live) || focus === 'riddmas' || (items.find(x => x.k === 'riddmas') || {}).trailing);
   // Loyalty's day-by-day table: the board kit, one column per day, a day cell opens the numbers behind it.
+  // Admins: apply the RIDDCOIN locked days have earned (riddmasApplyRc). Shown once any day has locked.
+  const rmApplyBtn = (d, rows) => { const me = state.profile || {}; if (!rows || typeof isAdminRole !== 'function' || !isAdminRole(String(me.role || ''))) return null;
+    const lockedRc = rows.reduce((n, r) => n + (Number(r.rcLocked) || 0), 0); if (!lockedRc) return null;
+    return el('button', { type: 'button', 'data-oc-rcapply': d, class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
+      title: 'Grants each rep the RIDDCOIN their locked days earned, less anything RIDDMAS already granted them this year. Days lock a week after they happen.',
+      onclick: (e) => riddmasApplyRc(d, year, rows, e.currentTarget) }, 'Apply RC to wallets'); };
   const rmLoyTable = () => { const B = riddmasLoyBoard(year, now); if (!B) return null;
     const RM = (items.find(x => x.k === 'riddmas') || {}).color || '#1E6B45', G = '#1E6B45', A = '#B45309', X = '#B91C1C';
     if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } },
@@ -1522,7 +1562,7 @@ function officeCompsCalendar() {
       return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-haspopup': 'dialog', class: 'text-center text-[12px]', title: B.cfg[i].label + ' · ' + show(x.kind, x.v) + ' · click for the numbers',
         style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
     const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ lineHeight: '1.05', minWidth: '190px' }, HEADR) }, 'RIDDMAS · day by day'),
-      ...[['check', 'hit', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
+      ...[['check', 'hit', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)), rmApplyBtn('loy', B.loaded ? B.rows : null));
     const _ocPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
     const cols = _ocPhone ? '112px repeat(10, minmax(50px, 1fr)) minmax(96px, .9fr)' : 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
     return el('div', { 'data-oc-riddmas': 'loy', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head,
@@ -1549,7 +1589,7 @@ function officeCompsCalendar() {
       const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', kind === 'x' ? 'M4 4l8 8M12 4l-8 8' : 'M3 8.5l3.2 3.2L13 4.8'); pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', col); pa.setAttribute('stroke-width', '2.2'); pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); sv.append(pa); return sv; };
     const G = '#1E6B45', A = '#B45309', X = '#B91C1C';
     const head = el('div', { class: 'flex items-center gap-2 flex-wrap px-4 py-3' }, el('div', { class: 'flex-1', style: Object.assign({ lineHeight: '1.05', minWidth: '190px' }, HEADR) }, 'RIDDMAS · day by day'),
-      ...[['check', 'hit and serviced', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)));
+      ...[['check', 'hit and serviced', G], ['check', 'sold, waiting on service', A], ['x', 'missed', X]].map(([g, t, col]) => el('span', { class: 'text-[11px] whitespace-nowrap inline-flex items-center gap-1', style: muted }, mark(g, col, 12), t)), rmApplyBtn('is', B.loaded ? B.rows : null));
     if (!B.loaded) return el('div', { 'data-oc-riddmas': 'loading', class: 'overflow-hidden', style: { borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--border)', borderTop: '4px solid ' + RM } }, head, el('div', { class: 'px-4 pb-4 text-[12px]', style: muted }, 'Sales are still loading.'));
     const _ocPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
     const cols = _ocPhone ? '112px repeat(10, minmax(50px, 1fr)) minmax(96px, .9fr)' : 'minmax(120px, 1.4fr) repeat(10, minmax(54px, 1fr)) minmax(128px, .9fr)';
@@ -1559,7 +1599,7 @@ function officeCompsCalendar() {
       if (i >= SHOWN) return el('div', { 'data-st': 'future', 'data-oc-locked': '1', class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, el('span', { style: { color: 'var(--border-2)' } }, '·'));
       const inner = x.st === 'hit' ? mark('check', G) : x.st === 'pending' ? mark('check', A)
         : x.st === 'open' ? el('span', { class: 'tabular-nums', style: { color: 'var(--text)' } }, prog) : x.st === 'miss' ? (x.v > 0 ? el('span', { class: 'tabular-nums', style: { color: X } }, prog) : mark('x', X, 12)) : el('span', { style: { color: 'var(--border-2)' } }, '·');
-      const tip = x.st === 'future' ? '' : (x.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (x.money ? fmt.usd0(x.vS) : x.vS) + ' serviced · click for the sales';
+      const tip = x.st === 'future' ? '' : (x.money ? fmt.usd0(x.v) + ' of ' + fmt.usd0(x.need) : x.v + ' of ' + x.need) + ' sold · ' + (x.money ? fmt.usd0(x.vS) : x.vS) + ' serviced' + (x.lockedPending ? ' · locked after its trailing week, so it counts' : '') + ' · click for the sales';
       if (x.st === 'future') return el('div', { 'data-st': x.st, class: 'text-center text-[12px]', style: { padding: '7px 2px' } }, inner);
       return el('button', { type: 'button', 'data-st': x.st, 'data-oc-cell': r.rep + ':' + i, 'aria-haspopup': 'dialog', class: 'text-center text-[12px]', title: tip,
         style: { padding: '7px 2px', cursor: 'pointer', background: isToday ? 'var(--card-2)' : 'transparent' }, onclick: () => openDay(r, i) }, inner); };
