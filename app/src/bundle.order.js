@@ -32,6 +32,7 @@ module.exports = [
   'shell/join-screen.js',
   'shell/app-shell.js',
   'core/crm-vocab.js',
+  'core/metric-defs.js',
   'reporting/auditing.js',
   'reporting/account-integrity.js',
   'reporting/review-marks.js',

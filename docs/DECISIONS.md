@@ -5515,3 +5515,16 @@ Isaac: "can you give me an option to automatically apply the ridd coin earned? I
 Cam (Creative Director) could not send new reps a reset link: a user manager reads `profiles_roster`, which has no email or last login, so the Edit User box showed a blank email, Send Reset Link said "No email on file", and an email typed in was dropped on Save (the server never lets a user manager change a login email).
 - `admin-set-password` gets `mode: 'reset'` (code-owner path, for Isaac's review): `{ user_id }` → the server reads the login email from Supabase Auth and sends Supabase's own recovery email. Only a masked address (`b***@domain`) is returned. A user manager or Director cannot send one to an admin account. Nothing on the account changes.
 - Edit User, for a user manager: the Email box is a read-only note ("only shown to admins"), Last app login says "only an admin can see this" instead of a wrong "never", and Send Reset Link calls the server when the view has no email (also covers an admin looking at a profile whose email never copied).
+
+## 2026-12-29 — One set of metric definitions (first pass): METRIC_DEFS, attrition rules, Recurring ACV
+Agreed with Isaac item by item:
+- **New sale** = new subscriptions, add-ons in, one-time services in, renewals their own bucket. **Revenue** = today's contract value (Peak stays a labelled option). **Sale date** = FieldRoutes sold date everywhere.
+- **Recurring ACV** (renamed from ACV) = recurring new plans only. **Multi-Year %** = 18+ ÷ 12+ months, new sales, one-time / Sentricon / renewals out of both sides. **Close %** = Plaibook sold ÷ qualified.
+- **Attrition** (headline) = cancelled $ ÷ serviced $ on new sales, 3-day RORs and one-time out, every cancel reason counts, as of today. **Overall Attrition** = the same with RORs in. **Renewal Attrition** = renewals only. A plan cancelled because it renewed onto a new plan is not a cancel. **Book Attrition** = rolling 12 months.
+What changed in code:
+- `core/metric-defs.js` (new): the definitions, `metricDefTip(id)` for hover text, `openMetricDefinitions(ids)` panel.
+- `_attrRevParts(x, opts)`: renewal-replaced cancels kept; `kind` new (default) / renewal / all; `ror` for Overall (else the leaderboard's Count 3-Day RORs toggle, off by default); `isServiced` / `isActive` for the player card's As of. Every caller (leaderboard Attrition %, player card, landing cards, cancel reasons) now reads new sales only.
+- Player card Retention tab: its own attrition sums are gone; Attrition (no 3-day ROR), Overall Attrition and Renewal Attrition all come from `_attrRevParts`.
+- Annual review Indicators line: built from `indicatorSales()` with the player card's functions (was a separate count from the marketing month data with its own multi-year, ACV and count-based attrition).
+- Labels: player card, leaderboard and indicator metric list say Recurring ACV.
+Not done yet (next passes): cancel COUNTS still drop the admin's excluded cancel reasons; ACV on marketing, Overview and TV board means other things (new revenue ÷ bookings, Active ARR ÷ accounts) and needs its own name; Book Attrition surfaces not yet rewired.

@@ -2380,11 +2380,26 @@ function attrFreezeDate(sold, today) {
   if (day(t) > aug && day(sold) <= aug) return aug;
   return null;
 }
-function _attrRevParts(x) {
-  if (!x || !_attrRevIsSvc(x)) return { serv: 0, cxl: 0 };
-  if ((_is3DayROR(x) && !_isSoldNotStarted(x)) || _attrRevIsOTS(x)) return { serv: 0, cxl: 0 };
+// The rules (METRIC_DEFS attrition / attrition_overall / attrition_renewal, agreed with Isaac Dec 29 2026):
+//   · serviced accounts only; one-time services never count, on either side
+//   · every cancel reason counts ("attritition is attrition no matter the reason")
+//   · a plan cancelled because it RENEWED onto a new plan is not a cancel ("renewals shouldnt count towards attrition
+//     for reps anywhere because the plan is still active"): FieldRoutes' cancel reason reads Renewal
+//   · new sales and renewals are separate numbers: opts.kind 'new' (default) | 'renewal' | 'all'
+//   · 3-day RORs are out unless opts.ror (Overall Attrition); with no opts.ror the leaderboard's Count 3-Day RORs
+//     toggle decides, off by default
+//   · opts.isServiced / opts.isActive let a caller replay to an as-of date (the player card's As of)
+function _attrRevParts(x, opts) {
+  const o = opts || {}, Z = { serv: 0, cxl: 0 };
+  if (!x || !(o.isServiced ? o.isServiced(x) : _attrRevIsSvc(x))) return Z;
+  if (_attrRevIsOTS(x)) return Z;
+  const kind = o.kind || 'new';
+  if (kind !== 'all') { const ren = typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(x); if ((kind === 'renewal') !== !!ren) return Z; }
+  const withRor = o.ror != null ? !!o.ror : !!(typeof state !== 'undefined' && state && state._indicatorRepIncludeRor);
+  if (!withRor && _is3DayROR(x) && !_isSoldNotStarted(x)) return Z;
   const cv = Number(x.contractValue) || 0;
-  const cxl = !!x.cancelDate && !_attrRevIsAct(x);
+  const renewedAway = /\brenew/i.test(String(x.cancelReason || ''));
+  const cxl = !!x.cancelDate && !(o.isActive ? o.isActive(x) : _attrRevIsAct(x)) && !renewedAway;
   return { serv: cv, cxl: cxl ? cv : 0 };
 }
 // The frozen read of one sale: { serv, cxl, frozen } where frozen = its freeze point has passed (otherwise zeros).
@@ -3485,7 +3500,7 @@ const showRep = !!(opts && opts.showRep);
           hSort('customerId',   'Customer ID',   'text-left px-2 py-1.5 whitespace-nowrap'),
           hSort('subscription', 'Subscription',  'text-left px-2 py-1.5 whitespace-nowrap'),
           // Initial + Recurring columns hidden (per Isaac, Nov 18 — were added Oct 15); ACV carries the money. The sort keys stay.
-          hSort('value',        'ACV',           'text-right px-2 py-1.5'),
+          hSort('value',        'Recurring ACV', 'text-right px-2 py-1.5'),
           hSort('autopay',      'Auto Pay',      'text-center px-2 py-1.5'),
           hSort('status',       'Status',        'text-center px-2 py-1.5'),
           hSort('sold',         'Sold',          'text-left px-2 py-1.5 whitespace-nowrap'),
@@ -3789,13 +3804,13 @@ function openIndicatorRepCard(rep, allReps = []) {
         title: cardRevMode === 'peak' ? 'Peak ' + fmt.usd0(revAmt) + ' = every account as signed + the service fee \u00b7 today ' + fmt.usd0(_nowAmt) + ' (' + (_nowAmt >= revAmt ? '+' : '\u2212') + fmt.usd0(Math.abs(_nowAmt - revAmt)) + ' from later changes) \u00b7 change history from ' + _peakSinceLabel() : 'Sales sold in this window · New = renewal-source sales out (the leaderboard default for Office Staff) · Production/Day follows this toggle' },
       { key: 'revPerDay',  label: 'Production/Day',
         value: _mo.revPerDay != null && cardRevMode === 'total' ? fmt.usd0(_mo.revPerDay) + (_mo.acctsPerDay != null ? ' / ' + Math.round(_mo.acctsPerDay) : '') : revDays > 0 ? fmt.usd0(revAmt / revDays) + ' / ' + Math.round(revSales.length / revDays) : '—' },   // whole accounts/day — decimals clipped the tile (per Isaac)
-      { key: 'acv',        label: 'ACV',        value: fmt.usd(acv) },
+      { key: 'acv',        label: 'Recurring ACV', value: fmt.usd(acv), title: metricDefTip('recurring_acv') },
       // Sales Rep dept → Avg Pest Initial (excludes Sentricon / German Roach /
       // Interior Flea). Office Staff, Technician, and All → plain Avg Initial.
       (state.indicatorDept === 'd2d'
         ? { key: 'avgPest',    label: 'Avg Pest', value: avgPest    > 0 ? fmt.usd(avgPest)    : '—' }
         : { key: 'avgInitial', label: 'Avg Initial',      value: avgInitial > 0 ? fmt.usd(avgInitial) : '—' }),
-      { key: 'myPct',      label: 'Multi-Year %',       value: (myPct * 100).toFixed(1) + '%' },
+      { key: 'myPct',      label: 'Multi-Year %',       value: (myPct * 100).toFixed(1) + '%', title: metricDefTip('multi_year') },
       { key: 'autoPay',    label: 'Auto Pay %', value: (autoPayPct * 100).toFixed(1) + '%' },
       // Audit % (per Isaac, Oct 8 — asked for by the office lead): accounts NOT flagged Failed Audit ÷ all
       // accounts, every user type, same number as the leaderboard. Click it for the accounts behind it.
@@ -4923,13 +4938,14 @@ function openIndicatorRepCard(rep, allReps = []) {
     }
     const passBase = audit.passed + audit.failed + audit.noaudit;
     const passPct = passBase > 0 ? (audit.passed + audit.noaudit) / passBase : null;
-    const servExcl = servicedRev - exclRev;
-    const attrExclRor = servExcl > 0 ? (cancelledRev - exclCancelRev) / servExcl : null;
+    // Attrition reads the ONE rule (_attrRevParts / METRIC_DEFS), replayed to the As of date when one is set.
+    const _attrSum = (o) => { let sv = 0, cx = 0; for (const x of all) { const p = _attrRevParts(x, Object.assign({ isServiced: _svcR, isActive: _actR }, o)); sv += p.serv; cx += p.cxl; } return sv > 0 ? cx / sv : null; };
+    const attrExclRor = _attrSum({ ror: false }), attrRenewal = _attrSum({ ror: false, kind: 'renewal' });
     // One-time services are never recurring, so they never count toward
     // attrition — on EITHER side, in EVERY read on this card (per Isaac, Sep 22).
     // "Incl. 3-day ROR" keeps the RORs in; it still drops OTS.
     const svcNoOts = servicedRev - otsSvcRev, cxlNoOts = cancelledRev - otsCancelRev;
-    const attrInclRor = svcNoOts > 0 ? cxlNoOts / svcNoOts : null;
+    const attrInclRor = _attrSum({ ror: true });
     const cancelIfAging = svcNoOts > 0 ? (cxlNoOts + (agingRev - otsAgingRev)) / svcNoOts : null;
     const activeRetention = servicedRev > 0 ? activeRev / servicedRev : null;
     const soldSvc = sold > 0 ? serviced / sold : null;
@@ -5029,8 +5045,9 @@ function openIndicatorRepCard(rep, allReps = []) {
       ]),
       // Three attrition reads + retention (per Isaac, Nov 10 — the True attrition bar is retired).
       group('Attrition · of serviced', [
-        tile('Attrition · excl. 3-day ROR', pctS(attrExclRor), 'cancelled ÷ serviced · ROR + one-time out of both', good),
-        tile('Attrition · incl. 3-day ROR', pctS(attrInclRor), 'cancelled ÷ serviced · one-time out of both'),
+        el('div', { title: metricDefTip('attrition') }, tile('Attrition (no 3-day ROR)', pctS(attrExclRor), 'new sales · cancelled ÷ serviced', good)),
+        el('div', { title: metricDefTip('attrition_overall') }, tile('Overall Attrition', pctS(attrInclRor), 'new sales · 3-day RORs in')),
+        el('div', { title: metricDefTip('attrition_renewal') }, tile('Renewal Attrition', pctS(attrRenewal), 'renewals only')),
         tile('3-day ROR + aging', pctS(cancelIfAging), '(cancelled + aging) ÷ serviced', '#A9441F'),
         tile('Retention', pctS(activeRetention), 'active ÷ serviced', activeRetention == null ? null : (activeRetention >= 0.85 ? good : activeRetention < 0.65 ? bad : null)),
       ]),
