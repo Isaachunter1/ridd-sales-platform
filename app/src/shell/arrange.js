@@ -115,15 +115,27 @@ function _arrApply(parent, rank) {
 function _arrRoleViews() { const r = typeof _adminRules === 'function' ? _adminRules() : null; return (r && r.roleViews && typeof r.roleViews === 'object') ? r.roleViews : {}; }
 function _arrStored(target, pageKey) { const v = (_arrRoleViews()[target] || {})[pageKey];
   return v && typeof v === 'object' ? { order: Array.isArray(v.order) ? v.order.slice() : [], hidden: Array.isArray(v.hidden) ? v.hidden.slice() : [], range: String(v.range || '') } : null; }
+// Admins see the Admin - Owner's views (per Isaac, Dec 28 2026: "have admin views default to showing the exact same
+// views i have as admin - owner"). The two full-admin roles (Admin, and Admin on an account that also sells) read and
+// save ONE set of views: the one under the owner's own role. A view saved earlier for the other admin role is left in
+// place but no longer read.
+function _arrViewKey(role) {
+  role = String(role || '');
+  if (role !== 'admin' && role !== 'admin_rep') return role;
+  const own = (state.allProfiles || []).find(p => p && p.is_owner), me = state._realProfile || state.profile || {};
+  const r = own ? String(own.role || '') : me.is_owner ? String(me.role || '') : '';
+  if (r === 'admin' || r === 'admin_rep') return r;
+  const V = _arrRoleViews(); return V.admin_rep && !V.admin ? 'admin_rep' : 'admin';
+}
 // The view a user type gets for a page. role '' = Everyone's.
 function arrViewFor(pageKey, role) {
-  role = role == null ? String((state.profile && state.profile.role) || '') : role;
+  role = _arrViewKey(role == null ? String((state.profile && state.profile.role) || '') : role);
   const mine = role ? _arrStored(role, pageKey) : null, all = _arrStored('*', pageKey), v = mine || all || { order: [], hidden: [], range: '' };
   if (!v.order.length) v.order = ((all && all.order.length ? all.order : _arrLayout()[pageKey]) || []).slice();
   if (!v.range && all) v.range = all.range || '';
   return v;
 }
-function _arrTarget() { let r = ''; try { r = typeof viewAsRole === 'function' ? viewAsRole() : ''; } catch (e) { r = ''; } return r || '*'; }
+function _arrTarget() { let r = ''; try { r = typeof viewAsRole === 'function' ? viewAsRole() : ''; } catch (e) { r = ''; } return _arrViewKey(r) || '*'; }
 function _arrTargetLabel(t) { return t === '*' ? 'Everyone' : (typeof roleLabel === 'function' ? roleLabel(t) : t); }
 function arrEditing() { return !!state._viewEdit && typeof isOwnerUser === 'function' && isOwnerUser(); }
 function arrEditStart() { if (typeof isOwnerUser !== 'function' || !isOwnerUser()) return; state._viewEdit = { target: _arrTarget(), pages: {}, dirty: false }; _arrRefresh(); }

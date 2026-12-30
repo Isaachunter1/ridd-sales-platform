@@ -101,16 +101,19 @@ function spqAskNewVendor() { const n = window.prompt('New vendor / channel name 
 // somebody we pay — under its channel name. Plus the channels added by hand here or on the Media plan, and the three
 // ad platforms. The fixed list only stands in until the sources have loaded.
 const SPQ_NOT_A_VENDOR = /^(organic|referral|unknown( source)?|unspecified|direct|door to door|current customer|pest ?booker|click-to-buy|gbp|google business( profile)?|main office( number)?|phone|website|inside sale|miscellaneous|win[- ]?back|chat ?gpt|agency)$|^renewal\b|\brenewal$|upsell/i;
-function spqChannelOptions() { const m = _spqStore();
+// opts.withHidden (per Isaac, Dec 29 2026, for the Media Plan's "Channels in the plan"): sources hidden in FieldRoutes are
+// listed too, so a source he just made visible (eLocal) can be planned before the next sync picks the change up.
+function spqChannelOptions(opts) { const m = _spqStore(), withHidden = !!(opts && opts.withHidden);
   const live = (state.sources || []).filter(x => x && x.fr_source_id && String(x.name || '').trim());
   let known;
   if (live.length) {
     known = [];
-    for (const x of live) { if (x.fr_visible === false || x.is_active === false || x.is_renewal) continue; const n = String(x.name).trim();
+    for (const x of live) { const hidFR = x.fr_visible === false;   // the sync also sets is_active = false on a hidden source, so a hidden one is let back in on both tests
+      if ((hidFR && !withHidden) || (x.is_active === false && !(withHidden && hidFR)) || x.is_renewal) continue; const n = String(x.name).trim();
       const ch = typeof frChannelOf === 'function' ? frChannelOf(n) : n;
       if (!ch || SPQ_NOT_A_VENDOR.test(ch) || (typeof GHL_NOT_LEAD !== 'undefined' && ch === GHL_NOT_LEAD)) continue;
       if (typeof mktgChannelShown === 'function' && !mktgChannelShown(ch)) continue;
-      if (typeof mktgChannelHidden === 'function' && mktgChannelHidden(ch)) continue;
+      if (withHidden ? /^pest\s*booker$/i.test(ch) : (typeof mktgChannelHidden === 'function' && mktgChannelHidden(ch))) continue;   // hidden-in-FieldRoutes channels stay in with withHidden; PestBooker never (a sales rep)
       known.push(ch); }
   } else known = typeof IS_SOURCES !== 'undefined' ? [...IS_SOURCES].filter(c => !/^(Inside Sale|Miscellaneous|Referral|Unknown Source|Website)$/.test(c)) : [];
   return [...new Set([...(m.channels || []), ...known, 'Google Ads', 'Google Local Services', 'Facebook'])].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())); }

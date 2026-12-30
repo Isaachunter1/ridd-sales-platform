@@ -243,10 +243,36 @@ function myGoalCard(compact) {
     const sel = el('select', { 'aria-label': 'Goal year', class: 'rounded-lg border px-2.5 py-1 text-[12px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: compact ? '34px' : '30px', boxSizing: 'border-box' },
       onchange: (e) => { state._goalYear = Number(e.target.value) || cy; draw(); } },
       ...[-3, -2, -1, 0, 1, 2, 3].map(d => el('option', { value: String(cy + d), selected: cy + d === gy }, String(cy + d) + (d === 0 ? ' (this year)' : ''))));
-    host.replaceChildren(el('div', { class: 'flex items-center ' + (compact ? 'justify-between' : 'gap-2') }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, compact ? 'Goals' : 'Year'), sel), _myGoalBuild(compact, gy));   // compact (My Settings): the year picker sits on the Goals title row
+    host.replaceChildren(el('div', { class: 'flex items-center ' + (compact ? 'justify-between' : 'gap-2') }, el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, compact ? 'Goals' : 'Year'), sel), _myGoalBuild(compact, gy), _myReviewGoals(gy));   // compact (My Settings): the year picker sits on the Goals title row
   };
   draw();
   return compact ? host : el('div', { class: 'card p-4 flex flex-col gap-3' }, el('div', { class: 'text-sm font-bold' }, 'My Goal'), host);
+}
+// The goals set at the rep's annual review (per Isaac, Dec 28 2026: "lets add those goals that get added there as the same
+// goals reps can see … in their settings … so he can see the goals he set"). The December review of year Y holds the
+// goals for Y + 1, so the goal year shown here reads the review of the year before; picking this year also shows next
+// year's once that review is written. Read-only here: the review is where they are set and ticked off (a rep can read
+// their own reviews, only a lead or admin can write them).
+function _myReviewGoals(gy) {
+  const p = state.profile; if (!p || typeof scorecardGoalsFor !== 'function') return null;
+  if (!state._scorecardMeetingsLoaded && typeof loadScorecardMeetingsCloud === 'function') {
+    loadScorecardMeetingsCloud().then(() => { try { const n = document.querySelector('[data-my-review-goals]'); if (n && n.parentNode) { const nx = _myReviewGoals(gy); if (nx) n.replaceWith(nx); } } catch (e) { /* redraws next open */ } });
+  }
+  const cy = new Date().getFullYear(), years = gy === cy ? [cy + 1, cy] : [gy];
+  const blocks = years.map(Y => { let G = null; try { G = scorecardGoalsFor(p, String(Y - 1)); } catch (e) { G = null; } return G ? { Y, G } : null; }).filter(Boolean);
+  const box = el('div', { 'data-my-review-goals': '1', class: 'flex flex-col gap-2' });
+  if (!blocks.length) return box;
+  for (const { Y, G } of blocks) {
+    const done = G.items.filter(g => g.done).length;
+    box.append(el('div', { class: 'rounded-lg border p-2.5 flex flex-col gap-1.5', style: { borderColor: 'var(--border)' } },
+      el('div', { class: 'flex items-baseline gap-2' },
+        el('span', { class: 'text-[10px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, Y + ' goals \u00b7 from your ' + (Y - 1) + ' annual review'),
+        el('span', { class: 'ml-auto text-[11px] font-bold tabular-nums', style: { color: 'var(--text-muted)' } }, done + ' of ' + G.items.length + ' done')),
+      ...G.items.map(g => el('div', { class: 'flex items-start gap-2 text-[12px]' },
+        el('span', { class: 'shrink-0 inline-flex items-center justify-center rounded text-[10px] font-black', style: { width: '16px', height: '16px', marginTop: '1px', border: '1px solid var(--border-2)', background: g.done ? 'var(--accent)' : 'transparent', color: g.done ? 'var(--accent-text)' : 'transparent' } }, g.done ? '\u2713' : ''),
+        el('span', { style: g.done ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : {} }, g.t)))));
+  }
+  return box;
 }
 function _myGoalBuild(compact, gy) {
   const p = state.profile || {};
@@ -2173,7 +2199,7 @@ function viewIndicators() {
                     st.push(['Note', 'Standings include passed-audit + pending (assumed passing). Excluded = Failed Audit + Last Resort (<$' + lastResortMin() + ').']);
                     st.push(['Pulled', new Date().toLocaleString()]);
                     st.push([]);
-                    st.push(['Office', 'Reps', 'Accounts', 'Revenue', 'Avg Pest Init', 'PRA', 'ACV', '24+ Mo %', 'Autopay %', 'Total Pts', 'Place', 'Bugs']);
+                    st.push(['Office', 'Reps', 'Accounts', 'Revenue', 'Avg Pest Init', 'PRA', 'Weighted ACV', '24+ Mo %', 'Autopay %', 'Total Pts', 'Place', 'Bugs']);
                     sc.ranked.forEach(m => st.push([
                       m.office, m.reps, m.n, Math.round(m.revenue), +m.avgPestInitial.toFixed(2), Math.round(m.pra),
                       +m.acv.toFixed(2), +(m.pct24 * 100).toFixed(1), +(m.autopayPct * 100).toFixed(1), m.totalPoints, m.place, m.bugs,
@@ -2226,7 +2252,7 @@ function viewIndicators() {
                   m.push(['Excluded teams', excludedList.length ? excludedList.join(', ') : 'none']);
                   m.push(['Pulled', new Date().toLocaleString()]);
                   m.push([]);
-                  m.push([groupLabel, 'Revenue', 'Avg Initial', 'ACV', 'PRA', 'Multi-Year %', 'Auto Pay %', 'Reps']);
+                  m.push([groupLabel, 'Revenue', 'Avg Initial', 'Recurring ACV', 'PRA', 'Multi-Year %', 'Auto Pay %', 'Reps']);
                   branches.forEach(b => {
                     const d = branchData[b]; if (!d) return;
                     m.push([b, Math.round(d.revenue), +d.avg_initial.toFixed(2), +d.acv.toFixed(2), +d.pra.toFixed(2),
@@ -2262,7 +2288,7 @@ function viewIndicators() {
                 out.push(['RIDD Indicators — ' + groupLabel + ' table']);
                 out.push(['Pulled', new Date().toLocaleString()]);
                 out.push([]);
-                out.push([groupLabel, 'Revenue', 'Avg Initial', 'ACV', 'PRA', 'Multi-Year %', 'Auto Pay %', 'Reps']);
+                out.push([groupLabel, 'Revenue', 'Avg Initial', 'Recurring ACV', 'PRA', 'Multi-Year %', 'Auto Pay %', 'Reps']);
                 branches.forEach(b => {
                   const d = branchData[b]; if (!d) return;
                   out.push([b, Math.round(d.revenue), d.avg_initial.toFixed(2), d.acv.toFixed(2), d.pra.toFixed(2),
@@ -3696,7 +3722,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
   // rawSales, so "Count 3-Day RORs" would only ever move the handful of serviced
   // ones. When the toggle is ON, fold the dropped RORs (same window + team scope)
   // into each rep's Cancels and Cancel-% base so the toggle reflects ALL RORs.
-  if (state._indicatorRepIncludeRor) {
+  if (_metricRorIn()) {
     const _inRaw = new Set(rawSales);
     (state._indicatorRawSales || []).forEach(s => {
       if (_inRaw.has(s) || !s.cancelDate || !_is3DayROR(s)) return;
@@ -4088,7 +4114,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
           };
           ratioRule('myPct',      'Multi-Year %',          recent.myPct,      prior.myPct);
           ratioRule('autoPayPct', 'Auto Pay %',    recent.autoPayPct, prior.autoPayPct);
-          dollarRule('acv',       'ACV',           recent.acv,        prior.acv);
+          dollarRule('acv',       'Weighted ACV',           recent.acv,        prior.acv);
           dollarRule('avgInit',   'Avg Init',      recent.avgInitial, prior.avgInitial);
           dollarRule('avgPest',   'Avg Pest Init', recent.avgPest,    prior.avgPest);
         }
@@ -5010,7 +5036,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
       ['Pricing', [
         ['avgInitial', 'Avg Initial'],
         ['avgInit',    'Avg Pest Initial'],
-        ['acv',        'ACV'],
+        ['acv',        'Weighted ACV'],
       ]],
       ['Per Rep', [
         // Labels per Isaac, Oct 29.
@@ -5250,7 +5276,7 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     { key: 'avgPest',    label: 'Avg Pest Initial', defaultHidden: true /* off by default, still in Columns (per Isaac, Oct 29) */, title: 'New sales, leaving out Sentricon, German roach and interior flea (renewals out too)', align: 'left', defaultDir: 'desc', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, r.avgPest > 0 ? fmt.usd(r.avgPest) : '—') },
     { key: 'acvW', label: 'Weighted ACV', align: 'left', defaultDir: 'desc', defaultHidden: true, title: 'Every sale — one-time services included', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, r.acvW > 0 ? fmt.usd(r.acvW) : '\u2014') },
     { key: 'avgRecurring', label: 'Recurring', align: 'left', defaultDir: 'desc', title: 'Average recurring charge per service across the rep\u2019s recurring sales (one-time services out) \u2014 as billed in FieldRoutes', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, r.avgRecurring > 0 ? fmt.usd(r.avgRecurring) : '\u2014') },
-    { key: 'acv',        label: 'ACV',      align: 'left', defaultDir: 'desc', title: 'Recurring new sales only — one-time services (and renewals, see Renewal ACV) left out', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, fmt.usd(r.acv)) },
+    { key: 'acv',        label: 'Recurring ACV', align: 'left', defaultDir: 'desc', title: 'Recurring new sales only — one-time services (and renewals, see Renewal ACV) left out', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, fmt.usd(r.acv)) },
     { key: 'acvOts', label: 'One Time Service ACV', align: 'left', defaultDir: 'desc', defaultHidden: true, title: 'One-time services only', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums' }, r.acvOts > 0 ? fmt.usd(r.acvOts) : '\u2014') },
     { key: 'acvRen', label: 'Renewal ACV', align: 'left', defaultDir: 'desc', defaultHidden: true, title: 'Renewal-source sales only (Renewal - Loyalty / Inbound / Outbound / Service Pro Upsell)', cell: r => el('td', { class: 'px-2 py-2 text-left tabular-nums', title: indicatorExcl().renewal ? 'Renewals are excluded in Filters — untick Renewals to see this' : '' }, r.acvRen > 0 ? fmt.usd(r.acvRen) : (indicatorExcl().renewal ? 'excluded' : '\u2014')) },
     // Selling-day metrics — averages over days WITH ≥1 sale only.
@@ -6494,7 +6520,7 @@ function indicatorSubscriptionMixCard(subSales, opts = {}) {
       row: (s) => el('div', { class: 'w-24 text-left tabular-nums shrink-0 font-semibold' }, fmt.usd0(s.revenue)) },
     { key: 'avgInit', label: 'Avg Initial', w: 'w-24', title: 'Average initial price', total: () => el('div', { class: 'w-24 text-left tabular-nums shrink-0 font-bold' }, T.initN > 0 ? fmt.usd0(T.init / T.initN) : '—'),
       row: (s) => el('div', { class: 'w-24 text-left tabular-nums text-muted- shrink-0' }, s.avgInit > 0 ? fmt.usd0(s.avgInit) : '—') },
-    { key: 'acv', label: 'ACV', w: 'w-16', total: () => el('div', { class: 'w-16 text-left tabular-nums shrink-0 font-bold' }, (() => { const a = indAcvSplit(subSales).acv; return a > 0 ? fmt.usd0(a) : '—'; })()),
+    { key: 'acv', label: 'Recurring ACV', w: 'w-16', total: () => el('div', { class: 'w-16 text-left tabular-nums shrink-0 font-bold' }, (() => { const a = indAcvSplit(subSales).acv; return a > 0 ? fmt.usd0(a) : '—'; })()),
       row: (s) => el('div', { class: 'w-16 text-left tabular-nums text-muted- shrink-0' }, s.acv > 0 ? fmt.usd0(s.acv) : '—') },
     { key: 'my', label: 'MY %', w: 'w-12', title: 'Multi-year share of contract sales', total: () => el('div', { class: 'w-12 text-left tabular-nums shrink-0 font-bold' }, T.my == null ? '—' : (T.my * 100).toFixed(0) + '%'),
       row: (s) => el('div', { class: 'w-12 text-left tabular-nums text-muted- shrink-0' }, s.myPct == null ? '—' : (s.myPct * 100).toFixed(0) + '%') },
@@ -7508,7 +7534,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
         ...[
           { id: 'revenue',   label: 'Revenue' },
           { id: 'count',     label: 'Subscriptions' },
-          { id: 'acv',       label: 'ACV' },
+          { id: 'acv',       label: 'Weighted ACV' },
           { id: 'avg_pest',  label: 'Avg Pest Initial' },
           { id: 'my_pct',    label: 'Multi-Year %' },
         ].map(m => el('option', { value: m.id, selected: cfg.metric === m.id }, m.label)),
@@ -7817,7 +7843,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
             verifyHeaderCell('Office', 'left'),
             verifyHeaderCell('Sales', 'right'),
             verifyHeaderCell('Revenue', 'right'),
-            verifyHeaderCell('ACV', 'right'),
+            verifyHeaderCell('Weighted ACV', 'right'),
             verifyHeaderCell('Avg Pest', 'right'),
             verifyHeaderCell('Multi-Year %', 'right'),
             verifyHeaderCell('Auto Pay %', 'right'),
@@ -7901,7 +7927,7 @@ function repTrendChartCard({ repsToChart, repMap, allReps, rawSales, chartBucket
               el('div', { class: 'grid grid-cols-3 gap-x-2 gap-y-1 text-[11px] mt-1' },
                 stat('Sales', fmt.int(s.count)),
                 stat('Revenue', fmt.usd0(s.revenue)),
-                stat('ACV', s.count > 0 ? fmt.usd(s.acv) : '—'),
+                stat('Weighted ACV', s.count > 0 ? fmt.usd(s.acv) : '—'),
                 stat('Avg Pest', s.avgPest > 0 ? fmt.usd(s.avgPest) : '—'),
                 stat('Multi-Year %', s.count > 0 ? (s.myPct * 100).toFixed(1) + '%' : '—'),
                 stat('Auto Pay %', s.count > 0 ? (s.autoPayPct * 100).toFixed(1) + '%' : '—'),
@@ -8399,7 +8425,7 @@ function buildTeamReportNode(teamName, ctx) {
     stat('Subscriptions',  fmt.int(teamD.sold_accounts || 0),                      rankOf('sold_accounts')),
     stat('D2D Revenue',    fmt.usd0(teamD.revenue || 0),                           rankOf('revenue')),
     stat('Avg Pest Initial', fmt.usd0(teamD.avg_initial || 0),                     rankOf('avg_initial')),
-    stat('ACV',            fmt.usd0(teamD.acv || 0),                               rankOf('acv')),
+    stat('Weighted ACV',   fmt.usd0(teamD.acv || 0),                               rankOf('acv')),
     stat('PRA',            fmt.usd0(teamD.pra || 0),                               rankOf('pra')),
     stat('Multi-Year %',   ((teamD.multi_year_pct || 0) * 100).toFixed(1) + '%',   rankOf('multi_year_pct')),
     stat('Auto Pay %',     ((teamD.auto_pay_pct || 0) * 100).toFixed(1) + '%',     rankOf('auto_pay_pct')),
@@ -8443,7 +8469,7 @@ function buildTeamReportNode(teamName, ctx) {
     buildScorecardRow('sold_accounts',  'Subscriptions',    v => fmt.int(v)),
     buildScorecardRow('revenue',        'D2D Revenue',      v => fmt.usd0(v)),
     buildScorecardRow('avg_initial',    'Avg Pest Initial', v => fmt.usd0(v)),
-    buildScorecardRow('acv',            'ACV',              v => fmt.usd0(v)),
+    buildScorecardRow('acv',            'Weighted ACV',              v => fmt.usd0(v)),
     buildScorecardRow('pra',            'PRA',              v => fmt.usd0(v)),
     buildScorecardRow('multi_year_pct', 'Multi-Year %',     v => (v * 100).toFixed(1) + '%'),
     buildScorecardRow('auto_pay_pct',   'Auto Pay %',       v => (v * 100).toFixed(1) + '%'),
@@ -8491,7 +8517,7 @@ function buildTeamReportNode(teamName, ctx) {
       line('Sold',    fmt.int(s.sold)),
       line('Revenue', fmt.usd0(s.revenue)),
       line('PRA',     fmt.usd0(s.pra)),
-      line('ACV',     fmt.usd0(s.acv)),
+      line('Weighted ACV',     fmt.usd0(s.acv)),
     );
   };
   const cohort = showCohort
@@ -8557,7 +8583,7 @@ function buildTeamReportNode(teamName, ctx) {
         th('Tier'),
         th('Sold', 'right'),
         th('Revenue', 'right'),
-        th('ACV', 'right'),
+        th('Weighted ACV', 'right'),
         th('Avg Pest', 'right'),
         th('Multi-Year %', 'right'),
         th('AP %', 'right'),
@@ -9737,7 +9763,7 @@ function openTVDashboard() {
                 el('th', { style: { ...thS, textAlign: 'left' } }, 'Rep'),
                 el('th', { style: thS, title: 'Subscriptions logged (one-time services excluded)' }, 'Subs'),
                 el('th', { style: thS }, 'Revenue'),
-                el('th', { style: thS }, 'ACV'),
+                el('th', { style: thS }, 'Weighted ACV'),
                 el('th', { style: thS, title: 'Multi-year contracts ÷ (12-month + multi-year) — one-time services excluded' }, 'Multi-Year %'),
                 el('th', { style: { ...thS, paddingRight: '14px' }, title: 'Subscriptions ÷ all accounts logged' }, 'Rec Mix'))),
               el('tbody', {}, ...ranked.map((rep, i) => repRow(rep, i + 1))))),
@@ -10251,7 +10277,7 @@ function buildTrendMiniGrid(sales, chartBuckets, idPrefix, accentColor, overlay,
   const metrics = [
     { id: 'revenue',   label: 'Revenue',          isCurrency: true,  format: v => '$' + (Math.abs(v) >= 1000000 ? (v / 1000000).toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + 'M' : Math.abs(v) >= 1000 ? Math.round(v/1000) + 'K' : v) },
     { id: 'count',     label: 'Subscriptions',            isCurrency: false, format: v => String(v) },
-    { id: 'acv',       label: 'ACV',              isCurrency: true,  format: v => '$' + (Math.abs(v) >= 1000000 ? (v / 1000000).toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + 'M' : Math.abs(v) >= 1000 ? Math.round(v/1000) + 'K' : v) },
+    { id: 'acv',       label: 'Weighted ACV',     isCurrency: true,  format: v => '$' + (Math.abs(v) >= 1000000 ? (v / 1000000).toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + 'M' : Math.abs(v) >= 1000 ? Math.round(v/1000) + 'K' : v) },
     { id: 'avg_pest',  label: 'Avg Pest Initial', isCurrency: true,  format: v => '$' + Math.round(v) },
     { id: 'my_pct',    label: 'Multi-Year %',             isCurrency: false, format: v => (v * 100).toFixed(0) + '%' },
   ];
@@ -10502,12 +10528,12 @@ function _landingTiles(tile, m) {
     _win.oneDay
       ? tile('Accts', m.count ? fmt.int(m.count) : '\u2014', m.ytd, m.count + ' accounts \u00b7 ' + ytdLabel)
       : tile('Accts/Day', m.sellDays ? (m.count / m.sellDays).toFixed(1) : '\u2014', m.ytd, m.count + ' accounts over ' + m.sellDays + ' selling days'),
-    tile('ACV', m.count ? fmt.usd(m.revenue / m.count) : '\u2014', m.ytd, fmt.usd0(m.revenue) + ' \u00f7 ' + m.count + ' accounts'),
+    tile('Weighted ACV', m.count ? fmt.usd(m.revenue / m.count) : '\u2014', m.ytd, fmt.usd0(m.revenue) + ' \u00f7 ' + m.count + ' accounts'),
     tile('Avg Pest', m.avgPest > 0 ? fmt.usd(m.avgPest) : '\u2014', m.pest, 'pest accounts (Sentricon, German roach, interior flea excluded) \u00b7 avg initial'),
     tile('Multi-Year %', (m.myPct * 100).toFixed(1) + '%', multi, multi.length + ' multi-year of ' + (multi.length + twelve.length) + ' (multi + 12-month)'),
     tile('Auto Pay %', (m.apay * 100).toFixed(1) + '%', apayOn, apayOn.length + ' of ' + m.count + ' on autopay'),
     tile('Attrition', m.attrPct == null ? '\u2014' : (m.attrPct * 100).toFixed(1) + '%', attrRows.cancelled, 'cancelled \u00f7 serviced by contract value, incl. 3-day ROR + one-time \u00b7 ' + attrRows.cancelled.length + ' of ' + attrRows.serviced.length + ' serviced'),
-    tile('Cancels', String(m.cancels), cxl, 'counted cancels (excluded reasons removed)'),
+    tile('Cancels', String(m.cancels), cxl, 'cancels on serviced accounts, every reason \u00b7 sold-not-started, one-time, renewed-away and combined plans never count'),
     // Sales Reps only (per Isaac, Dec 17 2026): the frozen read beside the live YTD number above. Office Staff have YTD only.
     ...(state.indicatorDept === 'd2d' && typeof _attrRevPartsFrozen === 'function' ? [(() => {
       let sv = 0, cx = 0, n = 0; const lost = [];
@@ -11011,7 +11037,7 @@ const YOY_METRICS = [
   ['revenue',     'Total Revenue',    'usd'],
   ['pra',         'PRA',              'usd'],
   ['count',       'Subscriptions',    'int'],
-  ['acv',         'ACV',              'usd'],
+  ['acv',         'Recurring ACV',    'usd'],
   ['avg_initial', 'Avg Initial',      'usd'],
   ['avg_pest',    'Avg Pest Initial', 'usd'],
   ['my_pct',      'Multi-Year %',             'pct'],
@@ -12898,7 +12924,7 @@ const SCORECARD_AUDIT_CALL_SHARE = 0.8;
 const SCORECARD_INDICATOR_BANDS = [
   { key: 'avgInitial', label: 'Avg initial',      red: 80,  green: 100, unit: '$' },
   { key: 'avgMonthly', label: 'Avg recurring',    red: 60,  green: 70,  unit: '$' },
-  { key: 'acv',        label: 'ACV',              red: 600, green: 700, unit: '$' },
+  { key: 'acv',        label: 'Recurring ACV',    red: 600, green: 700, unit: '$' },
   { key: 'multiPct',   label: 'Multi-year %',     red: 50,  green: 60,  unit: '%' },
   { key: 'recMix',     label: 'Rec mix',          red: 80,  green: 90,  unit: '%', strict: true },
   { key: 'signedPct',  label: 'Signed agreement', red: 100, green: 100, unit: '%' },

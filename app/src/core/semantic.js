@@ -29,7 +29,7 @@ const semPct = (n, d) => d > 0 ? n / d : null;
 const SEM_RULES = {
   recurring_services:   { label: 'Recurring service types', where: 'Settings → Configurations → Service types', now: () => { const m = reportingServiceRecurringMap(); let n = 0; m.forEach(v => { if (v) n++; }); return n + ' service types count as recurring'; } },
   excluded_sources:     { label: 'Excluded lead sources', where: 'Settings → Marketing & lead sources', now: () => { const s = reportingExcludedSources(); return s.size ? [...s].join(', ') : 'none'; } },
-  excluded_reasons:     { label: 'Cancel reasons that are not churn', where: 'Settings → Configurations → Cancel reasons', now: () => { const s = reportingExcludedCancelReasons(); return s.size ? [...s].join(', ') : 'none'; } },
+  excluded_reasons:     { label: 'Cancel reasons marked "not churn" (left out on Retention by default, as an Attrition Steps step; every other page counts every reason)', where: 'Settings → Configurations → Cancel reasons', now: () => { const s = reportingExcludedCancelReasons(); return s.size ? [...s].join(', ') : 'none'; } },
   ror:                  { label: '3-day right of rescission', where: 'Settings → Configurations', now: () => reportingExcludeRorChurn() ? 'not counted as churn (within ' + crmRorWindowDays() + ' days of the sale)' : 'counted as churn' },
   population:           { label: 'Who is in the retention book', where: 'Settings → Configurations (and the Attrition Steps toggles)', now: () => [retenExclRenewalSubs() ? 'renewal subscriptions out' : 'renewal subscriptions in', retenExclZeroPay() ? '$0-paying out' : '$0-paying in', retenExclOneSvc() ? 'under 2 services out' : 'under 2 services in', retenExclFrozenOneSvc() ? 'frozen with 1 service out' : 'frozen with 1 service in'].join(' · ') },
   renewal_sources:      { label: 'Which sources are renewals', where: 'Settings → Marketing & lead sources (revenue class = Renewal)', now: () => 'a subscription whose source is classed Renewal' },
@@ -182,7 +182,7 @@ _semDefine('trailing12_attrition', {
   label: 'Trailing 12-month attrition', entity: 'Retention book', unit: 'rate', rules: ['recurring_services', 'population', 'excluded_reasons', 'ror'],
   meaning: 'The same read as annual attrition, but over the last 365 days, so it is comparable on any day of the year.',
   formula: 'counted cancels in the last 365 days ÷ the book exactly one year ago',
-  used: ['Retention → Attrition Steps (Trailing 12 months tile)'],
+  used: ['Retention → Attrition Steps (Book attrition · 12 mo, the headline)', 'Overview → Book attrition · 12 mo', 'Market Watch'],
   compute: (book, today) => {
     const t = today || new Date(); const s = new Date(t); s.setFullYear(s.getFullYear() - 1);
     const st = s.toISOString().slice(0, 10), en = t.toISOString().slice(0, 10);
@@ -350,6 +350,10 @@ function viewSemanticDefinitions(opts) {
         el('div', { class: 'text-xs', style: { color: 'var(--text-muted)' } }, 'How every number is built: the rules in force, the things we count, and each metric’s formula. A screen listed under a metric reads that exact definition.')),
       el('input', { class: 'rounded-lg border px-3 py-1.5 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', minWidth: '220px' }, placeholder: 'Search definitions…', value: state._semSearch || '',
         oninput: (e) => { state._semSearch = e.target.value; clearTimeout(viewSemanticDefinitions._t); viewSemanticDefinitions._t = setTimeout(() => { mountApp(); const i = document.querySelector('input[placeholder^="Search definitions"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); } })),
+    // The sales, rep and attrition numbers agreed with Isaac (core/metric-defs.js), first: the same text as every hover tip.
+    typeof METRIC_DEFS !== 'undefined' ? section('Sales, rep and attrition numbers', 'One definition each, used on every page and for every user type. The hover text on these numbers is this text.',
+      ...[...new Set(METRIC_DEFS.map(d => d.group))].map(g => el('div', {}, lab(g), ...METRIC_DEFS.filter(d => d.group === g && hit(d.name, d.def)).map(d => el('div', { 'data-metric-def': d.id, class: 'py-1.5', style: { borderTop: '1px solid var(--border)' } },
+        el('div', { class: 'text-sm font-bold' }, d.name), el('div', { class: 'text-xs' }, d.def)))))) : null,
     section('Rules', 'What counts. These are set in Settings and read live, so this is what is in force right now.',
       el('div', { class: 'scroll-x' }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
         el('thead', {}, el('tr', {}, ...['Rule', 'In force now', 'Change it in'].map(t => el('th', { class: 'px-3 py-2 text-left text-[10px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t)))),

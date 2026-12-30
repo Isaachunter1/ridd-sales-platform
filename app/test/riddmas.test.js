@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'competitions', 'c
 const between = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, 'marker: ' + a); return s.slice(i, j); };
 const P = new Function(between(src, 'function compPortalSaleKeys', 'function officeCompSales(') + ';return compPortalSaleKeys;')();
 const R = new Function(between(src, 'const OFFICE_COMP_TRAIL_DAYS', 'function officeCompFirstMonday') + between(src, 'const RIDDMAS_IS_TARGETS', '// The live numbers for the page.')
-  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue, riddmasLoyDefaults, riddmasLoyValue, riddmasLoyMet, riddmasLoyScore, riddtopiaTierDefaults, riddtopiaTiers, riddtopiaClimb, riddtopiaPrizeLines, riddtopiaGoalTiers, riddtopiaPctDefaults, officeCompExpectedRevenue };')();
+  + between(src, 'const OFFICE_BINGO', 'const OFFICE_COMP_TRAIL_DAYS') + ';return { riddmasDays, riddmasDayLocked, riddmasOwed, riddmasScore, RIDDMAS_IS_TARGETS, OFFICE_COMPS, riddmasBuildTarget, riddmasDayDefaults, riddmasValue, riddmasLoyDefaults, riddmasLoyValue, riddmasLoyMet, riddmasLoyScore, riddtopiaTierDefaults, riddtopiaTiers, riddtopiaClimb, riddtopiaPrizeLines, riddtopiaGoalTiers, riddtopiaPctDefaults, officeCompExpectedRevenue };')();
 const DAYS = R.riddmasDays(new Date(2026, 11, 7)), rc = (n) => n <= 5 ? 25000 : 50000;
 const sale = (o) => Object.assign({ rep: 'a', day: DAYS[0], svc: 'Pest Control', months: 12, rev: 700, init: 99, ren: false, ots: false, pest: true, combo: false, serviced: true, addon: false }, o);
 const run = (rows, today) => R.riddmasScore(rows, ['a'], DAYS, today || '2026-12-31', rc)[0];
@@ -17,7 +17,7 @@ test('the ten days are two Monday-to-Friday weeks; the card says Day 5 is the pe
 test('a day is hit once its accounts are serviced, pending while they are only sold, and pays that day\'s RIDDCOIN', () => {
   const five = (n, o) => Array.from({ length: n }, () => sale(o));
   let r = run(five(5, {})); assert.equal(r.cells[0].st, 'hit'); assert.equal(r.rc, 25000); assert.equal(r.hits, 1);
-  r = run([...five(4, {}), sale({ serviced: false })]); assert.equal(r.cells[0].st, 'pending'); assert.equal(r.rc, 0); assert.equal(r.rcPending, 25000); assert.equal(r.cells[0].v, 5); assert.equal(r.cells[0].vS, 4);
+  r = run([...five(4, {}), sale({ serviced: false })], DAYS[4]); assert.equal(r.cells[0].st, 'pending'); assert.equal(r.rc, 0); assert.equal(r.rcPending, 25000); assert.equal(r.cells[0].v, 5); assert.equal(r.cells[0].vS, 4);
   r = run(five(4, {})); assert.equal(r.cells[0].st, 'miss');
   r = run(five(4, {}), DAYS[0]); assert.equal(r.cells[0].st, 'open'); assert.equal(r.cells[1].st, 'future');   // today is still open; tomorrow has not happened
   r = run([...five(4, {}), sale({ addon: true })]); assert.equal(r.cells[0].st, 'hit');                          // an upsell (add-on ticket) is a sale (per Isaac, Dec 9)
@@ -104,4 +104,19 @@ test('a rep on their own schedule is scored on their own days: Day N is their Nt
   assert.equal(a.cells[2].st, 'miss'); assert.equal(a.cells[0].st, 'miss');                  // the same Wednesday is Day 3 for a Monday-to-Friday rep
   const short = R.riddmasScore([], ['s'], () => ['2026-12-12', '2026-12-13'], '2026-12-31', rc)[0];
   assert.equal(short.cells.length, 10); assert.equal(short.cells[2].st, 'future'); assert.equal(short.cells[2].day, null);   // fewer than ten days scheduled: the rest never open
+});
+
+test('a day locks once its trailing week passes: sold counts as earned, and only locked days are applied to wallets', () => {
+  assert.equal(R.riddmasDayLocked('2026-12-07', '2026-12-13'), false); assert.equal(R.riddmasDayLocked('2026-12-07', '2026-12-14'), true);
+  const five = (n, o) => Array.from({ length: n }, () => sale(o));
+  const rows = [...five(4, {}), sale({ serviced: false }), ...five(5, { day: DAYS[9], rev: 900 })]   /* Day 10 is $4,000 of revenue */;
+  let r = run(rows, '2026-12-13');                                     // Day 1 still in its week: pending, nothing locked
+  assert.equal(r.cells[0].st, 'pending'); assert.equal(r.rcPending, 25000); assert.equal(r.rcLocked, 0);
+  r = run(rows, '2026-12-14');                                         // Day 1's week is over: it counts; Day 10 (Dec 18) is not locked yet
+  assert.equal(r.cells[0].st, 'hit'); assert.equal(r.cells[0].lockedPending, true); assert.equal(r.rcPending, 0);
+  assert.equal(r.rcLocked, 25000); assert.deepEqual(r.lockedDays, [1]);
+  r = run(rows, '2026-12-25'); assert.equal(r.rc, 75000); assert.equal(r.rcLocked, 75000); assert.deepEqual(r.lockedDays, [1, 10]);
+  const owed = R.riddmasOwed([Object.assign(r, { name: 'A' })], { a: 25000 });
+  assert.equal(owed.length, 1); assert.equal(owed[0].owed, 50000);   // what RIDDMAS already granted is never paid twice
+  assert.equal(R.riddmasOwed([Object.assign(r, { name: 'A' })], { a: 75000 }).length, 0);
 });

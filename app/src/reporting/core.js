@@ -574,7 +574,7 @@ function openReportingAreaStatsModal({ area, peers, kind }) {
     { label: 'Subscriptions',    val: (a) => a.subs,        fmt: (v) => fmt.int(v),   better: 'high' },
     { label: 'Total ARV',        val: (a) => a.arv,         fmt: (v) => fmt.usd0(v),  better: 'high' },
     { label: 'Contract revenue', val: (a) => a.contract,    fmt: (v) => fmt.usd0(v),  better: 'high' },
-    { label: 'ACV',              val: (a) => a.avgContract, fmt: (v) => fmt.usd0(v),  better: 'high' },
+    { label: 'Weighted ACV',     val: (a) => a.avgContract, fmt: (v) => fmt.usd0(v),  better: 'high' },
     { label: 'Lifetime retention', val: (a) => a.attritionEligible ? (1 - a.cancelRate) : null, fmt: (v) => (v * 100).toFixed(1) + '%', better: 'high' },
     { label: 'Lifetime attrition', val: (a) => a.attritionEligible ? a.cancelRate : null,       fmt: (v) => (v * 100).toFixed(1) + '%', better: 'low' },
   ];
@@ -708,7 +708,7 @@ function openReportingSliceStatsModal({ chartTitle, sliceLabel, rows, siblings, 
         cxlSlice
           ? stat('ARR lost', fmt.usd0(rows.reduce((a, r) => a + (Number(r.annual_recurring_value) || 0), 0)))
           : stat('Active ARR', fmt.usd0(arrActive), fmt.int(activeRows.length) + ' active subs'),
-        stat('ACV', n ? fmt.usd0(contract / n) : '—', fmt.usd0(contract) + ' total contract'),
+        stat('Weighted ACV', n ? fmt.usd0(contract / n) : '—', fmt.usd0(contract) + ' total contract'),
         cxlSlice
           ? stat('Median lifetime', medianLife != null ? medianLife.toFixed(1) + ' mo' : '—', lives.length ? Math.round(lives.filter(v => v < 12).length / lives.length * 100) + '% left within 12 mo' : '')
           : stat('Attrition', n ? (countedCxl.length / n * 100).toFixed(1) + '%' : '—', fmt.int(countedCxl.length) + ' counted cancels · lifetime' + (medianLife != null ? ' · median ' + medianLife.toFixed(1) + ' mo' : ''))),

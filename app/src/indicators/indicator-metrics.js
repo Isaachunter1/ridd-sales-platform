@@ -27,7 +27,7 @@ const IND_METRIC_DEFS = [
   { key: 'sellingDays', label: 'Days w/ Sale',   def: 'Distinct sold dates.' },
   { key: 'acctsPerDay', label: 'Accts/Day',      def: 'Sales ÷ days with a sale.' },
   { key: 'revPerDay',   label: '$/Day',          def: 'Revenue ÷ days with a sale.' },
-  { key: 'acv',         label: 'ACV',            def: 'Contract value ÷ sales, recurring new only (one-time services and renewals are always out — see Weighted / One-Time / Renewal ACV on the leaderboard).', fixed: { oneTime: false, renewals: false } },
+  { key: 'acv',         label: 'Recurring ACV',  def: 'Contract value ÷ sales, recurring new only (one-time services and renewals are always out — see Weighted / One-Time / Renewal ACV on the leaderboard).', fixed: { oneTime: false, renewals: false } },
   { key: 'avgInitial',  label: 'Avg Init',       def: 'Mean initial price.' },
   { key: 'avgPest',     label: 'Pest Init',      def: 'Mean initial price, Sentricon / German Roach / Interior Flea left out.', fixed: { addOns: false } },
   { key: 'myPct',       label: 'Multi-Year %',           def: 'Multi-year (18+ mo) ÷ (12-mo + multi-year). Other terms and the MY % excluded services are out of both sides.', fixed: { oneTime: false, addOns: false } },

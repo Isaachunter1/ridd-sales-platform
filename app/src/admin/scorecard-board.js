@@ -407,10 +407,21 @@ function annualSynopsisOf(profile, year) {
     if (AU && (AU.audit.length || AU.accuracy.length)) { const c = AU.audit.length ? int(AU.audit.length) + ' audited call' + (AU.audit.length === 1 ? '' : 's') + ', average ' + av(AU.audit).toFixed(1) : '', ac = AU.accuracy.length ? int(AU.accuracy.length) + ' accuracy check' + (AU.accuracy.length === 1 ? '' : 's') + ', average ' + av(AU.accuracy).toFixed(1) : '';
       let hasAcc = false; try { hasAcc = ((scorecardTplFor(getScorecardTemplate(scorecardDeptOf(profile)), year + '-12') || {}).metrics || []).some(x => x.id === 'accuracy'); } catch (e) { hasAcc = false; }
       if (hasAcc) { if (c) out.audit = c; if (ac) out.accuracy = ac; } else { const t = [c, ac].filter(Boolean).join(' \u00b7 '); if (t) out.audit = t; } } } catch (e) { /* no line */ }
-  try { if (typeof mklMonth === 'function' && (state.reportingSubscriptions || []).length) { let n = 0, rev = 0, my = 0, rec = 0, cx = 0;
-      for (const ym of yms) { const D = mklMonth(ym); for (const r of ((D && D.sales) || [])) { const who = String(r.sold_by || '').trim(); if (norm(typeof flipLastFirst === 'function' ? flipLastFirst(who) : who) !== key) continue;
-        n++; rev += Number(r.subscription_contract_value) || 0; if ((Number(r.agreement_length) || 0) > 12) my++; if ((Number(r.annual_recurring_value) || 0) > 0) rec++; if (r.subscription_date_canceled || /cancel/i.test(String(r.subscription_status || ''))) cx++; } }
-      if (n > 0) out.indicators = int(n) + ' new sales \u00b7 ' + fmt.usd0(rev) + ' new revenue \u00b7 ACV ' + fmt.usd0(rev / n) + ' \u00b7 multi-year ' + p1(my / n) + ' \u00b7 recurring ' + p1(rec / n) + ' \u00b7 attrition ' + p1(cx / n) + ' \u00b7 FieldRoutes, Jan\u2013Nov'; } } catch (e) { /* no line */ }
+  // Indicators: the player card's own numbers and rules (per Isaac, Dec 29 2026: the review read different numbers from the
+  // player card). The same sales set (indicatorSales, every department), the same definitions (METRIC_DEFS): new sales
+  // with add-ons in and renewals out, revenue as FieldRoutes shows it today, Recurring ACV, Multi-Year %, Attrition
+  // (no 3-day ROR) and Renewal Attrition. January through November by sold date.
+  try { if (typeof indicatorSales === 'function' && (state._indicatorRawSales || []).length) {
+      const keep = state.indicatorDept; let rows = []; try { state.indicatorDept = 'all'; rows = indicatorSales() || []; } finally { state.indicatorDept = keep; }
+      const canon = (n) => typeof getCanonicalRepName === 'function' ? getCanonicalRepName(n) : n, lo = new Date(year, 0, 1), hi = new Date(year, ANNUAL_MONTHS, 0, 23, 59, 59);
+      const mine = rows.filter(x => { if (norm(canon(x.rep)) !== key) return false; const d = typeof _parseSlashDate === 'function' ? _parseSlashDate(x.dateSold) : null; return !!d && d >= lo && d <= hi; });
+      const isRen = (x) => typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(x), neu = mine.filter(x => !isRen(x));
+      const n = neu.length, rev = neu.reduce((t, x) => t + (Number(x.contractValue) || 0), 0), acv = typeof indAcvSplit === 'function' ? indAcvSplit(neu).acv : 0;
+      let tw = 0, mu = 0; for (const x of neu) { const b = typeof myBucketOf === 'function' ? myBucketOf(x) : null; if (b === 'multi') mu++; else if (b === 'twelve') tw++; }
+      const rate = (kind) => { let sv = 0, cx = 0; for (const x of mine) { const q = _attrRevParts(x, { kind, ror: false }); sv += q.serv; cx += q.cxl; } return sv > 0 ? cx / sv : null; };
+      const at = rate('new'), ar = rate('renewal');
+      if (n > 0) out.indicators = int(n) + ' new sales \u00b7 ' + fmt.usd0(rev) + ' new revenue \u00b7 Recurring ACV ' + fmt.usd0(acv) + ' \u00b7 multi-year ' + (mu + tw > 0 ? p1(mu / (mu + tw)) : '\u2014')
+        + ' \u00b7 attrition ' + (at == null ? '\u2014' : p1(at)) + (ar != null ? ' \u00b7 renewal attrition ' + p1(ar) : '') + ' \u00b7 FieldRoutes, Jan\u2013Nov'; } } catch (e) { /* no line */ }
   return out;
 }
 // One rep's year: 12 months (score or null), the average of the months that have one, and the counts behind it.
@@ -543,6 +554,7 @@ function openAnnualReviewModal(profile, year, canEdit) {
           return el('div', { class: 'rounded-lg border p-3', style: { borderColor: 'var(--border)', background: 'var(--card)' } },
             el('div', { class: 'flex items-baseline gap-2 flex-wrap mb-1.5' },
               el('span', { class: 'text-sm font-bold' }, S.label),
+              S.id === 'indicators' || S.id === 'close_pct' ? el('button', { type: 'button', 'data-metric-defs-open': S.id, class: 'text-[10px] underline', style: muted, onclick: () => openMetricDefinitions(S.id === 'indicators' ? ['new_sale', 'new_revenue', 'recurring_acv', 'multi_year', 'attrition', 'attrition_renewal'] : ['close_pct']) }, 'Definitions') : null,
               el('span', { class: 'text-[10px]', style: muted }, Math.round(S.weight * 100) + '% of the scorecard \u00b7 ' + (S.n ? 'average of ' + S.n + ' month' + (S.n === 1 ? '' : 's') : 'nothing saved for ' + year)
                 + (S.nRate ? ' \u00b7 average rate ' + fmtScore(S.rate, 1) + '%' + (S.nRate < S.n ? ' (' + S.nRate + ' month' + (S.nRate === 1 ? '' : 's') + ')' : '') : '')),
               el('span', { class: 'ml-auto text-lg font-black tabular-nums', style: { color: b.color } }, S.score != null ? fmtScore(S.score, 1) : '\u2014')),

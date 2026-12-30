@@ -9,6 +9,8 @@
 // Reporting tab. Nobody else sees these notifications.
 function exceptionFeedScope() {
   if (typeof isOwnerUser === 'function' && isOwnerUser()) return { kind: 'all', teams: null };
+  // Admins get the same feed (per Isaac, Dec 28 2026: admins see "the exact same views i have as admin - owner").
+  if (typeof isFullAdminRole === 'function' && isFullAdminRole(String((state.profile || {}).role || ''))) return { kind: 'all', teams: null };
   return null;
 }
 

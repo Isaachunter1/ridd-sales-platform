@@ -1950,7 +1950,7 @@ function d2dRepGoalsCard(partnerOnly) {
   // Revenue goal = Accounts × ACV (per Isaac, Oct 15): type any two, the third fills in. Retained % and
   // Other goal retired (any stored values are kept). The derived one shows in grey and stays editable —
   // typing in it makes it one of the two you set, and the oldest of the other two becomes the derived one.
-  const COLS = [['Revenue goal', 'annual_revenue_goal'], ['Accounts', 'accounts'], ['ACV', 'acv']];
+  const COLS = [['Revenue goal', 'annual_revenue_goal'], ['Accounts', 'accounts'], ['Recurring ACV', 'acv']];
   const repRow = (r) => {
     const g = r.g;
     const cur = () => { const yg = g.year_goals || {}; return { rev: Number(g.annual_revenue_goal) || 0, accounts: Number(yg.accounts) || 0, acv: Number(yg.acv) || 0 }; };

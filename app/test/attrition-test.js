@@ -57,6 +57,7 @@ const src = [
   extractFn('_attrRevIsAct'),
   extractFn('_attrRevIsOTS'),
   extractFn('attrFreezeDate'),
+  'function _indicatorIsRenewal(s) { return /^renewal/i.test(String((s && s.source) || "")); }',
   extractFn('_attrRevParts'),
   extractFn('_attrRevPartsFrozen'),
   extractFn('_isRorReason'),
@@ -87,6 +88,14 @@ const cases = [
   ['saved account (Active + cancel date): kept, no churn',      S({ status: 'Active', active: 'Yes', cancelDate: '8/1/2026', cancelReason: 'Moved' }), { serv: 1000, cxl: 0 }],
   ['blank status + active No + cancel date: churn',             S({ status: '', active: 'No', cancelDate: '8/1/2026', cancelReason: 'Moved' }), { serv: 1000, cxl: 1000 }],
 ];
+// Dec 29 2026 rules (Isaac): renewed-away plans are not cancels; renewals are their own number; Overall puts RORs back.
+const cases2 = [
+  ['plan cancelled because it RENEWED onto a new plan: kept, not churn', S({ status: 'Inactive', active: 'No', cancelDate: '8/1/2026', cancelReason: 'Renewal - Loyalty' }), {}, { serv: 1000, cxl: 0 }],
+  ['a renewal sale is out of new-sale attrition', S({ source: 'Renewal - Outbound', status: 'Inactive', active: 'No', cancelDate: '8/1/2026', cancelReason: 'Moved' }), {}, { serv: 0, cxl: 0 }],
+  ['...and in Renewal Attrition', S({ source: 'Renewal - Outbound', status: 'Inactive', active: 'No', cancelDate: '8/1/2026', cancelReason: 'Moved' }), { kind: 'renewal' }, { serv: 1000, cxl: 1000 }],
+  ['Overall Attrition counts a serviced 3-day ROR', S({ status: 'Inactive', active: 'No', cancelDate: '5/2/2026', cancelReason: '3 Day ROR' }), { ror: true }, { serv: 1000, cxl: 1000 }],
+  ['Overall still leaves one-time services out', S({ subscription: 'One Time Pest Control', contract: '', status: 'Inactive', active: 'No', cancelDate: '5/2/2026' }), { ror: true }, { serv: 0, cxl: 0 }],
+];
 let fail = 0;
 // Freeze points, with an explicit "today" so these never drift: Aug 31 freezes Jan 1–Aug 31 sales; Jan 31 freezes the year.
 const _iso = (d) => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : null;
@@ -107,6 +116,7 @@ for (const [label, row, want] of [
   ['frozen: spring sale cancelled before Aug 31: counted as lost', S({ status: 'Inactive', active: 'No', cancelDate: '8/1/2026', cancelReason: 'Moved' }), { serv: 1000, cxl: 1000, frozen: true }],
   ['frozen: fall sale has no freeze point yet (before Jan 31)', S({ dateSold: '10/1/2026' }), { serv: 0, cxl: 0, frozen: false }],
 ]) { const got = _attrRevPartsFrozen(row, TODAY); if (got.serv !== want.serv || got.cxl !== want.cxl || got.frozen !== want.frozen) { fail++; console.error('  \u2717 ' + label + '  got ' + JSON.stringify(got)); } else console.log('  \u2713 ' + label); }
+for (const [label, row, o, want] of cases2) { const got = _attrRevParts(row, o); if (got.serv !== want.serv || got.cxl !== want.cxl) { fail++; console.error('  \u2717 ' + label + '  got ' + JSON.stringify(got)); } else console.log('  \u2713 ' + label); }
 for (const [label, row, want] of cases) {
   const got = _attrRevParts(row);
   const ok = got.serv === want.serv && got.cxl === want.cxl;

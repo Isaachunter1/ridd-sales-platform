@@ -25,7 +25,8 @@
 //   Authorization: Bearer <caller's Supabase session JWT>
 // Body:
 //   {
-//     mode: 'create' | 'update',
+//     mode: 'create' | 'update' | 'profile' | 'reset',
+//     // 'reset': { user_id } — emails that user a set-your-password link; the address is looked up here
 //     password: '...',                  // required, ≥ 8 chars
 //     // For 'create':
 //     email: '...', full_name: '...', role: 'rep'|'admin_rep'|..., office_id?: ...,
@@ -107,8 +108,29 @@ exports.handler = async (event) => {
   catch (err) { return json(400, { error: 'Bad JSON: ' + err.message }); }
 
   const { mode, password } = body;
-  if (!['create', 'update', 'profile'].includes(mode)) {
-    return json(400, { error: 'mode must be "create", "update" or "profile"' });
+  if (!['create', 'update', 'profile', 'reset'].includes(mode)) {
+    return json(400, { error: 'mode must be "create", "update", "profile" or "reset"' });
+  }
+  // mode 'reset' (per Isaac and Cam, Dec 29 2026: brand-new reps could not get in, and the Creative Director could not
+  // send them a reset link because a user manager never sees login emails). Emails the user Supabase's own
+  // set-your-password link. The address is looked up here from the login itself, never sent from the browser, and only
+  // a masked copy goes back, so the caller still never sees it. Not on an admin account unless the caller is a full
+  // admin. Sends only; nothing about the account changes.
+  if (mode === 'reset') {
+    const user_id = String(body.user_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(user_id)) return json(400, { error: 'user_id required' });
+    const { data: tgt, error: tgtErr } = await admin.from('profiles').select('id, role').eq('id', user_id).maybeSingle();
+    if (tgtErr) return json(500, { error: 'Profile lookup failed: ' + tgtErr.message });
+    if (!tgt) return json(404, { error: 'User not found' });
+    if ((callerIsManager || callerIsDirector) && PRIV.includes(String(tgt.role))) return json(403, { error: 'Only an admin can send an admin a reset link' });
+    const { data: au, error: auErr } = await admin.auth.admin.getUserById(user_id);
+    const email = au && au.user && au.user.email;
+    if (auErr || !email) return json(404, { error: 'This user has no app login yet. An admin can create one with a password.' });
+    const site = String(process.env.URL || '').replace(/\/$/, '');
+    const { error: rsErr } = await admin.auth.resetPasswordForEmail(email, site ? { redirectTo: site } : undefined);
+    if (rsErr) return json(/rate|limit|seconds/i.test(rsErr.message || '') ? 429 : 500, { error: /rate|limit|seconds/i.test(rsErr.message || '') ? 'A reset link was sent a moment ago. Wait a minute and try again.' : 'Could not send: ' + rsErr.message });
+    const [u, d] = email.split('@');
+    return json(200, { ok: true, user_id, sent_to: (u.slice(0, 1) + '***@' + (d || '')) });
   }
   if (callerIsManager && mode === 'update') return json(403, { error: 'Only an admin can change a password or login email' });
   // mode 'profile' (per Isaac, Dec 15 2026: "the creative director can have permission to edit profiles too"): a user
