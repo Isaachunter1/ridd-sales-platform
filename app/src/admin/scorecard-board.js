@@ -427,6 +427,58 @@ function annualSynopsisOf(profile, year) {
         + ' \u00b7 attrition ' + (at == null ? '\u2014' : p1(at)) + (ar != null ? ' \u00b7 renewal attrition ' + p1(ar) : '') + ' \u00b7 FieldRoutes, YTD through ' + _ytdLbl; } } catch (e) { /* no line */ }
   return out;
 }
+// Indicators on the annual review as target bars (per Isaac, Dec 30 2026: "i like option b lets roll with that"). One bar
+// per scorecard indicator: the red / yellow / green range from SCORECARD_INDICATOR_BANDS, a dark mark where the rep's YTD
+// number lands, and a dashed mark for the team average (the average of the department's active reps who have a number).
+// YTD = Jan 1 through today (the whole year for a past year), the same sales and rules as the monthly Indicators score.
+// Inside Sales only: Loyalty's indicators aren't worked out yet.
+function annualIndicatorBars(profile, year) {
+  if (typeof scorecardIndicatorStats !== 'function' || typeof SCORECARD_INDICATOR_BANDS === 'undefined') return null;
+  const dept = scorecardDeptOf(profile); if (dept === 'loyalty') return null;
+  const end = annualYtdEnd(year), iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const range = year + '-01-01..' + iso(end);
+  let me = null; try { me = scorecardIndicatorStats(profile.id, range); } catch (e) { me = null; }
+  if (!me || !me.n) return null;
+  const team = (state.allProfiles || []).filter(p => p && p.id && p.is_active !== false && scorecardDeptOf(p) === dept && /^rep_office/.test(String(p.role || '')));
+  const teamStats = []; for (const p of team) { try { const t = scorecardIndicatorStats(p.id, range); if (t && t.n) teamStats.push(t); } catch (e) { /* skip */ } }
+  const avg = (k) => { const v = teamStats.map(t => t[k]).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const fmtV = (v, u) => v == null ? '\u2014' : u === '$' ? '$' + Math.round(v).toLocaleString('en-US') : (Math.round(v * 10) / 10) + '%';
+  const muted = { color: 'var(--text-muted)' };
+  const rows = [];
+  for (const B of SCORECARD_INDICATOR_BANDS) {
+    const v = me[B.key], tv = avg(B.key);
+    const span = (B.green - B.red) || Math.max(1, B.green * 0.1);
+    let lo = B.red - span * 1.5, hi = B.green + span * 1.5;
+    for (const x of [v, tv]) if (x != null && isFinite(x)) { if (x < lo) lo = x - span * 0.25; if (x > hi) hi = x + span * 0.25; }
+    if (B.unit === '%') { lo = Math.max(0, lo); hi = Math.min(100, hi); if (B.red === B.green) lo = Math.min(lo, 50); }
+    else lo = Math.max(0, lo);
+    const pc = (x) => Math.max(0, Math.min(100, (x - lo) / ((hi - lo) || 1) * 100));
+    // A 100% indicator (Signed agreement, Auto Pay) has no yellow: green is only the very end, so keep a sliver of it visible.
+    const r = B.red === B.green ? Math.min(pc(B.red), 96) : pc(B.red), g = B.red === B.green ? r : pc(B.green);
+    const zone = v == null ? null : (B.strict ? v > B.green || v === B.green : v >= B.green) ? 'Green' : v >= B.red ? 'Yellow' : 'Red';
+    const track = el('div', { style: { position: 'relative', height: '14px', borderRadius: '4px', display: 'flex', overflow: 'visible' } },
+      el('div', { style: { width: r + '%', background: '#f2c4be', borderRadius: '4px 0 0 4px' } }),
+      el('div', { style: { width: (g - r) + '%', background: '#f6e2a8' } }),
+      el('div', { style: { width: (100 - g) + '%', background: '#bfe0c8', borderRadius: '0 4px 4px 0' } }),
+      tv != null ? el('span', { title: 'Team average ' + fmtV(tv, B.unit), style: { position: 'absolute', top: '2px', left: pc(tv) + '%', height: '10px', borderLeft: '2px dashed #fff' } }) : null,
+      v != null ? el('span', { title: profile.full_name + ' ' + fmtV(v, B.unit), style: { position: 'absolute', top: '-3px', left: 'calc(' + pc(v) + '% - 1.5px)', width: '3px', height: '20px', background: 'var(--text)', borderRadius: '2px' } }) : null);
+    rows.push(
+      el('div', { class: 'text-xs font-semibold', style: { minWidth: '0' } }, B.label),
+      el('div', { style: { minWidth: '0' } }, track,
+        el('div', { class: 'flex justify-between text-[10px] tabular-nums', style: { color: 'var(--text-subtle)', marginTop: '2px' } },
+          el('span', {}, fmtV(lo, B.unit)), el('span', {}, B.red === B.green ? 'green at ' + fmtV(B.green, B.unit) : 'red ' + fmtV(B.red, B.unit) + ' \u00b7 green ' + fmtV(B.green, B.unit)), el('span', {}, fmtV(hi, B.unit)))),
+      el('div', { class: 'text-right tabular-nums', 'data-annual-ind': B.key },
+        el('div', { class: 'text-sm font-black', style: { color: zone === 'Green' ? '#2f7d4a' : zone === 'Yellow' ? '#9a6b00' : zone === 'Red' ? '#b3261e' : 'var(--text-subtle)' } }, fmtV(v, B.unit)),
+        el('div', { class: 'text-[10px]', style: muted }, 'team ' + fmtV(tv, B.unit))));
+  }
+  const key = (bg, t, extra) => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: Object.assign({ width: '10px', height: '10px', borderRadius: '2px', background: bg, display: 'inline-block' }, extra || {}) }), t);
+  return el('div', { 'data-annual-ind-bars': '1', class: 'mb-2' },
+    el('div', { class: 'grid items-center', style: { gridTemplateColumns: 'minmax(84px, 128px) minmax(0, 1fr) 70px', gap: '8px 12px' } }, ...rows),
+    el('div', { class: 'flex flex-wrap gap-x-4 gap-y-1 text-[11px] mt-2', style: muted },
+      key('#f2c4be', 'Red'), key('#f6e2a8', 'Yellow'), key('#bfe0c8', 'Green'), key('var(--text)', profile.full_name ? String(profile.full_name).split(' ')[0] : 'Rep'),
+      key('#fff', 'Team average (' + teamStats.length + ' rep' + (teamStats.length === 1 ? '' : 's') + ')', { border: '2px dashed #9a988f' }),
+      el('span', {}, 'YTD through ' + end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' \u00b7 ' + me.n.toLocaleString('en-US') + ' new sales')));
+}
 // One rep's year: 12 months (score or null), the average of the months that have one, and the counts behind it.
 const ANNUAL_MONTHS = 11;
 function annualScoreOf(profileId, year) {
@@ -572,6 +624,7 @@ function openAnnualReviewModal(profile, year, canEdit) {
               el('span', { class: 'ml-auto text-lg font-black tabular-nums', style: { color: b.color } }, S.score != null ? fmtScore(S.score, 1) : '\u2014'), noteBtn(S.label)),
             el('div', { class: 'grid gap-1 mb-2', style: { gridTemplateColumns: 'repeat(' + ANNUAL_MONTHS + ', minmax(0, 1fr))' } }, ...S.months.map((v, i) => el('div', { class: 'text-[10px] tabular-nums text-center rounded py-0.5', title: mName(A.months[i].ym) + (v != null ? ': ' + fmtScore(v, 1) : ': nothing saved'),
               style: v != null ? { background: scorecardBand(v).bg, color: scorecardBand(v).color, fontWeight: '700' } : { color: 'var(--text-subtle)' } }, v != null ? String(Math.round(v)) : '\u00b7'))),
+            S.id === 'indicators' ? (() => { try { return annualIndicatorBars(profile, year); } catch (e) { return null; } })() : null,
             SY[S.id] ? el('div', { 'data-annual-synopsis': S.id, class: 'text-[12px] font-semibold tabular-nums mb-2', style: { lineHeight: '1.35' } }, SY[S.id]) : null,
             noteOpen.has(S.label) ? (() => { const t = area(() => N[S.label], (v) => { N[S.label] = v; }, S.label + ' notes', 3); t.setAttribute('data-annual-note-box', S.label.replace(/"/g, '')); return t; })() : null); })),
       // Every rep goal set at this year's monthly reviews (per Isaac, Dec 17 2026: "pull in all of the goals that they set for
