@@ -735,7 +735,7 @@ function salesTable(rows, { isAdmin = false, sortKey, sortDir, onSort, showBacke
     monthly:  'Recurring monthly price after the initial.',
     revenue:  'Contract revenue the sale is credited for (initial + recurring for the term). Commission, goals and the leaderboard all run on this number.',
     sold:     'The date the sale was logged / signed.',
-    pif:      'Paid in Full — the "Paid In Full" button on the customer card in FieldRoutes. Synced automatically; no backend hold and full commission pays out.',
+    pif:      'Paid in Full — the "Paid In Full" button on the customer card in FieldRoutes. Synced automatically. Pays as its contract term (no PIF extra since Dec 30 2026).',
     commercial: 'Commercial account — the Commercial Account toggle on the customer card in FieldRoutes. Synced automatically; pays the commercial rate.',
     comm:     'Commission paid — stamped by payroll when this sale goes out on a pay run.',
     upfront:  'Passed Audit — the office flagged this account Passed Audit in FieldRoutes (signed agreement, autopay on file, charged upfront). Makes the sale commissionable on the sale date and feeds the Passed Audit % pay tier.',
@@ -1857,7 +1857,7 @@ function openNewSaleModal(defaultRepId, existingSale = null, opts = {}) {
     // downstream (PIF from CRM payments, $2k+ ACV commercial flag in the
     // queue), so these are the early manual call, not the only gate.
     el('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5' },
-      checkboxCard('Paid in Full', 'No hold on backend — full commission is paid upfront (auto-detected from CRM; override here)', (v) => { modalState.paid_in_full = v; updateFooter(); }, modalState.paid_in_full),
+      checkboxCard('Paid in Full', 'Pays as its contract term — no PIF extra since Dec 30 2026 (auto-detected from CRM; override here)', (v) => { modalState.paid_in_full = v; updateFooter(); }, modalState.paid_in_full),
       checkboxCard('Commercial', 'Commercial property — pays the commercial rate (base − 3.5pts). $2k+ ACV rows are flagged in the queue for this check.', (v) => { modalState.is_commercial = v; updateFooter(); }, modalState.is_commercial),
       checkboxCard('Passed Audit', 'The office flagged this account Passed Audit in FieldRoutes (signed agreement, autopay on file, charged upfront) — feeds the Passed Audit % tier on the Pay tab (70%+ passed pays 100% of commission; lower tiers pay 95 / 90 / 85%).', (v) => { modalState.upfront_collected = v; updateFooter(); }, modalState.upfront_collected),
     ),
@@ -2539,7 +2539,7 @@ function openSaleCommissionCard(s, { isAdmin = false, backend = false } = {}) {
   const mods = [];
   if (s.audit_status === 'below_minimums') mods.push('Below Minimums ×' + (Number(eff.below_min_multiplier ?? 50)) + '%');
   if (s.is_commercial) mods.push('Commercial rate');
-  if (s.paid_in_full) mods.push('Paid in full');
+  if (s.paid_in_full) mods.push(typeof isPifPay === 'function' && isPifPay(s) ? 'Paid in full' : 'Paid in full \u00b7 pays as its term');
   const row = (label, val, opts = {}) => el('div', { class: 'flex items-baseline justify-between', style: { gap: '12px', padding: '6px 0', borderTop: opts.top ? '1px solid var(--border)' : '0' } },
     el('div', { style: { fontSize: opts.big ? '12px' : '11px', fontWeight: opts.big ? '700' : '400', color: opts.big ? 'var(--text)' : 'var(--text-muted)' } }, label,
       opts.sub ? el('div', { style: { fontSize: '10px', color: 'var(--text-subtle)', marginTop: '1px' } }, opts.sub) : null),
@@ -3130,7 +3130,7 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
     const bkPayload = mk(grp(backendSales), (rid, list) => { const st = payrollRunStub(rid, [], period, list);
       return { rep_id: rid, sale_ids: list.map(x => x.id), totals: { backend_pay: Math.round(st.backendPay * 100) / 100, close_rate_bonus: st.closeBonus ? st.closeBonus.amount : 0, locked: list.filter(x => x.lock_status === 'lock').length, chargebacks: list.filter(x => x.lock_status === 'chargeback').length, accounts: list.length },
         inputs: isPayInputsSnapshot(rid, st.prof, { backend_lines: st.backendLines, close_rate_bonus: st.closeBonus, source: 'sales_tab_run' }) }; });
-    const oneTimeIds = sales.filter(x => x.sale_kind !== 'upsell' && (!!x.paid_in_full || !(Number(x.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(x.crm_subscription || '')))).map(x => x.id);
+    const oneTimeIds = sales.filter(x => x.sale_kind !== 'upsell' && ((typeof isPifPay === 'function' ? isPifPay(x) : !!x.paid_in_full) || !(Number(x.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(x.crm_subscription || '')))).map(x => x.id);
     const { error: er } = await supabase.rpc('confirm_payroll_run', { p_period_id: Number(period.id), p_pay_year: Number(state.payYear) || (period.start ? period.start.getFullYear() : new Date().getFullYear()), p_period_label: period.label,
       p_upfront: upPayload, p_backend: bkPayload, p_one_time: oneTimeIds, p_skipped: (skipped || []).map(x => x.id) });
     if (!er) {
@@ -3173,7 +3173,7 @@ async function confirmPayrollRun(sales, period, backendSales, skipped) {
   // as 12 months and waited on a backend it does not have. Its service name says one-time, so go by that too (from
   // the Dec 12 review; per Isaac, Dec 12 2026: "yeah one time services can just go straight to history").
   // Paid in full has no backend either (per Isaac, Dec 14 2026), so it goes straight to History the same way.
-  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && (!!s.paid_in_full || !(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')))).map(s => s.id);
+  const oneTime = sales.filter(s => s.sale_kind !== 'upsell' && ((typeof isPifPay === 'function' ? isPifPay(s) : !!s.paid_in_full) || !(Number(s.contract_months) > 0) || /^one[\s-]*time\b/i.test(String(s.crm_subscription || '')))).map(s => s.id);
   if (oneTime.length) {
     const { error: e2 } = await supabase.from('sales').update({ lock_status: 'lock', audit_2_at: now, backend_payroll_processed_at: now, backend_payroll_period_id: period.id }).in('id', oneTime);
     if (e2) toast('Paid, but one-time and paid-in-full accounts did not move to History (' + e2.message + ')', 'warn');
