@@ -392,9 +392,12 @@ function loadScorecardYearCloud(year, force) {
 //   audit / accuracy   the audited calls on file for the year (call_audits)
 //   indicators the rep's FieldRoutes new sales: count, revenue, ACV, multi-year %, recurring mix %, attrition
 // A source with nothing for the rep gives no line; nothing is estimated. → { [metric id]: text }.
+// YTD (per Isaac, Dec 30 2026: "those numbers on the annual performance reviews should be YTD numbers"): the review's
+// numbers run Jan 1 through today in the current year, and the whole year for a past year.
+function annualYtdEnd(year) { const now = new Date(); return Number(year) >= now.getFullYear() ? now : new Date(Number(year), 11, 31, 23, 59, 59); }
 function annualSynopsisOf(profile, year) {
   const out = {}, nm = String((profile && profile.full_name) || ''), norm = (n) => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '), key = norm(nm);
-  const yms = Array.from({ length: ANNUAL_MONTHS }, (_, i) => year + '-' + String(i + 1).padStart(2, '0')), p1 = (v) => (v * 100).toFixed(1) + '%', int = (v) => Math.round(v).toLocaleString('en-US');
+  const _ytd = annualYtdEnd(year), _ytdLbl = _ytd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), yms = Array.from({ length: _ytd.getMonth() + 1 }, (_, i) => year + '-' + String(i + 1).padStart(2, '0')), p1 = (v) => (v * 100).toFixed(1) + '%', int = (v) => Math.round(v).toLocaleString('en-US');
   try { const CR = typeof _closeRatesDeptStore === 'function' ? _closeRatesDeptStore() : null; let sold = 0, q = 0, n = 0;
     for (const ym of yms) { const reps = CR && CR.months && CR.months[ym] && CR.months[ym].reps; if (!reps) continue; for (const k in reps) if (norm(reps[k].name || k) === key) { sold += Number(reps[k].sold) || 0; q += Number(reps[k].qualified) || 0; n++; } }
     if (q > 0) out.close_pct = 'Close rate ' + p1(sold / q) + ' \u00b7 ' + int(sold) + ' sold of ' + int(q) + ' qualified leads \u00b7 Plaibook, ' + n + ' month' + (n === 1 ? '' : 's'); } catch (e) { /* no line */ }
@@ -413,7 +416,7 @@ function annualSynopsisOf(profile, year) {
   // (no 3-day ROR) and Renewal Attrition. January through November by sold date.
   try { if (typeof indicatorSales === 'function' && (state._indicatorRawSales || []).length) {
       const keep = state.indicatorDept; let rows = []; try { state.indicatorDept = 'all'; rows = indicatorSales() || []; } finally { state.indicatorDept = keep; }
-      const canon = (n) => typeof getCanonicalRepName === 'function' ? getCanonicalRepName(n) : n, lo = new Date(year, 0, 1), hi = new Date(year, ANNUAL_MONTHS, 0, 23, 59, 59);
+      const canon = (n) => typeof getCanonicalRepName === 'function' ? getCanonicalRepName(n) : n, lo = new Date(year, 0, 1), hi = _ytd;
       const mine = rows.filter(x => { if (norm(canon(x.rep)) !== key) return false; const d = typeof _parseSlashDate === 'function' ? _parseSlashDate(x.dateSold) : null; return !!d && d >= lo && d <= hi; });
       const isRen = (x) => typeof _indicatorIsRenewal === 'function' && _indicatorIsRenewal(x), neu = mine.filter(x => !isRen(x));
       const n = neu.length, rev = neu.reduce((t, x) => t + (Number(x.contractValue) || 0), 0), acv = typeof indAcvSplit === 'function' ? indAcvSplit(neu).acv : 0;
@@ -421,7 +424,7 @@ function annualSynopsisOf(profile, year) {
       const rate = (kind) => { let sv = 0, cx = 0; for (const x of mine) { const q = _attrRevParts(x, { kind, ror: false }); sv += q.serv; cx += q.cxl; } return sv > 0 ? cx / sv : null; };
       const at = rate('new'), ar = rate('renewal');
       if (n > 0) out.indicators = int(n) + ' new sales \u00b7 ' + fmt.usd0(rev) + ' new revenue \u00b7 Recurring ACV ' + fmt.usd0(acv) + ' \u00b7 multi-year ' + (mu + tw > 0 ? p1(mu / (mu + tw)) : '\u2014')
-        + ' \u00b7 attrition ' + (at == null ? '\u2014' : p1(at)) + (ar != null ? ' \u00b7 renewal attrition ' + p1(ar) : '') + ' \u00b7 FieldRoutes, Jan\u2013Nov'; } } catch (e) { /* no line */ }
+        + ' \u00b7 attrition ' + (at == null ? '\u2014' : p1(at)) + (ar != null ? ' \u00b7 renewal attrition ' + p1(ar) : '') + ' \u00b7 FieldRoutes, YTD through ' + _ytdLbl; } } catch (e) { /* no line */ }
   return out;
 }
 // One rep's year: 12 months (score or null), the average of the months that have one, and the counts behind it.
@@ -528,6 +531,15 @@ function openAnnualReviewModal(profile, year, canEdit) {
   const muted = { color: 'var(--text-muted)' };
   const lab = (t) => el('div', { class: 'text-[10px] uppercase tracking-widest font-semibold mb-1', style: muted }, t);
   const area = (get, set, ph, rows) => el('textarea', { rows: rows || 3, placeholder: ph, readonly: canEdit ? null : true, class: 'w-full rounded-lg border px-2.5 py-1.5 text-xs', style: { borderColor: 'var(--border-2)', background: 'var(--card)' }, oninput: (e) => set(e.target.value) }, get() || '');
+  // Section notes sit behind a note icon on each section (per Isaac, Dec 30 2026: "get rid of the little note boxes and turn
+  // them into a note icon on each section"). The icon is orange when the section has a note; clicking it opens the box.
+  const noteOpen = new Set();
+  const NOTE_SVG = (filled) => '<svg viewBox="0 0 24 24" width="15" height="15" fill="' + (filled ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg>';
+  const noteBtn = (key) => { const has = !!String(N[key] || '').trim(), on = noteOpen.has(key); if (!canEdit && !has) return null;
+    const b = el('button', { type: 'button', 'data-annual-note': key, title: has ? 'Note' : 'Add a note', 'aria-label': (has ? 'Open the note for ' : 'Add a note for ') + key, 'aria-pressed': on ? 'true' : 'false',
+      class: 'shrink-0 inline-flex items-center justify-center rounded', style: { width: '30px', height: '30px', color: has ? '#DF643A' : 'var(--text-subtle)', background: on ? 'var(--card-2)' : 'transparent', border: '1px solid ' + (on ? 'var(--border-2)' : 'transparent') },
+      onclick: () => { if (on) noteOpen.delete(key); else noteOpen.add(key); render(); const t = modal.querySelector('textarea[data-annual-note-box="' + key.replace(/"/g, '') + '"]'); if (t && !on) t.focus(); } });
+    b.innerHTML = NOTE_SVG(has); return b; };
   const render = () => {
     modal.innerHTML = '';
     const A = annualScoreOf(profile.id, year), band = scorecardBand(A.score);
@@ -557,11 +569,11 @@ function openAnnualReviewModal(profile, year, canEdit) {
               S.id === 'indicators' || S.id === 'close_pct' ? el('button', { type: 'button', 'data-metric-defs-open': S.id, class: 'text-[10px] underline', style: muted, onclick: () => openMetricDefinitions(S.id === 'indicators' ? ['new_sale', 'new_revenue', 'recurring_acv', 'multi_year', 'attrition', 'attrition_renewal'] : ['close_pct']) }, 'Definitions') : null,
               el('span', { class: 'text-[10px]', style: muted }, Math.round(S.weight * 100) + '% of the scorecard \u00b7 ' + (S.n ? 'average of ' + S.n + ' month' + (S.n === 1 ? '' : 's') : 'nothing saved for ' + year)
                 + (S.nRate ? ' \u00b7 average rate ' + fmtScore(S.rate, 1) + '%' + (S.nRate < S.n ? ' (' + S.nRate + ' month' + (S.nRate === 1 ? '' : 's') + ')' : '') : '')),
-              el('span', { class: 'ml-auto text-lg font-black tabular-nums', style: { color: b.color } }, S.score != null ? fmtScore(S.score, 1) : '\u2014')),
+              el('span', { class: 'ml-auto text-lg font-black tabular-nums', style: { color: b.color } }, S.score != null ? fmtScore(S.score, 1) : '\u2014'), noteBtn(S.label)),
             el('div', { class: 'grid gap-1 mb-2', style: { gridTemplateColumns: 'repeat(' + ANNUAL_MONTHS + ', minmax(0, 1fr))' } }, ...S.months.map((v, i) => el('div', { class: 'text-[10px] tabular-nums text-center rounded py-0.5', title: mName(A.months[i].ym) + (v != null ? ': ' + fmtScore(v, 1) : ': nothing saved'),
               style: v != null ? { background: scorecardBand(v).bg, color: scorecardBand(v).color, fontWeight: '700' } : { color: 'var(--text-subtle)' } }, v != null ? String(Math.round(v)) : '\u00b7'))),
             SY[S.id] ? el('div', { 'data-annual-synopsis': S.id, class: 'text-[12px] font-semibold tabular-nums mb-2', style: { lineHeight: '1.35' } }, SY[S.id]) : null,
-            area(() => N[S.label], (v) => { N[S.label] = v; }, S.label + ' notes (optional)', 2)); })),
+            noteOpen.has(S.label) ? (() => { const t = area(() => N[S.label], (v) => { N[S.label] = v; }, S.label + ' notes', 3); t.setAttribute('data-annual-note-box', S.label.replace(/"/g, '')); return t; })() : null); })),
       // Every rep goal set at this year's monthly reviews (per Isaac, Dec 17 2026: "pull in all of the goals that they set for
       // the rep goals tab on the scorecards into the annual performance review"). Read from each review's Overview-step
       // "Rep Goals" box, oldest first, so the year's goals sit next to the year's scores. Read-only: edit them on the review.
