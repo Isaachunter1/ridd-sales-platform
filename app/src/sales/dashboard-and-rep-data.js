@@ -5026,14 +5026,16 @@ function openIndicatorRepCard(rep, allReps = []) {
     // Phone: three headline numbers on top, the reasons under them, then every tile as a row (label and note left,
     // value right). Nothing is dropped: the same tiles, in the same groups and order, each still opening its accounts.
     const phHero = !_retPh ? null : el('div', { 'data-ret-hero': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px' } },
-      ...[['Attrition', pctS(attrExclRor), good], ['Active', fmt.int(activeN) + ' of ' + fmt.int(serviced), null], ['Cancelled', money(cancelledRev), cancelledRev > 0 ? bad : null]].map(([l, v, c]) => el('div', { class: 'rounded-xl p-3', style: { background: 'var(--card-2)', minWidth: '0' } },
+      ...[['Attrition', pctS(attrExclRor), good], ['Retained', fmt.int(activeN) + ' of ' + fmt.int(serviced), null], ['Cancelled', money(cancelledRev), cancelledRev > 0 ? bad : null]].map(([l, v, c]) => el('div', { class: 'rounded-xl p-3', style: { background: 'var(--card-2)', minWidth: '0' } },
         el('div', { class: 'text-[9px] uppercase tracking-widest', style: { color: 'var(--text-subtle)' } }, l), el('div', { class: 'font-black tabular-nums mt-0.5 whitespace-nowrap', style: Object.assign({ fontSize: '17px' }, c ? { color: c } : {}) }, v))));
     return el('div', { class: 'flex flex-col gap-4' },
       phHero, _retPh ? reasonsCard : null,
+      // "Active" reads "Retained" on this card (per Isaac, Dec 30 2026). Same accounts and math: serviced and still on the
+      // books. An account's own status chip still says Active — that is the FieldRoutes status, not this metric.
       group('Production', [
         tile('Sold', fmt.int(sold), null, null, drill('Sold', () => true)),
         tile('Serviced', fmt.int(serviced), null, null, drill('Serviced', _svcR)),
-        tile('Active', fmt.int(activeN), 'still on the books', activeN > 0 ? good : null, drill('Active accounts', x => _svcR(x) && _actR(x))),
+        tile('Retained', fmt.int(activeN), 'still on the books', activeN > 0 ? good : null, drill('Retained accounts', x => _svcR(x) && _actR(x))),
         // (Sold/Serviced moved to the Sales tab's stat tiles — per Isaac, Sep 22.)
       ]),
       group('Audit', [
@@ -5044,13 +5046,13 @@ function openIndicatorRepCard(rep, allReps = []) {
         tile('Pending', fmt.int(audit.pending), null, null, drill('Pending', x => _stat(x) === 'pending' && (x.status || '').toLowerCase() !== 'frozen' && !(x.cancelDate && !_svcR(x)))),
         tile('Attrition on Audits: Pass / Fail', pctS(rateOf(attr.passed)) + ' / ' + pctS(rateOf(attr.failed)), 'cancelled ÷ serviced revenue · excl. 3-day ROR & one-time'),
       ]),
-      group('Revenue · contract value  (Serviced = Active + Cancelled)', [
+      group('Revenue · contract value  (Serviced = Retained + Cancelled)', [
         tile('Sold', money(soldRev), 'all sold (incl. pre-service)', null, drill('Sold revenue', () => true)),
         tile('Serviced', money(servicedRev), 'received an initial service', null, drill('Serviced revenue', _svcR)),
-        tile('Active', money(activeRev), 'serviced & active · incl. aging', null, drill('Active', x => _svcR(x) && _actR(x))),
-        tile('Cancelled', money(cancelledRev), 'serviced then cancelled · incl. 3-day ROR · saved accounts count as Active', cancelledRev > 0 ? bad : null, drill('Cancelled', x => _svcR(x) && _cxlR(x))),
+        tile('Retained', money(activeRev), 'serviced & still on the books · incl. aging', null, drill('Retained revenue', x => _svcR(x) && _actR(x))),
+        tile('Cancelled', money(cancelledRev), 'serviced then cancelled · incl. 3-day ROR · saved accounts count as Retained', cancelledRev > 0 ? bad : null, drill('Cancelled', x => _svcR(x) && _cxlR(x))),
         tile('Cancelled · ROR + One-Time', money(rorRev + otsCancelRev), '3-day ROR ' + money(rorRev) + ' · one-time ' + money(otsCancelRev) + ' — not attrition', (rorRev + otsCancelRev) > 0 ? bad : null, drill('3-Day ROR + one-time (cancelled)', x => _svcR(x) && (_ror(x) || (_cxlR(x) && _isOTS(x))))),
-        tile('Aging', money(agingRev), 'at-risk slice of Active', agingRev > 0 ? bad : null, drill('Aging', x => _svcR(x) && _isAging(x))),
+        tile('Aging', money(agingRev), 'at-risk slice of Retained', agingRev > 0 ? bad : null, drill('Aging', x => _svcR(x) && _isAging(x))),
       ]),
       // Three attrition reads + retention (per Isaac, Nov 10 — the True attrition bar is retired).
       group('Attrition · of serviced', [
@@ -5058,7 +5060,7 @@ function openIndicatorRepCard(rep, allReps = []) {
         el('div', { title: metricDefTip('attrition_overall') }, tile('Overall Attrition', pctS(attrInclRor), 'new sales · 3-day RORs in')),
         el('div', { title: metricDefTip('attrition_renewal') }, tile('Renewal Attrition', pctS(attrRenewal), 'renewals only')),
         tile('3-day ROR + aging', pctS(cancelIfAging), '(cancelled + aging) ÷ serviced', '#A9441F'),
-        tile('Retention', pctS(activeRetention), 'active ÷ serviced', activeRetention == null ? null : (activeRetention >= 0.85 ? good : activeRetention < 0.65 ? bad : null)),
+        tile('Retention', pctS(activeRetention), 'retained ÷ serviced', activeRetention == null ? null : (activeRetention >= 0.85 ? good : activeRetention < 0.65 ? bad : null)),
       ]),
       _retPh ? null : reasonsCard,
       drillPanel() || el('div', {}),
@@ -5102,8 +5104,9 @@ function openIndicatorRepCard(rep, allReps = []) {
       class: 'text-[10px] text-muted- tabular-nums whitespace-nowrap px-2 rounded inline-flex items-center',
       style: { background: 'var(--card-2)', border: '1px solid var(--border)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
     }, scopeRangeLabel);
-    const _asOf = cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Audit and aging are as of today.' },
-          'as of', el('input', { type: 'date', value: retAsOf, max: new Date().toISOString().slice(0, 10), class: 'rounded border px-1 py-0.5 text-[10px] tabular-nums', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
+    // "As of" sits to the left of the period button (per Isaac, Dec 30 2026), same height as it. Retention tab only.
+    const _asOf = cardView === 'retention' ? el('label', { class: 'text-[10px] text-muted- whitespace-nowrap inline-flex items-center gap-1', title: 'Read the Retention card as it stood on this date: sales sold by then, serviced by then, cancels after it not yet counted. Retained revenue on that date is the Retained tile under Revenue. Audit and aging are as of today.' },
+          'as of', el('input', { type: 'date', value: retAsOf, max: new Date().toISOString().slice(0, 10), class: 'rounded border px-1.5 text-[11px] tabular-nums', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)', height: '28px', boxSizing: 'border-box', borderRadius: 'var(--r-ctl)' },
             onchange: (e) => { retAsOf = e.target.value || ''; retDrill = null; renderBody(); } })) : null;
     const _days = new Set((scopedRep.sales || []).map(x => dateSoldToIso(x.dateSold)).filter(Boolean));
     const _lastIso = [..._days].sort().pop();
@@ -5123,11 +5126,11 @@ function openIndicatorRepCard(rep, allReps = []) {
           el('div', { class: 'tabular-nums', style: { fontSize: _hPh ? '11px' : '12px', color: 'var(--text-muted)', marginTop: '3px', fontFamily: 'var(--font-mono, ui-monospace, Menlo, monospace)' } },
             el('b', { style: { color: 'var(--text)' } }, fmt.int(_days.size)), _hPh ? ' days' : ' selling days', ' \u00b7 ', _hPh ? 'last ' : 'last sale ', el('b', { style: { color: 'var(--text)' } }, _lastLabel))),
         // Desktop: the date controls sit here; phones put them on the tab row below (or here when there are no tabs).
-        (!_hPh || !fullAccess) ? el('div', { 'data-pc-dates': '1', class: 'flex items-center gap-2', style: { flexShrink: '0', alignSelf: 'flex-start' } }, _scopeWrap, !_hPh ? _rangeChip : null) : null,
+        (!_hPh || !fullAccess) ? el('div', { 'data-pc-dates': '1', class: 'flex items-center gap-2', style: { flexShrink: '0', alignSelf: 'flex-start' } }, _asOf, _scopeWrap, !_hPh ? _rangeChip : null) : null,
         _closeBtn),
       fullAccess ? el('div', { 'data-pc-controls': '1', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '6px 24px 0' } },
         el('div', { style: { display: 'flex' } }, _tab('sales', 'Sales'), _tab('retention', 'Retention')),
-        el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingBottom: '4px' } }, _hPh ? _scopeWrap : null, _hPh ? _rangeChip : null, _asOf)) : (_asOf ? el('div', { style: { padding: '0 24px 8px' } }, _asOf) : null),
+        el('div', { class: 'flex items-center gap-2 flex-wrap', style: { paddingBottom: '4px' } }, _hPh ? _asOf : null, _hPh ? _scopeWrap : null, _hPh ? _rangeChip : null)) : null,
     );
     return _hdr;
   }
