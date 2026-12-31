@@ -240,14 +240,14 @@ function dashpOfficeCancelledBeforeService(x) { return !!x && dashpOfficeInitial
 // The sync's auto-NSF fires on any declined payment since the sale, so on this screen an AUTO NSF with no open balance and no days past due is shown as
 // still pending. A hand-set NSF is never second-guessed. Display only — the stored status is unchanged until the sync rule is changed.
 function dashpOfficeNsfNotReal(x) { return !!x && x.audit_status === 'nsf' && /Auto: NSF/.test(String(x.notes || '')) && !(Number(x.crm_balance) > 0) && !(Number(x.crm_days_past_due) > 0); }
-// An account that FieldRoutes calls commissionable still waits for the Passed / Failed Audit flag on the customer card before it is paid (per Isaac,
-// Dec 17 2026: acct 186947). Add-ons, renewals and Sentricon are never audited (passedAuditExempt), so they are not held. The stored status is unchanged:
-// this only keeps the account out of the run and under "Needs audit" until the flag lands.
-function dashpOfficeNeedsAuditFlag(x) {
-  if (!x || !['serviced', 'below_minimums'].includes(x.audit_status)) return false;
-  if (typeof passedAuditExempt === 'function' && passedAuditExempt(x)) return false;
-  return x.crm_audit !== 'passed' && x.crm_audit !== 'failed';
-}
+// The audit-flag hold is retired (per Isaac, Dec 31 2026: "we can get rid of this step now if we are going to automate commissions so we dont need
+// to hold commissions until its flagged"). A commissionable account no longer waits in Pending for the Passed/Failed flag; a paid initial of $39+
+// is enough. The flag still shows in the Audit column, and the Passed Audit tier still keys off paid-since-sale as before.
+// Kept as a function (always false) so every caller stays as it was; to bring the hold back, restore the body below.
+//   if (!x || !['serviced', 'below_minimums'].includes(x.audit_status)) return false;
+//   if (typeof passedAuditExempt === 'function' && passedAuditExempt(x)) return false;
+//   return x.crm_audit !== 'passed' && x.crm_audit !== 'failed';
+function dashpOfficeNeedsAuditFlag(x) { return false; }
 // Sold-date range on the Pay run tabs (per Isaac, Dec 17 2026). Display only: accounts that payroll pays (Upfront eligible, Backend decided) are never hidden by it.
 function dashpOfficeSoldTest(S) {
   const f = String(S.prSoldFrom || ''), t = String(S.prSoldTo || '');
