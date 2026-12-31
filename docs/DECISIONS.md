@@ -5577,3 +5577,37 @@ The annual review's Indicators section shows one bar per scorecard indicator (Av
 ## 2026-12-31 — Calls › Lead sources: Plaibook's Lead Source Performance table, on our rules
 Per Isaac: "use the data to follow OUR rules ... im open to making it better than what plaibook has if we can based off our rules and flows."
 A new card on Marketing › Calls with three views. Lead source performance: channel rows that open into markets (or the reverse) with Leads (Pest AI, last touch), % of leads, Qualified (Plaibook, matched by phone in the arrival month), Qual %, Booked (these leads that became a FieldRoutes new sale, matched sale → latest lead by phone / email, sold that month or the two after, once per lead), Close rate (booked ÷ qualified), Lead → Booked (booked ÷ leads), New sales and Revenue (every FieldRoutes new sale in the month, last-touch channel and office — they tie to spend), Spend (Spend tab), Cost / lead, Cost / sale, ROAS, plus Download CSV. A rate whose bottom is under 5 reads "a of b". Trend: the last six months, one measure at a time, with a small trend line. Unqualified reasons: Plaibook's unqualified reason and its not-sold reason for qualified leads, matched to our leads by phone so each sits under our channel and market. The server's hourly Plaibook pull now also writes those reasons (plaibook_calls.reasons, [phone, reason] by arrival month). Plaibook's own lead-source table stays under Detail for comparison.
+
+## 2026-12-31 — Cohort Waterfall: click a year cell for what drove that cohort-year's attrition
+
+Per Isaac ("i would love if on those individual years, i could click into each of those and get information like that for each cohort", and "i still want to see the tables ... i still need the lists too").
+
+- Clicking a cohort × year cell still opens the same drill modal with the full list of lost accounts (sortable, filterable, CSV). Nothing was removed.
+- A summary now sits above the list. It uses the same book and the same Attrition Steps as the waterfall:
+  - the cohort's loss rate at that age;
+  - every other cohort's rate at the same age (complete years only, cohorts of 50+);
+  - the gap in points.
+- Breakdown tables, each against the other cohorts at the same age:
+  - Cancel reason and Months since first service: share of the cohort lost to each.
+  - Office, Rep type, Channel, Service type and Contract: share of the cohort, its loss rate, and the others' loss rate.
+  - In year 0 only: first-service month.
+- This is read-only and adds no new exclusion. The waterfall's own numbers don't change.
+
+## 2026-12-31: Renewal Retention redrawn as Option A (one bar per start year)
+
+Per Isaac: "lets roll with option a and then we might need to iterate on that".
+
+The numbers are unchanged. Same customers, same comparison: renewed vs reached the end of a first contract and did not renew, from the same start year. Sentricon is still out.
+
+What each row now shows:
+- **One bar per start year.** It shows where every customer from that year ended up: still in first contract, left before it ended, never on a contract, reached renewal and renewed, or reached renewal and did not renew. Renewed another way also appears when a type is picked. Each segment is clickable to its customers.
+- **A caption under the bar** with the counts, each clickable.
+- **Headline reads on the right:**
+  - renewal rate;
+  - still-here lift (renewed still-here % minus did-not-renew still-here %);
+  - extra tenure;
+  - extra est. lifetime value.
+- **Too few:** when either side has fewer than 30 customers, the reads say "too few".
+- **Click the year** to open the full renewed vs did-not-renew numbers, each clickable to its customers: customers, still here, cancelled, avg tenure, stayed after, est. lifetime value. These are the old table's cells, kept for checking.
+
+The layout wraps on mobile, with no horizontal scroll.

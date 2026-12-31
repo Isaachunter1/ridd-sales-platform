@@ -1114,13 +1114,74 @@ function reportingWaterfall() {
     const num = isArr ? money0 : (v) => Math.round(v).toLocaleString();
     const byCohort = new Map(); rows.forEach(r => { const y = yearOf(r.initial_service); if (!byCohort.has(y)) byCohort.set(y, []); byCohort.get(y).push(r); });
     const cell = (c, y) => { const rs = byCohort.get(c) || []; const en = endOf(y); return rs.filter(r => r.initial_service <= en && (!r._effCancel || r._effCancel > en)); };
+    // ── What drove a cell (per Isaac, Dec 31 2026: "i would love if on those individual years, i could click into each of those
+    // and get information like that for each cohort"). Clicking a year cell opens its lost accounts with a read of WHY above
+    // them: this cohort at this age against every other cohort at the same age (complete years only, 50+ in the book), on the
+    // same book and the same Attrition Steps. Reason and tenure show how much of the cohort each took (points of the base);
+    // office, rep type, channel, service, contract and first-service month show each group's size, its loss rate and the
+    // peers' rate for that group. Sorted by how much of the gap each row explains.
+    const lostOf = (c, y) => { const all = byCohort.get(c) || [], prev = y === c ? all : cell(c, y - 1), en = endOf(y), pen = (y - 1) + '-12-31';
+      return { prev, lost: prev.filter(r => r._effCancel && r._effCancel <= en && (y === c || r._effCancel > pen)) }; };
+    const _mo = (a, b) => { const x = new Date(String(a).slice(0, 10) + 'T00:00'), z = new Date(String(b).slice(0, 10) + 'T00:00'); return (z - x) / (86400000 * 30.44); };
+    const tenureOf = (r) => { const m = _mo(r.initial_service, r._effCancel); return m < 1 ? '1 · under 1 month' : m < 3 ? '2 · 1\u20133 months' : m < 6 ? '3 · 3\u20136 months' : m < 12 ? '4 · 6\u201312 months' : m < 24 ? '5 · 12\u201324 months' : '6 · 24+ months'; };
+    const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const cellInsight = (c, y) => () => {
+      const age = y - c, me = lostOf(c, y), rate = (o) => val(o.prev) > 0 ? val(o.lost) / val(o.prev) : null;
+      const peerYrs = cohorts.filter(k => k !== c && k + age < thisYear && val(byCohort.get(k) || []) >= 50);
+      const P = peerYrs.map(k => lostOf(k, k + age)), pool = { prev: [].concat(...P.map(o => o.prev)), lost: [].concat(...P.map(o => o.lost)) };
+      const a = rate(me), b = rate(pool), pts = (v) => v == null ? '\u2014' : (v >= 0 ? '+' : '\u2212') + Math.abs(v * 100).toFixed(1);
+      const pc = (v) => v == null ? '\u2014' : (v * 100).toFixed(1) + '%';
+      const muted = { color: 'var(--text-muted)' };
+      const chip = (l, v, sub, col) => el('div', { class: 'flex-1 px-3 py-2 rounded-xl', style: { background: 'var(--card-2)', minWidth: '130px' } }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, l), el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: col ? { color: col } : {} }, v), sub ? el('div', { class: 'text-[10px]', style: muted }, sub) : null);
+      const ageLbl = age === 0 ? 'first year' : 'year ' + (age + 1);
+      const avgStart = (rs) => rs.length ? rs.reduce((t, r) => t + Number(String(r.initial_service).slice(5, 7)), 0) / rs.length : null;
+      const chips = el('div', { class: 'flex gap-2 flex-wrap mb-3' },
+        chip(c + ' cohort \u00b7 ' + ageLbl, pc(a), num(val(me.lost)) + ' of ' + num(val(me.prev)) + (y >= thisYear ? ' \u00b7 to date' : '')),
+        chip('Other cohorts \u00b7 ' + ageLbl, pc(b), peerYrs.length ? peerYrs.join(', ') : 'no complete years to compare'),
+        chip('Gap', a != null && b != null ? pts(a - b) + ' pts' : '\u2014', a != null && b != null ? (a > b ? 'worse than the others' : 'better than the others') : '', a != null && b != null ? (a > b ? '#DC2626' : '#5F6C5B') : null),
+        age === 0 ? chip('Average first service', (() => { const m = avgStart(byCohort.get(c) || []); return m ? MONS[Math.round(m) - 1] + ' (' + m.toFixed(1) + ')' : '\u2014'; })(), (() => { const m = avgStart(pool.prev); return m ? 'others ' + MONS[Math.round(m) - 1] + ' (' + m.toFixed(1) + ')' : ''; })()) : null);
+      const th = (t, r) => el('th', { class: 'px-2 py-1 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+      const td = (t, r, st) => el('td', { class: 'px-2 py-1 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: st || {} }, t);
+      const dcol = (v) => v == null ? {} : { color: v > 0.0005 ? '#DC2626' : v < -0.0005 ? '#5F6C5B' : 'var(--text-muted)', fontWeight: '700' };
+      const grp = (rs, f) => { const m = new Map(); for (const r of rs) { const k = f(r) || 'Unspecified'; (m.get(k) || m.set(k, []).get(k)).push(r); } return m; };
+      // Taken by: reason / tenure — points of the starting book this cohort lost to each, against the peers.
+      const takenBy = (title, f, keepOrder) => { const A = grp(me.lost, f), B = grp(pool.lost, f), keys = new Set([...A.keys(), ...B.keys()]);
+        const base = val(me.prev), pbase = val(pool.prev);
+        const rows = [...keys].map(k => { const x = base ? val(A.get(k) || []) / base : 0, z = pbase ? val(B.get(k) || []) / pbase : null; return { k, n: (A.get(k) || []).length, x, z, d: z == null ? null : x - z }; }).filter(o => o.n || (o.z || 0) >= 0.002);
+        rows.sort(keepOrder ? (p, q) => p.k.localeCompare(q.k) : (p, q) => (q.d || 0) - (p.d || 0) || q.x - p.x);
+        return el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
+          el('div', { class: 'px-2 py-1.5 text-[11px] font-bold' }, title, el('span', { class: 'font-normal', style: muted }, ' \u00b7 % of the cohort lost to each')),
+          el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } }, el('thead', {}, el('tr', {}, th(''), th('Lost', true), th(c, true), th('Others', true), th('Gap', true))),
+            el('tbody', {}, ...rows.slice(0, keepOrder ? 12 : 8).map(o => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(keepOrder ? o.k.replace(/^\d · /, '') : o.k), td(o.n.toLocaleString('en-US'), true), td(pc(o.x), true), td(pc(o.z), true, muted), td(pts(o.d), true, dcol(o.d)))))));
+      };
+      // Mix: office / rep type / channel / service / contract / start month — each group's size, its loss rate and the peers'.
+      const mix = (title, f) => { const A = grp(me.prev, f), AL = grp(me.lost, f), B = grp(pool.prev, f), BL = grp(pool.lost, f), base = val(me.prev);
+        const rows = [...A.keys()].map(k => { const sz = base ? val(A.get(k)) / base : 0, ra = val(A.get(k)) ? val(AL.get(k) || []) / val(A.get(k)) : null, rb = B.get(k) && val(B.get(k)) >= 20 ? val(BL.get(k) || []) / val(B.get(k)) : null;
+          return { k, n: (A.get(k) || []).length, sz, ra, rb, imp: rb == null || ra == null ? 0 : sz * (ra - rb) }; }).filter(o => o.sz >= 0.01);
+        rows.sort((p, q) => Math.abs(q.imp) - Math.abs(p.imp) || q.sz - p.sz);
+        return el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
+          el('div', { class: 'px-2 py-1.5 text-[11px] font-bold' }, title, el('span', { class: 'font-normal', style: muted }, ' \u00b7 size, loss rate, others\u2019 rate')),
+          el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } }, el('thead', {}, el('tr', {}, th(''), th('Share', true), th('Lost', true), th('Others', true), th('Gap', true))),
+            el('tbody', {}, ...rows.slice(0, 8).map(o => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(o.k), td(pc(o.sz), true), td(pc(o.ra), true), td(pc(o.rb), true, muted), td(o.rb == null || o.ra == null ? '\u2014' : pts(o.ra - o.rb), true, dcol(o.rb == null || o.ra == null ? null : o.ra - o.rb)))))));
+      };
+      const reasonOf = (r) => { try { return reportingCancelReasonOf(r); } catch (e) { return 'Unspecified'; } };
+      const D = typeof SEM_DIMENSIONS !== 'undefined' ? SEM_DIMENSIONS : {};
+      const blocks = [takenBy('Cancel reason', reasonOf), takenBy('Months since first service at cancel', tenureOf, true),
+        mix('Office', r => String(r.office_name || '').trim() || 'No office'),
+        D.type ? mix('Rep type', D.type.of) : null, D.source ? mix('Channel', D.source.of) : null,
+        D.service ? mix('Service type', D.service.of) : null, D.contract ? mix('Contract', D.contract.of) : null,
+        age === 0 ? mix('First-service month', r => MONS[Number(String(r.initial_service).slice(5, 7)) - 1] || '?') : null].filter(Boolean);
+      return el('div', { 'data-wf-insight': c + '-' + y, class: 'mb-3' }, chips,
+        el('div', { class: 'text-[11px] mb-2', style: muted }, 'Same book and the same Attrition Steps as the waterfall. Others = every other cohort at the same age, complete years only. Gap = points worse (red) or better (green) than the others.'),
+        el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' } }, ...blocks));
+    };
     const colTotal = (y) => cohorts.filter(c => c <= y).reduce((a, c) => a + val(cell(c, y)), 0);
     // Blended attrition per year-end column: cohorts that existed at the prior
     // year-end, followed to this year-end.
     const blended = (y) => { if (!isArr) return semMetric('annual_attrition')(rows, y).value;   // Subs: the same definition as the Attrition Steps tiles
       const prior = cohorts.filter(c => c < y); const boy = prior.reduce((a, c) => a + val(cell(c, y - 1)), 0); const eoy = prior.reduce((a, c) => a + val(cell(c, y)), 0); return boy ? 1 - eoy / boy : null; };
     const th = (t, o = {}) => el('th', { class: 'px-2.5 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (o.left ? 'text-left' : 'text-right'), style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0, left: o.corner ? 0 : undefined, zIndex: o.corner ? 3 : 2 } }, t);
-    const td = (t, o = {}) => el('td', { class: 'px-2.5 py-1.5 tabular-nums whitespace-nowrap ' + (o.left ? 'text-left font-semibold' : 'text-right') + (o.bold ? ' font-black' : ''), style: { color: o.muted ? 'var(--text-subtle)' : undefined, background: o.sticky ? (o.bg || 'var(--card)') : (o.bg || undefined), position: o.sticky ? 'sticky' : undefined, left: o.sticky ? 0 : undefined, zIndex: o.sticky ? 1 : undefined, boxShadow: o.sticky ? '1px 0 0 var(--border)' : undefined, cursor: o.onclick ? 'pointer' : undefined }, onclick: o.onclick }, t);
+    const td = (t, o = {}) => el('td', { class: 'px-2.5 py-1.5 tabular-nums whitespace-nowrap ' + (o.left ? 'text-left font-semibold' : 'text-right') + (o.bold ? ' font-black' : ''), style: { color: o.muted ? 'var(--text-subtle)' : undefined, background: o.sticky ? (o.bg || 'var(--card)') : (o.bg || undefined), position: o.sticky ? 'sticky' : undefined, left: o.sticky ? 0 : undefined, zIndex: o.sticky ? 1 : undefined, boxShadow: o.sticky ? '1px 0 0 var(--border)' : undefined, cursor: o.onclick ? 'pointer' : undefined }, onclick: o.onclick, title: o.title || undefined }, t);
     // ── What the cohorts LEAVE OUT (per Isaac, Oct 6): every subscription in
     // scope that never enters a cohort, by year and by the rule that dropped
     // it. Same rules, same order as _retenEff, so cohort + excluded = the
@@ -1294,7 +1355,7 @@ function reportingWaterfall() {
               const lost = prevRs.filter(r => r._effCancel && r._effCancel <= en && (y === c || r._effCancel > (y - 1) + '-12-31'));
               const a = val(prevRs) > 0 ? 1 - val(rs) / val(prevRs) : null;
               // Both reads in the cell (per Isaac): what's still active, and the % lost that year underneath.
-              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
+              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost, cellInsight(c, y)) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
           el('tr', { class: 'border-t-2 font-black', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)' } },
             td(wfCohort != null ? wfCohort + ' cohort' : 'Total', { left: true, sticky: true, bg: 'var(--card-2)' }), wfCohort != null ? td(num(val(wfBase)), { bold: true, onclick: drillRows(wfCohort + ' cohort', wfBase, () => exclTable(wfCohort)) }) : td(num(val(rows)), { bold: true, onclick: drillRows('all cohorts', rows, () => exclTable(null)) }),
             ...years.map(y => wfCohort != null ? td(y < wfCohort ? '' : num(val(cell(wfCohort, y))), { bold: true }) : td(num(colTotal(y)), { bold: true }))),
@@ -3042,28 +3103,60 @@ function reportingWaterfall() {
       const mo1 = (v) => v == null ? '—' : v.toFixed(1) + ' mo';
       const subsOf = (L) => L.flatMap(c => c.subs);
       const S2 = (L, anchorOf) => { const o = stat(L, anchorOf); o.ltv = L.length ? L.reduce((t, c) => t + ltvOf(c), 0) / L.length : null; o.L = L; return o; };
-      const two = (a, b, small) => el('td', { class: 'px-3 py-2 align-top tabular-nums whitespace-nowrap', style: Object.assign({ opacity: small ? '.5' : '1' }, sep) },
-        el('div', {}, el('span', { class: 'text-[10px] font-bold', style: { color: C_REN, display: 'inline-block', width: '92px' } }, 'RENEWED'), a),
-        el('div', {}, el('span', { class: 'text-[10px] font-bold', style: { color: C_M2M, display: 'inline-block', width: '92px' } }, 'DID NOT RENEW'), b));
-      const num = (n, onclick) => el('span', { class: 'font-semibold' + (onclick ? ' cursor-pointer underline' : ''), onclick: onclick || null, title: onclick ? 'Click for the customers' : '' }, fmt.int(n));
-      const withPct = (n, d, onclick) => el('span', {}, num(n, onclick), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ' · ' + pc(n, d)));
+      // Option A layout (per Isaac, Dec 31 — "lets roll with option a and then we might need to iterate on that"):
+      // one bar per start year showing where every customer ended up (still in first contract / left before it
+      // ended / never on a contract / renewed / did not renew), three headline reads on the right (renewal rate,
+      // still-here lift, extra tenure) plus lifetime value, and every number still clickable to its customers.
+      // Click the year for the full renewed vs did-not-renew numbers (the old table's cells), for checking.
+      const C_INC = '#CFCAC0', C_EARLY = '#F2B8B1', C_NOC = '#E8E4DC', C_NON = '#E0662B', C_OTH = '#A7B3A3';
+      const num = (n, onclick, color) => el('span', { class: 'font-semibold' + (onclick ? ' cursor-pointer underline' : ''), style: { color: color || undefined, textDecorationColor: 'var(--border-2)' }, onclick: onclick ? (e) => { e.stopPropagation(); onclick(); } : null, title: onclick ? 'Click for the customers' : '' }, fmt.int(n));
+      const withPct = (n, d, onclick, color) => el('span', {}, num(n, onclick, color), el('span', { class: 'text-[11px]', style: { color: 'var(--text-muted)' } }, ' · ' + pc(n, d)));
+      const kpi = (k, v, color, title) => el('div', { class: 'flex flex-col gap-0.5', style: { minWidth: '78px' }, title: title || '' },
+        el('span', { class: 'text-[9px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, k),
+        el('span', { class: 'tabular-nums text-base font-black', style: { color: color || 'var(--text)' } }, v));
+      const openKeyA = '_renRetOpenA';
       const row = (label, g, strong) => { const all = g.ren.length + g.non.length + g.inC.length + g.early.length + g.noC.length + g.other.length; if (!all) return null;
         const R = S2(g.ren, renAnchor), N = S2(g.non, endAnchor), elig = R.n + N.n, small = !strong && (R.n < MIN_N || N.n < MIN_N);
         const o = (t, L) => open(label + ' · ' + t, L.length, subsOf(L));
-        const rest = [[g.inC, 'still in first contract'], [g.early, 'left before it ended'], [g.noC, 'never on a contract'], [g.other, 'renewed another way']].filter(([L]) => L.length);
-        return el('tr', { class: 'border-t', style: { borderColor: strong ? 'var(--border-2)' : 'var(--border)', background: strong ? 'var(--card-2)' : undefined, borderTopWidth: strong ? '2px' : undefined }, title: small && elig ? 'Fewer than ' + MIN_N + ' customers on one side — read with care' : '' },
-          el('td', { class: 'px-3 py-2 whitespace-nowrap align-top ' + (strong ? 'font-black' : 'font-semibold') }, label),
-          el('td', { class: 'px-3 py-2 align-top tabular-nums', style: sep }, el('div', {}, num(all, o('all customers', [].concat(g.ren, g.non, g.inC, g.early, g.noC, g.other)))),
-            ...rest.map(([L, t]) => el('div', { class: 'text-[10px] cursor-pointer whitespace-nowrap', style: { color: 'var(--text-muted)' }, onclick: o(t, L), title: 'Not part of the comparison — click for them' }, fmt.int(L.length) + ' ' + t))),
-          el('td', { class: 'px-3 py-2 align-top tabular-nums whitespace-nowrap', style: sep }, elig ? el('div', {}, num(elig, o('reached the renewal point', g.ren.concat(g.non)))) : el('span', { style: { color: 'var(--text-subtle)' } }, 'None yet'),
-            elig ? el('div', { class: 'text-[11px] font-black', style: { color: C_REN } }, pc(R.n, elig) + ' renewed') : null),
-          !elig ? el('td', { colspan: 6, class: 'px-3 py-2 align-top text-[11px]', style: Object.assign({ color: 'var(--text-subtle)' }, sep) }, 'Nobody from this year has reached the end of a first contract yet, so there is nothing to compare.') : null,
-          ...(elig ? [
-            two(num(R.n, o('renewed', g.ren)), num(N.n, o('did not renew', g.non)), small),
-            two(withPct(R.here, R.n, o('renewed · still here', g.ren.filter(c => c.alive))), withPct(N.here, N.n, o('did not renew · still here', g.non.filter(c => c.alive))), small),
-            two(withPct(R.left, R.n, o('renewed · cancelled', g.ren.filter(c => !c.alive))), withPct(N.left, N.n, o('did not renew · cancelled', g.non.filter(c => !c.alive))), small),
-            two(mo1(R.tenure), mo1(N.tenure), small), two(mo1(R.after), mo1(N.after), small),
-            two(R.ltv == null ? '—' : fmt.usd0(R.ltv), N.ltv == null ? '—' : fmt.usd0(N.ltv), small)] : [])); };
+        const segs = [[g.inC, C_INC, 'Still in first contract'], [g.early, C_EARLY, 'Left before it ended'], [g.noC, C_NOC, 'Never on a contract'], [g.ren, C_REN, 'Reached renewal · renewed'], [g.other, C_OTH, 'Renewed another way'], [g.non, C_NON, 'Reached renewal · did not renew']].filter(([L]) => L.length);
+        const bar = el('div', { style: { display: 'flex', width: '100%', height: '24px', background: 'var(--card-2)', overflow: 'hidden', borderRadius: '3px' } },
+          ...segs.map(([L, c, t]) => el('span', { style: { width: (L.length / all * 100) + '%', background: c, cursor: 'pointer' }, title: t + ' · ' + fmt.int(L.length) + ' (' + pc(L.length, all) + ') · click for them', onclick: (e) => { e.stopPropagation(); const f = o(t.toLowerCase(), L); if (f) f(); } })));
+        const cap = el('div', { class: 'text-[11px] tabular-nums mt-1 leading-relaxed', style: { color: 'var(--text-muted)' } },
+          num(all, o('all customers', [].concat(g.ren, g.non, g.inC, g.early, g.noC, g.other))), ' customers',
+          g.inC.length ? [' · ', num(g.inC.length, o('still in first contract', g.inC)), ' in first contract'] : null,
+          g.early.length ? [' · ', num(g.early.length, o('left before it ended', g.early)), ' left early'] : null,
+          g.noC.length ? [' · ', num(g.noC.length, o('never on a contract', g.noC)), ' never on a contract'] : null,
+          ' · ', elig ? num(elig, o('reached the renewal point', g.ren.concat(g.non))) : '0', ' reached renewal',
+          elig ? [' → ', num(R.n, o('renewed', g.ren), C_REN), el('span', { style: { color: C_REN } }, ' renewed'), ', ', num(N.n, o('did not renew', g.non), C_NON), el('span', { style: { color: C_NON } }, ' didn’t')] : null,
+          g.other.length ? [' · ', num(g.other.length, o('renewed another way', g.other)), ' renewed another way'] : null);
+        const lift = (!small && R.n && N.n) ? (R.here / R.n - N.here / N.n) * 100 : null;
+        const tl = (!small && R.tenure != null && N.tenure != null) ? R.tenure - N.tenure : null;
+        const lv = (!small && R.ltv != null && N.ltv != null) ? R.ltv - N.ltv : null;
+        const sgn = (v, d, u) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d) + u;
+        const few = el('span', { style: { color: 'var(--text-subtle)' } }, elig ? 'too few' : '—');
+        const kpis = el('div', { class: 'flex flex-wrap gap-x-4 gap-y-2', style: { flex: '0 1 380px' } },
+          kpi('Renewal rate', elig ? pc(R.n, elig) : '—', null, elig ? fmt.int(R.n) + ' of ' + fmt.int(elig) + ' who reached the renewal point renewed' : 'Nobody has reached the end of a first contract yet'),
+          kpi('Still-here lift', lift == null ? few : sgn(lift, 0, ' pts'), lift == null ? null : (lift >= 0 ? C_REN : C_M2M), 'Still here today · renewed ' + pc(R.here, R.n) + ' vs did not renew ' + pc(N.here, N.n)),
+          kpi('Extra tenure', tl == null ? few : sgn(tl, 1, ' mo'), null, 'Average tenure · renewed ' + mo1(R.tenure) + ' vs did not renew ' + mo1(N.tenure)),
+          kpi('Extra lifetime', lv == null ? few : (lv >= 0 ? '+' : '−') + fmt.usd0(Math.abs(lv)), null, 'Est. lifetime value · renewed ' + (R.ltv == null ? '—' : fmt.usd0(R.ltv)) + ' vs did not renew ' + (N.ltv == null ? '—' : fmt.usd0(N.ltv)) + ' (plan price over time, not dollars collected)'));
+        const isOpen = !!(state[openKeyA] || {})[label];
+        const toggle = () => { state[openKeyA] = Object.assign({}, state[openKeyA] || {}, { [label]: !isOpen }); mountApp(); };
+        const pair = (k, a2, b2) => el('div', { class: 'flex flex-col gap-0.5', style: { minWidth: '150px' } },
+          el('span', { class: 'text-[9px] uppercase tracking-wider font-semibold', style: { color: 'var(--text-muted)' } }, k),
+          el('div', { class: 'tabular-nums text-[12px]' }, el('span', { class: 'text-[10px] font-bold', style: { color: C_REN, display: 'inline-block', width: '62px' } }, 'RENEWED'), a2),
+          el('div', { class: 'tabular-nums text-[12px]' }, el('span', { class: 'text-[10px] font-bold', style: { color: C_NON, display: 'inline-block', width: '62px' } }, 'DIDN’T'), b2));
+        const detail = isOpen && elig ? el('div', { class: 'flex flex-wrap gap-x-6 gap-y-3 px-3 py-3 mt-2', style: { background: 'var(--card-2)', borderRadius: '4px' } },
+          pair('Customers', num(R.n, o('renewed', g.ren)), num(N.n, o('did not renew', g.non))),
+          pair('Still here', withPct(R.here, R.n, o('renewed · still here', g.ren.filter(c => c.alive))), withPct(N.here, N.n, o('did not renew · still here', g.non.filter(c => c.alive)))),
+          pair('Cancelled', withPct(R.left, R.n, o('renewed · cancelled', g.ren.filter(c => !c.alive))), withPct(N.left, N.n, o('did not renew · cancelled', g.non.filter(c => !c.alive)))),
+          pair('Avg tenure', mo1(R.tenure), mo1(N.tenure)), pair('Stayed after', mo1(R.after), mo1(N.after)),
+          pair('Est. lifetime value', R.ltv == null ? '—' : fmt.usd0(R.ltv), N.ltv == null ? '—' : fmt.usd0(N.ltv))) : null;
+        return el('div', { class: 'px-4 py-3 border-t', style: { borderColor: strong ? 'var(--border-2)' : 'var(--border)', borderTopWidth: strong ? '2px' : undefined, background: strong ? 'var(--card-2)' : undefined, opacity: small && elig ? '.8' : '1' }, title: small && elig ? 'Fewer than ' + MIN_N + ' customers on one side — read with care' : '' },
+          el('div', { class: 'flex flex-wrap items-center gap-x-4 gap-y-2' },
+            el('div', { class: 'tabular-nums whitespace-nowrap cursor-pointer ' + (strong ? 'font-black' : 'font-bold'), style: { width: '92px' }, onclick: toggle, title: elig ? 'Click for the full renewed vs did-not-renew numbers' : '' }, (elig ? (isOpen ? '▾ ' : '▸ ') : '') + label),
+            el('div', { style: { flex: '1 1 300px', minWidth: '0' } }, bar, cap),
+            kpis),
+          detail); };
       const years = [...by.keys()].sort((a, b) => b.localeCompare(a));
       const totG = { ren: [], non: [], inC: [], early: [], noC: [], other: [] }; for (const y of years) for (const k in totG) for (const c of by.get(y)[k]) totG[k].push(c);
       return [...years.map(y => row(y, by.get(y), false)), row('All years', totG, true)].filter(Boolean);
@@ -3080,15 +3173,10 @@ function reportingWaterfall() {
             el('option', { value: '', selected: !selType }, 'All renewals · ' + fmt.int(allL.length)),
             ...renTypes.map(([k, n2]) => el('option', { value: k, selected: selType === k }, k + ' · ' + fmt.int(n2)))),
         configInfoBtn('Renewal Retention', 'Each row is a start year: customers whose first service was in that year. The comparison is only between customers who reached the renewal point. Renewed = bought a renewal. Did not renew = reached the end of their first contract still a customer and never renewed. Customers still inside a first contract, who left before it ended, or who were never on a contract are counted under Customers but kept out of the comparison, since they have not faced the choice. Each side reads the same way: still here today, cancelled, average tenure (first service to today or to their last day), months stayed after the decision (renewal date, or contract end), and estimated lifetime value (each plan’s yearly price × the years it ran, summed per customer — plan price over time, not dollars collected). A side with fewer than ' + MIN_N + ' customers is greyed. The picker reads one renewal type at a time, by the customer’s first renewal. Sentricon is left out, and a customer counts once they have had a completed service.'))),
-      el('div', { class: 'scroll-x' },
-        el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
-          el('thead', {}, el('tr', {},
-            th2('Start year'), th2('Customers', 'Everyone whose first service was in that year, with the ones kept out of the comparison listed under it', true),
-            th2('Reached renewal point', 'Renewed, or reached the end of a first contract still a customer — and the share of them who renewed', true),
-            th2('Customers', 'How many on each side of the comparison', true), th2('Still here', 'Still have an active plan today', true), th2('Cancelled', 'No active plan left', true),
-            th2('Avg tenure', 'First service to today, or to their last day', true), th2('Stayed after', 'Months as a customer after the decision: the renewal date, or the end of the first contract', true),
-            th2('Est. lifetime value', 'Each plan’s yearly price × the years it ran, summed per customer and averaged. Plan price over time, not dollars collected', true))),
-          el('tbody', {}, ...simple))));
+      el('div', { class: 'px-4 py-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] border-b', style: { color: 'var(--text-muted)', borderColor: 'var(--border)' } },
+        ...[['#CFCAC0', 'Still in first contract'], ['#F2B8B1', 'Left before it ended'], ['#E8E4DC', 'Never on a contract'], [C_REN, 'Reached renewal · renewed'], ['#E0662B', 'Reached renewal · did not renew']].concat(selType ? [['#A7B3A3', 'Renewed another way']] : [])
+          .map(([c, t]) => el('span', { class: 'inline-flex items-center gap-1' }, el('span', { style: { width: '10px', height: '10px', borderRadius: '2px', background: c, display: 'inline-block' } }), t))),
+      el('div', {}, ...simple));
   })();
 
   // (Renewal Timing card retired per Isaac, Sep 2026.)
