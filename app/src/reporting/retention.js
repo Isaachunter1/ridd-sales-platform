@@ -1114,13 +1114,74 @@ function reportingWaterfall() {
     const num = isArr ? money0 : (v) => Math.round(v).toLocaleString();
     const byCohort = new Map(); rows.forEach(r => { const y = yearOf(r.initial_service); if (!byCohort.has(y)) byCohort.set(y, []); byCohort.get(y).push(r); });
     const cell = (c, y) => { const rs = byCohort.get(c) || []; const en = endOf(y); return rs.filter(r => r.initial_service <= en && (!r._effCancel || r._effCancel > en)); };
+    // ── What drove a cell (per Isaac, Dec 31 2026: "i would love if on those individual years, i could click into each of those
+    // and get information like that for each cohort"). Clicking a year cell opens its lost accounts with a read of WHY above
+    // them: this cohort at this age against every other cohort at the same age (complete years only, 50+ in the book), on the
+    // same book and the same Attrition Steps. Reason and tenure show how much of the cohort each took (points of the base);
+    // office, rep type, channel, service, contract and first-service month show each group's size, its loss rate and the
+    // peers' rate for that group. Sorted by how much of the gap each row explains.
+    const lostOf = (c, y) => { const all = byCohort.get(c) || [], prev = y === c ? all : cell(c, y - 1), en = endOf(y), pen = (y - 1) + '-12-31';
+      return { prev, lost: prev.filter(r => r._effCancel && r._effCancel <= en && (y === c || r._effCancel > pen)) }; };
+    const _mo = (a, b) => { const x = new Date(String(a).slice(0, 10) + 'T00:00'), z = new Date(String(b).slice(0, 10) + 'T00:00'); return (z - x) / (86400000 * 30.44); };
+    const tenureOf = (r) => { const m = _mo(r.initial_service, r._effCancel); return m < 1 ? '1 · under 1 month' : m < 3 ? '2 · 1\u20133 months' : m < 6 ? '3 · 3\u20136 months' : m < 12 ? '4 · 6\u201312 months' : m < 24 ? '5 · 12\u201324 months' : '6 · 24+ months'; };
+    const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const cellInsight = (c, y) => () => {
+      const age = y - c, me = lostOf(c, y), rate = (o) => val(o.prev) > 0 ? val(o.lost) / val(o.prev) : null;
+      const peerYrs = cohorts.filter(k => k !== c && k + age < thisYear && val(byCohort.get(k) || []) >= 50);
+      const P = peerYrs.map(k => lostOf(k, k + age)), pool = { prev: [].concat(...P.map(o => o.prev)), lost: [].concat(...P.map(o => o.lost)) };
+      const a = rate(me), b = rate(pool), pts = (v) => v == null ? '\u2014' : (v >= 0 ? '+' : '\u2212') + Math.abs(v * 100).toFixed(1);
+      const pc = (v) => v == null ? '\u2014' : (v * 100).toFixed(1) + '%';
+      const muted = { color: 'var(--text-muted)' };
+      const chip = (l, v, sub, col) => el('div', { class: 'flex-1 px-3 py-2 rounded-xl', style: { background: 'var(--card-2)', minWidth: '130px' } }, el('div', { class: 'text-[9px] uppercase tracking-widest font-semibold', style: { color: 'var(--text-subtle)' } }, l), el('div', { class: 'text-lg font-black tabular-nums leading-tight', style: col ? { color: col } : {} }, v), sub ? el('div', { class: 'text-[10px]', style: muted }, sub) : null);
+      const ageLbl = age === 0 ? 'first year' : 'year ' + (age + 1);
+      const avgStart = (rs) => rs.length ? rs.reduce((t, r) => t + Number(String(r.initial_service).slice(5, 7)), 0) / rs.length : null;
+      const chips = el('div', { class: 'flex gap-2 flex-wrap mb-3' },
+        chip(c + ' cohort \u00b7 ' + ageLbl, pc(a), num(val(me.lost)) + ' of ' + num(val(me.prev)) + (y >= thisYear ? ' \u00b7 to date' : '')),
+        chip('Other cohorts \u00b7 ' + ageLbl, pc(b), peerYrs.length ? peerYrs.join(', ') : 'no complete years to compare'),
+        chip('Gap', a != null && b != null ? pts(a - b) + ' pts' : '\u2014', a != null && b != null ? (a > b ? 'worse than the others' : 'better than the others') : '', a != null && b != null ? (a > b ? '#DC2626' : '#5F6C5B') : null),
+        age === 0 ? chip('Average first service', (() => { const m = avgStart(byCohort.get(c) || []); return m ? MONS[Math.round(m) - 1] + ' (' + m.toFixed(1) + ')' : '\u2014'; })(), (() => { const m = avgStart(pool.prev); return m ? 'others ' + MONS[Math.round(m) - 1] + ' (' + m.toFixed(1) + ')' : ''; })()) : null);
+      const th = (t, r) => el('th', { class: 'px-2 py-1 text-[9px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+      const td = (t, r, st) => el('td', { class: 'px-2 py-1 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: st || {} }, t);
+      const dcol = (v) => v == null ? {} : { color: v > 0.0005 ? '#DC2626' : v < -0.0005 ? '#5F6C5B' : 'var(--text-muted)', fontWeight: '700' };
+      const grp = (rs, f) => { const m = new Map(); for (const r of rs) { const k = f(r) || 'Unspecified'; (m.get(k) || m.set(k, []).get(k)).push(r); } return m; };
+      // Taken by: reason / tenure — points of the starting book this cohort lost to each, against the peers.
+      const takenBy = (title, f, keepOrder) => { const A = grp(me.lost, f), B = grp(pool.lost, f), keys = new Set([...A.keys(), ...B.keys()]);
+        const base = val(me.prev), pbase = val(pool.prev);
+        const rows = [...keys].map(k => { const x = base ? val(A.get(k) || []) / base : 0, z = pbase ? val(B.get(k) || []) / pbase : null; return { k, n: (A.get(k) || []).length, x, z, d: z == null ? null : x - z }; }).filter(o => o.n || (o.z || 0) >= 0.002);
+        rows.sort(keepOrder ? (p, q) => p.k.localeCompare(q.k) : (p, q) => (q.d || 0) - (p.d || 0) || q.x - p.x);
+        return el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
+          el('div', { class: 'px-2 py-1.5 text-[11px] font-bold' }, title, el('span', { class: 'font-normal', style: muted }, ' \u00b7 % of the cohort lost to each')),
+          el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } }, el('thead', {}, el('tr', {}, th(''), th('Lost', true), th(c, true), th('Others', true), th('Gap', true))),
+            el('tbody', {}, ...rows.slice(0, keepOrder ? 12 : 8).map(o => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(keepOrder ? o.k.replace(/^\d · /, '') : o.k), td(o.n.toLocaleString('en-US'), true), td(pc(o.x), true), td(pc(o.z), true, muted), td(pts(o.d), true, dcol(o.d)))))));
+      };
+      // Mix: office / rep type / channel / service / contract / start month — each group's size, its loss rate and the peers'.
+      const mix = (title, f) => { const A = grp(me.prev, f), AL = grp(me.lost, f), B = grp(pool.prev, f), BL = grp(pool.lost, f), base = val(me.prev);
+        const rows = [...A.keys()].map(k => { const sz = base ? val(A.get(k)) / base : 0, ra = val(A.get(k)) ? val(AL.get(k) || []) / val(A.get(k)) : null, rb = B.get(k) && val(B.get(k)) >= 20 ? val(BL.get(k) || []) / val(B.get(k)) : null;
+          return { k, n: (A.get(k) || []).length, sz, ra, rb, imp: rb == null || ra == null ? 0 : sz * (ra - rb) }; }).filter(o => o.sz >= 0.01);
+        rows.sort((p, q) => Math.abs(q.imp) - Math.abs(p.imp) || q.sz - p.sz);
+        return el('div', { class: 'rounded-lg border overflow-hidden', style: { borderColor: 'var(--border)' } },
+          el('div', { class: 'px-2 py-1.5 text-[11px] font-bold' }, title, el('span', { class: 'font-normal', style: muted }, ' \u00b7 size, loss rate, others\u2019 rate')),
+          el('table', { class: 'w-full text-[11px]', style: { borderCollapse: 'collapse' } }, el('thead', {}, el('tr', {}, th(''), th('Share', true), th('Lost', true), th('Others', true), th('Gap', true))),
+            el('tbody', {}, ...rows.slice(0, 8).map(o => el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(o.k), td(pc(o.sz), true), td(pc(o.ra), true), td(pc(o.rb), true, muted), td(o.rb == null || o.ra == null ? '\u2014' : pts(o.ra - o.rb), true, dcol(o.rb == null || o.ra == null ? null : o.ra - o.rb)))))));
+      };
+      const reasonOf = (r) => { try { return reportingCancelReasonOf(r); } catch (e) { return 'Unspecified'; } };
+      const D = typeof SEM_DIMENSIONS !== 'undefined' ? SEM_DIMENSIONS : {};
+      const blocks = [takenBy('Cancel reason', reasonOf), takenBy('Months since first service at cancel', tenureOf, true),
+        mix('Office', r => String(r.office_name || '').trim() || 'No office'),
+        D.type ? mix('Rep type', D.type.of) : null, D.source ? mix('Channel', D.source.of) : null,
+        D.service ? mix('Service type', D.service.of) : null, D.contract ? mix('Contract', D.contract.of) : null,
+        age === 0 ? mix('First-service month', r => MONS[Number(String(r.initial_service).slice(5, 7)) - 1] || '?') : null].filter(Boolean);
+      return el('div', { 'data-wf-insight': c + '-' + y, class: 'mb-3' }, chips,
+        el('div', { class: 'text-[11px] mb-2', style: muted }, 'Same book and the same Attrition Steps as the waterfall. Others = every other cohort at the same age, complete years only. Gap = points worse (red) or better (green) than the others.'),
+        el('div', { class: 'grid gap-2', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' } }, ...blocks));
+    };
     const colTotal = (y) => cohorts.filter(c => c <= y).reduce((a, c) => a + val(cell(c, y)), 0);
     // Blended attrition per year-end column: cohorts that existed at the prior
     // year-end, followed to this year-end.
     const blended = (y) => { if (!isArr) return semMetric('annual_attrition')(rows, y).value;   // Subs: the same definition as the Attrition Steps tiles
       const prior = cohorts.filter(c => c < y); const boy = prior.reduce((a, c) => a + val(cell(c, y - 1)), 0); const eoy = prior.reduce((a, c) => a + val(cell(c, y)), 0); return boy ? 1 - eoy / boy : null; };
     const th = (t, o = {}) => el('th', { class: 'px-2.5 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (o.left ? 'text-left' : 'text-right'), style: { color: 'var(--text-muted)', background: 'var(--card-2)', position: 'sticky', top: 0, left: o.corner ? 0 : undefined, zIndex: o.corner ? 3 : 2 } }, t);
-    const td = (t, o = {}) => el('td', { class: 'px-2.5 py-1.5 tabular-nums whitespace-nowrap ' + (o.left ? 'text-left font-semibold' : 'text-right') + (o.bold ? ' font-black' : ''), style: { color: o.muted ? 'var(--text-subtle)' : undefined, background: o.sticky ? (o.bg || 'var(--card)') : (o.bg || undefined), position: o.sticky ? 'sticky' : undefined, left: o.sticky ? 0 : undefined, zIndex: o.sticky ? 1 : undefined, boxShadow: o.sticky ? '1px 0 0 var(--border)' : undefined, cursor: o.onclick ? 'pointer' : undefined }, onclick: o.onclick }, t);
+    const td = (t, o = {}) => el('td', { class: 'px-2.5 py-1.5 tabular-nums whitespace-nowrap ' + (o.left ? 'text-left font-semibold' : 'text-right') + (o.bold ? ' font-black' : ''), style: { color: o.muted ? 'var(--text-subtle)' : undefined, background: o.sticky ? (o.bg || 'var(--card)') : (o.bg || undefined), position: o.sticky ? 'sticky' : undefined, left: o.sticky ? 0 : undefined, zIndex: o.sticky ? 1 : undefined, boxShadow: o.sticky ? '1px 0 0 var(--border)' : undefined, cursor: o.onclick ? 'pointer' : undefined }, onclick: o.onclick, title: o.title || undefined }, t);
     // ── What the cohorts LEAVE OUT (per Isaac, Oct 6): every subscription in
     // scope that never enters a cohort, by year and by the rule that dropped
     // it. Same rules, same order as _retenEff, so cohort + excluded = the
@@ -1294,7 +1355,7 @@ function reportingWaterfall() {
               const lost = prevRs.filter(r => r._effCancel && r._effCancel <= en && (y === c || r._effCancel > (y - 1) + '-12-31'));
               const a = val(prevRs) > 0 ? 1 - val(rs) / val(prevRs) : null;
               // Both reads in the cell (per Isaac): what's still active, and the % lost that year underneath.
-              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
+              return td(el('div', { class: 'flex flex-col items-end leading-tight' }, el('span', {}, num(val(rs))), el('span', { class: 'text-[10px] font-semibold', style: { color: a == null ? 'var(--text-subtle)' : a > 0 ? '#DC2626' : 'var(--text-subtle)' } }, a == null ? '\u2014' : '\u2212' + (a * 100).toFixed(1) + '%')), { title: num(val(lost)) + ' of ' + num(val(prevRs)) + ' lost in ' + (y >= thisYear ? y + ' to date' : y) + ' \u00b7 ' + num(val(rs)) + ' still active', onclick: lost.length ? drillRows(c + ' cohort \u00b7 cancelled in ' + y + ' (' + num(val(lost)) + ' of ' + num(val(prevRs)) + ')', lost, cellInsight(c, y)) : undefined, bg: COHORT_AGE_BG[Math.min(y - c, COHORT_AGE_BG.length - 1)] }); })); }),
           el('tr', { class: 'border-t-2 font-black', style: { borderColor: 'var(--border-2)', background: 'var(--card-2)' } },
             td(wfCohort != null ? wfCohort + ' cohort' : 'Total', { left: true, sticky: true, bg: 'var(--card-2)' }), wfCohort != null ? td(num(val(wfBase)), { bold: true, onclick: drillRows(wfCohort + ' cohort', wfBase, () => exclTable(wfCohort)) }) : td(num(val(rows)), { bold: true, onclick: drillRows('all cohorts', rows, () => exclTable(null)) }),
             ...years.map(y => wfCohort != null ? td(y < wfCohort ? '' : num(val(cell(wfCohort, y))), { bold: true }) : td(num(colTotal(y)), { bold: true }))),
