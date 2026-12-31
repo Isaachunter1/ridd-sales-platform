@@ -618,9 +618,10 @@ function dashpOfficePayRun(S, rows, period, label, open, isCurrent) {
     return el('div', { style: { borderTop: '1px solid var(--border)' } }, top, detail);
   };
   const B = dashpOfficeBuckets(), view = (['held', 'notstarted'].includes(S.prView) ? 'ready' : S.prView) || 'ready';
-  // Tabs follow the life of an account (per Isaac, Dec 31 2026): Pending -> Upfront (or Archived on a pre-service cancel) -> Pending backend -> Chargebacks or Sales history.
-  const viewTabs = dashpTabs([['pending', 'Pending ' + B.pending.length], ['ready', 'Upfront ' + list.filter(payable).length], ['archived', 'Archived ' + B.archived.length],
-    ['pendingbackend', 'Pending backend ' + B.pendingBackend.length], ['chargebacks', 'Chargebacks ' + B.chargebacksSettled.length], ['history', 'Sales history ' + B.history.length]], view, (v) => { S.prView = v; mountApp(); }, true);
+  // Two flows (per Isaac, Dec 31 2026): paid = Pending -> Upfront -> Pending backend -> Sales history or Chargebacks; never paid = Pending -> Archived
+  // (and back to Pending if it recovers). The paid flow reads left to right, Archived sits at the end.
+  const viewTabs = dashpTabs([['pending', 'Pending ' + B.pending.length], ['ready', 'Upfront ' + list.filter(payable).length],
+    ['pendingbackend', 'Pending backend ' + B.pendingBackend.length], ['history', 'Sales history ' + B.history.length], ['chargebacks', 'Chargebacks ' + B.chargebacksSettled.length], ['archived', 'Archived ' + B.archived.length]], view, (v) => { S.prView = v; mountApp(); }, true);
   const tabsRow = el('div', { class: 'flex items-center gap-3 flex-wrap' }, viewTabs, dashpOfficeSoldControl(S));
   if (view === 'pendingbackend') return el('div', { class: 'flex flex-col gap-3' }, head, tabsRow, dashpOfficeBackend(S));
   if (view !== 'ready') {
