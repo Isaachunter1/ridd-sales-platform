@@ -5592,3 +5592,22 @@ Per Isaac ("i would love if on those individual years, i could click into each o
   - Office, Rep type, Channel, Service type and Contract: share of the cohort, its loss rate, and the others' loss rate.
   - In year 0 only: first-service month.
 - This is read-only and adds no new exclusion. The waterfall's own numbers don't change.
+
+## 2026-12-31: Renewal Retention redrawn as Option A (one bar per start year)
+
+Per Isaac: "lets roll with option a and then we might need to iterate on that".
+
+The numbers are unchanged. Same customers, same comparison: renewed vs reached the end of a first contract and did not renew, from the same start year. Sentricon is still out.
+
+What each row now shows:
+- **One bar per start year.** It shows where every customer from that year ended up: still in first contract, left before it ended, never on a contract, reached renewal and renewed, or reached renewal and did not renew. Renewed another way also appears when a type is picked. Each segment is clickable to its customers.
+- **A caption under the bar** with the counts, each clickable.
+- **Headline reads on the right:**
+  - renewal rate;
+  - still-here lift (renewed still-here % minus did-not-renew still-here %);
+  - extra tenure;
+  - extra est. lifetime value.
+- **Too few:** when either side has fewer than 30 customers, the reads say "too few".
+- **Click the year** to open the full renewed vs did-not-renew numbers, each clickable to its customers: customers, still here, cancelled, avg tenure, stayed after, est. lifetime value. These are the old table's cells, kept for checking.
+
+The layout wraps on mobile, with no horizontal scroll.
