@@ -467,7 +467,7 @@ function paySourceBreakdown(repId, salesByStatus) {
   ];
   const bucketOf = (s) => {
     if (s.is_commercial) return 'commercial';
-    if (s.paid_in_full)  return 'pif';
+    if (typeof isPifPay === 'function' ? isPifPay(s) : s.paid_in_full)  return 'pif';   // PIF pays as its term since Dec 30 2026
     const ctName = (state.contractTypes.find(c => c.id === s.contract_type_id)?.name || '');
     if (/upsell.*d2d/i.test(ctName))    return 'upsellD2D';
     if (/upsell.*office/i.test(ctName)) return 'upsellOffice';

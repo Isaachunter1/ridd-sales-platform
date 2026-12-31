@@ -1,6 +1,6 @@
 // Office Staff pay rules decided Dec 14 2026 (per Isaac), read out of the built bundle so drift fails the run:
 //   - ticket items that came with a renewal, or were on the customer's earlier plan, are plan revenue, not add-ons;
-//   - paid in full is full commission upfront: the PIF renewal amount whatever the term, and no backend.
+//   - paid in full pays as its term (Dec 30 2026); the old PIF extra (PIF renewal amount, no backend) only with pif_pays_extra.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -18,9 +18,9 @@ const S = { contract_commissions: [{ name: '12 Months', rate: 7 }, { name: 'One 
 const api = new Function('S', [
   'function isRenewalSource(s) { return !!(s && s.renewal); }',
   'function effectivePaySettings() { return S; }',
-  'const state = { allSales: [], profile: null, allProfiles: [{ id: "std", upfront_commission_rate: 0.07 }, { id: "lead", upfront_commission_rate: 0.085 }, { id: "blank" }] };',
+  'const state = { appSettings: S.__app || {}, allSales: [], profile: null, allProfiles: [{ id: "std", upfront_commission_rate: 0.07 }, { id: "lead", upfront_commission_rate: 0.085 }, { id: "blank" }] };',
   'function addonPayRules() { return { office_rate: 10 }; }',
-  extractFn('isOneTimeSale'), extractFn('getAddonCommission'), extractFn('getCommissionRate'),
+  extractFn('pifPaysExtra'), extractFn('isPifPay'), extractFn('isOneTimeSale'), extractFn('getAddonCommission'), extractFn('getCommissionRate'),
   extractFn('addonLineIsPlan'), extractFn('saleAddonSplit'), extractFn('renewalFlatFor'), extractFn('getBackendAmount'), extractFn('subscriptionRevenueOf'),
   'return { addonLineIsPlan, saleAddonSplit, renewalFlatFor, getBackendAmount, subscriptionRevenueOf, isOneTimeSale, getAddonCommission, getCommissionRate };',
 ].join('\n'))(S);
@@ -52,19 +52,20 @@ test('a line with no date keeps the old behaviour', () => {
   const s = { renewal: true, sold_date: '2026-12-03', revenue_amount: 840, commission_split: lines({}) };
   assert.deepStrictEqual(api.saleAddonSplit(s), { base: 600, addon: 240 });
 });
-test('paid-in-full renewal pays the PIF amount whatever the term', () => {
-  assert.strictEqual(api.renewalFlatFor({ paid_in_full: true, contract_months: 18 }, S), 35);
+test('paid-in-full renewal pays its term amount (Dec 30 2026), like any renewal', () => {
+  assert.strictEqual(api.renewalFlatFor({ paid_in_full: true, contract_months: 18 }, S), 25);
   assert.strictEqual(api.renewalFlatFor({ paid_in_full: false, contract_months: 18 }, S), 25);
   assert.strictEqual(api.renewalFlatFor({ paid_in_full: false, contract_months: 36 }, S), 30);   // longer than 24 months pays as 24
   assert.strictEqual(api.renewalFlatFor({ paid_in_full: false, contract_months: 6 }, S), 0);
   assert.strictEqual(api.getBackendAmount({ contract_months: 36, revenue_amount: 1000 }), 30);
   assert.strictEqual(api.subscriptionRevenueOf([{ contract_months: 36, revenue_amount: 900 }]), 900);
 });
-test('paid in full has no backend and no close-rate revenue', () => {
-  assert.strictEqual(api.getBackendAmount({ paid_in_full: true, contract_months: 24, revenue_amount: 1000 }), 0);
-  assert.strictEqual(api.getBackendAmount({ paid_in_full: true, renewal: true, contract_months: 12, revenue_amount: 1000 }), 0);
+test('paid in full pays as its term (Dec 30 2026): normal upfront, its backend and close-rate revenue', () => {
+  assert.strictEqual(api.getBackendAmount({ paid_in_full: true, contract_months: 24, revenue_amount: 1000 }), 30);
+  assert.strictEqual(api.getBackendAmount({ paid_in_full: true, renewal: true, contract_months: 12, revenue_amount: 1000 }), 20);
   assert.strictEqual(api.getBackendAmount({ paid_in_full: false, contract_months: 24, revenue_amount: 1000 }), 30);
-  assert.strictEqual(api.subscriptionRevenueOf([{ paid_in_full: true, contract_months: 12, revenue_amount: 500 }, { contract_months: 12, revenue_amount: 700 }]), 700);
+  assert.strictEqual(api.subscriptionRevenueOf([{ paid_in_full: true, contract_months: 12, revenue_amount: 500 }, { contract_months: 12, revenue_amount: 700 }]), 1200);
+  assert.strictEqual(api.getCommissionRate('std', { paid_in_full: true, contract_months: 12 }), 0.07);
 });
 test('one-time services: found by term or by name, no backend, no close-rate revenue', () => {
   assert.strictEqual(api.isOneTimeSale({ contract_months: 0 }), true);

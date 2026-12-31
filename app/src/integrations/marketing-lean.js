@@ -567,8 +567,77 @@ function _mktgLeanView() {
     el('span', { class: 'spinner', style: { width: '14px', height: '14px' } }), 'Sales numbers are from the previous sync. The newest sync is loading and will replace them.') : null;
   // Channel metrics leads, straight under the tiles, and the office-by-channel grid sits beneath it as the drill-down
   // (per Isaac, Dec 1 — the two tables answer the same question, so the simpler one comes first).
-  return el('div', { class: 'flex flex-col gap-4' }, (typeof mkwNewsBar === 'function' ? _safe('newsBar', () => mkwNewsBar()) : null), (typeof mkpPacingCard === 'function' ? _safe('pacing', () => mkpPacingCard()) : null), (typeof mkxMetaTestCard === 'function' ? _safe('metaTest', () => mkxMetaTestCard()) : null) /* Gravitate vs ROR test (per Isaac, Dec 23 2026) */, subsWait, subsOld, tiles, provPulse, tables, (typeof mktgLeadFlowCard === 'function' ? _safe('leadFlow', () => mktgLeadFlowCard(ym, RNG, cur)) : null), payback, chart, ttc, ...dash);   // LTV / CAC section off for now (per Isaac, Nov 24) — mklLtvSection still built, just not shown   // tiles first, Spend vs new revenue under them (per Isaac, Nov 19); the header card is gone — its controls sit on the sub-tab bar (per Isaac, Nov 16)
+  return el('div', { class: 'flex flex-col gap-4' }, (typeof mkwNewsBar === 'function' ? _safe('newsBar', () => mkwNewsBar()) : null), (typeof mkpPacingCard === 'function' ? _safe('pacing', () => mkpPacingCard()) : null), (typeof mkxMetaTestCard === 'function' ? _safe('metaTest', () => mkxMetaTestCard()) : null) /* Gravitate vs ROR test (per Isaac, Dec 23 2026) */, subsWait, subsOld, tiles, _safe('leadFunnel', () => mklLeadFunnelCard(ym, RNG, cur)) /* Lead funnel (per Isaac, Dec 29 2026) */, provPulse, tables, (typeof mktgLeadFlowCard === 'function' ? _safe('leadFlow', () => mktgLeadFlowCard(ym, RNG, cur)) : null), payback, chart, ttc, ...dash);   // LTV / CAC section off for now (per Isaac, Nov 24) — mklLtvSection still built, just not shown   // tiles first, Spend vs new revenue under them (per Isaac, Nov 19); the header card is gone — its controls sit on the sub-tab bar (per Isaac, Nov 16)
 }
+// ── Lead funnel (per Isaac, Dec 29 2026: "one thing i really need to have a pulse on ... is leads, then qualified leads, then
+// booked leads by channel and by market"). One table, By channel or By market, a row opens into the other one.
+//   Leads     = GoHighLevel opportunities in the period (mkpAllLeads, the Dashboard's Leads): last-touch channel, the lead's market.
+//   Qualified = of those leads, the ones Plaibook counts qualified (its Qualified definition, or booked) for the month the lead
+//               arrived, matched by phone (app_settings.plaibook_calls.qual, written hourly). Plaibook holds six months; an older
+//               month reads "—". A lead with no phone can't match, so it is never counted qualified.
+//   Booked    = FieldRoutes new sales in the period (the Dashboard's New sales: Office Staff, initial pending or serviced, renewals
+//               and upsells out), on the sale's last-touch channel and office. Sold in the period, so not only these leads.
+// Rates: Qualified % = qualified ÷ leads; Booked % = booked ÷ qualified.
+function mklLeadFunnelCard(ym, RNG, cur) {
+  const AL = typeof mkpAllLeads === 'function' ? mkpAllLeads() : null;
+  if (!AL || !cur || !cur.x) return null;
+  const PB = typeof _plaibookCallsStore === 'function' ? _plaibookCallsStore() : null, Q = (PB && PB.qual) || {};
+  const months = RNG ? Array.from({ length: RNG.last + 1 }, (_, i) => RNG.year + '-' + String(i + 1).padStart(2, '0')) : [ym];
+  const capDay = RNG && RNG.cap ? RNG.cap : 0, lastYm = months[months.length - 1];
+  const qSet = {}; for (const m of months) if (Q[m] && Array.isArray(Q[m].p)) qSet[m] = new Set(Q[m].p);
+  const qAll = months.every(m => qSet[m]), qAny = months.some(m => qSet[m]);
+  const chOf = (l) => l.prov === 'Unmapped' ? 'Unmapped GHL source' : (l.prov || 'Unknown'), mkOf = (l) => l.market || 'No branch';
+  const shown = (c) => typeof _mkxShown !== 'function' || _mkxShown(c);
+  const X = {};   // market -> channel -> { l, q, b }
+  const at = (m, c) => { const o = X[m] || (X[m] = {}); return o[c] || (o[c] = { l: 0, q: 0, b: 0 }); };
+  for (const l of AL.leads) {
+    const lm = String(l.d || '').slice(0, 7); if (!months.includes(lm)) continue;
+    if (capDay && lm === lastYm && Number(String(l.d).slice(8, 10)) > capDay) continue;
+    const c = chOf(l); if (!shown(c)) continue;
+    const z = at(mkOf(l), c); z.l++;
+    const p = String(l.p || '').replace(/\D/g, '').slice(-10);
+    if (p.length === 10 && qSet[lm] && qSet[lm].has(p)) z.q++;
+  }
+  for (const m in cur.x) for (const c in cur.x[m]) { const s = cur.x[m][c].s || 0; if (s && shown(c)) at(m, c).b += s; }
+  const by = state._mklLfnBy === 'mk' ? 'mk' : 'ch';
+  const add = (a, z) => { a.l += z.l; a.q += z.q; a.b += z.b; return a; }, Z = () => ({ l: 0, q: 0, b: 0 });
+  const groups = new Map();   // key -> { tot, kids: Map }
+  for (const m in X) for (const c in X[m]) { const [k, kid] = by === 'ch' ? [c, m] : [m, c];
+    const g = groups.get(k) || groups.set(k, { tot: Z(), kids: new Map() }).get(k); add(g.tot, X[m][c]); g.kids.set(kid, add(g.kids.get(kid) || Z(), X[m][c])); }
+  const rows = [...groups.entries()].filter(([, g]) => g.tot.l || g.tot.b).sort((a, b) => b[1].tot.l - a[1].tot.l || b[1].tot.b - a[1].tot.b || a[0].localeCompare(b[0]));
+  if (!rows.length) return null;
+  const T = rows.reduce((a, [, g]) => add(a, g.tot), Z());
+  const muted = { color: 'var(--text-muted)' }, int = (v) => fmt.int(v), qTxt = (v) => qAny ? int(v) : '\u2014';
+  const pc = (a, b) => b > 0 ? (a / b * 100).toFixed(1) + '%' : '\u2014';
+  const nm = (k) => k === 'No branch' ? 'No market' : k === 'Unmapped GHL source' ? 'Unmapped Pest AI source' : k;
+  const open = state._mklLfnOpen || (state._mklLfnOpen = new Set());
+  const th = (t, tip, left) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (left ? 'text-left' : 'text-right'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const td = (v, st, left) => el('td', { class: 'px-3 py-1.5 tabular-nums whitespace-nowrap ' + (left ? 'text-left' : 'text-right'), style: st || {} }, v);
+  const line = (label, z, o) => { o = o || {}; const st = o.kid ? muted : o.total ? { fontWeight: '700' } : {};
+    return el('tr', { class: 'border-t' + (o.click ? ' cursor-pointer' : ''), style: Object.assign({ borderColor: 'var(--border)' }, o.total ? { borderTop: '2px solid var(--text)' } : {}), onclick: o.click || null },
+      td(o.kid ? el('span', { style: { paddingLeft: '18px' } }, label) : el('span', { class: 'font-semibold' }, (o.click ? (o.isOpen ? '\u25be ' : '\u25b8 ') : '') + label), st, true),
+      td(int(z.l), st), td(qTxt(z.q), st), td(qAny ? pc(z.q, z.l) : '\u2014', st), td(int(z.b), st), td(qAny ? pc(z.b, z.q) : '\u2014', st)); };
+  const body = [];
+  for (const [k, g] of rows) { const isOpen = open.has(by + ':' + k);
+    body.push(line(nm(k), g.tot, { isOpen, click: () => { const id = by + ':' + k; open.has(id) ? open.delete(id) : open.add(id); mountApp(); } }));
+    if (isOpen) for (const [kk, z] of [...g.kids.entries()].filter(([, z]) => z.l || z.b).sort((a, b) => b[1].l - a[1].l || b[1].b - a[1].b)) body.push(line(nm(kk), z, { kid: true })); }
+  body.push(line('All ' + (by === 'ch' ? 'channels' : 'markets'), T, { total: true }));
+  const seg = (k, t) => el('button', { type: 'button', class: 'px-2.5 py-1 text-[11px] font-semibold', style: by === k ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { state._mklLfnBy = k; mountApp(); } }, t);
+  const label = RNG ? (RNG.label || String(RNG.year)) : (typeof _mklLblS === 'function' ? _mklLblS(ym) : ym);
+  const note = !qAny ? 'Plaibook\u2019s qualified leads are not in for this period yet (it holds the last six months, refreshed hourly).'
+    : !qAll ? 'Plaibook holds the last six months: months before that count no qualified leads, so Qualified reads low for this range.' : null;
+  return el('div', { class: 'card', 'data-arrange-id': 'mkl-lead-funnel' },
+    el('div', { class: 'px-4 py-3 flex items-center gap-3 flex-wrap' }, el('h3', { class: 'card-h' }, 'Lead funnel \u00b7 ' + label), el('span', { class: 'flex-1' }),
+      el('div', { class: 'inline-flex border rounded', style: { borderColor: 'var(--border)' } }, seg('ch', 'By channel'), seg('mk', 'By market'))),
+    el('div', { class: 'px-4 pb-2 text-[11px]', style: muted }, 'Leads = Pest AI opportunities (last touch). Qualified = those leads Plaibook counts qualified, matched by phone. Booked = FieldRoutes new sales in the period. Click a row to split it by ' + (by === 'ch' ? 'market' : 'channel') + '.'),
+    note ? el('div', { class: 'px-4 pb-2 text-[11px] font-semibold', style: { color: '#A9441F' } }, note) : null,
+    el('div', { class: 'scroll-x', style: { overflowX: 'auto' } }, el('table', { class: 'w-full text-xs', style: { borderCollapse: 'collapse' } },
+      el('thead', {}, el('tr', {}, th(by === 'ch' ? 'Channel' : 'Market', '', true), th('Leads', 'Pest AI opportunities in the period, on their last-touch channel'),
+        th('Qualified', 'Of these leads, the ones Plaibook counts qualified (its Qualified definition, or booked), matched by phone'), th('Qualified %', 'Qualified \u00f7 leads'),
+        th('Booked', 'FieldRoutes new sales in the period: Office Staff, initial pending or serviced, renewals and upsells out'), th('Booked %', 'Booked \u00f7 qualified'))),
+      el('tbody', {}, ...body))));
+}
+
 // The month's new sales behind the New revenue tile (same rows the table counts).
 function mklOpenSales(D, title) {
   if (typeof openReportingDrillModal !== 'function') return;

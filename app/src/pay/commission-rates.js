@@ -7,6 +7,13 @@
 //   2. Volume tier override (if rep's YTD revenue crosses a threshold)
 //   3. Per-rep bump (from Users settings)
 //   4. Status multiplier: serviced = 100%, below_minimums = configurable (default 50%)
+// Paid in full pays like any other account on its term (per Isaac, Dec 30 2026: "i kind of want to get rid of paid in full
+// commissions and not pay extra on them ... lets just pay normal commission based on contract lengths for paid in fulls"):
+// the term's upfront %, the term's backend and close-rate bonus, the term's flat renewal amount. The old PIF path (+5 points,
+// no backend, the PIF renewal amount) is kept behind appSettings.pif_pays_extra === true in case it comes back; off by default.
+// Rows already paid keep what they were paid.
+function pifPaysExtra() { const s = (typeof state !== 'undefined' && state.appSettings) || {}; return s.pif_pays_extra === true; }
+function isPifPay(sale) { return !!(sale && sale.paid_in_full) && pifPaysExtra(); }
 function getCommissionRate(repId, sale) {
   const s = effectivePaySettings(repId);
   const BASE = 0.07;
@@ -23,7 +30,7 @@ function getCommissionRate(repId, sale) {
 
   // 1. Base rate (Paid-in-Full / Commercial overrides, else contract type).
   let baseRate = BASE;
-  if (sale?.paid_in_full) {
+  if (isPifPay(sale)) {
     // Paid-in-Full (sheet O32): the contract base + a flat +5pt modifier —
     // 7% + 5% = 12% on ANY term, all of it upfront. No backend and no
     // close-rate bonus (per Isaac, Dec 14 2026).
@@ -216,7 +223,7 @@ function renewalFlatFor(sale, s) {
   const flat = (s || effectivePaySettings(sale && sale.rep_id)).renewal_flat;
   // A paid-in-full renewal pays the PIF amount whatever its term, the same as the Commission Calculator, which
   // checks the PIF box before the term (per Isaac, Dec 14 2026: paid in full is full commission upfront, no backend).
-  if (sale?.paid_in_full) return Number(flat.pif || 0);
+  if (isPifPay(sale)) return Number(flat.pif || 0);
   const m = Number(sale?.contract_months);
   if (m === 12) return Number(flat.m12 || 0);
   if (m === 18) return Number(flat.m18 || 0);
@@ -352,7 +359,7 @@ function getBackendAmount(sale) {
   // Paid in full: the whole commission is paid upfront and there is no backend (per Isaac, Dec 14 2026). The
   // Commission Calculator leaves PIF rows out of every backend formula. An upsell row carries the flag too, and
   // an add-on never had a backend.
-  if (sale?.paid_in_full) return 0;
+  if (isPifPay(sale)) return 0;
   if (isOneTimeSale(sale)) return 0;   // one-time services have no backend
   if (isRenewalSource(sale)) return rev * (Number(s.renewal_backend_rate) / 100);
   // The backend follows the term the account has when it locks (per Isaac, Dec 17 2026): backend_months is set by the staging
@@ -470,7 +477,7 @@ function upfrontTierPayPct(pct, repId) {
 function subscriptionRevenueOf(sales) {
   return sales.reduce((a, s) => {
     if (isRenewalSource(s)) return a;   // (commercial rows COUNT — sheet's E:G sums include them)
-    if (s.paid_in_full) return a;       // paid in full has no backend, so no close-rate bonus (per Isaac, Dec 14 2026)
+    if (isPifPay(s)) return a;       // (only while PIF pays extra) paid in full has no backend, so no close-rate bonus (per Isaac, Dec 14 2026)
     if (isOneTimeSale(s)) return a;     // nor has a one-time service
     const m = Number(s.contract_months);
     if (m === 12 || m === 18 || m >= 24) return a + saleAddonSplit(s).base;   // base plan only — the close-rate bonus doesn't ride add-ons

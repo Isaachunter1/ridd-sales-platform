@@ -150,7 +150,13 @@ function mkpCalc(P, B, L, K, LM) {
   const offices = OFF.map(o => { const raw = M.map(i => (phW[o.ph[i]] || 0) * dem[i]), rs = raw.reduce((a, b) => a + b, 0), w = raw.map(v => rs > 0 ? v / rs : 0), bud = media * o.s / 100;
     return Object.assign({}, o, { w, bud, m: w.map(v => bud * v), goal: M.map(i => n(P.target) * o.r / 100 * curve[i]) }); });
   const offRestM = M.map(i => OFF.length ? media * offLeft / 100 * curve[i] : 0);
-  const mediaM = OFF.length ? M.map(i => offices.reduce((a, o) => a + o.m[i], 0) + offRestM[i]) : M.map(i => media * curve[i]);
+  // A month's budget is FIXED by the assumptions (per Isaac, Dec 29 2026: "under media calendar why is it showing 100k of marketing
+  // spend but up on the seasonal curve its showing 81k ... give me projections and fixed amounts and then under media calendar i can
+  // use those to build out my budgets"): budget × that month's share of the curve, the Seasonal curve card's Marketing spend. Fixed
+  // costs come out of it, and what is left is the month's media pool. Before, the pool was (budget − a year of fixed costs) × the
+  // curve with the flat fixed costs added back, so a small month read high (Jan $100K against $81K) and a big month low.
+  // With offices, the offices' own flight calendars still set the month (unchanged).
+  const mediaM = OFF.length ? M.map(i => offices.reduce((a, o) => a + o.m[i], 0) + offRestM[i]) : M.map(i => budget * curve[i] - fee[i]);
   // 24% of every month's media pool unless the plan says otherwise (per Isaac, Dec 1 — "lets just project lsa taking 24%
   // of the budget month over month … then it follows the same trend as the other channels"). Like any channel it is one
   // percent for the year (lsaS) or a percent per month (lsaSm). The old dollars by month (lsa) and the percents backed

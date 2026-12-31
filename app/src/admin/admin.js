@@ -1653,7 +1653,9 @@ function adminPricingSimple() {
         td(grp(tx('Initial of'), bx(X.minPaid, 70, '$39.00'), tx('paid')), { rowspan: '3' }), td(grp(bx(X.lockNew, 44, '4'), tx('paid invoices')), { rowspan: '3' })),
       rtr(kd('New account \u00b7 18 mo'), td(tx('same')), td(bx(R('18 Mo Backend Bonus %')))),
       rtr(kd('New account \u00b7 24 mo+'), td(tx('same')), td(bx(R('24 Mo Backend Bonus %')))),
-      rtr(kd('Paid in full'), td(grp(tx('rate'), bx(R('PIF Modifier')))), td(tx('none', noneS)), td(tx('Paid in Full box checked')), td(tx('\u2014', noneS))),
+      // Paid in full pays as its term (per Isaac, Dec 30 2026); the PIF modifier only matters if appSettings.pif_pays_extra comes back.
+      (typeof pifPaysExtra === 'function' && pifPaysExtra()) ? rtr(kd('Paid in full'), td(grp(tx('rate'), bx(R('PIF Modifier')))), td(tx('none', noneS)), td(tx('Paid in Full box checked')), td(tx('\u2014', noneS)))
+        : rtr(kd('Paid in full'), td(tx('as its term')), td(tx('as its term')), td(tx('as a new account')), td(tx('as its term'))),
       rtr(kd('Commercial'), td(grp(bx(X.commercial), tx('of rate'))), td(tx('as its term')), td(tx('as a new account')), td(tx('as a new account'))),
       rtr(kd('One-time service'), td(grp(bx(X.oneTime), tx('of rate'))), td(tx('none', noneS)), td(tx('as a new account')), td(tx('\u2014 straight to History', noneS))),
       rtr(kd('Below minimums'), td(grp(bx(R('Below Min Pay Modifier')), tx('of normal'))), td(tx('full')), td(tx('as a new account')), td(tx('as its term'))),

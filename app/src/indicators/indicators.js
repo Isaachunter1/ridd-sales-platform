@@ -13019,8 +13019,10 @@ function scorecardIndicatorScore(stats, bands) {
 // averages; renewals out of every number here and listed on their own (`renewal`). Returns null while the FieldRoutes sales set has not
 // loaded, so a score is never worked out (or saved) from half the data.
 const _scIndCache = { pool: null, all: null, by: new Map() };
+// periodKey is a month ('2026-12') or, for the annual review's YTD bars (per Isaac, Dec 30 2026), a day range
+// ('2026-01-01..2026-12-30'). Same sales and the same rules either way; only the window changes.
 function scorecardIndicatorStats(profileId, periodKey) {
-  if (!profileId || !/^\d{4}-\d{2}$/.test(String(periodKey || ''))) return null;
+  if (!profileId || !/^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2})$/.test(String(periodKey || ''))) return null;
   if (typeof warRoomCrmSales !== 'function' || typeof dashboardSales !== 'function') return null;
   const pool = dashboardSales() || [];
   if (!warRoomCrmSales().length) return null;
@@ -13028,12 +13030,13 @@ function scorecardIndicatorStats(profileId, periodKey) {
   const ck = profileId + '|' + periodKey;
   if (_scIndCache.by.has(ck)) return _scIndCache.by.get(ck);
   const EXCL = new Set(['cancelled', 'nsf', 'not_payable', 'reschedule', 'rejected']);
+  const _rg = String(periodKey).split('..'), _inP = _rg.length === 2 ? (d) => d >= _rg[0] && d <= _rg[1] : (d) => d.slice(0, 7) === periodKey;
   const dayOf = (s) => { const d = s.created_at ? new Date(s.created_at) : null;
     return d && !isNaN(d) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : String(s.sold_date || ''); };
   const srcName = (s) => { const o = s.source_id != null ? (state.sources || []).find(x => x.id === s.source_id) : null; return String((o && o.name) || s.source || s._crmSource || ''); };
   const isRen = (s) => s._crm ? !!s._crmRenewal : (typeof metricIsRenewal === 'function' && metricIsRenewal(s));
   const isOts = (s) => s._crm ? (!/sentricon/i.test(String(s._crmService || '')) && !(Number(s.contract_months) > 1)) : new Set([4, 5]).has(Number(s.contract_type_id));
-  const rows = pool.filter(s => s && s.rep_id === profileId && !EXCL.has(s.audit_status) && (typeof saleHasAppt !== 'function' || saleHasAppt(s)) && dayOf(s).slice(0, 7) === periodKey);
+  const rows = pool.filter(s => s && s.rep_id === profileId && !EXCL.has(s.audit_status) && (typeof saleHasAppt !== 'function' || saleHasAppt(s)) && _inP(dayOf(s)));
   const agent = rows.filter(s => s.sale_kind !== 'upsell' && !/\b6\s*brothers\b|\bsix\s*brothers\b/i.test(srcName(s)));
   const subs = agent.filter(s => !isOts(s)), subsNR = subs.filter(s => !isRen(s)), agentNR = agent.filter(s => !isRen(s));
   const mean = (xs, f) => xs.length ? xs.reduce((t, s) => t + (Number(f(s)) || 0), 0) / xs.length : null;
