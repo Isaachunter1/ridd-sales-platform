@@ -435,7 +435,7 @@ function mktgCallsView() {
   mainTbl.setAttribute('data-mkc-main', byRep ? 'rep' : 'source');
   const detail = el('details', { class: 'card overflow-hidden', 'data-mkc-detail': '1' }, el('summary', { class: 'px-5 py-3 text-sm font-bold cursor-pointer' }, 'Detail \u00b7 needs attention, calls by source or queue, missed calls by hour, Plaibook\u2019s lead-source table'),
     el('div', { class: 'flex flex-col gap-4', style: { padding: '0 0 12px' } }, ...[exCard, scoreCard, callsCard, heatCard, speedCard, funnelCard].filter(Boolean)));
-  return el('div', { class: 'flex flex-col gap-4' }, ...[head, strip, (() => { const d = mkDrill(); if (d) d.setAttribute('data-mkc-drill', drill); return d; })(), goalsRow, grid, mainTbl, convCard, detail, mapCard, errs].filter(Boolean));
+  return el('div', { class: 'flex flex-col gap-4' }, ...[head, strip, (() => { const d = mkDrill(); if (d) d.setAttribute('data-mkc-drill', drill); return d; })(), goalsRow, grid, mainTbl, (() => { try { return typeof mkcLeadSourcesCard === 'function' ? mkcLeadSourcesCard(ym) : null; } catch (e) { console.warn('[calls] lead sources', e); return null; } })(), convCard, detail, mapCard, errs].filter(Boolean));
 }
 // Goals the Calls tab reads against (placeholders until Isaac sets them). An admin types them on the tab; saved as the
 // admin rule "callGoals" (fractions). Close rate has no default: uncoloured until a goal is typed.
@@ -444,3 +444,176 @@ function mkcGoals() { const R = (typeof _adminRules === 'function') ? _adminRule
   const o = Object.assign({}, MKC_GOALS, { close: null }); for (const k of ['answered', 'reached', 'within5', 'close']) if (k in g) o[k] = g[k] > 0 ? Number(g[k]) : null; return o; }
 function setMkcGoals(k, v) { const R = (typeof _adminRules === 'function') ? _adminRules() : null, g = Object.assign({}, (R && R.callGoals) || {}); g[k] = v; _setAdminRule('callGoals', g);
   try { if (typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {}); } catch (e) { /* syncs on the next save */ } }
+
+// ── Lead sources (per Isaac, Dec 31 2026: build Plaibook's Lead Source Performance table "to follow OUR rules ... im open to
+// making it better than what plaibook has"). Three views on one card, all on the app's own rules:
+//   Leads     = Pest AI opportunities that arrived in the month, on their last-touch channel and the lead's market (mkpAllLeads,
+//               the Dashboard's Leads).
+//   Qualified = of those leads, the ones Plaibook counts qualified, matched by phone in the arrival month (plaibook_calls.qual).
+//   Booked    = of those leads, the ones that became a FieldRoutes new sale: each new sale is matched to its latest Pest AI
+//               lead by phone / email (mklMonth → r._mklLead); sales in the lead's month and the two after count, once per lead.
+//   New sales, Revenue = FieldRoutes new sales in the month on the sale's last-touch channel and office (mklMonth, the
+//               Dashboard's New sales and contract value), whatever month their lead came in. These tie to spend.
+//   Spend     = QuickBooks / ad-platform spend by channel and office (the Spend tab, mklMonth), so cost per lead, cost per
+//               sale and ROAS sit beside the funnel — Plaibook's table has none of these.
+//   Close rate = booked ÷ qualified; Lead → Booked = booked ÷ leads (Isaac's names, Dec 10 2026). Under 5 in the bottom of a rate, the cell reads "a of b" instead of a percent.
+//   Trend      = the same numbers for the last six months, one measure at a time.
+//   Reasons    = why leads didn't qualify (Plaibook's unqualified reason) and why qualified leads didn't buy (its not-sold
+//               reason), each matched to our lead by phone, so every reason sits under OUR channel and market
+//               (plaibook_calls.reasons, written hourly by the server).
+const MKLS_MONTHS = 6;
+function mkcLeadSourcesData(ym) {
+  const AL = typeof mkpAllLeads === 'function' ? mkpAllLeads() : null;
+  const D = typeof mklMonth === 'function' ? (() => { try { return mklMonth(ym); } catch (e) { return null; } })() : null;
+  if (!AL && !D) return null;
+  const PB = typeof _plaibookCallsStore === 'function' ? _plaibookCallsStore() : null;
+  const Qm = PB && PB.qual && PB.qual[ym], qSet = Qm && Array.isArray(Qm.p) ? new Set(Qm.p) : null;
+  const Rm = PB && PB.reasons && PB.reasons[ym];
+  const uMap = Rm && Array.isArray(Rm.u) ? new Map(Rm.u) : null, nsMap = Rm && Array.isArray(Rm.ns) ? new Map(Rm.ns) : null;
+  const shown = (c) => typeof _mkxShown !== 'function' || _mkxShown(c);
+  const chOf = (l) => l.prov === 'Unmapped' ? 'Unmapped GHL source' : (l.prov || 'Unknown'), mkOf = (l) => l.market || 'No branch';
+  const Z = () => ({ l: 0, q: 0, b: 0, s: 0, cv: 0, sp: 0 });
+  const X = {};   // market -> channel -> Z
+  const at = (m, c) => { const o = X[m] || (X[m] = {}); return o[c] || (o[c] = Z()); };
+  const un = [], ns = [];   // [{ reason, ch, mk }]
+  for (const l of ((AL && AL.leads) || [])) {
+    if (String(l.d || '').slice(0, 7) !== ym) continue;
+    const c = chOf(l); if (!shown(c)) continue;
+    const z = at(mkOf(l), c); z.l++;
+    const p = String(l.p || '').replace(/\D/g, '').slice(-10); if (p.length !== 10) continue;
+    if (qSet && qSet.has(p)) z.q++;
+    if (uMap && uMap.has(p)) un.push({ reason: uMap.get(p), ch: c, mk: mkOf(l) });
+    if (nsMap && nsMap.has(p)) ns.push({ reason: nsMap.get(p), ch: c, mk: mkOf(l) });
+  }
+  // Booked: new sales whose matched lead arrived this month, sold this month or in the two after (up to today), once per lead.
+  const nowYm = typeof _mklYm === 'function' ? _mklYm(new Date()) : ym, bookedKeys = new Set();
+  for (let k = 0; k <= 2; k++) { const m = typeof _mklShift === 'function' ? _mklShift(ym, k) : ym; if (m > nowYm || (k && m === ym)) break;
+    const DM = k === 0 ? D : (() => { try { return mklMonth(m); } catch (e) { return null; } })();
+    for (const r of ((DM && DM.sales) || [])) { const l = r && r._mklLead; if (!l || String(l.d || '').slice(0, 7) !== ym) continue;
+      const c = chOf(l); if (!shown(c)) continue; const key = String(l.id || l.p || '') + '|' + String(l.d || ''); if (bookedKeys.has(key)) continue; bookedKeys.add(key); at(mkOf(l), c).b++; } }
+  if (D && D.x) for (const m in D.x) for (const c in D.x[m]) { if (!shown(c)) continue; const v = D.x[m][c], z = at(m, c); z.s += v.s || 0; z.cv += v.cv || 0; z.sp += v.spend || 0; }
+  // Channel spend that isn't split to an office yet still belongs to the channel row.
+  const chSpend = {}; if (D && D.ch) for (const c in D.ch) chSpend[c] = Number(D.ch[c].spend) || 0;
+  return { ym, X, chSpend, hasQ: !!qSet, hasR: !!Rm, un, ns, hasSpend: !!(D && D.hasSpend), hasSubs: !!(D && D.hasSubs) };
+}
+function mkcReasonLabel(r) {
+  const s = String(r || '').trim(); if (!s || /^no_reason/i.test(s)) return 'No reason recorded';
+  const t = s.replace(/^(obj|reason):/i, '').replace(/[_-]+/g, ' ').trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'No reason recorded';
+}
+function mkcLeadSourcesCard(ym) {
+  const L = mkcLeadSourcesData(ym); if (!L) return null;
+  const view = state._mklsView === 'trend' ? 'trend' : state._mklsView === 'reasons' ? 'reasons' : 'perf';
+  const by = state._mklsBy === 'mk' ? 'mk' : 'ch';
+  const muted = { color: 'var(--text-muted)' }, subtle = { color: 'var(--text-subtle)' };
+  const int = (v) => Math.round(v || 0).toLocaleString('en-US');
+  const usd0 = (v) => v == null || !isFinite(v) ? '\u2014' : '$' + Math.round(v).toLocaleString('en-US');
+  const usdK = (v) => v == null || !isFinite(v) ? '\u2014' : Math.abs(v) >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : '$' + Math.round(v).toLocaleString('en-US');
+  const nm = (k) => k === 'No branch' ? 'No market' : k === 'Unmapped GHL source' ? 'Unmapped Pest AI source' : k;
+  const lbl = (k) => typeof reportingMonthLbl === 'function' ? reportingMonthLbl(k) : k;
+  const add = (a, z) => { a.l += z.l; a.q += z.q; a.b += z.b; a.s += z.s; a.cv += z.cv; a.sp += z.sp; return a; }, Z = () => ({ l: 0, q: 0, b: 0, s: 0, cv: 0, sp: 0 });
+  // Groups: parent = channel (kids = markets) or market (kids = channels).
+  const groupsOf = (LL, b) => { const G = new Map();
+    for (const m in LL.X) for (const c in LL.X[m]) { const [k, kid] = b === 'ch' ? [c, m] : [m, c];
+      const g = G.get(k) || G.set(k, { tot: Z(), kids: new Map() }).get(k); add(g.tot, LL.X[m][c]); g.kids.set(kid, add(g.kids.get(kid) || Z(), LL.X[m][c])); }
+    // Spend on a channel that isn't split to an office yet: kept on the channel row (and in the total), shown as its own market line.
+    if (b === 'ch') for (const c in LL.chSpend) { const g = G.get(c); const left = LL.chSpend[c] - (g ? g.tot.sp : 0); if (left > 0.5) { const gg = g || G.set(c, { tot: Z(), kids: new Map() }).get(c); gg.tot.sp += left; gg.kids.set('Not split to an office', add(gg.kids.get('Not split to an office') || Z(), Object.assign(Z(), { sp: left }))); } }
+    return [...G.entries()].filter(([, g]) => g.tot.l || g.tot.s || g.tot.sp > 0.5).sort((a, b2) => b2[1].tot.l - a[1].tot.l || b2[1].tot.s - a[1].tot.s || a[0].localeCompare(b2[0])); };
+  const seg = (opts, cur, set) => el('div', { class: 'inline-flex rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } }, ...opts.map(([v, t]) => el('button', { type: 'button', class: 'px-2.5 py-1 text-[11px] font-semibold', style: cur === v ? { background: 'var(--text)', color: 'var(--bg)' } : { color: 'var(--text-muted)' }, onclick: () => { set(v); mountApp(); } }, t)));
+  const th = (t, r, tip) => el('th', { class: 'px-3 py-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ' + (r ? 'text-right' : 'text-left'), title: tip || '', style: { color: 'var(--text-muted)', background: 'var(--card-2)' } }, t);
+  const td = (v, r, st) => el('td', { class: 'px-3 py-1.5 whitespace-nowrap' + (r ? ' text-right tabular-nums' : ''), style: st || {} }, v);
+  // A rate: "a of b" when the bottom is under 5 (too few to read as a percent), else a percent.
+  const rate = (a, b, ok) => { if (!ok) return ['\u2014', subtle]; if (!(b > 0)) return ['\u2014', subtle]; if (b < 5) return [int(a) + ' of ' + int(b), subtle]; return [Math.round(a / b * 100) + '%', {}]; };
+  const head = el('div', { class: 'px-5 py-3 flex items-center gap-3 flex-wrap' },
+    el('div', {}, el('h3', { class: 'card-h' }, 'Lead sources \u00b7 ' + lbl(ym)),
+      el('div', { class: 'text-[11px] mt-0.5', style: muted }, 'Our rules: Pest AI leads by last touch, qualified by Plaibook (matched by phone), sold and revenue from FieldRoutes, spend from the Spend tab.')),
+    el('span', { class: 'ml-auto' }),
+    seg([['perf', 'Lead source performance'], ['trend', 'Trend'], ['reasons', 'Unqualified reasons']], view, (v) => { state._mklsView = v; }));
+  const notes = [];
+  if (!L.hasQ) notes.push('Plaibook\u2019s qualified leads are not in for ' + lbl(ym) + ' (it holds the last six months), so Qualified and Close rate read \u2014.');
+  if (!L.hasSpend) notes.push('No spend for ' + lbl(ym) + ' yet, so the cost columns read \u2014.');
+  const noteEl = notes.length ? el('div', { class: 'px-5 pb-2 text-[11px] font-semibold', style: { color: '#A9441F' } }, notes.join(' ')) : null;
+  const wrap = (tbl) => el('div', { class: 'scroll-x', style: { overflowX: 'auto', borderTop: '1px solid var(--border)' } }, tbl);
+  let body;
+  if (view === 'perf') {
+    const rows = groupsOf(L, by), T = rows.reduce((a, [, g]) => add(a, g.tot), Z());
+    const open = state._mklsOpen || (state._mklsOpen = new Set());
+    const cells = (z) => { const qp = rate(z.q, z.l, L.hasQ), cr = rate(z.b, z.q, L.hasQ), lb = rate(z.b, z.l, true);
+      return [td(int(z.l), true, z.l ? {} : subtle), td(T.l > 0 ? (z.l / T.l * 100).toFixed(z.l / T.l < 0.1 ? 1 : 0) + '%' : '\u2014', true, z.l ? {} : subtle),
+        td(L.hasQ ? int(z.q) : '\u2014', true, z.q ? {} : subtle), td(qp[0], true, qp[1]), td(int(z.b), true, z.b ? {} : subtle), td(cr[0], true, cr[1]), td(lb[0], true, lb[1]), td(int(z.s), true, z.s ? {} : subtle),
+        td(usdK(z.cv), true, z.cv ? {} : subtle), td(z.sp > 0.5 ? usdK(z.sp) : '\u2014', true, z.sp > 0.5 ? {} : subtle),
+        td(z.sp > 0.5 && z.l > 0 ? usd0(z.sp / z.l) : '\u2014', true, z.sp > 0.5 && z.l > 0 ? {} : subtle),
+        td(z.sp > 0.5 && z.s > 0 ? usd0(z.sp / z.s) : '\u2014', true, z.sp > 0.5 && z.s > 0 ? {} : subtle),
+        td(z.sp > 0.5 && z.cv > 0 ? (z.cv / z.sp).toFixed(1) + '\u00d7' : '\u2014', true, z.sp > 0.5 && z.cv > 0 ? {} : subtle)]; };
+    const tr = [];
+    for (const [k, g] of rows) { const id = by + ':' + k, isOpen = open.has(id), kids = [...g.kids.entries()].filter(([, z]) => z.l || z.s || z.sp > 0.5).sort((a, b) => b[1].l - a[1].l || b[1].s - a[1].s);
+      tr.push(el('tr', { class: 'border-t cursor-pointer', 'data-mkls-row': k, style: { borderColor: 'var(--border)' }, onclick: () => { isOpen ? open.delete(id) : open.add(id); mountApp(); } },
+        td(el('span', { class: 'font-semibold' }, (isOpen ? '\u25be ' : '\u25b8 ') + nm(k), kids.length > 1 ? el('span', { class: 'font-normal text-[11px]', style: subtle }, ' (' + kids.length + ' ' + (by === 'ch' ? 'markets' : 'channels') + ')') : null)), ...cells(g.tot)));
+      if (isOpen) for (const [kk, z] of kids) tr.push(el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } }, td(el('span', { style: { paddingLeft: '18px' } }, nm(kk))), ...cells(z))); }
+    tr.push(el('tr', { style: { borderTop: '2px solid var(--text)', fontWeight: '800' } }, td('Total'), ...cells(T)));
+    const csv = () => { const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const lines = [[by === 'ch' ? 'Channel' : 'Market', by === 'ch' ? 'Market' : 'Channel', 'Leads', 'Qualified', 'Booked', 'New sales', 'Revenue', 'Spend'].map(esc).join(',')];
+      for (const [k, g] of rows) { lines.push([nm(k), 'All', g.tot.l, L.hasQ ? g.tot.q : '', g.tot.b, g.tot.s, Math.round(g.tot.cv), Math.round(g.tot.sp)].map(esc).join(','));
+        for (const [kk, z] of g.kids) lines.push([nm(k), nm(kk), z.l, L.hasQ ? z.q : '', z.b, z.s, Math.round(z.cv), Math.round(z.sp)].map(esc).join(',')); }
+      const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); const a = el('a', { href: url, download: 'RIDD-lead-sources-' + ym + '.csv' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); };
+    body = [
+      el('div', { class: 'px-5 pb-2 flex items-center gap-3 flex-wrap' }, seg([['ch', 'By channel'], ['mk', 'By market']], by, (v) => { state._mklsBy = v; }),
+        el('span', { class: 'text-[11px]', style: muted }, 'Click a row to split it by ' + (by === 'ch' ? 'market' : 'channel') + '. Booked = these leads that became a new sale. New sales and revenue are every new sale in the month (they tie to spend).'),
+        el('span', { class: 'ml-auto' }), el('button', { type: 'button', class: 'rounded border px-2.5 py-1 text-[11px] font-semibold', 'data-mkls-csv': '1', style: { borderColor: 'var(--border-2)' }, onclick: csv }, 'Download CSV')),
+      wrap(el('table', { class: 'w-full text-xs', 'data-mkls-perf': '1', style: { borderCollapse: 'collapse' } },
+        el('thead', {}, el('tr', {}, th(by === 'ch' ? 'Source' : 'Market'), th('Leads', true, 'Pest AI leads that arrived this month, on their last-touch channel'), th('% of leads', true),
+          th('Qualified', true, 'Of these leads, the ones Plaibook counts qualified, matched by phone'), th('Qual %', true, 'Qualified \u00f7 leads'),
+          th('Booked', true, 'Of these leads, the ones that became a FieldRoutes new sale (sold this month or the two after)'), th('Close rate', true, 'Booked \u00f7 qualified'), th('Lead \u2192 Booked', true, 'Booked \u00f7 leads'),
+          th('New sales', true, 'FieldRoutes new sales this month on their last-touch channel and office, whatever month the lead came in'), th('Revenue', true, 'Contract value of those new sales'), th('Spend', true, 'Spend tab: QuickBooks and ad-platform spend, by channel and office'),
+          th('Cost / lead', true), th('Cost / sale', true), th('ROAS', true, 'Revenue \u00f7 spend'))),
+        el('tbody', {}, ...tr)))];
+  } else if (view === 'trend') {
+    const months = []; for (let i = MKLS_MONTHS - 1; i >= 0; i--) months.push(typeof _mklShift === 'function' ? _mklShift(ym, -i) : ym);
+    const data = months.map(m => m === ym ? L : mkcLeadSourcesData(m));
+    const meas = ['leads', 'qualp', 'booked', 'close', 'lb', 'sold', 'rev', 'cpl', 'cps'].includes(state._mklsMeas) ? state._mklsMeas : 'leads';
+    const MEAS = { leads: ['Leads', (z) => z.l, int], qualp: ['Qual %', (z, D) => D && D.hasQ && z.l ? z.q / z.l : null, (v) => Math.round(v * 100) + '%'], booked: ['Booked', (z) => z.b, int],
+      close: ['Close rate', (z, D) => D && D.hasQ && z.q ? z.b / z.q : null, (v) => Math.round(v * 100) + '%'], lb: ['Lead \u2192 Booked', (z) => z.l ? z.b / z.l : null, (v) => Math.round(v * 100) + '%'], sold: ['New sales', (z) => z.s, int], rev: ['Revenue', (z) => z.cv, usdK],
+      cpl: ['Cost / lead', (z) => z.sp > 0.5 && z.l ? z.sp / z.l : null, usd0], cps: ['Cost / sale', (z) => z.sp > 0.5 && z.s ? z.sp / z.s : null, usd0] };
+    const [, get, f] = MEAS[meas];
+    const keys = new Set(); const G = data.map(D => D ? new Map(groupsOf(D, by)) : new Map()); G.forEach(g => g.forEach((_, k) => keys.add(k)));
+    const order = [...keys].sort((a, b) => ((G[G.length - 1].get(b) || { tot: Z() }).tot.l - (G[G.length - 1].get(a) || { tot: Z() }).tot.l) || a.localeCompare(b));
+    const val = (i, k) => { const g = G[i].get(k); if (!g) return null; const v = get(g.tot, data[i]); return v == null || !isFinite(v) ? null : v; };
+    const tot = (i) => { const T = [...G[i].values()].reduce((a, g) => add(a, g.tot), Z()); const v = get(T, data[i]); return v == null || !isFinite(v) ? null : v; };
+    const spark = (vals) => { const ok = vals.filter(v => v != null); if (ok.length < 2) return null; const mn = Math.min(...ok), mx = Math.max(...ok), W = 64, H = 18;
+      const pts = vals.map((v, i) => v == null ? null : [2 + i * (W - 4) / (vals.length - 1), H - 2 - (mx > mn ? (v - mn) / (mx - mn) : 0.5) * (H - 4)]).filter(Boolean);
+      const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', W); s.setAttribute('height', H); s.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      s.innerHTML = '<polyline fill="none" stroke="currentColor" stroke-width="1.6" points="' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '"/><circle cx="' + pts[pts.length - 1][0] + '" cy="' + pts[pts.length - 1][1] + '" r="2.2" fill="#DF643A"/>'; return s; };
+    const rowsT = order.map(k => { const vals = months.map((_, i) => val(i, k));
+      return el('tr', { class: 'border-t', style: { borderColor: 'var(--border)' } }, td(el('span', { class: 'font-semibold' }, nm(k))), ...vals.map(v => td(v == null ? '\u2014' : f(v), true, v == null ? subtle : {})), td(spark(vals) || '', true, muted)); });
+    const tv = months.map((_, i) => tot(i));
+    rowsT.push(el('tr', { style: { borderTop: '2px solid var(--text)', fontWeight: '800' } }, td('Total'), ...tv.map(v => td(v == null ? '\u2014' : f(v), true)), td(spark(tv) || '', true, muted)));
+    body = [el('div', { class: 'px-5 pb-2 flex items-center gap-3 flex-wrap' }, seg([['ch', 'By channel'], ['mk', 'By market']], by, (v) => { state._mklsBy = v; }),
+        el('select', { class: 'rounded-lg border px-2 py-1 text-[11px] font-semibold', 'data-mkls-meas': '1', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' }, onchange: (e) => { state._mklsMeas = e.target.value; mountApp(); } },
+          ...Object.entries(MEAS).map(([k, [t]]) => el('option', { value: k, selected: k === meas }, t))),
+        el('span', { class: 'text-[11px]', style: muted }, 'Last ' + MKLS_MONTHS + ' months ending ' + lbl(ym) + '. Months before Plaibook\u2019s six read \u2014 for qualified rates.')),
+      wrap(el('table', { class: 'w-full text-xs', 'data-mkls-trend': '1', style: { borderCollapse: 'collapse' } },
+        el('thead', {}, el('tr', {}, th(by === 'ch' ? 'Source' : 'Market'), ...months.map(m => th(lbl(m), true)), th('', true))), el('tbody', {}, ...rowsT)))];
+  } else {
+    const kind = state._mklsWhy === 'ns' ? 'ns' : 'u', list = kind === 'u' ? L.un : L.ns;
+    const open = state._mklsWhyOpen || (state._mklsWhyOpen = new Set());
+    const R = new Map(); for (const x of list) { const k = mkcReasonLabel(x.reason), g = R.get(k) || R.set(k, { n: 0, kids: new Map() }).get(k); g.n++; const kid = by === 'ch' ? x.ch : x.mk; g.kids.set(kid, (g.kids.get(kid) || 0) + 1); }
+    const rows = [...R.entries()].sort((a, b) => b[1].n - a[1].n), total = list.length;
+    const pc = (n) => total ? (n / total * 100).toFixed(n / total < 0.1 ? 1 : 0) + '%' : '\u2014';
+    const tr = [];
+    for (const [k, g] of rows) { const id = kind + by + ':' + k, isOpen = open.has(id);
+      tr.push(el('tr', { class: 'border-t cursor-pointer', style: { borderColor: 'var(--border)' }, onclick: () => { isOpen ? open.delete(id) : open.add(id); mountApp(); } },
+        td(el('span', { class: 'font-semibold' }, (isOpen ? '\u25be ' : '\u25b8 ') + k)), td(int(g.n), true), td(pc(g.n), true),
+        td([...g.kids.entries()].sort((a, b) => b[1] - a[1])[0] ? nm([...g.kids.entries()].sort((a, b) => b[1] - a[1])[0][0]) : '', false, muted)));
+      if (isOpen) for (const [kk, n] of [...g.kids.entries()].sort((a, b) => b[1] - a[1])) tr.push(el('tr', { class: 'border-t', style: { borderColor: 'var(--border)', background: 'var(--card-2)' } }, td(el('span', { style: { paddingLeft: '18px' } }, nm(kk))), td(int(n), true), td(g.n ? Math.round(n / g.n * 100) + '% of this reason' : '', true, muted), td('')));
+    }
+    tr.push(el('tr', { style: { borderTop: '2px solid var(--text)', fontWeight: '800' } }, td('Total'), td(int(total), true), td(total ? '100%' : '\u2014', true), td('')));
+    body = [el('div', { class: 'px-5 pb-2 flex items-center gap-3 flex-wrap' }, seg([['u', 'Why leads didn\u2019t qualify'], ['ns', 'Why qualified leads didn\u2019t buy']], kind, (v) => { state._mklsWhy = v; }),
+        seg([['ch', 'By channel'], ['mk', 'By market']], by, (v) => { state._mklsBy = v; }),
+        el('span', { class: 'text-[11px]', style: muted }, 'Plaibook\u2019s reason for each lead, matched to our leads by phone. Click a reason to split it by ' + (by === 'ch' ? 'channel' : 'market') + '.')),
+      !L.hasR ? el('div', { class: 'px-5 py-4 text-sm', style: muted }, 'The reasons arrive with the next hourly Plaibook pull once the server update that adds them is live.')
+        : !total ? el('div', { class: 'px-5 py-4 text-sm', style: muted }, 'No ' + (kind === 'u' ? 'unqualified' : 'qualified, not sold') + ' leads with a reason matched for ' + lbl(ym) + '.')
+        : wrap(el('table', { class: 'w-full text-xs', 'data-mkls-reasons': kind, style: { borderCollapse: 'collapse' } },
+          el('thead', {}, el('tr', {}, th('Reason'), th('Leads', true), th('Share', true), th(by === 'ch' ? 'Top channel' : 'Top market'))), el('tbody', {}, ...tr)))];
+  }
+  return el('div', { class: 'card overflow-hidden', 'data-mkc-leadsrc': view }, head, noteEl, ...body);
+}

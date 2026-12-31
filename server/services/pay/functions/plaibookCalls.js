@@ -206,9 +206,22 @@ export async function pullPlaibookCalls(mcp, now, prev, log) {
       qual[M.ym] = { at: new Date(now).toISOString(), p: [...new Set(rows.map(x => ph10(x.customerPhone)).filter(x => x.length === 10))], cut: [...cut] };
     } catch (e) { warn(M.ym + ' qualified leads', e); if (have) qual[M.ym] = have; }
   }
+  // Why leads didn't qualify, and why qualified leads didn't buy (Marketing › Calls › Lead sources, per Isaac Dec 31 2026:
+  // "use the data to follow OUR rules"). By arrival month, as [phone10, reason] pairs, so the app puts each reason under
+  // its own last-touch channel and market by matching the Pest AI lead's phone. Held like qual once read after the month closes.
+  const reasons = {}, heldR = (prev && prev.reasons) || {};
+  for (let i = 0; i < list.length; i++) {
+    const M = list[i], have = heldR[M.ym], recent = i >= list.length - 2;
+    if (have && Array.isArray(have.u) && (!recent || (have.at && have.at.slice(0, 10) > M.end))) { reasons[M.ym] = have; continue; }
+    try { const cut = new Set(), pairs = (rows, k) => { const by = new Map(); for (const x of rows) { const p = ph10(x.customerPhone); if (p.length === 10) by.set(p, str(x[k]) || 'no_reason_recorded'); } return [...by.entries()]; };
+      const u = await listAll(mcp, { _name: 'unqualified', record: 'sale', where: [{ fact: 'countsAsLead' }, { fact: 'unqualified' }], fields: ['unqualifiedReason', 'customerPhone'], sort: [{ by: 'arrived' }] }, 'arrived', M.start, M.end, cut);
+      const ns = await listAll(mcp, { _name: 'qualified not sold', record: 'sale', where: [{ fact: 'countsAsLead' }, { fact: 'qualifiedNotSold' }], fields: ['notSoldReason', 'customerPhone'], sort: [{ by: 'arrived' }] }, 'arrived', M.start, M.end, cut);
+      reasons[M.ym] = { at: new Date(now).toISOString(), u: pairs(u, 'unqualifiedReason'), ns: pairs(ns, 'notSoldReason'), cut: [...cut] };
+    } catch (e) { warn(M.ym + ' lead reasons', e); if (have) reasons[M.ym] = have; }
+  }
   const unreturned = {};
   for (const [k, start, end] of [['week', isoOf(y, m, d - 6), isoOf(y, m, d)], ['month', isoOf(y, m, 1), isoOf(y, m, d)]]) {
     try { const v = reportValue(await mcp.call('read_report', { report: 'callAnalytics.getUnreturnedMissedCalls', input: { startDate: start, endDate: end } })); if (v != null) unreturned[k] = { start, end, value: v }; } catch (e) { warn('unreturned missed calls (' + k + ')', e); }
   }
-  return { source: 'plaibook', tz: BOARD_TZ, pulled_at: new Date(now).toISOString(), queues: SALES_QUEUES, months, hours, days, gaps, qual, unreturned, errors };
+  return { source: 'plaibook', tz: BOARD_TZ, pulled_at: new Date(now).toISOString(), queues: SALES_QUEUES, months, hours, days, gaps, qual, reasons, unreturned, errors };
 }

@@ -264,3 +264,19 @@ test('pullPlaibookCalls: qualified lead phones by arrival month', async () => {
   assert.deepEqual(v.qual['2026-12'].p, ['7575550101', '8015550102']);        // deduped, 10 digits, blanks out
   assert.equal(lists.filter(a => a.fields[0] === 'customerPhone').length, 5);  // Aug–Dec
 });
+
+// Lead sources reasons (per Isaac, Dec 31 2026): [phone, reason] pairs by arrival month, for unqualified and qualified-not-sold leads.
+test('pullPlaibookCalls: unqualified and not-sold reasons by phone and arrival month', async () => {
+  const now = new Date('2026-12-07T05:00:00Z'), seenW = [];
+  const mcp = { call: async (tool, args) => { if (tool === 'read_report') return '{"value":1}';
+    if (tool === 'list' && args.fields[0] === 'unqualifiedReason') { seenW.push(args.where[1].fact); assert.equal(args.window.on, 'arrived');
+      return 'x\n[{"customerPhone":"+1 (757) 555-0101","unqualifiedReason":"outside_service_area"},{"customerPhone":"8015550102","unqualifiedReason":""},{"customerPhone":"12"}]'; }
+    if (tool === 'list' && args.fields[0] === 'notSoldReason') { seenW.push(args.where[1].fact); return 'x\n[{"customerPhone":"7575550199","notSoldReason":"obj:price"}]'; }
+    return 'x\n[]'; } };
+  const prev = { reasons: { '2026-07': { at: '2026-08-02T00:00:00Z', u: [['1111111111', 'held']], ns: [] } } };
+  const v = await pullPlaibookCalls(mcp, now, prev, null);
+  assert.deepEqual(v.reasons['2026-07'].u, [['1111111111', 'held']]);                  // closed, read after it closed: held
+  assert.deepEqual(v.reasons['2026-12'].u, [['7575550101', 'outside_service_area'], ['8015550102', 'no_reason_recorded']]);
+  assert.deepEqual(v.reasons['2026-12'].ns, [['7575550199', 'obj:price']]);
+  assert.equal(seenW.filter(x => x === 'unqualified').length, 5); assert.equal(seenW.filter(x => x === 'qualifiedNotSold').length, 5);
+});
