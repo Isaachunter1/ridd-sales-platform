@@ -79,6 +79,12 @@
 [functions."marketing-refresh-scheduled"]
   schedule = "0 10 * * *"     # nightly ~5-6am ET — health-check + warm Windsor/GHL/QBO feeds
 
+# DASHP sales feed → dashp_sales_feed (per TJ, Dec 31 2026) — every 5 min. Pulls changed subscriptions from
+# DASHP's sales-app-api, fills the RevHawk-only columns, and never touches the RevHawk snapshot or its tables.
+# Needs DASHP_API_URL / DASHP_API_TOKEN in the Netlify env. The kicker skips while a run is still going.
+[functions."dashp-sync-scheduled"]
+  schedule = "*/5 * * * *"
+
 [[headers]]
   for = "/*.js"
   [headers.values]
