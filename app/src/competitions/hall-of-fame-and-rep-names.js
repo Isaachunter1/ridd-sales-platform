@@ -1269,7 +1269,10 @@ function _activeTeamMap() {
     state._indicatorRepTeamByYear = {};
   }
   const y = _teamYearKey();
-  if (!state._indicatorRepTeamByYear[y] || typeof state._indicatorRepTeamByYear[y] !== 'object') {
+  const _pv = state._indicatorRepTeamByYear[String(Number(y) - 1)];
+  const _cur = state._indicatorRepTeamByYear[y];
+  const _emptyNew = _cur && typeof _cur === 'object' && !Object.keys(_cur).length && _pv && typeof _pv === 'object' && Object.keys(_pv).length > 0;
+  if (!_cur || typeof _cur !== 'object' || _emptyNew) {
     // CARRY-FORWARD: a brand-new year copies last year's assignments so
     // Jan 1 doesn't wipe every leaderboard/comp to "Unassigned". Admins
     // then prune in Manage Teams instead of rebuilding from scratch.
@@ -1307,7 +1310,12 @@ function _hydrateTeamYears() {
       byYear[cur] = { ...legacy };
     }
   }
-  if (!byYear[cur]) byYear[cur] = {};
+  // Teams carry into a new year (per Isaac, Jan 1 2027: "teams should remain from what we put reps under"). This used to create the
+  // new year as an EMPTY map, which beat _activeTeamMap's carry-forward to it, so every team showed blank on Jan 1. Seed it from the
+  // year before instead, and repair a new year that was already saved empty.
+  const _prevY = byYear[String(Number(cur) - 1)];
+  const _prevHas = _prevY && typeof _prevY === 'object' && !Array.isArray(_prevY) && Object.keys(_prevY).length > 0;
+  if (!byYear[cur] || (_prevHas && !Object.keys(byYear[cur]).length)) byYear[cur] = _prevHas ? { ..._prevY } : (byYear[cur] || {});
   state._indicatorRepTeamByYear = byYear;
   if (!state._teamYear) state._teamYear = cur;
   // Normalize rep-name keys within every year (doubled-space spellings, etc.).
