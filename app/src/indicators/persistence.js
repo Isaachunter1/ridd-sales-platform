@@ -69,6 +69,12 @@ async function refreshTechStatsFromCloud(force) {
     if (state.view === 'techs') mountApp();
   } catch (e) { healthReport('techstats', false, e); }
 }
+function _waitForQuiet(quietMs, maxMs) {
+  const t0 = Date.now();
+  return new Promise(res => { const tick = () => {
+    if (typeof _lastUserActivity === 'undefined' || Date.now() - _lastUserActivity >= quietMs || Date.now() - t0 >= maxMs) return res();
+    setTimeout(tick, 400); }; tick(); });
+}
 async function refreshIndicatorsFromCloud(force) {
   // Open to every signed-in user (was admin-only) — the rep-facing NRLA board
   // reads the same shared dataset. Reads only; config pushes stay admin-gated.
@@ -111,6 +117,9 @@ async function refreshIndicatorsFromCloud(force) {
       return; // next poll retries
     }
     const blob = r.blob;
+    // A new dataset is read in when the user pauses (mobile sweep, Jan 1 2027): reading and applying it is a few hundred ms
+    // of work on a phone, so it waits for 1.5 s without a tap or scroll (never more than 20 s) instead of landing mid-tap.
+    if (!force) await _waitForQuiet(1500, 20000);
     const text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
     const payload = JSON.parse(text);
     if (!payload || !Array.isArray(payload.indicatorsData)) return;
@@ -219,6 +228,28 @@ function _applyIndicatorsPayloadHousekeeping(payload) {
 // Refs of the bulk data last persisted, so config-only saves (team/tier
 // assignments etc.) can skip re-serializing the whole raw-sales array.
 let _lastBulkRawRef = null, _lastBulkDataRef = null, _lastBulkSnapCount = -1;
+// The device's copy of the dataset (IndexedDB) is written when the phone is quiet (mobile sweep, Jan 1 2027). Copying 100k+
+// sales into storage held the page for most of a second on a phone, and with the sync landing every few minutes that hit
+// while people were tapping. It now goes when the app is put in the background, or after 20 s without a tap or scroll
+// (at most 5 min). It's only this device's start-up cache: the numbers on screen are already the new ones.
+let _bulkSaveJob = null, _bulkSaveTimer = null, _bulkSaveSince = 0;
+function _runBulkSave() { const j = _bulkSaveJob; _bulkSaveJob = null; clearTimeout(_bulkSaveTimer); _bulkSaveTimer = null; if (j) { try { j(); } catch (e) { console.warn('[ridd] indicator bulk save failed', e); } } }
+function _scheduleBulkSave(job) {
+  _bulkSaveJob = job;
+  if (typeof document !== 'undefined' && document.hidden) { _runBulkSave(); return; }
+  if (_bulkSaveTimer) return;
+  _bulkSaveSince = Date.now();
+  const tick = () => {
+    const quiet = typeof _lastUserActivity === 'undefined' || Date.now() - _lastUserActivity > 20000;
+    if (quiet || Date.now() - _bulkSaveSince > 300000) { _runBulkSave(); return; }
+    _bulkSaveTimer = setTimeout(tick, 1000);
+  };
+  _bulkSaveTimer = setTimeout(tick, 1500);
+}
+try {
+  document.addEventListener('visibilitychange', () => { if (document.hidden && _bulkSaveJob) _runBulkSave(); });
+  window.addEventListener('pagehide', () => { if (_bulkSaveJob) _runBulkSave(); });
+} catch (e) { /* no DOM (tests) */ }
 function saveIndicatorState() {
   // Any settings save may change exclusions/teams — drop the sales caches.
   if (typeof _indCfgRev !== 'undefined') _indCfgRev++;
@@ -269,6 +300,7 @@ function saveIndicatorState() {
     && state.indicatorsData === _lastBulkDataRef
     && _snapCount === _lastBulkSnapCount;
   if (!_bulkUnchanged) {
+  _scheduleBulkSave(() => {
   try {
     const data = { savedAt: new Date().toISOString() };
     // Stamp the upload time on the bulk payload so the IndexedDB restore
@@ -320,6 +352,7 @@ function saveIndicatorState() {
   } catch (err) {
     console.warn('[ridd] indicator bulk save failed', err);
   }
+  });
   // Remember what we just persisted so subsequent config-only saves skip this
   // block until the underlying data changes again.
   _lastBulkRawRef = state._indicatorRawSales;
@@ -347,12 +380,21 @@ if (typeof window !== 'undefined' && !window._riddActivityWired) {
   const _act = () => { _lastUserActivity = Date.now(); };
   ['scroll', 'wheel', 'pointerdown', 'touchmove', 'keydown'].forEach(ev => window.addEventListener(ev, _act, { passive: true }));
 }
+let _bgRemountOnShow = null;
 function scheduleBackgroundRemount() {
   if (_bgRemountTimer) return;
   const attempt = (tries) => {
     _bgRemountTimer = null;
     if (!state.profile || typeof mountApp !== 'function' || _loadAndRenderInFlight) return;
-    if (Date.now() - _lastUserActivity < 1200 && tries < 8) {
+    // Mobile sweep (Jan 1 2027): wait out a busy user for up to ~30 s (was ~6 s, then it rebuilt the page mid-scroll), and
+    // never rebuild a page nobody is looking at — a backgrounded app repaints the moment it's opened again.
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (_bgRemountOnShow) return;
+      _bgRemountOnShow = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', _bgRemountOnShow); _bgRemountOnShow = null; if (!_bgRemountTimer) attempt(0); };
+      document.addEventListener('visibilitychange', _bgRemountOnShow);
+      return;
+    }
+    if (Date.now() - _lastUserActivity < 1200 && tries < 40) {
       _bgRemountTimer = setTimeout(() => attempt(tries + 1), 700);
       return;
     }
