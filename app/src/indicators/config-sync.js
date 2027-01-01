@@ -108,6 +108,12 @@ async function loadIndicatorConfigFromSupabase() {
       // The server copy is now our baseline — record it so this browser
       // counts as CLEAN until the user actually changes something here.
       _indCfgRecordSynced(data.updated_at);
+      // Returning reps join this year's teams (per Isaac, Jan 1 2027). Admin sessions only: they can read the FieldRoutes roster and save
+      // the config. Runs after the baseline is recorded so what it adds is saved as a normal change.
+      try { if (state.profile && typeof isAdminRole === 'function' && isAdminRole(state.profile.role) && typeof _carryReturningRepsAndSave === 'function') {
+        if (Array.isArray(state.frRoster) && state.frRoster.length) setTimeout(_carryReturningRepsAndSave, 0);
+        else if (typeof loadFieldRoutesRoster === 'function') loadFieldRoutesRoster().then(() => _carryReturningRepsAndSave()).catch(() => {});
+      } } catch (e) { /* non-fatal */ }
       // One-time team tidy (per Isaac, Oct 16): a real RIDD team on every rep type (no team = RIDD), and the old
       // "Excluded" team becomes "Termite Pros" (a normal, counted team). Admin-only, idempotent; saved once through the normal CAS path.
       try {

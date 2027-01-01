@@ -1269,18 +1269,12 @@ function _activeTeamMap() {
     state._indicatorRepTeamByYear = {};
   }
   const y = _teamYearKey();
-  const _pv = state._indicatorRepTeamByYear[String(Number(y) - 1)];
-  const _cur = state._indicatorRepTeamByYear[y];
-  const _emptyNew = _cur && typeof _cur === 'object' && !Object.keys(_cur).length && _pv && typeof _pv === 'object' && Object.keys(_pv).length > 0;
-  if (!_cur || typeof _cur !== 'object' || _emptyNew) {
+  if (!state._indicatorRepTeamByYear[y] || typeof state._indicatorRepTeamByYear[y] !== 'object') {
     // CARRY-FORWARD: a brand-new year copies last year's assignments so
     // Jan 1 doesn't wipe every leaderboard/comp to "Unassigned". Admins
     // then prune in Manage Teams instead of rebuilding from scratch.
-    const prev = state._indicatorRepTeamByYear[String(Number(y) - 1)];
-    state._indicatorRepTeamByYear[y] = (prev && typeof prev === 'object' && !Array.isArray(prev)) ? { ...prev } : {};
-    if (prev && Object.keys(state._indicatorRepTeamByYear[y]).length && typeof logActivity === 'function') {
-      try { logActivity('config_change', { detail: 'Teams ' + y + ' seeded from ' + (Number(y) - 1) + ' (carry-forward)' }); } catch (e) { /* log only */ }
-    }
+    // Only returning reps carry over (per Isaac, Jan 1 2027) — see _carryReturningReps. A year starts empty.
+    state._indicatorRepTeamByYear[y] = {};
   }
   // Keep the legacy flat pointer aimed at the active year so direct readers
   // (distinctTeams, roster unions, etc.) transparently see the right map.
@@ -1310,12 +1304,10 @@ function _hydrateTeamYears() {
       byYear[cur] = { ...legacy };
     }
   }
-  // Teams carry into a new year (per Isaac, Jan 1 2027: "teams should remain from what we put reps under"). This used to create the
-  // new year as an EMPTY map, which beat _activeTeamMap's carry-forward to it, so every team showed blank on Jan 1. Seed it from the
-  // year before instead, and repair a new year that was already saved empty.
-  const _prevY = byYear[String(Number(cur) - 1)];
-  const _prevHas = _prevY && typeof _prevY === 'object' && !Array.isArray(_prevY) && Object.keys(_prevY).length > 0;
-  if (!byYear[cur] || (_prevHas && !Object.keys(byYear[cur]).length)) byYear[cur] = _prevHas ? { ..._prevY } : (byYear[cur] || {});
+  // A new year starts with only the RETURNING reps (per Isaac, Jan 1 2027: "carry over into 2027 the reps that become active again in
+  // field routes that also have a team assigned ... we have churn and falloff every year"). It is created empty here and
+  // _carryReturningReps fills it from last year's teams once the FieldRoutes roster is in.
+  if (!byYear[cur]) byYear[cur] = {};
   state._indicatorRepTeamByYear = byYear;
   if (!state._teamYear) state._teamYear = cur;
   // Normalize rep-name keys within every year (doubled-space spellings, etc.).
@@ -1331,7 +1323,57 @@ function _hydrateTeamYears() {
 }
 function getRepTeam(repName) {
   if (!repName) return '';
+  // A Dashboard range that sits wholly in a past year (Last Year, a year pick, a custom range) reads THAT year's teams, so
+  // 2026 numbers keep every rep who was on a team in 2026, including the ones who did not come back (per Isaac, Jan 1 2027).
+  const vy = _teamViewYear();
+  if (vy) { const m = state._indicatorRepTeamByYear && state._indicatorRepTeamByYear[vy]; if (m && typeof m === 'object' && Object.keys(m).length) return _repKeyedLookup(m, repName); }
   return _repKeyedLookup(_activeTeamMap(), repName);
+}
+let _tvyKey = '', _tvyVal = '';
+function _teamViewYear() {
+  if (!['dashboard', 'd2d_dashboard', 'all_dashboard', 'techs'].includes(state.view) || typeof indicatorRangeBounds !== 'function') return '';
+  const pre = state.indicatorsRangePreset || 'this_year', k = pre + '|' + (state.indicatorsCustomStart || '') + '|' + (state.indicatorsCustomEnd || '');
+  if (k === _tvyKey) return _tvyVal;
+  let y = '';
+  try { const b = indicatorRangeBounds(pre, { start: state.indicatorsCustomStart, end: state.indicatorsCustomEnd }); const ey = String(b.end || '').slice(0, 4), sy = String(b.start || '').slice(0, 4);
+    if (ey && ey === sy && Number(ey) < new Date().getFullYear()) y = ey; } catch (e) { y = ''; }
+  _tvyKey = k; _tvyVal = y; return y;
+}
+// Returning reps (per Isaac, Jan 1 2027: "carry over into 2027 the reps that become active again in field routes that also have a team
+// assigned ... these are returning reps. but we have churn and falloff every year"). A rep on a team last year joins the same team this
+// year once their FieldRoutes login is Active again; reps who don't come back stay off. Runs whenever the roster is in (admin sessions),
+// so a rep who reactivates in March is picked up then. A rep an admin takes off a team this year is remembered and never re-added.
+// Returns how many reps it added; the caller saves the config when it is more than zero.
+function _carryReturningReps() {
+  const by = state._indicatorRepTeamByYear; if (!by || typeof by !== 'object') return 0;
+  const cur = String(new Date().getFullYear()), prev = by[String(Number(cur) - 1)];
+  if (!prev || typeof prev !== 'object' || !Object.keys(prev).length) return 0;
+  const roster = state.frRoster; if (!Array.isArray(roster) || !roster.length) return 0;
+  const sig = (n) => (typeof _repNameSig === 'function' ? _repNameSig(n) : String(n || '').toLowerCase());
+  const active = new Set();
+  for (const e of roster) { if (!e || e.active !== true) continue;
+    for (const nm of [[(e.nickname || e.fname), e.lname].filter(Boolean).join(' '), [e.fname, e.lname].filter(Boolean).join(' ')]) { const g = sig(nm); if (g) active.add(g); } }
+  if (!active.size) return 0;
+  const curMap = by[cur] && typeof by[cur] === 'object' ? by[cur] : (by[cur] = {});
+  const off = new Set((((state._compExtras || {}).teamCarryOff || {})[cur]) || []);
+  const added = [];
+  for (const [rep, team] of Object.entries(prev)) {
+    if (!team || off.has(rep) || _repKeyedLookup(curMap, rep)) continue;
+    if (!active.has(sig(rep))) continue;
+    curMap[rep] = team; added.push(rep + ' \u2192 ' + team);
+  }
+  if (added.length) {
+    _invalidateRepSigIndex(curMap);
+    if (typeof logActivity === 'function') { try { logActivity('config_change', { detail: 'Teams ' + cur + ': carried ' + added.length + ' returning rep' + (added.length === 1 ? '' : 's') + ' from ' + (Number(cur) - 1) + ' (Active in FieldRoutes): ' + added.slice(0, 40).join(', ') }); } catch (e) { /* log only */ } }
+  }
+  return added.length;
+}
+// Admin sessions: after the roster and the config are both in, carry returning reps and save if anything was added.
+function _carryReturningRepsAndSave() {
+  let n = 0; try { n = _carryReturningReps(); } catch (e) { n = 0; }
+  if (n && typeof saveIndicatorConfigToSupabase === 'function') saveIndicatorConfigToSupabase().catch(() => {});
+  if (n && typeof mountApp === 'function') mountApp();
+  return n;
 }
 // The team a SALE counts toward (per Isaac, Oct 15 — reps who change roles): a team only claims sales made
 // in its own department (door sales for a door team). Javier keeps his Sales Rep sales on his team while his
@@ -1389,6 +1431,9 @@ function setRepTeam(repName, team) {
   const map = _activeTeamMap();
   if (!team) delete map[repName];
   else       map[repName] = team;
+  // Taking a rep off a team this year pins them off, so the returning-rep carry never puts them back (per Isaac, Jan 1 2027).
+  try { const y = _teamYearKey(); state._compExtras = state._compExtras || {}; const off = (state._compExtras.teamCarryOff = state._compExtras.teamCarryOff || {});
+    const L = new Set(off[y] || []); if (!team) L.add(repName); else L.delete(repName); off[y] = [...L]; } catch (e) { /* non-fatal */ }
   _invalidateRepSigIndex(map);
   logActivity('team_change', { rep_name: repName, detail: (team ? repName + ' assigned to team ' + team : repName + ' removed from team') + ' (' + _teamYearKey() + ')' });
   saveDemoData();
