@@ -4958,14 +4958,12 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     // Scopes (per Isaac, Oct 29): pick up to TWO to compare side by side — a team against the company, or two
     // teams. The list follows Filters → Group: Teams lists teams, Office lists offices.
     const _byTeams = state.indicatorsGroupBy === 'teams' && !_cmTech;   // Filters → Group
-    const _teamOpts = _byTeams ? [...new Set(Object.values(repMap).map(r => getRepTeam(r.name) || '').filter(Boolean))].sort()
-      .filter(t => !_cmReach || _cmReach.has(t)) : [];
-    const _officeOpts = (_byTeams || _cmReach) ? [] : [...new Set(Object.values(repMap).map(_repOffice).filter(Boolean))].sort();
-    const _okScope = (sc) => sc === 'all' || (sc.startsWith('team:') && _teamOpts.includes(sc.slice(5))) || (sc.startsWith('office:') && _officeOpts.includes(sc.slice(7)));
-    let _scopes = (Array.isArray(state._classScopes) ? state._classScopes : [state._classScope || 'all']).map(String).filter(_okScope);
-    _scopes = [...new Set(_scopes)].slice(0, 2);
-    if (!_scopes.length) _scopes = ['all'];
-    state._classScopes = _scopes;
+    // Scopes come from the Team filter at the top of the page (per Isaac, Jan 1 2027 — the card's own dropdown is gone):
+    // one team picked = that team against the whole company; two or more = the first two side by side; none = everyone.
+    // A team this user can't reach (see _cmReach) is never offered, same as before.
+    const _cmTeamAll = _cmTech ? [] : [...new Set(Object.values(repMap).map(r => getRepTeam(r.name) || '').filter(Boolean))].filter(t => !_cmReach || _cmReach.has(t));
+    const _cmPicked = (typeof indTeamFilterList === 'function' ? indTeamFilterList() : []).filter(t => _cmTeamAll.includes(t));
+    let _scopes = _cmPicked.length >= 2 ? _cmPicked.slice(0, 2).map(t => 'team:' + t) : _cmPicked.length === 1 ? ['team:' + _cmPicked[0], 'all'] : ['all'];
     const _scopeLabel = (sc) => sc === 'all' ? (_cmTech ? 'All technicians' : _cmReach ? 'RIDD' : 'All Sales Reps')
       : sc.startsWith('team:') ? sc.slice(5) : _mktgTC(sc.slice(7));
     const _buildScope = (sc) => {
@@ -5162,35 +5160,12 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
 
     const _cmGrid2 = 'minmax(88px,1.1fr) repeat(6, minmax(0,1fr))', _cmGrid2T = 'minmax(88px,1.1fr) repeat(2, minmax(0,1fr))';
     const _cmClasses = _cmTech ? [['All', ALL_COLOR, 'alls']] : [['Rookie', ROOKIE_COLOR, 'rookie'], ['Vet', VET_COLOR, 'vet'], ['All', ALL_COLOR, 'alls']];
-    // Scope picker (per Isaac, Oct 29): a checkbox dropdown, up to two at once. A third tick drops the oldest pick.
-    // Nothing to pick (a rep who only sees RIDD): a plain label, not a one-item dropdown.
-    const scopePicker = (_cmReach && !_teamOpts.length) ? el('span', { class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' } }, 'RIDD') : (() => {
-      const opts = [['all', _scopeLabel('all')], ..._teamOpts.map(t => ['team:' + t, t]), ..._officeOpts.map(o => ['office:' + o, _mktgTC(o)])];
-      const open = !!state._classScopeOpen;
-      const set = (next) => { state._classScopes = next.length ? next : ['all']; mountApp(); };
-      const toggle = (v) => {
-        const cur = _scopes.slice();
-        if (cur.includes(v)) set(cur.filter(x => x !== v));
-        else set([...cur, v].slice(-2));
-      };
-      const panel = open ? el('div', { class: 'flex flex-col', style: { position: 'absolute', right: '0', top: 'calc(100% + 4px)', zIndex: 30, minWidth: '220px', maxHeight: '320px', overflowY: 'auto', border: '1px solid var(--border-2)', borderRadius: '12px', padding: '4px 0', background: 'var(--card)', boxShadow: '0 8px 24px rgba(0,0,0,.18)' }, onclick: (e) => e.stopPropagation() },
-        el('div', { class: 'px-3 pt-1 pb-1 text-[10px]', style: { color: 'var(--text-subtle)' } }, 'Pick up to 2 to compare · ' + (_byTeams ? 'teams' : 'offices') + ' follow Filters → Group'),
-        ...opts.map(([v, l]) => el('label', { class: 'flex items-center gap-2 px-3 py-1 text-[11px] cursor-pointer hover:brightness-95', style: { color: 'var(--text)' } },
-          el('input', { type: 'checkbox', checked: _scopes.includes(v), onchange: () => toggle(v) }), el('span', { class: 'truncate' }, l)))) : null;
-      return el('div', { style: { position: 'relative' } },
-        el('button', { type: 'button', class: 'rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer flex items-center gap-2', style: { borderColor: 'var(--border-2)', background: 'var(--card)', color: 'var(--text)' },
-          title: 'Compare the Rookie / Vet cohorts across up to two ' + (_byTeams ? 'teams' : 'offices') + ' (or the whole company)',
-          onclick: (e) => { e.stopPropagation(); state._classScopeOpen = !open; mountApp();
-            if (!open) setTimeout(() => document.addEventListener('click', function _cl() { document.removeEventListener('click', _cl); if (state._classScopeOpen) { state._classScopeOpen = false; mountApp(); } }), 0); } },
-          el('span', {}, _S.map(x => x.label).join(' vs ')), el('span', { style: { opacity: '.6' } }, '▾')),
-        panel);
-    })();
     const tierCard = el('div', { class: 'card overflow-hidden', 'data-section': 'class-metrics' },
       // Header: title left, scope dropdown top-right (per Isaac). The
       // "N untagged" chip is gone — untagged reps surface in Manage Teams.
       el('div', { class: 'px-5 py-3 border-b flex items-center justify-between gap-2 flex-wrap', style: { borderColor: 'var(--border)' } },
         el('h3', { class: 'card-h', title: 'Tiers auto-set from sales history \u2014 first season selling = Rookie, returning reps = Vet. Manage Teams tags override. PRA divides by the Reps > $20K row; PRA \u00b7 Serviced divides by Reps W/ Serviced.' }, _cmTech ? 'Technician Metrics' : 'Class Metrics'),
-        _cmTech ? el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-xs font-semibold', style: { color: 'var(--text-muted)' } }, alls.reps + ' tech' + (alls.reps === 1 ? '' : 's')), scopePicker) : scopePicker,
+        _cmTech ? el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'text-xs font-semibold', style: { color: 'var(--text-muted)' } }, alls.reps + ' tech' + (alls.reps === 1 ? '' : 's'))) : null,   // scope follows the Team filter up top (Jan 1 2027)
       ),
       // Two scopes: the scope name once over its three class columns, then Rookie · Vet · All under it (per Isaac, Nov 18).
       _two ? el('div', { class: 'px-3 pt-2' },
