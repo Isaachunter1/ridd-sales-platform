@@ -2582,6 +2582,10 @@ function viewIndicators() {
 
       // Determine column order (branches sorted by the selected metric)
       let sortedBranches = [...visibleBranches];
+      // A team picked in the Team filter is the comparison (per Isaac, Jan 1 2027: "when we select a team in the dropdown,
+      // show it as a comparison"): the table shows just the picked team(s) beside the RIDD total. No pick = every team.
+      { const _tf = indTeamFilterList().filter(t => t && t !== '__unassigned__');
+        if (groupBy === 'teams' && _tf.length) { const _pick = sortedBranches.filter(b => _tf.includes(b)); if (_pick.length) sortedBranches = _pick; } }
       if (sort.key === '_points') {
         // Total Points lives outside branchData — sort by it directly. Lower = better (golf scoring).
         // Ties: higher D2D Revenue, then higher Avg Pest Initial.
