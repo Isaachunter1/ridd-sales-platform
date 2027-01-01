@@ -5771,6 +5771,8 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
                 el('option', { value: '', selected: !curO }, 'All offices'),
                 ...offices.map(o => el('option', { value: o, selected: curO === o }, tcO(o))));
             }
+            // The leaderboard's own team dropdown is gone (per Isaac, Jan 1 2027): the Team filter up top drives the whole page.
+            if (true) return null;
             const teams = (typeof distinctTeams === 'function' ? distinctTeams() : []).filter(t => typeof indWorldTeamOk !== 'function' || indWorldTeamOk(t)).sort();
             if (!teams.length) return null;
             const myTeam = (typeof getRepTeam === 'function' && state.profile) ? (getRepTeam(state.profile.full_name) || '') : '';
@@ -11106,6 +11108,8 @@ function indicatorYoYTrendChart() {
   }
   const curY = new Date().getFullYear(), prevY = curY - 1;
   const PEST_RE = pestInitialExclRe();
+  const _yoyRangeHasCurY = () => { try { const rb = indicatorRangeBounds(state.indicatorsRangePreset, { start: state.indicatorsCustomStart, end: state.indicatorsCustomEnd });
+    return !(rb && rb.end && Number(String(rb.end).slice(0, 4)) < curY); } catch (e) { return true; } };
 
   // Per (year, week-of-year) accumulators. Week 1 = the Sunday-anchored
   // week containing Jan 1 (same convention as the week labels everywhere).
@@ -11294,7 +11298,8 @@ function indicatorYoYTrendChart() {
   // Rep view is YTD-only: cut the axis at the CURRENT bucket so prior
   // years' lines don't run months past today — every year compares the same
   // Jan-1 → now stretch. Admins keep the full-year axis.
-  if (_yoyRepOnly && gran !== 'year') {
+  // Only while the current year is on the chart (Jan 1 2027): a past-year range shows that year in full, not cut at today's week.
+  if (_yoyRepOnly && gran !== 'year' && _yoyRangeHasCurY()) {
     maxWeek = Math.min(maxWeek, Math.max(_curBucketNow, 1));
   }
 
@@ -11379,7 +11384,9 @@ function indicatorYoYTrendChart() {
   // Years picker — defaults to the CURRENT year only; check other years to
   // overlay them (plotting all six by default was spaghetti).
   const _yoySelYears = (() => {
-    if (!_yoyPartner && !_yoyRepOnly) {
+    // Every user type now (per Isaac, Jan 1 2027: "filtered range is for last year and no trend data is showing") — was admins only;
+    // partners and reps sat on their saved pick, which defaults to this year and is empty in the first days of a new year.
+    {
       // Admins: the years spanned by the page-header Date range (a single
       // year for the presets; several for a custom range across years).
       try {
