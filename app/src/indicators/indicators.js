@@ -175,7 +175,9 @@ function dashLensOptions() {
 function _dashLensCompanyOk() {
   const r = state.profile?.role;
   if (isAdminRole(r) || state.indicatorDept === 'office') return true;
-  return (typeof isPartnerRole === 'function' && isPartnerRole(r)) || (typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(r));
+  // Settings → Permissions → "Dashboard · All (company-wide) view" (Jan 1 2027). Defaults = the old rule: partners, D2D
+  // team leads and the office / loyalty leads.
+  return typeof userCan === 'function' && userCan('dash_company');
 }
 function dashLensOn() { return !!(typeof IND_WORLD !== 'undefined' && IND_WORLD[state.view]) && !state.indicatorsComps; }
 function dashLens() {
@@ -1058,7 +1060,7 @@ function viewWorldDashboard() {
     if (state._indicatorRepTeamFilter) { const keep = indTeamFilterList().filter(t => t === '__unassigned__' || indWorldTeamOk(t)); state._indicatorRepTeamFilter = keep.join(IND_TEAM_SEP); }
   }
   const node = viewIndicators();
-  const _adminPacer = (dept === 'd2d' || dept === 'techs') && isAdminRole(state.profile?.role) && !state.indicatorsComps;
+  const _adminPacer = (dept === 'd2d' || dept === 'techs') && (isAdminRole(state.profile?.role) || (typeof userCan === 'function' && userCan('dash_dept_pacer') && dashLensOn() && dashLens() === 'all')) && !state.indicatorsComps;   // Settings → Permissions → "Dashboard · Sales Rep / Technician revenue pacer" (admins always; off for everyone else by default)
   const _lensPacer = dashLensOn() && dashLens() !== 'all';   // Me / My Team: a personal / team pacer for EVERY user type (per Isaac, Oct 16)
   if ((dept === 'office' || _adminPacer || _lensPacer) && typeof dashboardGoalCard === 'function') {
     try {
