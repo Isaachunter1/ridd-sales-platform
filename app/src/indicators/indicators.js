@@ -4281,7 +4281,8 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
     const _recPhone = (() => { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } })();
     // Records are an annual thing (per Isaac, Oct 12): the card defaults to the current calendar year across every
     // rep, whatever range the page is on; pick another year or All time from its dropdown.
-    const _recYear = (state._aggRecordsYear && state._aggRecordsYear !== '') ? state._aggRecordsYear : String(new Date().getFullYear());
+    // Jan 1 2027 (per Isaac): the card's Year box is gone — Records follow the date selector at the top of the dashboard.
+    const _recYear = '';
     // Audit filter (per Isaac, Oct 13): 'all' = every sale incl. Failed Audit (default), 'passed' = only accounts
     // flagged Passed Audit.
     // Records follow the page's Filters → Metric (per Isaac, Oct 16): Passed Audit there = passed-only records here.
@@ -4823,15 +4824,13 @@ function indicatorRepSections(data, isRange, currentWeek, rangeBounds, allWeeksU
           // (the "Click any row…" hint retired, per Isaac Oct 16)
         ),
         _recPhone
-          // Phone (per Isaac, Oct 4): no description, no date-range line — three
-          // compact dropdowns beside the title: Year · Revenue/Sales · record.
+          // Phone (per Isaac, Oct 4): no description, no date-range line — two
+          // compact dropdowns beside the title: record · Revenue/Sales (Year follows the page, Jan 1 2027).
           ? el('div', { class: 'flex items-center', style: { flexWrap: 'nowrap', gap: '4px', minWidth: '0', justifyContent: 'flex-end' } },
-              // Order (per Isaac, Oct 28): record (Day…) · year · metric.
+              // Order (per Isaac, Oct 28): record (Day…) · metric.
               _recSel(_recPeriod, [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['pra', 'PRA']], (v) => { state._aggRecordsPeriod = v; }),
-              _recSel(_recYear, [...[...new Set([String(new Date().getFullYear()), ..._recYears])].map(y => [y, y]), ['all', 'All']], (v) => { state._aggRecordsYear = v; }),
               (() => { const m = _recSel(_recPick, _REC_OPTS, (v) => { state._aggRecordsMetric = v; }); m.style.maxWidth = '140px'; return m; })())   // the metric names are long — it gets the room (Oct 28)
           : el('div', { class: 'flex items-center gap-3 flex-wrap' },
-              _recSel(_recYear, [...[...new Set([String(new Date().getFullYear()), ..._recYears])].map(y => [y, y]), ['all', 'All time']], (v) => { state._aggRecordsYear = v; }),
               _recSel(_recPick, _REC_OPTS, (v) => { state._aggRecordsMetric = v; }),   // a dropdown, not buttons (per Isaac, Oct 28)
             ),
       ),
