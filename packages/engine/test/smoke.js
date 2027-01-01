@@ -14,7 +14,10 @@ for (let i = 0; i < 600; i++) {
     subscription: i % 11 === 0 ? 'Sentricon' : 'Pest 4', customerFlags: i % 4 ? 'Passed Audit' : '', status: 'Serviced', services: i % 2 ? 1 : 0,
     initialStatus: 'Completed', customerId: String(1000 + i), source: 'Door to Door', autoPay: i % 5 ? 'Yes' : 'No' });
 }
-const eng = E.createEngine({ sales, config: { competitions: { active: 'nrla', repAlias: { 'Karson  Murray': 'Murray, Karson' } }, rep_tiers: { 'Grayek, Reggie': 'rookie' } } });
+// The rookie tag is stamped with THIS year (Jan 1 2027): an unstamped tag auto-promotes to Vet once the rep has sales
+// from an earlier year — correct in the app, but it made this check fail every deploy from New Year's Day on.
+const _TIER_Y = new Date().getFullYear();
+const eng = E.createEngine({ sales, config: { competitions: { active: 'nrla', repAlias: { 'Karson  Murray': 'Murray, Karson' }, tierYears: { 'Grayek, Reggie': _TIER_Y } }, rep_tiers: { 'Grayek, Reggie': 'rookie' } } });
 const assert = (c, m) => { if (!c) { console.error('  ✗ engine smoke: ' + m); process.exit(1); } };
 assert(eng.version === E.version, 'version mismatch');
 assert(eng.competitions().length >= 4, 'competitions list');
@@ -26,6 +29,6 @@ const lms = eng.comps.lastManStanding(); assert(lms && Array.isArray(lms.alive),
 assert(eng.helpers.canonicalRepName('Karson  Murray') === 'Murray, Karson', 'alias map applied');
 assert(eng.helpers.repTier('Grayek, Reggie') === 'rookie', 'tier map applied');
 // determinism: same inputs → same JSON
-const a = JSON.stringify(eng.comps.nrla()), b = JSON.stringify(E.createEngine({ sales, config: { competitions: { active: 'nrla', repAlias: { 'Karson  Murray': 'Murray, Karson' } }, rep_tiers: { 'Grayek, Reggie': 'rookie' } } }).comps.nrla());
+const a = JSON.stringify(eng.comps.nrla()), b = JSON.stringify(E.createEngine({ sales, config: { competitions: { active: 'nrla', repAlias: { 'Karson  Murray': 'Murray, Karson' }, tierYears: { 'Grayek, Reggie': _TIER_Y } }, rep_tiers: { 'Grayek, Reggie': 'rookie' } } }).comps.nrla());
 assert(a === b, 'deterministic');
 console.log('  ✓ engine smoke: v' + E.version + ' — nrla ' + nrla.teams.length + ' teams · spring ' + sc.ranked.length + ' ranked · kobe ' + kb.length + ' reps · lms ' + lms.alive.length + ' alive · deterministic');
