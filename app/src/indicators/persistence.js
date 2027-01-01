@@ -142,6 +142,7 @@ async function refreshIndicatorsFromCloud(force) {
     state.indicatorsFileName   = payload.fileName || '';
     state.indicatorsWeek = -1;
     reactivateRecentSellers(); // bring back any Inactive rep who sold again
+    try { if (state.profile && typeof isAdminRole === 'function' && isAdminRole(state.profile.role) && typeof _carryReturningRepsAndSave === 'function' && state._indicatorRepTeamByYear && typeof _indCfgTabRec !== 'undefined' && _indCfgTabRec) setTimeout(_carryReturningRepsAndSave, 0); } catch (e) { /* non-fatal */ }   // a returning rep's first sale this year puts them back on last year's team
     try { _applyIndicatorsPayloadHousekeeping(payload); } catch (hkErr) { console.warn('[ridd] payload housekeeping failed', hkErr); }
     saveDemoData();
     // Silent by design: this fires on every open/wake as routine hygiene —

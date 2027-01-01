@@ -1341,30 +1341,37 @@ function _teamViewYear() {
 }
 // Returning reps (per Isaac, Jan 1 2027: "carry over into 2027 the reps that become active again in field routes that also have a team
 // assigned ... these are returning reps. but we have churn and falloff every year"). A rep on a team last year joins the same team this
-// year once their FieldRoutes login is Active again; reps who don't come back stay off. Runs whenever the roster is in (admin sessions),
-// so a rep who reactivates in March is picked up then. A rep an admin takes off a team this year is remembered and never re-added.
+// year once they're back: their first sale this year (the main signal, per Isaac Jan 1 — churned reps never sell, so the list cleans
+// itself and doesn't depend on FieldRoutes logins being tidied) or, before they've sold, their FieldRoutes login being Active again.
+// Runs whenever the sales dataset or the roster lands (admin sessions), so a rep who comes back in March is picked up then. A rep an
+// admin takes off a team this year is remembered and never re-added.
 // Returns how many reps it added; the caller saves the config when it is more than zero.
 function _carryReturningReps() {
   const by = state._indicatorRepTeamByYear; if (!by || typeof by !== 'object') return 0;
   const cur = String(new Date().getFullYear()), prev = by[String(Number(cur) - 1)];
   if (!prev || typeof prev !== 'object' || !Object.keys(prev).length) return 0;
-  const roster = state.frRoster; if (!Array.isArray(roster) || !roster.length) return 0;
   const sig = (n) => (typeof _repNameSig === 'function' ? _repNameSig(n) : String(n || '').toLowerCase());
-  const active = new Set();
-  for (const e of roster) { if (!e || e.active !== true) continue;
+  const sold = new Set(), active = new Set();
+  // 1) Sold this year (the CRM sales dataset — every rep type's sales, office-logged ones included).
+  const yearOf = (s) => { try { const d = (typeof _parseIndicatorDay === 'function') ? _parseIndicatorDay(s) : null; if (d && !isNaN(d)) return String(d.getFullYear()); } catch (e) { /* fall through */ }
+    const m = String(s.dateSold || s.sold_date || '').match(/(\d{4})/); return m ? m[1] : ''; };
+  for (const s of (state._indicatorRawSales || [])) { if (s && s.rep && yearOf(s) === cur) { const g = sig(s.rep); if (g) sold.add(g); } }
+  // 2) Back-up: Active in FieldRoutes (admins/auditors only have the roster).
+  for (const e of (Array.isArray(state.frRoster) ? state.frRoster : [])) { if (!e || e.active !== true) continue;
     for (const nm of [[(e.nickname || e.fname), e.lname].filter(Boolean).join(' '), [e.fname, e.lname].filter(Boolean).join(' ')]) { const g = sig(nm); if (g) active.add(g); } }
-  if (!active.size) return 0;
+  if (!sold.size && !active.size) return 0;
   const curMap = by[cur] && typeof by[cur] === 'object' ? by[cur] : (by[cur] = {});
   const off = new Set((((state._compExtras || {}).teamCarryOff || {})[cur]) || []);
   const added = [];
   for (const [rep, team] of Object.entries(prev)) {
     if (!team || off.has(rep) || _repKeyedLookup(curMap, rep)) continue;
-    if (!active.has(sig(rep))) continue;
-    curMap[rep] = team; added.push(rep + ' \u2192 ' + team);
+    const g = sig(rep), why = sold.has(g) ? 'sold' : (active.has(g) ? 'FR active' : '');
+    if (!why) continue;
+    curMap[rep] = team; added.push(rep + ' \u2192 ' + team + ' (' + why + ')');
   }
   if (added.length) {
     _invalidateRepSigIndex(curMap);
-    if (typeof logActivity === 'function') { try { logActivity('config_change', { detail: 'Teams ' + cur + ': carried ' + added.length + ' returning rep' + (added.length === 1 ? '' : 's') + ' from ' + (Number(cur) - 1) + ' (Active in FieldRoutes): ' + added.slice(0, 40).join(', ') }); } catch (e) { /* log only */ } }
+    if (typeof logActivity === 'function') { try { logActivity('config_change', { detail: 'Teams ' + cur + ': carried ' + added.length + ' returning rep' + (added.length === 1 ? '' : 's') + ' from ' + (Number(cur) - 1) + ': ' + added.slice(0, 40).join(', ') }); } catch (e) { /* log only */ } }
   }
   return added.length;
 }
