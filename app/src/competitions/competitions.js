@@ -1269,6 +1269,7 @@ async function riddmasApplyRc(dept, year, rows, btn) {
     for (const x of owed) { const { error: gErr } = await supabase.rpc('riddcoin_grant', { p_user: x.rep, p_amount: x.owed, p_reason: key + ' \u00b7 locked days ' + x.days.join(', ') });
       if (gErr) failed.push(x.name + ' (' + gErr.message + ')'); else paid++; }
     state._rcLoadedAt = 0; if (typeof loadRiddcoin === 'function') await loadRiddcoin(true);
+    if (typeof mountApp === 'function') mountApp();   // flips the button to the Applied chip
     toast('Applied RIDDCOIN to ' + paid + ' rep' + (paid === 1 ? '' : 's') + (failed.length ? ' \u00b7 failed: ' + failed.join(', ') : ''), failed.length ? 'warn' : 'success');
   } finally { if (btn) btn.disabled = false; }
 }
@@ -1516,6 +1517,19 @@ function officeCompsCalendar() {
   // Admins: apply the RIDDCOIN locked days have earned (riddmasApplyRc). Shown once any day has locked.
   const rmApplyBtn = (d, rows) => { const me = state.profile || {}; if (!rows || typeof isAdminRole !== 'function' || !isAdminRole(String(me.role || ''))) return null;
     const lockedRc = rows.reduce((n, r) => n + (Number(r.rcLocked) || 0), 0); if (!lockedRc) return null;
+    // Shows what is already in wallets (per Isaac, Dec 31 2026: "once I apply, mark as done or something so i dont re pay these"). Reads the same
+    // RIDDCOIN ledger riddmasApplyRc checks before granting, so it only ever offers what is still owed; once every locked day is paid it is a done chip.
+    if (!Array.isArray(state._rcLedger)) { if (typeof loadRiddcoin === 'function' && !state._rcLoading && !state._rcLoadedAt) loadRiddcoin().then((ok) => { if (ok && Array.isArray(state._rcLedger) && typeof mountApp === 'function') mountApp(); }); }
+    else {
+      const key = riddmasLedgerKey(d, year), paidBy = {};
+      for (const r of state._rcLedger) if (String(r.reason || '').startsWith(key)) paidBy[r.user_id] = (paidBy[r.user_id] || 0) + (Number(r.delta) || 0);
+      const applied = Object.values(paidBy).reduce((n, v) => n + v, 0), owed = riddmasOwed(rows, paidBy).reduce((n, x) => n + x.owed, 0);
+      if (!owed) return el('span', { 'data-oc-rcapply': d, 'data-oc-rcdone': '1', class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold whitespace-nowrap', style: { background: '#E3EBDF', color: '#2E4A2B' },
+        title: 'Every locked day is already in the reps\u2019 wallets. New days show a button again once they lock.' }, '\u2713 Applied \u00b7 ' + applied.toLocaleString('en-US') + ' RC');
+      if (applied) return el('button', { type: 'button', 'data-oc-rcapply': d, class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
+        title: applied.toLocaleString('en-US') + ' RC already applied. This grants only the newly locked days.',
+        onclick: (e) => riddmasApplyRc(d, year, rows, e.currentTarget) }, 'Apply ' + owed.toLocaleString('en-US') + ' new RC');
+    }
     return el('button', { type: 'button', 'data-oc-rcapply': d, class: 'rounded-lg px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap', style: { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--card)' },
       title: 'Grants each rep the RIDDCOIN their locked days earned, less anything RIDDMAS already granted them this year. Days lock a week after they happen.',
       onclick: (e) => riddmasApplyRc(d, year, rows, e.currentTarget) }, 'Apply RC to wallets'); };

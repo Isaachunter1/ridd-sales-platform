@@ -720,6 +720,8 @@ async function loadFieldRoutesRoster(force) {
   // Roster in hand → re-run the auto-alias pass so CRM-LINKED multi-branch
   // accounts merge even when the roster loads after the sales data did.
   try { if ((state.frRoster || []).length && (state._indicatorRawSales || []).length) _autoAliasByRepId(state._indicatorRawSales); } catch { /* non-fatal */ }
+  // A fresh roster can show a returning rep Active again: carry them onto this year's team (per Isaac, Jan 1 2027).
+  try { if ((state.frRoster || []).length && typeof _carryReturningRepsAndSave === 'function') _carryReturningRepsAndSave(); } catch { /* non-fatal */ }
   return state.frRoster;
 }
 const _frEmpName  = (e) => ([(e.nickname || e.fname), e.lname].filter(Boolean).join(' ')).trim() || (e.email || ('Employee ' + e.employee_id));

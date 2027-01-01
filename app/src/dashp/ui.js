@@ -48,8 +48,9 @@ function dashpTabs(items, cur, onPick, fill, line) {
   if (line) return el('div', { class: 'flex items-stretch gap-1', style: { alignSelf: 'stretch' }, 'data-comp-tabs': '1' },
     ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap flex items-center', 'aria-pressed': String(cur) === String(v) ? 'true' : 'false',
       style: String(cur) === String(v) ? { color: 'var(--text)', boxShadow: 'inset 0 -2px 0 var(--accent)' } : { color: 'var(--text-muted)' }, onclick: () => onPick(v) }, l)));
-  return el('div', { class: (fill ? 'flex' : 'inline-flex') + ' rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
-    ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition', style: Object.assign(fill ? { flex: '1 1 0' } : {}, String(cur) === String(v) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }), onclick: () => onPick(v) }, l)));
+  // Labels never wrap mid-label ("Pending backend 2072" was splitting over two lines); on a narrow screen the tabs wrap to a new row instead of scrolling sideways.
+  return el('div', { class: (fill ? 'flex flex-wrap' : 'inline-flex flex-wrap') + ' rounded-lg border overflow-hidden', style: { borderColor: 'var(--border-2)' } },
+    ...items.map(([v, l]) => el('button', { class: 'px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap', style: Object.assign(fill ? { flex: '1 1 0' } : {}, String(cur) === String(v) ? { background: 'var(--accent)', color: 'var(--accent-text)' } : { color: 'var(--text-muted)' }), onclick: () => onPick(v) }, l)));
 }
 function dashpSelect(label, val, opts, onPick) {
   return el('div', { class: 'flex items-center gap-2' }, dashpCaption(label),

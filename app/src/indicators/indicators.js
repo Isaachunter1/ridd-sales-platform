@@ -40,9 +40,30 @@ function indLazy(key, build, attrs, estHeight) {
     try { if (typeof arrangeSchedule === 'function') arrangeSchedule(); } catch (e) { /* the 600ms pass still runs */ }   // seat the new card in the saved order now, not 600ms later
     requestAnimationFrame(() => { try { if (node.isConnected) { _indLazyH.set(key, node.offsetHeight); if (typeof fitCardNumbers === 'function') fitCardNumbers(node); } } catch (e) { /* nicety */ } });
   };
-  io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) go(); }, { rootMargin: '500px 0px' });
+  // One section per task (mobile sweep, Jan 1 2027): a page's placeholders often come into range together, and building
+  // them back to back was one 2–3 s freeze on a phone where taps did nothing. Queued, each build gets its own turn, so a
+  // tap between two sections lands at once; a section that earlier builds pushed out of range waits until it's scrolled to.
+  io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) _indLazyEnqueue(ph, go); }, { rootMargin: '500px 0px' });
   io.observe(ph);
   return ph;
+}
+const _indLazyQ = [];
+let _indLazyQBusy = false;
+function _indLazyEnqueue(ph, go) {
+  if (_indLazyQ.some(x => x.ph === ph)) return;
+  _indLazyQ.push({ ph, go });
+  if (!_indLazyQBusy) { _indLazyQBusy = true; setTimeout(_indLazyDrain, 0); }
+}
+function _indLazyDrain() {
+  const job = _indLazyQ.shift();
+  if (!job) { _indLazyQBusy = false; return; }
+  let run = job.ph.isConnected;
+  if (run) {
+    try { const r = job.ph.getBoundingClientRect(), vh = window.innerHeight || 800; if (r.bottom < -500 || r.top > vh + 500) run = false; } catch (e) { run = true; }
+    if (!run) { try { const io2 = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { io2.disconnect(); _indLazyEnqueue(job.ph, job.go); } }, { rootMargin: '500px 0px' }); io2.observe(job.ph); } catch (e) { run = true; } }
+  }
+  if (run) job.go();
+  if (_indLazyQ.length) setTimeout(_indLazyDrain, 0); else _indLazyQBusy = false;
 }
 const IND_WORLD = { dashboard: 'office', d2d_dashboard: 'd2d', techs: 'techs', all_dashboard: 'all' };   // all_dashboard (per Isaac, Oct 7): every user type on one dashboard, admins and developers only
 // ── Teams belong to a rep type (per Isaac, Oct 4). Teams today are D2D
@@ -154,7 +175,9 @@ function dashLensOptions() {
 function _dashLensCompanyOk() {
   const r = state.profile?.role;
   if (isAdminRole(r) || state.indicatorDept === 'office') return true;
-  return (typeof isPartnerRole === 'function' && isPartnerRole(r)) || (typeof isOfficeLeadRole === 'function' && isOfficeLeadRole(r));
+  // Settings → Permissions → "Dashboard · All (company-wide) view" (Jan 1 2027). Defaults = the old rule: partners, D2D
+  // team leads and the office / loyalty leads.
+  return typeof userCan === 'function' && userCan('dash_company');
 }
 function dashLensOn() { return !!(typeof IND_WORLD !== 'undefined' && IND_WORLD[state.view]) && !state.indicatorsComps; }
 function dashLens() {
@@ -1037,7 +1060,7 @@ function viewWorldDashboard() {
     if (state._indicatorRepTeamFilter) { const keep = indTeamFilterList().filter(t => t === '__unassigned__' || indWorldTeamOk(t)); state._indicatorRepTeamFilter = keep.join(IND_TEAM_SEP); }
   }
   const node = viewIndicators();
-  const _adminPacer = (dept === 'd2d' || dept === 'techs') && isAdminRole(state.profile?.role) && !state.indicatorsComps;
+  const _adminPacer = (dept === 'd2d' || dept === 'techs') && (isAdminRole(state.profile?.role) || (typeof userCan === 'function' && userCan('dash_dept_pacer') && dashLensOn() && dashLens() === 'all')) && !state.indicatorsComps;   // Settings → Permissions → "Dashboard · Sales Rep / Technician revenue pacer" (admins always; off for everyone else by default)
   const _lensPacer = dashLensOn() && dashLens() !== 'all';   // Me / My Team: a personal / team pacer for EVERY user type (per Isaac, Oct 16)
   if ((dept === 'office' || _adminPacer || _lensPacer) && typeof dashboardGoalCard === 'function') {
     try {
@@ -3566,6 +3589,7 @@ const isActiveAccount = (s) => {
 };
 
 let _fullWeeklyCache = { src: null, byRep: null, latest: null };
+const _wkKeyMemo = new Map();
 function _fullWeeklyByRepCached(fullRawSales) {
   if (_fullWeeklyCache.src === fullRawSales && _fullWeeklyCache.byRep) return _fullWeeklyCache;
   let latest = null;
@@ -3574,8 +3598,9 @@ function _fullWeeklyByRepCached(fullRawSales) {
     const d = _parseIndicatorDay(s);
     if (!d) continue;
     if (!latest || d > latest) latest = d;
-    const ws = new Date(d); ws.setDate(ws.getDate() - ws.getDay());
-    const wk = ws.toISOString().slice(0, 10);   // same key shape as before
+    // Week key worked out once per distinct day, not once per sale (mobile sweep, Jan 1 2027 — this loop was ~0.5 s on a phone).
+    const dt = d.getTime(); let wk = _wkKeyMemo.get(dt);
+    if (wk === undefined) { const ws = new Date(d); ws.setDate(ws.getDate() - ws.getDay()); wk = ws.toISOString().slice(0, 10); _wkKeyMemo.set(dt, wk); }   // same key shape as before
     const rep = s.rep || 'Unknown';
     const m = byRep[rep] || (byRep[rep] = {});
     m[wk] = (m[wk] || 0) + Number(s.contractValue || 0);
@@ -11219,16 +11244,26 @@ function indicatorYoYTrendChart() {
     if (sc.t === 'team') { const ts = new Set(indTeamFilterList(sc.v)); return (s) => ts.has((typeof getRepTeam === 'function' && getRepTeam(getCanonicalRepName(s.rep))) || ''); }
     return (s) => getCanonicalRepName(s.rep) === sc.v;   // rep
   };
+  // Year + bucket worked out once per distinct sold-date string, not once per sale (mobile sweep, Jan 1 2027: this chart
+  // was ~1.5 s on a phone, most of it building the same few hundred dates over and over). Same values as before.
+  const _ywMemo = new Map();
+  const _yearBucketOf = (ds) => {
+    let v = _ywMemo.get(ds);
+    if (v === undefined) {
+      v = null;
+      const iso = dateSoldToIso(ds);
+      if (iso) { const y = Number(iso.slice(0, 4)), d = new Date(iso + 'T00:00'); if (!isNaN(d)) v = [y, bucketOfDate(d, y)]; }
+      _ywMemo.set(ds, v);
+    }
+    return v;
+  };
   const buildAcc = (rawArr) => {
     const acc = {}, accTier = {};
     let maxWeek = 0, lastDataWeek = 0;
     for (const s of rawArr) {
-    const iso = dateSoldToIso(s.dateSold);
-    if (!iso) continue;
-    const y = Number(iso.slice(0, 4));
-    const d = new Date(iso + 'T00:00');
-    if (isNaN(d)) continue;
-    const wk = bucketOfDate(d, y);
+    const _yw = _yearBucketOf(s.dateSold);
+    if (!_yw) continue;
+    const y = _yw[0], wk = _yw[1];
     if (wk < 1) continue;
     const ay = acc[y] || (acc[y] = {});
     const a = ay[wk] || (ay[wk] = mk());

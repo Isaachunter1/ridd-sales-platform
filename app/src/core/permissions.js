@@ -67,6 +67,11 @@ const PERM_DEFS = [
   { id: 'ind_mix',          label: 'Sales Mix table', group: 'Indicators sections' },
   // Filters → Metric (Sold / Pending · Serviced) + the Passed Audit toggle (per Isaac, Oct 16 — granted by user type).
   { id: 'ind_metric_pick',  label: 'Filters · Metric + Passed Audit', group: 'Indicators sections' },
+  // Two dashboard rules that were written into the code by user type now live here (per Isaac, Jan 1 2027: "it's just a matter
+  // of who gets to see what"). Defaults are exactly the old rules, so nobody sees anything new until a box is ticked.
+  // The Office Staff dashboard always has All for everyone who can open it (its pacer was always shared) — that stays.
+  { id: 'dash_company',     label: 'Dashboard · All (company-wide) view', group: 'Indicators sections', sensitive: 'every rep\u2019s numbers and company totals on the Sales Rep and Technician dashboards' },
+  { id: 'dash_dept_pacer',  label: 'Dashboard · Sales Rep / Technician revenue pacer', group: 'Indicators sections', sensitive: 'department revenue against the company goal' },
 ];
 // Sales-group sub-tab defaults = what each family sees today: D2D reps get
 // Dashboard / Sales / Pay; office staff the full Inside Sales bar; the
@@ -87,10 +92,10 @@ const PERM_DEFAULTS = {
   rep_sales:       { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_D2D_TABS },   // no Indicators table / Power Ranking for sales reps (per Isaac, Sep 2026)
   rep_office:      { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_OFFICE_TABS },
   rep_loyalty:     { view_comps: 1, view_indicators: 1, ind_card: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ..._PERM_OFFICE_TABS },
-  rep_partner:     { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, view_settings: 1, set_goals: 1, ..._PERM_D2D_TABS },   // Settings → Goals: their own reps' yearly goals (per Isaac, Sep 23)
-  rep_team_lead:   { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, view_settings: 1, set_goals: 1, ..._PERM_D2D_TABS },
-  rep_office_lead: { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, ..._PERM_OFFICE_TABS },
-  rep_loyalty_lead: { ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, ..._PERM_OFFICE_TABS },
+  rep_partner:     { dash_company: 1, ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, view_settings: 1, set_goals: 1, ..._PERM_D2D_TABS },   // Settings → Goals: their own reps' yearly goals (per Isaac, Sep 23)
+  rep_team_lead:   { dash_company: 1, ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, view_settings: 1, set_goals: 1, ..._PERM_D2D_TABS },
+  rep_office_lead: { dash_company: 1, ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, ..._PERM_OFFICE_TABS },
+  rep_loyalty_lead: { dash_company: 1, ind_metric_pick: 1, view_comps: 1, view_indicators: 1, ind_card: 1, ind_table: 1, ind_power_chart: 1, ind_board: 1, ind_yoy: 1, ind_trend: 1, ind_records: 1, ind_class: 1, ind_mix: 1, ..._PERM_OFFICE_TABS },
   // Lifecycle Manager (per Isaac, Dec 4 2026): a Loyalty position. The Sales tab and Reporting → Retention, nothing else
   // by default (no Loyalty tab, pay, scorecards or calendar). Tune in Settings → Permissions like any role.
   lifecycle_manager: { tab_sales: 1, rpt_retention: 1 },

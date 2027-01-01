@@ -916,6 +916,7 @@ function _vcTryRestore(keepY) {
   return true;
 }
 
+const _L2_SKIP_VIEWS = new Set(['admin', 'comp_landing', 'tv']);
 // Screens heavy enough to paint a skeleton first (see "Paint first, build second" in mountApp).
 const _DEFER_PAINT_VIEWS = new Set(['dashboard', 'd2d_dashboard', 'techs', 'all_dashboard', 'indicators', 'reporting', 'marketing', 'sales', 'd2d_sales', 'tech_sales', 'loyalty_renewals', 'loyalty_health', 'loyalty_dashboard', 'queues', 'pay']);
 let _deferPaintTok = 0;
@@ -1506,7 +1507,10 @@ function _mountAppRender() {
   // (the Pricing quote stuck to <main>'s top instead of the viewport).
   const main = el('main', { class: 'flex-1 overflow-x-clip- pt-[76px] px-4 sm:px-6' });
   // Level 2 of the RIDDMADE surface (no boxes; see the end of app.css) on the Sales tab and Competitions (per Isaac, Dec 15 2026).
-  if (INSIDE_SALES_TAB_KEYS.has(state.view) || state.view === 'all_dashboard' || state.view === 'nrla' || state.view === 'competitions' || state.view === 'reporting' || state.view === 'indicators') main.setAttribute('data-skin', 'l2');   // 'indicators' = the Sales dashboard before it is mapped to the user's home view; without it the first paint on a refresh had no skin (RIDDMAS green, then black) — Dec 17 2026   // Reporting wears Level 2 too (Dec 17 2026)
+  // One look for every user type (per Isaac, Jan 1 2027: "make sure the experience feels the same across users"): Level 2 was on the
+  // Inside Sales tabs only, so Sales Reps, Technicians and Loyalty saw the older boxed cards. It's now on every page but Settings,
+  // the Competitions landing (its own orange page) and the TV board.
+  if (!_L2_SKIP_VIEWS.has(state.view)) main.setAttribute('data-skin', 'l2');   // 'indicators' = the Sales dashboard before it is mapped to the user's home view; without it the first paint on a refresh had no skin (RIDDMAS green, then black) — Dec 17 2026   // Reporting wears Level 2 too (Dec 17 2026)
   // Apple-feel: crossfade + rise ONLY when the view actually changes —
   // in-place re-renders (filters, toggles) stay instant and steady.
   const _viewChanged = state._lastAnimView !== state.view;
